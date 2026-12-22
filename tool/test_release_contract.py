@@ -548,7 +548,7 @@ class ReleaseVersionContractTests(unittest.TestCase):
         )
         for name in ("en.dart", "zh_cn.dart"):
             (self.locale_directory / name).write_text(
-                "const catalog = <String, String>{\n  'app_version': 'Usque 0.4.0',\n};\n",
+                "const catalog = <String, String>{\n  'app_version': 'Voidline 0.4.0',\n};\n",
                 encoding="utf-8",
             )
         self.workflow_path = self.root / ".github" / "workflows" / "release.yml"
@@ -581,7 +581,7 @@ class ReleaseVersionContractTests(unittest.TestCase):
             with self.subTest(version=version):
                 (self.locale_directory / "network_quality.dart").write_text(
                     "const quality = <String, String>{\n"
-                    f"  'app_version': 'Usque {version}',\n"
+                    f"  'app_version': 'Voidline {version}',\n"
                     "};\n",
                     encoding="utf-8",
                 )
@@ -589,7 +589,7 @@ class ReleaseVersionContractTests(unittest.TestCase):
                     release_contract.verify_release_version(self.root, "v0.4.0", 33)
 
     def test_rejects_missing_or_duplicate_registered_locale_versions(self) -> None:
-        for entries in ("", "  'app_version': 'Usque 0.4.0',\n" * 2):
+        for entries in ("", "  'app_version': 'Voidline 0.4.0',\n" * 2):
             with self.subTest(entries=entries):
                 (self.locale_directory / "en.dart").write_text(
                     "const catalog = <String, String>{\n" + entries + "};\n", encoding="utf-8"
@@ -602,7 +602,7 @@ class ReleaseVersionContractTests(unittest.TestCase):
             with self.subTest(quote=quote):
                 (self.locale_directory / "network_quality.dart").write_text(
                     "const quality = <String, String>{"
-                    f"{quote}app_version{quote}: {quote}Usque 0.2.1{quote}"
+                    f"{quote}app_version{quote}: {quote}Voidline 0.2.1{quote}"
                     "};\n",
                     encoding="utf-8",
                 )
@@ -652,14 +652,14 @@ class ReleaseVersionContractTests(unittest.TestCase):
     def test_rejects_locale_or_workflow_version_drift(self) -> None:
         locale = self.root / "apps" / "usque_gui" / "lib" / "core" / "l10n" / "en.dart"
         locale.write_text(
-            "const catalog = <String, String>{\n  'app_version': 'Usque 0.2.1',\n};\n",
+            "const catalog = <String, String>{\n  'app_version': 'Voidline 0.2.1',\n};\n",
             encoding="utf-8",
         )
         with self.assertRaises(release_contract.ContractError):
             release_contract.verify_release_version(self.root, "v0.4.0", 33)
 
         locale.write_text(
-            "const catalog = <String, String>{\n  'app_version': 'Usque 0.4.0',\n};\n",
+            "const catalog = <String, String>{\n  'app_version': 'Voidline 0.4.0',\n};\n",
             encoding="utf-8",
         )
         self.workflow_path.write_text(

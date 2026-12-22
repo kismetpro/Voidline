@@ -139,7 +139,7 @@ class UsqueTokens extends ThemeExtension<UsqueTokens> {
   /// Border for hovered panels and outlined controls.
   final Color hairlineStrong;
 
-  /// The Usque orange, unchanged across themes.
+  /// The Voidline orange, unchanged across themes.
   final Color brand;
 
   /// Brand wash for decorative fills.

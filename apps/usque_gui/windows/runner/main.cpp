@@ -85,7 +85,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
       ExtractZeroTrustCallbackArgument(command_line_arguments);
   if (mutex_status == ERROR_ALREADY_EXISTS) {
     HWND existing =
-        ::FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW", L"Usque");
+        ::FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW", L"Voidline");
     if (existing != nullptr) {
       // SW_RESTORE would also un-maximize a window hidden in the tray.
       ::ShowWindow(existing, ::IsIconic(existing) ? SW_RESTORE : SW_SHOW);
@@ -108,7 +108,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
       usque::ReadWindowPlacement(HKEY_CURRENT_USER, usque::kUsqueSettingsKey);
   FlutterWindow window(project, start_hidden,
                        placement.has_value() && placement->maximized);
-  if (!window.Create(L"Usque", placement)) {
+  if (!window.Create(L"Voidline", placement)) {
     ::CloseHandle(instance_mutex);
     return EXIT_FAILURE;
   }

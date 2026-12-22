@@ -40,7 +40,7 @@ case "$mode" in
       'basicConstraints=critical,CA:FALSE' 'keyUsage=critical,digitalSignature' \
       'extendedKeyUsage=critical,codeSigning' > "$work/openssl.cnf"
     /usr/bin/openssl req -x509 -newkey rsa:2048 -nodes -days 1 -sha256 \
-      -subj '/CN=Usque disposable CI signer' -config "$work/openssl.cnf" -extensions signer \
+      -subj '/CN=Voidline disposable CI signer' -config "$work/openssl.cnf" -extensions signer \
       -keyout "$work/fixture.key" -out "$work/fixture.pem"
     /usr/bin/openssl pkcs12 -export -inkey "$work/fixture.key" -in "$work/fixture.pem" \
       -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1 \
@@ -71,6 +71,6 @@ if [[ "$mode" == fixture-probe ]]; then
   /usr/bin/codesign --verify --strict "$work/probe"
   exit 0
 fi
-python3 tool/macos_release.py --app "$RUNNER_TEMP/mac-app/Usque.app" --arch "$arch" \
+python3 tool/macos_release.py --app "$RUNNER_TEMP/mac-app/Voidline.app" --arch "$arch" \
   --tag "$tag" --build-number "$build_number" --output "$RUNNER_TEMP/mac-dmg" --keychain "$keychain" \
   --identity "$identity" --fingerprint "$expected"

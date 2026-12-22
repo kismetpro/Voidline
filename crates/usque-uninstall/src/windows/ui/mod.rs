@@ -399,7 +399,7 @@ impl State {
                 if scenario == Preview::FilesInUse {
                     let (reply, _rx) = std::sync::mpsc::channel();
                     self.prompt = Some(Prompt {
-                        items: vec!["Usque".to_owned()],
+                        items: vec!["Voidline".to_owned()],
                         accept: IDOK,
                         decline: IDCANCEL,
                         files_in_use: true,
@@ -667,7 +667,7 @@ impl State {
 
     fn details_text(&self) -> String {
         let mut text = format!(
-            "Usque {}\r\n{}",
+            "Voidline {}\r\n{}",
             env!("CARGO_PKG_VERSION"),
             self.text(self.lifecycle.stage.key())
         );
@@ -1295,7 +1295,7 @@ fn render(hwnd: HWND, state: &mut State) {
         if state.preview.is_some() {
             state.text("uninstall_preview")
         } else {
-            "Usque"
+            "Voidline"
         },
     );
     let mut body = state.text(state.body_key()).to_owned();

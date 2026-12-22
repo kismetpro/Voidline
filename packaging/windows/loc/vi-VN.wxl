@@ -19,7 +19,7 @@
     Value="Không hỗ trợ sửa chữa" />
   <String
     Id="UsqueRepairDescription"
-    Value="Sửa chữa có thể làm gián đoạn trạng thái khôi phục mạng đặc quyền. Chọn Gỡ để gỡ Usque rồi cài lại; dữ liệu người dùng được giữ trừ khi bạn chọn xóa rõ ràng. Cài bản phát hành mới hơn cũng được hỗ trợ." />
+    Value="Sửa chữa có thể làm gián đoạn trạng thái khôi phục mạng đặc quyền. Chọn Gỡ để gỡ Voidline rồi cài lại; dữ liệu người dùng được giữ trừ khi bạn chọn xóa rõ ràng. Cài bản phát hành mới hơn cũng được hỗ trợ." />
   <String
     Id="UsqueRepairOk"
     Value="OK" />

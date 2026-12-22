@@ -19,7 +19,7 @@
     Value="Perbaikan tidak didukung" />
   <String
     Id="UsqueRepairDescription"
-    Value="Perbaikan dapat mengganggu status pemulihan jaringan istimewa. Pilih Hapus untuk mencopot Usque, lalu pasang lagi; data pengguna disimpan kecuali Anda secara eksplisit memilih penghapusan. Pemasangan rilis yang lebih baru juga didukung." />
+    Value="Perbaikan dapat mengganggu status pemulihan jaringan istimewa. Pilih Hapus untuk mencopot Voidline, lalu pasang lagi; data pengguna disimpan kecuali Anda secara eksplisit memilih penghapusan. Pemasangan rilis yang lebih baru juga didukung." />
   <String
     Id="UsqueRepairOk"
     Value="OK" />

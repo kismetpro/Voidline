@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [string]$ShortcutPath = (
-        Join-Path $env:ProgramData "Microsoft\Windows\Start Menu\Programs\Usque\Usque.lnk"
+        Join-Path $env:ProgramData "Microsoft\Windows\Start Menu\Programs\Voidline\Voidline.lnk"
     )
 )
 
@@ -56,7 +56,7 @@ $result = [UsqueShortcutIcon]::SHGetFileInfo(
     0x00000100
 )
 if ($result -eq [IntPtr]::Zero -or $info.hIcon -eq [IntPtr]::Zero) {
-    throw "Windows Shell could not extract the installed Usque shortcut icon."
+    throw "Windows Shell could not extract the installed Voidline shortcut icon."
 }
 
 $icon = $null

@@ -400,8 +400,8 @@ class Application final : public CBootstrapperApplicationBase {
     if (folder_.empty()) {
       wchar_t program_files[MAX_PATH]{};
       GetEnvironmentVariableW(L"ProgramW6432", program_files, MAX_PATH);
-      folder_ = std::wstring(program_files) + L"\\Usque";
-      if (!ValidInstallFolder(folder_)) folder_ = L"C:\\Program Files\\Usque";
+      folder_ = std::wstring(program_files) + L"\\Voidline";
+      if (!ValidInstallFolder(folder_)) folder_ = L"C:\\Program Files\\Voidline";
     }
     WNDCLASSEXW cls{sizeof(cls)};
     cls.hInstance = GetModuleHandleW(nullptr);
@@ -503,7 +503,7 @@ class Application final : public CBootstrapperApplicationBase {
     }
     else if (preview_state_ == L"files") {
       page_ = Page::files_in_use; files_source_ = BOOTSTRAPPER_FILES_IN_USE_TYPE_MSI_RM;
-      files_in_use_ = L"Usque";
+      files_in_use_ = L"Voidline";
     }
     Render();
   }

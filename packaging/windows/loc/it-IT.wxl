@@ -19,7 +19,7 @@
     Value="La riparazione non è supportata" />
   <String
     Id="UsqueRepairDescription"
-    Value="La riparazione potrebbe interrompere lo stato di ripristino di rete privilegiato. Scegli Rimuovi per disinstallare Usque, quindi reinstallalo; i dati utente vengono conservati salvo selezione esplicita dell’eliminazione. È supportata anche l’installazione di una versione più recente." />
+    Value="La riparazione potrebbe interrompere lo stato di ripristino di rete privilegiato. Scegli Rimuovi per disinstallare Voidline, quindi reinstallalo; i dati utente vengono conservati salvo selezione esplicita dell’eliminazione. È supportata anche l’installazione di una versione più recente." />
   <String
     Id="UsqueRepairOk"
     Value="OK" />

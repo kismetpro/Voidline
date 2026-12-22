@@ -147,7 +147,7 @@ class _UsqueBootstrapState extends State<UsqueBootstrap>
               ? null
               : AppStrings(view.locale).locale;
           return MaterialApp(
-            title: 'Usque',
+            title: 'Voidline',
             debugShowCheckedModeBanner: false,
             theme: UsqueTheme.light(),
             darkTheme: UsqueTheme.dark(),

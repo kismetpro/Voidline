@@ -19,7 +19,7 @@
     Value="Repair is not supported" />
   <String
     Id="UsqueRepairDescription"
-    Value="Repair could interrupt privileged network recovery state. Choose Remove to uninstall Usque, then reinstall it; user data is kept unless you explicitly select deletion. Installing a newer release is also supported." />
+    Value="Repair could interrupt privileged network recovery state. Choose Remove to uninstall Voidline, then reinstall it; user data is kept unless you explicitly select deletion. Installing a newer release is also supported." />
   <String
     Id="UsqueRepairOk"
     Value="OK" />

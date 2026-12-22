@@ -19,7 +19,7 @@
     Value="Onarım desteklenmiyor" />
   <String
     Id="UsqueRepairDescription"
-    Value="Onarım, ayrıcalıklı ağ kurtarma durumunu kesintiye uğratabilir. Usque’yu kaldırmak için Kaldır’ı seçin, ardından yeniden kurun; silmeyi açıkça seçmezseniz kullanıcı verileri tutulur. Daha yeni bir sürümün kurulumu da desteklenir." />
+    Value="Onarım, ayrıcalıklı ağ kurtarma durumunu kesintiye uğratabilir. Voidline’yu kaldırmak için Kaldır’ı seçin, ardından yeniden kurun; silmeyi açıkça seçmezseniz kullanıcı verileri tutulur. Daha yeni bir sürümün kurulumu da desteklenir." />
   <String
     Id="UsqueRepairOk"
     Value="Tamam" />

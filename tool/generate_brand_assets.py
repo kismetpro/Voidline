@@ -1,4 +1,4 @@
-"""Generate deterministic platform assets from the user-supplied Usque icon.
+"""Generate deterministic platform assets from the user-supplied Voidline icon.
 
 This intentionally uses Pillow rather than an image model: alpha edges, exact
 dimensions, and repeatability matter for application packaging. README banners
@@ -153,7 +153,7 @@ def save_android(source: Image.Image, monochrome: Image.Image) -> None:
         r"C:\Windows\Fonts\segoeui.ttf",
         14,
     )
-    draw.text((158, 56), "Usque", fill=ORANGE, font=title_font)
+    draw.text((158, 56), "Voidline", fill=ORANGE, font=title_font)
     draw.text((160, 105), "Native WARP client", fill=INK, font=subtitle_font)
     # Notification bitmaps introduce all density folders. Keep the TV banner
     # complete in those folders too, rather than suppressing IconDensities.

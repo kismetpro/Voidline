@@ -67,7 +67,7 @@ def create_image(
         work = Path(directory)
         volume = work / "volume"
         volume.mkdir()
-        bundled = volume / "Usque.app"
+        bundled = volume / "Voidline.app"
         shutil.copytree(app, bundled, symlinks=True)
         sign_app(bundled, identity, keychain)
         check_source(bundled, arch, tag, build_number)
@@ -75,7 +75,7 @@ def create_image(
             verify_signature(path, fingerprint)
         (volume / "Applications").symlink_to("/Applications")
         (volume / "READ ME.txt").write_text(
-            "Usque for macOS. This package is project-signed and has no Apple "
+            "Voidline for macOS. This package is project-signed and has no Apple "
             "notarization ticket. Verify the DMG fingerprint and GitHub build provenance "
             "using the release notes. System-wide TUN and system proxy are available "
             "after installing the macOS background service in setup or Settings.\n",
@@ -89,7 +89,7 @@ def create_image(
                 "-srcfolder",
                 volume,
                 "-volname",
-                "Usque",
+                "Voidline",
                 "-format",
                 DMG_FORMAT,
                 "-fs",

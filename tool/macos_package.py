@@ -222,7 +222,7 @@ def required_files(app: Path) -> list[Path]:
     with (app / "Contents/Info.plist").open("rb") as handle:
         info = plistlib.load(handle)
     names = [
-        "MacOS/Usque",
+        "MacOS/Voidline",
         "MacOS/usque-engine",
         "Resources/usque-engine",
         "Frameworks/App.framework/App",
@@ -516,7 +516,7 @@ def spdx_inventory(manifest: dict) -> dict:
         "spdxVersion": "SPDX-2.3",
         "dataLicense": "CC0-1.0",
         "SPDXID": "SPDXRef-DOCUMENT",
-        "name": f"Usque macOS {manifest['architecture']} development bundle inventory",
+        "name": f"Voidline macOS {manifest['architecture']} development bundle inventory",
         "documentNamespace": f"https://spdx.org/spdxdocs/usque-development-{seed}",
         "creationInfo": {
             "creators": ["Tool: usque-macos-package"],
@@ -563,7 +563,7 @@ def package(
         work = Path(directory)
         volume = work / "volume"
         volume.mkdir()
-        app = volume / "Usque.app"
+        app = volume / "Voidline.app"
         machos = assemble_app(
             source,
             engine,
@@ -588,10 +588,10 @@ def package(
         )
         (volume / "Applications").symlink_to("/Applications")
         (volume / "DEVELOPMENT - READ ME.txt").write_text(
-            "Usque macOS development build\n\nDrag Usque.app to Applications to install.\n"
+            "Voidline macOS development build\n\nDrag Voidline.app to Applications to install.\n"
             "This ad-hoc build is not notarized. Production automatic installation is disabled.\n"
-            "For system-wide TUN and the system proxy, authorize the macOS background service on the setup permissions page or install it later in Settings. Usque reopens automatically after the first installation.\n"
-            "After repairing or updating an existing service, reopen Usque manually.\n"
+            "For system-wide TUN and the system proxy, authorize the macOS background service on the setup permissions page or install it later in Settings. Voidline reopens automatically after the first installation.\n"
+            "After repairing or updating an existing service, reopen Voidline manually.\n"
             "Only service maintenance needs administrator approval during normal use.\n"
             f"{tun_note}"
             "Administrator recovery: /Library/PrivilegedHelperTools/com.usque.agent/usque-agent --recover-state\n"
@@ -600,7 +600,7 @@ def package(
         )
         if create_dmg:
             image = work / name
-            volume_name = f"Usque Development {version} {architecture}"
+            volume_name = f"Voidline Development {version} {architecture}"
             try:
                 image_help = run(["diskutil", "image", "create", "from", "--help"])
             except subprocess.CalledProcessError:
@@ -647,7 +647,7 @@ def package(
             (output / (name + ".sha256")).write_text(
                 f"{manifest['artifact']['sha256']}  {name}\n", encoding="ascii"
             )
-        final_app = output / "Usque.app"
+        final_app = output / "Voidline.app"
         if final_app.exists():
             shutil.rmtree(final_app)
         app.rename(final_app)
@@ -739,7 +739,7 @@ def build(
             env=env,
         )
         return package(
-            gui / "build/macos/Build/Products/Release/Usque.app",
+            gui / "build/macos/Build/Products/Release/Voidline.app",
             ROOT / f"target/{target}/release/usque-engine",
             None,
             output,

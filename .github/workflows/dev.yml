@@ -14,10 +14,14 @@ on:
         description: Regenerate golden images and upload artifacts for review (never auto-commit)
         type: boolean
         default: false
+      format_dart:
+        description: Run dart format in the cloud and upload the resulting patch artifact
+        type: boolean
+        default: false
 
 concurrency:
-  group: dev-${{ github.event.pull_request.number || github.ref }}${{ inputs.update_goldens && '-goldens' || '' }}${{ inputs.cloud_build && '-build' || '' }}
-  cancel-in-progress: ${{ !inputs.update_goldens && !inputs.cloud_build }}
+  group: dev-${{ github.event.pull_request.number || github.ref }}${{ inputs.update_goldens && '-goldens' || '' }}${{ inputs.cloud_build && '-build' || '' }}${{ inputs.format_dart && '-format' || '' }}
+  cancel-in-progress: ${{ !inputs.update_goldens && !inputs.cloud_build && !inputs.format_dart }}
 
 permissions:
   contents: read
@@ -32,7 +36,7 @@ env:
 jobs:
   policy:
     name: Policy, Python, and workflow lint
-    if: &run-dev ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.event_name != 'workflow_dispatch' || !inputs.update_goldens) }}
+    if: &run-dev ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.event_name != 'workflow_dispatch' || (!inputs.update_goldens && !inputs.format_dart)) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -298,9 +302,54 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  format-dart:
+    name: Upload dart format patch
+    if: github.event_name == 'workflow_dispatch' && inputs.format_dart && !inputs.update_goldens && !inputs.cloud_build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Flutter from pinned commit
+        run: |
+          mkdir -p "$RUNNER_TEMP/flutter"
+          git -C "$RUNNER_TEMP/flutter" init
+          git -C "$RUNNER_TEMP/flutter" remote add origin https://github.com/flutter/flutter.git
+          git -C "$RUNNER_TEMP/flutter" fetch --depth 1 origin \
+            "refs/tags/$FLUTTER_VERSION:refs/tags/$FLUTTER_VERSION"
+          git -C "$RUNNER_TEMP/flutter" checkout --detach "refs/tags/$FLUTTER_VERSION"
+          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = "$FLUTTER_COMMIT"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+
+      - name: Resolve locked packages
+        working-directory: apps/usque_gui
+        run: flutter --suppress-analytics pub get --enforce-lockfile
+
+      - name: Format Dart
+        working-directory: apps/usque_gui
+        run: dart format lib test
+
+      - name: Upload dart format patch
+        run: |
+          set -euo pipefail
+          git diff --binary > "$RUNNER_TEMP/dart-format.patch"
+          test -s "$RUNNER_TEMP/dart-format.patch"
+          echo "PATCH=$RUNNER_TEMP/dart-format.patch" >> "$GITHUB_ENV"
+
+      - name: Publish patch artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dart-format-patch
+          path: ${{ env.PATCH }}
+          if-no-files-found: error
+          retention-days: 7
+
   cloud-build:
     name: Cloud debug build (Rust workspace and Linux preview)
-    if: github.event_name == 'workflow_dispatch' && inputs.cloud_build && !inputs.update_goldens
+    if: github.event_name == 'workflow_dispatch' && inputs.cloud_build && !inputs.update_goldens && !inputs.format_dart
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:

@@ -962,7 +962,7 @@ class _BrandPane extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: <Widget>[
                               Text(
-                                'Usque',
+                                'Voidline',
                                 style: theme.textTheme.displayMedium?.copyWith(
                                   color: theme.colorScheme.onSurface,
                                 ),
@@ -1238,7 +1238,7 @@ class _StepHeading extends StatelessWidget {
   final String title;
   final String? body;
 
-  /// Shows the Usque mark in place of the step's tile, for a welcome that
+  /// Shows the Voidline mark in place of the step's tile, for a welcome that
   /// has no brand pane beside it.
   final bool brand;
 
