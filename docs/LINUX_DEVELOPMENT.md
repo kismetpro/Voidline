@@ -1,5 +1,9 @@
 # Linux and WSL development / Linux 与 WSL 开发
 
+For a storage-constrained checkout, prefer the lightweight local checks and
+GitHub Actions build loop in [Development workflow](DEV_WORKFLOW.md). The full
+native Linux toolchain below is optional when Rust and Flutter run in CI.
+
 Use the Linux checkout for editing, Rust tests, Flutter widget and Linux golden
 tests, Android compile/static checks and an interactive UI preview. These commands
 use Linux tools without reading or synchronizing a Windows checkout. Windows

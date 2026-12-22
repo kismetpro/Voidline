@@ -3,9 +3,6 @@ name: CI
 on:
   push:
     branches: [main, dev, 'release/**']
-  pull_request:
-    branches: [main, dev]
-    types: [opened, synchronize, reopened, ready_for_review, edited]
   workflow_dispatch:
 
 concurrency:
@@ -450,7 +447,13 @@ jobs:
         run: go mod verify
 
       - name: Verify archived source against fork point
-        run: python tool/verify_oracle_archive.py
+        run: |
+          set -euo pipefail
+          commit="$(cat oracle/go/UPSTREAM_COMMIT)"
+          if ! git cat-file -e "${commit}^{commit}" 2>/dev/null; then
+            git fetch --no-tags --depth 1 https://github.com/Diniboy1123/usque.git "$commit"
+          fi
+          python tool/verify_oracle_archive.py
 
       - name: Test oracle
         working-directory: oracle/go

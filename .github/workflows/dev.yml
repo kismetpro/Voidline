@@ -1,0 +1,342 @@
+name: Dev
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+    inputs:
+      cloud_build:
+        description: Compile the Rust workspace and Linux debug preview on Ubuntu
+        type: boolean
+        default: false
+      update_goldens:
+        description: Regenerate golden images and upload artifacts for review (never auto-commit)
+        type: boolean
+        default: false
+
+concurrency:
+  group: dev-${{ github.event.pull_request.number || github.ref }}${{ inputs.update_goldens && '-goldens' || '' }}${{ inputs.cloud_build && '-build' || '' }}
+  cancel-in-progress: ${{ !inputs.update_goldens && !inputs.cloud_build }}
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  CMAKE_GENERATOR: Ninja
+  FLUTTER_COMMIT: 84fc5cbb223bc12f83d65b647ff8a56caf779ffd
+  FLUTTER_VERSION: 3.44.7
+
+jobs:
+  policy:
+    name: Policy, Python, and workflow lint
+    if: &run-dev ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.event_name != 'workflow_dispatch' || !inputs.update_goldens) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install and verify Ruff 0.16.0
+        run: |
+          python -m pip install "ruff==0.16.0"
+          test "$(ruff --version)" = "ruff 0.16.0"
+
+      - name: Ruff lint and format check
+        run: |
+          ruff check tool
+          ruff format --check tool
+
+      - name: Repository policy and embedded source checks
+        run: |
+          python tool/check_repository_policy.py
+          python tool/check_openvpn_sources.py
+
+      - name: Fast tooling unit tests
+        run: |
+          python -m unittest discover -s tool -p "test_dev_local.py" -v
+          python -m unittest discover -s tool -p "test_linux_dev.py" -v
+          python -m unittest discover -s tool -p "test_check_repository_policy.py" -v
+          python -m unittest discover -s tool -p "test_check_openvpn_sources.py" -v
+
+      - name: Install Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: 1.26.4
+          check-latest: false
+          cache: false
+
+      - name: Install pinned actionlint
+        run: go install github.com/rhysd/actionlint/cmd/actionlint@914e7df21a07ef503a81201c76d2b11c789d3fca # v1.7.12
+
+      - name: Lint workflows
+        run: actionlint -no-color
+
+  rust:
+    name: Rust format, lint, and tests
+    if: *run-dev
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pinned Rust toolchain
+        run: |
+          rustup toolchain install 1.97.1 --profile minimal --component clippy,rustfmt
+          rustup default 1.97.1
+
+      - name: Verify formatting
+        run: |
+          cargo fmt --all --check
+          rustfmt \
+            --edition 2021 \
+            --check third_party/boring-sys-4.22.0/build/main.rs
+
+      - name: Lint
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Test
+        run: cargo test --workspace --all-targets --locked
+
+  flutter:
+    name: Flutter analysis, widgets, Linux goldens, and preview build
+    if: *run-dev
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Flutter from pinned commit
+        run: |
+          mkdir -p "$RUNNER_TEMP/flutter"
+          git -C "$RUNNER_TEMP/flutter" init
+          git -C "$RUNNER_TEMP/flutter" remote add origin https://github.com/flutter/flutter.git
+          git -C "$RUNNER_TEMP/flutter" fetch --depth 1 origin \
+            "refs/tags/$FLUTTER_VERSION:refs/tags/$FLUTTER_VERSION"
+          git -C "$RUNNER_TEMP/flutter" checkout --detach "refs/tags/$FLUTTER_VERSION"
+          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = "$FLUTTER_COMMIT"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+
+      - name: Verify Flutter revision
+        run: |
+          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = "$FLUTTER_COMMIT"
+          flutter --suppress-analytics --version
+
+      - name: Resolve locked packages
+        working-directory: apps/usque_gui
+        run: flutter --suppress-analytics pub get --enforce-lockfile
+
+      - name: Format
+        working-directory: apps/usque_gui
+        run: dart format --output=none --set-exit-if-changed lib test
+
+      - name: Analyze
+        working-directory: apps/usque_gui
+        run: flutter --suppress-analytics analyze --no-pub
+
+      - name: Test
+        working-directory: apps/usque_gui
+        run: flutter --suppress-analytics test --no-pub --exclude-tags golden
+
+      - name: Compare reviewed Linux golden images
+        working-directory: apps/usque_gui
+        run: |
+          test "$(uname -m)" = x86_64
+          flutter --suppress-analytics test --no-pub --tags linux-golden
+
+      - name: Preserve Linux golden differences
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-golden-differences
+          path: apps/usque_gui/test/failures/**
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Install Linux preview build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev
+
+      - name: Compile Linux debug UI preview
+        working-directory: apps/usque_gui
+        run: flutter --suppress-analytics build linux --debug --no-pub -t lib/main_preview.dart
+
+  windows-goldens:
+    name: Flutter golden images (Windows)
+    if: *run-dev
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Flutter from pinned commit
+        shell: pwsh
+        run: |
+          Set-StrictMode -Version Latest
+          $ErrorActionPreference = "Stop"
+          $flutter = Join-Path $env:RUNNER_TEMP "flutter"
+          git init $flutter
+          git -C $flutter remote add origin https://github.com/flutter/flutter.git
+          $tagRef = "refs/tags/$($env:FLUTTER_VERSION)"
+          $refspec = "$($tagRef):$($tagRef)"
+          git -C $flutter fetch --depth 1 origin $refspec
+          git -C $flutter checkout --detach $tagRef
+          if ((git -C $flutter rev-parse HEAD) -ne $env:FLUTTER_COMMIT) {
+            throw "Flutter revision mismatch."
+          }
+          (Join-Path $flutter "bin") | Out-File -FilePath $env:GITHUB_PATH -Append
+
+      - name: Verify Flutter revision
+        run: flutter --suppress-analytics --version
+
+      - name: Resolve locked packages
+        working-directory: apps/usque_gui
+        run: flutter --suppress-analytics pub get --enforce-lockfile
+
+      - name: Compare reviewed golden images
+        working-directory: apps/usque_gui
+        run: flutter --suppress-analytics test --no-pub --tags golden
+
+  update-linux-goldens:
+    name: Upload refreshed Linux golden images
+    if: github.event_name == 'workflow_dispatch' && inputs.update_goldens
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Flutter from pinned commit
+        run: |
+          mkdir -p "$RUNNER_TEMP/flutter"
+          git -C "$RUNNER_TEMP/flutter" init
+          git -C "$RUNNER_TEMP/flutter" remote add origin https://github.com/flutter/flutter.git
+          git -C "$RUNNER_TEMP/flutter" fetch --depth 1 origin \
+            "refs/tags/$FLUTTER_VERSION:refs/tags/$FLUTTER_VERSION"
+          git -C "$RUNNER_TEMP/flutter" checkout --detach "refs/tags/$FLUTTER_VERSION"
+          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = "$FLUTTER_COMMIT"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+
+      - name: Resolve locked packages
+        working-directory: apps/usque_gui
+        run: flutter --suppress-analytics pub get --enforce-lockfile
+
+      - name: Regenerate Linux golden images
+        working-directory: apps/usque_gui
+        run: flutter --suppress-analytics test --no-pub --tags linux-golden --update-goldens
+
+      - name: Upload Linux golden images
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: goldens-linux
+          path: apps/usque_gui/test/goldens/linux/*.png
+          if-no-files-found: error
+          retention-days: 7
+
+  update-windows-goldens:
+    name: Upload refreshed Windows golden images
+    if: github.event_name == 'workflow_dispatch' && inputs.update_goldens
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Flutter from pinned commit
+        shell: pwsh
+        run: |
+          Set-StrictMode -Version Latest
+          $ErrorActionPreference = "Stop"
+          $flutter = Join-Path $env:RUNNER_TEMP "flutter"
+          git init $flutter
+          git -C $flutter remote add origin https://github.com/flutter/flutter.git
+          $tagRef = "refs/tags/$($env:FLUTTER_VERSION)"
+          $refspec = "$($tagRef):$($tagRef)"
+          git -C $flutter fetch --depth 1 origin $refspec
+          git -C $flutter checkout --detach $tagRef
+          if ((git -C $flutter rev-parse HEAD) -ne $env:FLUTTER_COMMIT) {
+            throw "Flutter revision mismatch."
+          }
+          (Join-Path $flutter "bin") | Out-File -FilePath $env:GITHUB_PATH -Append
+
+      - name: Resolve locked packages
+        working-directory: apps/usque_gui
+        run: flutter --suppress-analytics pub get --enforce-lockfile
+
+      - name: Regenerate Windows golden images
+        working-directory: apps/usque_gui
+        run: flutter --suppress-analytics test --no-pub --tags golden --update-goldens
+
+      - name: Upload Windows golden images
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: goldens-windows
+          path: apps/usque_gui/test/goldens/*.png
+          if-no-files-found: error
+          retention-days: 7
+
+  cloud-build:
+    name: Cloud debug build (Rust workspace and Linux preview)
+    if: github.event_name == 'workflow_dispatch' && inputs.cloud_build && !inputs.update_goldens
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pinned Rust toolchain
+        run: |
+          rustup toolchain install 1.97.1 --profile minimal
+          rustup default 1.97.1
+
+      - name: Install Flutter from pinned commit
+        run: |
+          mkdir -p "$RUNNER_TEMP/flutter"
+          git -C "$RUNNER_TEMP/flutter" init
+          git -C "$RUNNER_TEMP/flutter" remote add origin https://github.com/flutter/flutter.git
+          git -C "$RUNNER_TEMP/flutter" fetch --depth 1 origin \
+            "refs/tags/$FLUTTER_VERSION:refs/tags/$FLUTTER_VERSION"
+          git -C "$RUNNER_TEMP/flutter" checkout --detach "refs/tags/$FLUTTER_VERSION"
+          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = "$FLUTTER_COMMIT"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+
+      - name: Install Linux preview build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev
+
+      - name: Compile Rust debug workspace
+        run: cargo build --workspace --locked
+
+      - name: Resolve locked Flutter packages
+        working-directory: apps/usque_gui
+        run: flutter --suppress-analytics pub get --enforce-lockfile
+
+      - name: Compile Linux debug UI preview
+        working-directory: apps/usque_gui
+        run: flutter --suppress-analytics build linux --debug --no-pub -t lib/main_preview.dart
