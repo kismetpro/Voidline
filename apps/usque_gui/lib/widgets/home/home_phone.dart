@@ -28,38 +28,55 @@ class HomePhoneHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Row(
-      children: [
-        Semantics(
-          label: 'Voidline',
-          header: true,
-          excludeSemantics: true,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const UsqueLogo(size: 40),
-              const SizedBox(width: UsqueSpace.s),
-              Text('Voidline', style: theme.textTheme.titleLarge),
-            ],
-          ),
-        ),
-        const SizedBox(width: UsqueSpace.m),
-        Expanded(
-          child: Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: ControllerSelector<(String, String)>(
-              controller: controller,
-              active: (app) => app.section == AppSection.home,
-              selector: (app) => (
-                app.strings.accountName(app.activeProfile),
-                app.strings.catalogId,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final brandMaxWidth = constraints.hasBoundedWidth
+            ? constraints.maxWidth * 0.55
+            : 180.0;
+        return Row(
+          children: [
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: brandMaxWidth),
+              child: Semantics(
+                label: 'Voidline',
+                header: true,
+                excludeSemantics: true,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const UsqueLogo(size: 40),
+                    const SizedBox(width: UsqueSpace.s),
+                    Flexible(
+                      child: Text(
+                        'Voidline',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleLarge,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              builder: (context, view) =>
-                  _AccountChip(controller: controller, name: view.$1),
             ),
-          ),
-        ),
-      ],
+            const SizedBox(width: UsqueSpace.m),
+            Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: ControllerSelector<(String, String)>(
+                  controller: controller,
+                  active: (app) => app.section == AppSection.home,
+                  selector: (app) => (
+                    app.strings.accountName(app.activeProfile),
+                    app.strings.catalogId,
+                  ),
+                  builder: (context, view) =>
+                      _AccountChip(controller: controller, name: view.$1),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }
