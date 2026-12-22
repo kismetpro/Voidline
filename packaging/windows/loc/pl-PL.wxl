@@ -19,7 +19,7 @@
     Value="Naprawa nie jest obsługiwana" />
   <String
     Id="UsqueRepairDescription"
-    Value="Naprawa mogłaby przerwać uprzywilejowany stan odzyskiwania sieci. Wybierz Usuń, aby odinstalować Usque, a następnie zainstaluj ponownie; dane użytkownika zostaną zachowane, chyba że wyraźnie wybierzesz usunięcie. Instalacja nowszego wydania jest również obsługiwana." />
+    Value="Naprawa mogłaby przerwać uprzywilejowany stan odzyskiwania sieci. Wybierz Usuń, aby odinstalować Voidline, a następnie zainstaluj ponownie; dane użytkownika zostaną zachowane, chyba że wyraźnie wybierzesz usunięcie. Instalacja nowszego wydania jest również obsługiwana." />
   <String
     Id="UsqueRepairOk"
     Value="OK" />

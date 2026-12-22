@@ -4,8 +4,8 @@
   xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui"
   RequiredVersion="5.0.2">
   <Package
-    Name="Usque $(DisplayVersion)"
-    Manufacturer="Usque contributors"
+    Name="Voidline $(DisplayVersion)"
+    Manufacturer="Voidline contributors"
     ProductCode="$(ProductCode)"
     Version="$(MsiVersion)"
     UpgradeCode="076CF387-E447-4666-9153-2DA16049A390"
@@ -97,14 +97,14 @@
     </Property>
     <Launch
       Condition="Installed OR (VersionNT64 AND WINDOWSBUILDNUMBER &gt;= 19041)"
-      Message="Usque requires 64-bit Windows 10 2004 (build 19041) or newer." />
+      Message="Voidline requires 64-bit Windows 10 2004 (build 19041) or newer." />
 
     <StandardDirectory Id="ProgramFiles64Folder">
-      <Directory Id="INSTALLFOLDER" Name="Usque" />
+      <Directory Id="INSTALLFOLDER" Name="Voidline" />
     </StandardDirectory>
     <!-- ProgramMenuFolder resolves to the all-users menu for this package. -->
     <StandardDirectory Id="ProgramMenuFolder">
-      <Directory Id="UsqueProgramMenuFolder" Name="Usque" />
+      <Directory Id="UsqueProgramMenuFolder" Name="Voidline" />
     </StandardDirectory>
 
     <Component
@@ -162,8 +162,8 @@
       Guid="6A2E04E2-7E76-48B4-A7E3-3B219F986872">
       <Shortcut
         Id="UsqueStartMenuShortcut"
-        Name="Usque"
-        Description="Usque"
+        Name="Voidline"
+        Description="Voidline"
         Target="[INSTALLFOLDER]usque.exe"
         WorkingDirectory="INSTALLFOLDER"
         Icon="UsqueProductIcon.ico"
@@ -204,8 +204,8 @@
       <ServiceInstall
         Id="UsqueAgentServiceInstall"
         Name="UsqueAgent"
-        DisplayName="Usque Agent"
-        Description="Least-privilege service for Usque network state."
+        DisplayName="Voidline Agent"
+        Description="Least-privilege service for Voidline network state."
         Arguments="--service --signer-sha256 $(SignerSha256)"
         Type="ownProcess"
         Start="demand"
@@ -264,7 +264,7 @@
         Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\Usque"
         Name="Publisher"
         Type="string"
-        Value="Usque contributors" />
+        Value="Voidline contributors" />
       <RegistryValue
         Root="HKLM"
         Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\Usque"
@@ -374,7 +374,7 @@
       Return="check" />
     <CustomAction
       Id="RejectUnsupportedMaintenance"
-      Error="Repair, modify, and patch operations are not supported because Usque may own crash-recovery network state. Uninstall and reinstall Usque, or install a newer release instead." />
+      Error="Repair, modify, and patch operations are not supported because Voidline may own crash-recovery network state. Uninstall and reinstall Voidline, or install a newer release instead." />
     <InstallUISequence>
       <Custom
         Action="SetPayloadReinstallMode"
@@ -418,7 +418,7 @@
         Condition='REMOVE~="ALL" AND NOT UPGRADINGPRODUCTCODE' />
     </InstallExecuteSequence>
 
-    <Feature Id="Complete" Title="Usque" Level="1">
+    <Feature Id="Complete" Title="Voidline" Level="1">
       <ComponentRef Id="UsqueGuiComponent" />
       <ComponentRef Id="UsqueShortcutComponent" />
       <ComponentRef Id="UsqueEngineComponent" />

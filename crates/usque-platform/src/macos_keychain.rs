@@ -29,7 +29,7 @@ use crate::{SecretRecord, SecretVault, VaultError};
 const MAX_SECRET_BYTES: usize = 5 * 512;
 const KEYCHAIN_SERVICE: &str = "io.github.georgexie2333.usque.identity";
 #[cfg(target_os = "macos")]
-const KEYCHAIN_LABEL: &str = "Usque";
+const KEYCHAIN_LABEL: &str = "Voidline";
 const ERR_SEC_ITEM_NOT_FOUND: i32 = -25_300;
 const MAX_CACHED_RECORDS: usize = 256;
 

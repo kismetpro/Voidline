@@ -71,7 +71,7 @@ hardware. Builds serialize access to Flutter's shared build directory.
 
 The output directory is `build/macos-development/<architecture>/`:
 
-- `Usque.app`
+- `Voidline.app`
 - `usque-v<version>-macos-arm64.dmg` or
   `usque-v<version>-macos-x86_64.dmg`
 - A SHA-256 file, development manifest, and SPDX 2.3 file inventory.
@@ -96,13 +96,13 @@ release SBOM process.
 ```sh
 python3 tool/macos_package.py package \
   --arch arm64 --version 0.4.0 --build-number 33 \
-  --app apps/usque_gui/build/macos/Build/Products/Release/Usque.app \
+  --app apps/usque_gui/build/macos/Build/Products/Release/Voidline.app \
   --engine target/aarch64-apple-darwin/release/usque-engine \
   --agent target/aarch64-apple-darwin/release/usque-agent \
   --agent-maintenance build/macos-agent/arm64/usque-agent-maintenance
 
 python3 tool/macos_package.py inspect \
-  --arch arm64 --app build/macos-development/arm64/Usque.app
+  --arch arm64 --app build/macos-development/arm64/Voidline.app
 ```
 
 Assembly copies only generated bundles. It does not change installed

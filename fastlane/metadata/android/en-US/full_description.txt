@@ -31,8 +31,8 @@ Unofficial client compatible with Cloudflare® WARP® services for Android and A
 <li>Logs default to INFO and are limited to 7 days or 20 MiB</li>
 </ul>
 
-Usque is an independent project. It is not affiliated with, sponsored by, or endorsed by Cloudflare, Inc. Cloudflare and WARP are trademarks and/or registered trademarks of Cloudflare, Inc. in the United States and other jurisdictions. Use of consumer WARP services remains subject to Cloudflare's terms and privacy policy.
+Voidline is an independent project. It is not affiliated with, sponsored by, or endorsed by Cloudflare, Inc. Cloudflare and WARP are trademarks and/or registered trademarks of Cloudflare, Inc. in the United States and other jurisdictions. Use of consumer WARP services remains subject to Cloudflare's terms and privacy policy.
 
-Connecting requires registering a free Consumer WARP account (optionally with a WARP License Key) or importing a config.json created by upstream usque or another Usque app. Official packages are published on GitHub Releases.
+Connecting requires registering a free Consumer WARP account (optionally with a WARP License Key) or importing a config.json created by upstream usque or another Voidline app. Official packages are published on GitHub Releases.
 
 First-party source is AGPL-3.0 licensed. Third-party components keep their own licenses (OpenVPN 3 Core MPL-2.0, Mbed TLS Apache-2.0, BoringTun BSD-3-Clause).

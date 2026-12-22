@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Usque
+Name=Voidline
 Comment=Desktop client compatible with Cloudflare WARP
 Exec=usque %u
 Icon=io.github.georgexie2333.usque

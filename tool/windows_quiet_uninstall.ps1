@@ -14,14 +14,14 @@ function Get-UsqueInstalledHelperPath {
     $product = $null
     try {
         $product = $machine.OpenSubKey('Software\Usque')
-        if ($null -eq $product) { throw "Usque is not registered." }
+        if ($null -eq $product) { throw "Voidline is not registered." }
         $directory = $product.GetValue(
             "InstallLocation",
             $null,
             [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames
         )
         if ($directory -isnot [string] -or -not [IO.Path]::IsPathRooted($directory)) {
-            throw "Usque has no absolute installation directory."
+            throw "Voidline has no absolute installation directory."
         }
         return [IO.Path]::GetFullPath([IO.Path]::Combine($directory, "usque-uninstall.exe"))
     }

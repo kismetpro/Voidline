@@ -219,7 +219,7 @@ try {
         $propertyMap[$property.Property] = $property.Value
     }
     Assert-Equal $propertyMap.ProductVersion $ExpectedMsiVersion "ProductVersion"
-    Assert-Equal $propertyMap.ProductName "Usque $ExpectedDisplayVersion" "ProductName"
+    Assert-Equal $propertyMap.ProductName "Voidline $ExpectedDisplayVersion" "ProductName"
     Assert-Equal $propertyMap.ProductLanguage $ExpectedMsiLanguage "ProductLanguage"
     if (-not [string]::IsNullOrWhiteSpace($ExpectedProductCode)) {
         $normalizedProductCode = "{$(([guid]$ExpectedProductCode).ToString('D').ToUpperInvariant())}"
@@ -300,7 +300,7 @@ try {
             -Columns @("Directory", "Parent", "DefaultDir")) `
         "INSTALLFOLDER directory"
     Assert-Equal $installDirectory.Parent "ProgramFiles64Folder" "INSTALLFOLDER parent"
-    Assert-Equal $installDirectory.DefaultDir "Usque" "INSTALLFOLDER default name"
+    Assert-Equal $installDirectory.DefaultDir "Voidline" "INSTALLFOLDER default name"
 
     $installLocationRegistry = Assert-OneRow `
     (Invoke-MsiQuery `
@@ -503,9 +503,9 @@ try {
             "IconIndex",
             "WorkingDirectory"
         )) `
-        "Usque Start Menu shortcut"
+        "Voidline Start Menu shortcut"
     Assert-Equal $shortcut.Directory "UsqueProgramMenuFolder" "shortcut directory"
-    Assert-Equal $shortcut.Name "Usque" "shortcut name"
+    Assert-Equal $shortcut.Name "Voidline" "shortcut name"
     Assert-Equal $shortcut.Component "UsqueShortcutComponent" "shortcut component"
     Assert-Equal $shortcut.Target "[INSTALLFOLDER]usque.exe" "non-advertised shortcut target"
     Assert-Equal $shortcut.Icon "UsqueProductIcon.ico" "shortcut icon"
@@ -537,7 +537,7 @@ try {
             -Database $database `
             -Query "SELECT ``Name`` FROM ``Icon`` WHERE ``Name``='UsqueProductIcon.ico'" `
             -Columns @("Name")) `
-        "Usque product icon"
+        "Voidline product icon"
     Assert-Equal $icon.Name "UsqueProductIcon.ico" "product icon identifier"
     $iconStreamSize = Get-MsiStreamSize `
         -Database $database `

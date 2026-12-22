@@ -19,7 +19,7 @@
     Value="Reparatur wird nicht unterstützt" />
   <String
     Id="UsqueRepairDescription"
-    Value="Eine Reparatur könnte den privilegierten Netzwerkwiederherstellungszustand unterbrechen. Wählen Sie Entfernen, um Usque zu deinstallieren, und installieren Sie es anschließend erneut. Benutzerdaten bleiben erhalten, sofern Sie die Löschung nicht ausdrücklich wählen. Die Installation einer neueren Version wird ebenfalls unterstützt." />
+    Value="Eine Reparatur könnte den privilegierten Netzwerkwiederherstellungszustand unterbrechen. Wählen Sie Entfernen, um Voidline zu deinstallieren, und installieren Sie es anschließend erneut. Benutzerdaten bleiben erhalten, sofern Sie die Löschung nicht ausdrücklich wählen. Die Installation einer neueren Version wird ebenfalls unterstützt." />
   <String
     Id="UsqueRepairOk"
     Value="OK" />

@@ -19,7 +19,7 @@
     Value="不支援修復" />
   <String
     Id="UsqueRepairDescription"
-    Value="修復可能中斷受保護的網路還原狀態。請選擇「移除」解除安裝 Usque，然後再安裝；除非你明確選擇刪除，否則會保留使用者資料。也支援安裝較新版本。" />
+    Value="修復可能中斷受保護的網路還原狀態。請選擇「移除」解除安裝 Voidline，然後再安裝；除非你明確選擇刪除，否則會保留使用者資料。也支援安裝較新版本。" />
   <String
     Id="UsqueRepairOk"
     Value="確定" />

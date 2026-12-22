@@ -476,25 +476,25 @@ import json, os, re, stat
 for path in ("/etc/usque", "/etc/usque/install.json"):
     info = os.lstat(path)
     if info.st_uid != 0 or info.st_mode & 0o022 or stat.S_ISLNK(info.st_mode):
-        raise SystemExit("Untrusted Usque installation record")
+        raise SystemExit("Untrusted Voidline installation record")
 fd = os.open("/etc/usque/install.json", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
 with os.fdopen(fd, "rb") as stream:
     if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
-        raise SystemExit("Invalid Usque installation record")
+        raise SystemExit("Invalid Voidline installation record")
     data = stream.read(8193)
 if len(data) > 8192:
-    raise SystemExit("Oversized Usque installation record")
+    raise SystemExit("Oversized Voidline installation record")
 d = json.loads(data)
 if not (d["schema_version"] == 1 and d["format"] == "{package_format}" and d["architecture"] == "{architecture}"):
-    raise SystemExit("Mixed Usque installations are not supported")
+    raise SystemExit("Mixed Voidline installations are not supported")
 {comparison}
 installed_version = release_version(d["version"])
 if "{version}" != "0.0.0" and installed_version > release_version("{version}"):
-    raise SystemExit("Usque version rollback is not supported")
+    raise SystemExit("Voidline version rollback is not supported")
 PY
   /usr/lib/usque/usque-update --prepare-remove
 elif [ -e /usr/lib/usque/usque-agent ]; then
-  echo 'Unrecognized Usque installation; refusing to overwrite it.' >&2
+  echo 'Unrecognized Voidline installation; refusing to overwrite it.' >&2
   exit 1
 fi
 """
@@ -532,7 +532,7 @@ def build_deb(root: Path, output: Path, version: str, architecture: str) -> None
         f"""Package: usque
 Version: {distribution_version(version)}
 Architecture: {architecture}
-Maintainer: Usque contributors <65408965+GeorgeXie2333@users.noreply.github.com>
+Maintainer: Voidline contributors <65408965+GeorgeXie2333@users.noreply.github.com>
 Section: net
 Priority: optional
 Depends: libc6 (>= 2.35), libstdc++6 (>= 12), libgtk-3-0, libsecret-1-0, libgl1, libgles2, systemd, policykit-1 | polkitd, policykit-1 | pkexec, nftables, iproute2, python3, desktop-file-utils
@@ -708,7 +708,7 @@ def build(args: argparse.Namespace) -> None:
             args.signing_key,
             test_signing=args.test_signing,
         )
-        appdir = temporary / "Usque.AppDir"
+        appdir = temporary / "Voidline.AppDir"
         shutil.copytree(root, appdir)
         copied = bundle_libraries(appdir / "usr/lib/usque", args.architecture)
         copied.update(bundle_gtk_resources(appdir))

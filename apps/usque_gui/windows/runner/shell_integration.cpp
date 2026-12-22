@@ -568,7 +568,7 @@ ItemResult CreateShortcut(const std::wstring& path,
   ComPtr<IStream> stream;
   if (FAILED(::CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER,
       IID_PPV_ARGS(&link))) || FAILED(link->SetPath(executable.c_str())) ||
-      FAILED(link->SetArguments(L"")) || FAILED(link->SetDescription(L"Usque")) ||
+      FAILED(link->SetArguments(L"")) || FAILED(link->SetDescription(L"Voidline")) ||
       FAILED(link->SetWorkingDirectory(executable.substr(
           0, executable.find_last_of(L"\\/")).c_str())) ||
       FAILED(link->SetIconLocation(executable.c_str(), 0)) ||

@@ -16,8 +16,8 @@
     transform is hash-protected inside the signed, attached Burn container.
   -->
   <Bundle
-    Name="Usque $(DisplayVersion) ($(Variant))"
-    Manufacturer="Usque contributors"
+    Name="Voidline $(DisplayVersion) ($(Variant))"
+    Manufacturer="Voidline contributors"
     Version="$(BundleVersion)"
     UpgradeCode="$(BundleUpgradeCode)"
     ProviderKey="Usque.Windows.$(Variant)"
@@ -25,7 +25,7 @@
     DisableModify="yes"
     DisableRemove="yes"
     IconSourceFile="$(IconPath)"
-    Copyright="Copyright (c) Usque contributors">
+    Copyright="Copyright (c) Voidline contributors">
 
     <BootstrapperApplication SourceFile="$(BootstrapperPath)" Name="usque-setup.exe">
       <Payload SourceFile="$(LicensePath)" Name="license.rtf" />

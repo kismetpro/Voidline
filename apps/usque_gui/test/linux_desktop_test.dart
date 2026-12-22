@@ -172,7 +172,7 @@ void main() {
       'LD_LIBRARY_PATH': '/tmp/appimage/lib',
       'GIO_EXTRA_MODULES': '/tmp/plugins',
       'APPDIR': '/tmp/appimage-mount',
-      'APPIMAGE': '/home/user/Usque.AppImage',
+      'APPIMAGE': '/home/user/Voidline.AppImage',
       'PATH': '/tmp/bin',
     });
     expect(environment['HOME'], '/home/user');
@@ -187,7 +187,7 @@ void main() {
     expect(environment.containsKey('LD_LIBRARY_PATH'), isFalse);
     expect(environment.containsKey('GIO_EXTRA_MODULES'), isFalse);
     expect(environment.containsKey('APPDIR'), isFalse);
-    expect(environment['APPIMAGE'], '/home/user/Usque.AppImage');
+    expect(environment['APPIMAGE'], '/home/user/Voidline.AppImage');
     expect(
       linuxInstalledEngineEnvironment({
         'APPIMAGE': 'relative.AppImage',
@@ -264,7 +264,7 @@ void main() {
         strings,
         const EngineException(
           'LINUX_USER_SESSION_REQUIRED',
-          'Usque cannot run as root.',
+          'Voidline cannot run as root.',
         ),
       );
       expect(message, strings.get('linux_user_session_required'));

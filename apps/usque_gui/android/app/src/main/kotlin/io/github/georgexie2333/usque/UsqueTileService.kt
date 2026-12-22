@@ -211,13 +211,13 @@ class UsqueTileService : TileService() {
                     QuickSettingsTileState.State.INACTIVE -> Tile.STATE_INACTIVE
                     QuickSettingsTileState.State.UNAVAILABLE -> Tile.STATE_UNAVAILABLE
                 }
-            label = "Usque"
+            label = "Voidline"
             val subtitleText = tileSubtitle(presentation.subtitle)
             contentDescription =
                 if (subtitleText == null) {
-                    "Usque"
+                    "Voidline"
                 } else {
-                    "Usque, $subtitleText"
+                    "Voidline, $subtitleText"
                 }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 subtitle = subtitleText

@@ -65,7 +65,7 @@ enum MaintenanceTests {
     }
     let root = try folder()
     defer { try? FileManager.default.removeItem(at: root) }
-    let beta = root.appendingPathComponent("Usque.app")
+    let beta = root.appendingPathComponent("Voidline.app")
     try app(beta, version: "0.3.6")
     let plist = try PropertyListSerialization.data(fromPropertyList: [
       "CFBundleIdentifier": MacReleaseTrust.identifier,
@@ -79,7 +79,7 @@ enum MaintenanceTests {
   private static func replacementAndRollback() throws {
     let root = try folder()
     defer { try? FileManager.default.removeItem(at: root) }
-    let current = root.appendingPathComponent("Usque.app")
+    let current = root.appendingPathComponent("Voidline.app")
     let candidate = root.appendingPathComponent("Candidate.app")
     try app(current, version: "1.0.0"); try app(candidate, version: "1.1.0")
     let transaction = try MacAppTransaction(root: root, verifier: FixtureVerifier())
@@ -94,7 +94,7 @@ enum MaintenanceTests {
   private static func failedVerificationPreservesPrevious() throws {
     let root = try folder()
     defer { try? FileManager.default.removeItem(at: root) }
-    let current = root.appendingPathComponent("Usque.app")
+    let current = root.appendingPathComponent("Voidline.app")
     let candidate = root.appendingPathComponent("Candidate.app")
     try app(current, version: "1.0.0"); try app(candidate, version: "1.1.0")
     let transaction = try MacAppTransaction(root: root, verifier: FixtureVerifier(rejectVersion: "1.1.0"))
@@ -106,7 +106,7 @@ enum MaintenanceTests {
   private static func tamperedRecoveryStops() throws {
     let root = try folder()
     defer { try? FileManager.default.removeItem(at: root) }
-    let current = root.appendingPathComponent("Usque.app")
+    let current = root.appendingPathComponent("Voidline.app")
     let candidate = root.appendingPathComponent("Candidate.app")
     try app(current, version: "1.0.0"); try app(candidate, version: "1.1.0")
     let transaction = try MacAppTransaction(root: root, verifier: FixtureVerifier())
@@ -119,7 +119,7 @@ enum MaintenanceTests {
   private static func confirmationRetainsBackup() throws {
     let root = try folder()
     defer { try? FileManager.default.removeItem(at: root) }
-    let current = root.appendingPathComponent("Usque.app")
+    let current = root.appendingPathComponent("Voidline.app")
     let candidate = root.appendingPathComponent("Candidate.app")
     try app(current, version: "1.0.0"); try app(candidate, version: "1.1.0")
     let transaction = try MacAppTransaction(root: root, verifier: FixtureVerifier(),
@@ -134,7 +134,7 @@ enum MaintenanceTests {
     try require(tryValue { try macUpdateArchitecture(read: { ["hw.cputype": 7][$0] }) } == "x86_64")
     let root = try folder()
     defer { try? FileManager.default.removeItem(at: root) }
-    let current = root.appendingPathComponent("Usque.app")
+    let current = root.appendingPathComponent("Voidline.app")
     let candidate = root.appendingPathComponent("Candidate.app")
     try app(current, version: "1.0.0", architecture: "x86_64")
     try app(candidate, version: "1.1.0", architecture: "arm64")
@@ -184,7 +184,7 @@ enum MaintenanceTests {
   private static func interruptedSwapRecovery() throws {
     let root = try folder()
     defer { try? FileManager.default.removeItem(at: root) }
-    let current = root.appendingPathComponent("Usque.app")
+    let current = root.appendingPathComponent("Voidline.app")
     let candidate = root.appendingPathComponent("Candidate.app")
     try app(current, version: "1.0.0"); try app(candidate, version: "1.1.0")
     let transaction = try MacAppTransaction(root: root, verifier: FixtureVerifier())
@@ -207,7 +207,7 @@ enum MaintenanceTests {
   private static func durableHealthRetry() throws {
     let root = try folder()
     defer { try? FileManager.default.removeItem(at: root) }
-    let current = root.appendingPathComponent("Usque.app")
+    let current = root.appendingPathComponent("Voidline.app")
     let candidate = root.appendingPathComponent("Candidate.app")
     try app(current, version: "1.0.0"); try app(candidate, version: "1.1.0")
     let journalPath = root.appendingPathComponent(".usque-update/transaction.json")
@@ -235,7 +235,7 @@ enum MaintenanceTests {
   private static func unverifiedHealthPreservesBackup() throws {
     let root = try folder()
     defer { try? FileManager.default.removeItem(at: root) }
-    let current = root.appendingPathComponent("Usque.app")
+    let current = root.appendingPathComponent("Voidline.app")
     let candidate = root.appendingPathComponent("Candidate.app")
     try app(current, version: "1.0.0"); try app(candidate, version: "1.1.0")
     let journal: MacAppTransaction.Journal
@@ -262,7 +262,7 @@ enum MaintenanceTests {
   private static func invalidTerminalJournal() throws {
     let root = try folder()
     defer { try? FileManager.default.removeItem(at: root) }
-    let current = root.appendingPathComponent("Usque.app")
+    let current = root.appendingPathComponent("Voidline.app")
     let candidate = root.appendingPathComponent("Candidate.app")
     try app(current, version: "1.0.0"); try app(candidate, version: "1.1.0")
     let transaction = try MacAppTransaction(root: root, verifier: FixtureVerifier())
@@ -282,7 +282,7 @@ enum MaintenanceTests {
   private static func rollbackRetainsHealthReceipt() throws {
     let root = try folder()
     defer { try? FileManager.default.removeItem(at: root) }
-    let current = root.appendingPathComponent("Usque.app")
+    let current = root.appendingPathComponent("Voidline.app")
     let candidate = root.appendingPathComponent("Candidate.app")
     try app(current, version: "1.0.0"); try app(candidate, version: "1.1.0")
     let transaction = try MacAppTransaction(root: root, verifier: FixtureVerifier(),

@@ -15,7 +15,7 @@ For setup and practical tutorials, start with the Wiki: [English](https://github
 
 设置步骤与实用教程见上述 Wiki 入口，中英文分别独立成页。
 
-## Use Usque / 使用指南
+## Use Voidline / 使用指南
 
 Continuous connection behavior and control compatibility: [English technical reference](CONTINUOUS_CONNECTION.md).
 
@@ -175,7 +175,7 @@ The [sanitized fixtures](../oracle/fixtures/README.md) explain the interoperabil
 inputs. The [Go README](../oracle/go/README.md) and
 [research notes](../oracle/go/RESEARCH.md) belong to the frozen upstream client,
 not this GUI product; their CLI commands and platform claims do not define
-Usque app behavior.
+Voidline app behavior.
 
 Third-party source and license notices remain with their components. Local
 changes are recorded separately for

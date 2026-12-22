@@ -1,4 +1,4 @@
-Usque 是面向 Android / Android TV 的兼容 Cloudflare® WARP® 服务的非官方客户端（另有 Windows、macOS 和 Linux 版本）。它将系统 VPN、SOCKS5 和 HTTP 代理整合在原生 Flutter 界面中，由 Rust MASQUE 引擎提供网络能力。需要 Android 8.0（API 26）或更高版本。
+Voidline 是面向 Android / Android TV 的兼容 Cloudflare® WARP® 服务的非官方客户端（另有 Windows、macOS 和 Linux 版本）。它将系统 VPN、SOCKS5 和 HTTP 代理整合在原生 Flutter 界面中，由 Rust MASQUE 引擎提供网络能力。需要 Android 8.0（API 26）或更高版本。
 
 <strong>联网方式（共用一条 WARP 连接，可同时使用）</strong>
 <ul>
@@ -31,8 +31,8 @@ Usque 是面向 Android / Android TV 的兼容 Cloudflare® WARP® 服务的非�
 <li>日志默认 INFO，最多保留 7 天或 20 MiB</li>
 </ul>
 
-Usque 为独立项目，与 Cloudflare, Inc. 无隶属、赞助或背书关系。Cloudflare 和 WARP 是 Cloudflare, Inc. 在美国及其他司法管辖区的商标和/或注册商标。使用个人版 WARP 服务须遵守 Cloudflare 的条款与隐私政策。
+Voidline 为独立项目，与 Cloudflare, Inc. 无隶属、赞助或背书关系。Cloudflare 和 WARP 是 Cloudflare, Inc. 在美国及其他司法管辖区的商标和/或注册商标。使用个人版 WARP 服务须遵守 Cloudflare 的条款与隐私政策。
 
-连接前需注册免费的个人版 WARP 账号（也可填写 WARP 许可证密钥），或导入上游 usque 及其他 Usque 应用生成的 config.json。正式安装包仅通过 GitHub Releases 发布。
+连接前需注册免费的个人版 WARP 账号（也可填写 WARP 许可证密钥），或导入上游 usque 及其他 Voidline 应用生成的 config.json。正式安装包仅通过 GitHub Releases 发布。
 
-Usque 第一方源代码采用 AGPL-3.0 许可，第三方组件保留各自许可（OpenVPN 3 Core MPL-2.0、Mbed TLS Apache-2.0、BoringTun BSD-3-Clause）。
+Voidline 第一方源代码采用 AGPL-3.0 许可，第三方组件保留各自许可（OpenVPN 3 Core MPL-2.0、Mbed TLS Apache-2.0、BoringTun BSD-3-Clause）。

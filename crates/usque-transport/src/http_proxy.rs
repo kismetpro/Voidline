@@ -436,7 +436,7 @@ fn proxy_auth_required() -> Response<ProxyBody> {
     );
     response.headers_mut().insert(
         PROXY_AUTHENTICATE,
-        HeaderValue::from_static(r#"Basic realm="Usque""#),
+        HeaderValue::from_static(r#"Basic realm="Voidline""#),
     );
     response
 }
@@ -1136,7 +1136,7 @@ mod tests {
         assert_eq!(missing.status(), StatusCode::PROXY_AUTHENTICATION_REQUIRED);
         assert_eq!(
             missing.headers()[PROXY_AUTHENTICATE],
-            r#"Basic realm="Usque""#
+            r#"Basic realm="Voidline""#
         );
 
         headers.insert(
@@ -1147,7 +1147,7 @@ mod tests {
         assert_eq!(wrong.status(), StatusCode::PROXY_AUTHENTICATION_REQUIRED);
         assert_eq!(
             wrong.headers()[PROXY_AUTHENTICATE],
-            r#"Basic realm="Usque""#
+            r#"Basic realm="Voidline""#
         );
 
         headers.insert(

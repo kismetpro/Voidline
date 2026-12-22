@@ -19,7 +19,7 @@
     Value="La reparación no es compatible" />
   <String
     Id="UsqueRepairDescription"
-    Value="La reparación podría interrumpir el estado de recuperación de red privilegiado. Elija Quitar para desinstalar Usque y vuelva a instalarlo; los datos de usuario se conservan salvo que seleccione explícitamente su eliminación. También se admite instalar una versión más reciente." />
+    Value="La reparación podría interrumpir el estado de recuperación de red privilegiado. Elija Quitar para desinstalar Voidline y vuelva a instalarlo; los datos de usuario se conservan salvo que seleccione explícitamente su eliminación. También se admite instalar una versión más reciente." />
   <String
     Id="UsqueRepairOk"
     Value="Aceptar" />

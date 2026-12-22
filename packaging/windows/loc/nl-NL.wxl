@@ -19,7 +19,7 @@
     Value="Repareren wordt niet ondersteund" />
   <String
     Id="UsqueRepairDescription"
-    Value="Repareren kan de bevoorrechte netwerkherstelsstatus onderbreken. Kies Verwijderen om Usque te deïnstalleren en installeer het daarna opnieuw; gebruikersgegevens blijven behouden tenzij u verwijdering expliciet selecteert. Het installeren van een nieuwere versie wordt ook ondersteund." />
+    Value="Repareren kan de bevoorrechte netwerkherstelsstatus onderbreken. Kies Verwijderen om Voidline te deïnstalleren en installeer het daarna opnieuw; gebruikersgegevens blijven behouden tenzij u verwijdering expliciet selecteert. Het installeren van een nieuwere versie wordt ook ondersteund." />
   <String
     Id="UsqueRepairOk"
     Value="OK" />
