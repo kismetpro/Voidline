@@ -65,8 +65,10 @@ class AboutScreen extends StatelessWidget {
                 key: const ValueKey('about-licenses'),
                 icon: LucideIcons.scrollText,
                 title: material.licensesPageTitle,
-                onTap: () =>
-                    showLicensePage(context: context, applicationName: 'Voidline'),
+                onTap: () => showLicensePage(
+                  context: context,
+                  applicationName: 'Voidline',
+                ),
               ),
             ],
           ),

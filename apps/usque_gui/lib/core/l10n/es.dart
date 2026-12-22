@@ -559,7 +559,8 @@ const Map<String, String> kEsCatalog = <String, String>{
   'diag_check_protection_route_ownership':
       'Rutas de red administradas por Voidline',
   'diag_check_protection_recovery_journal': 'Diario de recuperación',
-  'diag_fail_ENGINE_UNAVAILABLE': 'Servicio de conexión de Voidline no disponible',
+  'diag_fail_ENGINE_UNAVAILABLE':
+      'Servicio de conexión de Voidline no disponible',
   'diag_fail_AGENT_UNREACHABLE':
       'No se puede contactar con el servicio de red del sistema de Voidline',
   'diag_fail_VPN_SERVICE_UNAVAILABLE': 'Servicio VPN no disponible',

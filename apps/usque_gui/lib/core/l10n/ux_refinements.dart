@@ -110,7 +110,8 @@ const kUxRefinementCatalogs = <String, Map<String, String>>{
     'retry_disconnect': '切断を再試行',
     'disconnect_cleanup_failed': 'ネットワーク設定の復元を確認できませんでした。切断を再試行してください。',
     'hide_from_recents': "最近使ったアプリから非表示",
-    'hide_from_recents_help': "最近使ったアプリの一覧から Voidline を非表示にします。アプリアイコンから再び開けます。",
+    'hide_from_recents_help':
+        "最近使ったアプリの一覧から Voidline を非表示にします。アプリアイコンから再び開けます。",
     'hide_recents_failed': "最近使ったアプリの設定を確認できません。この機能を使う前に再試行してください。",
     'hide_recents_loading': "最近使ったアプリの設定を確認中…",
     'ks_standby': '接続時に有効',

@@ -111,7 +111,8 @@ const kLinuxDesktopCatalogs = <String, Map<String, String>>{
     'linux_service_repair': 'サービスを修復',
     'linux_keyring_unavailable':
         'Secret Service 対応のシステムキーリングをインストールするか、ロックを解除して再試行してください。認証情報は平文では保存されません。',
-    'linux_output_unavailable': 'インストールされている Linux 版 Voidline では、このオプションは利用できません。',
+    'linux_output_unavailable':
+        'インストールされている Linux 版 Voidline では、このオプションは利用できません。',
     'linux_proxy_unavailable':
         'システムプロキシは GNOME、KDE、Cinnamon、DDE のデスクトップセッションで利用できます。このデスクトップではローカルプロキシのアドレスを使用してください。',
     'linux_proxy_failed':

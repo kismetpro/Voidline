@@ -288,7 +288,8 @@ const Map<String, String> kZhCnCatalog = <String, String>{
   'per_app_bypass_enable': '绕过选中的应用',
   'per_app_bypass_on': '已绕过 {count} 个应用',
   'per_app_bypass_help': '勾选的应用直接联网，不经过 VPN。其他应用（包括新安装的应用）都使用 VPN。',
-  'per_app_bypass_scope': '被绕过的应用不经过 Voidline，因此 Voidline 的 DNS、广告拦截和分流规则对它们不生效。',
+  'per_app_bypass_scope':
+      '被绕过的应用不经过 Voidline，因此 Voidline 的 DNS、广告拦截和分流规则对它们不生效。',
   'per_app_bypass_lockdown_help':
       '若系统开启了“始终开启的 VPN”和“屏蔽未使用 VPN 的所有连接”，被绕过的应用会被拦截，而不是直连。',
   'per_app_search': '搜索应用',
@@ -532,7 +533,8 @@ const Map<String, String> kZhCnCatalog = <String, String>{
   'diag_fail_DIAGNOSTIC_DEPENDENCY_FAILED': '诊断依赖项失败',
   'diag_fail_INTERNAL': '内部错误',
   'diag_fix_try_http2': '请在“设置 → 高级网络设置”选择 HTTP/2 并应用修改，再尝试连接。',
-  'diag_fix_check_physical_network': '请确认不使用 Voidline 时 Wi-Fi 或移动网络能正常上网，再重试连接。',
+  'diag_fix_check_physical_network':
+      '请确认不使用 Voidline 时 Wi-Fi 或移动网络能正常上网，再重试连接。',
   'diag_fix_refresh_or_replace_identity':
       '请打开“账号”，点击该账号的“设置 WARP 账号”，重新登录或创建 WARP 账号后再连接。',
   'diag_fix_replace_identity': '请打开“账号 → 设置 WARP 账号”，重新登录或导入有效的 WARP 登录信息。',

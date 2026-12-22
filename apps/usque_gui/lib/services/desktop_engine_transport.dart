@@ -412,7 +412,10 @@ class DesktopEngineTransport {
   Future<void> relaunchMacosAppAfterCleanup() async {
     _throwIfDisposed();
     if (_relaunching) {
-      throw const EngineException('MACOS_AGENT_BUSY', 'Voidline is restarting.');
+      throw const EngineException(
+        'MACOS_AGENT_BUSY',
+        'Voidline is restarting.',
+      );
     }
     _relaunching = true;
     try {

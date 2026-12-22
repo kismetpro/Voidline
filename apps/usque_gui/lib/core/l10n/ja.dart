@@ -40,7 +40,8 @@ const Map<String, String> kJaCatalog = <String, String>{
   'tray_disconnect_profile': '現在のアカウントを切断',
   'tray_disconnect_exit': '切断して終了',
   'notice_connection_interrupted': '接続が中断されました。Voidline が復旧を試みています。',
-  'notice_connection_failed': 'Voidline は接続を維持できませんでした。詳細は Voidline を開いて確認してください。',
+  'notice_connection_failed':
+      'Voidline は接続を維持できませんでした。詳細は Voidline を開いて確認してください。',
   'notice_connection_restored': '接続が復旧しました。',
   'notice_kill_switch_blocking':
       '接続が復旧するか切断するまで、Kill Switch がネットワーク通信をブロックしています。',
@@ -384,7 +385,8 @@ const Map<String, String> kJaCatalog = <String, String>{
   'bypass_countries': '国・地域',
   'bypass_targets_hint':
       '1行にCIDR、IPまたはドメインを入力。ドメインは全サブドメインを含みます。独自の暗号化DNSを使うアプリはIPのみで判定します。',
-  'bypass_unsupported': 'このバージョンの Voidline はカスタムバイパス対象に対応していません。「設定」で更新を確認してください。',
+  'bypass_unsupported':
+      'このバージョンの Voidline はカスタムバイパス対象に対応していません。「設定」で更新を確認してください。',
   'bypass_limit': 'アドレス規則とドメインはそれぞれ最大256件です。',
   'routing_limit': 'アドレス規則とドメインはそれぞれ最大4096件、規則テキストは合計384 KBまでです。',
   'routing_search': 'ルールを検索',

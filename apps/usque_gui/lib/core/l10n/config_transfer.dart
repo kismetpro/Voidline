@@ -802,7 +802,8 @@ const kConfigTransferCatalogs = <String, Map<String, String>>{
   },
   'th': {
     'cfg_import_title': "นำเข้า config.json",
-    'cfg_import_subtitle': "ใช้ไฟล์บัญชีที่สร้างโดย usque หรือแอป Voidline อื่น",
+    'cfg_import_subtitle':
+        "ใช้ไฟล์บัญชีที่สร้างโดย usque หรือแอป Voidline อื่น",
     'cfg_relogin_title': "ลงชื่อเข้าใช้อีกครั้ง",
     'cfg_choose_file': "เลือก config.json…",
     'cfg_change_file': "เลือกไฟล์อื่น…",

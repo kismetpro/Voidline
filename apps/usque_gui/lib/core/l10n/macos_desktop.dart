@@ -86,7 +86,8 @@ const kMacDesktopEn = <String, String>{
 const kMacDesktopZhCN = <String, String>{
   'macos_onboarding_permissions_body': '你可以现在授权安装后台服务，也可以稍后在设置中安装。',
   'macos_keychain_locked': '点击“连接”即可授权访问钥匙串中的账户。',
-  'macos_keychain_permission': '尚未获得账户访问权限。请点击“连接”重试，在登录钥匙串弹窗中允许 Voidline 读取此账户。',
+  'macos_keychain_permission':
+      '尚未获得账户访问权限。请点击“连接”重试，在登录钥匙串弹窗中允许 Voidline 读取此账户。',
   'macos_keychain_unlock_title': '允许访问钥匙串',
   'macos_keychain_unlock_body':
       'macOS 需要你授权后，Voidline 才能打开已保存的账户。请输入登录密码并选择“始终允许”。一次授权即可打开所有账户，直到下次更新 Voidline。',
@@ -96,7 +97,8 @@ const kMacDesktopZhCN = <String, String>{
   'macos_service_missing': '未安装',
   'macos_service_incompatible': '服务不可用或版本不兼容',
   'macos_service_installed': '已安装',
-  'macos_service_install_hint': '虚拟网卡和系统代理需要此服务。首次安装需要管理员授权，安装成功后 Voidline 会自动重启。',
+  'macos_service_install_hint':
+      '虚拟网卡和系统代理需要此服务。首次安装需要管理员授权，安装成功后 Voidline 会自动重启。',
   'macos_service_refresh': '刷新服务状态',
   'macos_service_more': '更多服务操作',
   'macos_service_status_failed': '未能读取服务状态，请点刷新重试。',
@@ -135,7 +137,8 @@ const kMacDesktopZhCN = <String, String>{
 const kMacDesktopZhHant = <String, String>{
   'macos_onboarding_permissions_body': '你可以現在授權安裝背景服務，也可以稍後在設定中安裝。',
   'macos_keychain_locked': '按下「連線」即可授權存取鑰匙圈中的帳戶。',
-  'macos_keychain_permission': '尚未取得帳戶存取權限。請按下「連線」重試，在登入鑰匙圈提示中允許 Voidline 讀取此帳戶。',
+  'macos_keychain_permission':
+      '尚未取得帳戶存取權限。請按下「連線」重試，在登入鑰匙圈提示中允許 Voidline 讀取此帳戶。',
   'macos_keychain_unlock_title': '允許存取鑰匙圈',
   'macos_keychain_unlock_body':
       'macOS 需要你授權後，Voidline 才能開啟已儲存的帳戶。請輸入登入密碼並選擇「永遠允許」。一次授權即可開啟所有帳戶，直到下次更新 Voidline。',

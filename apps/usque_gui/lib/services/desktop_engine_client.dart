@@ -596,7 +596,9 @@ class DesktopEngineClient
             _observeSnapshot(event.snapshot);
             sink.add(event);
           } on Object catch (error) {
-            debugPrint('Voidline: ignored invalid engine event frame ($error).');
+            debugPrint(
+              'Voidline: ignored invalid engine event frame ($error).',
+            );
           }
         },
       ),

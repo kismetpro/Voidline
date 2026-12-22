@@ -133,7 +133,8 @@ const kEndpointPresetCatalogs = <String, Map<String, String>>{
     "endpoint_preset_only_hint": "Parar se a predefinição falhar.",
     "endpoint_preset_prefer_hint": "Recorrer a IPv4; o país pode mudar.",
     "endpoint_preset_fallback": "Alternativa IPv4",
-    "endpoint_preset_unsupported": "Atualize o Voidline para usar predefinições.",
+    "endpoint_preset_unsupported":
+        "Atualize o Voidline para usar predefinições.",
     "endpoint_preset_verify": "Verifique a conta primeiro.",
     "endpoint_preset_fallback_active":
         "Usando IPv4; o país pode ser diferente.",
@@ -149,7 +150,8 @@ const kEndpointPresetCatalogs = <String, Map<String, String>>{
     "endpoint_preset_only_hint": "Arrêter si le préréglage échoue.",
     "endpoint_preset_prefer_hint": "Repli en IPv4 ; le pays peut changer.",
     "endpoint_preset_fallback": "Adresse de repli IPv4",
-    "endpoint_preset_unsupported": "Mettez Voidline à jour pour les préréglages.",
+    "endpoint_preset_unsupported":
+        "Mettez Voidline à jour pour les préréglages.",
     "endpoint_preset_verify": "Vérifiez votre compte au préalable.",
     "endpoint_preset_fallback_active":
         "Repli en IPv4 ; le pays peut être différent.",
@@ -294,7 +296,8 @@ const kEndpointPresetCatalogs = <String, Map<String, String>>{
     "endpoint_preset_only_hint": "Dừng nếu thiết lập thất bại.",
     "endpoint_preset_prefer_hint": "Chuyển sang IPv4; quốc gia có thể đổi.",
     "endpoint_preset_fallback": "Địa chỉ IPv4 dự phòng",
-    "endpoint_preset_unsupported": "Cập nhật Voidline để dùng thiết lập có sẵn.",
+    "endpoint_preset_unsupported":
+        "Cập nhật Voidline để dùng thiết lập có sẵn.",
     "endpoint_preset_verify":
         "Hãy xác minh tài khoản để dùng thiết lập có sẵn.",
     "endpoint_preset_fallback_active":
