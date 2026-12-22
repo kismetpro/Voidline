@@ -48,7 +48,9 @@ jobs:
 
   dependency-review:
     name: Dependency review
-    if: ${{ !github.event.repository.private }}
+    # Public repositories created with the dependency graph disabled return 403
+    # from the dependency review API; enable it via repository variable when available.
+    if: ${{ !github.event.repository.private && vars.DEPENDENCY_REVIEW_ENABLED == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
