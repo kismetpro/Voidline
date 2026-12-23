@@ -1500,7 +1500,7 @@ class ExpressiveHeroCard extends StatelessWidget {
         ),
         if (showTrailing) ...<Widget>[
           const SizedBox(width: 12),
-          Flexible(child: trailing!),
+          trailing!,
         ],
       ],
     );
