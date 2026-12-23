@@ -694,38 +694,38 @@ class _ShellScreenState extends State<ShellScreen> {
                         onKeyEvent: (_, event) =>
                             _handleNavigationKey(event, vertical: false),
                         child: NavigationBar(
-                            labelTextStyle: WidgetStateProperty.resolveWith(
-                              (states) => _fitNavigationLabels(
-                                context,
-                                labels,
-                                Theme.of(context)
-                                    .navigationBarTheme
-                                    .labelTextStyle
-                                    ?.resolve(states),
-                                (constraints.maxWidth -
-                                            MediaQuery.paddingOf(
-                                              context,
-                                            ).horizontal) /
-                                        labels.length -
-                                    2,
-                              ),
+                          labelTextStyle: WidgetStateProperty.resolveWith(
+                            (states) => _fitNavigationLabels(
+                              context,
+                              labels,
+                              Theme.of(context)
+                                  .navigationBarTheme
+                                  .labelTextStyle
+                                  ?.resolve(states),
+                              (constraints.maxWidth -
+                                          MediaQuery.paddingOf(
+                                            context,
+                                          ).horizontal) /
+                                      labels.length -
+                                  2,
                             ),
-                            selectedIndex: selected,
-                            onDestinationSelected: (index) =>
-                                unawaited(_selectSection(sections[index])),
-                            destinations: List<NavigationDestination>.generate(
-                              labels.length,
-                              (index) => NavigationDestination(
-                                icon: Icon(_icons[sections[index]]),
-                                selectedIcon: Icon(_icons[sections[index]]),
-                                label: labels[index],
-                                tooltip: fullLabels[index],
-                              ),
+                          ),
+                          selectedIndex: selected,
+                          onDestinationSelected: (index) =>
+                              unawaited(_selectSection(sections[index])),
+                          destinations: List<NavigationDestination>.generate(
+                            labels.length,
+                            (index) => NavigationDestination(
+                              icon: Icon(_icons[sections[index]]),
+                              selectedIcon: Icon(_icons[sections[index]]),
+                              label: labels[index],
+                              tooltip: fullLabels[index],
                             ),
                           ),
                         ),
                       ),
-                    );
+                    ),
+            );
             if (!desktopShortcutsSupported) return scaffold;
             return Listener(
               behavior: HitTestBehavior.translucent,

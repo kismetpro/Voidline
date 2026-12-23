@@ -262,8 +262,7 @@ class _PowerButtonState extends State<_PowerButton> {
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: widget.onPressed,
-                onHighlightChanged: (value) =>
-                    setState(() => _pressed = value),
+                onHighlightChanged: (value) => setState(() => _pressed = value),
                 onHover: (value) => setState(() => _hovered = value),
                 onFocusChange: (value) => setState(() => _focused = value),
                 overlayColor: WidgetStatePropertyAll<Color>(
@@ -298,9 +297,7 @@ class _PowerButtonState extends State<_PowerButton> {
                                   ? LucideIcons.powerOff
                                   : LucideIcons.power,
                               size: 28 * widget.contentScale,
-                              color: enabled
-                                  ? foreground
-                                  : theme.disabledColor,
+                              color: enabled ? foreground : theme.disabledColor,
                             ),
                           SizedBox(height: 7 * widget.contentScale),
                           Text(
@@ -311,9 +308,7 @@ class _PowerButtonState extends State<_PowerButton> {
                               fontSize:
                                   (theme.textTheme.labelLarge?.fontSize ?? 14) *
                                   widget.contentScale,
-                              color: enabled
-                                  ? foreground
-                                  : theme.disabledColor,
+                              color: enabled ? foreground : theme.disabledColor,
                               fontWeight: FontWeight.w800,
                               letterSpacing: 0.2,
                             ),
@@ -410,11 +405,7 @@ class _RingPainter extends CustomPainter {
         final Offset tip =
             center + Offset(math.cos(head), math.sin(head)) * radius;
         canvas
-          ..drawCircle(
-            tip,
-            10,
-            Paint()..color = accent.withValues(alpha: 0.16),
-          )
+          ..drawCircle(tip, 10, Paint()..color = accent.withValues(alpha: 0.16))
           ..drawCircle(tip, 4, Paint()..color = accent);
       case RingMode.steady:
         canvas.drawCircle(
@@ -428,11 +419,7 @@ class _RingPainter extends CustomPainter {
         );
         lit
           ..shader = SweepGradient(
-            colors: <Color>[
-              accent.withValues(alpha: 0.72),
-              accent,
-              accent,
-            ],
+            colors: <Color>[accent.withValues(alpha: 0.72), accent, accent],
             stops: const <double>[0, 0.55, 1],
           ).createShader(rect);
         canvas.drawArc(rect, -math.pi / 2, 2 * math.pi * closed, false, lit);
