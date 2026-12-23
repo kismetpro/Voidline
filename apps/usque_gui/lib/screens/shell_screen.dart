@@ -8,6 +8,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../core/usque_theme.dart';
 import '../models/app_models.dart';
 import '../state/app_controller.dart';
+import '../ui/voidline_prism.dart';
 import '../widgets/animated_index_stack.dart';
 import '../widgets/controller_selector.dart';
 import '../widgets/desktop_shortcuts.dart';
@@ -148,6 +149,13 @@ class _ShellScreenState extends State<ShellScreen> {
     LogicalKeyboardKey.digit3,
     LogicalKeyboardKey.digit4,
   ];
+
+  static const _icons = <AppSection, IconData>{
+    AppSection.home: LucideIcons.house,
+    AppSection.profiles: LucideIcons.layers3,
+    AppSection.proxy: LucideIcons.waypoints,
+    AppSection.settings: LucideIcons.settings,
+  };
 
   @override
   void initState() {
@@ -428,13 +436,6 @@ class _ShellScreenState extends State<ShellScreen> {
     for (final section in AppSection.values) section: GlobalKey<TooltipState>(),
   };
 
-  static const _icons = <AppSection, IconData>{
-    AppSection.home: LucideIcons.house,
-    AppSection.profiles: LucideIcons.layers3,
-    AppSection.proxy: LucideIcons.waypoints,
-    AppSection.settings: LucideIcons.settings,
-  };
-
   KeyEventResult _handleNavigationKey(
     KeyEvent event, {
     required bool vertical,
@@ -500,252 +501,264 @@ class _ShellScreenState extends State<ShellScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return ControllerSelector<AppSection>(
-      controller: controller,
-      selector: (controller) => controller.section,
-      builder: (context, section) {
-        final sections = controller.availableSections;
-        final strings = controller.strings;
-        final labels = <String>[
-          strings.get('nav_home'),
-          strings.get('nav_profiles'),
-          strings.get('nav_proxy'),
-          strings.get('nav_settings'),
-        ];
-        final fullLabels = <String>[
-          strings.get('home'),
-          strings.get('profiles'),
-          strings.get('proxy'),
-          strings.get('settings'),
-        ];
-        final pages = <Widget>[
-          // Home subscribes per block, so it takes the controller directly.
-          HomeScreen(
-            key: const ValueKey<String>('home-page'),
-            controller: controller,
-            onOpenChainProxy: () => unawaited(_openChainProxy()),
-            onOpenDiagnostics: () => unawaited(_openDiagnostics()),
-          ),
-          SectionNavigator(
-            key: _sectionNavigators[AppSection.profiles],
-            active: section == AppSection.profiles,
-            rootName: '/profiles',
-            onSubpageChanged: _onSubpageChanged(AppSection.profiles),
-            onInteractionChanged: _nativeActionAvailabilityChanged,
-            builder: (context) => ProfilesScreen(
-              controller: controller,
-              gateObservation: true,
-              onOpenAccounts: controller.openAccounts,
-            ),
-          ),
-          ProxySection(
-            key: _proxySection,
-            navigatorKey: _sectionNavigators[AppSection.proxy]!,
-            controller: controller,
-            active: section == AppSection.proxy,
-            onSubpageChanged: _onSubpageChanged(AppSection.proxy),
-            onInteractionChanged: _nativeActionAvailabilityChanged,
-          ),
-          SectionNavigator(
-            key: _sectionNavigators[AppSection.settings],
-            active: section == AppSection.settings,
-            rootName: '/settings',
-            onSubpageChanged: _onSubpageChanged(AppSection.settings),
-            onInteractionChanged: _nativeActionAvailabilityChanged,
-            builder: (context) =>
-                ControllerSelector<
-                  ({
-                    ThemePreference theme,
-                    LocalePreference locale,
-                    bool startOnBoot,
-                    bool closeToTray,
-                    bool trayAvailable,
-                    bool hideFromRecents,
-                    bool hideFromRecentsKnown,
-                    bool hideFromRecentsBusy,
-                    bool recentsSettingsError,
-                    bool tunnelOutputSupported,
-                    bool networkQualitySupported,
-                    bool updateChecksEnabled,
-                    UpdateCheckResult? updateResult,
-                    UpdateOperationPhase updatePhase,
-                    int updateDownloadedBytes,
-                    int updateTotalBytes,
-                    String? updateError,
-                    String? downloadedUpdatePath,
-                    bool busy,
-                    String? error,
-                    String? notice,
-                    UsqueProfile profile,
-                  })
-                >(
-                  key: const ValueKey<String>('settings-controller-selector'),
+    return VoidlinePrismScope.guard(
+      context,
+      Builder(
+        builder: (context) => ControllerSelector<AppSection>(
+          controller: controller,
+          selector: (controller) => controller.section,
+          builder: (context, section) {
+            final sections = controller.availableSections;
+            final strings = controller.strings;
+            final labels = <String>[
+              strings.get('nav_home'),
+              strings.get('nav_profiles'),
+              strings.get('nav_proxy'),
+              strings.get('nav_settings'),
+            ];
+            final fullLabels = <String>[
+              strings.get('home'),
+              strings.get('profiles'),
+              strings.get('proxy'),
+              strings.get('settings'),
+            ];
+            final pages = <Widget>[
+              // Home subscribes per block, so it takes the controller directly.
+              HomeScreen(
+                key: const ValueKey<String>('home-page'),
+                controller: controller,
+                onOpenChainProxy: () => unawaited(_openChainProxy()),
+                onOpenDiagnostics: () => unawaited(_openDiagnostics()),
+              ),
+              SectionNavigator(
+                key: _sectionNavigators[AppSection.profiles],
+                active: section == AppSection.profiles,
+                rootName: '/profiles',
+                onSubpageChanged: _onSubpageChanged(AppSection.profiles),
+                onInteractionChanged: _nativeActionAvailabilityChanged,
+                builder: (context) => ProfilesScreen(
                   controller: controller,
-                  active: (controller) =>
-                      controller.section == AppSection.settings,
-                  selector: (controller) => (
-                    theme: controller.themePreference,
-                    locale: controller.localePreference,
-                    startOnBoot: controller.startOnBoot,
-                    closeToTray: controller.closeToTray,
-                    trayAvailable: controller.trayAvailable,
-                    hideFromRecents: controller.hideFromRecents,
-                    hideFromRecentsKnown: controller.hideFromRecentsKnown,
-                    hideFromRecentsBusy: controller.hideFromRecentsBusy,
-                    recentsSettingsError: controller.recentsSettingsError,
-                    tunnelOutputSupported: controller.tunnelOutputSupported,
-                    networkQualitySupported:
-                        controller.engineCapabilities?.networkQuality ?? false,
-                    updateChecksEnabled: controller.updateChecksEnabled,
-                    updateResult: controller.updateResult,
-                    updatePhase: controller.updatePhase,
-                    updateDownloadedBytes: controller.updateDownloadedBytes,
-                    updateTotalBytes: controller.updateTotalBytes,
-                    updateError: controller.updateError,
-                    downloadedUpdatePath: controller.downloadedUpdatePath,
-                    busy: controller.busy,
-                    error: controller.lastError,
-                    notice: controller.lastNotice,
-                    profile: controller.activeProfile,
-                  ),
-                  builder: (context, _) =>
-                      SettingsScreen(controller: controller),
-                ),
-          ),
-        ];
-        final selected = sections
-            .indexOf(section)
-            .clamp(0, sections.length - 1);
-
-        return LayoutBuilder(
-          builder: (context, constraints) {
-            final useRail = constraints.maxWidth >= ShellScreen.railBreakpoint;
-            final extended =
-                constraints.maxWidth >= ShellScreen.extendedBreakpoint;
-            final scaffold = Scaffold(
-              body: SafeArea(
-                bottom: false,
-                child: Row(
-                  children: <Widget>[
-                    if (useRail) ...<Widget>[
-                      Focus(
-                        canRequestFocus: false,
-                        onKeyEvent: (_, event) =>
-                            _handleNavigationKey(event, vertical: true),
-                        child: NavigationRail(
-                          extended: extended,
-                          scrollable: true,
-                          minWidth: _railMinWidth,
-                          minExtendedWidth: _railMinExtendedWidth,
-                          selectedIndex: selected,
-                          onDestinationSelected: (index) =>
-                              unawaited(_selectSection(sections[index])),
-                          labelType: extended
-                              ? NavigationRailLabelType.none
-                              : NavigationRailLabelType.all,
-                          leading: _RailLeading(extended: extended),
-                          destinations:
-                              List<NavigationRailDestination>.generate(
-                                labels.length,
-                                (index) => NavigationRailDestination(
-                                  icon: Tooltip(
-                                    message: fullLabels[index],
-                                    excludeFromSemantics: true,
-                                    child: Icon(_icons[sections[index]]),
-                                  ),
-                                  selectedIcon: Tooltip(
-                                    message: fullLabels[index],
-                                    excludeFromSemantics: true,
-                                    child: Icon(_icons[sections[index]]),
-                                  ),
-                                  label: Tooltip(
-                                    key: _destinationKeys[sections[index]],
-                                    message: fullLabels[index],
-                                    excludeFromSemantics: true,
-                                    child: Text(labels[index]),
-                                  ),
-                                  padding: _destinationPadding,
-                                ),
-                              ),
-                        ),
-                      ),
-                      VerticalDivider(
-                        width: 1,
-                        thickness: 1,
-                        color: UsqueTokens.of(context).hairline,
-                      ),
-                    ],
-                    Expanded(
-                      key: const ValueKey('shell-content'),
-                      child: AnimatedIndexStack(
-                        index: selected,
-                        children: pages,
-                      ),
-                    ),
-                  ],
+                  gateObservation: true,
+                  onOpenAccounts: controller.openAccounts,
                 ),
               ),
-              bottomNavigationBar: useRail || _subpageOpen.contains(section)
-                  ? null
-                  : DecoratedBox(
-                      decoration: BoxDecoration(
-                        border: Border(
-                          top: BorderSide(
+              ProxySection(
+                key: _proxySection,
+                navigatorKey: _sectionNavigators[AppSection.proxy]!,
+                controller: controller,
+                active: section == AppSection.proxy,
+                onSubpageChanged: _onSubpageChanged(AppSection.proxy),
+                onInteractionChanged: _nativeActionAvailabilityChanged,
+              ),
+              SectionNavigator(
+                key: _sectionNavigators[AppSection.settings],
+                active: section == AppSection.settings,
+                rootName: '/settings',
+                onSubpageChanged: _onSubpageChanged(AppSection.settings),
+                onInteractionChanged: _nativeActionAvailabilityChanged,
+                builder: (context) =>
+                    ControllerSelector<
+                      ({
+                        ThemePreference theme,
+                        LocalePreference locale,
+                        bool startOnBoot,
+                        bool closeToTray,
+                        bool trayAvailable,
+                        bool hideFromRecents,
+                        bool hideFromRecentsKnown,
+                        bool hideFromRecentsBusy,
+                        bool recentsSettingsError,
+                        bool tunnelOutputSupported,
+                        bool networkQualitySupported,
+                        bool updateChecksEnabled,
+                        UpdateCheckResult? updateResult,
+                        UpdateOperationPhase updatePhase,
+                        int updateDownloadedBytes,
+                        int updateTotalBytes,
+                        String? updateError,
+                        String? downloadedUpdatePath,
+                        bool busy,
+                        String? error,
+                        String? notice,
+                        UsqueProfile profile,
+                      })
+                    >(
+                      key: const ValueKey<String>(
+                        'settings-controller-selector',
+                      ),
+                      controller: controller,
+                      active: (controller) =>
+                          controller.section == AppSection.settings,
+                      selector: (controller) => (
+                        theme: controller.themePreference,
+                        locale: controller.localePreference,
+                        startOnBoot: controller.startOnBoot,
+                        closeToTray: controller.closeToTray,
+                        trayAvailable: controller.trayAvailable,
+                        hideFromRecents: controller.hideFromRecents,
+                        hideFromRecentsKnown: controller.hideFromRecentsKnown,
+                        hideFromRecentsBusy: controller.hideFromRecentsBusy,
+                        recentsSettingsError: controller.recentsSettingsError,
+                        tunnelOutputSupported: controller.tunnelOutputSupported,
+                        networkQualitySupported:
+                            controller.engineCapabilities?.networkQuality ??
+                            false,
+                        updateChecksEnabled: controller.updateChecksEnabled,
+                        updateResult: controller.updateResult,
+                        updatePhase: controller.updatePhase,
+                        updateDownloadedBytes: controller.updateDownloadedBytes,
+                        updateTotalBytes: controller.updateTotalBytes,
+                        updateError: controller.updateError,
+                        downloadedUpdatePath: controller.downloadedUpdatePath,
+                        busy: controller.busy,
+                        error: controller.lastError,
+                        notice: controller.lastNotice,
+                        profile: controller.activeProfile,
+                      ),
+                      builder: (context, _) =>
+                          SettingsScreen(controller: controller),
+                    ),
+              ),
+            ];
+            final selected = sections
+                .indexOf(section)
+                .clamp(0, sections.length - 1);
+
+            return LayoutBuilder(
+              builder: (context, constraints) {
+                final useRail =
+                    constraints.maxWidth >= ShellScreen.railBreakpoint;
+                final extended =
+                    constraints.maxWidth >= ShellScreen.extendedBreakpoint;
+                final scaffold = Scaffold(
+                  body: SafeArea(
+                    bottom: false,
+                    child: Row(
+                      children: <Widget>[
+                        if (useRail) ...<Widget>[
+                          Focus(
+                            canRequestFocus: false,
+                            onKeyEvent: (_, event) =>
+                                _handleNavigationKey(event, vertical: true),
+                            child: NavigationRail(
+                              extended: extended,
+                              scrollable: true,
+                              minWidth: _railMinWidth,
+                              minExtendedWidth: _railMinExtendedWidth,
+                              selectedIndex: selected,
+                              onDestinationSelected: (index) =>
+                                  unawaited(_selectSection(sections[index])),
+                              labelType: extended
+                                  ? NavigationRailLabelType.none
+                                  : NavigationRailLabelType.all,
+                              leading: _RailLeading(extended: extended),
+                              destinations:
+                                  List<NavigationRailDestination>.generate(
+                                    labels.length,
+                                    (index) => NavigationRailDestination(
+                                      icon: Tooltip(
+                                        message: fullLabels[index],
+                                        excludeFromSemantics: true,
+                                        child: Icon(_icons[sections[index]]),
+                                      ),
+                                      selectedIcon: Tooltip(
+                                        message: fullLabels[index],
+                                        excludeFromSemantics: true,
+                                        child: Icon(_icons[sections[index]]),
+                                      ),
+                                      label: Tooltip(
+                                        key: _destinationKeys[sections[index]],
+                                        message: fullLabels[index],
+                                        excludeFromSemantics: true,
+                                        child: Text(labels[index]),
+                                      ),
+                                      padding: _destinationPadding,
+                                    ),
+                                  ),
+                            ),
+                          ),
+                          VerticalDivider(
+                            width: 1,
+                            thickness: 1,
                             color: UsqueTokens.of(context).hairline,
                           ),
+                        ],
+                        Expanded(
+                          key: const ValueKey('shell-content'),
+                          child: AnimatedIndexStack(
+                            index: selected,
+                            children: pages,
+                          ),
                         ),
-                      ),
-                      child: SafeArea(
-                        top: false,
-                        child: Focus(
-                          canRequestFocus: false,
-                          onKeyEvent: (_, event) =>
-                              _handleNavigationKey(event, vertical: false),
-                          child: NavigationBar(
-                            labelTextStyle: WidgetStateProperty.resolveWith(
-                              (states) => _fitNavigationLabels(
-                                context,
-                                labels,
-                                Theme.of(context)
-                                    .navigationBarTheme
-                                    .labelTextStyle
-                                    ?.resolve(states),
-                                (constraints.maxWidth -
-                                            MediaQuery.paddingOf(
-                                              context,
-                                            ).horizontal) /
-                                        labels.length -
-                                    2,
+                      ],
+                    ),
+                  ),
+                  bottomNavigationBar: useRail || _subpageOpen.contains(section)
+                      ? null
+                      : DecoratedBox(
+                          decoration: BoxDecoration(
+                            border: Border(
+                              top: BorderSide(
+                                color: UsqueTokens.of(context).hairline,
                               ),
                             ),
-                            selectedIndex: selected,
-                            onDestinationSelected: (index) =>
-                                unawaited(_selectSection(sections[index])),
-                            destinations: List<NavigationDestination>.generate(
-                              labels.length,
-                              (index) => NavigationDestination(
-                                icon: Icon(_icons[sections[index]]),
-                                selectedIcon: Icon(_icons[sections[index]]),
-                                label: labels[index],
-                                tooltip: fullLabels[index],
+                          ),
+                          child: SafeArea(
+                            top: false,
+                            child: Focus(
+                              canRequestFocus: false,
+                              onKeyEvent: (_, event) =>
+                                  _handleNavigationKey(event, vertical: false),
+                              child: NavigationBar(
+                                labelTextStyle: WidgetStateProperty.resolveWith(
+                                  (states) => _fitNavigationLabels(
+                                    context,
+                                    labels,
+                                    Theme.of(context)
+                                        .navigationBarTheme
+                                        .labelTextStyle
+                                        ?.resolve(states),
+                                    (constraints.maxWidth -
+                                                MediaQuery.paddingOf(
+                                                  context,
+                                                ).horizontal) /
+                                            labels.length -
+                                        2,
+                                  ),
+                                ),
+                                selectedIndex: selected,
+                                onDestinationSelected: (index) =>
+                                    unawaited(_selectSection(sections[index])),
+                                destinations:
+                                    List<NavigationDestination>.generate(
+                                      labels.length,
+                                      (index) => NavigationDestination(
+                                        icon: Icon(_icons[sections[index]]),
+                                        selectedIcon: Icon(
+                                          _icons[sections[index]],
+                                        ),
+                                        label: labels[index],
+                                        tooltip: fullLabels[index],
+                                      ),
+                                    ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                    ),
-            );
-            if (!desktopShortcutsSupported) return scaffold;
-            return Listener(
-              behavior: HitTestBehavior.translucent,
-              onPointerDown: (event) {
-                if (event.buttons & kBackMouseButton != 0) _leaveSubpage();
+                );
+                if (!desktopShortcutsSupported) return scaffold;
+                return Listener(
+                  behavior: HitTestBehavior.translucent,
+                  onPointerDown: (event) {
+                    if (event.buttons & kBackMouseButton != 0) _leaveSubpage();
+                  },
+                  child: scaffold,
+                );
               },
-              child: scaffold,
             );
           },
-        );
-      },
+        ),
+      ),
     );
   }
 }

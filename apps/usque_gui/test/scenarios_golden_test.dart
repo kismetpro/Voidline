@@ -12,7 +12,8 @@ import 'package:usque/widgets/home/home_phone.dart';
 
 import 'scenarios_test.dart'
     show SceneEngine, confirmRichScenes, richSceneEngine, seedGoldenAccounts;
-import 'ui_workflow_test.dart' show pumpWorkflow, workflowHost;
+import 'ui_workflow_test.dart'
+    show pumpWorkflow, settleWorkflowTimers, workflowHost;
 
 void main() {
   setUpAll(() async {
@@ -162,6 +163,7 @@ void main() {
           await tester.pumpAndSettle();
         }
         expect(tester.takeException(), isNull);
+        await settleWorkflowTimers(tester);
         await expectLater(
           find.byType(MaterialApp),
           matchesGoldenFile('goldens/${scene.name}.png'),
@@ -191,6 +193,7 @@ void main() {
       await tester.pumpWidget(workflowHost(app));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+      await settleWorkflowTimers(tester);
       await expectLater(
         find.byType(MaterialApp),
         matchesGoldenFile('goldens/profiles_scenes_modified_desktop.png'),
@@ -230,6 +233,7 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
+        await settleWorkflowTimers(tester);
         await expectLater(
           find.byKey(const ValueKey('scene-status-golden')),
           matchesGoldenFile('goldens/home_scene_phone_${scale.toInt()}x.png'),

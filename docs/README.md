@@ -45,6 +45,7 @@ Continuous connection behavior and control compatibility: [English technical ref
 | Document | Read it for / 用途 |
 | --- | --- |
 | [Cloud-first development workflow](DEV_WORKFLOW.md) | Lightweight local checks, GitHub Actions compile/debug, golden artifacts and Git workflow / 本地轻量检查、云端编译调试、截图产物与 Git 工作流 |
+| [UI/UX redesign](UI_REDESIGN.md) | Prism UI + FlClash audit, design system, shell/navigation and verification / Prism UI 与 FlClash 调研、设计系统、主框架与验证 |
 | [Contributing](../CONTRIBUTING.md) | Toolchain setup and change-scoped checks / 工具链准备与检查矩阵 |
 | [Development-machine safety](../CONTRIBUTING.md#development-machines) | Workstation limits, isolation, and evidence requirements / 开发机安全边界与验证要求 |
 | [Implementation progress](IMPLEMENTATION.md) | Source-tree milestones, not proof of a test run / 源码实现进度，不等同于测试通过 |

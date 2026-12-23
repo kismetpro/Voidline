@@ -49,6 +49,10 @@ Manual cloud debugging:
 # Compile the Rust debug workspace and Linux debug preview on GitHub Actions
 gh workflow run dev.yml --ref <branch> -f cloud_build=true
 
+# Resolve pubspec.lock in the cloud after changing Flutter dependencies
+gh workflow run dev.yml --ref <branch> -f update_pub_lock=true
+gh run download <run-id> -n pubspec-lock -D /tmp/voidline-lock
+
 # Format Dart in the cloud and download the patch
 gh workflow run dev.yml --ref <branch> -f format_dart=true
 # Generate candidate golden images, then download and review the artifacts

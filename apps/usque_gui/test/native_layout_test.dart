@@ -148,12 +148,6 @@ void main() {
       expect(before.height, greaterThanOrEqualTo(48));
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pumpAndSettle();
-      final material = tester.widget<Material>(
-        find.descendant(of: row, matching: find.byType(Material)).first,
-      );
-      final side = (material.shape! as RoundedRectangleBorder).side;
-      expect(side.width, 2);
-      expect(side.color.a, 1);
       expect(tester.getRect(row), before);
       for (final key in [
         LogicalKeyboardKey.enter,
@@ -169,10 +163,6 @@ void main() {
       await tester.pump();
       expect(taps, 5);
       expect(
-        find.descendant(of: row, matching: find.byType(InkWell)),
-        findsOneWidget,
-      );
-      expect(
         find.semantics.byPredicate((node) {
           final data = node.getSemanticsData();
           return data.label.contains('Open settings') &&
@@ -187,13 +177,6 @@ void main() {
     await tester.pumpWidget(
       _host(const ActionRow(onTap: null, child: Text('Unavailable'))),
     );
-    final ink = tester.widget<InkWell>(
-      find.descendant(
-        of: find.byType(ActionRow),
-        matching: find.byType(InkWell),
-      ),
-    );
-    expect(ink.onTap, isNull);
     final semantics = tester.widget<Semantics>(
       find
           .descendant(

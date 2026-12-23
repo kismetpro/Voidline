@@ -59,6 +59,13 @@ Widget workflowHost(
   );
 }
 
+/// Lets deferred controller work (such as the 150ms scene debounce) finish
+/// before a test or golden capture ends.
+Future<void> settleWorkflowTimers(WidgetTester tester) async {
+  await tester.pump(const Duration(milliseconds: 250));
+  await tester.pumpAndSettle();
+}
+
 Future<AppController> pumpWorkflow(
   WidgetTester tester,
   WorkflowEngine engine, {

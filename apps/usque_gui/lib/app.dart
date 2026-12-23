@@ -14,6 +14,7 @@ import 'services/platform_shell_bridge.dart';
 import 'services/update_downloader.dart';
 import 'state/app_controller.dart';
 import 'state/window_frame.dart';
+import 'ui/voidline_prism.dart';
 import 'widgets/controller_selector.dart';
 import 'widgets/setup_handoff.dart';
 import 'widgets/tv_input_scope.dart';
@@ -184,6 +185,7 @@ class _UsqueBootstrapState extends State<UsqueBootstrap>
               GlobalMaterialLocalizations.delegate,
               GlobalWidgetsLocalizations.delegate,
               GlobalCupertinoLocalizations.delegate,
+              VoidlineUiLocalizations.delegate,
             ],
             builder: (context, child) {
               final content = WindowFrame.instance.enabled
@@ -192,9 +194,12 @@ class _UsqueBootstrapState extends State<UsqueBootstrap>
                       child: child ?? const SizedBox.shrink(),
                     )
                   : child ?? const SizedBox.shrink();
-              return TickerMode(
-                enabled: view.uiVisible,
-                child: widget.builder?.call(context, content) ?? content,
+              return VoidlinePrismScope(
+                liquidGlass: true,
+                child: TickerMode(
+                  enabled: view.uiVisible,
+                  child: widget.builder?.call(context, content) ?? content,
+                ),
               );
             },
             home: !view.initialized
