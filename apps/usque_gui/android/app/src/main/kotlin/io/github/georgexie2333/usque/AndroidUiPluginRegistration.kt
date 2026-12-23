@@ -5,6 +5,7 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.plugins.sharedpreferences.SharedPreferencesPlugin
 import io.flutter.plugins.urllauncher.UrlLauncherPlugin
+import io.material.plugins.dynamic_color.DynamicColorPlugin
 
 /**
  * UsqueFlutterFragment disables automatic registration and delegates it to
@@ -14,6 +15,7 @@ import io.flutter.plugins.urllauncher.UrlLauncherPlugin
 internal object AndroidUiPluginRegistration {
     private val factories: Map<Class<out FlutterPlugin>, (FlutterEngine) -> FlutterPlugin> =
         linkedMapOf(
+            DynamicColorPlugin::class.java to { DynamicColorPlugin() },
             JniPlugin::class.java to { JniPlugin() },
             SharedPreferencesPlugin::class.java to ::TrackedPreferencesPlugin,
             UrlLauncherPlugin::class.java to { UrlLauncherPlugin() },
