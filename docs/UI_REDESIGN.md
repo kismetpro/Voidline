@@ -63,7 +63,7 @@ engine recipe.
   engaged state and M3 Expressive power control; traffic chart with softer
   strokes and gradient fill; grouped status readouts.
 - **Shell**: tonal Material 3 navigation rail/bar with pill indicators,
-  emphasized brand wordmark, fade-through section changes and shared-axis
+  emphasized brand wordmark, fade-through section changes and soft fade-lift
   subpage transitions. Keyboard shortcuts, D-pad traversal, subpage guards and
   platform contracts are preserved.
 - **Dialogs and loading**: 28 px expressive dialog surfaces with tonal icon
