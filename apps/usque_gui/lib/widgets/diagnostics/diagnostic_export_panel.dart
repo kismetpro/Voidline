@@ -82,37 +82,40 @@ class DiagnosticExportPanel extends StatelessWidget {
     ),
     builder: (context, view) {
       final strings = controller.strings;
-      return ContentSection(
+      return ExpressiveHeroCard(
         icon: LucideIcons.logs,
         title: strings.get('logs'),
         subtitle: strings.get('diag_logs_subtitle'),
-        children: <Widget>[
-          if (view.path case final path?) ...<Widget>[
-            SelectableText(
-              path,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                fontFamily: VoidlineFonts.mono,
-                fontFamilyFallback: VoidlineFonts.monoFallback,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            if (view.path case final path?) ...<Widget>[
+              SelectableText(
+                path,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  fontFamily: VoidlineFonts.mono,
+                  fontFamilyFallback: VoidlineFonts.monoFallback,
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: FilledButton.tonalIcon(
+                onPressed: view.exporting
+                    ? null
+                    : () => exportDiagnosticsWithConsent(context, controller),
+                icon: view.exporting
+                    ? const SizedBox.square(
+                        dimension: 17,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(LucideIcons.fileArchive),
+                label: Text(strings.get('export_diagnostics')),
               ),
             ),
-            const SizedBox(height: 12),
           ],
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: FilledButton.tonalIcon(
-              onPressed: view.exporting
-                  ? null
-                  : () => exportDiagnosticsWithConsent(context, controller),
-              icon: view.exporting
-                  ? const SizedBox.square(
-                      dimension: 17,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(LucideIcons.fileArchive),
-              label: Text(strings.get('export_diagnostics')),
-            ),
-          ),
-        ],
+        ),
       );
     },
   );

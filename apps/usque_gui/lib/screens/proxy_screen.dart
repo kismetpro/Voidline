@@ -309,6 +309,7 @@ class _ProxyScreenState extends State<ProxyScreen> {
                     children: [
                       ContentGroup(
                         title: strings.get('proxy_exit_group'),
+                        icon: LucideIcons.waypoints,
                         children: [
                           ChainProxyEntry(
                             controller: widget.controller,
@@ -330,6 +331,7 @@ class _ProxyScreenState extends State<ProxyScreen> {
                       ),
                       ContentGroup(
                         title: strings.get('proxy_listeners_group'),
+                        icon: LucideIcons.network,
                         children: [
                           _listenerPanel(profile, socks5: true),
                           _listenerPanel(profile, socks5: false),
@@ -601,6 +603,7 @@ class _AuthPanelState extends State<_AuthPanel> {
     return FormGroup(
       title: strings.get('proxy_auth'),
       hint: strings.get('proxy_auth_help'),
+      icon: LucideIcons.keyRound,
       children: <Widget>[
         LayoutBuilder(
           builder: (context, constraints) {

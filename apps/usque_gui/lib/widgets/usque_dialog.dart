@@ -53,15 +53,18 @@ class UsqueDialog extends StatelessWidget {
       titlePadding: const EdgeInsets.fromLTRB(28, 16, 24, 0),
       contentPadding: const EdgeInsets.fromLTRB(28, 20, 28, 0),
       actionsPadding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
-      icon: Container(
-        width: 52,
-        height: 52,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: plate,
-          borderRadius: BorderRadius.circular(VoidlineRadii.control + 2),
+      icon: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Container(
+          width: 52,
+          height: 52,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: plate,
+            borderRadius: BorderRadius.circular(VoidlineRadii.control + 2),
+          ),
+          child: Icon(icon, size: 26, color: onPlate),
         ),
-        child: Icon(icon, size: 26, color: onPlate),
       ),
       title: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

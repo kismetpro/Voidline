@@ -387,16 +387,27 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
       children: [
         // The exit's own glyph tells rows apart before their names are read.
         // Selection is not application, so no check mark here.
-        IconTheme.merge(
-          data: IconThemeData(
+        Container(
+          width: 44,
+          height: 44,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
             color: selected
-                ? theme.colorScheme.primary
-                : theme.colorScheme.onSurfaceVariant,
+                ? theme.colorScheme.primaryContainer
+                : theme.colorScheme.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(15),
           ),
-          child: ExcludeSemantics(
-            child: profile.chainEnabled
-                ? ChainSourceIcon(source: profile.chainSource)
-                : const Icon(LucideIcons.cloud, size: 24),
+          child: IconTheme.merge(
+            data: IconThemeData(
+              color: selected
+                  ? theme.colorScheme.onPrimaryContainer
+                  : theme.colorScheme.onSurfaceVariant,
+            ),
+            child: ExcludeSemantics(
+              child: profile.chainEnabled
+                  ? ChainSourceIcon(source: profile.chainSource)
+                  : const Icon(LucideIcons.cloud, size: 24),
+            ),
           ),
         ),
         const SizedBox(width: 13),
@@ -528,23 +539,18 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
     Widget? menu,
   }) {
     final theme = Theme.of(context);
-    final tokens = VoidlineTokens.of(context);
     return Semantics(
       selected: selected,
       container: true,
       child: Container(
         key: selected ? const ValueKey('profiles-scene-status') : null,
-        padding: const EdgeInsetsDirectional.only(start: 2, end: 4),
+        margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        padding: EdgeInsetsDirectional.only(start: selected ? 6 : 0, end: 2),
         decoration: BoxDecoration(
           color: selected
-              ? theme.colorScheme.primary.withValues(alpha: tokens.tint * 0.55)
+              ? theme.colorScheme.primaryContainer.withValues(alpha: 0.6)
               : null,
-          border: BorderDirectional(
-            start: BorderSide(
-              width: 3,
-              color: selected ? theme.colorScheme.primary : Colors.transparent,
-            ),
-          ),
+          borderRadius: BorderRadius.circular(20),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -558,7 +564,7 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
             if (extras.isNotEmpty)
               Padding(
                 // Starts on the name's edge, under the leading glyph's gap.
-                padding: const EdgeInsetsDirectional.fromSTEB(51, 0, 12, 14),
+                padding: const EdgeInsetsDirectional.fromSTEB(71, 0, 12, 14),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -742,13 +748,24 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
     final details = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ExcludeSemantics(
-          child: Icon(
-            selected ? LucideIcons.slidersHorizontal : LucideIcons.rotateCcw,
-            size: 24,
+        Container(
+          width: 44,
+          height: 44,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
             color: selected
-                ? theme.colorScheme.primary
-                : theme.colorScheme.onSurfaceVariant,
+                ? theme.colorScheme.primaryContainer
+                : theme.colorScheme.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(15),
+          ),
+          child: ExcludeSemantics(
+            child: Icon(
+              selected ? LucideIcons.slidersHorizontal : LucideIcons.rotateCcw,
+              size: 22,
+              color: selected
+                  ? theme.colorScheme.onPrimaryContainer
+                  : theme.colorScheme.onSurfaceVariant,
+            ),
           ),
         ),
         const SizedBox(width: 13),
@@ -896,40 +913,61 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
         const SizedBox(height: 12),
         if (state.scenarios.isEmpty)
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 16),
-            child: Column(
-              children: [
-                Icon(
-                  LucideIcons.layers3,
-                  size: 40,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  strings.get('scenario_empty'),
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.titleLarge,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  strings.get('scenario_empty_hint'),
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+            padding: const EdgeInsets.only(top: 8, bottom: 16),
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 20),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(VoidlineRadii.card + 4),
+                border: Border.all(
+                  color: theme.colorScheme.outlineVariant.withValues(
+                    alpha: 0.55,
                   ),
                 ),
-                const SizedBox(height: 4),
-                // What a scene leaves to the device, before the first one.
-                Text(
-                  strings.get('scenario_global_hint'),
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+              ),
+              child: Column(
+                children: [
+                  Container(
+                    width: 72,
+                    height: 72,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primaryContainer,
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                    child: Icon(
+                      LucideIcons.layers3,
+                      size: 32,
+                      color: theme.colorScheme.onPrimaryContainer,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 24),
-                _createButton(),
-              ],
+                  const SizedBox(height: 18),
+                  Text(
+                    strings.get('scenario_empty'),
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    strings.get('scenario_empty_hint'),
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  // What a scene leaves to the device, before the first one.
+                  Text(
+                    strings.get('scenario_global_hint'),
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  _createButton(),
+                ],
+              ),
             ),
           )
         else

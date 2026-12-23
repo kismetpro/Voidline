@@ -32,6 +32,7 @@ class LocalProxyOutputs extends StatelessWidget {
           ContentGroup(
             title: strings.get('proxy_device_outputs'),
             hint: strings.get('proxy_switches_hint'),
+            icon: LucideIcons.ethernetPort,
             children: [
               ContentSection(
                 padding: RowInsets.tile,

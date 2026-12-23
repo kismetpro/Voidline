@@ -32,25 +32,25 @@ class DiagnosticCheckTile extends StatelessWidget {
       tilePadding: const EdgeInsetsDirectional.fromSTEB(14, 2, 12, 2),
       childrenPadding: EdgeInsets.zero,
       minTileHeight: 52,
-      leading: SizedBox(
-        width: 28,
-        height: 28,
-        child: Center(
-          child: finding.status == DiagnosticCheckStatus.running
-              ? SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: color,
-                  ),
-                )
-              : Icon(
-                  diagnosticCheckStatusIcon(finding.status),
-                  size: 19,
-                  color: color,
-                ),
+      leading: Container(
+        width: 34,
+        height: 34,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.12),
+          shape: BoxShape.circle,
         ),
+        child: finding.status == DiagnosticCheckStatus.running
+            ? SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2, color: color),
+              )
+            : Icon(
+                diagnosticCheckStatusIcon(finding.status),
+                size: 19,
+                color: color,
+              ),
       ),
       title: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis),
       // The readable failure title; the code stays in the detail card for

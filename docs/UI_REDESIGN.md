@@ -66,10 +66,24 @@ engine recipe.
   emphasized brand wordmark, fade-through section changes and soft fade-lift
   subpage transitions. Keyboard shortcuts, D-pad traversal, subpage guards and
   platform contracts are preserved.
+- **Settings**: overview hero card with the active account, connection phase
+  and protection chips; tonal icon plates on link rows; section icons beside
+  group labels.
+- **Profiles and Accounts**: album-style 44 px tonal icon plates, rounded
+  selected-row surfaces, status glyphs and an expressive empty-scenes card.
+- **Diagnostics and Network quality**: hero run/verdict cards, metric tiles
+  for diagnostic counts, card-per-category check results, tonal result cards,
+  chip summaries, and card-per-metric quality sections.
+- **Proxy, Advanced and Geo settings**: matching group icons, tonal link
+  plates and shared section rhythm.
 - **Dialogs and loading**: 28 px expressive dialog surfaces with tonal icon
   plates, pill action buttons and the morphing M3E loading indicator.
 - **Onboarding**: uses the new theme, tonal brand gradient, pill actions and
   the existing hand-off animation.
+- **Shared components**: `ExpressiveHeroCard` (M3E card with material_expressive
+  icon plate and metadata chips), `MetricTile`, `MetaChip`, expressive icon
+  plates on `ContentHeading`/`LinkRow`, and responsive wrapping at large text
+  sizes.
 
 ## Verification
 

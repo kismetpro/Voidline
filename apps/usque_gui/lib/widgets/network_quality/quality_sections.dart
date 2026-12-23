@@ -88,7 +88,6 @@ class QualityOverview extends StatelessWidget {
     ),
     builder: (context, view) {
       final s = controller.strings;
-      final tokens = VoidlineTokens.of(context);
       final link = view.link;
       final level = QualityLevelPresentation.of(
         connected: link.connected,
@@ -96,76 +95,69 @@ class QualityOverview extends StatelessWidget {
         level: view.level,
       );
       final loss = _loss(link, view.metrics);
-      return ContentSection(
+      final statusLabel = s.get(
+        link.transitional
+            ? 'nq_connecting'
+            : link.connected
+            ? 'nq_connected'
+            : 'nq_disconnected',
+      );
+      final transportLabel = link.l4
+          ? 'L4 / HTTP/3'
+          : link.h2
+          ? 'HTTP/2'
+          : link.h3
+          ? 'HTTP/3'
+          : s.get('nq_unavailable');
+      final familyLabel = switch (link.family?.toLowerCase()) {
+        'ipv4' => 'IPv4',
+        'ipv6' => 'IPv6',
+        _ => s.get('nq_unavailable'),
+      };
+      final liveLabel = s.get(view.stale ? 'nq_stale' : 'nq_live');
+      return ExpressiveHeroCard(
+        icon: level.icon,
+        title: s.get(level.labelKey),
+        subtitle: link.connected && !view.stale && view.sampled
+            ? [
+                '${s.get('nq_rtt')} ${formatRoundTrip(s, view.metrics.latestRttMilliseconds, view.metrics.latestRttAvailability)}',
+                if (loss != null)
+                  '${s.get('nq_loss')} ${formatLossBasisPoints(loss)}',
+              ].join(' · ')
+            : null,
+        chips: <Widget>[
+          MetaChip(
+            label: statusLabel,
+            icon: link.connected ? LucideIcons.wifi : LucideIcons.wifiOff,
+            tone: link.connected ? StatusTone.success : StatusTone.neutral,
+          ),
+          if (link.connected) ...<Widget>[
+            MetaChip(label: transportLabel, icon: LucideIcons.activity),
+            MetaChip(label: familyLabel, icon: LucideIcons.network),
+            MetaChip(
+              label: liveLabel,
+              icon: view.stale ? LucideIcons.clock : LucideIcons.radio,
+              tone: view.stale ? StatusTone.warning : StatusTone.success,
+            ),
+          ],
+        ],
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            QualityVerdict(
-              label: s.get(level.labelKey),
-              tone: level.tone,
-              icon: level.icon,
-              // The two readings most users act on; everything else is in
-              // the sections below.
-              summary: link.connected && !view.stale && view.sampled
-                  ? [
-                      '${s.get('nq_rtt')} ${formatRoundTrip(s, view.metrics.latestRttMilliseconds, view.metrics.latestRttAvailability)}',
-                      if (loss != null)
-                        '${s.get('nq_loss')} ${formatLossBasisPoints(loss)}',
-                    ].join(' · ')
-                  : null,
-            ),
-            const SizedBox(height: 14),
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: <Widget>[
-                Text(
-                  s.get(
-                    link.transitional
-                        ? 'nq_connecting'
-                        : link.connected
-                        ? 'nq_connected'
-                        : 'nq_disconnected',
-                  ),
-                ),
-                if (link.connected)
-                  Text(
-                    link.l4
-                        ? 'L4 / HTTP/3'
-                        : link.h2
-                        ? 'HTTP/2'
-                        : link.h3
-                        ? 'HTTP/3'
-                        : s.get('nq_unavailable'),
-                  ),
-                if (link.connected)
-                  Text(switch (link.family?.toLowerCase()) {
-                    'ipv4' => 'IPv4',
-                    'ipv6' => 'IPv6',
-                    _ => s.get('nq_unavailable'),
-                  }),
-                if (link.connected)
-                  Text(
-                    s.get(view.stale ? 'nq_stale' : 'nq_live'),
-                    style: TextStyle(
-                      color: view.stale ? tokens.caution : tokens.success,
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 12),
             Text(
               !link.connected
                   ? s.get('nq_empty')
                   : view.stale
                   ? s.get('nq_stale_help')
                   : '${s.get('nq_updated')}: ${s.get('nq_seconds').replaceAll('{count}', '${view.age}')}',
+              style: Theme.of(context).textTheme.bodyMedium,
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             Text(
               s.get('nq_local_only'),
-              style: Theme.of(context).textTheme.bodySmall,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
           ],
         ),

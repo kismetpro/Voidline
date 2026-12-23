@@ -532,6 +532,7 @@ class _AdvancedSettingsScreenState extends State<AdvancedSettingsScreen> {
     return RowTileTheme(
       child: ContentGroup(
         title: strings.get('routing_protection'),
+        icon: LucideIcons.shieldCheck,
         children: <Widget>[
           ContentSection(
             padding: RowInsets.tile,
@@ -582,6 +583,7 @@ class _AdvancedSettingsScreenState extends State<AdvancedSettingsScreen> {
     final strings = widget.controller.strings;
     return FormGroup(
       title: strings.get('warp_dns_type'),
+      icon: LucideIcons.globe,
       children: <Widget>[
         WarpDnsEditor(
           key: _warpDnsKey,
@@ -815,6 +817,7 @@ class _AdvancedSettingsScreenState extends State<AdvancedSettingsScreen> {
     final strings = widget.controller.strings;
     return FormGroup(
       title: strings.get('transport'),
+      icon: LucideIcons.activity,
       children: <Widget>[
         LayoutBuilder(
           builder: (context, constraints) => SegmentedButton<String>(

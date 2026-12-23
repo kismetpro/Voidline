@@ -2,12 +2,15 @@ import 'package:flutter/foundation.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/connection_presentation.dart';
 import '../models/app_models.dart';
 import '../models/network_settings.dart';
 import '../state/app_controller.dart';
 import '../ui/components.dart';
 import '../ui/voidline_theme.dart';
+import '../widgets/controller_selector.dart';
 import '../widgets/external_link.dart';
+import '../widgets/home/home_details.dart';
 import '../widgets/linux_service_section.dart';
 import '../widgets/macos_service_section.dart';
 import '../widgets/usque_dialog.dart';
@@ -79,12 +82,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
           ),
           BannerSlot(child: _networkSettingsProblem(controller)),
+          _SettingsHero(controller: controller),
+          const SizedBox(height: 24),
           RowTileTheme(
             child: PanelStack(
               spacing: 32,
               children: <Widget>[
                 ContentGroup(
                   title: strings.get('connection_protection_group'),
+                  icon: LucideIcons.shieldCheck,
                   children: [
                     if (controller.supportsMacosServiceMaintenance)
                       MacosServiceSection(controller: controller),
@@ -149,6 +155,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 ContentGroup(
                   title: strings.get('proxy_routing_group'),
+                  icon: LucideIcons.route,
                   children: [
                     LinkRow(
                       icon: LucideIcons.route,
@@ -189,6 +196,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 ContentGroup(
                   title: strings.get('tools_group'),
+                  icon: LucideIcons.wrench,
                   children: [
                     if (controller.engineCapabilities?.networkQuality ?? false)
                       LinkRow(
@@ -213,6 +221,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 ContentGroup(
                   title: strings.get('application_group'),
+                  icon: LucideIcons.slidersHorizontal,
                   children: [
                     ContentSection(
                       padding: RowInsets.row,
@@ -768,4 +777,88 @@ class _Picker<T> extends StatelessWidget {
       ),
     );
   }
+}
+
+class _SettingsHeroView {
+  const _SettingsHeroView({
+    required this.catalogId,
+    required this.phase,
+    required this.transport,
+    required this.accountName,
+    required this.killKey,
+    required this.alwaysOn,
+  });
+  final String catalogId;
+  final ConnectionPhase phase;
+  final String? transport;
+  final String accountName;
+  final String killKey;
+  final bool alwaysOn;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _SettingsHeroView &&
+      other.catalogId == catalogId &&
+      other.phase == phase &&
+      other.transport == transport &&
+      other.accountName == accountName &&
+      other.killKey == killKey &&
+      other.alwaysOn == alwaysOn;
+
+  @override
+  int get hashCode =>
+      Object.hash(catalogId, phase, transport, accountName, killKey, alwaysOn);
+}
+
+/// A tonal summary of the current account and protection state at the top of
+/// Settings, using a Material 3 Expressive hero card.
+class _SettingsHero extends StatelessWidget {
+  const _SettingsHero({required this.controller});
+  final AppController controller;
+
+  @override
+  Widget build(BuildContext context) => ControllerSelector<_SettingsHeroView>(
+    controller: controller,
+    active: (app) => app.section == AppSection.settings,
+    selector: (app) => _SettingsHeroView(
+      catalogId: app.strings.catalogId,
+      phase: app.snapshot.phase,
+      transport: app.snapshot.isConnected ? app.snapshot.transport : null,
+      accountName: app.strings.accountName(app.activeProfile),
+      killKey: killSwitchStatusKey(
+        profile: app.activeProfile,
+        snapshot: app.snapshot,
+      ),
+      alwaysOn: app.snapshot.alwaysOn,
+    ),
+    builder: (context, view) {
+      final strings = controller.strings;
+      final connection = ConnectionPresentation.of(view.phase);
+      final (killIcon, killTone) = killSwitchPresentation(view.killKey);
+      final subtitle = <String>[
+        strings.get(connection.labelKey),
+        if (view.transport?.isNotEmpty ?? false) view.transport!,
+      ].join(' · ');
+      return ExpressiveHeroCard(
+        icon: view.phase == ConnectionPhase.error
+            ? LucideIcons.shieldAlert
+            : LucideIcons.shieldCheck,
+        title: view.accountName,
+        subtitle: subtitle,
+        chips: <Widget>[
+          MetaChip(
+            label: strings.get(view.killKey),
+            icon: killIcon,
+            tone: killTone,
+          ),
+          if (view.alwaysOn)
+            MetaChip(
+              label: strings.get('always_on'),
+              icon: LucideIcons.lock,
+              tone: StatusTone.brand,
+            ),
+        ],
+      );
+    },
+  );
 }
