@@ -3,6 +3,8 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_expressive/material_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'voidline_motion.dart';
+
 /// Typeface roles for the Material 3 Expressive frontend.
 class VoidlineFonts {
   const VoidlineFonts._();
@@ -550,12 +552,12 @@ class VoidlineTheme {
       ),
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: <TargetPlatform, PageTransitionsBuilder>{
-          TargetPlatform.android: ExpressivePageTransitionsBuilder(),
-          TargetPlatform.iOS: ExpressivePageTransitionsBuilder(),
-          TargetPlatform.linux: ExpressivePageTransitionsBuilder(),
-          TargetPlatform.macOS: ExpressivePageTransitionsBuilder(),
-          TargetPlatform.windows: ExpressivePageTransitionsBuilder(),
-          TargetPlatform.fuchsia: ExpressivePageTransitionsBuilder(),
+          TargetPlatform.android: VoidlinePageTransitionsBuilder(),
+          TargetPlatform.iOS: VoidlinePageTransitionsBuilder(),
+          TargetPlatform.linux: VoidlinePageTransitionsBuilder(),
+          TargetPlatform.macOS: VoidlinePageTransitionsBuilder(),
+          TargetPlatform.windows: VoidlinePageTransitionsBuilder(),
+          TargetPlatform.fuchsia: VoidlinePageTransitionsBuilder(),
         },
       ),
       cardTheme: CardThemeData(

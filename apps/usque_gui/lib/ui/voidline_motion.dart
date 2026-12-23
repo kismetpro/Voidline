@@ -143,3 +143,34 @@ class _VoidlineEntranceState extends State<VoidlineEntrance>
     );
   }
 }
+
+/// Shared page transition: a soft fade with a small directional lift.
+///
+/// Uses fade and fractional translation (no persistent scale transform) so
+/// dense control pages keep stable hit targets and paint bounds.
+class VoidlinePageTransitionsBuilder extends PageTransitionsBuilder {
+  const VoidlinePageTransitionsBuilder();
+
+  static final Animatable<double> _fade = CurveTween(
+    curve: VoidlineMotion.emphasized,
+  );
+  static final Animatable<Offset> _lift = Tween<Offset>(
+    begin: const Offset(0, 0.018),
+    end: Offset.zero,
+  ).chain(CurveTween(curve: VoidlineMotion.emphasized));
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (VoidlineMotion.reduced(context)) return child;
+    return FadeTransition(
+      opacity: animation.drive(_fade),
+      child: SlideTransition(position: animation.drive(_lift), child: child),
+    );
+  }
+}
