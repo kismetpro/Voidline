@@ -3,10 +3,10 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:usque/core/app_strings.dart';
-import 'package:usque/core/usque_theme.dart';
 import 'package:usque/models/app_models.dart';
 import 'package:usque/models/diagnostics_models.dart';
 import 'package:usque/services/control_codec.dart';
+import 'package:usque/ui/voidline_theme.dart';
 import 'package:usque/widgets/diagnostic_finding_card.dart';
 
 const _identity = '550e8400-e29b-41d4-a716-446655440000';
@@ -164,7 +164,7 @@ void main() {
     final strings = AppStrings(LocalePreference.english);
     await tester.pumpWidget(
       MaterialApp(
-        theme: UsqueTheme.light(),
+        theme: VoidlineTheme.light(),
         home: Scaffold(
           body: DiagnosticFindingCard(
             finding: DiagnosticFinding(

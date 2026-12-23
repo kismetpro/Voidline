@@ -1,15 +1,15 @@
 import 'dart:async';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 import '../core/app_strings.dart';
 import '../core/chain_strings.dart';
 import '../core/user_facing_errors.dart';
 import '../models/app_models.dart';
 import '../state/app_controller.dart';
 import '../state/scenario_gate_leases.dart';
+import '../ui/components.dart';
 import '../widgets/chain_editor_layout.dart';
-import '../widgets/common.dart';
 import '../widgets/controller_selector.dart';
 import '../widgets/desktop_shortcuts.dart';
 import '../widgets/unsaved_changes_guard.dart';

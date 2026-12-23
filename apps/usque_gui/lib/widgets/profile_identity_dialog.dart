@@ -4,10 +4,10 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/app_strings.dart';
-import '../core/usque_motion.dart';
 import '../models/app_models.dart';
 import '../services/engine_client.dart';
 import '../state/app_controller.dart';
+import '../ui/voidline_motion.dart';
 import 'common.dart';
 import 'identity_import_editor.dart';
 import 'tv_text_input.dart';
@@ -246,14 +246,14 @@ class _ProfileIdentityDialogState extends State<_ProfileIdentityDialog> {
       subtitle: _strings.get(
         _step == 0 ? 'profile_name' : 'identity_and_license',
       ),
-      content: UsqueMotion.reduced(context)
+      content: VoidlineMotion.reduced(context)
           ? step
           : AnimatedSize(
-              duration: UsqueMotion.of(context, UsqueMotion.base),
-              curve: UsqueMotion.emphasized,
+              duration: VoidlineMotion.of(context, VoidlineMotion.base),
+              curve: VoidlineMotion.emphasized,
               alignment: Alignment.topCenter,
               child: FadeThroughSwitcher(
-                duration: UsqueMotion.base,
+                duration: VoidlineMotion.base,
                 child: step,
               ),
             ),

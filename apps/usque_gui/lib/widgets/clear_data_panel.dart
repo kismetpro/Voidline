@@ -1,8 +1,8 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../core/usque_theme.dart';
 import '../state/app_controller.dart';
+import '../ui/voidline_theme.dart';
 import 'common.dart';
 import 'controller_selector.dart';
 import 'usque_dialog.dart';
@@ -41,7 +41,7 @@ class _ClearDataPanelState extends State<ClearDataPanel> {
           ),
           FilledButton.icon(
             style: FilledButton.styleFrom(
-              backgroundColor: UsqueTokens.of(context).danger,
+              backgroundColor: VoidlineTokens.of(context).danger,
               foregroundColor: Theme.of(context).colorScheme.onError,
             ),
             onPressed: () => Navigator.of(context).pop(true),
@@ -72,7 +72,7 @@ class _ClearDataPanelState extends State<ClearDataPanel> {
     selector: (app) => (catalog: app.strings.catalogId, busy: app.busy),
     builder: (context, view) {
       final strings = controller.strings;
-      final danger = UsqueTokens.of(context).danger;
+      final danger = VoidlineTokens.of(context).danger;
       return Panel(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

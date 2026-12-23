@@ -9,7 +9,6 @@ import 'package:usque/core/chain_strings.dart';
 import 'package:usque/core/country_flags.dart';
 import 'package:usque/core/proton_strings.dart';
 import 'package:usque/core/user_facing_errors.dart';
-import 'package:usque/core/usque_theme.dart';
 import 'package:usque/models/app_models.dart';
 import 'package:usque/models/diagnostics_models.dart';
 import 'package:usque/screens/chain_proxy_screen.dart';
@@ -21,6 +20,7 @@ import 'package:usque/screens/shell_screen.dart';
 import 'package:usque/services/engine_client.dart';
 import 'package:usque/state/app_controller.dart';
 import 'package:usque/state/network_quality_controller.dart';
+import 'package:usque/ui/voidline_theme.dart';
 import 'package:usque/widgets/chain_source_picker.dart';
 import 'package:usque/widgets/diagnostic_finding_card.dart';
 import 'package:usque/widgets/linux_service_section.dart';
@@ -635,7 +635,7 @@ Widget _host(AppController app, _Fixture fixture) {
   };
   return MaterialApp(
     debugShowCheckedModeBanner: false,
-    theme: fixture.dark ? UsqueTheme.dark() : UsqueTheme.light(),
+    theme: fixture.dark ? VoidlineTheme.dark() : VoidlineTheme.light(),
     locale: locale,
     supportedLocales: const [Locale('en'), Locale('zh', 'CN'), Locale('fa')],
     localizationsDelegates: GlobalMaterialLocalizations.delegates,

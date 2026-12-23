@@ -5,9 +5,9 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../core/usque_theme.dart';
 import '../models/app_models.dart';
 import '../state/app_controller.dart';
+import '../ui/voidline_theme.dart';
 import '../widgets/animated_index_stack.dart';
 import '../widgets/controller_selector.dart';
 import '../widgets/desktop_shortcuts.dart';
@@ -672,7 +672,7 @@ class _ShellScreenState extends State<ShellScreen> {
                       VerticalDivider(
                         width: 1,
                         thickness: 1,
-                        color: UsqueTokens.of(context).hairline,
+                        color: VoidlineTokens.of(context).hairline,
                       ),
                     ],
                     Expanded(
@@ -691,7 +691,7 @@ class _ShellScreenState extends State<ShellScreen> {
                       decoration: BoxDecoration(
                         border: Border(
                           top: BorderSide(
-                            color: UsqueTokens.of(context).hairline,
+                            color: VoidlineTokens.of(context).hairline,
                           ),
                         ),
                       ),

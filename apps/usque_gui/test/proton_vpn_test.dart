@@ -10,7 +10,7 @@ import 'package:usque/models/app_models.dart';
 import 'package:usque/screens/chain_proxy_screen.dart';
 import 'package:usque/services/control_codec.dart';
 import 'package:usque/services/engine_client.dart';
-import 'package:usque/widgets/common.dart';
+import 'package:usque/ui/components.dart';
 import 'package:usque/widgets/country_flag.dart';
 import 'package:usque/widgets/proton_vpn_panel.dart';
 

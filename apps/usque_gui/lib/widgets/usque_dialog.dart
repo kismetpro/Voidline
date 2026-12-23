@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../core/usque_theme.dart';
+import '../ui/voidline_theme.dart';
 
 /// The confirm button of a destructive [UsqueDialog].
 ButtonStyle dangerButtonStyle(BuildContext context) => FilledButton.styleFrom(
-  backgroundColor: UsqueTokens.of(context).danger,
+  backgroundColor: VoidlineTokens.of(context).danger,
   foregroundColor: Theme.of(context).colorScheme.onError,
 );
 
@@ -42,7 +42,7 @@ class UsqueDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final UsqueTokens tokens = UsqueTokens.of(context);
+    final VoidlineTokens tokens = VoidlineTokens.of(context);
     final Color accent = danger ? tokens.danger : theme.colorScheme.primary;
 
     return AlertDialog(

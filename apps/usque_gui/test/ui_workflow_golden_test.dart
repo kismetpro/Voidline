@@ -7,7 +7,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:usque/core/app_strings.dart';
 import 'package:usque/core/chain_strings.dart';
-import 'package:usque/core/usque_theme.dart';
 import 'package:usque/models/app_models.dart';
 import 'package:usque/models/encrypted_dns_endpoint.dart';
 import 'package:usque/models/network_settings.dart';
@@ -23,9 +22,10 @@ import 'package:usque/screens/vpn_gate_chain_editor.dart';
 import 'package:usque/state/app_controller.dart';
 import 'package:usque/state/network_quality_controller.dart';
 import 'package:usque/state/window_frame.dart';
+import 'package:usque/ui/components.dart';
+import 'package:usque/ui/voidline_theme.dart';
 import 'package:usque/widgets/chain_proxy_entry.dart';
 import 'package:usque/widgets/chain_source_picker.dart';
-import 'package:usque/widgets/common.dart';
 import 'package:usque/widgets/connection_ring.dart';
 import 'package:usque/widgets/country_flag.dart';
 import 'package:usque/widgets/usque_dialog.dart';
@@ -186,7 +186,7 @@ void main() {
           key: boundary,
           child: MaterialApp(
             debugShowCheckedModeBanner: false,
-            theme: fixture.dark ? UsqueTheme.dark() : UsqueTheme.light(),
+            theme: fixture.dark ? VoidlineTheme.dark() : VoidlineTheme.light(),
             home: Directionality(
               textDirection: fixture.rtl
                   ? TextDirection.rtl
@@ -292,7 +292,7 @@ void main() {
           key: boundary,
           child: MaterialApp(
             debugShowCheckedModeBanner: false,
-            theme: doh ? UsqueTheme.light() : UsqueTheme.dark(),
+            theme: doh ? VoidlineTheme.light() : VoidlineTheme.dark(),
             home: Scaffold(
               body: SingleChildScrollView(
                 padding: const EdgeInsets.all(24),
@@ -737,7 +737,7 @@ void main() {
           key: boundary,
           child: MaterialApp(
             debugShowCheckedModeBanner: false,
-            theme: enabled ? UsqueTheme.light() : UsqueTheme.dark(),
+            theme: enabled ? VoidlineTheme.light() : VoidlineTheme.dark(),
             home: Scaffold(
               body: SingleChildScrollView(
                 padding: const EdgeInsets.all(16),

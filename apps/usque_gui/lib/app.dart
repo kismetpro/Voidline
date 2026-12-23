@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/app_strings.dart';
-import 'core/usque_theme.dart';
 import 'models/app_models.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/shell_screen.dart';
@@ -13,6 +12,7 @@ import 'services/platform_shell_bridge.dart';
 import 'services/update_downloader.dart';
 import 'state/app_controller.dart';
 import 'state/window_frame.dart';
+import 'ui/voidline_theme.dart';
 import 'widgets/controller_selector.dart';
 import 'widgets/setup_handoff.dart';
 import 'widgets/tv_input_scope.dart';
@@ -148,8 +148,8 @@ class _UsqueBootstrapState extends State<UsqueBootstrap>
           return MaterialApp(
             title: 'Voidline',
             debugShowCheckedModeBanner: false,
-            theme: UsqueTheme.light(),
-            darkTheme: UsqueTheme.dark(),
+            theme: VoidlineTheme.light(),
+            darkTheme: VoidlineTheme.dark(),
             themeMode: themeMode,
             locale: locale,
             localeListResolutionCallback: (locales, _) => AppStrings(
@@ -187,9 +187,11 @@ class _UsqueBootstrapState extends State<UsqueBootstrap>
                       child: child ?? const SizedBox.shrink(),
                     )
                   : child ?? const SizedBox.shrink();
-              return TickerMode(
-                enabled: view.uiVisible,
-                child: widget.builder?.call(context, content) ?? content,
+              return VoidlineThemeScope(
+                child: TickerMode(
+                  enabled: view.uiVisible,
+                  child: widget.builder?.call(context, content) ?? content,
+                ),
               );
             },
             home: !view.initialized

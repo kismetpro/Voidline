@@ -4,10 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:usque/core/connection_presentation.dart';
-import 'package:usque/core/usque_theme.dart';
 import 'package:usque/models/app_models.dart';
+import 'package:usque/ui/components.dart';
+import 'package:usque/ui/voidline_theme.dart';
 import 'package:usque/widgets/animated_index_stack.dart';
-import 'package:usque/widgets/common.dart';
 import 'package:usque/widgets/connection_ring.dart';
 import 'package:usque/widgets/live_duration.dart';
 
@@ -81,7 +81,7 @@ double _contrastRatio(Color foreground, Color background) {
 
 Widget _host(Widget child) {
   return MaterialApp(
-    theme: UsqueTheme.light(),
+    theme: VoidlineTheme.light(),
     home: Scaffold(body: child),
   );
 }
@@ -322,12 +322,12 @@ void main() {
         );
       }
 
-      await tester.pumpWidget(ring(UsqueTheme.light()));
+      await tester.pumpWidget(ring(VoidlineTheme.light()));
       await tester.pump(const Duration(milliseconds: 400));
       final double before = _ringProgress(tester);
       expect(before, greaterThan(0.1));
 
-      await tester.pumpWidget(ring(UsqueTheme.dark()));
+      await tester.pumpWidget(ring(VoidlineTheme.dark()));
       await tester.pump();
       final double after = _ringProgress(tester);
       expect(tester.hasRunningAnimations, isTrue);
@@ -337,7 +337,7 @@ void main() {
     testWidgets('skips the sweep under reduced motion', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
-          theme: UsqueTheme.light(),
+          theme: VoidlineTheme.light(),
           home: const MediaQuery(
             data: MediaQueryData(disableAnimations: true),
             child: Scaffold(
@@ -502,7 +502,7 @@ void main() {
       testWidgets('matches a text field height at ${scale}x', (tester) async {
         await tester.pumpWidget(
           MaterialApp(
-            theme: UsqueTheme.light(),
+            theme: VoidlineTheme.light(),
             builder: (context, child) => MediaQuery(
               data: MediaQuery.of(
                 context,
@@ -569,7 +569,7 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       await tester.pumpWidget(
         MaterialApp(
-          theme: UsqueTheme.light(),
+          theme: VoidlineTheme.light(),
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(
               context,
@@ -705,8 +705,8 @@ void main() {
 
   group('StatusPill', () {
     final themes = <String, ThemeData>{
-      'light': UsqueTheme.light(),
-      'dark': UsqueTheme.dark(),
+      'light': VoidlineTheme.light(),
+      'dark': VoidlineTheme.dark(),
     };
     for (final themeEntry in themes.entries) {
       testWidgets('${themeEntry.key} labels meet WCAG AA contrast', (
@@ -772,13 +772,13 @@ void main() {
       testWidgets('upload trace stays apart from the accent: dark=$dark', (
         tester,
       ) async {
-        late UsqueTokens tokens;
+        late VoidlineTokens tokens;
         await tester.pumpWidget(
           MaterialApp(
-            theme: dark ? UsqueTheme.dark() : UsqueTheme.light(),
+            theme: dark ? VoidlineTheme.dark() : VoidlineTheme.light(),
             home: Builder(
               builder: (context) {
-                tokens = UsqueTokens.of(context);
+                tokens = VoidlineTokens.of(context);
                 return const SizedBox.shrink();
               },
             ),
@@ -816,8 +816,8 @@ void main() {
           matching: find.byType(SelectableText),
         ),
       );
-      expect(text.style?.fontFamily, UsqueFonts.body);
-      expect(text.style?.fontFeatures, UsqueTheme.tabularFigures);
+      expect(text.style?.fontFamily, VoidlineFonts.body);
+      expect(text.style?.fontFeatures, VoidlineTheme.tabularFigures);
     });
   });
 }

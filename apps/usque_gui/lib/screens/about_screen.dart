@@ -3,8 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/legal_links.dart';
 import '../state/app_controller.dart';
+import '../ui/components.dart';
 import '../widgets/clear_data_panel.dart';
-import '../widgets/common.dart';
 import '../widgets/external_link.dart';
 
 /// Version, the non-affiliation notice and the documents that stay relevant

@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:usque/core/diagnostics_presentation.dart';
 import 'package:usque/models/diagnostics_models.dart';
 import 'package:usque/state/diagnostics_controller.dart';
-import 'package:usque/widgets/common.dart';
+import 'package:usque/ui/components.dart';
 
 import 'diagnostics_controller_test.dart'
     show DiagnosticsEngineStub, runningSession;

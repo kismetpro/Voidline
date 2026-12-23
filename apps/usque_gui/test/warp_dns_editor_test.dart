@@ -3,13 +3,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:usque/core/app_strings.dart';
-import 'package:usque/core/usque_theme.dart';
 import 'package:usque/models/app_models.dart';
 import 'package:usque/models/encrypted_dns_endpoint.dart';
 import 'package:usque/models/network_settings.dart';
 import 'package:usque/screens/advanced_settings_screen.dart';
 import 'package:usque/services/control_codec.dart';
 import 'package:usque/state/app_controller.dart';
+import 'package:usque/ui/voidline_theme.dart';
 import 'package:usque/widgets/save_changes_bar.dart';
 import 'package:usque/widgets/warp_dns_editor.dart';
 
@@ -203,7 +203,7 @@ void main() {
           final strings = AppStrings(locale);
           await tester.pumpWidget(
             MaterialApp(
-              theme: dark ? UsqueTheme.dark() : UsqueTheme.light(),
+              theme: dark ? VoidlineTheme.dark() : VoidlineTheme.light(),
               home: Builder(
                 builder: (context) => MediaQuery(
                   data: MediaQuery.of(

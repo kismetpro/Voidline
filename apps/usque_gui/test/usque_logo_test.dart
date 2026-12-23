@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:usque/core/usque_theme.dart';
+import 'package:usque/ui/voidline_theme.dart';
 import 'package:usque/widgets/usque_logo.dart';
 
 void main() {
@@ -13,8 +13,8 @@ void main() {
     Future<void> host(ThemeMode mode) async {
       await tester.pumpWidget(
         MaterialApp(
-          theme: UsqueTheme.light(),
-          darkTheme: UsqueTheme.dark(),
+          theme: VoidlineTheme.light(),
+          darkTheme: VoidlineTheme.dark(),
           themeMode: mode,
           home: const Scaffold(body: UsqueLogo(size: 17)),
         ),
@@ -47,7 +47,7 @@ void main() {
     try {
       await tester.pumpWidget(
         MaterialApp(
-          theme: UsqueTheme.light(),
+          theme: VoidlineTheme.light(),
           home: const UsqueLogo(size: 40, semanticLabel: 'Voidline'),
         ),
       );

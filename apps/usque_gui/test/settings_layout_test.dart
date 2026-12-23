@@ -12,7 +12,7 @@ import 'package:usque/screens/geo_direct_settings_screen.dart';
 import 'package:usque/screens/proxy_screen.dart';
 import 'package:usque/screens/settings_screen.dart';
 import 'package:usque/state/app_controller.dart';
-import 'package:usque/widgets/common.dart';
+import 'package:usque/ui/components.dart';
 import 'package:usque/widgets/local_proxy_outputs.dart';
 import 'package:usque/widgets/save_changes_bar.dart';
 

@@ -3,10 +3,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/app_strings.dart';
 import '../core/user_facing_errors.dart';
-import '../core/usque_theme.dart';
 import '../models/app_models.dart';
 import '../state/app_controller.dart';
-import '../widgets/common.dart';
+import '../ui/components.dart';
+import '../ui/voidline_theme.dart';
 import '../widgets/profile_identity_dialog.dart';
 import '../widgets/profiles_status.dart';
 import '../widgets/tv_text_input.dart';
@@ -735,7 +735,7 @@ class _ManagedAccountRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final tokens = UsqueTokens.of(context);
+    final tokens = VoidlineTokens.of(context);
     final ready = identityState.canConnect;
     final tags = <Widget>[
       // A saved choice, not a confirmed connection: brand, no check.
@@ -958,10 +958,10 @@ class _AccountGlyphTile extends StatelessWidget {
         decoration: BoxDecoration(
           color: lit
               ? theme.colorScheme.primary.withValues(
-                  alpha: UsqueTokens.of(context).tint,
+                  alpha: VoidlineTokens.of(context).tint,
                 )
               : theme.colorScheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(UsqueRadii.chip),
+          borderRadius: BorderRadius.circular(VoidlineRadii.chip),
         ),
         child: Icon(
           icon,

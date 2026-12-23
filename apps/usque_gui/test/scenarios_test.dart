@@ -17,7 +17,7 @@ import 'package:usque/services/engine_client.dart';
 import 'package:usque/services/platform_shell_bridge.dart';
 import 'package:usque/state/app_controller.dart';
 import 'package:usque/state/scenarios_controller.dart';
-import 'package:usque/widgets/common.dart';
+import 'package:usque/ui/components.dart';
 import 'package:usque/widgets/usque_dialog.dart';
 
 import 'ui_workflow_test.dart'

@@ -9,7 +9,7 @@ import '../models/endpoint_subscriptions.dart';
 import '../models/scenarios.dart';
 import '../state/app_controller.dart';
 import '../state/scenario_gate_leases.dart';
-import '../widgets/common.dart';
+import '../ui/components.dart';
 import '../widgets/profiles_status.dart'
     show profilesSelectedAccountLabel, scenarioErrorKey;
 import '../widgets/save_changes_bar.dart';

@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:usque/core/app_strings.dart';
 import 'package:usque/core/quality_presentation.dart';
 import 'package:usque/models/app_models.dart';
-import 'package:usque/widgets/common.dart';
+import 'package:usque/ui/components.dart';
 
 void main() {
   final strings = AppStrings(LocalePreference.english);

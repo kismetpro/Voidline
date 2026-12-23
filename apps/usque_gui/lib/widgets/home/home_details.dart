@@ -2,9 +2,9 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_strings.dart';
-import '../../core/usque_theme.dart';
 import '../../models/app_models.dart';
 import '../../state/app_controller.dart';
+import '../../ui/voidline_theme.dart';
 import '../common.dart';
 import '../controller_selector.dart';
 
@@ -60,7 +60,7 @@ class HomeDetails extends StatelessWidget {
       color: Colors.transparent,
       child: ListTileTheme.merge(
         minLeadingWidth: 20,
-        horizontalTitleGap: UsqueSpace.s,
+        horizontalTitleGap: VoidlineSpace.s,
         child: ExpansionTile(
           key: const PageStorageKey('home-connection-details'),
           leading: Icon(
@@ -135,14 +135,14 @@ class _ConnectionDetailsReadout extends StatelessWidget {
       };
       return Padding(
         key: const ValueKey('home-connection-detail-values'),
-        padding: const EdgeInsets.only(bottom: UsqueSpace.s),
+        padding: const EdgeInsets.only(bottom: VoidlineSpace.s),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Wrap(
               key: const ValueKey('home-exit-ip'),
-              spacing: UsqueSpace.xs,
-              runSpacing: UsqueSpace.xxs,
+              spacing: VoidlineSpace.xs,
+              runSpacing: VoidlineSpace.xxs,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
@@ -158,7 +158,7 @@ class _ConnectionDetailsReadout extends StatelessWidget {
               ],
             ),
             if (interfaces.isNotEmpty) ...[
-              const SizedBox(height: UsqueSpace.xs),
+              const SizedBox(height: VoidlineSpace.xs),
               Text(
                 strings
                     .get('home_enabled_interfaces')

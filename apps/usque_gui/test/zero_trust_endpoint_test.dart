@@ -4,11 +4,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:usque/core/app_strings.dart';
 import 'package:usque/core/l10n/catalogs.dart';
-import 'package:usque/core/usque_theme.dart';
 import 'package:usque/models/app_models.dart';
 import 'package:usque/models/network_settings.dart';
 import 'package:usque/screens/advanced_settings_screen.dart';
 import 'package:usque/services/control_codec.dart';
+import 'package:usque/ui/voidline_theme.dart';
 import 'package:usque/widgets/zero_trust_endpoint_warning.dart';
 
 import 'endpoint_selection_test.dart'
@@ -149,7 +149,7 @@ void main() {
       editAgain();
       expect(find.byType(ZeroTrustEndpointWarning), findsOneWidget);
       final dialog = tester.widget<Dialog>(find.byType(Dialog));
-      expect(dialog.backgroundColor, UsqueColors.danger);
+      expect(dialog.backgroundColor, VoidlineColors.danger);
       for (final key in [
         'zero_trust_endpoint_risk_title',
         'zero_trust_endpoint_risk_body',
@@ -164,7 +164,7 @@ void main() {
         );
       }
       expect(
-        1.05 / (UsqueColors.danger.computeLuminance() + 0.05),
+        1.05 / (VoidlineColors.danger.computeLuminance() + 0.05),
         greaterThanOrEqualTo(4.5),
       );
       expect(tester.getSize(find.byType(Dialog)), const Size(1280, 1000));
@@ -440,7 +440,7 @@ void main() {
           try {
             await tester.pumpWidget(
               MaterialApp(
-                theme: landscape ? UsqueTheme.dark() : UsqueTheme.light(),
+                theme: landscape ? VoidlineTheme.dark() : VoidlineTheme.light(),
                 builder: (context, child) => MediaQuery(
                   data: MediaQuery.of(context).copyWith(
                     textScaler: const TextScaler.linear(2),

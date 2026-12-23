@@ -4,9 +4,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:usque/core/app_strings.dart';
-import 'package:usque/core/usque_theme.dart';
 import 'package:usque/models/app_models.dart';
 import 'package:usque/state/window_frame.dart';
+import 'package:usque/ui/voidline_theme.dart';
 import 'package:usque/widgets/window_titlebar.dart';
 
 void main() {
@@ -133,7 +133,7 @@ void main() {
     WindowFrame.instance.debugEnable(captionHover: CaptionHover.close);
     await tester.pumpWidget(
       MaterialApp(
-        theme: UsqueTheme.light(),
+        theme: VoidlineTheme.light(),
         home: WindowTitleBar(
           strings: AppStrings(LocalePreference.english),
           phase: ConnectionPhase.disconnected,
@@ -156,7 +156,7 @@ void main() {
       WindowFrame.instance.debugEnable();
       await tester.pumpWidget(
         MaterialApp(
-          theme: UsqueTheme.light(),
+          theme: VoidlineTheme.light(),
           home: WindowFrameScaffold(
             strings: AppStrings(LocalePreference.english),
             phase: ConnectionPhase.disconnected,

@@ -18,7 +18,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:usque/core/country_flags.dart';
-import 'package:usque/core/usque_theme.dart';
 import 'package:usque/models/app_models.dart';
 import 'package:usque/screens/chain_proxy_screen.dart';
 import 'package:usque/screens/geo_direct_settings_screen.dart';
@@ -28,6 +27,7 @@ import 'package:usque/services/engine_client.dart';
 import 'package:usque/state/app_controller.dart';
 import 'package:usque/state/network_quality_controller.dart';
 import 'package:usque/state/window_frame.dart';
+import 'package:usque/ui/voidline_theme.dart';
 import 'package:usque/widgets/usque_logo.dart';
 import 'package:usque/widgets/window_titlebar.dart';
 
@@ -440,7 +440,7 @@ class _Backdrop extends CustomPainter {
         radius,
         Paint()
           ..color = dark
-              ? UsqueColors.ember.withValues(alpha: 0.11 * strength)
+              ? VoidlineColors.ember.withValues(alpha: 0.11 * strength)
               : Color.lerp(Colors.white, const Color(0xFFFFE3CC), strength)!,
       );
     }
@@ -459,7 +459,7 @@ class _Chip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = UsqueTokens.of(context);
+    final tokens = VoidlineTokens.of(context);
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: fontSize * 0.8,
@@ -467,14 +467,14 @@ class _Chip extends StatelessWidget {
       ),
       decoration: BoxDecoration(
         color: tokens.brandSoft,
-        borderRadius: BorderRadius.circular(UsqueRadii.pill),
+        borderRadius: BorderRadius.circular(VoidlineRadii.pill),
         border: Border.all(color: tokens.brand.withValues(alpha: 0.28)),
       ),
       child: Text(
         label,
         style: TextStyle(
-          fontFamily: UsqueFonts.body,
-          fontFamilyFallback: UsqueFonts.fallback,
+          fontFamily: VoidlineFonts.body,
+          fontFamilyFallback: VoidlineFonts.fallback,
           fontWeight: FontWeight.w700,
           fontSize: fontSize,
           height: 1.2,
@@ -493,7 +493,7 @@ class _Banner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = UsqueTokens.of(context);
+    final tokens = VoidlineTokens.of(context);
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
     return ColoredBox(
       color: dark ? const Color(0xFF0D1117) : Colors.white,
@@ -519,7 +519,7 @@ class _Banner extends StatelessWidget {
                   Text(
                     'Voidline',
                     style: TextStyle(
-                      fontFamily: UsqueFonts.display,
+                      fontFamily: VoidlineFonts.display,
                       fontWeight: FontWeight.w700,
                       fontSize: 84,
                       height: 1,
@@ -541,7 +541,7 @@ class _Banner extends StatelessWidget {
                   Text(
                     _platforms,
                     style: TextStyle(
-                      fontFamily: UsqueFonts.body,
+                      fontFamily: VoidlineFonts.body,
                       fontWeight: FontWeight.w600,
                       fontSize: 17,
                       letterSpacing: 0.2,
@@ -567,10 +567,10 @@ class _SocialPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = UsqueTokens.of(context);
+    final tokens = VoidlineTokens.of(context);
     final scheme = Theme.of(context).colorScheme;
     TextStyle body(double size, FontWeight weight, Color color) => TextStyle(
-      fontFamily: UsqueFonts.body,
+      fontFamily: VoidlineFonts.body,
       fontWeight: weight,
       fontSize: size,
       height: 1.3,
@@ -622,7 +622,7 @@ class _SocialPreview extends StatelessWidget {
                       Text(
                         'Voidline',
                         style: TextStyle(
-                          fontFamily: UsqueFonts.display,
+                          fontFamily: VoidlineFonts.display,
                           fontWeight: FontWeight.w700,
                           fontSize: 78,
                           height: 1,
@@ -686,7 +686,7 @@ Future<Uint8List> _renderArt(
       key: boundary,
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: dark ? UsqueTheme.dark() : UsqueTheme.light(),
+        theme: dark ? VoidlineTheme.dark() : VoidlineTheme.light(),
         home: Material(type: MaterialType.transparency, child: child),
       ),
     ),

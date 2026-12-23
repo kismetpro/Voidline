@@ -6,7 +6,7 @@ import 'package:usque/models/app_models.dart';
 import 'package:usque/screens/diagnostics_screen.dart';
 import 'package:usque/screens/settings_screen.dart';
 import 'package:usque/state/app_controller.dart';
-import 'package:usque/widgets/common.dart';
+import 'package:usque/ui/components.dart';
 
 import 'ui_workflow_test.dart';
 

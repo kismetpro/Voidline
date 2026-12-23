@@ -6,17 +6,17 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/chain_strings.dart';
 import '../core/proton_strings.dart';
-import '../core/usque_motion.dart';
-import '../core/usque_theme.dart';
 import '../core/warp_strings.dart';
 import '../models/app_models.dart';
 import '../services/engine_client.dart';
 import '../state/app_controller.dart';
 import '../state/scenario_gate_leases.dart';
+import '../ui/components.dart';
+import '../ui/voidline_motion.dart';
+import '../ui/voidline_theme.dart';
 import '../widgets/chain_current_connection.dart';
 import '../widgets/chain_editor_layout.dart';
 import '../widgets/chain_source_picker.dart';
-import '../widgets/common.dart';
 import '../widgets/proton_vpn_panel.dart';
 import '../widgets/save_changes_bar.dart';
 import '../widgets/tv_text_input.dart';
@@ -277,9 +277,9 @@ class _ChainProxyScreenState extends State<ChainProxyScreen> {
     // With nothing to apply or report, the bar would only hold a disabled
     // button, so it appears with the first edit, save or status instead.
     bottomBar: AnimatedSwitcher(
-      duration: UsqueMotion.of(context, UsqueMotion.fast),
-      switchInCurve: UsqueMotion.standard,
-      switchOutCurve: UsqueMotion.exit,
+      duration: VoidlineMotion.of(context, VoidlineMotion.fast),
+      switchInCurve: VoidlineMotion.standard,
+      switchOutCurve: VoidlineMotion.exit,
       transitionBuilder: (child, animation) => SizeTransition(
         sizeFactor: animation,
         alignment: AlignmentDirectional.topStart,
@@ -1001,7 +1001,7 @@ class _CustomChainEditorState extends State<_CustomChainEditor> {
                               widget.source == ChainSource.protonVpn
                                   ? strings.proton('resolve_on_connect')
                                   : '${(_draft.endpointOverride ?? ChainEndpoint(_selected!.host, _selected!.port)).label} · ${_selected!.transportLabel}',
-                              style: UsqueTheme.address(
+                              style: VoidlineTheme.address(
                                 context,
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
@@ -1294,7 +1294,7 @@ class _ProfileRow extends StatelessWidget {
         children: [
           Text(
             '${profile.host}:${profile.port} · ${profile.transportLabel}',
-            style: UsqueTheme.address(
+            style: VoidlineTheme.address(
               context,
               color: enabled
                   ? theme.colorScheme.onSurfaceVariant
@@ -1714,7 +1714,7 @@ class _ImportDialogState extends State<_ImportDialog> {
                     autofocus: true,
                     autocorrect: false,
                     enableSuggestions: false,
-                    style: UsqueTheme.mono(context),
+                    style: VoidlineTheme.mono(context),
                     decoration: InputDecoration(
                       labelText: s.chain('configuration'),
                       alignLabelWithHint: true,

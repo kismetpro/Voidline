@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:usque/core/app_strings.dart';
-import 'package:usque/core/usque_theme.dart';
 import 'package:usque/models/app_models.dart';
 import 'package:usque/screens/chain_proxy_screen.dart';
 import 'package:usque/services/engine_client.dart';
 import 'package:usque/state/app_controller.dart';
+import 'package:usque/ui/voidline_theme.dart';
 import 'package:usque/widgets/section_navigator.dart';
 import 'package:usque/widgets/unsaved_changes_guard.dart';
 
@@ -175,7 +175,7 @@ void main() {
       addTearDown(childSaving.dispose);
       await tester.pumpWidget(
         MaterialApp(
-          theme: UsqueTheme.light(),
+          theme: VoidlineTheme.light(),
           home: Scaffold(
             body: SectionNavigator(
               key: section,

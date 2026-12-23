@@ -2,9 +2,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:usque/core/app_strings.dart';
-import 'package:usque/core/usque_theme.dart';
 import 'package:usque/models/app_models.dart';
 import 'package:usque/screens/chain_proxy_screen.dart';
+import 'package:usque/ui/voidline_theme.dart';
 import 'package:usque/widgets/vpn_gate_server_row.dart';
 
 import 'ui_workflow_test.dart' show workflowHost;
@@ -224,7 +224,7 @@ void main() {
             );
             await tester.pumpWidget(
               MaterialApp(
-                theme: scale == 1 ? UsqueTheme.light() : UsqueTheme.dark(),
+                theme: scale == 1 ? VoidlineTheme.light() : VoidlineTheme.dark(),
                 home: Scaffold(
                   body: MediaQuery(
                     data: MediaQueryData(

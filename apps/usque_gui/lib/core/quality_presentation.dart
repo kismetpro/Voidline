@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/app_models.dart';
 import '../models/network_quality_models.dart';
-import '../widgets/common.dart';
+import '../ui/components.dart';
 import 'app_strings.dart';
 
 /// Overall connection quality as Network quality presents it: a catalog key,

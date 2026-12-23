@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/diagnostics_models.dart';
 import '../state/app_controller.dart';
-import '../widgets/common.dart';
+import '../ui/components.dart';
 import '../widgets/desktop_shortcuts.dart';
 import '../widgets/diagnostics/diagnostic_export_panel.dart';
 import '../widgets/diagnostics/diagnostic_results.dart';

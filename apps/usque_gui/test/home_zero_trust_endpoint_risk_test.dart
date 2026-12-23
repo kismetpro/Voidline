@@ -5,7 +5,7 @@ import 'package:usque/models/app_models.dart';
 import 'package:usque/models/network_settings.dart';
 import 'package:usque/screens/home_screen.dart';
 import 'package:usque/state/app_controller.dart';
-import 'package:usque/widgets/common.dart';
+import 'package:usque/ui/components.dart';
 
 import 'endpoint_selection_test.dart' show screen;
 import 'ui_workflow_test.dart' show workflowHost;

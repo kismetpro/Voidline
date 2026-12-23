@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../models/app_models.dart';
-import '../widgets/common.dart' show StatusTone;
+import '../ui/components.dart' show StatusTone;
 import 'app_strings.dart';
 import 'chain_home_status.dart';
 import 'chain_strings.dart';
