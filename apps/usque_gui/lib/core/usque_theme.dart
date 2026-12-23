@@ -205,10 +205,6 @@ class UsqueTokens extends ThemeExtension<UsqueTokens> {
   static final UsqueTokens _light = _fromScheme(
     UsqueTheme.prismScheme(Brightness.light),
   );
-  static final UsqueTokens _dark = _fromScheme(
-    UsqueTheme.prismScheme(Brightness.dark),
-  );
-
   static UsqueTokens _fromScheme(prism.ColorScheme scheme) {
     final dark = scheme.brightness == Brightness.dark;
     return UsqueTokens(

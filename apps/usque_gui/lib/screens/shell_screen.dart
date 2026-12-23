@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../ui/prism.dart' as prism;
 
 import '../core/usque_theme.dart';
@@ -21,6 +20,13 @@ import 'home_screen.dart';
 import 'profiles_screen.dart';
 import 'proxy_section.dart';
 import 'settings_screen.dart';
+
+prism.Glyph _glyphFor(AppSection section) => switch (section) {
+  AppSection.home => VoidlineGlyphs.home,
+  AppSection.profiles => VoidlineGlyphs.profiles,
+  AppSection.proxy => VoidlineGlyphs.proxy,
+  AppSection.settings => VoidlineGlyphs.settings,
+};
 
 const double _railMinWidth = 82;
 const double _railMinExtendedWidth = 232;
@@ -403,13 +409,6 @@ class _ShellScreenState extends State<ShellScreen> {
     for (final section in AppSection.values) section: GlobalKey<TooltipState>(),
   };
 
-  static prism.Glyph _glyphFor(AppSection section) => switch (section) {
-    AppSection.home => VoidlineGlyphs.home,
-    AppSection.profiles => VoidlineGlyphs.profiles,
-    AppSection.proxy => VoidlineGlyphs.proxy,
-    AppSection.settings => VoidlineGlyphs.settings,
-  };
-
   KeyEventResult _handleNavigationKey(
     KeyEvent event, {
     required bool vertical,
@@ -604,7 +603,6 @@ class _ShellScreenState extends State<ShellScreen> {
                     constraints.maxWidth >= ShellScreen.railBreakpoint;
                 final extended =
                     constraints.maxWidth >= ShellScreen.extendedBreakpoint;
-                final colors = prism.Theme.of(context).colorScheme;
                 final tokens = UsqueTokens.of(context);
                 final showDock = !useRail && !_subpageOpen.contains(section);
                 final content = AnimatedIndexStack(
@@ -793,7 +791,7 @@ class _SidebarDestinationTile extends StatelessWidget {
     final colors = prism.Theme.of(context).colorScheme;
     final foreground = selected ? colors.primary : colors.onSurfaceVariant;
     final glyph = prism.GlyphIcon(
-      ShellScreen._glyphFor(section),
+      _glyphFor(section),
       size: 22,
       fill: selected ? 1 : 0,
       color: foreground,
