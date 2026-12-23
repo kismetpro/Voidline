@@ -148,7 +148,7 @@ class _DesktopHome extends StatelessWidget {
 
   /// Content width from which the output card sits beside the session card.
   static const double _sideBySide = 860;
-  static const double _cardGap = 12;
+  static const double _cardGap = UsqueSpace.m;
   static const double _heroPadding = UsqueSpace.l;
 
   /// Narrowest session readout beside the ring.
