@@ -2,10 +2,9 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:usque/core/app_strings.dart';
 import 'package:usque/core/usque_theme.dart';
@@ -151,11 +150,7 @@ void main() {
               theme: UsqueTheme.light(),
               locale: locale,
               supportedLocales: <Locale>[locale],
-              localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
-                GlobalMaterialLocalizations.delegate,
-                GlobalWidgetsLocalizations.delegate,
-                GlobalCupertinoLocalizations.delegate,
-              ],
+              localizationsDelegates: GlobalMaterialLocalizations.delegates,
               home: ShellScreen(controller: controller),
             ),
           );
@@ -253,11 +248,7 @@ void main() {
               theme: UsqueTheme.light(),
               locale: locale,
               supportedLocales: <Locale>[locale],
-              localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
-                GlobalMaterialLocalizations.delegate,
-                GlobalWidgetsLocalizations.delegate,
-                GlobalCupertinoLocalizations.delegate,
-              ],
+              localizationsDelegates: GlobalMaterialLocalizations.delegates,
               home: ShellScreen(controller: controller),
             ),
           );
@@ -359,11 +350,7 @@ void main() {
               theme: rtl ? UsqueTheme.dark() : UsqueTheme.light(),
               locale: locale,
               supportedLocales: [locale],
-              localizationsDelegates: const [
-                GlobalMaterialLocalizations.delegate,
-                GlobalWidgetsLocalizations.delegate,
-                GlobalCupertinoLocalizations.delegate,
-              ],
+              localizationsDelegates: GlobalMaterialLocalizations.delegates,
               home: Scaffold(body: page),
             ),
           );

@@ -1,9 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:usque/core/usque_theme.dart';
@@ -34,11 +33,7 @@ Widget _host(AppController app, {required bool dark, double scale = 1}) {
     theme: dark ? UsqueTheme.dark() : UsqueTheme.light(),
     locale: locale,
     supportedLocales: const [Locale('en'), Locale('zh', 'CN'), Locale('fa')],
-    localizationsDelegates: const [
-      GlobalMaterialLocalizations.delegate,
-      GlobalWidgetsLocalizations.delegate,
-      GlobalCupertinoLocalizations.delegate,
-    ],
+    localizationsDelegates: GlobalMaterialLocalizations.delegates,
     builder: (context, child) => MediaQuery(
       data: MediaQuery.of(
         context,

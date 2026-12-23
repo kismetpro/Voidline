@@ -1,10 +1,9 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:usque/core/app_strings.dart';
 import 'package:usque/core/usque_theme.dart';
@@ -493,11 +492,7 @@ void main() {
               child: MaterialApp(
                 locale: locale,
                 supportedLocales: [locale],
-                localizationsDelegates: const [
-                  GlobalMaterialLocalizations.delegate,
-                  GlobalWidgetsLocalizations.delegate,
-                  GlobalCupertinoLocalizations.delegate,
-                ],
+                localizationsDelegates: GlobalMaterialLocalizations.delegates,
                 theme: dark ? UsqueTheme.dark() : UsqueTheme.light(),
                 builder: (context, child) => MediaQuery(
                   data: MediaQuery.of(
