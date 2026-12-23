@@ -625,132 +625,140 @@ class _ShellScreenState extends State<ShellScreen> {
                 .indexOf(section)
                 .clamp(0, sections.length - 1);
 
-        return LayoutBuilder(
-          builder: (context, constraints) {
-            final useRail = constraints.maxWidth >= ShellScreen.railBreakpoint;
-            final extended =
-                constraints.maxWidth >= ShellScreen.extendedBreakpoint;
-            final scaffold = Scaffold(
-              body: SafeArea(
-                bottom: false,
-                child: Row(
-                  children: <Widget>[
-                    if (useRail) ...<Widget>[
-                      Focus(
-                        canRequestFocus: false,
-                        onKeyEvent: (_, event) =>
-                            _handleNavigationKey(event, vertical: true),
-                        child: NavigationRail(
-                          extended: extended,
-                          scrollable: true,
-                          minWidth: _railMinWidth,
-                          minExtendedWidth: _railMinExtendedWidth,
-                          selectedIndex: selected,
-                          onDestinationSelected: (index) =>
-                              unawaited(_selectSection(sections[index])),
-                          labelType: extended
-                              ? NavigationRailLabelType.none
-                              : NavigationRailLabelType.all,
-                          leading: _RailLeading(extended: extended),
-                          destinations:
-                              List<NavigationRailDestination>.generate(
-                                labels.length,
-                                (index) => NavigationRailDestination(
-                                  icon: Tooltip(
-                                    message: fullLabels[index],
-                                    excludeFromSemantics: true,
-                                    child: prism.GlyphIcon(_glyphFor(sections[index]), size: 22),
+            return LayoutBuilder(
+              builder: (context, constraints) {
+                final useRail =
+                    constraints.maxWidth >= ShellScreen.railBreakpoint;
+                final extended =
+                    constraints.maxWidth >= ShellScreen.extendedBreakpoint;
+                final scaffold = Scaffold(
+                  body: SafeArea(
+                    bottom: false,
+                    child: Row(
+                      children: <Widget>[
+                        if (useRail) ...<Widget>[
+                          Focus(
+                            canRequestFocus: false,
+                            onKeyEvent: (_, event) =>
+                                _handleNavigationKey(event, vertical: true),
+                            child: NavigationRail(
+                              extended: extended,
+                              scrollable: true,
+                              minWidth: _railMinWidth,
+                              minExtendedWidth: _railMinExtendedWidth,
+                              selectedIndex: selected,
+                              onDestinationSelected: (index) =>
+                                  unawaited(_selectSection(sections[index])),
+                              labelType: extended
+                                  ? NavigationRailLabelType.none
+                                  : NavigationRailLabelType.all,
+                              leading: _RailLeading(extended: extended),
+                              destinations:
+                                  List<NavigationRailDestination>.generate(
+                                    labels.length,
+                                    (index) => NavigationRailDestination(
+                                      icon: Tooltip(
+                                        message: fullLabels[index],
+                                        excludeFromSemantics: true,
+                                        child: prism.GlyphIcon(
+                                          _glyphFor(sections[index]),
+                                          size: 22,
+                                        ),
+                                      ),
+                                      selectedIcon: Tooltip(
+                                        message: fullLabels[index],
+                                        excludeFromSemantics: true,
+                                        child: prism.GlyphIcon(
+                                          _glyphFor(sections[index]),
+                                          size: 22,
+                                        ),
+                                      ),
+                                      label: Tooltip(
+                                        key: _destinationKeys[sections[index]],
+                                        message: fullLabels[index],
+                                        excludeFromSemantics: true,
+                                        child: Text(labels[index]),
+                                      ),
+                                      padding: _destinationPadding,
+                                    ),
                                   ),
-                                  selectedIcon: Tooltip(
-                                    message: fullLabels[index],
-                                    excludeFromSemantics: true,
-                                    child: prism.GlyphIcon(_glyphFor(sections[index]), size: 22),
-                                  ),
-                                  label: Tooltip(
-                                    key: _destinationKeys[sections[index]],
-                                    message: fullLabels[index],
-                                    excludeFromSemantics: true,
-                                    child: Text(labels[index]),
-                                  ),
-                                  padding: _destinationPadding,
-                                ),
-                              ),
-                        ),
-                      ),
-                      VerticalDivider(
-                        width: 1,
-                        thickness: 1,
-                        color: UsqueTokens.of(context).hairline,
-                      ),
-                    ],
-                    Expanded(
-                      key: const ValueKey('shell-content'),
-                      child: AnimatedIndexStack(
-                        index: selected,
-                        children: pages,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              bottomNavigationBar: useRail || _subpageOpen.contains(section)
-                  ? null
-                  : DecoratedBox(
-                      decoration: BoxDecoration(
-                        border: Border(
-                          top: BorderSide(
+                            ),
+                          ),
+                          VerticalDivider(
+                            width: 1,
+                            thickness: 1,
                             color: UsqueTokens.of(context).hairline,
                           ),
+                        ],
+                        Expanded(
+                          key: const ValueKey('shell-content'),
+                          child: AnimatedIndexStack(
+                            index: selected,
+                            children: pages,
+                          ),
                         ),
-                      ),
-                      child: SafeArea(
-                        top: false,
-                        child: Focus(
-                          canRequestFocus: false,
-                          onKeyEvent: (_, event) =>
-                              _handleNavigationKey(event, vertical: false),
-                          child: NavigationBar(
-                            labelTextStyle: WidgetStateProperty.resolveWith(
-                              (states) => _fitNavigationLabels(
-                                context,
-                                labels,
-                                Theme.of(context)
-                                    .navigationBarTheme
-                                    .labelTextStyle
-                                    ?.resolve(states),
-                                (constraints.maxWidth -
-                                            MediaQuery.paddingOf(
-                                              context,
-                                            ).horizontal) /
-                                        labels.length -
-                                    2,
+                      ],
+                    ),
+                  ),
+                  bottomNavigationBar: useRail || _subpageOpen.contains(section)
+                      ? null
+                      : DecoratedBox(
+                          decoration: BoxDecoration(
+                            border: Border(
+                              top: BorderSide(
+                                color: UsqueTokens.of(context).hairline,
                               ),
                             ),
-                            selectedIndex: selected,
-                            onDestinationSelected: (index) =>
-                                unawaited(_selectSection(sections[index])),
-                            destinations: List<NavigationDestination>.generate(
-                              labels.length,
-                              (index) => NavigationDestination(
-                                icon: prism.GlyphIcon(
-                                  _glyphFor(sections[index]),
-                                  size: 23,
+                          ),
+                          child: SafeArea(
+                            top: false,
+                            child: Focus(
+                              canRequestFocus: false,
+                              onKeyEvent: (_, event) =>
+                                  _handleNavigationKey(event, vertical: false),
+                              child: NavigationBar(
+                                labelTextStyle: WidgetStateProperty.resolveWith(
+                                  (states) => _fitNavigationLabels(
+                                    context,
+                                    labels,
+                                    Theme.of(context)
+                                        .navigationBarTheme
+                                        .labelTextStyle
+                                        ?.resolve(states),
+                                    (constraints.maxWidth -
+                                                MediaQuery.paddingOf(
+                                                  context,
+                                                ).horizontal) /
+                                            labels.length -
+                                        2,
+                                  ),
                                 ),
-                                selectedIcon: prism.GlyphIcon(
-                                  _glyphFor(sections[index]),
-                                  size: 23,
-                                  fill: 1,
-                                ),
-                                label: labels[index],
-                                tooltip: fullLabels[index],
+                                selectedIndex: selected,
+                                onDestinationSelected: (index) =>
+                                    unawaited(_selectSection(sections[index])),
+                                destinations:
+                                    List<NavigationDestination>.generate(
+                                      labels.length,
+                                      (index) => NavigationDestination(
+                                        icon: prism.GlyphIcon(
+                                          _glyphFor(sections[index]),
+                                          size: 23,
+                                        ),
+                                        selectedIcon: prism.GlyphIcon(
+                                          _glyphFor(sections[index]),
+                                          size: 23,
+                                          fill: 1,
+                                        ),
+                                        label: labels[index],
+                                        tooltip: fullLabels[index],
+                                      ),
+                                    ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                    ),
-            );
-            if (!desktopShortcutsSupported) return scaffold;
+                );
+                if (!desktopShortcutsSupported) return scaffold;
                 return Listener(
                   behavior: HitTestBehavior.translucent,
                   onPointerDown: (event) {

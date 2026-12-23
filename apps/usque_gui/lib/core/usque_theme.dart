@@ -229,7 +229,8 @@ class UsqueTheme {
   const UsqueTheme._();
 
   static final Map<Brightness, prism.ColorScheme> _prismSchemes = {};
-  static final Map<(Brightness, TargetPlatform), ThemeData> _materialThemes = {};
+  static final Map<(Brightness, TargetPlatform), ThemeData> _materialThemes =
+      {};
 
   static prism.ColorScheme prismScheme(Brightness brightness) =>
       _prismSchemes.putIfAbsent(

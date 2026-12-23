@@ -239,8 +239,9 @@ class SubPage extends StatelessWidget {
                 style: TextButton.styleFrom(
                   alignment: AlignmentDirectional.centerStart,
                   padding: const EdgeInsetsDirectional.fromSTEB(2, 8, 12, 8),
-                  foregroundColor:
-                      Theme.of(context).colorScheme.onSurfaceVariant,
+                  foregroundColor: Theme.of(
+                    context,
+                  ).colorScheme.onSurfaceVariant,
                   shape: prism.AppShape.all(prism.AppCorner.sm),
                 ),
               ),
