@@ -26,10 +26,14 @@ on:
         description: Run Dart format and static analysis on Flutter lib and tests
         type: boolean
         default: false
+      test_dart:
+        description: Run Flutter widget and unit tests (excluding goldens)
+        type: boolean
+        default: false
 
 concurrency:
-  group: dev-${{ github.event.pull_request.number || github.ref }}${{ inputs.update_goldens && '-goldens' || '' }}${{ inputs.cloud_build && '-build' || '' }}${{ inputs.format_dart && '-format' || '' }}${{ inputs.update_pub_lock && '-pub-lock' || '' }}${{ inputs.analyze_dart && '-analyze' || '' }}
-  cancel-in-progress: ${{ !inputs.update_goldens && !inputs.cloud_build && !inputs.format_dart && !inputs.update_pub_lock && !inputs.analyze_dart }}
+  group: dev-${{ github.event.pull_request.number || github.ref }}${{ inputs.update_goldens && '-goldens' || '' }}${{ inputs.cloud_build && '-build' || '' }}${{ inputs.format_dart && '-format' || '' }}${{ inputs.update_pub_lock && '-pub-lock' || '' }}${{ inputs.analyze_dart && '-analyze' || '' }}${{ inputs.test_dart && '-test' || '' }}
+  cancel-in-progress: ${{ !inputs.update_goldens && !inputs.cloud_build && !inputs.format_dart && !inputs.update_pub_lock && !inputs.analyze_dart && !inputs.test_dart }}
 
 permissions:
   contents: read
@@ -44,7 +48,7 @@ env:
 jobs:
   policy:
     name: Policy, Python, and workflow lint
-    if: &run-dev ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.event_name != 'workflow_dispatch' || (!inputs.update_goldens && !inputs.format_dart && !inputs.update_pub_lock && !inputs.analyze_dart)) }}
+    if: &run-dev ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.event_name != 'workflow_dispatch' || (!inputs.update_goldens && !inputs.format_dart && !inputs.update_pub_lock && !inputs.analyze_dart && !inputs.test_dart)) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -313,7 +317,7 @@ jobs:
 
   analyze-dart:
     name: Analyze Dart lib and tests
-    if: github.event_name == 'workflow_dispatch' && inputs.analyze_dart && !inputs.update_goldens && !inputs.format_dart && !inputs.cloud_build && !inputs.update_pub_lock
+    if: github.event_name == 'workflow_dispatch' && inputs.analyze_dart && !inputs.test_dart && !inputs.update_goldens && !inputs.format_dart && !inputs.cloud_build && !inputs.update_pub_lock
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -346,9 +350,39 @@ jobs:
         working-directory: apps/usque_gui
         run: flutter --suppress-analytics analyze --no-pub
 
+  test-dart:
+    name: Flutter widget and unit tests
+    if: github.event_name == 'workflow_dispatch' && inputs.test_dart && !inputs.update_goldens && !inputs.format_dart && !inputs.cloud_build && !inputs.update_pub_lock && !inputs.analyze_dart
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Flutter from pinned commit
+        run: |
+          mkdir -p "$RUNNER_TEMP/flutter"
+          git -C "$RUNNER_TEMP/flutter" init
+          git -C "$RUNNER_TEMP/flutter" remote add origin https://github.com/flutter/flutter.git
+          git -C "$RUNNER_TEMP/flutter" fetch --depth 1 origin \
+            "refs/tags/$FLUTTER_VERSION:refs/tags/$FLUTTER_VERSION"
+          git -C "$RUNNER_TEMP/flutter" checkout --detach "refs/tags/$FLUTTER_VERSION"
+          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = "$FLUTTER_COMMIT"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+
+      - name: Resolve locked packages
+        working-directory: apps/usque_gui
+        run: flutter --suppress-analytics pub get --enforce-lockfile
+
+      - name: Run tests
+        working-directory: apps/usque_gui
+        run: flutter --suppress-analytics test --no-pub --exclude-tags golden
+
   update-pub-lock:
     name: Upload resolved pubspec.lock
-    if: github.event_name == 'workflow_dispatch' && inputs.update_pub_lock && !inputs.update_goldens && !inputs.format_dart && !inputs.cloud_build && !inputs.analyze_dart
+    if: github.event_name == 'workflow_dispatch' && inputs.update_pub_lock && !inputs.update_goldens && !inputs.format_dart && !inputs.cloud_build && !inputs.analyze_dart && !inputs.test_dart
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -382,7 +416,7 @@ jobs:
 
   format-dart:
     name: Upload dart format patch
-    if: github.event_name == 'workflow_dispatch' && inputs.format_dart && !inputs.update_goldens && !inputs.cloud_build && !inputs.update_pub_lock && !inputs.analyze_dart
+    if: github.event_name == 'workflow_dispatch' && inputs.format_dart && !inputs.update_goldens && !inputs.cloud_build && !inputs.update_pub_lock && !inputs.analyze_dart && !inputs.test_dart
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -427,7 +461,7 @@ jobs:
 
   cloud-build:
     name: Cloud debug build (Rust workspace and Linux preview)
-    if: github.event_name == 'workflow_dispatch' && inputs.cloud_build && !inputs.update_goldens && !inputs.format_dart && !inputs.update_pub_lock && !inputs.analyze_dart
+    if: github.event_name == 'workflow_dispatch' && inputs.cloud_build && !inputs.update_goldens && !inputs.format_dart && !inputs.update_pub_lock && !inputs.analyze_dart && !inputs.test_dart
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
