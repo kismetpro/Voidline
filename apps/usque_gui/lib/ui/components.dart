@@ -1498,10 +1498,7 @@ class ExpressiveHeroCard extends StatelessWidget {
             ],
           ),
         ),
-        if (showTrailing) ...<Widget>[
-          const SizedBox(width: 12),
-          trailing!,
-        ],
+        if (showTrailing) ...<Widget>[const SizedBox(width: 12), trailing!],
       ],
     );
     return M3ECard(
