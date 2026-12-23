@@ -73,9 +73,7 @@ class FlutterTheme:
                 shape = (generator.ROOT / "third_party/prism_ui/lib/shape.dart").read_text(
                     encoding="utf-8"
                 )
-                match = re.search(
-                    rf"static const double {corner.group(1)} = ([\d.]+);", shape
-                )
+                match = re.search(rf"static const double {corner.group(1)} = ([\d.]+);", shape)
             else:
                 match = re.search(r"BorderRadius\.circular\(([\d.]+)\)", checkbox)
         elif reference == "CheckboxThemeData.sideWidth":
