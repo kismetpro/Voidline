@@ -232,11 +232,17 @@ class SubPage extends StatelessWidget {
             actions: actions,
             header: Align(
               alignment: AlignmentDirectional.centerStart,
-              child: prism.TonalButton(
-                size: prism.TonalButtonSize.section,
-                glyph: prism.Glyphs.arrowBack,
-                label: backLabel,
+              child: TextButton.icon(
                 onPressed: () => Navigator.of(context).maybePop(),
+                icon: const Icon(LucideIcons.arrowLeftDir, size: 17),
+                label: Text(backLabel),
+                style: TextButton.styleFrom(
+                  alignment: AlignmentDirectional.centerStart,
+                  padding: const EdgeInsetsDirectional.fromSTEB(2, 8, 12, 8),
+                  foregroundColor:
+                      Theme.of(context).colorScheme.onSurfaceVariant,
+                  shape: prism.AppShape.all(prism.AppCorner.sm),
+                ),
               ),
             ),
             slivers: slivers,
@@ -771,13 +777,13 @@ class LinkRow extends StatelessWidget {
               ],
               const SizedBox(width: 8),
               ExcludeSemantics(
-                child: external
-                    ? Icon(LucideIcons.externalLink, size: 18, color: muted)
-                    : prism.GlyphIcon(
-                        prism.Glyphs.chevronForward,
-                        size: 18,
-                        color: muted,
-                      ),
+                child: Icon(
+                  external
+                      ? LucideIcons.externalLink
+                      : LucideIcons.chevronRightDir,
+                  size: 20,
+                  color: muted,
+                ),
               ),
             ],
           );
@@ -1103,13 +1109,10 @@ class StatusPill extends StatelessWidget {
       duration: UsqueMotion.of(context, UsqueMotion.base),
       curve: UsqueMotion.standard,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: ShapeDecoration(
+      decoration: BoxDecoration(
         color: dim ? Colors.transparent : background,
-        shape: dim
-            ? prism.AppShape.all(
-                UsqueRadii.pill,
-              ).copyWith(side: BorderSide(color: tokens.hairline))
-            : prism.AppShape.full,
+        borderRadius: BorderRadius.circular(UsqueRadii.pill),
+        border: dim ? Border.all(color: tokens.hairline) : null,
       ),
       child: !showIndicator
           ? text

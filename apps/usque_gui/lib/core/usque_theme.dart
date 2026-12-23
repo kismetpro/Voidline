@@ -229,7 +229,7 @@ class UsqueTheme {
   const UsqueTheme._();
 
   static final Map<Brightness, prism.ColorScheme> _prismSchemes = {};
-  static final Map<Brightness, ThemeData> _materialThemes = {};
+  static final Map<(Brightness, TargetPlatform), ThemeData> _materialThemes = {};
 
   static prism.ColorScheme prismScheme(Brightness brightness) =>
       _prismSchemes.putIfAbsent(
@@ -247,15 +247,15 @@ class UsqueTheme {
     fontFamilyFallback: UsqueFonts.fallback,
   );
 
-  static ThemeData light() => _materialThemes.putIfAbsent(
-    Brightness.light,
-    () => _build(Brightness.light),
-  );
+  static ThemeData light() {
+    final key = (Brightness.light, defaultTargetPlatform);
+    return _materialThemes.putIfAbsent(key, () => _build(Brightness.light));
+  }
 
-  static ThemeData dark() => _materialThemes.putIfAbsent(
-    Brightness.dark,
-    () => _build(Brightness.dark),
-  );
+  static ThemeData dark() {
+    final key = (Brightness.dark, defaultTargetPlatform);
+    return _materialThemes.putIfAbsent(key, () => _build(Brightness.dark));
+  }
 
   static const List<FontFeature> tabularFigures = <FontFeature>[
     FontFeature.tabularFigures(),

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
@@ -8,10 +9,9 @@ import 'prism.dart' as prism;
 
 /// Localized strings Prism UI components draw themselves.
 class VoidlineUiLocalizations implements prism.UiLocalizations {
-  const VoidlineUiLocalizations(this._strings, this._material);
+  const VoidlineUiLocalizations(this._strings);
 
   final AppStrings _strings;
-  final MaterialLocalizations _material;
 
   static const LocalizationsDelegate<prism.UiLocalizations> delegate =
       _VoidlineUiLocalizationsDelegate();
@@ -22,22 +22,22 @@ class VoidlineUiLocalizations implements prism.UiLocalizations {
   }
 
   @override
-  String get back => _material.backButtonTooltip;
+  String get back => _text('back', 'Back');
 
   @override
-  String get cancel => _material.cancelButtonLabel;
+  String get cancel => _text('cancel', 'Cancel');
 
   @override
   String get clearSearch => _text('clear_search', 'Clear search');
 
   @override
-  String get close => _material.closeButtonTooltip;
+  String get close => _text('close', 'Close');
 
   @override
-  String get copy => _material.copyButtonLabel;
+  String get copy => _text('copy', 'Copy');
 
   @override
-  String get cut => _material.cutButtonLabel;
+  String get cut => _text('cut', 'Cut');
 
   @override
   String get dialog => _text('dialog', 'Dialog');
@@ -46,25 +46,25 @@ class VoidlineUiLocalizations implements prism.UiLocalizations {
   String get hidePassword => _text('hide_password', 'Hide password');
 
   @override
-  String get more => _material.showMenuTooltip;
+  String get more => _text('more', 'More');
 
   @override
   String get noSearchResults => _text('no_search_results', 'No results');
 
   @override
-  String get paste => _material.pasteButtonLabel;
+  String get paste => _text('paste', 'Paste');
 
   @override
   String get reset => _text('reset', 'Reset');
 
   @override
-  String get search => _material.searchFieldLabel;
+  String get search => _text('search', 'Search');
 
   @override
   String get select => _text('select', 'Select');
 
   @override
-  String get selectAll => _material.selectAllButtonLabel;
+  String get selectAll => _text('select_all', 'Select all');
 
   @override
   String get showLess => _text('show_less', 'Show less');
@@ -91,13 +91,12 @@ class _VoidlineUiLocalizationsDelegate
       GlobalMaterialLocalizations.delegate.isSupported(locale);
 
   @override
-  Future<prism.UiLocalizations> load(Locale locale) async {
-    final material = await GlobalMaterialLocalizations.delegate.load(locale);
-    return VoidlineUiLocalizations(
-      AppStrings(LocalePreference.system, systemLocale: locale),
-      material,
-    );
-  }
+  Future<prism.UiLocalizations> load(Locale locale) =>
+      SynchronousFuture<prism.UiLocalizations>(
+        VoidlineUiLocalizations(
+          AppStrings(LocalePreference.system, systemLocale: locale),
+        ),
+      );
 
   @override
   bool shouldReload(_VoidlineUiLocalizationsDelegate oldDelegate) => false;
