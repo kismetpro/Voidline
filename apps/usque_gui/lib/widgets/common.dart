@@ -912,46 +912,54 @@ class Panel extends StatelessWidget {
   Widget build(BuildContext context) =>
       VoidlinePrismScope.guard(context, Builder(builder: _buildScoped));
 
-  Widget _buildScoped(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final prism.ColorScheme colors = prism.Theme.of(context).colorScheme;
-    final bool interactive = onTap != null;
-    Widget content = prism.Card(
-      onPressed: onTap,
-      shape: prism.AppShape.all(UsqueRadii.card),
-      fill: color ?? prism.SurfaceLevel.card.colorOf(colors),
-      padding: padding.resolve(Directionality.of(context)),
-      child: DefaultTextStyle(
-        style: theme.textTheme.bodyMedium!.copyWith(
-          color: theme.colorScheme.onSurface,
+  Widget _buildScoped(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final ThemeData theme = Theme.of(context);
+      final prism.ColorScheme colors = prism.Theme.of(context).colorScheme;
+      final resolvedPadding = padding.resolve(Directionality.of(context));
+      final childMinHeight = constraints.minHeight.isFinite
+          ? math.max(0.0, constraints.minHeight - resolvedPadding.vertical)
+          : 0.0;
+      Widget content = prism.Card(
+        onPressed: onTap,
+        shape: prism.AppShape.all(UsqueRadii.card),
+        fill: color ?? prism.SurfaceLevel.card.colorOf(colors),
+        padding: resolvedPadding,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: childMinHeight),
+          child: DefaultTextStyle(
+            style: theme.textTheme.bodyMedium!.copyWith(
+              color: theme.colorScheme.onSurface,
+            ),
+            child: child,
+          ),
         ),
-        child: child,
-      ),
-    );
-    if (accent != null) {
-      content = Stack(
-        children: <Widget>[
-          content,
-          PositionedDirectional(
-            top: 18,
-            bottom: 18,
-            start: 0,
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: ShapeDecoration(
-                  color: accent!,
-                  shape: prism.AppShape.all(3),
+      );
+      if (accent != null) {
+        content = Stack(
+          children: <Widget>[
+            content,
+            PositionedDirectional(
+              top: 18,
+              bottom: 18,
+              start: 0,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: ShapeDecoration(
+                    color: accent!,
+                    shape: prism.AppShape.all(3),
+                  ),
+                  child: const SizedBox(width: 3),
                 ),
-                child: const SizedBox(width: 3),
               ),
             ),
-          ),
-        ],
-      );
-    }
-    if (!interactive) return content;
-    return Semantics(button: true, child: content);
-  }
+          ],
+        );
+      }
+      if (onTap == null) return content;
+      return Semantics(button: true, child: content);
+    },
+  );
 }
 
 /// Icon tile plus title and optional supporting line. Opens every panel.
