@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
 
 import 'usque_motion.dart';
 
@@ -52,15 +53,14 @@ class UsqueFonts {
   ];
 }
 
-/// Corner radii. Tighter than Material defaults so panels read as instrument
-/// plates rather than pill-shaped cards.
+/// Corner radii. Prism UI's superellipse corners replace the old plate radii.
 class UsqueRadii {
   const UsqueRadii._();
 
-  static const double card = 18;
-  static const double control = 12;
-  static const double chip = 10;
-  static const double pill = 999;
+  static const double card = prism.AppCorner.lg;
+  static const double control = prism.AppCorner.md;
+  static const double chip = prism.AppCorner.sm;
+  static const double pill = prism.AppCorner.full;
 }
 
 /// Spacing steps on a 4-pixel grid. Layouts pick a step rather than a value,
@@ -83,10 +83,10 @@ class UsqueColors {
   /// Legacy alias for the light brand accent; themed decoration uses tokens.
   static const Color orange = ember;
 
-  /// Interactive accent, light theme. Reaches 4.5:1 on white.
+  /// Seed colour for both Material and Prism schemes. Reaches 4.5:1 on white.
   static const Color ember = Color(0xFFC2500C);
 
-  /// Interactive accent, dark theme.
+  /// Legacy alias for the dark brand accent.
   static const Color emberLight = Color(0xFFFFA45C);
 
   static const Color ink = Color(0xFF1C1B18);
@@ -112,7 +112,7 @@ class UsqueColors {
   static const Color warning = caution;
 }
 
-/// Semantic colours that Material's [ColorScheme] has no slot for.
+/// Semantic colours derived from Prism UI's seeded scheme.
 @immutable
 class UsqueTokens extends ThemeExtension<UsqueTokens> {
   const UsqueTokens({
@@ -130,35 +130,17 @@ class UsqueTokens extends ThemeExtension<UsqueTokens> {
     required this.tint,
   });
 
-  /// Page background behind every panel.
   final Color canvas;
-
-  /// Default 1px separator and panel border.
   final Color hairline;
-
-  /// Border for hovered panels and outlined controls.
   final Color hairlineStrong;
-
-  /// The Voidline orange, unchanged across themes.
   final Color brand;
-
-  /// Brand wash for decorative fills.
   final Color brandSoft;
-
   final Color success;
   final Color caution;
   final Color danger;
-
-  /// Download metric.
   final Color inbound;
-
-  /// Upload metric.
   final Color outbound;
-
-  /// Unlit bezel ticks on the connection ring.
   final Color ringTrack;
-
-  /// Alpha used for soft status fills, so tints stay consistent app-wide.
   final double tint;
 
   static UsqueTokens of(BuildContext context) {
@@ -220,121 +202,61 @@ class UsqueTokens extends ThemeExtension<UsqueTokens> {
     );
   }
 
-  static const UsqueTokens _light = UsqueTokens(
-    canvas: UsqueColors.canvas,
-    hairline: Color(0xFFE4E1DA),
-    hairlineStrong: Color(0xFFCFCABF),
-    brand: UsqueColors.ember,
-    brandSoft: Color(0xFFFFEDDD),
-    success: UsqueColors.success,
-    caution: UsqueColors.caution,
-    danger: UsqueColors.danger,
-    inbound: UsqueColors.inbound,
-    outbound: UsqueColors.outbound,
-    ringTrack: Color(0xFFD8D4CB),
-    tint: 0.12,
+  static final UsqueTokens _light = _fromScheme(
+    UsqueTheme.prismScheme(Brightness.light),
+  );
+  static final UsqueTokens _dark = _fromScheme(
+    UsqueTheme.prismScheme(Brightness.dark),
   );
 
-  static const UsqueTokens _dark = UsqueTokens(
-    canvas: UsqueColors.canvasDark,
-    hairline: Color(0xFF2A2A2F),
-    hairlineStrong: Color(0xFF3C3C43),
-    brand: UsqueColors.emberLight,
-    brandSoft: Color(0xFF2A1A0E),
-    success: UsqueColors.successLight,
-    caution: UsqueColors.cautionLight,
-    danger: UsqueColors.dangerLight,
-    inbound: UsqueColors.inboundLight,
-    outbound: UsqueColors.outboundLight,
-    ringTrack: Color(0xFF35353B),
-    tint: 0.16,
-  );
+  static UsqueTokens _fromScheme(prism.ColorScheme scheme) {
+    final dark = scheme.brightness == Brightness.dark;
+    return UsqueTokens(
+      canvas: prism.SurfaceLevel.page.colorOf(scheme),
+      hairline: scheme.outlineVariant,
+      hairlineStrong: scheme.outline,
+      brand: scheme.primary,
+      brandSoft: scheme.primaryContainer,
+      success: scheme.statusFills.success,
+      caution: scheme.statusFills.warning,
+      danger: scheme.statusFills.error,
+      inbound: dark ? UsqueColors.inboundLight : UsqueColors.inbound,
+      outbound: dark ? UsqueColors.outboundLight : UsqueColors.outbound,
+      ringTrack: scheme.outlineVariant,
+      tint: dark ? 0.16 : 0.12,
+    );
+  }
 }
 
+/// The Voidline Material theme, seeded from one colour through Prism UI.
 class UsqueTheme {
   const UsqueTheme._();
 
-  static ThemeData light() => _build(_lightScheme, UsqueTokens._light);
+  static final Map<Brightness, prism.ColorScheme> _prismSchemes = {};
+  static final Map<Brightness, ThemeData> _materialThemes = {};
 
-  static ThemeData dark() => _build(_darkScheme, UsqueTokens._dark);
+  static prism.ColorScheme prismScheme(Brightness brightness) =>
+      _prismSchemes.putIfAbsent(
+        brightness,
+        () => prism.seededColorScheme(
+          seedColor: UsqueColors.ember,
+          brightness: brightness,
+          style: prism.ColorStyle.vivid,
+        ),
+      );
 
-  static const ColorScheme _lightScheme = ColorScheme(
-    brightness: Brightness.light,
-    primary: UsqueColors.ember,
-    onPrimary: Color(0xFFFFFFFF),
-    primaryContainer: Color(0xFFFFE7D6),
-    onPrimaryContainer: Color(0xFF5C2200),
-    secondary: Color(0xFF7A5A3C),
-    onSecondary: Color(0xFFFFFFFF),
-    secondaryContainer: Color(0xFFF3E8DC),
-    onSecondaryContainer: Color(0xFF3B2712),
-    tertiary: UsqueColors.inbound,
-    onTertiary: Color(0xFFFFFFFF),
-    tertiaryContainer: Color(0xFFD5EAF2),
-    onTertiaryContainer: Color(0xFF06364A),
-    error: UsqueColors.danger,
-    onError: Color(0xFFFFFFFF),
-    errorContainer: Color(0xFFFBE6E4),
-    onErrorContainer: Color(0xFF7A1710),
-    surface: Color(0xFFFFFFFF),
-    onSurface: UsqueColors.ink,
-    onSurfaceVariant: Color(0xFF5D5A52),
-    surfaceDim: Color(0xFFE7E4DD),
-    surfaceBright: Color(0xFFFFFFFF),
-    surfaceContainerLowest: Color(0xFFFFFFFF),
-    surfaceContainerLow: Color(0xFFFAF9F6),
-    surfaceContainer: Color(0xFFF3F1EC),
-    surfaceContainerHigh: Color(0xFFEDEBE4),
-    surfaceContainerHighest: Color(0xFFE7E4DC),
-    outline: Color(0xFF8E8A80),
-    outlineVariant: Color(0xFFE4E1DA),
-    shadow: Color(0xFF000000),
-    scrim: Color(0xFF000000),
-    inverseSurface: Color(0xFF31302C),
-    onInverseSurface: Color(0xFFF5F3EE),
-    inversePrimary: Color(0xFFFFB783),
-    surfaceTint: Color(0x00000000),
+  static prism.ThemeData prism(Brightness brightness) => prism.ThemeData(
+    colorScheme: prismScheme(brightness),
+    fontFamily: UsqueFonts.body,
+    fontFamilyFallback: UsqueFonts.fallback,
   );
 
-  static const ColorScheme _darkScheme = ColorScheme(
-    brightness: Brightness.dark,
-    primary: UsqueColors.emberLight,
-    onPrimary: Color(0xFF441800),
-    primaryContainer: Color(0xFF6B2C00),
-    onPrimaryContainer: Color(0xFFFFDBC4),
-    secondary: Color(0xFFD9C3AC),
-    onSecondary: Color(0xFF3B2712),
-    secondaryContainer: Color(0xFF2E241A),
-    onSecondaryContainer: Color(0xFFF3E8DC),
-    tertiary: UsqueColors.inboundLight,
-    onTertiary: Color(0xFF00363F),
-    tertiaryContainer: Color(0xFF124E5F),
-    onTertiaryContainer: Color(0xFFCDEBF6),
-    error: UsqueColors.dangerLight,
-    onError: Color(0xFF690005),
-    errorContainer: Color(0xFF6B1F1A),
-    onErrorContainer: Color(0xFFFFDAD6),
-    surface: Color(0xFF18181A),
-    onSurface: Color(0xFFECEAE6),
-    onSurfaceVariant: Color(0xFFA5A29B),
-    surfaceDim: Color(0xFF0E0E10),
-    surfaceBright: Color(0xFF2A2A2E),
-    surfaceContainerLowest: Color(0xFF121213),
-    surfaceContainerLow: Color(0xFF1A1A1D),
-    surfaceContainer: Color(0xFF1F1F23),
-    surfaceContainerHigh: Color(0xFF26262A),
-    surfaceContainerHighest: Color(0xFF2D2D32),
-    outline: Color(0xFF6E6B65),
-    outlineVariant: Color(0xFF2A2A2F),
-    shadow: Color(0xFF000000),
-    scrim: Color(0xFF000000),
-    inverseSurface: Color(0xFFECEAE6),
-    onInverseSurface: Color(0xFF1C1B18),
-    inversePrimary: UsqueColors.ember,
-    surfaceTint: Color(0x00000000),
-  );
+  static ThemeData light() =>
+      _materialThemes.putIfAbsent(Brightness.light, () => _build(Brightness.light));
 
-  /// Digits share one advance width in every bundled face that supports it.
+  static ThemeData dark() =>
+      _materialThemes.putIfAbsent(Brightness.dark, () => _build(Brightness.dark));
+
   static const List<FontFeature> tabularFigures = <FontFeature>[
     FontFeature.tabularFigures(),
   ];
@@ -403,7 +325,7 @@ class UsqueTheme {
       fontFamily: UsqueFonts.display,
       fontFamilyFallback: UsqueFonts.fallback,
       fontSize: 44,
-      fontWeight: FontWeight.w600,
+      fontWeight: FontWeight.w700,
       letterSpacing: -1.6,
       height: 1.05,
     ),
@@ -411,7 +333,7 @@ class UsqueTheme {
       fontFamily: UsqueFonts.display,
       fontFamilyFallback: UsqueFonts.fallback,
       fontSize: 36,
-      fontWeight: FontWeight.w600,
+      fontWeight: FontWeight.w700,
       letterSpacing: -1.2,
       height: 1.08,
     ),
@@ -419,46 +341,46 @@ class UsqueTheme {
       fontFamily: UsqueFonts.display,
       fontFamilyFallback: UsqueFonts.fallback,
       fontSize: 29,
-      fontWeight: FontWeight.w600,
+      fontWeight: FontWeight.w700,
       letterSpacing: -0.9,
       height: 1.1,
     ),
     headlineLarge: TextStyle(
       fontFamily: UsqueFonts.display,
       fontFamilyFallback: UsqueFonts.fallback,
-      fontSize: 26,
-      fontWeight: FontWeight.w600,
-      letterSpacing: -0.7,
+      fontSize: 28,
+      fontWeight: FontWeight.w700,
+      letterSpacing: -0.8,
       height: 1.14,
     ),
     headlineMedium: TextStyle(
       fontFamily: UsqueFonts.display,
       fontFamilyFallback: UsqueFonts.fallback,
-      fontSize: 23,
-      fontWeight: FontWeight.w600,
-      letterSpacing: -0.5,
+      fontSize: 24,
+      fontWeight: FontWeight.w700,
+      letterSpacing: -0.6,
       height: 1.18,
     ),
     headlineSmall: TextStyle(
       fontFamily: UsqueFonts.display,
       fontFamilyFallback: UsqueFonts.fallback,
-      fontSize: 19,
-      fontWeight: FontWeight.w600,
+      fontSize: 20,
+      fontWeight: FontWeight.w700,
       letterSpacing: -0.3,
       height: 1.2,
     ),
     titleLarge: TextStyle(
       fontFamily: UsqueFonts.display,
       fontFamilyFallback: UsqueFonts.fallback,
-      fontSize: 17,
-      fontWeight: FontWeight.w600,
+      fontSize: 18,
+      fontWeight: FontWeight.w700,
       letterSpacing: -0.2,
       height: 1.25,
     ),
     titleMedium: TextStyle(
       fontFamily: UsqueFonts.body,
       fontFamilyFallback: UsqueFonts.fallback,
-      fontSize: 14.5,
+      fontSize: 15,
       fontWeight: FontWeight.w700,
       letterSpacing: -0.05,
       height: 1.3,
@@ -467,21 +389,21 @@ class UsqueTheme {
       fontFamily: UsqueFonts.body,
       fontFamilyFallback: UsqueFonts.fallback,
       fontSize: 13,
-      fontWeight: FontWeight.w600,
+      fontWeight: FontWeight.w700,
       letterSpacing: 0,
       height: 1.3,
     ),
     bodyLarge: TextStyle(
       fontFamily: UsqueFonts.body,
       fontFamilyFallback: UsqueFonts.fallback,
-      fontSize: 14.5,
+      fontSize: 15,
       fontWeight: FontWeight.w400,
-      height: 1.5,
+      height: 1.45,
     ),
     bodyMedium: TextStyle(
       fontFamily: UsqueFonts.body,
       fontFamilyFallback: UsqueFonts.fallback,
-      fontSize: 13,
+      fontSize: 13.5,
       fontWeight: FontWeight.w400,
       height: 1.45,
     ),
@@ -495,8 +417,8 @@ class UsqueTheme {
     labelLarge: TextStyle(
       fontFamily: UsqueFonts.body,
       fontFamilyFallback: UsqueFonts.fallback,
-      fontSize: 13.5,
-      fontWeight: FontWeight.w600,
+      fontSize: 14,
+      fontWeight: FontWeight.w700,
       letterSpacing: 0.1,
       height: 1.2,
     ),
@@ -504,7 +426,7 @@ class UsqueTheme {
       fontFamily: UsqueFonts.body,
       fontFamilyFallback: UsqueFonts.fallback,
       fontSize: 12,
-      fontWeight: FontWeight.w600,
+      fontWeight: FontWeight.w700,
       letterSpacing: 0.2,
       height: 1.2,
     ),
@@ -518,21 +440,73 @@ class UsqueTheme {
     ),
   );
 
-  static ThemeData _build(ColorScheme scheme, UsqueTokens tokens) {
-    final TextTheme text = _textTheme.apply(
+  static Color _onColor(Color color) =>
+      prism.ThemeData.estimateBrightnessForColor(color) == Brightness.light
+      ? const Color(0xFF1C1B18)
+      : Colors.white;
+
+  static ColorScheme _materialScheme(prism.ColorScheme source) {
+    return ColorScheme(
+      brightness: source.brightness,
+      primary: source.primary,
+      onPrimary: source.onPrimary,
+      primaryContainer: source.primaryContainer,
+      onPrimaryContainer: source.onPrimaryContainer,
+      secondary: source.secondary,
+      onSecondary: _onColor(source.secondary),
+      secondaryContainer: source.secondaryContainer,
+      onSecondaryContainer: source.onSecondaryContainer,
+      tertiary: source.tertiary,
+      onTertiary: _onColor(source.tertiary),
+      tertiaryContainer: source.tertiaryContainer,
+      onTertiaryContainer: source.onTertiaryContainer,
+      error: source.error,
+      onError: source.onError,
+      errorContainer: source.errorContainer,
+      onErrorContainer: source.onErrorContainer,
+      surface: source.surface,
+      onSurface: source.onSurface,
+      onSurfaceVariant: source.onSurfaceVariant,
+      surfaceDim: source.surfaceContainerLowest,
+      surfaceBright: source.surfaceBright,
+      surfaceContainerLowest: source.surfaceContainerLowest,
+      surfaceContainerLow: source.surfaceContainerLow,
+      surfaceContainer: source.surfaceContainer,
+      surfaceContainerHigh: source.surfaceContainerHigh,
+      surfaceContainerHighest: source.surfaceContainerHighest,
+      outline: source.outline,
+      outlineVariant: source.outlineVariant,
+      shadow: source.shadow,
+      scrim: source.scrim,
+      inverseSurface: source.inverseSurface,
+      onInverseSurface: source.onInverseSurface,
+      inversePrimary: source.inversePrimary,
+      surfaceTint: Colors.transparent,
+    );
+  }
+
+  static ThemeData _build(Brightness brightness) {
+    final prismScheme = prismScheme(brightness);
+    final scheme = _materialScheme(prismScheme);
+    final tokens = UsqueTokens._fromScheme(prismScheme);
+    final text = _textTheme.apply(
       bodyColor: scheme.onSurface,
       displayColor: scheme.onSurface,
     );
+    final card = prism.SurfaceLevel.card.colorOf(prismScheme);
+    final field = prism.SurfaceLevel.inset.colorOf(prismScheme);
+    final outline = BorderSide(color: prefixBorderColor(prismScheme.outline));
 
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
-      brightness: scheme.brightness,
+      brightness: brightness,
       scaffoldBackgroundColor: tokens.canvas,
       canvasColor: tokens.canvas,
-      splashFactory: InkSparkle.splashFactory,
+      splashFactory: NoSplash.splashFactory,
       visualDensity: VisualDensity.standard,
       textTheme: text,
+      primaryTextTheme: text,
       extensions: <ThemeExtension<dynamic>>[tokens],
       dividerColor: tokens.hairline,
       dividerTheme: DividerThemeData(
@@ -541,54 +515,47 @@ class UsqueTheme {
         space: 1,
       ),
       cardTheme: CardThemeData(
-        color: scheme.surface,
+        color: card,
         elevation: 0,
         margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(UsqueRadii.card),
-          side: BorderSide(color: tokens.hairline),
-        ),
+        shape: prism.AppShape.all(prism.AppCorner.lg),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: scheme.surfaceContainerLow,
+        fillColor: field,
         hintStyle: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
         labelStyle: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
         floatingLabelStyle: text.labelMedium?.copyWith(color: scheme.primary),
         helperStyle: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
         errorStyle: text.bodySmall?.copyWith(color: scheme.error),
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 14,
+          horizontal: 16,
+          vertical: 15,
         ),
-        border: _fieldBorder(tokens.hairline),
-        enabledBorder: _fieldBorder(tokens.hairline),
-        disabledBorder: _fieldBorder(tokens.hairline),
-        focusedBorder: _fieldBorder(scheme.primary, width: 1.6),
+        border: _fieldBorder(outline.color),
+        enabledBorder: _fieldBorder(outline.color),
+        disabledBorder: _fieldBorder(outline.color.withValues(alpha: 0.45)),
+        focusedBorder: _fieldBorder(scheme.primary, width: 1.8),
         errorBorder: _fieldBorder(scheme.error),
-        focusedErrorBorder: _fieldBorder(scheme.error, width: 1.6),
+        focusedErrorBorder: _fieldBorder(scheme.error, width: 1.8),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           minimumSize: const Size(48, 48),
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           textStyle: text.labelLarge,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(UsqueRadii.control),
-          ),
+          shape: prism.AppShape.all(prism.AppCorner.md),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(48, 48),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
           textStyle: text.labelLarge,
           foregroundColor: scheme.onSurface,
-          side: BorderSide(color: tokens.hairlineStrong),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(UsqueRadii.control),
-          ),
+          side: outline,
+          shape: prism.AppShape.all(prism.AppCorner.md),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
@@ -596,37 +563,29 @@ class UsqueTheme {
           minimumSize: const Size(48, 48),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           textStyle: text.labelLarge,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(UsqueRadii.chip),
-          ),
+          shape: prism.AppShape.all(prism.AppCorner.sm),
         ),
       ),
       iconButtonTheme: IconButtonThemeData(
         style: IconButton.styleFrom(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(UsqueRadii.chip),
-          ),
+          shape: prism.AppShape.all(prism.AppCorner.sm),
         ),
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: SegmentedButton.styleFrom(
           textStyle: text.labelLarge,
-          side: BorderSide(color: tokens.hairlineStrong),
+          side: outline,
           selectedBackgroundColor: scheme.primary.withValues(
             alpha: tokens.tint,
           ),
           selectedForegroundColor: scheme.primary,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(UsqueRadii.control),
-          ),
+          shape: prism.AppShape.all(prism.AppCorner.md),
         ),
       ),
       navigationRailTheme: NavigationRailThemeData(
         backgroundColor: tokens.canvas,
         indicatorColor: scheme.primary.withValues(alpha: tokens.tint),
-        indicatorShape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(UsqueRadii.control),
-        ),
+        indicatorShape: prism.AppShape.all(prism.AppCorner.md),
         selectedIconTheme: IconThemeData(color: scheme.primary, size: 21),
         unselectedIconTheme: IconThemeData(
           color: scheme.onSurfaceVariant,
@@ -642,14 +601,12 @@ class UsqueTheme {
         useIndicator: true,
       ),
       navigationBarTheme: NavigationBarThemeData(
-        height: 66,
-        backgroundColor: scheme.surface,
+        height: 68,
+        backgroundColor: card,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         indicatorColor: scheme.primary.withValues(alpha: tokens.tint),
-        indicatorShape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(UsqueRadii.chip),
-        ),
+        indicatorShape: prism.AppShape.full,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         labelTextStyle: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
@@ -680,12 +637,12 @@ class UsqueTheme {
         trackOutlineColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
               ? Colors.transparent
-              : tokens.hairlineStrong,
+              : scheme.outline,
         ),
       ),
       checkboxTheme: CheckboxThemeData(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
-        side: BorderSide(color: tokens.hairlineStrong, width: 1.6),
+        shape: prism.AppShape.all(prism.AppCorner.xs),
+        side: BorderSide(color: scheme.outline, width: 1.6),
       ),
       listTileTheme: ListTileThemeData(
         iconColor: scheme.onSurfaceVariant,
@@ -693,42 +650,31 @@ class UsqueTheme {
         subtitleTextStyle: text.bodySmall?.copyWith(
           color: scheme.onSurfaceVariant,
         ),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(UsqueRadii.chip),
-        ),
+        shape: prism.AppShape.all(prism.AppCorner.sm),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: scheme.surface,
+        backgroundColor: prism.SurfaceLevel.card.colorOf(prismScheme),
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         titleTextStyle: text.headlineSmall,
         contentTextStyle: text.bodyMedium,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(UsqueRadii.card),
-          side: BorderSide(color: tokens.hairline),
-        ),
+        shape: prism.AppShape.all(prism.AppCorner.alert),
       ),
       menuTheme: MenuThemeData(
         style: MenuStyle(
-          backgroundColor: WidgetStatePropertyAll<Color>(scheme.surface),
+          backgroundColor: WidgetStatePropertyAll<Color>(card),
           surfaceTintColor: const WidgetStatePropertyAll<Color>(
             Colors.transparent,
           ),
           shape: WidgetStatePropertyAll<OutlinedBorder>(
-            RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(UsqueRadii.control),
-              side: BorderSide(color: tokens.hairline),
-            ),
+            prism.AppShape.all(prism.AppCorner.md),
           ),
         ),
       ),
       popupMenuTheme: PopupMenuThemeData(
-        color: scheme.surface,
+        color: card,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(UsqueRadii.control),
-          side: BorderSide(color: tokens.hairline),
-        ),
+        shape: prism.AppShape.all(prism.AppCorner.md),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
@@ -736,9 +682,7 @@ class UsqueTheme {
         contentTextStyle: text.bodyMedium?.copyWith(
           color: scheme.onInverseSurface,
         ),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(UsqueRadii.control),
-        ),
+        shape: prism.AppShape.all(prism.AppCorner.md),
       ),
       tooltipTheme: TooltipThemeData(
         waitDuration: const Duration(milliseconds: 400),
@@ -746,7 +690,7 @@ class UsqueTheme {
         textStyle: text.bodySmall?.copyWith(color: scheme.onInverseSurface),
         decoration: BoxDecoration(
           color: scheme.inverseSurface,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: prism.AppRadius.sm,
         ),
       ),
       appBarTheme: AppBarTheme(
@@ -783,9 +727,11 @@ class UsqueTheme {
     );
   }
 
+  static Color prefixBorderColor(Color color) => color;
+
   static OutlineInputBorder _fieldBorder(Color color, {double width = 1}) {
     return OutlineInputBorder(
-      borderRadius: BorderRadius.circular(UsqueRadii.control),
+      borderRadius: prism.AppRadius.md,
       borderSide: BorderSide(color: color, width: width),
     );
   }

@@ -3,9 +3,11 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
 
 import '../core/usque_motion.dart';
 import '../core/usque_theme.dart';
+import '../ui/voidline_prism.dart';
 
 /// Scrolling frame shared by every section: an eyebrow-free title row, an
 /// optional header slot, and a width-limited content column.
@@ -47,9 +49,15 @@ class PageFrame extends StatelessWidget {
   static const double _bottomMargin = 34;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => VoidlinePrismScope.guard(
+    context,
+    Builder(builder: _buildScoped),
+  );
+
+  Widget _buildScoped(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final double gutter = MediaQuery.sizeOf(context).width < 600 ? 16 : 32;
+    final bool compact = MediaQuery.sizeOf(context).width < 600;
+    final double gutter = compact ? 20 : 40;
     Widget content(double minHeight) => SliverToBoxAdapter(
       child: Align(
         alignment: Alignment.topCenter,
@@ -69,7 +77,7 @@ class PageFrame extends StatelessWidget {
         slivers: <Widget>[
           if (showHeading)
             SliverPadding(
-              padding: EdgeInsets.fromLTRB(gutter, gutter, gutter, 18),
+              padding: EdgeInsets.fromLTRB(gutter, compact ? 20 : 30, gutter, 22),
               sliver: SliverToBoxAdapter(
                 child: Align(
                   alignment: Alignment.topCenter,
@@ -77,9 +85,6 @@ class PageFrame extends StatelessWidget {
                     constraints: BoxConstraints(maxWidth: contentWidth),
                     child: LayoutBuilder(
                       builder: (context, constraints) {
-                        // A bare Column would shrink-wrap and the Align above
-                        // would centre the whole heading, so every branch below
-                        // has to claim the full row.
                         final Widget heading = Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
@@ -90,7 +95,10 @@ class PageFrame extends StatelessWidget {
                             titleWidget ??
                                 Text(
                                   title,
-                                  style: theme.textTheme.headlineMedium,
+                                  style: theme.textTheme.headlineLarge?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: -0.7,
+                                  ),
                                 ),
                             if (subtitle != null) ...<Widget>[
                               const SizedBox(height: 6),
@@ -104,14 +112,8 @@ class PageFrame extends StatelessWidget {
                           ],
                         );
                         if (actions.isEmpty) {
-                          return SizedBox(
-                            width: double.infinity,
-                            child: heading,
-                          );
+                          return SizedBox(width: double.infinity, child: heading);
                         }
-                        // Below this width the title and its actions stop being a
-                        // row: the buttons drop under the heading instead of
-                        // squeezing it.
                         if (constraints.maxWidth < 560 ||
                             MediaQuery.textScalerOf(context).scale(14) > 21) {
                           return Column(
@@ -119,11 +121,7 @@ class PageFrame extends StatelessWidget {
                             children: <Widget>[
                               heading,
                               const SizedBox(height: 16),
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
-                                children: actions,
-                              ),
+                              Wrap(spacing: 8, runSpacing: 8, children: actions),
                             ],
                           );
                         }
@@ -209,34 +207,34 @@ class SubPage extends StatelessWidget {
   final double contentWidth;
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      bottomNavigationBar: bottomBar,
-      body: SafeArea(
-        child: PageFrame(
-          contentWidth: contentWidth,
-          title: title,
-          subtitle: subtitle,
-          actions: actions,
-          header: Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: TextButton.icon(
-              onPressed: () => Navigator.of(context).maybePop(),
-              icon: const Icon(LucideIcons.arrowLeftDir, size: 17),
-              label: Text(backLabel),
-              style: TextButton.styleFrom(
-                alignment: AlignmentDirectional.centerStart,
-                padding: const EdgeInsetsDirectional.fromSTEB(2, 8, 12, 8),
-                foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
+  Widget build(BuildContext context) => VoidlinePrismScope.guard(
+    context,
+    Builder(
+      builder: (context) => Scaffold(
+        backgroundColor: UsqueTokens.of(context).canvas,
+        bottomNavigationBar: bottomBar,
+        body: SafeArea(
+          child: PageFrame(
+            contentWidth: contentWidth,
+            title: title,
+            subtitle: subtitle,
+            actions: actions,
+            header: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: prism.TonalButton(
+                size: prism.TonalButtonSize.section,
+                glyph: prism.Glyphs.arrowBack,
+                label: backLabel,
+                onPressed: () => Navigator.of(context).maybePop(),
               ),
             ),
+            slivers: slivers,
+            child: child,
           ),
-          slivers: slivers,
-          child: child,
         ),
       ),
-    );
-  }
+    ),
+  );
 }
 
 /// A vertical run of panels under one gap value.
@@ -486,15 +484,36 @@ class ContentList extends StatelessWidget {
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      for (var index = 0; index < children.length; index++) ...[
-        if (index > 0)
-          Divider(height: 1, color: UsqueTokens.of(context).hairline),
-        children[index],
-      ],
-    ],
+  Widget build(BuildContext context) => VoidlinePrismScope.guard(
+    context,
+    Builder(
+      builder: (context) {
+        final theme = Theme.of(context);
+        final tokens = UsqueTokens.of(context);
+        final colors = prism.Theme.of(context).colorScheme;
+        return prism.Surface(
+          color: prism.SurfaceLevel.card.colorOf(colors),
+          shape: prism.AppShape.all(UsqueRadii.card),
+          clipBehavior: Clip.antiAlias,
+          textStyle: theme.textTheme.bodyMedium?.copyWith(
+            color: theme.colorScheme.onSurface,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var index = 0; index < children.length; index++) ...[
+                if (index > 0)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Divider(height: 1, color: tokens.hairline),
+                  ),
+                children[index],
+              ],
+            ],
+          ),
+        );
+      },
+    ),
   );
 }
 
@@ -543,7 +562,7 @@ class ContentGroup extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: RowInsets.horizontal),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -551,16 +570,18 @@ class ContentGroup extends StatelessWidget {
                 header: true,
                 child: Text(
                   title,
-                  style: theme.textTheme.titleSmall?.copyWith(
+                  style: theme.textTheme.labelLarge?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.2,
                   ),
                 ),
               ),
-              if (hint != null) ...[const SizedBox(height: 2), HintText(hint!)],
+              if (hint != null) ...[const SizedBox(height: 4), HintText(hint!)],
             ],
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 8),
         ContentList(children: children),
       ],
     );
@@ -609,31 +630,17 @@ class ActionRow extends StatefulWidget {
 }
 
 class _ActionRowState extends State<ActionRow> {
-  bool _focused = false;
-
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
     enabled: widget.onTap != null,
-    child: Material(
-      color: Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(UsqueRadii.chip),
-        side: BorderSide(
-          width: 2,
-          color: _focused
-              ? Theme.of(context).colorScheme.primary
-              : Colors.transparent,
-        ),
-      ),
-      child: InkWell(
-        onTap: widget.onTap,
-        onFocusChange: (focused) => setState(() => _focused = focused),
-        borderRadius: BorderRadius.circular(UsqueRadii.chip),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: widget.minHeight),
-          child: Padding(padding: widget.padding, child: widget.child),
-        ),
+    child: prism.PressRegion(
+      onTap: widget.onTap,
+      shape: prism.AppShape.all(UsqueRadii.chip),
+      overlay: prism.PressRegion.pressOverlay,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: widget.minHeight),
+        child: Padding(padding: widget.padding, child: widget.child),
       ),
     ),
   );
@@ -698,9 +705,24 @@ class LinkRow extends StatelessWidget {
               hasValue &&
               (constraints.maxWidth < 480 ||
                   MediaQuery.textScalerOf(context).scale(14) > 21);
+          final tokens = UsqueTokens.of(context);
           return Row(
             children: [
-              ExcludeSemantics(child: Icon(icon, size: 20, color: muted)),
+              ExcludeSemantics(
+                child: DecoratedBox(
+                  decoration: ShapeDecoration(
+                    color: theme.colorScheme.primary.withValues(
+                      alpha: tokens.tint,
+                    ),
+                    shape: prism.AppShape.all(prism.AppCorner.sm),
+                  ),
+                  child: SizedBox(
+                    width: 34,
+                    height: 34,
+                    child: Icon(icon, size: 18, color: theme.colorScheme.primary),
+                  ),
+                ),
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -734,13 +756,13 @@ class LinkRow extends StatelessWidget {
               ],
               const SizedBox(width: 8),
               ExcludeSemantics(
-                child: Icon(
-                  external
-                      ? LucideIcons.externalLink
-                      : LucideIcons.chevronRightDir,
-                  size: 20,
-                  color: muted,
-                ),
+                child: external
+                    ? Icon(LucideIcons.externalLink, size: 18, color: muted)
+                    : prism.GlyphIcon(
+                        prism.Glyphs.chevronForward,
+                        size: 18,
+                        color: muted,
+                      ),
               ),
             ],
           );
@@ -877,7 +899,7 @@ class InlineStatus extends StatelessWidget {
 
 /// A hairline instrument plate. The border warms slightly under the pointer so
 /// panels feel physical without adding shadows to the page.
-class Panel extends StatefulWidget {
+class Panel extends StatelessWidget {
   const Panel({
     required this.child,
     this.padding = const EdgeInsets.all(20),
@@ -896,67 +918,28 @@ class Panel extends StatefulWidget {
   final Color? accent;
 
   @override
-  State<Panel> createState() => _PanelState();
-}
+  Widget build(BuildContext context) => VoidlinePrismScope.guard(
+    context,
+    Builder(builder: _buildScoped),
+  );
 
-class _PanelState extends State<Panel> {
-  bool _hovered = false;
-  bool _focused = false;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildScoped(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final UsqueTokens tokens = UsqueTokens.of(context);
-    final bool interactive = widget.onTap != null;
-    final bool focused = interactive && _focused;
-    final bool lifted = interactive && (_hovered || focused);
-    final BorderSide border = focused
-        ? BorderSide(color: theme.colorScheme.primary, width: 2)
-        : BorderSide(color: lifted ? tokens.hairlineStrong : tokens.hairline);
-
-    Widget panelChild = Padding(padding: widget.padding, child: widget.child);
-    if (interactive) {
-      panelChild = InkWell(
-        onTap: widget.onTap,
-        onHover: (value) => setState(() => _hovered = value),
-        onFocusChange: (value) => setState(() => _focused = value),
-        borderRadius: BorderRadius.circular(UsqueRadii.card),
-        child: panelChild,
-      );
-    }
-
-    // The fill lives on a Material so ListTile ink still lands on a surface;
-    // the container only carries the lift shadow. Interactive panels use an
-    // InkWell so touch, pointer, keyboard, and D-pad input share one state
-    // layer and focus model.
-    Widget content = AnimatedContainer(
-      duration: UsqueMotion.of(context, UsqueMotion.fast),
-      curve: UsqueMotion.standard,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(UsqueRadii.card),
-        boxShadow: lifted
-            ? <BoxShadow>[
-                BoxShadow(
-                  color: theme.colorScheme.shadow.withValues(alpha: 0.06),
-                  blurRadius: 18,
-                  offset: const Offset(0, 6),
-                ),
-              ]
-            : const <BoxShadow>[],
-      ),
-      child: Material(
-        color: widget.color ?? theme.colorScheme.surface,
-        animationDuration: UsqueMotion.of(context, UsqueMotion.fast),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(UsqueRadii.card),
-          side: border,
+    final prism.ColorScheme colors = prism.Theme.of(context).colorScheme;
+    final bool interactive = onTap != null;
+    Widget content = prism.Card(
+      onPressed: onTap,
+      shape: prism.AppShape.all(UsqueRadii.card),
+      fill: color ?? prism.SurfaceLevel.card.colorOf(colors),
+      padding: padding,
+      child: DefaultTextStyle(
+        style: theme.textTheme.bodyMedium!.copyWith(
+          color: theme.colorScheme.onSurface,
         ),
-        clipBehavior: Clip.antiAlias,
-        child: panelChild,
+        child: child,
       ),
     );
-
-    if (widget.accent != null) {
+    if (accent != null) {
       content = Stack(
         children: <Widget>[
           content,
@@ -965,24 +948,19 @@ class _PanelState extends State<Panel> {
             bottom: 18,
             start: 0,
             child: IgnorePointer(
-              child: Container(
-                width: 3,
-                decoration: BoxDecoration(
-                  color: widget.accent,
-                  borderRadius: const BorderRadius.horizontal(
-                    right: Radius.circular(3),
-                  ),
+              child: DecoratedBox(
+                decoration: ShapeDecoration(
+                  color: accent!,
+                  shape: prism.AppShape.all(3),
                 ),
+                child: const SizedBox(width: 3),
               ),
             ),
           ),
         ],
       );
     }
-
-    if (!interactive) {
-      return content;
-    }
+    if (!interactive) return content;
     return Semantics(button: true, child: content);
   }
 }
@@ -1008,17 +986,18 @@ class SectionTitle extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Container(
-          width: 34,
-          height: 34,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
+        DecoratedBox(
+          decoration: ShapeDecoration(
             color: theme.colorScheme.primary.withValues(
               alpha: UsqueTokens.of(context).tint,
             ),
-            borderRadius: BorderRadius.circular(UsqueRadii.chip),
+            shape: prism.AppShape.all(prism.AppCorner.md),
           ),
-          child: Icon(icon, size: 17, color: theme.colorScheme.primary),
+          child: SizedBox(
+            width: 38,
+            height: 38,
+            child: Icon(icon, size: 18, color: theme.colorScheme.primary),
+          ),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -1110,11 +1089,14 @@ class StatusPill extends StatelessWidget {
     return AnimatedContainer(
       duration: UsqueMotion.of(context, UsqueMotion.base),
       curve: UsqueMotion.standard,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: ShapeDecoration(
         color: dim ? Colors.transparent : background,
-        borderRadius: BorderRadius.circular(UsqueRadii.pill),
-        border: dim ? Border.all(color: tokens.hairline) : null,
+        shape: dim
+            ? prism.AppShape.all(UsqueRadii.pill).copyWith(
+                side: BorderSide(color: tokens.hairline),
+              )
+            : prism.AppShape.full,
       ),
       child: !showIndicator
           ? text
@@ -1176,11 +1158,13 @@ class WarningBanner extends StatelessWidget {
     final Color foreground = danger ? tokens.danger : tokens.caution;
     return Semantics(
       liveRegion: true,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: foreground.withValues(alpha: danger ? 0.09 : 0.10),
-          border: Border.all(color: foreground.withValues(alpha: 0.30)),
-          borderRadius: BorderRadius.circular(UsqueRadii.control),
+      child: prism.Surface(
+        color: foreground.withValues(alpha: danger ? 0.09 : 0.10),
+        shape: prism.AppShape.all(UsqueRadii.card).copyWith(
+          side: BorderSide(color: foreground.withValues(alpha: 0.30)),
+        ),
+        textStyle: theme.textTheme.bodyMedium?.copyWith(
+          color: theme.colorScheme.onSurface,
         ),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(14, 13, 10, 13),
