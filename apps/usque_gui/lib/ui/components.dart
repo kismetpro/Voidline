@@ -1467,6 +1467,47 @@ class ExpressiveHeroCard extends StatelessWidget {
       theme.brightness == Brightness.dark ? 0.34 : 0.52,
     )!;
     final Color plate = Color.lerp(base, scheme.surface, 0.16)!;
+    Widget heading({required bool showTrailing}) => Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        ExpressiveIcon(
+          icon,
+          size: ExpressiveIconSize.large,
+          backgroundColor: plate,
+          foregroundColor: scheme.onPrimaryContainer,
+        ),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Semantics(
+                header: true,
+                child: Text(
+                  title,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              if (subtitle case final subtitle?) ...<Widget>[
+                const SizedBox(height: 4),
+                Text(
+                  subtitle,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        if (showTrailing) ...<Widget>[
+          const SizedBox(width: 12),
+          Flexible(child: trailing!),
+        ],
+      ],
+    );
     return M3ECard(
       variant: M3ECardVariant.filled,
       padding: const EdgeInsets.all(20),
@@ -1474,57 +1515,35 @@ class ExpressiveHeroCard extends StatelessWidget {
       color: fill,
       elevation: 0,
       onPressed: onTap,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final stackTrailing =
+              trailing != null &&
+              (constraints.maxWidth < 520 ||
+                  MediaQuery.textScalerOf(context).scale(14) > 21);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              ExpressiveIcon(
-                icon,
-                size: ExpressiveIconSize.large,
-                backgroundColor: plate,
-                foregroundColor: scheme.onPrimaryContainer,
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        title,
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    if (subtitle case final subtitle?) ...<Widget>[
-                      const SizedBox(height: 4),
-                      Text(
-                        subtitle,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ],
+              heading(showTrailing: trailing != null && !stackTrailing),
+              if (stackTrailing) ...<Widget>[
+                const SizedBox(height: 12),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: trailing!,
                 ),
-              ),
-              if (trailing != null) ...<Widget>[
-                const SizedBox(width: 12),
-                trailing!,
+              ],
+              if (chips.isNotEmpty) ...<Widget>[
+                const SizedBox(height: 16),
+                Wrap(spacing: 8, runSpacing: 8, children: chips),
+              ],
+              if (child != null) ...<Widget>[
+                const SizedBox(height: 16),
+                child!,
               ],
             ],
-          ),
-          if (chips.isNotEmpty) ...<Widget>[
-            const SizedBox(height: 16),
-            Wrap(spacing: 8, runSpacing: 8, children: chips),
-          ],
-          if (child != null) ...<Widget>[const SizedBox(height: 16), child!],
-        ],
+          );
+        },
       ),
     );
   }
@@ -1576,11 +1595,15 @@ class MetaChip extends StatelessWidget {
               ),
               const SizedBox(width: 6),
             ],
-            Text(
-              label,
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: neutral ? scheme.onSurfaceVariant : toneColor,
-                fontWeight: FontWeight.w700,
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: neutral ? scheme.onSurfaceVariant : toneColor,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ],

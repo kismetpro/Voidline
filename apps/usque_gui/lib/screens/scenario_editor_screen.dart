@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_expressive/components.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/chain_strings.dart';
@@ -368,7 +369,17 @@ class _ScenarioEditorScreenState extends State<ScenarioEditorScreen> {
                         child: SwitchListTile.adaptive(
                           key: const ValueKey('scenario-chain-toggle'),
                           contentPadding: EdgeInsets.zero,
-                          secondary: const Icon(LucideIcons.link),
+                          secondary: ExpressiveIcon(
+                            LucideIcons.link,
+                            size: ExpressiveIconSize.small,
+                            backgroundColor: Theme.of(context)
+                                .colorScheme
+                                .primaryContainer
+                                .withValues(alpha: 0.62),
+                            foregroundColor: Theme.of(
+                              context,
+                            ).colorScheme.onPrimaryContainer,
+                          ),
                           title: Text(s.chain('enable')),
                           value: _draft.chainEnabled,
                           onChanged: _saving ? null : _toggleChain,

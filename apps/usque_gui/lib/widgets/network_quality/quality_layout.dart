@@ -14,10 +14,10 @@ class QualitySectionList extends StatelessWidget {
   final List<Widget> children;
   @override
   Widget build(BuildContext context) => PanelStack(
-    spacing: 16,
+    spacing: 10,
     children: <Widget>[
       for (final child in children)
-        Panel(padding: const EdgeInsets.all(20), child: child),
+        Panel(padding: const EdgeInsets.all(16), child: child),
     ],
   );
 }
@@ -39,7 +39,7 @@ class QualitySection extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: <Widget>[
       ContentHeading(title: title, icon: icon, trailing: help),
-      const SizedBox(height: 18),
+      const SizedBox(height: 14),
       for (var index = 0; index < children.length; index++) ...<Widget>[
         if (index > 0) const SizedBox(height: 14),
         children[index],

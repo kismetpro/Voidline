@@ -33,22 +33,27 @@ class DiagnosticFindingCard extends StatelessWidget {
     final emphasized =
         finding.status == DiagnosticCheckStatus.warning ||
         finding.status == DiagnosticCheckStatus.failed;
-    return Container(
-      margin: const EdgeInsetsDirectional.fromSTEB(12, 0, 4, 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(12, 0, 4, 12),
+      child: Material(
         color: emphasized
             ? Color.alphaBlend(
                 color.withValues(alpha: 0.12),
                 theme.colorScheme.surfaceContainerLow,
               )
             : theme.colorScheme.surfaceContainerHigh.withValues(alpha: 0.55),
-        border: Border.all(
-          color: emphasized ? color.withValues(alpha: 0.30) : tokens.hairline,
+        shape: RoundedRectangleBorder(
+          side: BorderSide(
+            color: emphasized
+                ? color.withValues(alpha: 0.30)
+                : tokens.hairline,
+          ),
+          borderRadius: BorderRadius.circular(VoidlineRadii.control + 2),
         ),
-        borderRadius: BorderRadius.circular(VoidlineRadii.control + 2),
-      ),
-      child: Column(
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           if (observation != null) ...<Widget>[
@@ -163,6 +168,8 @@ class DiagnosticFindingCard extends StatelessWidget {
             ),
           ],
         ],
+          ),
+        ),
       ),
     );
   }
