@@ -4,8 +4,8 @@ import '../../core/app_strings.dart';
 import '../../core/quality_presentation.dart';
 import '../../models/app_models.dart';
 import '../../models/network_quality_models.dart';
+import '../../ui/components.dart';
 import '../../ui/voidline_theme.dart';
-import '../common.dart';
 import '../sparkline.dart';
 
 /// Metric sections separated by hairlines, without card surfaces.

@@ -3,9 +3,9 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/app_strings.dart';
+import '../ui/components.dart';
 import '../ui/voidline_motion.dart';
 import '../ui/voidline_theme.dart';
-import 'common.dart';
 import 'desktop_shortcuts.dart';
 
 /// A persistent action area outside the form's scrollable content.

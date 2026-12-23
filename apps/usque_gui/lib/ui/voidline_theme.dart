@@ -3,7 +3,6 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_expressive/material_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'voidline_motion.dart';
 
 /// Typeface roles for the Material 3 Expressive frontend.
 class VoidlineFonts {
@@ -236,7 +235,6 @@ class VoidlineTheme {
 
   static final Map<(Brightness, TargetPlatform), ThemeData> _themes = {};
   static final Map<Brightness, M3EThemeData> _expressiveM3E = {};
-  static final Map<Brightness, ThemeData> _materialThemes = {};
 
   static final ExpressiveThemeData expressive = ExpressiveThemeData.fromSeed(
     seedColor: VoidlineColors.ember,

@@ -4,9 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../models/app_models.dart';
 import '../../models/network_quality_models.dart';
 import '../../state/app_controller.dart';
+import '../../ui/components.dart';
 import '../../ui/voidline_motion.dart';
 import '../../ui/voidline_theme.dart';
-import '../common.dart';
 import '../controller_selector.dart';
 import '../traffic_chart.dart';
 

@@ -4,8 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import '../core/chain_strings.dart';
 import '../models/app_models.dart';
 import '../state/app_controller.dart';
+import '../ui/components.dart';
 import 'chain_exit_summary.dart';
-import 'common.dart';
 
 /// Proxy-page row for the chain proxy, drawn as a [LinkRow] like every other
 /// row that opens a subpage. Every source reads through one summary, so a VPN

@@ -2,8 +2,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../state/app_controller.dart';
+import '../ui/components.dart';
 import '../ui/voidline_theme.dart';
-import 'common.dart';
 import 'controller_selector.dart';
 import 'usque_dialog.dart';
 

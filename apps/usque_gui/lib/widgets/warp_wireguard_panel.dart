@@ -8,7 +8,7 @@ import '../core/warp_strings.dart';
 import '../models/app_models.dart';
 import '../services/engine_client.dart';
 import '../state/app_controller.dart';
-import 'common.dart';
+import '../ui/components.dart';
 import 'tv_text_input.dart';
 
 class WarpWireguardPanel extends StatefulWidget {

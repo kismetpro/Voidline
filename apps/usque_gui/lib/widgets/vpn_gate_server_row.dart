@@ -4,9 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import '../core/app_strings.dart';
 import '../core/chain_strings.dart';
 import '../models/app_models.dart';
+import '../ui/components.dart';
 import '../ui/voidline_theme.dart';
 import 'chain_editor_layout.dart';
-import 'common.dart';
 import 'country_flag.dart';
 
 /// A source observation's age, never a measurement of local connectivity.

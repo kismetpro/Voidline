@@ -4,8 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../models/scenarios.dart';
 import '../../screens/profiles_hub_screen.dart' show previewAndUseScenario;
 import '../../state/app_controller.dart';
+import '../../ui/components.dart';
 import '../../ui/voidline_theme.dart';
-import '../common.dart';
 
 /// The selected scene, sharing the protection readout's hierarchy and alignment.
 /// With saved scenes it opens a switcher in place; Profiles stays one entry

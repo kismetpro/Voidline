@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/app_strings.dart';
 import '../models/app_models.dart';
 import '../models/encrypted_dns_endpoint.dart';
-import 'common.dart';
+import '../ui/components.dart';
 import 'tv_text_input.dart';
 
 export '../models/encrypted_dns_endpoint.dart'

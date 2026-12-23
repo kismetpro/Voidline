@@ -4,8 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/app_strings.dart';
 import '../../models/app_models.dart';
 import '../../state/app_controller.dart';
+import '../../ui/components.dart';
 import '../../ui/voidline_theme.dart';
-import '../common.dart';
 import '../controller_selector.dart';
 
 /// Catalog key for the Home Kill Switch value. Driven by the profile flag

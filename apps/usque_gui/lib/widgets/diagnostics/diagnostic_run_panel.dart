@@ -6,7 +6,7 @@ import '../../core/connection_presentation.dart';
 import '../../models/app_models.dart';
 import '../../models/diagnostics_models.dart';
 import '../../state/app_controller.dart';
-import '../common.dart';
+import '../../ui/components.dart';
 import '../listenable_selector.dart';
 import '../usque_dialog.dart';
 

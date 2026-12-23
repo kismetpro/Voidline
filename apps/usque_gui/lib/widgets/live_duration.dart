@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../ui/components.dart';
 import '../ui/voidline_theme.dart';
-import 'common.dart';
 
 /// Formats [since] as a running clock. Rebuilds once a second while visible so
 /// a parent that only listens to [since] itself does not freeze the readout.

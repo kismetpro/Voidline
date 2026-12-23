@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/diagnostics_models.dart';
 import '../ui/components.dart';
-import 'usque_theme.dart';
+import '../ui/voidline_theme.dart';
 
 /// Tone of a diagnostic run's overall state.
 StatusTone diagnosticSessionTone(DiagnosticSessionState state) =>

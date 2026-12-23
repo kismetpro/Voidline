@@ -6,9 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/app_strings.dart';
 import '../../models/endpoint_subscriptions.dart';
 import '../../state/app_controller.dart';
+import '../../ui/components.dart';
 import '../../ui/voidline_motion.dart';
 import '../../ui/voidline_theme.dart';
-import '../common.dart';
 import '../tv_text_input.dart';
 import '../usque_dialog.dart';
 

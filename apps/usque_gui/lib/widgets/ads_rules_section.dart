@@ -2,7 +2,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../state/app_controller.dart';
-import 'common.dart';
+import '../ui/components.dart';
 
 class AdsRulesSection extends StatelessWidget {
   const AdsRulesSection({

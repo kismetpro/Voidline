@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/app_strings.dart';
 import '../models/app_models.dart';
 import '../models/endpoint_subscriptions.dart';
-import 'common.dart';
+import '../ui/components.dart';
 import 'endpoint_fields.dart';
 import 'tv_text_input.dart';
 import 'zero_trust_endpoint_warning.dart';

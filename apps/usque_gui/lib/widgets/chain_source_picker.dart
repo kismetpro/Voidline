@@ -4,9 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import '../core/chain_strings.dart';
 import '../models/app_models.dart';
 import '../state/app_controller.dart';
+import '../ui/components.dart';
 import '../ui/voidline_motion.dart';
 import 'chain_source_icon.dart';
-import 'common.dart';
 
 /// The fixed exit sources, with a compact picker on narrow layouts.
 ///
