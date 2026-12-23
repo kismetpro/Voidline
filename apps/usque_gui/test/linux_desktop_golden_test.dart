@@ -2,8 +2,8 @@ import 'dart:ffi' show Abi;
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:usque/core/chain_strings.dart';
 import 'package:usque/core/country_flags.dart';

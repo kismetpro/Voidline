@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:usque/core/app_strings.dart';
 import 'package:usque/core/l10n/catalogs.dart';
 import 'package:usque/core/usque_theme.dart';

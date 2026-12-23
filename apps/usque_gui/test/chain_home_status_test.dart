@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:usque/core/app_strings.dart';
 import 'package:usque/core/chain_home_status.dart';
 import 'package:usque/core/chain_strings.dart';

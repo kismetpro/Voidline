@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:usque/core/app_strings.dart';
 import 'package:usque/core/diagnostics_strings.dart';
 import 'package:usque/core/l10n/catalogs.dart';
