@@ -46,8 +46,10 @@ project's AGPL-3.0). Its design model was adopted directly:
   `prism.Theme`, `ViewScope`, `MeasureScope`, `LiquidGlassScope`,
   `LiquidGlassHost` and `UiLocalizations`.
 - Prism's superellipse shapes (`AppShape`), `Surface`, `Card`, `PressRegion`,
-  `TonalButton`, `NavigationDock`, `GlyphIcon` and `NavigationSidebar` are the
-  building blocks for the new components.
+  `TonalButton` and `GlyphIcon` drive the new shared components; the adaptive
+  navigation frame stays on Material `NavigationRail` / `NavigationBar` for
+  keyboard, focus and platform contracts, themed through the Prism scheme,
+  shapes and typography.
 - The package's Flutter constraint is lowered to the repository's pinned SDK
   so the existing Windows engine recipe stays intact; source is vendored under
   `third_party/prism_ui` with its license and NOTICE retained.
@@ -78,7 +80,8 @@ patterns used here:
   - `PageFrame` / `SubPage` responsive page canvas and large-title header.
   - `Panel` on Prism `Card` with superellipse shape and press/focus feedback.
   - `ContentList` / `ContentGroup` as grouped Prism surfaces.
-  - `ActionRow` / `LinkRow` on Prism `PressRegion` and `GlyphIcon`.
+  - `ActionRow` on Prism `PressRegion`; `LinkRow` shares row metrics and
+    semantic press/focus handling.
   - `StatusPill` / `WarningBanner` / `ReadoutRow` on Prism shape and semantic
     tokens.
 - `lib/screens/shell_screen.dart`: the existing adaptive shell is kept for
@@ -107,7 +110,7 @@ unchanged.
 - Keyboard/remote: focus rings, arrow navigation, Escape/Alt+Left and
   Ctrl/Cmd+1–4 section shortcuts retained.
 - Light/dark themes share one seed and Prism surface ladder; semantic status
-  colours come from Prism `StatusFills`.
+  colours keep the contrast-safe `UsqueColors` values.
 - Reduced motion: existing `UsqueMotion` guards and Prism motion durations are
   respected.
 
