@@ -417,11 +417,10 @@ class _RingPainter extends CustomPainter {
             ..color = accent.withValues(alpha: 0.12 * closed)
             ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10),
         );
-        lit
-          ..shader = SweepGradient(
-            colors: <Color>[accent.withValues(alpha: 0.72), accent, accent],
-            stops: const <double>[0, 0.55, 1],
-          ).createShader(rect);
+        lit.shader = SweepGradient(
+          colors: <Color>[accent.withValues(alpha: 0.72), accent, accent],
+          stops: const <double>[0, 0.55, 1],
+        ).createShader(rect);
         canvas.drawArc(rect, -math.pi / 2, 2 * math.pi * closed, false, lit);
         if (closed > 0.02) {
           final double angle = -math.pi / 2 + 2 * math.pi * closed;
