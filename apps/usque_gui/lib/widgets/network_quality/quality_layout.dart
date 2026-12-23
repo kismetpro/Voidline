@@ -56,46 +56,37 @@ class QualityReadouts extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
-      final width = constraints.maxWidth >= 330 * scale
+      final width = constraints.maxWidth >= 270 * scale
           ? (constraints.maxWidth - 16) / 2
           : constraints.maxWidth;
       return Wrap(
         spacing: 16,
-        runSpacing: 16,
+        runSpacing: 14,
         children: <Widget>[
           for (final (label, value) in values)
             SizedBox(
               width: width,
-              child: Container(
-                padding: const EdgeInsetsDirectional.fromSTEB(14, 11, 14, 12),
-                decoration: BoxDecoration(
-                  color: Theme.of(
-                    context,
-                  ).colorScheme.surfaceContainerHigh.withValues(alpha: 0.55),
-                  borderRadius: BorderRadius.circular(VoidlineRadii.control),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      label,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    label,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      value,
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontFamily: VoidlineFonts.display,
-                        fontWeight: FontWeight.w800,
-                        fontFeatures: const <FontFeature>[
-                          FontFeature.tabularFigures(),
-                        ],
-                      ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    value,
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontFamily: VoidlineFonts.display,
+                      fontWeight: FontWeight.w800,
+                      fontFeatures: const <FontFeature>[
+                        FontFeature.tabularFigures(),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
         ],

@@ -32,13 +32,12 @@ class LocalProxyOutputs extends StatelessWidget {
           ContentGroup(
             title: strings.get('proxy_device_outputs'),
             hint: strings.get('proxy_switches_hint'),
-            icon: LucideIcons.ethernetPort,
             children: [
               ContentSection(
                 padding: RowInsets.tile,
                 child: SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  secondary: const Icon(LucideIcons.ethernetPort),
+                  secondary: const RowLeadingIcon(LucideIcons.ethernetPort),
                   title: Text(strings.tunnelOutputLabel(defaultTargetPlatform)),
                   subtitle: Text(
                     strings.get(
@@ -70,7 +69,7 @@ class LocalProxyOutputs extends StatelessWidget {
                   padding: RowInsets.tile,
                   child: SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    secondary: const Icon(LucideIcons.monitorCog),
+                    secondary: const RowLeadingIcon(LucideIcons.monitorCog),
                     title: Text(strings.get('home_system_proxy')),
                     // Same rule and wording as Home: system proxy needs the
                     // HTTP listener, but one that is already on can always be

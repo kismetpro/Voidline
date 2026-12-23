@@ -434,31 +434,12 @@ class _OutputControl extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final tokens = VoidlineTokens.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
     final lit = value;
     final label = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ExcludeSemantics(
-          child: AnimatedContainer(
-            duration: VoidlineMotion.of(context, VoidlineMotion.base),
-            curve: VoidlineMotion.standard,
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: lit
-                  ? theme.colorScheme.primary.withValues(alpha: tokens.tint)
-                  : theme.colorScheme.surfaceContainerHigh,
-              borderRadius: BorderRadius.circular(VoidlineRadii.chip),
-            ),
-            child: Icon(
-              icon,
-              size: 18,
-              color: lit ? theme.colorScheme.primary : muted,
-            ),
-          ),
-        ),
+        RowLeadingIcon(icon, emphasized: lit),
         const SizedBox(width: 14),
         Expanded(
           child: Column(

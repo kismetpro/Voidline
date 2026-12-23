@@ -132,13 +132,16 @@ class QualityOverview extends StatelessWidget {
             tone: link.connected ? StatusTone.success : StatusTone.neutral,
           ),
           if (link.connected) ...<Widget>[
-            MetaChip(label: transportLabel, icon: LucideIcons.activity),
-            MetaChip(label: familyLabel, icon: LucideIcons.network),
             MetaChip(
-              label: liveLabel,
-              icon: view.stale ? LucideIcons.clock : LucideIcons.radio,
-              tone: view.stale ? StatusTone.warning : StatusTone.success,
+              label: '$transportLabel · $familyLabel',
+              icon: LucideIcons.activity,
             ),
+            if (view.stale)
+              MetaChip(
+                label: liveLabel,
+                icon: LucideIcons.clock,
+                tone: StatusTone.warning,
+              ),
           ],
         ],
         child: Column(
@@ -148,8 +151,8 @@ class QualityOverview extends StatelessWidget {
               !link.connected
                   ? s.get('nq_empty')
                   : view.stale
-                  ? s.get('nq_stale_help')
-                  : '${s.get('nq_updated')}: ${s.get('nq_seconds').replaceAll('{count}', '${view.age}')}',
+                  ? '${s.get('nq_stale_help')} · $liveLabel'
+                  : '${s.get('nq_updated')}: ${s.get('nq_seconds').replaceAll('{count}', '${view.age}')} · $liveLabel',
               style: Theme.of(context).textTheme.bodyMedium,
             ),
             const SizedBox(height: 6),

@@ -392,14 +392,7 @@ class ContentHeading extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (icon != null) ...[
-          ExpressiveIcon(
-            icon!,
-            size: ExpressiveIconSize.small,
-            backgroundColor: theme.colorScheme.primaryContainer.withValues(
-              alpha: 0.7,
-            ),
-            foregroundColor: theme.colorScheme.onPrimaryContainer,
-          ),
+          RowLeadingIcon(icon!, size: 32),
           const SizedBox(width: 12),
         ],
         Expanded(
@@ -514,16 +507,12 @@ class ContentGroup extends StatelessWidget {
     required this.title,
     required this.children,
     this.hint,
-    this.icon,
-    this.trailing,
     super.key,
   });
 
   final String title;
   final String? hint;
   final List<Widget> children;
-  final IconData? icon;
-  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -536,39 +525,14 @@ class ContentGroup extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Flexible(
-                    child: Wrap(
-                      spacing: 7,
-                      runSpacing: 2,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Semantics(
-                          header: true,
-                          child: Text(
-                            title,
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                        if (icon != null)
-                          ExcludeSemantics(
-                            child: Icon(
-                              icon,
-                              size: 16,
-                              color: theme.colorScheme.primary,
-                            ),
-                          ),
-                      ],
-                    ),
+              Semantics(
+                header: true,
+                child: Text(
+                  title,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
-                  if (trailing != null) ...<Widget>[
-                    const SizedBox(width: 8),
-                    trailing!,
-                  ],
-                ],
+                ),
               ),
               if (hint != null) ...[const SizedBox(height: 3), HintText(hint!)],
             ],
@@ -587,20 +551,17 @@ class FormGroup extends StatelessWidget {
     required this.title,
     required this.children,
     this.hint,
-    this.icon,
     super.key,
   });
 
   final String title;
   final String? hint;
   final List<Widget> children;
-  final IconData? icon;
 
   @override
   Widget build(BuildContext context) => ContentGroup(
     title: title,
     hint: hint,
-    icon: icon,
     children: [ContentSection(padding: RowInsets.row, children: children)],
   );
 }
@@ -706,14 +667,7 @@ class LinkRow extends StatelessWidget {
                   MediaQuery.textScalerOf(context).scale(14) > 21);
           return Row(
             children: [
-              ExpressiveIcon(
-                icon,
-                size: ExpressiveIconSize.small,
-                backgroundColor: theme.colorScheme.primaryContainer.withValues(
-                  alpha: 0.62,
-                ),
-                foregroundColor: theme.colorScheme.onPrimaryContainer,
-              ),
+              RowLeadingIcon(icon),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -1430,6 +1384,48 @@ class EmptyValue extends StatelessWidget {
   }
 }
 
+/// Shared leading icon tile for list rows and section headings.
+///
+/// Neutral by default so pages stay calm; pass [emphasized] for selected
+/// accounts/scenes so the accent only marks active state.
+class RowLeadingIcon extends StatelessWidget {
+  const RowLeadingIcon(
+    this.icon, {
+    this.size = 36,
+    this.emphasized = false,
+    super.key,
+  });
+
+  final IconData icon;
+  final double size;
+  final bool emphasized;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return ExcludeSemantics(
+      child: Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: emphasized
+              ? scheme.primaryContainer
+              : scheme.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(size * 0.36),
+        ),
+        child: Icon(
+          icon,
+          size: size * 0.5,
+          color: emphasized
+              ? scheme.onPrimaryContainer
+              : scheme.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
+}
+
 /// A tonal Material 3 Expressive hero surface used for page summaries.
 ///
 /// Built on [M3ECard] with an [ExpressiveIcon] plate, an emphasized title,
@@ -1472,11 +1468,11 @@ class ExpressiveHeroCard extends StatelessWidget {
       children: <Widget>[
         ExpressiveIcon(
           icon,
-          size: ExpressiveIconSize.large,
+          size: ExpressiveIconSize.medium,
           backgroundColor: plate,
           foregroundColor: scheme.onPrimaryContainer,
         ),
-        const SizedBox(width: 16),
+        const SizedBox(width: 14),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1510,7 +1506,7 @@ class ExpressiveHeroCard extends StatelessWidget {
     );
     return M3ECard(
       variant: M3ECardVariant.filled,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(18),
       borderRadius: BorderRadius.circular(VoidlineRadii.card + 4),
       color: fill,
       elevation: 0,
@@ -1574,9 +1570,7 @@ class MetaChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: dim
             ? Colors.transparent
-            : neutral
-            ? scheme.surfaceContainerHigh.withValues(alpha: 0.72)
-            : toneColor.withValues(alpha: 0.14),
+            : scheme.surfaceContainerHigh.withValues(alpha: 0.66),
         borderRadius: BorderRadius.circular(VoidlineRadii.pill),
         border: dim ? Border.all(color: scheme.outlineVariant) : null,
       ),
@@ -1601,8 +1595,8 @@ class MetaChip extends StatelessWidget {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.labelMedium?.copyWith(
-                  color: neutral ? scheme.onSurfaceVariant : toneColor,
-                  fontWeight: FontWeight.w700,
+                  color: neutral ? scheme.onSurfaceVariant : scheme.onSurface,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),
@@ -1698,50 +1692,6 @@ class MetricTile extends StatelessWidget {
   }
 }
 
-/// A small section label with an optional trailing icon and action.
-class SectionLabel extends StatelessWidget {
-  const SectionLabel({
-    required this.label,
-    this.icon,
-    this.trailing,
-    super.key,
-  });
-
-  final String label;
-  final IconData? icon;
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    return Row(
-      children: <Widget>[
-        Flexible(
-          child: Semantics(
-            header: true,
-            child: Text(
-              label,
-              style: theme.textTheme.titleSmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-        ),
-        if (icon != null) ...<Widget>[
-          const SizedBox(width: 7),
-          ExcludeSemantics(
-            child: Icon(
-              icon,
-              size: 16,
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
-        if (trailing != null) ...<Widget>[const Spacer(), trailing!],
-      ],
-    );
-  }
-}
 
 String formatRate(int bytesPerSecond) {
   if (bytesPerSecond < 1000) {

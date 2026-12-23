@@ -492,7 +492,7 @@ class _AdvancedSettingsScreenState extends State<AdvancedSettingsScreen> {
           // Everyday protection comes first; the caution introduces the
           // settings that can stop the tunnel from connecting.
           child: PanelStack(
-            spacing: 32,
+            spacing: 24,
             children: <Widget>[
               _protectionSection(managedQuic: managedQuic),
               WarningBanner(
@@ -532,13 +532,12 @@ class _AdvancedSettingsScreenState extends State<AdvancedSettingsScreen> {
     return RowTileTheme(
       child: ContentGroup(
         title: strings.get('routing_protection'),
-        icon: LucideIcons.shieldCheck,
         children: <Widget>[
           ContentSection(
             padding: RowInsets.tile,
             child: SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              secondary: const Icon(LucideIcons.house),
+              secondary: const RowLeadingIcon(LucideIcons.house),
               title: Text(strings.get('allow_lan')),
               value: _allowLan,
               onChanged: _saving
@@ -552,7 +551,7 @@ class _AdvancedSettingsScreenState extends State<AdvancedSettingsScreen> {
               key: const ValueKey('disable-quic-switch'),
               focusNode: _focus[8],
               contentPadding: EdgeInsets.zero,
-              secondary: const Icon(LucideIcons.ban),
+              secondary: const RowLeadingIcon(LucideIcons.ban),
               title: Text(strings.get('disable_quic')),
               subtitle: Text(
                 managedQuic
@@ -583,7 +582,6 @@ class _AdvancedSettingsScreenState extends State<AdvancedSettingsScreen> {
     final strings = widget.controller.strings;
     return FormGroup(
       title: strings.get('warp_dns_type'),
-      icon: LucideIcons.globe,
       children: <Widget>[
         WarpDnsEditor(
           key: _warpDnsKey,
@@ -817,7 +815,6 @@ class _AdvancedSettingsScreenState extends State<AdvancedSettingsScreen> {
     final strings = widget.controller.strings;
     return FormGroup(
       title: strings.get('transport'),
-      icon: LucideIcons.activity,
       children: <Widget>[
         LayoutBuilder(
           builder: (context, constraints) => SegmentedButton<String>(

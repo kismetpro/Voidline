@@ -305,7 +305,6 @@ class _GeoDirectSettingsScreenState extends State<GeoDirectSettingsScreen> {
               const SizedBox(height: 32),
               ContentGroup(
                 title: strings.get('bypass_countries'),
-                icon: LucideIcons.globe,
                 children: _countryEntries(context),
               ),
             ],

@@ -305,11 +305,10 @@ class _ProxyScreenState extends State<ProxyScreen> {
                   // The same groups, row insets and separators as Settings,
                   // so icons, text and switches keep one column across pages.
                   PanelStack(
-                    spacing: 32,
+                    spacing: 24,
                     children: [
                       ContentGroup(
                         title: strings.get('proxy_exit_group'),
-                        icon: LucideIcons.waypoints,
                         children: [
                           ChainProxyEntry(
                             controller: widget.controller,
@@ -331,7 +330,6 @@ class _ProxyScreenState extends State<ProxyScreen> {
                       ),
                       ContentGroup(
                         title: strings.get('proxy_listeners_group'),
-                        icon: LucideIcons.network,
                         children: [
                           _listenerPanel(profile, socks5: true),
                           _listenerPanel(profile, socks5: false),
@@ -451,7 +449,7 @@ class _ProxyScreenState extends State<ProxyScreen> {
           child: SwitchListTile(
             key: ValueKey(socks5 ? 'proxy-socks5-switch' : 'proxy-http-switch'),
             contentPadding: EdgeInsets.zero,
-            secondary: Icon(socks5 ? LucideIcons.network : LucideIcons.globe),
+            secondary: RowLeadingIcon(socks5 ? LucideIcons.network : LucideIcons.globe),
             title: Text(
               strings.get(socks5 ? 'socks_listener' : 'http_listener'),
             ),
@@ -603,7 +601,6 @@ class _AuthPanelState extends State<_AuthPanel> {
     return FormGroup(
       title: strings.get('proxy_auth'),
       hint: strings.get('proxy_auth_help'),
-      icon: LucideIcons.keyRound,
       children: <Widget>[
         LayoutBuilder(
           builder: (context, constraints) {

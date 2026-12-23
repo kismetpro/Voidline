@@ -86,11 +86,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 24),
           RowTileTheme(
             child: PanelStack(
-              spacing: 32,
+              spacing: 24,
               children: <Widget>[
                 ContentGroup(
                   title: strings.get('connection_protection_group'),
-                  icon: LucideIcons.shieldCheck,
                   children: [
                     if (controller.supportsMacosServiceMaintenance)
                       MacosServiceSection(controller: controller),
@@ -100,7 +99,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       padding: RowInsets.tile,
                       child: SwitchListTile(
                         contentPadding: EdgeInsets.zero,
-                        secondary: const Icon(LucideIcons.zap),
+                        secondary: const RowLeadingIcon(LucideIcons.zap),
                         title: Text(strings.get('auto_connect')),
                         value: controller.activeProfile.autoConnect,
                         onChanged: (value) => controller.updateNetwork(
@@ -114,7 +113,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       child: SwitchListTile(
                         key: const ValueKey('settings-kill-switch-row'),
                         contentPadding: EdgeInsets.zero,
-                        secondary: const Icon(LucideIcons.shieldCheck),
+                        secondary: const RowLeadingIcon(LucideIcons.shieldCheck),
                         title: Text(strings.get('kill_switch')),
                         subtitle: Text(
                           strings.get(
@@ -155,7 +154,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 ContentGroup(
                   title: strings.get('proxy_routing_group'),
-                  icon: LucideIcons.route,
                   children: [
                     LinkRow(
                       icon: LucideIcons.route,
@@ -196,7 +194,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 ContentGroup(
                   title: strings.get('tools_group'),
-                  icon: LucideIcons.wrench,
                   children: [
                     if (controller.engineCapabilities?.networkQuality ?? false)
                       LinkRow(
@@ -221,7 +218,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 ContentGroup(
                   title: strings.get('application_group'),
-                  icon: LucideIcons.slidersHorizontal,
                   children: [
                     ContentSection(
                       padding: RowInsets.row,
@@ -260,7 +256,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       padding: RowInsets.tile,
                       child: SwitchListTile(
                         contentPadding: EdgeInsets.zero,
-                        secondary: const Icon(LucideIcons.power),
+                        secondary: const RowLeadingIcon(LucideIcons.power),
                         title: Text(strings.get('start_on_boot')),
                         subtitle: android
                             ? Text(strings.get('start_on_boot_android'))
@@ -276,7 +272,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           SwitchListTile(
                             key: const ValueKey('settings-hide-recents'),
                             contentPadding: EdgeInsets.zero,
-                            secondary: const Icon(LucideIcons.layers3),
+                            secondary: const RowLeadingIcon(LucideIcons.layers3),
                             title: Text(strings.get('hide_from_recents')),
                             subtitle: Text(
                               controller.recentsSettingsError
@@ -308,7 +304,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         padding: RowInsets.tile,
                         child: SwitchListTile(
                           contentPadding: EdgeInsets.zero,
-                          secondary: const Icon(LucideIcons.panelTopClose),
+                          secondary: const RowLeadingIcon(LucideIcons.panelTopClose),
                           title: Text(strings.get('close_to_tray')),
                           subtitle: controller.trayAvailable
                               ? null
@@ -331,7 +327,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       children: <Widget>[
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
-                          secondary: const Icon(LucideIcons.bell),
+                          secondary: const RowLeadingIcon(LucideIcons.bell),
                           title: Text(strings.get('check_updates')),
                           subtitle: Text(
                             strings.get('update_startup_description'),
@@ -786,14 +782,12 @@ class _SettingsHeroView {
     required this.transport,
     required this.accountName,
     required this.killKey,
-    required this.alwaysOn,
   });
   final String catalogId;
   final ConnectionPhase phase;
   final String? transport;
   final String accountName;
   final String killKey;
-  final bool alwaysOn;
 
   @override
   bool operator ==(Object other) =>
@@ -802,12 +796,11 @@ class _SettingsHeroView {
       other.phase == phase &&
       other.transport == transport &&
       other.accountName == accountName &&
-      other.killKey == killKey &&
-      other.alwaysOn == alwaysOn;
+      other.killKey == killKey;
 
   @override
   int get hashCode =>
-      Object.hash(catalogId, phase, transport, accountName, killKey, alwaysOn);
+      Object.hash(catalogId, phase, transport, accountName, killKey);
 }
 
 /// A tonal summary of the current account and protection state at the top of
@@ -829,7 +822,6 @@ class _SettingsHero extends StatelessWidget {
         profile: app.activeProfile,
         snapshot: app.snapshot,
       ),
-      alwaysOn: app.snapshot.alwaysOn,
     ),
     builder: (context, view) {
       final strings = controller.strings;
@@ -851,12 +843,6 @@ class _SettingsHero extends StatelessWidget {
             icon: killIcon,
             tone: killTone,
           ),
-          if (view.alwaysOn)
-            MetaChip(
-              label: strings.get('always_on'),
-              icon: LucideIcons.lock,
-              tone: StatusTone.brand,
-            ),
         ],
       );
     },

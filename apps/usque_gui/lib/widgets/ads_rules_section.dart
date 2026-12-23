@@ -48,7 +48,6 @@ class AdsRulesSection extends StatelessWidget {
     return RowTileTheme(
       child: ContentGroup(
         title: strings.get('routing_protection'),
-        icon: LucideIcons.shieldCheck,
         children: [
           ContentSection(
             padding: RowInsets.tile,
@@ -56,7 +55,7 @@ class AdsRulesSection extends StatelessWidget {
               SwitchListTile(
                 key: const ValueKey('routing-ads'),
                 contentPadding: EdgeInsets.zero,
-                secondary: const Icon(LucideIcons.megaphoneOff),
+                secondary: const RowLeadingIcon(LucideIcons.megaphoneOff),
                 title: Text(strings.get('routing_ads')),
                 // Whether blocking is actually in effect is a state, not a
                 // hint, so it reads as one; the other lines explain next steps.
