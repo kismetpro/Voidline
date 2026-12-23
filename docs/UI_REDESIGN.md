@@ -81,12 +81,17 @@ patterns used here:
   - `ActionRow` / `LinkRow` on Prism `PressRegion` and `GlyphIcon`.
   - `StatusPill` / `WarningBanner` / `ReadoutRow` on Prism shape and semantic
     tokens.
-- `lib/screens/shell_screen.dart`: redesigned main frame:
-  - Desktop/tablet: Prism-styled sidebar with brand header, animated glyph
-    selection and persistent section navigators.
-  - Phone: floating Prism `NavigationDock` with bottom content inset.
-  - Preserves section shortcuts, back handling, subpage state and native
-    network-action guards.
+- `lib/screens/shell_screen.dart`: the existing adaptive shell is kept for
+  keyboard, focus, subpage and platform contracts, while its rail, bottom bar,
+  brand header and controls are re-themed through the Prism seed/surface/shape
+  system (including superellipse indicators and Prism typography). Section
+  shortcuts, back handling, subpage state and native network-action guards are
+  preserved.
+- `third_party/prism_ui`: vendored Prism UI 0.2.0. Its Flutter constraint is
+  lowered to the repository's pinned SDK and `ScrollCacheExtent` is imported
+  from `package:flutter/rendering.dart` explicitly for that SDK version; its
+  GPL-3.0 license and NOTICE remain in place and the license is shown in the
+  app's license registry.
 
 All existing screens inherit the new frame, surfaces, typography, spacing,
 shapes, light/dark schemes and motion through these shared layers; the
