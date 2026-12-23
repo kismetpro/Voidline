@@ -647,7 +647,7 @@ class VoidlineTheme {
         labelStyle: text.labelMedium,
       ),
       navigationRailTheme: NavigationRailThemeData(
-        backgroundColor: tokens.canvas,
+        backgroundColor: scheme.surfaceContainerLow,
         indicatorColor: scheme.primaryContainer,
         indicatorShape: const StadiumBorder(),
         selectedIconTheme: IconThemeData(
@@ -664,12 +664,13 @@ class VoidlineTheme {
         ),
         unselectedLabelTextStyle: text.labelLarge?.copyWith(
           color: scheme.onSurfaceVariant,
+          fontWeight: FontWeight.w600,
         ),
         useIndicator: true,
       ),
       navigationBarTheme: NavigationBarThemeData(
         height: 66,
-        backgroundColor: scheme.surface,
+        backgroundColor: scheme.surfaceContainerLow,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         indicatorColor: scheme.primaryContainer,
@@ -681,7 +682,10 @@ class VoidlineTheme {
                   color: scheme.onSurface,
                   fontWeight: FontWeight.w800,
                 )
-              : text.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
+              : text.labelMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                ),
         ),
         iconTheme: WidgetStateProperty.resolveWith(
           (states) => IconThemeData(

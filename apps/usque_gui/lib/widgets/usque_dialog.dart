@@ -8,10 +8,11 @@ ButtonStyle dangerButtonStyle(BuildContext context) => FilledButton.styleFrom(
   foregroundColor: Theme.of(context).colorScheme.onError,
 );
 
-/// The one dialog shape in the app.
+/// The Material 3 Expressive dialog surface used across the app.
 ///
-/// A quiet leading icon and aligned title keep the content primary. Destructive
-/// operations retain their semantic danger color and explicit confirmation.
+/// A tonal icon plate, an emphasized title and generous surface insets keep
+/// the content primary. Destructive operations keep their semantic colour and
+/// explicit confirmation.
 class UsqueDialog extends StatelessWidget {
   const UsqueDialog({
     required this.icon,
@@ -30,50 +31,57 @@ class UsqueDialog extends StatelessWidget {
   final String? subtitle;
   final Widget content;
   final List<Widget> actions;
-
-  /// Preferred width. Narrow viewports clamp it down to the dialog's own room.
   final double width;
-
-  /// Tints the header for destructive work.
   final bool danger;
-
   final bool scrollable;
 
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
     final VoidlineTokens tokens = VoidlineTokens.of(context);
-    final Color accent = danger ? tokens.danger : theme.colorScheme.primary;
+    final Color accent = danger ? tokens.danger : scheme.primary;
+    final Color plate = danger
+        ? scheme.errorContainer
+        : scheme.primaryContainer;
+    final Color onPlate = danger
+        ? scheme.onErrorContainer
+        : scheme.onPrimaryContainer;
 
     return AlertDialog(
-      titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
-      contentPadding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
-      actionsPadding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
-      title: Row(
+      iconPadding: const EdgeInsets.fromLTRB(28, 28, 24, 0),
+      titlePadding: const EdgeInsets.fromLTRB(28, 16, 24, 0),
+      contentPadding: const EdgeInsets.fromLTRB(28, 20, 28, 0),
+      actionsPadding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+      icon: Container(
+        width: 52,
+        height: 52,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: plate,
+          borderRadius: BorderRadius.circular(VoidlineRadii.control + 2),
+        ),
+        child: Icon(icon, size: 26, color: onPlate),
+      ),
+      title: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: Icon(icon, size: 24, color: accent),
-          ),
-          const SizedBox(width: 13),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(title, style: theme.textTheme.titleLarge),
-                if (subtitle case final subtitle?) ...<Widget>[
-                  const SizedBox(height: 4),
-                  Text(
-                    subtitle,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ],
+          Text(
+            title,
+            style: theme.textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w800,
+              color: danger ? accent : scheme.onSurface,
             ),
           ),
+          if (subtitle case final subtitle?) ...<Widget>[
+            const SizedBox(height: 5),
+            Text(
+              subtitle,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
         ],
       ),
       content: SizedBox(

@@ -82,6 +82,9 @@ class _PreviewAppState extends State<PreviewApp> {
           title: 'Voidline',
           debugShowCheckedModeBanner: false,
           theme: VoidlineTheme.light(),
+          darkTheme: VoidlineTheme.dark(),
+          builder: (context, child) =>
+              VoidlineThemeScope(child: child ?? const SizedBox.shrink()),
           home: const Scaffold(
             body: Center(child: CircularProgressIndicator()),
           ),

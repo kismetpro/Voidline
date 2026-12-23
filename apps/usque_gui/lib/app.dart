@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/app_strings.dart';
@@ -245,6 +246,7 @@ class _LoadingScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Scaffold(
       body: Center(
         child: error != null
@@ -252,23 +254,47 @@ class _LoadingScreen extends StatelessWidget {
                 padding: const EdgeInsets.all(24),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(error!, textAlign: TextAlign.center),
+                  children: <Widget>[
+                    Icon(
+                      Icons.error_outline_rounded,
+                      size: 40,
+                      color: theme.colorScheme.error,
+                    ),
                     const SizedBox(height: 16),
-                    FilledButton(
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 460),
+                      child: Text(
+                        error!,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodyLarge,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    FilledButton.icon(
                       onPressed: controller.initialize,
-                      child: Text(controller.strings.get('retry')),
+                      icon: const Icon(Icons.refresh_rounded),
+                      label: Text(controller.strings.get('retry')),
                     ),
                   ],
                 ),
               )
-            : Semantics(
-                label: controller.strings.get('app_loading'),
-                child: const SizedBox(
-                  width: 34,
-                  height: 34,
-                  child: CircularProgressIndicator(strokeWidth: 3),
-                ),
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Semantics(
+                    label: controller.strings.get('app_loading'),
+                    child: const M3ELoadingIndicator(
+                      variant: M3ELoadingIndicatorVariant.contained,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Text(
+                    controller.strings.get('app_name'),
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
               ),
       ),
     );

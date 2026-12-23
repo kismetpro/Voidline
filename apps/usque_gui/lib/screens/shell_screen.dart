@@ -687,21 +687,13 @@ class _ShellScreenState extends State<ShellScreen> {
               ),
               bottomNavigationBar: useRail || _subpageOpen.contains(section)
                   ? null
-                  : DecoratedBox(
-                      decoration: BoxDecoration(
-                        border: Border(
-                          top: BorderSide(
-                            color: VoidlineTokens.of(context).hairline,
-                          ),
-                        ),
-                      ),
-                      child: SafeArea(
-                        top: false,
-                        child: Focus(
-                          canRequestFocus: false,
-                          onKeyEvent: (_, event) =>
-                              _handleNavigationKey(event, vertical: false),
-                          child: NavigationBar(
+                  : SafeArea(
+                      top: false,
+                      child: Focus(
+                        canRequestFocus: false,
+                        onKeyEvent: (_, event) =>
+                            _handleNavigationKey(event, vertical: false),
+                        child: NavigationBar(
                             labelTextStyle: WidgetStateProperty.resolveWith(
                               (states) => _fitNavigationLabels(
                                 context,
@@ -733,8 +725,7 @@ class _ShellScreenState extends State<ShellScreen> {
                           ),
                         ),
                       ),
-                    ),
-            );
+                    );
             if (!desktopShortcutsSupported) return scaffold;
             return Listener(
               behavior: HitTestBehavior.translucent,
@@ -784,7 +775,10 @@ class _RailLeading extends StatelessWidget {
                 'Voidline',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.titleLarge,
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.4,
+                ),
               ),
             ),
           ],

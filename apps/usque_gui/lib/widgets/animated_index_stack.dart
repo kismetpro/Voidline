@@ -48,6 +48,14 @@ class _AnimatedIndexStackState extends State<AnimatedIndexStack>
     begin: const Offset(0, 0.014),
     end: Offset.zero,
   ).animate(_enter);
+  late final Animation<double> _enterScale = Tween<double>(
+    begin: 0.985,
+    end: 1,
+  ).animate(_enter);
+  late final Animation<double> _leaveScale = Tween<double>(
+    begin: 1,
+    end: 0.99,
+  ).animate(_leave);
 
   late int _incoming = widget.index;
   late final Set<int> _visited = <int>{widget.index};
@@ -94,6 +102,7 @@ class _AnimatedIndexStackState extends State<AnimatedIndexStack>
               interactive: i == _incoming,
               opacity: i == _incoming ? _enter : _leaveOpacity,
               offset: i == _incoming ? _enterOffset : _Section.still,
+              scale: i == _incoming ? _enterScale : _leaveScale,
               child: widget.children[i],
             ),
       ],
@@ -107,6 +116,7 @@ class _Section extends StatelessWidget {
     required this.interactive,
     required this.opacity,
     required this.offset,
+    required this.scale,
     required this.child,
     super.key,
   });
@@ -115,6 +125,7 @@ class _Section extends StatelessWidget {
   final bool interactive;
   final Animation<double> opacity;
   final Animation<Offset> offset;
+  final Animation<double> scale;
   final Widget child;
 
   /// Stand-in for the leaving section. Every section is wrapped in the same
@@ -138,7 +149,10 @@ class _Section extends StatelessWidget {
             ignoring: !interactive,
             child: FadeTransition(
               opacity: opacity,
-              child: SlideTransition(position: offset, child: child),
+              child: SlideTransition(
+                position: offset,
+                child: ScaleTransition(scale: scale, child: child),
+              ),
             ),
           ),
         ),
