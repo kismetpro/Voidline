@@ -1,10 +1,10 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:usque/models/app_models.dart';
 import 'package:usque/screens/home_screen.dart';
 import 'package:usque/state/app_controller.dart';
-import 'package:usque/widgets/common.dart';
+import 'package:usque/ui/components.dart';
 import 'package:usque/widgets/connection_ring.dart';
 import 'package:usque/widgets/home_desktop_controls.dart';
 

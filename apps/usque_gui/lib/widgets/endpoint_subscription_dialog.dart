@@ -1,11 +1,11 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models/endpoint_subscriptions.dart';
 import '../state/app_controller.dart';
-import 'common.dart';
+import '../ui/components.dart';
 import 'tv_text_input.dart';
 import 'usque_dialog.dart';
 

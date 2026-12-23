@@ -1,11 +1,11 @@
-import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../core/app_strings.dart';
 import '../core/diagnostics_presentation.dart';
 import '../core/diagnostics_strings.dart';
-import '../core/usque_theme.dart';
 import '../models/diagnostics_models.dart';
+import '../ui/voidline_theme.dart';
 import 'diagnostic_finding_card.dart';
 
 class DiagnosticCheckTile extends StatelessWidget {
@@ -20,7 +20,7 @@ class DiagnosticCheckTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = UsqueTokens.of(context);
+    final tokens = VoidlineTokens.of(context);
     final color = diagnosticCheckStatusColor(tokens, finding.status);
     final label = diagnosticCheckLabel(strings, finding.checkId);
     final status = diagnosticStatusLabel(strings, finding.status);

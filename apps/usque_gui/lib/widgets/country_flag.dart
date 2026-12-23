@@ -1,8 +1,8 @@
-import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../core/country_flags.dart';
-import '../core/usque_theme.dart';
+import '../ui/voidline_theme.dart';
 
 /// A decorative, offline flag. The adjacent text supplies its accessible name.
 class CountryFlag extends StatelessWidget {
@@ -38,7 +38,9 @@ class CountryFlag extends StatelessWidget {
           child: kCountryFlagCodes.contains(code)
               ? Container(
                   foregroundDecoration: BoxDecoration(
-                    border: Border.all(color: UsqueTokens.of(context).hairline),
+                    border: Border.all(
+                      color: VoidlineTokens.of(context).hairline,
+                    ),
                   ),
                   child: Image.asset(
                     'assets/flags/w80/$code.png',

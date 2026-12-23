@@ -2,13 +2,11 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:usque/core/app_strings.dart';
-import 'package:usque/core/usque_theme.dart';
 import 'package:usque/models/app_models.dart';
 import 'package:usque/screens/advanced_settings_screen.dart';
 import 'package:usque/screens/diagnostics_screen.dart';
@@ -16,6 +14,7 @@ import 'package:usque/screens/proxy_screen.dart';
 import 'package:usque/screens/shell_screen.dart';
 import 'package:usque/services/engine_client.dart';
 import 'package:usque/state/app_controller.dart';
+import 'package:usque/ui/voidline_theme.dart';
 
 import 'app_test.dart' show FakeEngineClient;
 
@@ -148,14 +147,10 @@ void main() {
               key: ValueKey<String>(
                 'nav-${size.width}-$textScaleFactor-${preference.name}',
               ),
-              theme: UsqueTheme.light(),
+              theme: VoidlineTheme.light(),
               locale: locale,
               supportedLocales: <Locale>[locale],
-              localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
-                GlobalMaterialLocalizations.delegate,
-                GlobalWidgetsLocalizations.delegate,
-                GlobalCupertinoLocalizations.delegate,
-              ],
+              localizationsDelegates: GlobalMaterialLocalizations.delegates,
               home: ShellScreen(controller: controller),
             ),
           );
@@ -250,14 +245,10 @@ void main() {
           await tester.pumpWidget(
             MaterialApp(
               key: ValueKey<String>('rail-${preference.name}'),
-              theme: UsqueTheme.light(),
+              theme: VoidlineTheme.light(),
               locale: locale,
               supportedLocales: <Locale>[locale],
-              localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
-                GlobalMaterialLocalizations.delegate,
-                GlobalWidgetsLocalizations.delegate,
-                GlobalCupertinoLocalizations.delegate,
-              ],
+              localizationsDelegates: GlobalMaterialLocalizations.delegates,
               home: ShellScreen(controller: controller),
             ),
           );
@@ -356,14 +347,10 @@ void main() {
           await tester.pumpWidget(const SizedBox.shrink());
           await tester.pumpWidget(
             MaterialApp(
-              theme: rtl ? UsqueTheme.dark() : UsqueTheme.light(),
+              theme: rtl ? VoidlineTheme.dark() : VoidlineTheme.light(),
               locale: locale,
               supportedLocales: [locale],
-              localizationsDelegates: const [
-                GlobalMaterialLocalizations.delegate,
-                GlobalWidgetsLocalizations.delegate,
-                GlobalCupertinoLocalizations.delegate,
-              ],
+              localizationsDelegates: GlobalMaterialLocalizations.delegates,
               home: Scaffold(body: page),
             ),
           );

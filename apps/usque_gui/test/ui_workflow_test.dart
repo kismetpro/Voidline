@@ -1,16 +1,15 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:usque/core/frontend_presentation.dart';
-import 'package:usque/core/usque_theme.dart';
 import 'package:usque/models/app_models.dart';
 import 'package:usque/screens/advanced_settings_screen.dart';
 import 'package:usque/screens/network_quality_screen.dart';
 import 'package:usque/screens/shell_screen.dart';
 import 'package:usque/state/app_controller.dart';
-import 'package:usque/widgets/common.dart';
+import 'package:usque/ui/components.dart';
+import 'package:usque/ui/voidline_theme.dart';
 
 import 'app_test.dart' show FakeEngineClient;
 
@@ -40,14 +39,10 @@ Widget workflowHost(
   );
   return MaterialApp(
     debugShowCheckedModeBanner: false,
-    theme: dark ? UsqueTheme.dark() : UsqueTheme.light(),
+    theme: dark ? VoidlineTheme.dark() : VoidlineTheme.light(),
     locale: locale,
     supportedLocales: [locale],
-    localizationsDelegates: const [
-      GlobalMaterialLocalizations.delegate,
-      GlobalWidgetsLocalizations.delegate,
-      GlobalCupertinoLocalizations.delegate,
-    ],
+    localizationsDelegates: GlobalMaterialLocalizations.delegates,
     builder: (context, child) => MediaQuery(
       data: MediaQuery.of(context).copyWith(
         textScaler: TextScaler.linear(scale),
@@ -57,6 +52,13 @@ Widget workflowHost(
     ),
     home: home ?? ShellScreen(controller: app),
   );
+}
+
+/// Lets deferred controller work (such as the 150ms scene debounce) finish
+/// before a test or golden capture ends.
+Future<void> settleWorkflowTimers(WidgetTester tester) async {
+  await tester.pump(const Duration(milliseconds: 250));
+  await tester.pumpAndSettle();
 }
 
 Future<AppController> pumpWorkflow(

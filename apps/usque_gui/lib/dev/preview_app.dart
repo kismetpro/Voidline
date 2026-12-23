@@ -1,15 +1,15 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
 import '../app.dart';
 import '../core/app_strings.dart';
 import '../core/connection_presentation.dart';
-import '../core/usque_theme.dart';
 import '../models/app_models.dart';
 import '../services/engine_client.dart';
+import '../ui/voidline_theme.dart';
 import 'preview_engine.dart';
 import 'preview_update_downloader.dart';
 
@@ -81,7 +81,10 @@ class _PreviewAppState extends State<PreviewApp> {
       ? MaterialApp(
           title: 'Voidline',
           debugShowCheckedModeBanner: false,
-          theme: UsqueTheme.light(),
+          theme: VoidlineTheme.light(),
+          darkTheme: VoidlineTheme.dark(),
+          builder: (context, child) =>
+              VoidlineThemeScope(child: child ?? const SizedBox.shrink()),
           home: const Scaffold(
             body: Center(child: CircularProgressIndicator()),
           ),

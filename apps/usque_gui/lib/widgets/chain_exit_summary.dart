@@ -1,13 +1,13 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../core/app_strings.dart';
 import '../core/chain_exit_presentation.dart';
 import '../core/chain_strings.dart';
-import '../core/usque_theme.dart';
 import '../models/app_models.dart';
 import '../state/app_controller.dart';
+import '../ui/voidline_theme.dart';
 import 'controller_selector.dart';
 import 'country_flag.dart';
 
@@ -257,7 +257,7 @@ class ChainSelectionText extends StatelessWidget {
       TextSpan(children: spans),
       maxLines: maxLines,
       overflow: TextOverflow.ellipsis,
-      style: base.copyWith(fontFeatures: UsqueTheme.tabularFigures),
+      style: base.copyWith(fontFeatures: VoidlineTheme.tabularFigures),
     );
   }
 }

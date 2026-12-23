@@ -1,13 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../core/usque_theme.dart';
 import '../models/app_models.dart';
 import '../state/app_controller.dart';
+import '../ui/voidline_theme.dart';
 import '../widgets/animated_index_stack.dart';
 import '../widgets/controller_selector.dart';
 import '../widgets/desktop_shortcuts.dart';
@@ -672,7 +672,7 @@ class _ShellScreenState extends State<ShellScreen> {
                       VerticalDivider(
                         width: 1,
                         thickness: 1,
-                        color: UsqueTokens.of(context).hairline,
+                        color: VoidlineTokens.of(context).hairline,
                       ),
                     ],
                     Expanded(
@@ -687,48 +687,39 @@ class _ShellScreenState extends State<ShellScreen> {
               ),
               bottomNavigationBar: useRail || _subpageOpen.contains(section)
                   ? null
-                  : DecoratedBox(
-                      decoration: BoxDecoration(
-                        border: Border(
-                          top: BorderSide(
-                            color: UsqueTokens.of(context).hairline,
-                          ),
-                        ),
-                      ),
-                      child: SafeArea(
-                        top: false,
-                        child: Focus(
-                          canRequestFocus: false,
-                          onKeyEvent: (_, event) =>
-                              _handleNavigationKey(event, vertical: false),
-                          child: NavigationBar(
-                            labelTextStyle: WidgetStateProperty.resolveWith(
-                              (states) => _fitNavigationLabels(
-                                context,
-                                labels,
-                                Theme.of(context)
-                                    .navigationBarTheme
-                                    .labelTextStyle
-                                    ?.resolve(states),
-                                (constraints.maxWidth -
-                                            MediaQuery.paddingOf(
-                                              context,
-                                            ).horizontal) /
-                                        labels.length -
-                                    2,
-                              ),
+                  : SafeArea(
+                      top: false,
+                      child: Focus(
+                        canRequestFocus: false,
+                        onKeyEvent: (_, event) =>
+                            _handleNavigationKey(event, vertical: false),
+                        child: NavigationBar(
+                          labelTextStyle: WidgetStateProperty.resolveWith(
+                            (states) => _fitNavigationLabels(
+                              context,
+                              labels,
+                              Theme.of(context)
+                                  .navigationBarTheme
+                                  .labelTextStyle
+                                  ?.resolve(states),
+                              (constraints.maxWidth -
+                                          MediaQuery.paddingOf(
+                                            context,
+                                          ).horizontal) /
+                                      labels.length -
+                                  2,
                             ),
-                            selectedIndex: selected,
-                            onDestinationSelected: (index) =>
-                                unawaited(_selectSection(sections[index])),
-                            destinations: List<NavigationDestination>.generate(
-                              labels.length,
-                              (index) => NavigationDestination(
-                                icon: Icon(_icons[sections[index]]),
-                                selectedIcon: Icon(_icons[sections[index]]),
-                                label: labels[index],
-                                tooltip: fullLabels[index],
-                              ),
+                          ),
+                          selectedIndex: selected,
+                          onDestinationSelected: (index) =>
+                              unawaited(_selectSection(sections[index])),
+                          destinations: List<NavigationDestination>.generate(
+                            labels.length,
+                            (index) => NavigationDestination(
+                              icon: Icon(_icons[sections[index]]),
+                              selectedIcon: Icon(_icons[sections[index]]),
+                              label: labels[index],
+                              tooltip: fullLabels[index],
                             ),
                           ),
                         ),
@@ -784,7 +775,10 @@ class _RailLeading extends StatelessWidget {
                 'Voidline',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.titleLarge,
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.4,
+                ),
               ),
             ),
           ],

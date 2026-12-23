@@ -1,15 +1,14 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:usque/core/app_strings.dart';
-import 'package:usque/core/usque_theme.dart';
 import 'package:usque/models/app_models.dart';
 import 'package:usque/services/tv_input_platform.dart';
+import 'package:usque/ui/voidline_theme.dart';
 import 'package:usque/widgets/tv_input_scope.dart';
 import 'package:usque/widgets/tv_text_input.dart';
 import 'package:usque/widgets/unsaved_changes_guard.dart';
@@ -47,7 +46,7 @@ Future<void> host(
     TvInputHost(
       controller: input,
       child: MaterialApp(
-        theme: UsqueTheme.light(),
+        theme: VoidlineTheme.light(),
         home: Scaffold(body: child),
       ),
     ),
@@ -493,12 +492,8 @@ void main() {
               child: MaterialApp(
                 locale: locale,
                 supportedLocales: [locale],
-                localizationsDelegates: const [
-                  GlobalMaterialLocalizations.delegate,
-                  GlobalWidgetsLocalizations.delegate,
-                  GlobalCupertinoLocalizations.delegate,
-                ],
-                theme: dark ? UsqueTheme.dark() : UsqueTheme.light(),
+                localizationsDelegates: GlobalMaterialLocalizations.delegates,
+                theme: dark ? VoidlineTheme.dark() : VoidlineTheme.light(),
                 builder: (context, child) => MediaQuery(
                   data: MediaQuery.of(
                     context,

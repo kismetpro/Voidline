@@ -1,14 +1,15 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../core/usque_motion.dart';
-import '../core/usque_theme.dart';
+import 'voidline_motion.dart';
+import 'voidline_theme.dart';
 
-/// Scrolling frame shared by every section: an eyebrow-free title row, an
-/// optional header slot, and a width-limited content column.
+/// Scrolling frame shared by every section: a large Material 3 expressive
+/// title, an optional header slot, and a width-limited content column.
 class PageFrame extends StatelessWidget {
   const PageFrame({
     required this.title,
@@ -27,18 +28,11 @@ class PageFrame extends StatelessWidget {
 
   final String title;
   final Widget? child;
-
-  /// Use slivers for long content that must be built and laid out on demand.
   final List<Widget>? slivers;
   final String? subtitle;
   final Widget? header;
   final Widget? titleWidget;
-
-  /// Hide the visual header while retaining the page's scroll-storage identity.
   final bool showHeading;
-
-  /// Give [child] at least the viewport height left below the heading and
-  /// above the bottom margin. Taller content still scrolls.
   final bool fillViewport;
   final double contentWidth;
   final List<Widget> actions;
@@ -63,7 +57,7 @@ class PageFrame extends StatelessWidget {
       ),
     );
     return Material(
-      color: UsqueTokens.of(context).canvas,
+      color: VoidlineTokens.of(context).canvas,
       child: CustomScrollView(
         key: PageStorageKey<String>(title),
         slivers: <Widget>[
@@ -77,9 +71,6 @@ class PageFrame extends StatelessWidget {
                     constraints: BoxConstraints(maxWidth: contentWidth),
                     child: LayoutBuilder(
                       builder: (context, constraints) {
-                        // A bare Column would shrink-wrap and the Align above
-                        // would centre the whole heading, so every branch below
-                        // has to claim the full row.
                         final Widget heading = Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
@@ -90,13 +81,14 @@ class PageFrame extends StatelessWidget {
                             titleWidget ??
                                 Text(
                                   title,
-                                  style: theme.textTheme.headlineMedium,
+                                  style: theme.textTheme.headlineMedium
+                                      ?.copyWith(letterSpacing: -0.5),
                                 ),
                             if (subtitle != null) ...<Widget>[
-                              const SizedBox(height: 6),
+                              const SizedBox(height: 8),
                               Text(
                                 subtitle!,
-                                style: theme.textTheme.bodyMedium?.copyWith(
+                                style: theme.textTheme.bodyLarge?.copyWith(
                                   color: theme.colorScheme.onSurfaceVariant,
                                 ),
                               ),
@@ -109,9 +101,6 @@ class PageFrame extends StatelessWidget {
                             child: heading,
                           );
                         }
-                        // Below this width the title and its actions stop being a
-                        // row: the buttons drop under the heading instead of
-                        // squeezing it.
                         if (constraints.maxWidth < 560 ||
                             MediaQuery.textScalerOf(context).scale(14) > 21) {
                           return Column(
@@ -181,11 +170,8 @@ class PageFrame extends StatelessWidget {
   }
 }
 
-/// A full-screen route pushed over the shell.
-///
-/// Repeats the shell's page grammar — back link, large title, optional
-/// subtitle, trailing actions — instead of a Material app bar, so a pushed
-/// screen reads as the same instrument rather than a different app.
+/// A full-screen route pushed over the shell, using a Material 3 back action
+/// above the page's large title.
 class SubPage extends StatelessWidget {
   const SubPage({
     required this.title,
@@ -222,12 +208,12 @@ class SubPage extends StatelessWidget {
             alignment: AlignmentDirectional.centerStart,
             child: TextButton.icon(
               onPressed: () => Navigator.of(context).maybePop(),
-              icon: const Icon(LucideIcons.arrowLeftDir, size: 17),
+              icon: const Icon(LucideIcons.arrowLeftDir, size: 18),
               label: Text(backLabel),
               style: TextButton.styleFrom(
                 alignment: AlignmentDirectional.centerStart,
-                padding: const EdgeInsetsDirectional.fromSTEB(2, 8, 12, 8),
-                foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
+                padding: const EdgeInsetsDirectional.fromSTEB(4, 10, 16, 10),
+                foregroundColor: Theme.of(context).colorScheme.primary,
               ),
             ),
           ),
@@ -240,9 +226,6 @@ class SubPage extends StatelessWidget {
 }
 
 /// A vertical run of panels under one gap value.
-///
-/// Screens list their sections and never hand-space them, which is the only
-/// reliable way to keep a long settings page evenly ruled.
 class PanelStack extends StatelessWidget {
   const PanelStack({required this.children, this.spacing = 16, super.key});
 
@@ -265,10 +248,6 @@ class PanelStack extends StatelessWidget {
 
 /// A stretched column whose last child is offered the height its siblings
 /// leave under the column's minimum, up to [maxLastExtent].
-///
-/// The offer is a minimum, so the last child keeps its natural height when
-/// space is short and the column grows instead. A [Column] cannot do this:
-/// flexible children need a bounded height, which a scroll view never gives.
 class FillColumn extends MultiChildRenderObjectWidget {
   const FillColumn({
     required super.children,
@@ -345,8 +324,7 @@ class _RenderFillColumn extends RenderBox
 }
 
 /// An open content region. Grouping comes from its heading and spacing, never
-/// from a background, outline or elevation. Alerts and dialogs still use their
-/// own explicit surfaces; this does not change [Panel]'s behavior.
+/// from a background, outline or elevation.
 class ContentSection extends StatelessWidget {
   const ContentSection({
     this.title,
@@ -391,8 +369,7 @@ class ContentSection extends StatelessWidget {
   );
 }
 
-/// Quiet, unboxed section heading. At large text sizes the trailing status
-/// moves below the title instead of squeezing either piece of information.
+/// Section heading used above open content.
 class ContentHeading extends StatelessWidget {
   const ContentHeading({
     required this.title,
@@ -416,11 +393,7 @@ class ContentHeading extends StatelessWidget {
         if (icon != null) ...[
           Padding(
             padding: const EdgeInsets.only(top: 2),
-            child: Icon(
-              icon,
-              size: 20,
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+            child: Icon(icon, size: 20, color: theme.colorScheme.primary),
           ),
           const SizedBox(width: 12),
         ],
@@ -457,8 +430,6 @@ class ContentHeading extends StatelessWidget {
             children: [heading, const SizedBox(height: 8), trailing!],
           );
         }
-        // The trailing piece keeps its natural width so the heading takes the
-        // rest of the row; a flexible trailing slot would split it in half.
         return Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -480,50 +451,59 @@ class ContentHeading extends StatelessWidget {
   }
 }
 
-/// A continuous list, with separators only between neighboring entries.
+/// A grouped Material 3 tonal list surface, with separators only between
+/// neighbouring entries.
 class ContentList extends StatelessWidget {
   const ContentList({required this.children, super.key});
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      for (var index = 0; index < children.length; index++) ...[
-        if (index > 0)
-          Divider(height: 1, color: UsqueTokens.of(context).hairline),
-        children[index],
-      ],
-    ],
-  );
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return M3ECard(
+      variant: M3ECardVariant.filled,
+      padding: EdgeInsets.zero,
+      elevation: 0,
+      borderRadius: BorderRadius.circular(VoidlineRadii.card),
+      color: scheme.surfaceContainerLow,
+      clipBehavior: Clip.antiAlias,
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var index = 0; index < children.length; index++) ...[
+              if (index > 0)
+                Divider(
+                  height: 1,
+                  indent: RowInsets.horizontal,
+                  endIndent: RowInsets.horizontal,
+                  color: VoidlineTokens.of(context).hairline,
+                ),
+              children[index],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 }
 
-/// Insets shared by every list row, so icons, text and trailing controls keep
-/// one column on Settings, Proxy and their subpages. The horizontal inset also
-/// keeps row content clear of the ink and focus outline.
+/// Insets shared by every list row.
 abstract final class RowInsets {
   static const double horizontal = 8;
-
-  /// A row's text column relative to its inset: a 20 px icon plus the 12 px
-  /// title gap. Content under a row's title (status, actions) starts here.
   static const double textIndent = 32;
-
-  /// Rows whose own height supplies the touch target, such as Material list
-  /// tiles.
   static const EdgeInsets tile = EdgeInsets.symmetric(
     horizontal: horizontal,
     vertical: 4,
   );
-
-  /// Rows sized by their content, such as [LinkRow] and picker rows.
   static const EdgeInsets row = EdgeInsets.symmetric(
     horizontal: horizontal,
     vertical: 12,
   );
 }
 
-/// A group of rows under a quiet label, so groups never compete with the page
-/// title. An optional hint applies to every row in the group.
+/// A group of rows under a quiet label, with the rows inside one tonal card.
 class ContentGroup extends StatelessWidget {
   const ContentGroup({
     required this.title,
@@ -556,19 +536,18 @@ class ContentGroup extends StatelessWidget {
                   ),
                 ),
               ),
-              if (hint != null) ...[const SizedBox(height: 2), HintText(hint!)],
+              if (hint != null) ...[const SizedBox(height: 3), HintText(hint!)],
             ],
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 8),
         ContentList(children: children),
       ],
     );
   }
 }
 
-/// A [ContentGroup] holding one form entry, whose fields sit inside the row
-/// inset so their edges line up with neighbouring rows' controls.
+/// A [ContentGroup] holding one form entry.
 class FormGroup extends StatelessWidget {
   const FormGroup({
     required this.title,
@@ -589,8 +568,7 @@ class FormGroup extends StatelessWidget {
   );
 }
 
-/// A navigation/action row, not an information card. Material activation
-/// handles touch, Enter/Space and D-pad; focus never changes layout bounds.
+/// A navigation/action row with Material ink feedback and a focus outline.
 class ActionRow extends StatefulWidget {
   const ActionRow({
     required this.child,
@@ -612,37 +590,35 @@ class _ActionRowState extends State<ActionRow> {
   bool _focused = false;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    enabled: widget.onTap != null,
-    child: Material(
-      color: Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(UsqueRadii.chip),
-        side: BorderSide(
-          width: 2,
-          color: _focused
-              ? Theme.of(context).colorScheme.primary
-              : Colors.transparent,
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      enabled: widget.onTap != null,
+      child: Material(
+        color: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(VoidlineRadii.control),
+          side: BorderSide(
+            width: 2,
+            color: _focused ? scheme.primary : Colors.transparent,
+          ),
+        ),
+        child: InkWell(
+          onTap: widget.onTap,
+          onFocusChange: (focused) => setState(() => _focused = focused),
+          borderRadius: BorderRadius.circular(VoidlineRadii.control),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: widget.minHeight),
+            child: Padding(padding: widget.padding, child: widget.child),
+          ),
         ),
       ),
-      child: InkWell(
-        onTap: widget.onTap,
-        onFocusChange: (focused) => setState(() => _focused = focused),
-        borderRadius: BorderRadius.circular(UsqueRadii.chip),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: widget.minHeight),
-          child: Padding(padding: widget.padding, child: widget.child),
-        ),
-      ),
-    ),
-  );
+    );
+  }
 }
 
-/// A settings row that opens another page or system screen. The chevron (or,
-/// for [external] rows, the external-link glyph) always stays at the trailing
-/// edge; on narrow layouts or at large text the value or status moves under
-/// the summary instead of squeezing the title.
+/// A settings row that opens another page or system screen.
 class LinkRow extends StatelessWidget {
   const LinkRow({
     required this.icon,
@@ -661,19 +637,12 @@ class LinkRow extends StatelessWidget {
   final IconData icon;
   final String title;
   final String? subtitle;
-
-  /// Rich summary text under the subtitle, in the subtitle's style.
   final Widget? details;
   final String? value;
   final Key? valueKey;
-
-  /// A state such as [InlineStatus], placed where a [value] would be.
   final Widget? status;
   final VoidCallback? onTap;
   final EdgeInsetsGeometry padding;
-
-  /// Opens a page in the system browser, so the trailing glyph leaves the app
-  /// instead of pointing deeper into it.
   final bool external;
 
   @override
@@ -750,8 +719,7 @@ class LinkRow extends StatelessWidget {
   }
 }
 
-/// Explanatory copy under a control, styled like a field's helper text so it
-/// never reads as a value.
+/// Explanatory copy under a control.
 class HintText extends StatelessWidget {
   const HintText(this.text, {super.key});
 
@@ -769,13 +737,9 @@ class HintText extends StatelessWidget {
   }
 }
 
-/// Dropdown fields that sit among text fields show their value in the typed
-/// input's face and line height, with an arrow no taller than that line, so
-/// a picker and a text field side by side keep one height at any text scale.
+/// Metrics shared by Material dropdown controls and text fields.
 abstract final class FieldDropdown {
   static const double iconSize = 20;
-
-  /// Flutter keeps at least this much content height in a dense dropdown.
   static const double _denseMinimum = 24;
 
   static TextStyle? valueStyle(BuildContext context) {
@@ -785,8 +749,6 @@ abstract final class FieldDropdown {
     );
   }
 
-  /// The dense minimum exceeds one line of input text at small scales, so
-  /// that difference comes back out of the vertical padding.
   static InputDecoration decoration(BuildContext context, {String? labelText}) {
     final style = valueStyle(context);
     final line =
@@ -808,9 +770,7 @@ abstract final class FieldDropdown {
   }
 }
 
-/// Material list tiles drawn with the [LinkRow] and [ContentHeading] metrics:
-/// 20 px icons, a 12 px title gap and the row title style, so switch rows and
-/// navigation rows share one text column.
+/// Shared list tile metrics for switch and navigation rows.
 class RowTileTheme extends StatelessWidget {
   const RowTileTheme({required this.child, super.key});
 
@@ -825,8 +785,7 @@ class RowTileTheme extends StatelessWidget {
   );
 }
 
-/// Status without a badge surface. The explicit label carries its meaning;
-/// color and the optional icon are supplementary, not the only indication.
+/// Status without a badge surface.
 class InlineStatus extends StatelessWidget {
   const InlineStatus({
     required this.label,
@@ -852,7 +811,6 @@ class InlineStatus extends StatelessWidget {
                   StatusTone.success => LucideIcons.circleCheck,
                   StatusTone.warning => LucideIcons.triangleAlert,
                   StatusTone.danger => LucideIcons.circleX,
-                  // Brand marks a choice or a step in progress, not a notice.
                   StatusTone.brand => LucideIcons.circleDot,
                   StatusTone.neutral => LucideIcons.circleDot,
                 },
@@ -867,7 +825,7 @@ class InlineStatus extends StatelessWidget {
           label,
           style: Theme.of(context).textTheme.labelMedium?.copyWith(
             color: Theme.of(context).colorScheme.onSurface,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ),
@@ -875,8 +833,7 @@ class InlineStatus extends StatelessWidget {
   );
 }
 
-/// A hairline instrument plate. The border warms slightly under the pointer so
-/// panels feel physical without adding shadows to the page.
+/// A Material 3 tonal panel with expressive press and focus feedback.
 class Panel extends StatefulWidget {
   const Panel({
     required this.child,
@@ -891,8 +848,6 @@ class Panel extends StatefulWidget {
   final EdgeInsetsGeometry padding;
   final Color? color;
   final VoidCallback? onTap;
-
-  /// Draws a 3px marker down the leading edge; used to flag the active profile.
   final Color? accent;
 
   @override
@@ -906,13 +861,15 @@ class _PanelState extends State<Panel> {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final UsqueTokens tokens = UsqueTokens.of(context);
+    final VoidlineTokens tokens = VoidlineTokens.of(context);
     final bool interactive = widget.onTap != null;
     final bool focused = interactive && _focused;
     final bool lifted = interactive && (_hovered || focused);
     final BorderSide border = focused
         ? BorderSide(color: theme.colorScheme.primary, width: 2)
-        : BorderSide(color: lifted ? tokens.hairlineStrong : tokens.hairline);
+        : BorderSide(
+            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.55),
+          );
 
     Widget panelChild = Padding(padding: widget.padding, child: widget.child);
     if (interactive) {
@@ -920,35 +877,37 @@ class _PanelState extends State<Panel> {
         onTap: widget.onTap,
         onHover: (value) => setState(() => _hovered = value),
         onFocusChange: (value) => setState(() => _focused = value),
-        borderRadius: BorderRadius.circular(UsqueRadii.card),
+        borderRadius: BorderRadius.circular(VoidlineRadii.card),
         child: panelChild,
       );
     }
 
-    // The fill lives on a Material so ListTile ink still lands on a surface;
-    // the container only carries the lift shadow. Interactive panels use an
-    // InkWell so touch, pointer, keyboard, and D-pad input share one state
-    // layer and focus model.
     Widget content = AnimatedContainer(
-      duration: UsqueMotion.of(context, UsqueMotion.fast),
-      curve: UsqueMotion.standard,
+      duration: VoidlineMotion.of(context, VoidlineMotion.fast),
+      curve: VoidlineMotion.standard,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(UsqueRadii.card),
+        borderRadius: BorderRadius.circular(VoidlineRadii.card),
         boxShadow: lifted
             ? <BoxShadow>[
                 BoxShadow(
-                  color: theme.colorScheme.shadow.withValues(alpha: 0.06),
-                  blurRadius: 18,
-                  offset: const Offset(0, 6),
+                  color: theme.colorScheme.shadow.withValues(alpha: 0.10),
+                  blurRadius: 24,
+                  offset: const Offset(0, 8),
                 ),
               ]
-            : const <BoxShadow>[],
+            : <BoxShadow>[
+                BoxShadow(
+                  color: theme.colorScheme.shadow.withValues(alpha: 0.035),
+                  blurRadius: 12,
+                  offset: const Offset(0, 3),
+                ),
+              ],
       ),
       child: Material(
-        color: widget.color ?? theme.colorScheme.surface,
-        animationDuration: UsqueMotion.of(context, UsqueMotion.fast),
+        color: widget.color ?? theme.colorScheme.surfaceContainerLow,
+        animationDuration: VoidlineMotion.of(context, VoidlineMotion.base),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(UsqueRadii.card),
+          borderRadius: BorderRadius.circular(VoidlineRadii.card),
           side: border,
         ),
         clipBehavior: Clip.antiAlias,
@@ -961,16 +920,16 @@ class _PanelState extends State<Panel> {
         children: <Widget>[
           content,
           PositionedDirectional(
-            top: 18,
-            bottom: 18,
+            top: 20,
+            bottom: 20,
             start: 0,
             child: IgnorePointer(
               child: Container(
-                width: 3,
+                width: 4,
                 decoration: BoxDecoration(
-                  color: widget.accent,
+                  color: widget.accent ?? tokens.brand,
                   borderRadius: const BorderRadius.horizontal(
-                    right: Radius.circular(3),
+                    right: Radius.circular(4),
                   ),
                 ),
               ),
@@ -987,7 +946,7 @@ class _PanelState extends State<Panel> {
   }
 }
 
-/// Icon tile plus title and optional supporting line. Opens every panel.
+/// Icon plate plus title and optional supporting line.
 class SectionTitle extends StatelessWidget {
   const SectionTitle({
     required this.icon,
@@ -1009,16 +968,18 @@ class SectionTitle extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Container(
-          width: 34,
-          height: 34,
+          width: 36,
+          height: 36,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: theme.colorScheme.primary.withValues(
-              alpha: UsqueTokens.of(context).tint,
-            ),
-            borderRadius: BorderRadius.circular(UsqueRadii.chip),
+            color: theme.colorScheme.primaryContainer,
+            borderRadius: BorderRadius.circular(VoidlineRadii.chip),
           ),
-          child: Icon(icon, size: 17, color: theme.colorScheme.primary),
+          child: Icon(
+            icon,
+            size: 18,
+            color: theme.colorScheme.onPrimaryContainer,
+          ),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -1026,7 +987,7 @@ class SectionTitle extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Padding(
-                padding: const EdgeInsets.only(top: 2),
+                padding: const EdgeInsets.only(top: 3),
                 child: Text(title, style: theme.textTheme.titleMedium),
               ),
               if (subtitle != null) ...<Widget>[
@@ -1052,7 +1013,7 @@ enum StatusTone { success, warning, danger, brand, neutral }
 /// Foreground colour for a tone, resolved against the current theme.
 Color statusToneColor(BuildContext context, StatusTone tone) {
   final ThemeData theme = Theme.of(context);
-  final UsqueTokens tokens = UsqueTokens.of(context);
+  final VoidlineTokens tokens = VoidlineTokens.of(context);
   return switch (tone) {
     StatusTone.success => tokens.success,
     StatusTone.warning => tokens.caution,
@@ -1062,8 +1023,7 @@ Color statusToneColor(BuildContext context, StatusTone tone) {
   };
 }
 
-/// Compact state marker. Reads as a lamp on an instrument: a lit dot, a short
-/// label, and a wash of the same colour behind it.
+/// Compact Material 3 status chip.
 class StatusPill extends StatelessWidget {
   const StatusPill({
     required this.label,
@@ -1076,26 +1036,18 @@ class StatusPill extends StatelessWidget {
 
   final String label;
   final StatusTone tone;
-
-  /// Optional glyph. Without one the pill shows a status dot.
   final IconData? icon;
-
-  /// Renders the pill without a fill, for dense rows of many pills.
   final bool dim;
-
-  /// Drops the dot or glyph when a dense row does not need a status marker.
   final bool showIndicator;
 
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final UsqueTokens tokens = UsqueTokens.of(context);
+    final VoidlineTokens tokens = VoidlineTokens.of(context);
     final Color foreground = statusToneColor(context, tone);
     final Color background = tone == StatusTone.neutral
         ? theme.colorScheme.surfaceContainerHigh
         : foreground.withValues(alpha: tokens.tint);
-    // Status hue belongs to the lamp/icon and wash. Small labels use a
-    // semantic foreground that remains AA-readable over every tinted surface.
     final Color labelColor = tone == StatusTone.neutral
         ? theme.colorScheme.onSurfaceVariant
         : theme.colorScheme.onSurface;
@@ -1103,17 +1055,17 @@ class StatusPill extends StatelessWidget {
       label,
       style: theme.textTheme.labelMedium?.copyWith(
         color: labelColor,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w800,
       ),
     );
 
     return AnimatedContainer(
-      duration: UsqueMotion.of(context, UsqueMotion.base),
-      curve: UsqueMotion.standard,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      duration: VoidlineMotion.of(context, VoidlineMotion.base),
+      curve: VoidlineMotion.standard,
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
       decoration: BoxDecoration(
         color: dim ? Colors.transparent : background,
-        borderRadius: BorderRadius.circular(UsqueRadii.pill),
+        borderRadius: BorderRadius.circular(VoidlineRadii.pill),
         border: dim ? Border.all(color: tokens.hairline) : null,
       ),
       child: !showIndicator
@@ -1141,7 +1093,7 @@ class _StatusDot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AnimatedContainer(
-      duration: UsqueMotion.of(context, UsqueMotion.base),
+      duration: VoidlineMotion.of(context, VoidlineMotion.base),
       width: 7,
       height: 7,
       decoration: BoxDecoration(color: color, shape: BoxShape.circle),
@@ -1149,7 +1101,7 @@ class _StatusDot extends StatelessWidget {
   }
 }
 
-/// Inline advisory. Warnings explain the exposure; errors explain the failure.
+/// Inline Material 3 tonal advisory banner.
 class WarningBanner extends StatelessWidget {
   const WarningBanner({
     required this.title,
@@ -1160,30 +1112,27 @@ class WarningBanner extends StatelessWidget {
     super.key,
   });
 
-  /// Omitted when an adjacent heading already names the failure.
   final String? title;
   final String message;
   final VoidCallback? onDismiss;
   final bool danger;
-
-  /// A next step for the reported problem, placed under the message.
   final Widget? action;
 
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final UsqueTokens tokens = UsqueTokens.of(context);
+    final VoidlineTokens tokens = VoidlineTokens.of(context);
     final Color foreground = danger ? tokens.danger : tokens.caution;
     return Semantics(
       liveRegion: true,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: foreground.withValues(alpha: danger ? 0.09 : 0.10),
-          border: Border.all(color: foreground.withValues(alpha: 0.30)),
-          borderRadius: BorderRadius.circular(UsqueRadii.control),
+          color: foreground.withValues(alpha: danger ? 0.11 : 0.12),
+          border: Border.all(color: foreground.withValues(alpha: 0.28)),
+          borderRadius: BorderRadius.circular(VoidlineRadii.card - 4),
         ),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 13, 10, 13),
+          padding: const EdgeInsets.fromLTRB(16, 14, 10, 14),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
@@ -1192,10 +1141,10 @@ class WarningBanner extends StatelessWidget {
                 child: Icon(
                   danger ? LucideIcons.circleX : LucideIcons.triangleAlert,
                   color: foreground,
-                  size: 18,
+                  size: 19,
                 ),
               ),
-              const SizedBox(width: 11),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1205,14 +1154,14 @@ class WarningBanner extends StatelessWidget {
                         title,
                         style: theme.textTheme.titleSmall?.copyWith(
                           color: foreground,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
                       const SizedBox(height: 3),
                     ],
                     Text(message, style: theme.textTheme.bodyMedium),
                     if (action case final action?) ...<Widget>[
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 8),
                       Align(
                         alignment: AlignmentDirectional.centerStart,
                         child: action,
@@ -1226,7 +1175,7 @@ class WarningBanner extends StatelessWidget {
                 IconButton(
                   tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
                   onPressed: onDismiss,
-                  iconSize: 17,
+                  iconSize: 18,
                   visualDensity: VisualDensity.compact,
                   color: foreground,
                   icon: const Icon(LucideIcons.x),
@@ -1241,8 +1190,6 @@ class WarningBanner extends StatelessWidget {
 }
 
 /// Reserves no space until [child] arrives, then grows and fades it in.
-///
-/// Keeps banner appearance from snapping the page layout.
 class BannerSlot extends StatelessWidget {
   const BannerSlot({required this.child, this.spacing = 16, super.key});
 
@@ -1258,20 +1205,17 @@ class BannerSlot extends StatelessWidget {
             padding: EdgeInsets.only(bottom: spacing),
             child: child,
           );
-    // A zero-duration AnimatedSize can synchronously re-dirty itself when
-    // large text changes the banner's measured height. Reduced motion should
-    // bypass layout animation altogether, not animate with a zero duration.
-    if (UsqueMotion.reduced(context)) return content;
+    if (VoidlineMotion.reduced(context)) return content;
     return AnimatedSize(
-      duration: UsqueMotion.of(context, UsqueMotion.gentle),
-      curve: UsqueMotion.emphasized,
+      duration: VoidlineMotion.of(context, VoidlineMotion.gentle),
+      curve: VoidlineMotion.emphasized,
       alignment: Alignment.topCenter,
       child: FadeThroughSwitcher(child: content),
     );
   }
 }
 
-/// Label on the left, value on the right. The workhorse of every readout.
+/// Label on the left, value on the right.
 class ReadoutRow extends StatelessWidget {
   const ReadoutRow({
     required this.label,
@@ -1290,7 +1234,6 @@ class ReadoutRow extends StatelessWidget {
   final Color? valueColor;
   final bool stackWhenNarrow;
 
-  /// Builds a row whose value is plain text.
   static Widget text(
     BuildContext context, {
     required String label,
@@ -1389,9 +1332,6 @@ class MonoValue extends StatefulWidget {
 }
 
 class _MonoValueState extends State<MonoValue> {
-  // SelectableText has an internal scrollable. Without a storage boundary it
-  // inherits the page/ExpansionTile key, reads a bool as a scroll offset, and
-  // can overwrite its parent's state. Machine values need no persisted offset.
   final _textStorage = PageStorageBucket();
 
   @override
@@ -1401,7 +1341,7 @@ class _MonoValueState extends State<MonoValue> {
       child: SelectableText(
         widget.value,
         textAlign: TextAlign.end,
-        style: UsqueTheme.address(
+        style: VoidlineTheme.address(
           context,
           size: widget.size,
           weight: FontWeight.w500,

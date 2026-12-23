@@ -1,9 +1,9 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../state/app_controller.dart';
-import 'common.dart';
+import '../ui/components.dart';
 
 /// Immediate device-wide outputs: the tunnel and, on desktop, the system proxy.
 /// Each local listener's switch sits in its own section on the Proxy page, so

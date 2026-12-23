@@ -2,14 +2,14 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models/app_models.dart';
 import '../models/endpoint_subscriptions.dart';
 import '../state/app_controller.dart';
-import '../widgets/common.dart';
+import '../ui/components.dart';
 import '../widgets/context_help_button.dart';
 import '../widgets/controller_selector.dart';
 import '../widgets/direct_dns_editor.dart';

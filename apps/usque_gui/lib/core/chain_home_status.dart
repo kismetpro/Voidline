@@ -1,5 +1,5 @@
 import '../models/app_models.dart';
-import '../widgets/common.dart';
+import '../ui/components.dart';
 import 'app_strings.dart';
 import 'chain_strings.dart';
 import 'connection_presentation.dart';

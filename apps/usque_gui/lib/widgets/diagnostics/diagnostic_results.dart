@@ -1,14 +1,14 @@
-import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_strings.dart';
 import '../../core/diagnostics_presentation.dart';
 import '../../core/diagnostics_strings.dart';
-import '../../core/usque_motion.dart';
-import '../../core/usque_theme.dart';
 import '../../models/diagnostics_models.dart';
 import '../../state/app_controller.dart';
-import '../common.dart';
+import '../../ui/components.dart';
+import '../../ui/voidline_motion.dart';
+import '../../ui/voidline_theme.dart';
 import '../connection_timeline.dart';
 import '../diagnostic_check_tile.dart';
 import '../listenable_selector.dart';
@@ -39,8 +39,8 @@ class DiagnosticRowKeys {
     Scrollable.ensureVisible(
       row,
       alignment: 0.1,
-      duration: UsqueMotion.of(context, UsqueMotion.base),
-      curve: UsqueMotion.standard,
+      duration: VoidlineMotion.of(context, VoidlineMotion.base),
+      curve: VoidlineMotion.standard,
     );
   }
 }
@@ -182,7 +182,7 @@ class _Conclusion extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final tokens = UsqueTokens.of(context);
+    final tokens = VoidlineTokens.of(context);
     final problems = diagnosticProblems(findings);
     if (problems.isEmpty) {
       return InlineStatus(

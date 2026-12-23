@@ -1,14 +1,14 @@
-import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../core/app_strings.dart';
 import '../core/country_strings.dart';
 import '../core/iso_countries.dart';
-import '../core/usque_theme.dart';
 import '../models/app_models.dart';
 import '../state/app_controller.dart';
+import '../ui/components.dart';
+import '../ui/voidline_theme.dart';
 import '../widgets/ads_rules_section.dart';
-import '../widgets/common.dart';
 import '../widgets/country_flag.dart';
 import '../widgets/routing_rules_editor.dart';
 import '../widgets/save_changes_bar.dart';
@@ -404,8 +404,10 @@ class _GeoDirectSettingsScreenState extends State<GeoDirectSettingsScreen> {
               key: const ValueKey('bypass-country-list'),
               shrinkWrap: true,
               itemCount: countries.length,
-              separatorBuilder: (context, _) =>
-                  Divider(height: 1, color: UsqueTokens.of(context).hairline),
+              separatorBuilder: (context, _) => Divider(
+                height: 1,
+                color: VoidlineTokens.of(context).hairline,
+              ),
               itemBuilder: (context, index) {
                 final country = countries[index];
                 final entry = byCode[country.code];

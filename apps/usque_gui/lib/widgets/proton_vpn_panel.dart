@@ -2,16 +2,16 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../core/proton_strings.dart';
 import '../models/proton_vpn_models.dart' show takeProtonSensitiveBytes;
 import '../services/engine_client.dart' show EngineException;
 import '../state/app_controller.dart';
+import '../ui/components.dart';
 import 'chain_editor_layout.dart';
-import 'common.dart';
 import 'country_flag.dart';
 import 'tv_text_input.dart';
 import 'usque_dialog.dart';

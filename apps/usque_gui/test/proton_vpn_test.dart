@@ -2,15 +2,15 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show StandardMethodCodec;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:usque/core/proton_strings.dart';
 import 'package:usque/models/app_models.dart';
 import 'package:usque/screens/chain_proxy_screen.dart';
 import 'package:usque/services/control_codec.dart';
 import 'package:usque/services/engine_client.dart';
-import 'package:usque/widgets/common.dart';
+import 'package:usque/ui/components.dart';
 import 'package:usque/widgets/country_flag.dart';
 import 'package:usque/widgets/proton_vpn_panel.dart';
 

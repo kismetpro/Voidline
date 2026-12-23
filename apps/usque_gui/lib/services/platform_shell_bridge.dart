@@ -9,7 +9,7 @@ import '../core/connection_presentation.dart';
 import '../models/app_models.dart';
 import '../state/app_controller.dart';
 import '../state/connection_notice_tracker.dart';
-import '../widgets/common.dart';
+import '../ui/components.dart';
 import 'engine_client.dart';
 
 class PlatformShellBridge {

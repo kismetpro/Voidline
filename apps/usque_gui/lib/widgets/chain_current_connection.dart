@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../core/chain_scope_presentation.dart';
 import '../core/chain_strings.dart';
@@ -8,8 +8,8 @@ import '../core/proton_strings.dart';
 import '../core/vpn_gate_presentation.dart';
 import '../models/app_models.dart';
 import '../state/app_controller.dart';
+import '../ui/components.dart';
 import 'chain_source_icon.dart';
-import 'common.dart';
 import 'controller_selector.dart';
 import 'vpn_gate_summary.dart';
 

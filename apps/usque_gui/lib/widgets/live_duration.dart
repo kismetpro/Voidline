@@ -1,9 +1,9 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../core/usque_theme.dart';
-import 'common.dart';
+import '../ui/components.dart';
+import '../ui/voidline_theme.dart';
 
 /// Formats [since] as a running clock. Rebuilds once a second while visible so
 /// a parent that only listens to [since] itself does not freeze the readout.
@@ -111,7 +111,7 @@ class _LiveDurationState extends State<LiveDuration>
     }
     return Text(
       formatDuration(widget.now().difference(since)),
-      style: widget.style ?? UsqueTheme.readout(context),
+      style: widget.style ?? VoidlineTheme.readout(context),
     );
   }
 }

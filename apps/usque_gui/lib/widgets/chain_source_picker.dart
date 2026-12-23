@@ -1,12 +1,12 @@
-import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../core/chain_strings.dart';
-import '../core/usque_motion.dart';
 import '../models/app_models.dart';
 import '../state/app_controller.dart';
+import '../ui/components.dart';
+import '../ui/voidline_motion.dart';
 import 'chain_source_icon.dart';
-import 'common.dart';
 
 /// The fixed exit sources, with a compact picker on narrow layouts.
 ///
@@ -78,7 +78,7 @@ class ChainSourcePicker extends StatelessWidget {
       isScrollControlled: true,
       showDragHandle: true,
       requestFocus: true,
-      sheetAnimationStyle: UsqueMotion.reduced(context)
+      sheetAnimationStyle: VoidlineMotion.reduced(context)
           ? AnimationStyle.noAnimation
           : null,
       builder: (context) => ListenableBuilder(

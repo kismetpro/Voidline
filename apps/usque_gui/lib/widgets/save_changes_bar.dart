@@ -1,11 +1,11 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../core/app_strings.dart';
-import '../core/usque_motion.dart';
-import '../core/usque_theme.dart';
-import 'common.dart';
+import '../ui/components.dart';
+import '../ui/voidline_motion.dart';
+import '../ui/voidline_theme.dart';
 import 'desktop_shortcuts.dart';
 
 /// A persistent action area outside the form's scrollable content.
@@ -106,7 +106,7 @@ class SaveChangesBar extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           border: Border(
-            top: BorderSide(color: UsqueTokens.of(context).hairline),
+            top: BorderSide(color: VoidlineTokens.of(context).hairline),
           ),
         ),
         child: SafeArea(
@@ -269,9 +269,9 @@ class RevealedSaveBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AnimatedSwitcher(
-    duration: UsqueMotion.of(context, UsqueMotion.fast),
-    switchInCurve: UsqueMotion.standard,
-    switchOutCurve: UsqueMotion.exit,
+    duration: VoidlineMotion.of(context, VoidlineMotion.fast),
+    switchInCurve: VoidlineMotion.standard,
+    switchOutCurve: VoidlineMotion.exit,
     transitionBuilder: (child, animation) => SizeTransition(
       sizeFactor: animation,
       alignment: AlignmentDirectional.topStart,

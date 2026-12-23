@@ -1,9 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../core/app_strings.dart';
 import '../core/country_strings.dart';
 import '../models/app_models.dart';
-import 'common.dart';
+import '../ui/components.dart';
 import 'country_flag.dart';
 
 class VpnGateFilters extends StatelessWidget {

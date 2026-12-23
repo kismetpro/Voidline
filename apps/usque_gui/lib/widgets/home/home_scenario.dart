@@ -1,11 +1,11 @@
-import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../../core/usque_theme.dart';
 import '../../models/scenarios.dart';
 import '../../screens/profiles_hub_screen.dart' show previewAndUseScenario;
 import '../../state/app_controller.dart';
-import '../common.dart';
+import '../../ui/components.dart';
+import '../../ui/voidline_theme.dart';
 
 /// The selected scene, sharing the protection readout's hierarchy and alignment.
 /// With saved scenes it opens a switcher in place; Profiles stays one entry
@@ -133,10 +133,10 @@ class ScenarioHomeLink extends StatelessWidget {
                     ExcludeSemantics(
                       child: Icon(LucideIcons.layers3, size: 16, color: muted),
                     ),
-                    const SizedBox(width: UsqueSpace.xs - 2),
+                    const SizedBox(width: VoidlineSpace.xs - 2),
                     Flexible(
                       child: Wrap(
-                        spacing: UsqueSpace.xs - 2,
+                        spacing: VoidlineSpace.xs - 2,
                         children: [
                           Text(
                             label,

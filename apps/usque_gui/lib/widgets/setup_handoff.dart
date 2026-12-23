@@ -1,41 +1,45 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../core/usque_motion.dart';
+import '../ui/voidline_motion.dart';
 
-/// Phases of the first-run hand-off, as intervals of one [UsqueMotion.lock]
+/// Phases of the first-run hand-off, as intervals of one [VoidlineMotion.lock]
 /// run. Setup closes its ring and clears away while its brand pane folds into
 /// the rail; Home then rises in behind it.
 abstract final class SetupHandoffTiming {
   /// Setup's form and step content.
-  static const Interval form = Interval(0, 0.35, curve: UsqueMotion.exit);
+  static const Interval form = Interval(0, 0.35, curve: VoidlineMotion.exit);
 
   /// The brand ring sweeping closed, then fading with the rest of the motif.
   static const Interval ringClose = Interval(
     0,
     0.3,
-    curve: UsqueMotion.standard,
+    curve: VoidlineMotion.standard,
   );
-  static const Interval motif = Interval(0.2, 0.45, curve: UsqueMotion.exit);
+  static const Interval motif = Interval(0.2, 0.45, curve: VoidlineMotion.exit);
 
   /// Setup's opaque canvas, revealing the shell beneath.
-  static const Interval canvas = Interval(0.2, 0.55, curve: UsqueMotion.exit);
+  static const Interval canvas = Interval(
+    0.2,
+    0.55,
+    curve: VoidlineMotion.exit,
+  );
 
   /// The brand pane narrowing to the rail and its mark moving onto the rail's.
   static const Interval collapse = Interval(
     0.15,
     0.65,
-    curve: UsqueMotion.emphasized,
+    curve: VoidlineMotion.emphasized,
   );
 
   /// The narrowed pane, then its mark, giving way to the rail they cover.
-  static const Interval pane = Interval(0.55, 0.85, curve: UsqueMotion.exit);
-  static const Interval mark = Interval(0.7, 0.95, curve: UsqueMotion.exit);
+  static const Interval pane = Interval(0.55, 0.85, curve: VoidlineMotion.exit);
+  static const Interval mark = Interval(0.7, 0.95, curve: VoidlineMotion.exit);
 
   /// Home's content arriving.
   static const Interval entrance = Interval(
     0.35,
     1,
-    curve: UsqueMotion.emphasized,
+    curve: VoidlineMotion.emphasized,
   );
 }
 
@@ -76,7 +80,7 @@ class _SetupHandoffState extends State<SetupHandoff>
     super.initState();
     _motion = AnimationController(
       vsync: this,
-      duration: UsqueMotion.lock,
+      duration: VoidlineMotion.lock,
       value: 1,
     );
   }
@@ -85,7 +89,7 @@ class _SetupHandoffState extends State<SetupHandoff>
   void didUpdateWidget(SetupHandoff oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.complete == widget.complete) return;
-    if (!widget.complete || UsqueMotion.reduced(context)) {
+    if (!widget.complete || VoidlineMotion.reduced(context)) {
       _settle();
     } else if (TickerMode.valuesOf(context).enabled) {
       _leaving = true;

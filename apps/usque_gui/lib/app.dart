@@ -1,9 +1,8 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'core/app_strings.dart';
-import 'core/usque_theme.dart';
 import 'models/app_models.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/shell_screen.dart';
@@ -14,6 +13,7 @@ import 'services/platform_shell_bridge.dart';
 import 'services/update_downloader.dart';
 import 'state/app_controller.dart';
 import 'state/window_frame.dart';
+import 'ui/voidline_theme.dart';
 import 'widgets/controller_selector.dart';
 import 'widgets/setup_handoff.dart';
 import 'widgets/tv_input_scope.dart';
@@ -149,8 +149,8 @@ class _UsqueBootstrapState extends State<UsqueBootstrap>
           return MaterialApp(
             title: 'Voidline',
             debugShowCheckedModeBanner: false,
-            theme: UsqueTheme.light(),
-            darkTheme: UsqueTheme.dark(),
+            theme: VoidlineTheme.light(),
+            darkTheme: VoidlineTheme.dark(),
             themeMode: themeMode,
             locale: locale,
             localeListResolutionCallback: (locales, _) => AppStrings(
@@ -180,11 +180,7 @@ class _UsqueBootstrapState extends State<UsqueBootstrap>
               Locale('uk'),
               Locale('vi'),
             ],
-            localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
-              GlobalMaterialLocalizations.delegate,
-              GlobalWidgetsLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
-            ],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
             builder: (context, child) {
               final content = WindowFrame.instance.enabled
                   ? _WindowChrome(
@@ -192,9 +188,11 @@ class _UsqueBootstrapState extends State<UsqueBootstrap>
                       child: child ?? const SizedBox.shrink(),
                     )
                   : child ?? const SizedBox.shrink();
-              return TickerMode(
-                enabled: view.uiVisible,
-                child: widget.builder?.call(context, content) ?? content,
+              return VoidlineThemeScope(
+                child: TickerMode(
+                  enabled: view.uiVisible,
+                  child: widget.builder?.call(context, content) ?? content,
+                ),
               );
             },
             home: !view.initialized
@@ -248,6 +246,7 @@ class _LoadingScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Scaffold(
       body: Center(
         child: error != null
@@ -255,23 +254,47 @@ class _LoadingScreen extends StatelessWidget {
                 padding: const EdgeInsets.all(24),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(error!, textAlign: TextAlign.center),
+                  children: <Widget>[
+                    Icon(
+                      Icons.error_outline_rounded,
+                      size: 40,
+                      color: theme.colorScheme.error,
+                    ),
                     const SizedBox(height: 16),
-                    FilledButton(
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 460),
+                      child: Text(
+                        error!,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodyLarge,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    FilledButton.icon(
                       onPressed: controller.initialize,
-                      child: Text(controller.strings.get('retry')),
+                      icon: const Icon(Icons.refresh_rounded),
+                      label: Text(controller.strings.get('retry')),
                     ),
                   ],
                 ),
               )
-            : Semantics(
-                label: controller.strings.get('app_loading'),
-                child: const SizedBox(
-                  width: 34,
-                  height: 34,
-                  child: CircularProgressIndicator(strokeWidth: 3),
-                ),
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Semantics(
+                    label: controller.strings.get('app_loading'),
+                    child: const M3ELoadingIndicator(
+                      variant: M3ELoadingIndicatorVariant.contained,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Text(
+                    controller.strings.get('app_name'),
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
               ),
       ),
     );

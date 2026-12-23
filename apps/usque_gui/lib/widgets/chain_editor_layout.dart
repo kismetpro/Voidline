@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Source editors supply their draft controls and body to the chain page.
 /// The page owns the common heading, switch, runtime state and scroll frame.

@@ -1,19 +1,18 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../core/connection_presentation.dart';
-import '../core/usque_motion.dart';
-import '../core/usque_theme.dart';
 import '../models/app_models.dart';
+import '../ui/voidline_motion.dart';
+import '../ui/voidline_theme.dart';
 
-/// The connection instrument.
+/// The Material 3 Expressive connection control.
 ///
-/// A 60 tick bezel around a power control. Motion reports work, not health: the
-/// bezel sweeps while the engine is mid-transition, closes once when the tunnel
-/// comes up, and is otherwise completely still. Reduced motion skips straight
-/// to the settled frame.
+/// A soft tonal dial with a sweeping progress arc around a large power button.
+/// Motion reports work, not health: the arc sweeps while the engine is
+/// mid-transition, closes once when the tunnel comes up, and rests otherwise.
 class ConnectionRing extends StatefulWidget {
   const ConnectionRing({
     required this.phase,
@@ -34,10 +33,6 @@ class ConnectionRing extends StatefulWidget {
   final double size;
   final String? semanticLabel;
   final bool compactControl;
-
-  /// Replaces the phase bezel and can engage the power button while a chain
-  /// session is the home status.
-  /// The action label stays with the real connection control.
   final ConnectionPresentation? presentation;
 
   @override
@@ -48,7 +43,7 @@ class _ConnectionRingState extends State<ConnectionRing>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: UsqueMotion.scan,
+    duration: VoidlineMotion.scan,
     value: 1,
   );
 
@@ -61,7 +56,7 @@ class _ConnectionRingState extends State<ConnectionRing>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final bool reduced = UsqueMotion.reduced(context);
+    final bool reduced = VoidlineMotion.reduced(context);
     if (_applied == null || reduced != _reduced) {
       _syncMotion();
     }
@@ -79,7 +74,7 @@ class _ConnectionRingState extends State<ConnectionRing>
   void _syncMotion() {
     final RingMode mode = _presentation.mode;
     final RingMode? previous = _applied;
-    final bool reduced = UsqueMotion.reduced(context);
+    final bool reduced = VoidlineMotion.reduced(context);
     _applied = mode;
     _reduced = reduced;
     if (reduced) {
@@ -88,27 +83,23 @@ class _ConnectionRingState extends State<ConnectionRing>
       return;
     }
     if (mode == previous) {
-      // Resume a scan after reduced-motion lifts; never restart one that
-      // is already travelling.
       if (mode == RingMode.scan && !reduced && !_controller.isAnimating) {
-        _controller.duration = UsqueMotion.scan;
+        _controller.duration = VoidlineMotion.scan;
         _controller.repeat();
       }
       return;
     }
     if (mode == RingMode.scan && !reduced) {
-      _controller.duration = UsqueMotion.scan;
+      _controller.duration = VoidlineMotion.scan;
       _controller.repeat();
       return;
     }
     _controller.stop();
-    // Every other mode is a still frame; only the transition into a live
-    // tunnel is worth animating, and only once.
     if (mode == RingMode.steady &&
         previous != null &&
         previous != RingMode.steady &&
         !reduced) {
-      _controller.duration = UsqueMotion.lock;
+      _controller.duration = VoidlineMotion.lock;
       _controller.forward(from: 0);
     } else {
       _controller.value = 1;
@@ -123,14 +114,14 @@ class _ConnectionRingState extends State<ConnectionRing>
 
   Color _accent(BuildContext context) {
     return _presentation.indicatorColor(
-      UsqueTokens.of(context),
+      VoidlineTokens.of(context),
       Theme.of(context).colorScheme,
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final UsqueTokens tokens = UsqueTokens.of(context);
+    final VoidlineTokens tokens = VoidlineTokens.of(context);
     final Color accent = _accent(context);
 
     return Semantics(
@@ -157,13 +148,9 @@ class _ConnectionRingState extends State<ConnectionRing>
             ),
             _PowerButton(
               diameter: widget.size * (widget.compactControl ? 0.68 : 0.47),
-              // Match the original 244px desktop dial's content proportions.
               contentScale: widget.compactControl ? 1 : widget.size / 244,
               label: widget.actionLabel,
               busy: widget.busy,
-              // A connected chain quiets the control as its bezel closes,
-              // even when the overall phase has not caught up. An open tunnel
-              // also stays engaged while its exit is still being applied.
               engaged:
                   _presentation.engaged ||
                   ConnectionPresentation.of(widget.phase).engaged,
@@ -190,9 +177,6 @@ class _PowerButton extends StatefulWidget {
   final double contentScale;
   final String label;
   final bool busy;
-
-  /// True while the tunnel carries traffic, which makes the control quiet
-  /// rather than a call to action.
   final bool engaged;
   final VoidCallback? onPressed;
 
@@ -208,29 +192,28 @@ class _PowerButtonState extends State<_PowerButton> {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final UsqueTokens tokens = UsqueTokens.of(context);
+    final ColorScheme scheme = theme.colorScheme;
     final bool enabled = widget.onPressed != null;
     final Color background = widget.engaged
-        ? theme.colorScheme.surfaceContainerHigh
-        : theme.colorScheme.primary;
+        ? scheme.primaryContainer
+        : scheme.primary;
     final Color foreground = widget.engaged
-        ? theme.colorScheme.onSurface
-        : theme.colorScheme.onPrimary;
+        ? scheme.onPrimaryContainer
+        : scheme.onPrimary;
 
-    // D-pad and keyboard focus gets a detached halo: an outline flush with a
-    // primary fill would vanish, so a gap of page colour separates them. The
-    // halo and the lift are paint-only, so focus never moves the layout.
     final bool focused = enabled && _focused;
     final double focusScale = math.max(1, widget.contentScale);
 
     return AnimatedScale(
       scale: _pressed
-          ? 0.97
+          ? 0.96
           : focused
           ? 1.04
+          : _hovered
+          ? 1.015
           : 1,
-      duration: UsqueMotion.of(context, UsqueMotion.fast),
-      curve: UsqueMotion.standard,
+      duration: VoidlineMotion.of(context, VoidlineMotion.fast),
+      curve: VoidlineMotion.standard,
       child: Stack(
         clipBehavior: Clip.none,
         children: <Widget>[
@@ -243,13 +226,13 @@ class _PowerButtonState extends State<_PowerButton> {
               child: AnimatedOpacity(
                 key: const ValueKey<String>('power-focus-ring'),
                 opacity: focused ? 1 : 0,
-                duration: UsqueMotion.of(context, UsqueMotion.fast),
-                curve: UsqueMotion.standard,
+                duration: VoidlineMotion.of(context, VoidlineMotion.fast),
+                curve: VoidlineMotion.standard,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: theme.colorScheme.primary,
+                      color: scheme.primary,
                       width: 3 * focusScale,
                     ),
                   ),
@@ -257,72 +240,81 @@ class _PowerButtonState extends State<_PowerButton> {
               ),
             ),
           ),
-          Material(
-            color: enabled
-                ? background
-                : theme.colorScheme.surfaceContainerHigh.withValues(alpha: 0.6),
-            shape: CircleBorder(
-              side: BorderSide(
-                color: widget.engaged
-                    ? tokens.hairlineStrong
-                    : Colors.transparent,
-              ),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              boxShadow: widget.engaged || !enabled
+                  ? const <BoxShadow>[]
+                  : <BoxShadow>[
+                      BoxShadow(
+                        color: scheme.primary.withValues(alpha: 0.28),
+                        blurRadius: 26,
+                        spreadRadius: 1,
+                        offset: const Offset(0, 10),
+                      ),
+                    ],
             ),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: widget.onPressed,
-              onHighlightChanged: (value) => setState(() => _pressed = value),
-              onHover: (value) => setState(() => _hovered = value),
-              onFocusChange: (value) => setState(() => _focused = value),
-              overlayColor: WidgetStatePropertyAll<Color>(
-                foreground.withValues(alpha: _hovered ? 0.06 : 0.10),
-              ),
-              child: SizedBox.square(
-                dimension: widget.diameter,
-                child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: widget.diameter * 0.13,
-                    vertical: widget.diameter * 0.18,
-                  ),
-                  // The label has to survive a 200% text scale inside a
-                  // circle, so it shrinks rather than pushing the icon out of
-                  // the button.
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        if (widget.busy)
-                          SizedBox(
-                            width: 22 * widget.contentScale,
-                            height: 22 * widget.contentScale,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.4 * widget.contentScale,
+            child: Material(
+              color: enabled
+                  ? background
+                  : scheme.surfaceContainerHigh.withValues(alpha: 0.7),
+              shape: const CircleBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: widget.onPressed,
+                onHighlightChanged: (value) => setState(() => _pressed = value),
+                onHover: (value) => setState(() => _hovered = value),
+                onFocusChange: (value) => setState(() => _focused = value),
+                overlayColor: WidgetStatePropertyAll<Color>(
+                  foreground.withValues(alpha: _hovered ? 0.08 : 0.12),
+                ),
+                child: SizedBox.square(
+                  dimension: widget.diameter,
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: widget.diameter * 0.13,
+                      vertical: widget.diameter * 0.18,
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          if (widget.busy)
+                            SizedBox(
+                              width: 24 * widget.contentScale,
+                              height: 24 * widget.contentScale,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.6 * widget.contentScale,
+                                color: enabled
+                                    ? foreground
+                                    : theme.disabledColor,
+                              ),
+                            )
+                          else
+                            Icon(
+                              widget.engaged
+                                  ? LucideIcons.powerOff
+                                  : LucideIcons.power,
+                              size: 28 * widget.contentScale,
                               color: enabled ? foreground : theme.disabledColor,
                             ),
-                          )
-                        else
-                          Icon(
-                            widget.engaged
-                                ? LucideIcons.powerOff
-                                : LucideIcons.power,
-                            size: 24 * widget.contentScale,
-                            color: enabled ? foreground : theme.disabledColor,
+                          SizedBox(height: 7 * widget.contentScale),
+                          Text(
+                            widget.label,
+                            maxLines: 1,
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              fontSize:
+                                  (theme.textTheme.labelLarge?.fontSize ?? 14) *
+                                  widget.contentScale,
+                              color: enabled ? foreground : theme.disabledColor,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.2,
+                            ),
                           ),
-                        SizedBox(height: 7 * widget.contentScale),
-                        Text(
-                          widget.label,
-                          maxLines: 1,
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.labelLarge?.copyWith(
-                            fontSize:
-                                (theme.textTheme.labelLarge?.fontSize ?? 14) *
-                                widget.contentScale,
-                            color: enabled ? foreground : theme.disabledColor,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -343,150 +335,124 @@ class _RingPainter extends CustomPainter {
     required this.track,
   });
 
-  /// In [RingMode.scan] this is the position of the travelling head; elsewhere
-  /// it is how far the bezel has closed, and rests at 1.
   final double t;
   final RingMode mode;
   final Color accent;
   final Color track;
 
-  static const int _tickCount = 60;
-
-  /// Length of the lit tail behind a scanning head, as a fraction of the turn.
-  static const double _tail = 0.24;
-
-  /// Half the opening left in the bezel when the tunnel is broken, in radians.
-  static const double _faultGap = 0.22;
+  static const double _tail = 0.28;
+  static const double _faultGap = 0.24;
+  static const double _stroke = 9;
 
   @override
   void paint(Canvas canvas, Size size) {
     final Offset center = size.center(Offset.zero);
-    final double outer = size.shortestSide / 2 - 1;
-    final double radius = outer - 17;
+    final double outer = size.shortestSide / 2 - 2;
+    final double radius = outer - 12;
     final double closed = mode == RingMode.steady
         ? Curves.easeOutCubic.transform(t.clamp(0, 1).toDouble())
         : 1;
 
-    _paintGlow(canvas, center, radius, closed);
-    _paintRing(canvas, center, radius, closed);
-    _paintTicks(canvas, center, outer, closed);
+    _paintBackdrop(canvas, center, radius);
+    _paintArc(canvas, center, radius, closed);
+    _paintInnerRings(canvas, center, radius);
   }
 
-  void _paintGlow(Canvas canvas, Offset center, double radius, double closed) {
-    if (mode != RingMode.steady) {
-      return;
-    }
+  void _paintBackdrop(Canvas canvas, Offset center, double radius) {
+    canvas.drawCircle(
+      center,
+      radius + 4,
+      Paint()..color = track.withValues(alpha: 0.10),
+    );
     canvas.drawCircle(
       center,
       radius,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 8
-        ..color = accent.withValues(alpha: 0.16 * closed)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9),
-    );
-    canvas.drawCircle(
-      center,
-      radius,
-      Paint()
-        ..shader = RadialGradient(
-          colors: <Color>[
-            accent.withValues(alpha: 0.07 * closed),
-            accent.withValues(alpha: 0),
-          ],
-        ).createShader(Rect.fromCircle(center: center, radius: radius)),
+        ..strokeWidth = _stroke
+        ..color = track.withValues(alpha: 0.55),
     );
   }
 
-  void _paintRing(Canvas canvas, Offset center, double radius, double closed) {
-    final Rect bounds = Rect.fromCircle(center: center, radius: radius);
-    final Paint base = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2
-      ..strokeCap = StrokeCap.round
-      ..color = track.withValues(alpha: 0.9);
+  void _paintArc(Canvas canvas, Offset center, double radius, double closed) {
+    final rect = Rect.fromCircle(center: center, radius: radius);
     final Paint lit = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.8
-      ..strokeCap = StrokeCap.round
-      ..color = accent;
-
+      ..strokeWidth = _stroke
+      ..strokeCap = StrokeCap.round;
     switch (mode) {
       case RingMode.idle:
-        canvas.drawCircle(center, radius, base);
+        return;
       case RingMode.scan:
-        canvas.drawCircle(center, radius, base);
         final double head = -math.pi / 2 + t * 2 * math.pi;
         canvas.drawCircle(
           center,
           radius,
           Paint()
             ..style = PaintingStyle.stroke
-            ..strokeWidth = 2.8
+            ..strokeWidth = _stroke
             ..strokeCap = StrokeCap.round
             ..shader = SweepGradient(
               colors: <Color>[
                 accent.withValues(alpha: 0),
-                accent.withValues(alpha: 0),
+                accent.withValues(alpha: 0.12),
                 accent,
               ],
-              stops: const <double>[0, 1 - _tail, 1],
+              stops: <double>[0, 1 - _tail, 1],
               transform: GradientRotation(head),
-            ).createShader(bounds),
+            ).createShader(rect),
         );
+        final Offset tip =
+            center + Offset(math.cos(head), math.sin(head)) * radius;
+        canvas
+          ..drawCircle(tip, 10, Paint()..color = accent.withValues(alpha: 0.16))
+          ..drawCircle(tip, 4, Paint()..color = accent);
       case RingMode.steady:
-        canvas.drawCircle(center, radius, base);
-        canvas.drawArc(bounds, -math.pi / 2, 2 * math.pi * closed, false, lit);
+        canvas.drawCircle(
+          center,
+          radius,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = _stroke + 12
+            ..color = accent.withValues(alpha: 0.12 * closed)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10),
+        );
+        lit.shader = SweepGradient(
+          colors: <Color>[accent.withValues(alpha: 0.72), accent, accent],
+          stops: const <double>[0, 0.55, 1],
+        ).createShader(rect);
+        canvas.drawArc(rect, -math.pi / 2, 2 * math.pi * closed, false, lit);
+        if (closed > 0.02) {
+          final double angle = -math.pi / 2 + 2 * math.pi * closed;
+          final Offset tip =
+              center + Offset(math.cos(angle), math.sin(angle)) * radius;
+          canvas.drawCircle(tip, 4.5, Paint()..color = accent);
+        }
       case RingMode.fault:
         canvas.drawArc(
-          bounds,
+          rect,
           -math.pi / 2 + _faultGap,
           2 * math.pi - 2 * _faultGap,
           false,
-          lit,
+          lit..color = accent,
         );
     }
   }
 
-  void _paintTicks(Canvas canvas, Offset center, double outer, double closed) {
-    final Paint paint = Paint()
-      ..strokeWidth = 1.5
-      ..strokeCap = StrokeCap.round;
-    final Color dim = track.withValues(alpha: 0.85);
-
-    for (int i = 0; i < _tickCount; i += 1) {
-      final double fraction = i / _tickCount;
-      final double angle = -math.pi / 2 + fraction * 2 * math.pi;
-      final bool major = i % 5 == 0;
-      final double length = major ? 10 : 5.5;
-      final double intensity = _tickIntensity(fraction, closed);
-
-      paint.color = intensity <= 0
-          ? dim
-          : Color.lerp(dim, accent, intensity.clamp(0, 1).toDouble())!;
-      final Offset direction = Offset(math.cos(angle), math.sin(angle));
-      canvas.drawLine(
-        center + direction * (outer - length),
-        center + direction * outer,
-        paint,
-      );
-    }
-  }
-
-  double _tickIntensity(double fraction, double closed) {
-    switch (mode) {
-      case RingMode.idle:
-        return 0;
-      case RingMode.scan:
-        final double behind = (t - fraction) % 1.0;
-        return behind < _tail ? 1 - behind / _tail : 0;
-      case RingMode.steady:
-        return fraction <= closed ? 0.8 : 0;
-      case RingMode.fault:
-        final double angle = fraction * 2 * math.pi;
-        final bool inGap = angle < _faultGap || angle > 2 * math.pi - _faultGap;
-        return inGap ? 0 : 0.7;
-    }
+  void _paintInnerRings(Canvas canvas, Offset center, double radius) {
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2
+      ..color = track.withValues(alpha: 0.55);
+    canvas.drawCircle(center, radius - 9, paint);
+    canvas.drawCircle(
+      center,
+      radius - 15,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = track.withValues(alpha: 0.28),
+    );
   }
 
   @override

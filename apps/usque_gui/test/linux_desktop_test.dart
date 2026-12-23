@@ -2,14 +2,13 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:usque/core/app_strings.dart';
 import 'package:usque/core/l10n/linux_desktop.dart';
 import 'package:usque/core/user_facing_errors.dart';
-import 'package:usque/core/usque_theme.dart';
 import 'package:usque/models/app_models.dart';
 import 'package:usque/services/control_codec.dart';
 import 'package:usque/services/desktop_engine_client.dart';
@@ -18,6 +17,7 @@ import 'package:usque/services/engine_client.dart';
 import 'package:usque/services/platform_shell_bridge.dart';
 import 'package:usque/services/update_downloader.dart';
 import 'package:usque/state/app_controller.dart';
+import 'package:usque/ui/voidline_theme.dart';
 import 'package:usque/widgets/home_desktop_controls.dart';
 import 'package:usque/widgets/linux_service_section.dart';
 import 'package:usque/widgets/local_proxy_outputs.dart';
@@ -347,7 +347,7 @@ void main() {
       );
 
       Widget harness(Key key) => MaterialApp(
-        theme: UsqueTheme.light(),
+        theme: VoidlineTheme.light(),
         home: Scaffold(
           body: SingleChildScrollView(
             key: key,

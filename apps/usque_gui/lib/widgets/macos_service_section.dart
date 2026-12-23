@@ -1,8 +1,8 @@
-import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 import '../services/engine_client.dart';
 import '../state/app_controller.dart';
-import 'common.dart';
+import '../ui/components.dart';
 
 class MacosServiceSection extends StatefulWidget {
   const MacosServiceSection({

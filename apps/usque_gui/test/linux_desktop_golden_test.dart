@@ -2,15 +2,13 @@ import 'dart:ffi' show Abi;
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:usque/core/chain_strings.dart';
 import 'package:usque/core/country_flags.dart';
 import 'package:usque/core/proton_strings.dart';
 import 'package:usque/core/user_facing_errors.dart';
-import 'package:usque/core/usque_theme.dart';
 import 'package:usque/models/app_models.dart';
 import 'package:usque/models/diagnostics_models.dart';
 import 'package:usque/screens/chain_proxy_screen.dart';
@@ -22,6 +20,7 @@ import 'package:usque/screens/shell_screen.dart';
 import 'package:usque/services/engine_client.dart';
 import 'package:usque/state/app_controller.dart';
 import 'package:usque/state/network_quality_controller.dart';
+import 'package:usque/ui/voidline_theme.dart';
 import 'package:usque/widgets/chain_source_picker.dart';
 import 'package:usque/widgets/diagnostic_finding_card.dart';
 import 'package:usque/widgets/linux_service_section.dart';
@@ -34,7 +33,8 @@ import 'quality_test_support.dart' show qualityFixture;
 import 'scenarios_test.dart'
     show SceneEngine, confirmRichScenes, richSceneEngine, seedGoldenAccounts;
 import 'support/linux_golden_support.dart';
-import 'ui_workflow_test.dart' show pumpWorkflow, workflowHost;
+import 'ui_workflow_test.dart'
+    show pumpWorkflow, settleWorkflowTimers, workflowHost;
 
 const _capabilities = EngineCapabilities(
   vpn: true,
@@ -636,14 +636,10 @@ Widget _host(AppController app, _Fixture fixture) {
   };
   return MaterialApp(
     debugShowCheckedModeBanner: false,
-    theme: fixture.dark ? UsqueTheme.dark() : UsqueTheme.light(),
+    theme: fixture.dark ? VoidlineTheme.dark() : VoidlineTheme.light(),
     locale: locale,
     supportedLocales: const [Locale('en'), Locale('zh', 'CN'), Locale('fa')],
-    localizationsDelegates: const [
-      GlobalMaterialLocalizations.delegate,
-      GlobalWidgetsLocalizations.delegate,
-      GlobalCupertinoLocalizations.delegate,
-    ],
+    localizationsDelegates: GlobalMaterialLocalizations.delegates,
     builder: (context, child) => MediaQuery(
       data: MediaQuery.of(context).copyWith(
         textScaler: TextScaler.linear(fixture.scale),
@@ -1320,6 +1316,7 @@ void main() {
             }
             expect(tester.takeException(), isNull);
             expect(find.byType(ErrorWidget), findsNothing);
+            await settleWorkflowTimers(tester);
             await expectLater(
               find.byType(MaterialApp),
               matchesGoldenFile('goldens/linux/${fixture.name}.png'),
@@ -1358,6 +1355,7 @@ void main() {
             await tester.pumpAndSettle();
             expect(tester.takeException(), isNull);
             expect(find.byType(ErrorWidget), findsNothing);
+            await settleWorkflowTimers(tester);
             await expectLater(
               find.byType(MaterialApp),
               matchesGoldenFile('goldens/linux/${fixture.name}.png'),

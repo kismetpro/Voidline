@@ -1,9 +1,9 @@
-import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../core/quality_presentation.dart';
 import '../state/app_controller.dart';
-import '../widgets/common.dart';
+import '../ui/components.dart';
 import '../widgets/controller_selector.dart';
 import '../widgets/listenable_selector.dart';
 import '../widgets/network_quality/quality_sections.dart';

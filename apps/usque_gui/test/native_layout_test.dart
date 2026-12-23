@@ -1,10 +1,9 @@
 import 'dart:ui' show SemanticsAction;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:usque/core/usque_theme.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:usque/models/app_models.dart';
 import 'package:usque/screens/advanced_settings_screen.dart';
 import 'package:usque/screens/diagnostics_screen.dart';
@@ -14,12 +13,13 @@ import 'package:usque/screens/network_quality_screen.dart';
 import 'package:usque/screens/onboarding_screen.dart';
 import 'package:usque/screens/per_app_proxy_screen.dart';
 import 'package:usque/state/app_controller.dart';
-import 'package:usque/widgets/common.dart';
+import 'package:usque/ui/components.dart';
+import 'package:usque/ui/voidline_theme.dart';
 
 import 'ui_workflow_test.dart' show WorkflowEngine, workflowHost;
 
 Widget _host(Widget child, {bool dark = false}) => MaterialApp(
-  theme: dark ? UsqueTheme.dark() : UsqueTheme.light(),
+  theme: dark ? VoidlineTheme.dark() : VoidlineTheme.light(),
   home: Scaffold(body: Center(child: child)),
 );
 
@@ -231,7 +231,9 @@ void main() {
           final text = tester.widget<Text>(find.text(tone.name));
           final context = tester.element(find.text(tone.name));
           final foreground = text.style!.color!.computeLuminance();
-          final background = UsqueTokens.of(context).canvas.computeLuminance();
+          final background = VoidlineTokens.of(
+            context,
+          ).canvas.computeLuminance();
           final contrast = foreground > background
               ? (foreground + 0.05) / (background + 0.05)
               : (background + 0.05) / (foreground + 0.05);

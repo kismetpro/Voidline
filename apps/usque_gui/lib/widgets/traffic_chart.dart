@@ -1,9 +1,9 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../core/usque_theme.dart';
+import '../ui/voidline_theme.dart';
 
 /// Download and upload history drawn over one shared scale, so the two
 /// directions compare honestly. The top guide names the scale; missing
@@ -35,7 +35,7 @@ class TrafficChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final tokens = UsqueTokens.of(context);
+    final tokens = VoidlineTokens.of(context);
     return Semantics(
       label: semanticLabel,
       image: true,
@@ -49,8 +49,8 @@ class TrafficChart extends StatelessWidget {
             downloadColor: downloadColor,
             uploadColor: uploadColor,
             guide: tokens.hairline,
-            background: theme.colorScheme.surface,
-            labelStyle: UsqueTheme.readout(
+            background: theme.colorScheme.surfaceContainerLow,
+            labelStyle: VoidlineTheme.readout(
               context,
               size: 11,
               color: theme.colorScheme.onSurfaceVariant,
@@ -207,7 +207,7 @@ class _TrafficChartPainter extends CustomPainter {
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         colors: <Color>[
-          color.withValues(alpha: 0.20),
+          color.withValues(alpha: 0.22),
           color.withValues(alpha: 0),
         ],
       ).createShader(plot);
@@ -230,8 +230,9 @@ class _TrafficChartPainter extends CustomPainter {
     if (samples.last != null && segments.isNotEmpty) {
       final last = segments.last.last;
       canvas
+        ..drawCircle(last, 7, Paint()..color = color.withValues(alpha: 0.18))
         ..drawCircle(last, 4.5, Paint()..color = background)
-        ..drawCircle(last, 3, Paint()..color = color);
+        ..drawCircle(last, 3.2, Paint()..color = color);
     }
   }
 

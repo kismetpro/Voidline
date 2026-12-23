@@ -1,17 +1,17 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_strings.dart';
 import '../../core/chain_home_status.dart';
 import '../../core/chain_scope_presentation.dart';
 import '../../core/chain_strings.dart';
-import '../../core/usque_theme.dart';
 import '../../models/app_models.dart';
 import '../../state/app_controller.dart';
+import '../../ui/components.dart';
+import '../../ui/voidline_theme.dart';
 import '../chain_exit_summary.dart';
 import '../chain_source_icon.dart';
-import '../common.dart';
 import '../controller_selector.dart';
 import '../usque_logo.dart';
 import 'home_details.dart';
@@ -45,7 +45,7 @@ class HomePhoneHeader extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     const UsqueLogo(size: 40),
-                    const SizedBox(width: UsqueSpace.s),
+                    const SizedBox(width: VoidlineSpace.s),
                     Flexible(
                       child: Text(
                         'Voidline',
@@ -58,7 +58,7 @@ class HomePhoneHeader extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(width: UsqueSpace.m),
+            const SizedBox(width: VoidlineSpace.m),
             Expanded(
               child: Align(
                 alignment: AlignmentDirectional.centerEnd,
@@ -116,7 +116,7 @@ class _AccountChip extends StatelessWidget {
                       size: 18,
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
-                    const SizedBox(width: UsqueSpace.xs - 2),
+                    const SizedBox(width: VoidlineSpace.xs - 2),
                     Flexible(
                       child: Text(
                         name,
@@ -203,7 +203,7 @@ class HomeChainSummary extends StatelessWidget {
             controller: controller,
             section: AppSection.home,
             builder: (context, chain) => Padding(
-              padding: const EdgeInsets.only(bottom: UsqueSpace.l),
+              padding: const EdgeInsets.only(bottom: VoidlineSpace.l),
               child: Semantics(
                 container: true,
                 liveRegion: true,
@@ -214,7 +214,7 @@ class HomeChainSummary extends StatelessWidget {
                   child: Row(
                     children: [
                       ChainSourceIcon(source: chain.source, size: 20),
-                      const SizedBox(width: UsqueSpace.s),
+                      const SizedBox(width: VoidlineSpace.s),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -244,7 +244,7 @@ class HomeChainSummary extends StatelessWidget {
                           ],
                         ),
                       ),
-                      const SizedBox(width: UsqueSpace.xs),
+                      const SizedBox(width: VoidlineSpace.xs),
                       Icon(LucideIcons.chevronRightDir, size: 18, color: muted),
                     ],
                   ),
@@ -349,7 +349,7 @@ class HomeStatusCard extends StatelessWidget {
           value: Text(
             protocol.isEmpty ? strings.get('not_available') : protocol,
             textAlign: TextAlign.end,
-            style: UsqueTheme.readout(context, size: 14),
+            style: VoidlineTheme.readout(context, size: 14),
           ),
         )
       else
@@ -365,13 +365,13 @@ class HomeStatusCard extends StatelessWidget {
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
-            const SizedBox(height: UsqueSpace.xs),
+            const SizedBox(height: VoidlineSpace.xs),
             if (!view.outputs.any && !view.systemProxy)
               Text(strings.get('channel_only_warning'))
             else
               Wrap(
-                spacing: UsqueSpace.xs,
-                runSpacing: UsqueSpace.xs,
+                spacing: VoidlineSpace.xs,
+                runSpacing: VoidlineSpace.xs,
                 children: [
                   if (view.outputs.tunnel)
                     _OutputTag(strings.tunnelOutputLabel(theme.platform)),
@@ -393,11 +393,11 @@ class HomeStatusCard extends StatelessWidget {
           ScenarioHomeLink(controller: controller, compact: true),
           EndpointSubscriptionHomeLink(controller: controller, compact: true),
           for (var i = 0; i < rows.length; i++) ...[
-            if (i > 0) const SizedBox(height: UsqueSpace.m),
+            if (i > 0) const SizedBox(height: VoidlineSpace.m),
             rows[i],
           ],
-          const SizedBox(height: UsqueSpace.s),
-          Divider(height: 1, color: UsqueTokens.of(context).hairline),
+          const SizedBox(height: VoidlineSpace.s),
+          Divider(height: 1, color: VoidlineTokens.of(context).hairline),
           HomeDetails(controller: controller, strings: strings),
         ],
       ),
@@ -417,7 +417,7 @@ class _OutputTag extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(UsqueRadii.chip - 2),
+        borderRadius: BorderRadius.circular(VoidlineRadii.chip - 2),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),

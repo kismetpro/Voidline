@@ -1,10 +1,10 @@
-import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../core/app_strings.dart';
 import '../core/chain_strings.dart';
-import '../core/usque_theme.dart';
 import '../models/app_models.dart';
+import '../ui/voidline_theme.dart';
 import 'country_flag.dart';
 import 'save_changes_bar.dart';
 import 'usque_dialog.dart';
@@ -22,7 +22,7 @@ class VpnGateNodeIdentity extends StatelessWidget {
         child: Text(
           '${server.countryCode ?? '—'} · ${server.ip}',
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            fontFeatures: UsqueTheme.tabularFigures,
+            fontFeatures: VoidlineTheme.tabularFigures,
           ),
         ),
       ),
@@ -118,7 +118,7 @@ class VpnGateSelectionBar extends StatelessWidget {
                 if (server != null && server!.matches(draft))
                   VpnGateNodeIdentity(server: server!)
                 else
-                  Text(draft.serverId, style: UsqueTheme.mono(context)),
+                  Text(draft.serverId, style: VoidlineTheme.mono(context)),
               ],
             )
           : null,

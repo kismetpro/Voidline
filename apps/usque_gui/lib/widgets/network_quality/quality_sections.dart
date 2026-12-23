@@ -1,13 +1,13 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/quality_presentation.dart';
-import '../../core/usque_theme.dart';
 import '../../models/app_models.dart';
 import '../../models/network_quality_models.dart';
 import '../../state/app_controller.dart';
-import '../common.dart';
+import '../../ui/components.dart';
+import '../../ui/voidline_theme.dart';
 import '../context_help_button.dart';
 import '../listenable_selector.dart';
 import 'quality_layout.dart';
@@ -88,7 +88,7 @@ class QualityOverview extends StatelessWidget {
     ),
     builder: (context, view) {
       final s = controller.strings;
-      final tokens = UsqueTokens.of(context);
+      final tokens = VoidlineTokens.of(context);
       final link = view.link;
       final level = QualityLevelPresentation.of(
         connected: link.connected,
@@ -250,7 +250,7 @@ class QualityTrends extends StatelessWidget {
         listEquals(a.loss, b.loss),
     builder: (context, view) {
       final s = controller.strings;
-      final tokens = UsqueTokens.of(context);
+      final tokens = VoidlineTokens.of(context);
       final metrics = view.metrics;
       final h2 = view.link.h2;
       final loss = _loss(view.link, metrics);

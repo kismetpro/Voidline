@@ -1,10 +1,10 @@
-import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../core/app_strings.dart';
 import '../core/diagnostics_strings.dart';
-import '../core/usque_theme.dart';
 import '../models/diagnostics_models.dart';
+import '../ui/voidline_theme.dart';
 
 class ConnectionTimelineView extends StatelessWidget {
   const ConnectionTimelineView({
@@ -181,8 +181,8 @@ class _MetricsStrip extends StatelessWidget {
             (item) => Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
               decoration: BoxDecoration(
-                border: Border.all(color: UsqueTokens.of(context).hairline),
-                borderRadius: BorderRadius.circular(UsqueRadii.chip),
+                border: Border.all(color: VoidlineTokens.of(context).hairline),
+                borderRadius: BorderRadius.circular(VoidlineRadii.chip),
               ),
               child: Text(
                 '${item.label} · ${item.value}',
@@ -210,7 +210,7 @@ class _TimelineRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = UsqueTokens.of(context);
+    final tokens = VoidlineTokens.of(context);
     final color =
         event.eventType == ConnectionTimelineEventType.unknown ||
             event.eventType == ConnectionTimelineEventType.candidateRejected
@@ -279,8 +279,8 @@ class _TimelineRow extends StatelessWidget {
                           _elapsed(event.elapsedMilliseconds),
                           style: Theme.of(context).textTheme.labelSmall
                               ?.copyWith(
-                                fontFamily: UsqueFonts.mono,
-                                fontFamilyFallback: UsqueFonts.monoFallback,
+                                fontFamily: VoidlineFonts.mono,
+                                fontFamilyFallback: VoidlineFonts.monoFallback,
                                 color: Theme.of(
                                   context,
                                 ).colorScheme.onSurfaceVariant,
@@ -303,8 +303,8 @@ class _TimelineRow extends StatelessWidget {
                         event.failure!.code,
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
                           color: color,
-                          fontFamily: UsqueFonts.mono,
-                          fontFamilyFallback: UsqueFonts.monoFallback,
+                          fontFamily: VoidlineFonts.mono,
+                          fontFamilyFallback: VoidlineFonts.monoFallback,
                         ),
                       ),
                     ],

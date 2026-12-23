@@ -1,11 +1,11 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:usque/app.dart';
-import 'package:usque/core/usque_theme.dart';
 import 'package:usque/screens/onboarding_screen.dart';
 import 'package:usque/screens/shell_screen.dart';
 import 'package:usque/state/app_controller.dart';
+import 'package:usque/ui/voidline_theme.dart';
 import 'package:usque/widgets/usque_logo.dart';
 
 import 'app_test.dart' show FakeEngineClient, advanceToOnboardingIdentity;
@@ -126,7 +126,7 @@ void main() {
     Future<Rect> setupLogoAt(double exit) async {
       await tester.pumpWidget(
         MaterialApp(
-          theme: UsqueTheme.light(),
+          theme: VoidlineTheme.light(),
           home: OnboardingScreen(
             controller: app,
             exit: exit == 0 ? null : AlwaysStoppedAnimation<double>(exit),

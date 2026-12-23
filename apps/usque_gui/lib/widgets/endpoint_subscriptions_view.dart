@@ -1,16 +1,16 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../core/app_strings.dart';
-import '../core/usque_motion.dart';
-import '../core/usque_theme.dart';
 import '../models/app_models.dart';
 import '../models/endpoint_subscriptions.dart';
 import '../state/app_controller.dart';
-import 'common.dart';
+import '../ui/components.dart';
+import '../ui/voidline_motion.dart';
+import '../ui/voidline_theme.dart';
 import 'endpoint_subscription_dialog.dart';
 import 'tv_text_input.dart';
 import 'usque_dialog.dart';
@@ -117,7 +117,7 @@ class _EndpointSubscriptionsViewState extends State<EndpointSubscriptionsView> {
       useSafeArea: true,
       isScrollControlled: true,
       showDragHandle: true,
-      sheetAnimationStyle: UsqueMotion.reduced(context)
+      sheetAnimationStyle: VoidlineMotion.reduced(context)
           ? AnimationStyle.noAnimation
           : null,
       builder: (sheetContext) => SafeArea(
@@ -1038,7 +1038,7 @@ class _EndpointSubscriptionsViewState extends State<EndpointSubscriptionsView> {
   }) {
     final strings = app.strings;
     final theme = Theme.of(context);
-    final tokens = UsqueTokens.of(context);
+    final tokens = VoidlineTokens.of(context);
     final subs = app.endpointSubscriptions;
     final defaultPort = app.activeProfile.endpointPort;
     final kindLabel = switch (ep.kind) {
@@ -1099,7 +1099,7 @@ class _EndpointSubscriptionsViewState extends State<EndpointSubscriptionsView> {
                     Text(
                       ep.addressLabel(defaultPort),
                       textDirection: TextDirection.ltr,
-                      style: UsqueTheme.readout(
+                      style: VoidlineTheme.readout(
                         context,
                         size: 12,
                       ).copyWith(color: theme.colorScheme.onSurfaceVariant),

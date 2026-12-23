@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Shared brand artwork. The containing heading normally supplies semantics.
 class UsqueLogo extends StatelessWidget {

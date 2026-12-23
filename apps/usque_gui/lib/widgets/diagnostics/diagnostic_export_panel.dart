@@ -1,9 +1,9 @@
-import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../../core/usque_theme.dart';
 import '../../state/app_controller.dart';
-import '../common.dart';
+import '../../ui/components.dart';
+import '../../ui/voidline_theme.dart';
 import '../listenable_selector.dart';
 import '../usque_dialog.dart';
 
@@ -91,8 +91,8 @@ class DiagnosticExportPanel extends StatelessWidget {
             SelectableText(
               path,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                fontFamily: UsqueFonts.mono,
-                fontFamilyFallback: UsqueFonts.monoFallback,
+                fontFamily: VoidlineFonts.mono,
+                fontFamilyFallback: VoidlineFonts.monoFallback,
               ),
             ),
             const SizedBox(height: 12),
@@ -129,7 +129,7 @@ class _PrivacyRow extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Icon(icon, size: 18, color: UsqueTokens.of(context).success),
+        Icon(icon, size: 18, color: VoidlineTokens.of(context).success),
         const SizedBox(width: 10),
         Expanded(child: Text(text)),
       ],

@@ -1,9 +1,9 @@
-import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models/diagnostics_models.dart';
-import '../widgets/common.dart';
-import 'usque_theme.dart';
+import '../ui/components.dart';
+import '../ui/voidline_theme.dart';
 
 /// Tone of a diagnostic run's overall state.
 StatusTone diagnosticSessionTone(DiagnosticSessionState state) =>
@@ -39,7 +39,7 @@ IconData diagnosticCheckStatusIcon(DiagnosticCheckStatus status) =>
     };
 
 Color diagnosticCheckStatusColor(
-  UsqueTokens tokens,
+  VoidlineTokens tokens,
   DiagnosticCheckStatus status,
 ) => switch (status) {
   DiagnosticCheckStatus.passed => tokens.success,

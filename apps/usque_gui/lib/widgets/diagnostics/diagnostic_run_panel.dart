@@ -1,12 +1,12 @@
-import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_strings.dart';
 import '../../core/connection_presentation.dart';
 import '../../models/app_models.dart';
 import '../../models/diagnostics_models.dart';
 import '../../state/app_controller.dart';
-import '../common.dart';
+import '../../ui/components.dart';
 import '../listenable_selector.dart';
 import '../usque_dialog.dart';
 
