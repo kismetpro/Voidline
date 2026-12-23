@@ -34,14 +34,21 @@ class DiagnosticFindingCard extends StatelessWidget {
         finding.status == DiagnosticCheckStatus.warning ||
         finding.status == DiagnosticCheckStatus.failed;
     return Container(
-      margin: const EdgeInsetsDirectional.fromSTEB(46, 0, 12, 12),
-      padding: const EdgeInsets.all(14),
+      margin: const EdgeInsetsDirectional.fromSTEB(12, 0, 4, 12),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: emphasized ? color.withValues(alpha: tokens.tint * 0.55) : null,
-        border: emphasized
-            ? Border.all(color: color.withValues(alpha: 0.32))
-            : null,
-        borderRadius: BorderRadius.circular(VoidlineRadii.control),
+        color: emphasized
+            ? Color.alphaBlend(
+                color.withValues(alpha: 0.12),
+                theme.colorScheme.surfaceContainerLow,
+              )
+            : theme.colorScheme.surfaceContainerHigh.withValues(alpha: 0.55),
+        border: Border.all(
+          color: emphasized
+              ? color.withValues(alpha: 0.30)
+              : tokens.hairline,
+        ),
+        borderRadius: BorderRadius.circular(VoidlineRadii.control + 2),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -191,9 +198,23 @@ class _Fact extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      '$label · $value',
-      style: Theme.of(context).textTheme.bodySmall,
+    final theme = Theme.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest.withValues(
+          alpha: 0.55,
+        ),
+        borderRadius: BorderRadius.circular(VoidlineRadii.pill),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        child: Text(
+          '$label · $value',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ),
     );
   }
 }

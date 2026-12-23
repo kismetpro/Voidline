@@ -81,7 +81,7 @@ class _DiagnosticRunPanelState extends State<DiagnosticRunPanel> {
       final presentation = ConnectionPresentation.of(view.phase);
       final selectedMode = view.runningMode ?? _selectedMode;
       final cancelling = view.state == DiagnosticsControllerState.cancelling;
-      return ContentSection(
+      return ExpressiveHeroCard(
         icon: LucideIcons.stethoscope,
         title: strings.get('diag_run_title'),
         subtitle: strings.get('diag_run_subtitle'),
@@ -95,42 +95,54 @@ class _DiagnosticRunPanelState extends State<DiagnosticRunPanel> {
             _ => LucideIcons.circle,
           },
         ),
-        children: <Widget>[
-          SegmentedButton<DiagnosticMode>(
-            segments: <ButtonSegment<DiagnosticMode>>[
-              ButtonSegment<DiagnosticMode>(
-                value: DiagnosticMode.standard,
-                icon: const Icon(LucideIcons.gauge),
-                label: Text(strings.get('diag_mode_standard')),
-              ),
-              ButtonSegment<DiagnosticMode>(
-                value: DiagnosticMode.deep,
-                icon: const Icon(LucideIcons.microscope),
-                label: Text(strings.get('diag_mode_deep')),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            SegmentedButton<DiagnosticMode>(
+              segments: <ButtonSegment<DiagnosticMode>>[
+                ButtonSegment<DiagnosticMode>(
+                  value: DiagnosticMode.standard,
+                  icon: const Icon(LucideIcons.gauge),
+                  label: Text(strings.get('diag_mode_standard')),
+                ),
+                ButtonSegment<DiagnosticMode>(
+                  value: DiagnosticMode.deep,
+                  icon: const Icon(LucideIcons.microscope),
+                  label: Text(strings.get('diag_mode_deep')),
+                ),
+              ],
+              selected: <DiagnosticMode>{selectedMode},
+              onSelectionChanged: view.busy
+                  ? null
+                  : (values) => setState(() => _selectedMode = values.first),
+              showSelectedIcon: false,
+            ),
+            if (selectedMode == DiagnosticMode.deep) ...<Widget>[
+              const SizedBox(height: 12),
+              WarningBanner(
+                title: strings.get('diag_deep_title'),
+                message: strings.get(
+                  controller.snapshot.isConnected
+                      ? 'diag_deep_connected'
+                      : 'diag_deep_disconnected',
+                ),
               ),
             ],
-            selected: <DiagnosticMode>{selectedMode},
-            onSelectionChanged: view.busy
-                ? null
-                : (values) => setState(() => _selectedMode = values.first),
-            showSelectedIcon: false,
-          ),
-          if (selectedMode == DiagnosticMode.deep) ...<Widget>[
-            const SizedBox(height: 12),
-            WarningBanner(
-              title: strings.get('diag_deep_title'),
-              message: strings.get(
-                controller.snapshot.isConnected
-                    ? 'diag_deep_connected'
-                    : 'diag_deep_disconnected',
-              ),
-            ),
-          ],
-          const SizedBox(height: 16),
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: FilledButton.icon(
+            const SizedBox(height: 16),
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 10,
+              runSpacing: 8,
+              children: <Widget>[
+                if (view.canCancel || cancelling)
+                  OutlinedButton.icon(
+                    onPressed: cancelling
+                        ? null
+                        : controller.diagnostics.cancel,
+                    icon: const Icon(LucideIcons.square),
+                    label: Text(strings.get('cancel')),
+                  ),
+                FilledButton.icon(
                   onPressed: view.busy ? null : () => _start(selectedMode),
                   icon: view.state == DiagnosticsControllerState.starting
                       ? const SizedBox.square(
@@ -140,18 +152,10 @@ class _DiagnosticRunPanelState extends State<DiagnosticRunPanel> {
                       : const Icon(LucideIcons.play),
                   label: Text(strings.get('diag_start')),
                 ),
-              ),
-              if (view.canCancel || cancelling) ...<Widget>[
-                const SizedBox(width: 10),
-                OutlinedButton.icon(
-                  onPressed: cancelling ? null : controller.diagnostics.cancel,
-                  icon: const Icon(LucideIcons.square),
-                  label: Text(strings.get('cancel')),
-                ),
               ],
-            ],
-          ),
-        ],
+            ),
+          ],
+        ),
       );
     },
   );

@@ -735,7 +735,6 @@ class _ManagedAccountRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final tokens = VoidlineTokens.of(context);
     final ready = identityState.canConnect;
     final tags = <Widget>[
       // A saved choice, not a confirmed connection: brand, no check.
@@ -807,16 +806,12 @@ class _ManagedAccountRow extends StatelessWidget {
       selected: selected,
       container: true,
       child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
         decoration: BoxDecoration(
           color: selected
-              ? theme.colorScheme.primary.withValues(alpha: tokens.tint * 0.55)
+              ? theme.colorScheme.primaryContainer.withValues(alpha: 0.6)
               : null,
-          border: BorderDirectional(
-            start: BorderSide(
-              width: 3,
-              color: selected ? theme.colorScheme.primary : Colors.transparent,
-            ),
-          ),
+          borderRadius: BorderRadius.circular(20),
         ),
         // Setting an account active is the row itself, as using a scene is;
         // the selected row is not a target. A switch, not a completed state.
@@ -953,21 +948,20 @@ class _AccountGlyphTile extends StatelessWidget {
     final theme = Theme.of(context);
     return ExcludeSemantics(
       child: Container(
-        width: 36,
-        height: 36,
+        width: 44,
+        height: 44,
+        alignment: Alignment.center,
         decoration: BoxDecoration(
           color: lit
-              ? theme.colorScheme.primary.withValues(
-                  alpha: VoidlineTokens.of(context).tint,
-                )
+              ? theme.colorScheme.primaryContainer
               : theme.colorScheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(VoidlineRadii.chip),
+          borderRadius: BorderRadius.circular(15),
         ),
         child: Icon(
           icon,
-          size: 18,
+          size: 21,
           color: lit
-              ? theme.colorScheme.primary
+              ? theme.colorScheme.onPrimaryContainer
               : theme.colorScheme.onSurfaceVariant,
         ),
       ),

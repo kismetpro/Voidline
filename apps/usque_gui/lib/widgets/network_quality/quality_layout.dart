@@ -8,18 +8,16 @@ import '../../ui/components.dart';
 import '../../ui/voidline_theme.dart';
 import '../sparkline.dart';
 
-/// Metric sections separated by hairlines, without card surfaces.
+/// Metric sections, each on its own tonal Material 3 surface.
 class QualitySectionList extends StatelessWidget {
   const QualitySectionList({required this.children, super.key});
   final List<Widget> children;
   @override
-  Widget build(BuildContext context) => ContentList(
-    children: [
+  Widget build(BuildContext context) => PanelStack(
+    spacing: 16,
+    children: <Widget>[
       for (final child in children)
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 24),
-          child: child,
-        ),
+        Panel(padding: const EdgeInsets.all(20), child: child),
     ],
   );
 }
@@ -37,33 +35,16 @@ class QualitySection extends StatelessWidget {
   final List<Widget> children;
   final Widget? help;
   @override
-  Widget build(BuildContext context) => ContentSection(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        Row(
-          children: <Widget>[
-            Icon(icon, size: 20),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Semantics(
-                header: true,
-                child: Text(
-                  title,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
-            ),
-            ?help,
-          ],
-        ),
-        const SizedBox(height: 18),
-        for (var index = 0; index < children.length; index++) ...<Widget>[
-          if (index > 0) const SizedBox(height: 14),
-          children[index],
-        ],
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: <Widget>[
+      ContentHeading(title: title, icon: icon, trailing: help),
+      const SizedBox(height: 18),
+      for (var index = 0; index < children.length; index++) ...<Widget>[
+        if (index > 0) const SizedBox(height: 14),
+        children[index],
       ],
-    ),
+    ],
   );
 }
 
@@ -85,21 +66,36 @@ class QualityReadouts extends StatelessWidget {
           for (final (label, value) in values)
             SizedBox(
               width: width,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(label, style: Theme.of(context).textTheme.bodySmall),
-                  const SizedBox(height: 4),
-                  Text(
-                    value,
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontFamily: VoidlineFonts.display,
-                      fontFeatures: const <FontFeature>[
-                        FontFeature.tabularFigures(),
-                      ],
+              child: Container(
+                padding: const EdgeInsetsDirectional.fromSTEB(14, 11, 14, 12),
+                decoration: BoxDecoration(
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.surfaceContainerHigh.withValues(alpha: 0.55),
+                  borderRadius: BorderRadius.circular(VoidlineRadii.control),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      label,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 4),
+                    Text(
+                      value,
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontFamily: VoidlineFonts.display,
+                        fontWeight: FontWeight.w800,
+                        fontFeatures: const <FontFeature>[
+                          FontFeature.tabularFigures(),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
         ],

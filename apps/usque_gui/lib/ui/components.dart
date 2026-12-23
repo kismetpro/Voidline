@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/rendering.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:material_expressive/components.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'voidline_motion.dart';
@@ -391,9 +392,13 @@ class ContentHeading extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (icon != null) ...[
-          Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: Icon(icon, size: 20, color: theme.colorScheme.primary),
+          ExpressiveIcon(
+            icon,
+            size: ExpressiveIconSize.small,
+            backgroundColor: theme.colorScheme.primaryContainer.withValues(
+              alpha: 0.7,
+            ),
+            foregroundColor: theme.colorScheme.onPrimaryContainer,
           ),
           const SizedBox(width: 12),
         ],
@@ -509,12 +514,16 @@ class ContentGroup extends StatelessWidget {
     required this.title,
     required this.children,
     this.hint,
+    this.icon,
+    this.trailing,
     super.key,
   });
 
   final String title;
   final String? hint;
   final List<Widget> children;
+  final IconData? icon;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -527,14 +536,39 @@ class ContentGroup extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Semantics(
-                header: true,
-                child: Text(
-                  title,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+              Row(
+                children: [
+                  Flexible(
+                    child: Wrap(
+                      spacing: 7,
+                      runSpacing: 2,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Semantics(
+                          header: true,
+                          child: Text(
+                            title,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                        if (icon != null)
+                          ExcludeSemantics(
+                            child: Icon(
+                              icon,
+                              size: 16,
+                              color: theme.colorScheme.primary,
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
+                  if (trailing != null) ...<Widget>[
+                    const SizedBox(width: 8),
+                    trailing!,
+                  ],
+                ],
               ),
               if (hint != null) ...[const SizedBox(height: 3), HintText(hint!)],
             ],
@@ -553,17 +587,20 @@ class FormGroup extends StatelessWidget {
     required this.title,
     required this.children,
     this.hint,
+    this.icon,
     super.key,
   });
 
   final String title;
   final String? hint;
   final List<Widget> children;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) => ContentGroup(
     title: title,
     hint: hint,
+    icon: icon,
     children: [ContentSection(padding: RowInsets.row, children: children)],
   );
 }
@@ -669,7 +706,14 @@ class LinkRow extends StatelessWidget {
                   MediaQuery.textScalerOf(context).scale(14) > 21);
           return Row(
             children: [
-              ExcludeSemantics(child: Icon(icon, size: 20, color: muted)),
+              ExpressiveIcon(
+                icon,
+                size: ExpressiveIconSize.small,
+                backgroundColor: theme.colorScheme.primaryContainer.withValues(
+                  alpha: 0.62,
+                ),
+                foregroundColor: theme.colorScheme.onPrimaryContainer,
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -839,6 +883,7 @@ class Panel extends StatefulWidget {
     required this.child,
     this.padding = const EdgeInsets.all(20),
     this.color,
+    this.gradient,
     this.onTap,
     this.accent,
     super.key,
@@ -847,6 +892,7 @@ class Panel extends StatefulWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
   final Color? color;
+  final Gradient? gradient;
   final VoidCallback? onTap;
   final Color? accent;
 
@@ -904,14 +950,24 @@ class _PanelState extends State<Panel> {
               ],
       ),
       child: Material(
-        color: widget.color ?? theme.colorScheme.surfaceContainerLow,
+        color: widget.gradient != null
+            ? Colors.transparent
+            : widget.color ?? theme.colorScheme.surfaceContainerLow,
         animationDuration: VoidlineMotion.of(context, VoidlineMotion.base),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(VoidlineRadii.card),
           side: border,
         ),
         clipBehavior: Clip.antiAlias,
-        child: panelChild,
+        child: widget.gradient == null
+            ? panelChild
+            : Ink(
+                decoration: BoxDecoration(
+                  gradient: widget.gradient,
+                  borderRadius: BorderRadius.circular(VoidlineRadii.card),
+                ),
+                child: panelChild,
+              ),
       ),
     );
 
@@ -1136,8 +1192,14 @@ class WarningBanner extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.only(top: 1),
+              Container(
+                width: 34,
+                height: 34,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: foreground.withValues(alpha: 0.14),
+                  shape: BoxShape.circle,
+                ),
                 child: Icon(
                   danger ? LucideIcons.circleX : LucideIcons.triangleAlert,
                   color: foreground,
@@ -1364,6 +1426,306 @@ class EmptyValue extends StatelessWidget {
     return Text(
       label,
       style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+    );
+  }
+}
+
+/// A tonal Material 3 Expressive hero surface used for page summaries.
+///
+/// Built on [M3ECard] with an [ExpressiveIcon] plate, an emphasized title,
+/// optional supporting copy and quiet metadata chips.
+class ExpressiveHeroCard extends StatelessWidget {
+  const ExpressiveHeroCard({
+    required this.icon,
+    required this.title,
+    this.subtitle,
+    this.trailing,
+    this.chips = const <Widget>[],
+    this.child,
+    this.tint,
+    this.onTap,
+    super.key,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+  final List<Widget> chips;
+  final Widget? child;
+  final Color? tint;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final Color base = tint ?? scheme.primaryContainer;
+    final Color fill = Color.lerp(
+      scheme.surfaceContainerLow,
+      base,
+      theme.brightness == Brightness.dark ? 0.34 : 0.52,
+    )!;
+    final Color plate = Color.lerp(base, scheme.surface, 0.16)!;
+    return M3ECard(
+      variant: M3ECardVariant.filled,
+      padding: const EdgeInsets.all(20),
+      borderRadius: BorderRadius.circular(VoidlineRadii.card + 4),
+      color: fill,
+      elevation: 0,
+      onPressed: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              ExpressiveIcon(
+                icon,
+                size: ExpressiveIconSize.large,
+                backgroundColor: plate,
+                foregroundColor: scheme.onPrimaryContainer,
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        title,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    if (subtitle case final subtitle?) ...<Widget>[
+                      const SizedBox(height: 4),
+                      Text(
+                        subtitle,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              if (trailing != null) ...<Widget>[
+                const SizedBox(width: 12),
+                trailing!,
+              ],
+            ],
+          ),
+          if (chips.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 16),
+            Wrap(spacing: 8, runSpacing: 8, children: chips),
+          ],
+          if (child != null) ...<Widget>[
+            const SizedBox(height: 16),
+            child!,
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// A compact metadata chip for hero cards and metric headers.
+class MetaChip extends StatelessWidget {
+  const MetaChip({
+    required this.label,
+    this.icon,
+    this.tone = StatusTone.neutral,
+    this.dim = false,
+    super.key,
+  });
+
+  final String label;
+  final IconData? icon;
+  final StatusTone tone;
+  final bool dim;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final Color toneColor = statusToneColor(context, tone);
+    final bool neutral = tone == StatusTone.neutral;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: dim
+            ? Colors.transparent
+            : neutral
+            ? scheme.surfaceContainerHigh.withValues(alpha: 0.72)
+            : toneColor.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(VoidlineRadii.pill),
+        border: dim
+            ? Border.all(color: scheme.outlineVariant)
+            : null,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            if (icon != null) ...<Widget>[
+              ExcludeSemantics(
+                child: Icon(
+                  icon,
+                  size: 15,
+                  color: neutral ? scheme.onSurfaceVariant : toneColor,
+                ),
+              ),
+              const SizedBox(width: 6),
+            ],
+            Text(
+              label,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: neutral ? scheme.onSurfaceVariant : toneColor,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A Material 3 metric tile for counts, readings and status summaries.
+class MetricTile extends StatelessWidget {
+  const MetricTile({
+    required this.label,
+    required this.icon,
+    this.value,
+    this.tone = StatusTone.neutral,
+    this.keyValue,
+    super.key,
+  });
+
+  final String label;
+  final IconData icon;
+  final String? value;
+  final StatusTone tone;
+  final Key? keyValue;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final Color accent = statusToneColor(context, tone);
+    final bool neutral = tone == StatusTone.neutral;
+    return M3ECard(
+      variant: M3ECardVariant.filled,
+      padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 16, 12),
+      borderRadius: BorderRadius.circular(20),
+      color: neutral
+          ? scheme.surfaceContainerHigh
+          : Color.alphaBlend(
+              accent.withValues(alpha: 0.10),
+              scheme.surfaceContainerLow,
+            ),
+      elevation: 0,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Container(
+            width: 34,
+            height: 34,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: neutral
+                  ? scheme.surface.withValues(alpha: 0.62)
+                  : accent.withValues(alpha: 0.16),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              icon,
+              size: 18,
+              color: neutral ? scheme.onSurfaceVariant : accent,
+            ),
+          ),
+          const SizedBox(width: 11),
+          Flexible(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                if (value case final value?)
+                  Text(
+                    value,
+                    key: keyValue,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: neutral ? scheme.onSurface : accent,
+                      height: 1.1,
+                    ),
+                  ),
+                Text(
+                  label,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: neutral
+                        ? scheme.onSurfaceVariant
+                        : scheme.onSurface,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A small section label with an optional trailing icon and action.
+class SectionLabel extends StatelessWidget {
+  const SectionLabel({
+    required this.label,
+    this.icon,
+    this.trailing,
+    super.key,
+  });
+
+  final String label;
+  final IconData? icon;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    return Row(
+      children: <Widget>[
+        Flexible(
+          child: Semantics(
+            header: true,
+            child: Text(
+              label,
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ),
+        if (icon != null) ...<Widget>[
+          const SizedBox(width: 7),
+          ExcludeSemantics(
+            child: Icon(
+              icon,
+              size: 16,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+        if (trailing != null) ...<Widget>[
+          const Spacer(),
+          trailing!,
+        ],
+      ],
     );
   }
 }

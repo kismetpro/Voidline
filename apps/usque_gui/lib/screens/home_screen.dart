@@ -207,6 +207,7 @@ class _DesktopHome extends StatelessWidget {
                   Expanded(
                     child: Panel(
                       padding: heroPadding,
+                      gradient: _homeHeroGradient(context),
                       child: HomeConnectionHero(
                         controller: controller,
                         strings: strings,
@@ -245,6 +246,7 @@ class _DesktopHome extends StatelessWidget {
           ...header,
           Panel(
             padding: heroPadding,
+            gradient: _homeHeroGradient(context),
             child: HomeConnectionHero(
               controller: controller,
               strings: strings,
@@ -259,6 +261,23 @@ class _DesktopHome extends StatelessWidget {
         ],
       );
     },
+  );
+}
+
+LinearGradient _homeHeroGradient(BuildContext context) {
+  final ColorScheme scheme = Theme.of(context).colorScheme;
+  final bool dark = Theme.of(context).brightness == Brightness.dark;
+  return LinearGradient(
+    begin: AlignmentDirectional.topStart,
+    end: AlignmentDirectional.bottomEnd,
+    colors: <Color>[
+      Color.lerp(
+        scheme.surfaceContainerLow,
+        scheme.primaryContainer,
+        dark ? 0.30 : 0.36,
+      )!,
+      scheme.surfaceContainerLow,
+    ],
   );
 }
 
