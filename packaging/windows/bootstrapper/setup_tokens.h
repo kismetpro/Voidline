@@ -64,7 +64,7 @@ inline constexpr Tokens kLightTokens{
 inline constexpr Tokens kDarkTokens{
   0x00111217,  // canvas
   0x00111217,  // surface
-  0x001a1c21,  // field
+  0x00191b1f,  // field
   0x002f3137,  // pressed
   0x00f1f4ff,  // ink
   0x00b4c0df,  // muted

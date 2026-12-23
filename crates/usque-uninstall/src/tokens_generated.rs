@@ -61,7 +61,7 @@ pub const LIGHT: Tokens = Tokens {
 pub const DARK: Tokens = Tokens {
     canvas: 0x00111217,
     surface: 0x00111217,
-    field: 0x001a1c21,
+    field: 0x00191b1f,
     pressed: 0x002f3137,
     ink: 0x00f1f4ff,
     muted: 0x00b4c0df,

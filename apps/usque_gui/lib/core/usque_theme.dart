@@ -269,7 +269,7 @@ class UsqueTokens extends ThemeExtension<UsqueTokens> {
   static const UsqueTokens _dark = UsqueTokens(
     canvas: Color(0xFF171211),
     surface: Color(0xFF171211),
-    field: Color(0xFF211C1A),
+    field: Color(0xFF1F1B19),
     pressed: Color(0xFF37312F),
     ink: Color(0xFFFFF4F1),
     muted: Color(0xFFDFC0B4),
