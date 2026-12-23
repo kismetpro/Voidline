@@ -227,7 +227,7 @@ class HomeTrafficCard extends StatelessWidget {
     }
     return Panel(
       key: const ValueKey('home-traffic'),
-      padding: const EdgeInsets.all(UsqueSpace.m + 4),
+      padding: const EdgeInsets.all(UsqueSpace.m),
       // The chart is last: a stretched card hands it every spare pixel.
       child: FillColumn(
         children: [
