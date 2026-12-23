@@ -669,14 +669,10 @@ class _SettingRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
-    // The same icon size, gap and title style as the neighbouring list rows.
+    // The same icon tile, gap and title style as the neighbouring list rows.
     Widget label() => Row(
       children: <Widget>[
-        Icon(
-          icon,
-          size: 20,
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-        ),
+        RowLeadingIcon(icon),
         const SizedBox(width: 12),
         Expanded(
           child: Text(title, style: Theme.of(context).textTheme.titleMedium),
@@ -843,6 +839,12 @@ class _SettingsHero extends StatelessWidget {
             : LucideIcons.shieldCheck,
         title: view.accountName,
         subtitle: subtitle,
+        onTap: controller.openAccounts,
+        trailing: Icon(
+          LucideIcons.chevronRightDir,
+          size: 20,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
         chips: <Widget>[
           MetaChip(
             label: strings.get(view.killKey),

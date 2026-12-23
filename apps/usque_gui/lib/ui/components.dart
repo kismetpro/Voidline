@@ -1515,6 +1515,7 @@ class ExpressiveHeroCard extends StatelessWidget {
         builder: (context, constraints) {
           final stackTrailing =
               trailing != null &&
+              trailing is! Icon &&
               (constraints.maxWidth < 520 ||
                   MediaQuery.textScalerOf(context).scale(14) > 21);
           return Column(
