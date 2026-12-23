@@ -1,7 +1,6 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:prism_ui/prism_ui.dart' as prism;
+import 'prism.dart' as prism;
 
 import '../core/app_strings.dart';
 import '../core/usque_theme.dart';
@@ -159,7 +158,7 @@ class VoidlinePrismScope extends StatelessWidget {
             child: content,
           );
     return prism.Theme(
-      data: UsqueTheme.prism(brightness),
+      data: UsqueTheme.prismTheme(brightness),
       child: prism.ViewScope(
         size: media.size,
         isMobile: media.size.width < 760,

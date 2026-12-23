@@ -4,7 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:prism_ui/prism_ui.dart' as prism;
+import '../ui/prism.dart' as prism;
 
 import '../core/usque_theme.dart';
 import '../ui/voidline_glyphs.dart';
@@ -22,7 +22,7 @@ import 'profiles_screen.dart';
 import 'proxy_section.dart';
 import 'settings_screen.dart';
 
-const double _railMinWidth = 78;
+const double _railMinWidth = 82;
 const double _railMinExtendedWidth = 232;
 const double _railLogoSize = 30;
 

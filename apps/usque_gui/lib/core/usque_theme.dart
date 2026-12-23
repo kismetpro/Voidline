@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:prism_ui/prism_ui.dart' as prism;
+import '../ui/prism.dart' as prism;
 
 import 'usque_motion.dart';
 
@@ -245,7 +245,7 @@ class UsqueTheme {
         ),
       );
 
-  static prism.ThemeData prism(Brightness brightness) => prism.ThemeData(
+  static prism.ThemeData prismTheme(Brightness brightness) => prism.ThemeData(
     colorScheme: prismScheme(brightness),
     fontFamily: UsqueFonts.body,
     fontFamilyFallback: UsqueFonts.fallback,
@@ -490,16 +490,16 @@ class UsqueTheme {
   }
 
   static ThemeData _build(Brightness brightness) {
-    final prismScheme = prismScheme(brightness);
-    final scheme = _materialScheme(prismScheme);
-    final tokens = UsqueTokens._fromScheme(prismScheme);
+    final sourceScheme = prismScheme(brightness);
+    final scheme = _materialScheme(sourceScheme);
+    final tokens = UsqueTokens._fromScheme(sourceScheme);
     final text = _textTheme.apply(
       bodyColor: scheme.onSurface,
       displayColor: scheme.onSurface,
     );
-    final card = prism.SurfaceLevel.card.colorOf(prismScheme);
-    final field = prism.SurfaceLevel.inset.colorOf(prismScheme);
-    final outline = BorderSide(color: prefixBorderColor(prismScheme.outline));
+    final card = prism.SurfaceLevel.card.colorOf(sourceScheme);
+    final field = prism.SurfaceLevel.inset.colorOf(sourceScheme);
+    final outline = BorderSide(color: sourceScheme.outline);
 
     return ThemeData(
       useMaterial3: true,
@@ -657,7 +657,7 @@ class UsqueTheme {
         shape: prism.AppShape.all(prism.AppCorner.sm),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: prism.SurfaceLevel.card.colorOf(prismScheme),
+        backgroundColor: prism.SurfaceLevel.card.colorOf(sourceScheme),
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         titleTextStyle: text.headlineSmall,
@@ -730,8 +730,6 @@ class UsqueTheme {
       ),
     );
   }
-
-  static Color prefixBorderColor(Color color) => color;
 
   static OutlineInputBorder _fieldBorder(Color color, {double width = 1}) {
     return OutlineInputBorder(

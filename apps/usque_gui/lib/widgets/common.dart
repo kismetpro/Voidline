@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:prism_ui/prism_ui.dart' as prism;
+import '../ui/prism.dart' as prism;
 
 import '../core/usque_motion.dart';
 import '../core/usque_theme.dart';
@@ -944,7 +944,7 @@ class Panel extends StatelessWidget {
       onPressed: onTap,
       shape: prism.AppShape.all(UsqueRadii.card),
       fill: color ?? prism.SurfaceLevel.card.colorOf(colors),
-      padding: padding,
+      padding: padding.resolve(Directionality.of(context)),
       child: DefaultTextStyle(
         style: theme.textTheme.bodyMedium!.copyWith(
           color: theme.colorScheme.onSurface,

@@ -1,4 +1,4 @@
-import 'package:prism_ui/prism_ui.dart' as prism;
+import 'prism.dart' as prism;
 
 /// App navigation glyphs drawn on Prism UI's stroke engine.
 abstract final class VoidlineGlyphs {
