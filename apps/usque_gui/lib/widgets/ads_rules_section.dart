@@ -48,6 +48,7 @@ class AdsRulesSection extends StatelessWidget {
     return RowTileTheme(
       child: ContentGroup(
         title: strings.get('routing_protection'),
+        icon: LucideIcons.shieldCheck,
         children: [
           ContentSection(
             padding: RowInsets.tile,
