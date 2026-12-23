@@ -6,7 +6,6 @@ import '../core/user_facing_errors.dart';
 import '../models/app_models.dart';
 import '../state/app_controller.dart';
 import '../ui/components.dart';
-import '../ui/voidline_theme.dart';
 import '../widgets/profile_identity_dialog.dart';
 import '../widgets/profiles_status.dart';
 import '../widgets/tv_text_input.dart';

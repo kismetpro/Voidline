@@ -393,7 +393,7 @@ class ContentHeading extends StatelessWidget {
       children: [
         if (icon != null) ...[
           ExpressiveIcon(
-            icon,
+            icon!,
             size: ExpressiveIconSize.small,
             backgroundColor: theme.colorScheme.primaryContainer.withValues(
               alpha: 0.7,
