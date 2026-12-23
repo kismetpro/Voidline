@@ -44,9 +44,7 @@ class DiagnosticFindingCard extends StatelessWidget {
               )
             : theme.colorScheme.surfaceContainerHigh.withValues(alpha: 0.55),
         border: Border.all(
-          color: emphasized
-              ? color.withValues(alpha: 0.30)
-              : tokens.hairline,
+          color: emphasized ? color.withValues(alpha: 0.30) : tokens.hairline,
         ),
         borderRadius: BorderRadius.circular(VoidlineRadii.control + 2),
       ),

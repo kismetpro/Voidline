@@ -915,10 +915,7 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
           Padding(
             padding: const EdgeInsets.only(top: 8, bottom: 16),
             child: Container(
-              padding: const EdgeInsets.symmetric(
-                vertical: 36,
-                horizontal: 20,
-              ),
+              padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 20),
               decoration: BoxDecoration(
                 color: theme.colorScheme.surfaceContainerLow,
                 borderRadius: BorderRadius.circular(VoidlineRadii.card + 4),

@@ -128,9 +128,7 @@ class QualityOverview extends StatelessWidget {
         chips: <Widget>[
           MetaChip(
             label: statusLabel,
-            icon: link.connected
-                ? LucideIcons.wifi
-                : LucideIcons.wifiOff,
+            icon: link.connected ? LucideIcons.wifi : LucideIcons.wifiOff,
             tone: link.connected ? StatusTone.success : StatusTone.neutral,
           ),
           if (link.connected) ...<Widget>[

@@ -1523,10 +1523,7 @@ class ExpressiveHeroCard extends StatelessWidget {
             const SizedBox(height: 16),
             Wrap(spacing: 8, runSpacing: 8, children: chips),
           ],
-          if (child != null) ...<Widget>[
-            const SizedBox(height: 16),
-            child!,
-          ],
+          if (child != null) ...<Widget>[const SizedBox(height: 16), child!],
         ],
       ),
     );
@@ -1562,9 +1559,7 @@ class MetaChip extends StatelessWidget {
             ? scheme.surfaceContainerHigh.withValues(alpha: 0.72)
             : toneColor.withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(VoidlineRadii.pill),
-        border: dim
-            ? Border.all(color: scheme.outlineVariant)
-            : null,
+        border: dim ? Border.all(color: scheme.outlineVariant) : null,
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
@@ -1667,9 +1662,7 @@ class MetricTile extends StatelessWidget {
                 Text(
                   label,
                   style: theme.textTheme.labelMedium?.copyWith(
-                    color: neutral
-                        ? scheme.onSurfaceVariant
-                        : scheme.onSurface,
+                    color: neutral ? scheme.onSurfaceVariant : scheme.onSurface,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -1721,10 +1714,7 @@ class SectionLabel extends StatelessWidget {
             ),
           ),
         ],
-        if (trailing != null) ...<Widget>[
-          const Spacer(),
-          trailing!,
-        ],
+        if (trailing != null) ...<Widget>[const Spacer(), trailing!],
       ],
     );
   }

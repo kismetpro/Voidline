@@ -862,4 +862,3 @@ class _SettingsHero extends StatelessWidget {
     },
   );
 }
-
