@@ -31,71 +31,71 @@ pub struct Tokens {
 }
 
 pub const LIGHT: Tokens = Tokens {
-    canvas: 0x00f1f4f5,
-    surface: 0x00ffffff,
-    field: 0x00f6f9fa,
-    pressed: 0x00e4ebed,
-    ink: 0x00181b1c,
-    muted: 0x00525a5d,
-    hairline: 0x00dae1e4,
-    hairline_strong: 0x00bfcacf,
-    primary: 0x000c50c2,
+    canvas: 0x00f5f8ff,
+    surface: 0x00f5f8ff,
+    field: 0x00ebf2ff,
+    pressed: 0x00dbe5f8,
+    ink: 0x00161a24,
+    muted: 0x003a4356,
+    hairline: 0x00b8c2dc,
+    hairline_strong: 0x00687189,
+    primary: 0x000a46b4,
     on_primary: 0x00ffffff,
-    caution: 0x00005ca1,
-    danger: 0x001e26b3,
+    caution: 0x00005a8a,
+    danger: 0x001a1aba,
     on_danger: 0x00ffffff,
-    success: 0x00578212,
-    primary_pressed: 0x000b48af,
-    danger_pressed: 0x001b22a1,
-    success_soft: 0x00dfe6da,
-    caution_soft: 0x00d4e2eb,
-    danger_soft: 0x00d8dbed,
-    disabled_ink: 0x009fa2a3,
-    disabled_fill: 0x00d7dadb,
-    caution_fill: 0x00d9e5ed,
-    caution_border: 0x00a9c6dc,
-    danger_fill: 0x00dee1ef,
-    danger_border: 0x00b2b6e1,
+    success: 0x00456e1b,
+    primary_pressed: 0x00093fa2,
+    danger_pressed: 0x001717a7,
+    success_soft: 0x00dce5df,
+    caution_soft: 0x00d3e2ef,
+    danger_soft: 0x00d6d9f5,
+    disabled_ink: 0x00a0a4ac,
+    disabled_fill: 0x00dadde5,
+    caution_fill: 0x00dde8f3,
+    caution_border: 0x00acc9dc,
+    danger_fill: 0x00e1e4f9,
+    danger_border: 0x00b3b5ea,
 };
 
 pub const DARK: Tokens = Tokens {
-    canvas: 0x00100e0e,
-    surface: 0x001a1818,
-    field: 0x001d1a1a,
-    pressed: 0x002a2626,
-    ink: 0x00e6eaec,
-    muted: 0x009ba2a5,
-    hairline: 0x002f2a2a,
-    hairline_strong: 0x00433c3c,
-    primary: 0x005ca4ff,
-    on_primary: 0x00001844,
+    canvas: 0x000f121a,
+    surface: 0x000f121a,
+    field: 0x00161a23,
+    pressed: 0x00232833,
+    ink: 0x00d7dff1,
+    muted: 0x00b8c2d8,
+    hairline: 0x003a4356,
+    hairline_strong: 0x00828ba1,
+    primary: 0x008fb6ff,
+    on_primary: 0x00002155,
     caution: 0x004cb2f2,
     danger: 0x00abb4ff,
     on_danger: 0x00050069,
-    success: 0x009cde4a,
-    primary_pressed: 0x005394e6,
+    success: 0x00a8d97e,
+    primary_pressed: 0x0081a4e6,
     danger_pressed: 0x009aa2e6,
-    success_soft: 0x00262f18,
-    caution_soft: 0x001a2832,
-    danger_soft: 0x00292935,
-    disabled_ink: 0x00616262,
-    disabled_fill: 0x002a2829,
-    caution_fill: 0x00161e25,
-    caution_border: 0x00223f52,
-    danger_fill: 0x001e1d24,
-    danger_border: 0x003f4056,
+    success_soft: 0x002b362c,
+    caution_soft: 0x001a2f41,
+    danger_soft: 0x002b2f43,
+    disabled_ink: 0x005b606c,
+    disabled_fill: 0x00272b34,
+    caution_fill: 0x00152230,
+    caution_border: 0x0021425b,
+    danger_fill: 0x001d212f,
+    danger_border: 0x003e435f,
 };
 
 pub const fn theme(dark: bool) -> &'static Tokens {
     if dark { &DARK } else { &LIGHT }
 }
 
-pub const RADIUS_CONTROL: i32 = 12;
-pub const RADIUS_CHIP: i32 = 10;
-pub const RADIUS_CHECKBOX: i32 = 5;
-pub const STROKE_STRONG: f32 = 1.6;
+pub const RADIUS_CONTROL: i32 = 16;
+pub const RADIUS_CHIP: i32 = 12;
+pub const RADIUS_CHECKBOX: i32 = 4;
+pub const STROKE_STRONG: i32 = 2;
 pub const BUTTON_MIN_HEIGHT: i32 = 48;
-pub const MOTION_BASE_MS: i32 = 200;
+pub const MOTION_BASE_MS: i32 = 220;
 pub const MOTION_SCAN_MS: i32 = 1600;
 pub const PROGRESS_HEIGHT: i32 = 6;
 pub const FOCUS_RING: i32 = 2;

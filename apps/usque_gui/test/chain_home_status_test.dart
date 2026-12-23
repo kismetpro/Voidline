@@ -181,7 +181,7 @@ void main() {
           expect(animation.value, 0);
           expect(
             tester.widget<Material>(powerSurface).color,
-            scheme.surfaceContainerHigh,
+            scheme.primaryContainer,
           );
           expect(tester.widget<ConnectionRing>(ring).phase, phase);
           expect(tester.widget<ConnectionRing>(ring).onPressed, isNotNull);
@@ -197,7 +197,7 @@ void main() {
           expect(animation.value, closingProgress);
           expect(
             tester.widget<Material>(powerSurface).color,
-            scheme.surfaceContainerHigh,
+            scheme.primaryContainer,
           );
           expect(tester.widget<ConnectionRing>(ring).onPressed, isNotNull);
           await tester.pumpWidget(const SizedBox());

@@ -34,69 +34,69 @@ struct Tokens {
 };
 
 inline constexpr Tokens kLightTokens{
-  0x00f1f4f5,  // canvas
-  0x00ffffff,  // surface
-  0x00f6f9fa,  // field
-  0x00e4ebed,  // pressed
-  0x00181b1c,  // ink
-  0x00525a5d,  // muted
-  0x00dae1e4,  // hairline
-  0x00bfcacf,  // hairline_strong
-  0x000c50c2,  // primary
+  0x00f5f8ff,  // canvas
+  0x00f5f8ff,  // surface
+  0x00ebf2ff,  // field
+  0x00dbe5f8,  // pressed
+  0x00161a24,  // ink
+  0x003a4356,  // muted
+  0x00b8c2dc,  // hairline
+  0x00687189,  // hairline_strong
+  0x000a46b4,  // primary
   0x00ffffff,  // on_primary
-  0x00005ca1,  // caution
-  0x001e26b3,  // danger
+  0x00005a8a,  // caution
+  0x001a1aba,  // danger
   0x00ffffff,  // on_danger
-  0x00578212,  // success
-  0x000b48af,  // primary_pressed
-  0x001b22a1,  // danger_pressed
-  0x00dfe6da,  // success_soft
-  0x00d4e2eb,  // caution_soft
-  0x00d8dbed,  // danger_soft
-  0x009fa2a3,  // disabled_ink
-  0x00d7dadb,  // disabled_fill
-  0x00d9e5ed,  // caution_fill
-  0x00a9c6dc,  // caution_border
-  0x00dee1ef,  // danger_fill
-  0x00b2b6e1,  // danger_border
+  0x00456e1b,  // success
+  0x00093fa2,  // primary_pressed
+  0x001717a7,  // danger_pressed
+  0x00dce5df,  // success_soft
+  0x00d3e2ef,  // caution_soft
+  0x00d6d9f5,  // danger_soft
+  0x00a0a4ac,  // disabled_ink
+  0x00dadde5,  // disabled_fill
+  0x00dde8f3,  // caution_fill
+  0x00acc9dc,  // caution_border
+  0x00e1e4f9,  // danger_fill
+  0x00b3b5ea,  // danger_border
 };
 
 inline constexpr Tokens kDarkTokens{
-  0x00100e0e,  // canvas
-  0x001a1818,  // surface
-  0x001d1a1a,  // field
-  0x002a2626,  // pressed
-  0x00e6eaec,  // ink
-  0x009ba2a5,  // muted
-  0x002f2a2a,  // hairline
-  0x00433c3c,  // hairline_strong
-  0x005ca4ff,  // primary
-  0x00001844,  // on_primary
+  0x000f121a,  // canvas
+  0x000f121a,  // surface
+  0x00161a23,  // field
+  0x00232833,  // pressed
+  0x00d7dff1,  // ink
+  0x00b8c2d8,  // muted
+  0x003a4356,  // hairline
+  0x00828ba1,  // hairline_strong
+  0x008fb6ff,  // primary
+  0x00002155,  // on_primary
   0x004cb2f2,  // caution
   0x00abb4ff,  // danger
   0x00050069,  // on_danger
-  0x009cde4a,  // success
-  0x005394e6,  // primary_pressed
+  0x00a8d97e,  // success
+  0x0081a4e6,  // primary_pressed
   0x009aa2e6,  // danger_pressed
-  0x00262f18,  // success_soft
-  0x001a2832,  // caution_soft
-  0x00292935,  // danger_soft
-  0x00616262,  // disabled_ink
-  0x002a2829,  // disabled_fill
-  0x00161e25,  // caution_fill
-  0x00223f52,  // caution_border
-  0x001e1d24,  // danger_fill
-  0x003f4056,  // danger_border
+  0x002b362c,  // success_soft
+  0x001a2f41,  // caution_soft
+  0x002b2f43,  // danger_soft
+  0x005b606c,  // disabled_ink
+  0x00272b34,  // disabled_fill
+  0x00152230,  // caution_fill
+  0x0021425b,  // caution_border
+  0x001d212f,  // danger_fill
+  0x003e435f,  // danger_border
 };
 
 constexpr const Tokens& ThemeTokens(bool dark) { return dark ? kDarkTokens : kLightTokens; }
 
-inline constexpr int kRadiusControl = 12;
-inline constexpr int kRadiusChip = 10;
-inline constexpr int kRadiusCheckbox = 5;
-inline constexpr float kStrokeStrong = 1.6f;
+inline constexpr int kRadiusControl = 16;
+inline constexpr int kRadiusChip = 12;
+inline constexpr int kRadiusCheckbox = 4;
+inline constexpr int kStrokeStrong = 2;
 inline constexpr int kButtonMinHeight = 48;
-inline constexpr int kMotionBaseMs = 200;
+inline constexpr int kMotionBaseMs = 220;
 inline constexpr int kMotionScanMs = 1600;
 inline constexpr int kProgressHeight = 6;
 inline constexpr int kFocusRing = 2;

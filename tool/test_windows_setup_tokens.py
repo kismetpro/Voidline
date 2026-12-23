@@ -10,8 +10,8 @@ from pathlib import Path
 
 import generate_windows_setup_tokens as generator
 
-THEME = generator.ROOT / "apps/usque_gui/lib/core/usque_theme.dart"
-MOTION = generator.ROOT / "apps/usque_gui/lib/core/usque_motion.dart"
+THEME = generator.ROOT / "apps/usque_gui/lib/ui/voidline_theme.dart"
+MOTION = generator.ROOT / "apps/usque_gui/lib/ui/voidline_motion.dart"
 
 
 def block(source: str, opening: str) -> str:
@@ -34,13 +34,13 @@ class FlutterTheme:
         literal = re.fullmatch(r"Color\(0xFF([0-9A-Fa-f]{6})\)", expression)
         if literal:
             return "#" + literal.group(1).upper()
-        named = re.fullmatch(r"UsqueColors\.(\w+)", expression)
+        named = re.fullmatch(r"VoidlineColors\.(\w+)", expression)
         if named:
             match = re.search(rf"static const Color {named.group(1)} = ([^;]+);", self.source)
             if match is None:
                 raise KeyError(expression)
             value = match.group(1)
-            return self.color(value if value.startswith("Color(") else f"UsqueColors.{value}")
+            return self.color(value if value.startswith("Color(") else f"VoidlineColors.{value}")
         raise ValueError(f"Unsupported Dart color expression: {expression}")
 
     def field(self, opening: str, name: str) -> str:
@@ -53,23 +53,28 @@ class FlutterTheme:
         owner, name = reference.split(".")
         dark = theme == "dark"
         opening = {
-            "UsqueTokens": "_dark = UsqueTokens(" if dark else "_light = UsqueTokens(",
+            "VoidlineTokens": "_dark = VoidlineTokens(" if dark else "_light = VoidlineTokens(",
             "ColorScheme": "_darkScheme = ColorScheme(" if dark else "_lightScheme = ColorScheme(",
         }[owner]
         return self.color(self.field(opening, name))
 
     def metric(self, reference: str) -> float:
         owner, name = reference.split(".")
-        if owner == "UsqueRadii":
+        if owner == "VoidlineRadii":
             match = re.search(rf"static const double {name} = ([\d.]+);", self.source)
-        elif owner == "UsqueMotion":
+        elif owner == "VoidlineMotion":
             match = re.search(
                 rf"static const Duration {name} = Duration\(milliseconds: (\d+)\);", self.motion
             )
         elif reference == "CheckboxThemeData.radius":
-            match = re.search(
-                r"BorderRadius\.circular\(([\d.]+)\)", block(self.source, "CheckboxThemeData(")
-            )
+            checkbox = block(self.source, "CheckboxThemeData(")
+            symbolic = re.search(r"BorderRadius\.circular\(VoidlineRadii\.(\w+)\)", checkbox)
+            if symbolic is not None:
+                match = re.search(
+                    rf"static const double {symbolic.group(1)} = ([\d.]+);", self.source
+                )
+            else:
+                match = re.search(r"BorderRadius\.circular\(([\d.]+)\)", checkbox)
         elif reference == "CheckboxThemeData.sideWidth":
             match = re.search(r"width: ([\d.]+)\)", block(self.source, "CheckboxThemeData("))
         elif reference == "FilledButtonThemeData.minimumHeight":
@@ -105,27 +110,29 @@ class SetupTokenTests(unittest.TestCase):
                 self.assertEqual(entry["value"], flutter.metric(entry["flutter"]), name)
         for name, entry in self.source["ratios"].items():
             owner, field = entry["flutter"].split(".")
-            self.assertEqual(owner, "UsqueTokens")
+            self.assertEqual(owner, "VoidlineTokens")
             for theme in generator.THEMES:
-                opening = "_dark = UsqueTokens(" if theme == "dark" else "_light = UsqueTokens("
+                opening = (
+                    "_dark = VoidlineTokens(" if theme == "dark" else "_light = VoidlineTokens("
+                )
                 self.assertEqual(
                     entry[theme], float(flutter.field(opening, field)), f"{name}/{theme}"
                 )
 
     def test_established_brand_values_survive_the_shared_source(self) -> None:
         light, dark = self.model["palettes"]["light"], self.model["palettes"]["dark"]
-        self.assertEqual(generator.colorref(light["primary"]), "0x000c50c2")
-        self.assertEqual(generator.colorref(dark["primary"]), "0x005ca4ff")
-        self.assertEqual(generator.colorref(light["primary_pressed"]), "0x000b48af")
-        self.assertEqual(generator.colorref(dark["primary_pressed"]), "0x005394e6")
-        self.assertEqual(generator.colorref(dark["on_primary"]), "0x00001844")
+        self.assertEqual(generator.colorref(light["primary"]), "0x000a46b4")
+        self.assertEqual(generator.colorref(dark["primary"]), "0x008fb6ff")
+        self.assertEqual(generator.colorref(light["primary_pressed"]), "0x00093fa2")
+        self.assertEqual(generator.colorref(dark["primary_pressed"]), "0x0081a4e6")
+        self.assertEqual(generator.colorref(dark["on_primary"]), "0x00002155")
 
     def test_notices_follow_the_flutter_warning_banner_blend(self) -> None:
         light, dark = self.model["palettes"]["light"], self.model["palettes"]["dark"]
         self.assertEqual(
-            light["success_soft"], generator.mix(light["success"], light["canvas"], 0.12)
+            light["success_soft"], generator.mix(light["success"], light["canvas"], 0.14)
         )
-        self.assertEqual(dark["success_soft"], generator.mix(dark["success"], dark["canvas"], 0.16))
+        self.assertEqual(dark["success_soft"], generator.mix(dark["success"], dark["canvas"], 0.18))
         self.assertEqual(
             light["caution_fill"], generator.mix(light["caution"], light["canvas"], 0.10)
         )
