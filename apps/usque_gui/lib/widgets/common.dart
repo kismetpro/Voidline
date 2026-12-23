@@ -74,7 +74,7 @@ class PageFrame extends StatelessWidget {
         slivers: <Widget>[
           if (showHeading)
             SliverPadding(
-              padding: EdgeInsets.fromLTRB(gutter, gutter, gutter, 18),
+              padding: EdgeInsets.fromLTRB(gutter, gutter, gutter, 12),
               sliver: SliverToBoxAdapter(
                 child: Align(
                   alignment: Alignment.topCenter,

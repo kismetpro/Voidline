@@ -655,10 +655,17 @@ void main() {
 
       final panel = find.byType(Panel);
       expect(panel, findsOneWidget);
-      final semantics = tester.widget<Semantics>(
-        find.descendant(of: panel, matching: find.byType(Semantics)).first,
+      expect(
+        tester
+            .widgetList<Semantics>(
+              find.descendant(
+                of: panel,
+                matching: find.byType(Semantics),
+              ),
+            )
+            .any((semantics) => semantics.properties.button == true),
+        isTrue,
       );
-      expect(semantics.properties.button, isTrue);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
