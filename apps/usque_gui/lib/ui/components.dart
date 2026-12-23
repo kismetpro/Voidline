@@ -467,20 +467,23 @@ class ContentList extends StatelessWidget {
       borderRadius: BorderRadius.circular(VoidlineRadii.card),
       color: scheme.surfaceContainerLow,
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (var index = 0; index < children.length; index++) ...[
-            if (index > 0)
-              Divider(
-                height: 1,
-                indent: RowInsets.horizontal,
-                endIndent: RowInsets.horizontal,
-                color: VoidlineTokens.of(context).hairline,
-              ),
-            children[index],
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var index = 0; index < children.length; index++) ...[
+              if (index > 0)
+                Divider(
+                  height: 1,
+                  indent: RowInsets.horizontal,
+                  endIndent: RowInsets.horizontal,
+                  color: VoidlineTokens.of(context).hairline,
+                ),
+              children[index],
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

@@ -907,8 +907,22 @@ class _BrandPane extends StatelessWidget {
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: dark
-                      ? const <Color>[Color(0xFF1C120A), Color(0xFF121214)]
-                      : const <Color>[Color(0xFFFFF3E8), Color(0xFFF7F5F0)],
+                      ? <Color>[
+                          Color.alphaBlend(
+                            theme.colorScheme.primary.withValues(alpha: 0.20),
+                            theme.colorScheme.surface,
+                          ),
+                          theme.colorScheme.surface,
+                        ]
+                      : <Color>[
+                          Color.alphaBlend(
+                            theme.colorScheme.primaryContainer.withValues(
+                              alpha: 0.72,
+                            ),
+                            theme.colorScheme.surface,
+                          ),
+                          theme.colorScheme.surface,
+                        ],
                 ),
               ),
             ),
