@@ -54,8 +54,7 @@ class PageFrame extends StatelessWidget {
 
   Widget _buildScoped(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final bool compact = MediaQuery.sizeOf(context).width < 600;
-    final double gutter = compact ? 20 : 40;
+    final double gutter = MediaQuery.sizeOf(context).width < 600 ? 16 : 32;
     Widget content(double minHeight) => SliverToBoxAdapter(
       child: Align(
         alignment: Alignment.topCenter,
@@ -75,12 +74,7 @@ class PageFrame extends StatelessWidget {
         slivers: <Widget>[
           if (showHeading)
             SliverPadding(
-              padding: EdgeInsets.fromLTRB(
-                gutter,
-                compact ? 20 : 30,
-                gutter,
-                22,
-              ),
+              padding: EdgeInsets.fromLTRB(gutter, gutter, gutter, 18),
               sliver: SliverToBoxAdapter(
                 child: Align(
                   alignment: Alignment.topCenter,
@@ -98,11 +92,7 @@ class PageFrame extends StatelessWidget {
                             titleWidget ??
                                 Text(
                                   title,
-                                  style: theme.textTheme.headlineLarge
-                                      ?.copyWith(
-                                        fontWeight: FontWeight.w700,
-                                        letterSpacing: -0.7,
-                                      ),
+                                  style: theme.textTheme.headlineMedium,
                                 ),
                             if (subtitle != null) ...<Widget>[
                               const SizedBox(height: 6),
@@ -580,7 +570,7 @@ class ContentGroup extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10),
+          padding: const EdgeInsets.symmetric(horizontal: RowInsets.horizontal),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -588,10 +578,8 @@ class ContentGroup extends StatelessWidget {
                 header: true,
                 child: Text(
                   title,
-                  style: theme.textTheme.labelLarge?.copyWith(
+                  style: theme.textTheme.titleSmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.2,
                   ),
                 ),
               ),
@@ -723,28 +711,9 @@ class LinkRow extends StatelessWidget {
               hasValue &&
               (constraints.maxWidth < 480 ||
                   MediaQuery.textScalerOf(context).scale(14) > 21);
-          final tokens = UsqueTokens.of(context);
           return Row(
             children: [
-              ExcludeSemantics(
-                child: DecoratedBox(
-                  decoration: ShapeDecoration(
-                    color: theme.colorScheme.primary.withValues(
-                      alpha: tokens.tint,
-                    ),
-                    shape: prism.AppShape.all(prism.AppCorner.sm),
-                  ),
-                  child: SizedBox(
-                    width: 34,
-                    height: 34,
-                    child: Icon(
-                      icon,
-                      size: 18,
-                      color: theme.colorScheme.primary,
-                    ),
-                  ),
-                ),
-              ),
+              ExcludeSemantics(child: Icon(icon, size: 20, color: muted)),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(

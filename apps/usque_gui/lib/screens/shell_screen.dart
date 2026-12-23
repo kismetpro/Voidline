@@ -3,12 +3,11 @@ import 'dart:async';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../core/usque_theme.dart';
 import '../models/app_models.dart';
 import '../state/app_controller.dart';
-import '../ui/prism.dart' as prism;
-import '../ui/voidline_glyphs.dart';
 import '../ui/voidline_prism.dart';
 import '../widgets/animated_index_stack.dart';
 import '../widgets/controller_selector.dart';
@@ -21,14 +20,8 @@ import 'profiles_screen.dart';
 import 'proxy_section.dart';
 import 'settings_screen.dart';
 
-prism.Glyph _glyphFor(AppSection section) => switch (section) {
-  AppSection.home => VoidlineGlyphs.home,
-  AppSection.profiles => VoidlineGlyphs.profiles,
-  AppSection.proxy => VoidlineGlyphs.proxy,
-  AppSection.settings => VoidlineGlyphs.settings,
-};
 
-const double _railMinWidth = 82;
+const double _railMinWidth = 78;
 const double _railMinExtendedWidth = 232;
 const double _railLogoSize = 30;
 
@@ -157,6 +150,13 @@ class _ShellScreenState extends State<ShellScreen> {
     LogicalKeyboardKey.digit3,
     LogicalKeyboardKey.digit4,
   ];
+
+  static const _icons = <AppSection, IconData>{
+    AppSection.home: LucideIcons.house,
+    AppSection.profiles: LucideIcons.layers3,
+    AppSection.proxy: LucideIcons.waypoints,
+    AppSection.settings: LucideIcons.settings,
+  };
 
   @override
   void initState() {
@@ -660,18 +660,12 @@ class _ShellScreenState extends State<ShellScreen> {
                                       icon: Tooltip(
                                         message: fullLabels[index],
                                         excludeFromSemantics: true,
-                                        child: prism.GlyphIcon(
-                                          _glyphFor(sections[index]),
-                                          size: 22,
-                                        ),
+                                        child: Icon(_icons[sections[index]]),
                                       ),
                                       selectedIcon: Tooltip(
                                         message: fullLabels[index],
                                         excludeFromSemantics: true,
-                                        child: prism.GlyphIcon(
-                                          _glyphFor(sections[index]),
-                                          size: 22,
-                                        ),
+                                        child: Icon(_icons[sections[index]]),
                                       ),
                                       label: Tooltip(
                                         key: _destinationKeys[sections[index]],
@@ -740,14 +734,11 @@ class _ShellScreenState extends State<ShellScreen> {
                                     List<NavigationDestination>.generate(
                                       labels.length,
                                       (index) => NavigationDestination(
-                                        icon: prism.GlyphIcon(
-                                          _glyphFor(sections[index]),
-                                          size: 23,
+                                        icon: Icon(
+                                          _icons[sections[index]],
                                         ),
-                                        selectedIcon: prism.GlyphIcon(
-                                          _glyphFor(sections[index]),
-                                          size: 23,
-                                          fill: 1,
+                                        selectedIcon: Icon(
+                                          _icons[sections[index]],
                                         ),
                                         label: labels[index],
                                         tooltip: fullLabels[index],

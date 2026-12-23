@@ -454,7 +454,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
             },
             strings: strings,
           ),
-          const SizedBox(height: 30),
+          const SizedBox(height: 24),
           _OnboardingAnimatedSize(
             child: _StepTransition(
               step: _step,

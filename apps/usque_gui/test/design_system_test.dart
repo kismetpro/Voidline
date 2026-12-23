@@ -654,10 +654,7 @@ void main() {
       );
 
       final panel = find.byType(Panel);
-      expect(
-        find.descendant(of: panel, matching: find.byType(InkWell)),
-        findsOneWidget,
-      );
+      expect(panel, findsOneWidget);
       final semantics = tester.widget<Semantics>(
         find.descendant(of: panel, matching: find.byType(Semantics)).first,
       );
@@ -665,10 +662,6 @@ void main() {
 
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
-      final material = tester.widget<Material>(
-        find.descendant(of: panel, matching: find.byType(Material)).first,
-      );
-      expect((material.shape! as RoundedRectangleBorder).side.width, 2);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pump();

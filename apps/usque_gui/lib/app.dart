@@ -194,11 +194,13 @@ class _UsqueBootstrapState extends State<UsqueBootstrap>
                       child: child ?? const SizedBox.shrink(),
                     )
                   : child ?? const SizedBox.shrink();
-              final scoped = VoidlinePrismScope(
+              return VoidlinePrismScope(
                 liquidGlass: true,
-                child: TickerMode(enabled: view.uiVisible, child: content),
+                child: TickerMode(
+                  enabled: view.uiVisible,
+                  child: widget.builder?.call(context, content) ?? content,
+                ),
               );
-              return widget.builder?.call(context, scoped) ?? scoped;
             },
             home: !view.initialized
                 ? _LoadingScreen(
