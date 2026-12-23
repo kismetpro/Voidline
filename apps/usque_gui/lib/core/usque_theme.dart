@@ -251,11 +251,15 @@ class UsqueTheme {
     fontFamilyFallback: UsqueFonts.fallback,
   );
 
-  static ThemeData light() =>
-      _materialThemes.putIfAbsent(Brightness.light, () => _build(Brightness.light));
+  static ThemeData light() => _materialThemes.putIfAbsent(
+    Brightness.light,
+    () => _build(Brightness.light),
+  );
 
-  static ThemeData dark() =>
-      _materialThemes.putIfAbsent(Brightness.dark, () => _build(Brightness.dark));
+  static ThemeData dark() => _materialThemes.putIfAbsent(
+    Brightness.dark,
+    () => _build(Brightness.dark),
+  );
 
   static const List<FontFeature> tabularFigures = <FontFeature>[
     FontFeature.tabularFigures(),

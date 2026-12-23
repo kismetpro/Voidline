@@ -479,211 +479,221 @@ class _ShellScreenState extends State<ShellScreen> {
       context,
       Builder(
         builder: (context) => ControllerSelector<AppSection>(
-      controller: controller,
-      selector: (controller) => controller.section,
-      builder: (context, section) {
-        final sections = controller.availableSections;
-        final strings = controller.strings;
-        final labels = <String>[
-          strings.get('nav_home'),
-          strings.get('nav_profiles'),
-          strings.get('nav_proxy'),
-          strings.get('nav_settings'),
-        ];
-        final fullLabels = <String>[
-          strings.get('home'),
-          strings.get('profiles'),
-          strings.get('proxy'),
-          strings.get('settings'),
-        ];
-        final pages = <Widget>[
-          // Home subscribes per block, so it takes the controller directly.
-          HomeScreen(
-            key: const ValueKey<String>('home-page'),
-            controller: controller,
-            onOpenChainProxy: () => unawaited(_openChainProxy()),
-            onOpenDiagnostics: () => unawaited(_openDiagnostics()),
-          ),
-          SectionNavigator(
-            key: _sectionNavigators[AppSection.profiles],
-            active: section == AppSection.profiles,
-            rootName: '/profiles',
-            onSubpageChanged: _onSubpageChanged(AppSection.profiles),
-            onInteractionChanged: _nativeActionAvailabilityChanged,
-            builder: (context) => ProfilesScreen(
-              controller: controller,
-              gateObservation: true,
-              onOpenAccounts: controller.openAccounts,
-            ),
-          ),
-          ProxySection(
-            key: _proxySection,
-            navigatorKey: _sectionNavigators[AppSection.proxy]!,
-            controller: controller,
-            active: section == AppSection.proxy,
-            onSubpageChanged: _onSubpageChanged(AppSection.proxy),
-            onInteractionChanged: _nativeActionAvailabilityChanged,
-          ),
-          SectionNavigator(
-            key: _sectionNavigators[AppSection.settings],
-            active: section == AppSection.settings,
-            rootName: '/settings',
-            onSubpageChanged: _onSubpageChanged(AppSection.settings),
-            onInteractionChanged: _nativeActionAvailabilityChanged,
-            builder: (context) =>
-                ControllerSelector<
-                  ({
-                    ThemePreference theme,
-                    LocalePreference locale,
-                    bool startOnBoot,
-                    bool closeToTray,
-                    bool trayAvailable,
-                    bool hideFromRecents,
-                    bool hideFromRecentsKnown,
-                    bool hideFromRecentsBusy,
-                    bool recentsSettingsError,
-                    bool tunnelOutputSupported,
-                    bool networkQualitySupported,
-                    bool updateChecksEnabled,
-                    UpdateCheckResult? updateResult,
-                    UpdateOperationPhase updatePhase,
-                    int updateDownloadedBytes,
-                    int updateTotalBytes,
-                    String? updateError,
-                    String? downloadedUpdatePath,
-                    bool busy,
-                    String? error,
-                    String? notice,
-                    UsqueProfile profile,
-                  })
-                >(
-                  key: const ValueKey<String>('settings-controller-selector'),
+          controller: controller,
+          selector: (controller) => controller.section,
+          builder: (context, section) {
+            final sections = controller.availableSections;
+            final strings = controller.strings;
+            final labels = <String>[
+              strings.get('nav_home'),
+              strings.get('nav_profiles'),
+              strings.get('nav_proxy'),
+              strings.get('nav_settings'),
+            ];
+            final fullLabels = <String>[
+              strings.get('home'),
+              strings.get('profiles'),
+              strings.get('proxy'),
+              strings.get('settings'),
+            ];
+            final pages = <Widget>[
+              // Home subscribes per block, so it takes the controller directly.
+              HomeScreen(
+                key: const ValueKey<String>('home-page'),
+                controller: controller,
+                onOpenChainProxy: () => unawaited(_openChainProxy()),
+                onOpenDiagnostics: () => unawaited(_openDiagnostics()),
+              ),
+              SectionNavigator(
+                key: _sectionNavigators[AppSection.profiles],
+                active: section == AppSection.profiles,
+                rootName: '/profiles',
+                onSubpageChanged: _onSubpageChanged(AppSection.profiles),
+                onInteractionChanged: _nativeActionAvailabilityChanged,
+                builder: (context) => ProfilesScreen(
                   controller: controller,
-                  active: (controller) =>
-                      controller.section == AppSection.settings,
-                  selector: (controller) => (
-                    theme: controller.themePreference,
-                    locale: controller.localePreference,
-                    startOnBoot: controller.startOnBoot,
-                    closeToTray: controller.closeToTray,
-                    trayAvailable: controller.trayAvailable,
-                    hideFromRecents: controller.hideFromRecents,
-                    hideFromRecentsKnown: controller.hideFromRecentsKnown,
-                    hideFromRecentsBusy: controller.hideFromRecentsBusy,
-                    recentsSettingsError: controller.recentsSettingsError,
-                    tunnelOutputSupported: controller.tunnelOutputSupported,
-                    networkQualitySupported:
-                        controller.engineCapabilities?.networkQuality ?? false,
-                    updateChecksEnabled: controller.updateChecksEnabled,
-                    updateResult: controller.updateResult,
-                    updatePhase: controller.updatePhase,
-                    updateDownloadedBytes: controller.updateDownloadedBytes,
-                    updateTotalBytes: controller.updateTotalBytes,
-                    updateError: controller.updateError,
-                    downloadedUpdatePath: controller.downloadedUpdatePath,
-                    busy: controller.busy,
-                    error: controller.lastError,
-                    notice: controller.lastNotice,
-                    profile: controller.activeProfile,
-                  ),
-                  builder: (context, _) =>
-                      SettingsScreen(controller: controller),
-                ),
-          ),
-        ];
-        final selected = sections
-            .indexOf(section)
-            .clamp(0, sections.length - 1);
-
-        return LayoutBuilder(
-          builder: (context, constraints) {
-            final useRail = constraints.maxWidth >= ShellScreen.railBreakpoint;
-            final extended =
-                constraints.maxWidth >= ShellScreen.extendedBreakpoint;
-            final colors = prism.Theme.of(context).colorScheme;
-            final tokens = UsqueTokens.of(context);
-            final showDock = !useRail && !_subpageOpen.contains(section);
-            final content = AnimatedIndexStack(
-              index: selected,
-              children: pages,
-            );
-            final scaffold = Scaffold(
-              backgroundColor: tokens.canvas,
-              body: SafeArea(
-                bottom: false,
-                child: Row(
-                  children: <Widget>[
-                    if (useRail) ...<Widget>[
-                      Focus(
-                        canRequestFocus: false,
-                        onKeyEvent: (_, event) =>
-                            _handleNavigationKey(event, vertical: true),
-                        child: _VoidlineSidebar(
-                          sections: sections,
-                          labels: labels,
-                          fullLabels: fullLabels,
-                          selected: selected,
-                          extended: extended,
-                          destinationKeys: _destinationKeys,
-                          onSelected: (index) =>
-                              unawaited(_selectSection(sections[index])),
-                        ),
-                      ),
-                      VerticalDivider(
-                        width: 1,
-                        thickness: 1,
-                        color: tokens.hairline,
-                      ),
-                    ],
-                    Expanded(
-                      key: const ValueKey('shell-content'),
-                      child: showDock
-                          ? Padding(
-                              padding: EdgeInsets.only(
-                                bottom: prism.NavigationDock.insetOf(context),
-                              ),
-                              child: content,
-                            )
-                          : content,
-                    ),
-                  ],
+                  gateObservation: true,
+                  onOpenAccounts: controller.openAccounts,
                 ),
               ),
-              extendBody: showDock,
-              bottomNavigationBar: showDock
-                  ? Focus(
-                      canRequestFocus: false,
-                      onKeyEvent: (_, event) =>
-                          _handleNavigationKey(event, vertical: false),
-                      child: prism.NavigationDock(
-                        destinations: <prism.NavigationDockDestination>[
-                          for (var index = 0; index < labels.length; index++)
-                            if (index < sections.length)
-                              prism.NavigationDockDestination(
-                                glyph: _glyphFor(sections[index]),
-                                label: labels[index],
-                              ),
-                        ],
-                        selectedIndex: selected,
-                        onSelected: (index) =>
-                            unawaited(_selectSection(sections[index])),
+              ProxySection(
+                key: _proxySection,
+                navigatorKey: _sectionNavigators[AppSection.proxy]!,
+                controller: controller,
+                active: section == AppSection.proxy,
+                onSubpageChanged: _onSubpageChanged(AppSection.proxy),
+                onInteractionChanged: _nativeActionAvailabilityChanged,
+              ),
+              SectionNavigator(
+                key: _sectionNavigators[AppSection.settings],
+                active: section == AppSection.settings,
+                rootName: '/settings',
+                onSubpageChanged: _onSubpageChanged(AppSection.settings),
+                onInteractionChanged: _nativeActionAvailabilityChanged,
+                builder: (context) =>
+                    ControllerSelector<
+                      ({
+                        ThemePreference theme,
+                        LocalePreference locale,
+                        bool startOnBoot,
+                        bool closeToTray,
+                        bool trayAvailable,
+                        bool hideFromRecents,
+                        bool hideFromRecentsKnown,
+                        bool hideFromRecentsBusy,
+                        bool recentsSettingsError,
+                        bool tunnelOutputSupported,
+                        bool networkQualitySupported,
+                        bool updateChecksEnabled,
+                        UpdateCheckResult? updateResult,
+                        UpdateOperationPhase updatePhase,
+                        int updateDownloadedBytes,
+                        int updateTotalBytes,
+                        String? updateError,
+                        String? downloadedUpdatePath,
+                        bool busy,
+                        String? error,
+                        String? notice,
+                        UsqueProfile profile,
+                      })
+                    >(
+                      key: const ValueKey<String>(
+                        'settings-controller-selector',
                       ),
-                    )
-                  : null,
-            );
-            if (!desktopShortcutsSupported) return scaffold;
-            return Listener(
-              behavior: HitTestBehavior.translucent,
-              onPointerDown: (event) {
-                if (event.buttons & kBackMouseButton != 0) _leaveSubpage();
+                      controller: controller,
+                      active: (controller) =>
+                          controller.section == AppSection.settings,
+                      selector: (controller) => (
+                        theme: controller.themePreference,
+                        locale: controller.localePreference,
+                        startOnBoot: controller.startOnBoot,
+                        closeToTray: controller.closeToTray,
+                        trayAvailable: controller.trayAvailable,
+                        hideFromRecents: controller.hideFromRecents,
+                        hideFromRecentsKnown: controller.hideFromRecentsKnown,
+                        hideFromRecentsBusy: controller.hideFromRecentsBusy,
+                        recentsSettingsError: controller.recentsSettingsError,
+                        tunnelOutputSupported: controller.tunnelOutputSupported,
+                        networkQualitySupported:
+                            controller.engineCapabilities?.networkQuality ??
+                            false,
+                        updateChecksEnabled: controller.updateChecksEnabled,
+                        updateResult: controller.updateResult,
+                        updatePhase: controller.updatePhase,
+                        updateDownloadedBytes: controller.updateDownloadedBytes,
+                        updateTotalBytes: controller.updateTotalBytes,
+                        updateError: controller.updateError,
+                        downloadedUpdatePath: controller.downloadedUpdatePath,
+                        busy: controller.busy,
+                        error: controller.lastError,
+                        notice: controller.lastNotice,
+                        profile: controller.activeProfile,
+                      ),
+                      builder: (context, _) =>
+                          SettingsScreen(controller: controller),
+                    ),
+              ),
+            ];
+            final selected = sections
+                .indexOf(section)
+                .clamp(0, sections.length - 1);
+
+            return LayoutBuilder(
+              builder: (context, constraints) {
+                final useRail =
+                    constraints.maxWidth >= ShellScreen.railBreakpoint;
+                final extended =
+                    constraints.maxWidth >= ShellScreen.extendedBreakpoint;
+                final colors = prism.Theme.of(context).colorScheme;
+                final tokens = UsqueTokens.of(context);
+                final showDock = !useRail && !_subpageOpen.contains(section);
+                final content = AnimatedIndexStack(
+                  index: selected,
+                  children: pages,
+                );
+                final scaffold = Scaffold(
+                  backgroundColor: tokens.canvas,
+                  body: SafeArea(
+                    bottom: false,
+                    child: Row(
+                      children: <Widget>[
+                        if (useRail) ...<Widget>[
+                          Focus(
+                            canRequestFocus: false,
+                            onKeyEvent: (_, event) =>
+                                _handleNavigationKey(event, vertical: true),
+                            child: _VoidlineSidebar(
+                              sections: sections,
+                              labels: labels,
+                              fullLabels: fullLabels,
+                              selected: selected,
+                              extended: extended,
+                              destinationKeys: _destinationKeys,
+                              onSelected: (index) =>
+                                  unawaited(_selectSection(sections[index])),
+                            ),
+                          ),
+                          VerticalDivider(
+                            width: 1,
+                            thickness: 1,
+                            color: tokens.hairline,
+                          ),
+                        ],
+                        Expanded(
+                          key: const ValueKey('shell-content'),
+                          child: showDock
+                              ? Padding(
+                                  padding: EdgeInsets.only(
+                                    bottom: prism.NavigationDock.insetOf(
+                                      context,
+                                    ),
+                                  ),
+                                  child: content,
+                                )
+                              : content,
+                        ),
+                      ],
+                    ),
+                  ),
+                  extendBody: showDock,
+                  bottomNavigationBar: showDock
+                      ? Focus(
+                          canRequestFocus: false,
+                          onKeyEvent: (_, event) =>
+                              _handleNavigationKey(event, vertical: false),
+                          child: prism.NavigationDock(
+                            destinations: <prism.NavigationDockDestination>[
+                              for (
+                                var index = 0;
+                                index < labels.length;
+                                index++
+                              )
+                                if (index < sections.length)
+                                  prism.NavigationDockDestination(
+                                    glyph: _glyphFor(sections[index]),
+                                    label: labels[index],
+                                  ),
+                            ],
+                            selectedIndex: selected,
+                            onSelected: (index) =>
+                                unawaited(_selectSection(sections[index])),
+                          ),
+                        )
+                      : null,
+                );
+                if (!desktopShortcutsSupported) return scaffold;
+                return Listener(
+                  behavior: HitTestBehavior.translucent,
+                  onPointerDown: (event) {
+                    if (event.buttons & kBackMouseButton != 0) _leaveSubpage();
+                  },
+                  child: scaffold,
+                );
               },
-              child: scaffold,
             );
           },
-        );
-      },
-    ),
-  ),
+        ),
+      ),
     );
   }
 }
@@ -716,9 +726,7 @@ class _VoidlineSidebar extends StatelessWidget {
         : _railMinWidth;
     return prism.Surface(
       color: prism.SurfaceLevel.page.colorOf(colors),
-      shape: BorderDirectional(
-        end: BorderSide(color: tokens.hairline),
-      ),
+      shape: BorderDirectional(end: BorderSide(color: tokens.hairline)),
       child: SizedBox(
         width: width,
         child: Column(
@@ -732,7 +740,11 @@ class _VoidlineSidebar extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    for (var index = 0; index < sections.length; index++) ...<Widget>[
+                    for (
+                      var index = 0;
+                      index < sections.length;
+                      index++
+                    ) ...<Widget>[
                       if (index > 0) const SizedBox(height: 4),
                       _SidebarDestinationTile(
                         section: sections[index],
@@ -779,9 +791,7 @@ class _SidebarDestinationTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = prism.Theme.of(context).colorScheme;
-    final foreground = selected
-        ? colors.primary
-        : colors.onSurfaceVariant;
+    final foreground = selected ? colors.primary : colors.onSurfaceVariant;
     final glyph = prism.GlyphIcon(
       ShellScreen._glyphFor(section),
       size: 22,
@@ -797,13 +807,12 @@ class _SidebarDestinationTile extends StatelessWidget {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         textAlign: extended ? TextAlign.start : TextAlign.center,
-        style: (extended
-                ? theme.textTheme.labelLarge
-                : theme.textTheme.labelSmall)
-            ?.copyWith(
-              color: selected ? colors.onSurface : colors.onSurfaceVariant,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-            ),
+        style:
+            (extended ? theme.textTheme.labelLarge : theme.textTheme.labelSmall)
+                ?.copyWith(
+                  color: selected ? colors.onSurface : colors.onSurfaceVariant,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                ),
       ),
     );
     final child = extended

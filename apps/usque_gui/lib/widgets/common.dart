@@ -49,10 +49,8 @@ class PageFrame extends StatelessWidget {
   static const double _bottomMargin = 34;
 
   @override
-  Widget build(BuildContext context) => VoidlinePrismScope.guard(
-    context,
-    Builder(builder: _buildScoped),
-  );
+  Widget build(BuildContext context) =>
+      VoidlinePrismScope.guard(context, Builder(builder: _buildScoped));
 
   Widget _buildScoped(BuildContext context) {
     final ThemeData theme = Theme.of(context);
@@ -77,7 +75,12 @@ class PageFrame extends StatelessWidget {
         slivers: <Widget>[
           if (showHeading)
             SliverPadding(
-              padding: EdgeInsets.fromLTRB(gutter, compact ? 20 : 30, gutter, 22),
+              padding: EdgeInsets.fromLTRB(
+                gutter,
+                compact ? 20 : 30,
+                gutter,
+                22,
+              ),
               sliver: SliverToBoxAdapter(
                 child: Align(
                   alignment: Alignment.topCenter,
@@ -95,10 +98,11 @@ class PageFrame extends StatelessWidget {
                             titleWidget ??
                                 Text(
                                   title,
-                                  style: theme.textTheme.headlineLarge?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: -0.7,
-                                  ),
+                                  style: theme.textTheme.headlineLarge
+                                      ?.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: -0.7,
+                                      ),
                                 ),
                             if (subtitle != null) ...<Widget>[
                               const SizedBox(height: 6),
@@ -112,7 +116,10 @@ class PageFrame extends StatelessWidget {
                           ],
                         );
                         if (actions.isEmpty) {
-                          return SizedBox(width: double.infinity, child: heading);
+                          return SizedBox(
+                            width: double.infinity,
+                            child: heading,
+                          );
                         }
                         if (constraints.maxWidth < 560 ||
                             MediaQuery.textScalerOf(context).scale(14) > 21) {
@@ -121,7 +128,11 @@ class PageFrame extends StatelessWidget {
                             children: <Widget>[
                               heading,
                               const SizedBox(height: 16),
-                              Wrap(spacing: 8, runSpacing: 8, children: actions),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: actions,
+                              ),
                             ],
                           );
                         }
@@ -719,7 +730,11 @@ class LinkRow extends StatelessWidget {
                   child: SizedBox(
                     width: 34,
                     height: 34,
-                    child: Icon(icon, size: 18, color: theme.colorScheme.primary),
+                    child: Icon(
+                      icon,
+                      size: 18,
+                      color: theme.colorScheme.primary,
+                    ),
                   ),
                 ),
               ),
@@ -918,10 +933,8 @@ class Panel extends StatelessWidget {
   final Color? accent;
 
   @override
-  Widget build(BuildContext context) => VoidlinePrismScope.guard(
-    context,
-    Builder(builder: _buildScoped),
-  );
+  Widget build(BuildContext context) =>
+      VoidlinePrismScope.guard(context, Builder(builder: _buildScoped));
 
   Widget _buildScoped(BuildContext context) {
     final ThemeData theme = Theme.of(context);
@@ -1093,9 +1106,9 @@ class StatusPill extends StatelessWidget {
       decoration: ShapeDecoration(
         color: dim ? Colors.transparent : background,
         shape: dim
-            ? prism.AppShape.all(UsqueRadii.pill).copyWith(
-                side: BorderSide(color: tokens.hairline),
-              )
+            ? prism.AppShape.all(
+                UsqueRadii.pill,
+              ).copyWith(side: BorderSide(color: tokens.hairline))
             : prism.AppShape.full,
       ),
       child: !showIndicator
@@ -1160,9 +1173,9 @@ class WarningBanner extends StatelessWidget {
       liveRegion: true,
       child: prism.Surface(
         color: foreground.withValues(alpha: danger ? 0.09 : 0.10),
-        shape: prism.AppShape.all(UsqueRadii.card).copyWith(
-          side: BorderSide(color: foreground.withValues(alpha: 0.30)),
-        ),
+        shape: prism.AppShape.all(
+          UsqueRadii.card,
+        ).copyWith(side: BorderSide(color: foreground.withValues(alpha: 0.30))),
         textStyle: theme.textTheme.bodyMedium?.copyWith(
           color: theme.colorScheme.onSurface,
         ),
