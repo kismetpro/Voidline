@@ -58,10 +58,10 @@ class UsqueFonts {
 class UsqueRadii {
   const UsqueRadii._();
 
-  static const double card = prism.AppCorner.lg;
-  static const double control = prism.AppCorner.md;
-  static const double chip = prism.AppCorner.sm;
-  static const double pill = prism.AppCorner.full;
+  static const double card = 20;
+  static const double control = 16;
+  static const double chip = 8;
+  static const double pill = 1000;
 }
 
 /// Spacing steps on a 4-pixel grid. Layouts pick a step rather than a value,
@@ -118,13 +118,20 @@ class UsqueColors {
 class UsqueTokens extends ThemeExtension<UsqueTokens> {
   const UsqueTokens({
     required this.canvas,
+    required this.surface,
+    required this.field,
+    required this.pressed,
+    required this.ink,
+    required this.muted,
     required this.hairline,
     required this.hairlineStrong,
     required this.brand,
     required this.brandSoft,
+    required this.onBrand,
     required this.success,
     required this.caution,
     required this.danger,
+    required this.onDanger,
     required this.inbound,
     required this.outbound,
     required this.ringTrack,
@@ -132,13 +139,20 @@ class UsqueTokens extends ThemeExtension<UsqueTokens> {
   });
 
   final Color canvas;
+  final Color surface;
+  final Color field;
+  final Color pressed;
+  final Color ink;
+  final Color muted;
   final Color hairline;
   final Color hairlineStrong;
   final Color brand;
   final Color brandSoft;
+  final Color onBrand;
   final Color success;
   final Color caution;
   final Color danger;
+  final Color onDanger;
   final Color inbound;
   final Color outbound;
   final Color ringTrack;
@@ -153,16 +167,26 @@ class UsqueTokens extends ThemeExtension<UsqueTokens> {
     return tokens ?? _light;
   }
 
+  static UsqueTokens forBrightness(Brightness brightness) =>
+      brightness == Brightness.dark ? _dark : _light;
+
   @override
   UsqueTokens copyWith({
     Color? canvas,
+    Color? surface,
+    Color? field,
+    Color? pressed,
+    Color? ink,
+    Color? muted,
     Color? hairline,
     Color? hairlineStrong,
     Color? brand,
     Color? brandSoft,
+    Color? onBrand,
     Color? success,
     Color? caution,
     Color? danger,
+    Color? onDanger,
     Color? inbound,
     Color? outbound,
     Color? ringTrack,
@@ -170,13 +194,20 @@ class UsqueTokens extends ThemeExtension<UsqueTokens> {
   }) {
     return UsqueTokens(
       canvas: canvas ?? this.canvas,
+      surface: surface ?? this.surface,
+      field: field ?? this.field,
+      pressed: pressed ?? this.pressed,
+      ink: ink ?? this.ink,
+      muted: muted ?? this.muted,
       hairline: hairline ?? this.hairline,
       hairlineStrong: hairlineStrong ?? this.hairlineStrong,
       brand: brand ?? this.brand,
       brandSoft: brandSoft ?? this.brandSoft,
+      onBrand: onBrand ?? this.onBrand,
       success: success ?? this.success,
       caution: caution ?? this.caution,
       danger: danger ?? this.danger,
+      onDanger: onDanger ?? this.onDanger,
       inbound: inbound ?? this.inbound,
       outbound: outbound ?? this.outbound,
       ringTrack: ringTrack ?? this.ringTrack,
@@ -189,13 +220,20 @@ class UsqueTokens extends ThemeExtension<UsqueTokens> {
     if (other == null) return this;
     return UsqueTokens(
       canvas: Color.lerp(canvas, other.canvas, t)!,
+      surface: Color.lerp(surface, other.surface, t)!,
+      field: Color.lerp(field, other.field, t)!,
+      pressed: Color.lerp(pressed, other.pressed, t)!,
+      ink: Color.lerp(ink, other.ink, t)!,
+      muted: Color.lerp(muted, other.muted, t)!,
       hairline: Color.lerp(hairline, other.hairline, t)!,
       hairlineStrong: Color.lerp(hairlineStrong, other.hairlineStrong, t)!,
       brand: Color.lerp(brand, other.brand, t)!,
       brandSoft: Color.lerp(brandSoft, other.brandSoft, t)!,
+      onBrand: Color.lerp(onBrand, other.onBrand, t)!,
       success: Color.lerp(success, other.success, t)!,
       caution: Color.lerp(caution, other.caution, t)!,
       danger: Color.lerp(danger, other.danger, t)!,
+      onDanger: Color.lerp(onDanger, other.onDanger, t)!,
       inbound: Color.lerp(inbound, other.inbound, t)!,
       outbound: Color.lerp(outbound, other.outbound, t)!,
       ringTrack: Color.lerp(ringTrack, other.ringTrack, t)!,
@@ -203,26 +241,52 @@ class UsqueTokens extends ThemeExtension<UsqueTokens> {
     );
   }
 
-  static final UsqueTokens _light = _fromScheme(
-    UsqueTheme.prismScheme(Brightness.light),
+  /// Semantic palette shared with the Windows setup and uninstall windows.
+  /// These are the Prism seeded-scheme values for the brand seed; the test in
+  /// tool/test_windows_setup_tokens.py keeps the native tokens in sync.
+  static const UsqueTokens _light = UsqueTokens(
+    canvas: Color(0xFFF6ECE8),
+    surface: Color(0xFFFFF8F6),
+    field: Color(0xFFFCF1EE),
+    pressed: Color(0xFFF0E6E3),
+    ink: Color(0xFF251914),
+    muted: Color(0xFF584239),
+    hairline: Color(0xFFD0C4C0),
+    hairlineStrong: Color(0xFF8B7267),
+    brand: Color(0xFFC2500C),
+    brandSoft: Color(0xFFF0D9CE),
+    onBrand: Color(0xFFFFFFFF),
+    success: UsqueColors.success,
+    caution: UsqueColors.caution,
+    danger: UsqueColors.danger,
+    onDanger: Color(0xFFFFFFFF),
+    inbound: UsqueColors.inbound,
+    outbound: UsqueColors.outbound,
+    ringTrack: Color(0xFFD0C4C0),
+    tint: 0.12,
   );
-  static UsqueTokens _fromScheme(prism.ColorScheme scheme) {
-    final dark = scheme.brightness == Brightness.dark;
-    return UsqueTokens(
-      canvas: prism.SurfaceLevel.page.colorOf(scheme),
-      hairline: scheme.outlineVariant,
-      hairlineStrong: scheme.outline,
-      brand: scheme.primary,
-      brandSoft: scheme.primaryContainer,
-      success: dark ? UsqueColors.successLight : UsqueColors.success,
-      caution: dark ? UsqueColors.cautionLight : UsqueColors.caution,
-      danger: dark ? UsqueColors.dangerLight : UsqueColors.danger,
-      inbound: dark ? UsqueColors.inboundLight : UsqueColors.inbound,
-      outbound: dark ? UsqueColors.outboundLight : UsqueColors.outbound,
-      ringTrack: scheme.outlineVariant,
-      tint: dark ? 0.16 : 0.12,
-    );
-  }
+
+  static const UsqueTokens _dark = UsqueTokens(
+    canvas: Color(0xFF171211),
+    surface: Color(0xFF171211),
+    field: Color(0xFF211C1A),
+    pressed: Color(0xFF37312F),
+    ink: Color(0xFFFFF4F1),
+    muted: Color(0xFFDFC0B4),
+    hairline: Color(0xFF4D4542),
+    hairlineStrong: Color(0xFFA68B80),
+    brand: Color(0xFFCC5715),
+    brandSoft: Color(0xFF442D21),
+    onBrand: Color(0xFFFFFFFF),
+    success: UsqueColors.successLight,
+    caution: UsqueColors.cautionLight,
+    danger: UsqueColors.dangerLight,
+    onDanger: Color(0xFF690005),
+    inbound: UsqueColors.inboundLight,
+    outbound: UsqueColors.outboundLight,
+    ringTrack: Color(0xFF4D4542),
+    tint: 0.16,
+  );
 }
 
 /// The Voidline Material theme, seeded from one colour through Prism UI.
@@ -447,11 +511,14 @@ class UsqueTheme {
       ? const Color(0xFF1C1B18)
       : Colors.white;
 
-  static ColorScheme _materialScheme(prism.ColorScheme source) {
+  static ColorScheme _materialScheme(
+    prism.ColorScheme source,
+    UsqueTokens tokens,
+  ) {
     return ColorScheme(
       brightness: source.brightness,
-      primary: source.primary,
-      onPrimary: source.onPrimary,
+      primary: tokens.brand,
+      onPrimary: tokens.onBrand,
       primaryContainer: source.primaryContainer,
       onPrimaryContainer: source.onPrimaryContainer,
       secondary: source.secondary,
@@ -463,21 +530,21 @@ class UsqueTheme {
       tertiaryContainer: source.tertiaryContainer,
       onTertiaryContainer: source.onTertiaryContainer,
       error: source.error,
-      onError: source.onError,
+      onError: tokens.onDanger,
       errorContainer: source.errorContainer,
       onErrorContainer: source.onErrorContainer,
-      surface: source.surface,
-      onSurface: source.onSurface,
-      onSurfaceVariant: source.onSurfaceVariant,
+      surface: tokens.surface,
+      onSurface: tokens.ink,
+      onSurfaceVariant: tokens.muted,
       surfaceDim: source.surfaceContainerLowest,
       surfaceBright: source.surfaceBright,
       surfaceContainerLowest: source.surfaceContainerLowest,
-      surfaceContainerLow: source.surfaceContainerLow,
+      surfaceContainerLow: tokens.field,
       surfaceContainer: source.surfaceContainer,
-      surfaceContainerHigh: source.surfaceContainerHigh,
+      surfaceContainerHigh: tokens.pressed,
       surfaceContainerHighest: source.surfaceContainerHighest,
-      outline: source.outline,
-      outlineVariant: source.outlineVariant,
+      outline: tokens.hairlineStrong,
+      outlineVariant: tokens.hairline,
       shadow: source.shadow,
       scrim: source.scrim,
       inverseSurface: source.inverseSurface,
@@ -489,8 +556,8 @@ class UsqueTheme {
 
   static ThemeData _build(Brightness brightness) {
     final sourceScheme = prismScheme(brightness);
-    final scheme = _materialScheme(sourceScheme);
-    final tokens = UsqueTokens._fromScheme(sourceScheme);
+    final tokens = UsqueTokens.forBrightness(brightness);
+    final scheme = _materialScheme(sourceScheme, tokens);
     final text = _textTheme.apply(
       bodyColor: scheme.onSurface,
       displayColor: scheme.onSurface,

@@ -67,9 +67,17 @@ class FlutterTheme:
                 rf"static const Duration {name} = Duration\(milliseconds: (\d+)\);", self.motion
             )
         elif reference == "CheckboxThemeData.radius":
-            match = re.search(
-                r"BorderRadius\.circular\(([\d.]+)\)", block(self.source, "CheckboxThemeData(")
-            )
+            checkbox = block(self.source, "CheckboxThemeData(")
+            corner = re.search(r"prism\.AppCorner\.(\w+)", checkbox)
+            if corner is not None:
+                shape = (generator.ROOT / "third_party/prism_ui/lib/shape.dart").read_text(
+                    encoding="utf-8"
+                )
+                match = re.search(
+                    rf"static const double {corner.group(1)} = ([\d.]+);", shape
+                )
+            else:
+                match = re.search(r"BorderRadius\.circular\(([\d.]+)\)", checkbox)
         elif reference == "CheckboxThemeData.sideWidth":
             match = re.search(r"width: ([\d.]+)\)", block(self.source, "CheckboxThemeData("))
         elif reference == "FilledButtonThemeData.minimumHeight":
@@ -115,10 +123,10 @@ class SetupTokenTests(unittest.TestCase):
     def test_established_brand_values_survive_the_shared_source(self) -> None:
         light, dark = self.model["palettes"]["light"], self.model["palettes"]["dark"]
         self.assertEqual(generator.colorref(light["primary"]), "0x000c50c2")
-        self.assertEqual(generator.colorref(dark["primary"]), "0x005ca4ff")
+        self.assertEqual(generator.colorref(dark["primary"]), "0x001557cc")
         self.assertEqual(generator.colorref(light["primary_pressed"]), "0x000b48af")
-        self.assertEqual(generator.colorref(dark["primary_pressed"]), "0x005394e6")
-        self.assertEqual(generator.colorref(dark["on_primary"]), "0x00001844")
+        self.assertEqual(generator.colorref(dark["primary_pressed"]), "0x00134eb8")
+        self.assertEqual(generator.colorref(dark["on_primary"]), "0x00ffffff")
 
     def test_notices_follow_the_flutter_warning_banner_blend(self) -> None:
         light, dark = self.model["palettes"]["light"], self.model["palettes"]["dark"]
