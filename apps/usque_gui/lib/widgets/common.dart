@@ -3,10 +3,10 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import '../ui/prism.dart' as prism;
 
 import '../core/usque_motion.dart';
 import '../core/usque_theme.dart';
+import '../ui/prism.dart' as prism;
 import '../ui/voidline_prism.dart';
 
 /// Scrolling frame shared by every section: an eyebrow-free title row, an

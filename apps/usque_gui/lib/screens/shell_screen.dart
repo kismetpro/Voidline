@@ -3,13 +3,13 @@ import 'dart:async';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../ui/prism.dart' as prism;
 
 import '../core/usque_theme.dart';
-import '../ui/voidline_glyphs.dart';
-import '../ui/voidline_prism.dart';
 import '../models/app_models.dart';
 import '../state/app_controller.dart';
+import '../ui/prism.dart' as prism;
+import '../ui/voidline_glyphs.dart';
+import '../ui/voidline_prism.dart';
 import '../widgets/animated_index_stack.dart';
 import '../widgets/controller_selector.dart';
 import '../widgets/desktop_shortcuts.dart';

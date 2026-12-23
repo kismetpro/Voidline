@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'prism.dart' as prism;
 
 import '../core/app_strings.dart';
 import '../core/usque_theme.dart';
 import '../models/app_models.dart';
+import 'prism.dart' as prism;
 
 /// Localized strings Prism UI components draw themselves.
 class VoidlineUiLocalizations implements prism.UiLocalizations {
