@@ -9,7 +9,6 @@ import '../models/app_models.dart';
 import '../models/network_settings.dart';
 import '../state/app_controller.dart';
 import '../ui/components.dart';
-import '../ui/voidline_motion.dart';
 import '../ui/voidline_theme.dart';
 import 'chain_exit_summary.dart';
 import 'chain_source_picker.dart';
