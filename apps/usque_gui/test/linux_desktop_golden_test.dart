@@ -33,7 +33,8 @@ import 'quality_test_support.dart' show qualityFixture;
 import 'scenarios_test.dart'
     show SceneEngine, confirmRichScenes, richSceneEngine, seedGoldenAccounts;
 import 'support/linux_golden_support.dart';
-import 'ui_workflow_test.dart' show pumpWorkflow, workflowHost;
+import 'ui_workflow_test.dart'
+    show pumpWorkflow, settleWorkflowTimers, workflowHost;
 
 const _capabilities = EngineCapabilities(
   vpn: true,
@@ -1315,6 +1316,7 @@ void main() {
             }
             expect(tester.takeException(), isNull);
             expect(find.byType(ErrorWidget), findsNothing);
+            await settleWorkflowTimers(tester);
             await expectLater(
               find.byType(MaterialApp),
               matchesGoldenFile('goldens/linux/${fixture.name}.png'),
@@ -1353,6 +1355,7 @@ void main() {
             await tester.pumpAndSettle();
             expect(tester.takeException(), isNull);
             expect(find.byType(ErrorWidget), findsNothing);
+            await settleWorkflowTimers(tester);
             await expectLater(
               find.byType(MaterialApp),
               matchesGoldenFile('goldens/linux/${fixture.name}.png'),
