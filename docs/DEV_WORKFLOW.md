@@ -58,6 +58,9 @@ gh workflow run dev.yml --ref <branch> -f test_dart=true
 # Resolve Flutter packages and upload the updated pubspec.lock
 gh workflow run dev.yml --ref <branch> -f update_pub_lock=true
 
+# Regenerate the Android Gradle lockfile/verification metadata and run Android checks
+gh workflow run dev.yml --ref <branch> -f update_android_lock=true
+
 # Format Dart in the cloud and download the patch
 gh workflow run dev.yml --ref <branch> -f format_dart=true
 # Generate candidate golden images, then download and review the artifacts

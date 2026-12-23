@@ -30,10 +30,14 @@ on:
         description: Run Flutter widget and unit tests (excluding goldens)
         type: boolean
         default: false
+      update_android_lock:
+        description: Regenerate the Android Gradle dependency lockfile and verify Android host tests
+        type: boolean
+        default: false
 
 concurrency:
-  group: dev-${{ github.event.pull_request.number || github.ref }}${{ inputs.update_goldens && '-goldens' || '' }}${{ inputs.cloud_build && '-build' || '' }}${{ inputs.format_dart && '-format' || '' }}${{ inputs.update_pub_lock && '-pub-lock' || '' }}${{ inputs.analyze_dart && '-analyze' || '' }}${{ inputs.test_dart && '-test' || '' }}
-  cancel-in-progress: ${{ !inputs.update_goldens && !inputs.cloud_build && !inputs.format_dart && !inputs.update_pub_lock && !inputs.analyze_dart && !inputs.test_dart }}
+  group: dev-${{ github.event.pull_request.number || github.ref }}${{ inputs.update_goldens && '-goldens' || '' }}${{ inputs.cloud_build && '-build' || '' }}${{ inputs.format_dart && '-format' || '' }}${{ inputs.update_pub_lock && '-pub-lock' || '' }}${{ inputs.analyze_dart && '-analyze' || '' }}${{ inputs.test_dart && '-test' || '' }}${{ inputs.update_android_lock && '-android-lock' || '' }}
+  cancel-in-progress: ${{ !inputs.update_goldens && !inputs.cloud_build && !inputs.format_dart && !inputs.update_pub_lock && !inputs.analyze_dart && !inputs.test_dart && !inputs.update_android_lock }}
 
 permissions:
   contents: read
@@ -48,7 +52,7 @@ env:
 jobs:
   policy:
     name: Policy, Python, and workflow lint
-    if: &run-dev ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.event_name != 'workflow_dispatch' || (!inputs.update_goldens && !inputs.format_dart && !inputs.update_pub_lock && !inputs.analyze_dart && !inputs.test_dart)) }}
+    if: &run-dev ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.event_name != 'workflow_dispatch' || (!inputs.update_goldens && !inputs.format_dart && !inputs.update_pub_lock && !inputs.analyze_dart && !inputs.test_dart && !inputs.update_android_lock)) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -317,7 +321,7 @@ jobs:
 
   analyze-dart:
     name: Analyze Dart lib and tests
-    if: github.event_name == 'workflow_dispatch' && inputs.analyze_dart && !inputs.test_dart && !inputs.update_goldens && !inputs.format_dart && !inputs.cloud_build && !inputs.update_pub_lock
+    if: github.event_name == 'workflow_dispatch' && inputs.analyze_dart && !inputs.test_dart && !inputs.update_android_lock && !inputs.update_goldens && !inputs.format_dart && !inputs.cloud_build && !inputs.update_pub_lock
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -352,7 +356,7 @@ jobs:
 
   test-dart:
     name: Flutter widget and unit tests
-    if: github.event_name == 'workflow_dispatch' && inputs.test_dart && !inputs.update_goldens && !inputs.format_dart && !inputs.cloud_build && !inputs.update_pub_lock && !inputs.analyze_dart
+    if: github.event_name == 'workflow_dispatch' && inputs.test_dart && !inputs.update_android_lock && !inputs.update_goldens && !inputs.format_dart && !inputs.cloud_build && !inputs.update_pub_lock && !inputs.analyze_dart
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -380,9 +384,87 @@ jobs:
         working-directory: apps/usque_gui
         run: flutter --suppress-analytics test --no-pub --exclude-tags golden
 
+  update-android-lock:
+    name: Regenerate Android Gradle lockfile and verify Android tests
+    if: github.event_name == 'workflow_dispatch' && inputs.update_android_lock && !inputs.update_goldens && !inputs.format_dart && !inputs.cloud_build && !inputs.update_pub_lock && !inputs.analyze_dart && !inputs.test_dart
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Flutter from pinned commit
+        run: |
+          mkdir -p "$RUNNER_TEMP/flutter"
+          git -C "$RUNNER_TEMP/flutter" init
+          git -C "$RUNNER_TEMP/flutter" remote add origin https://github.com/flutter/flutter.git
+          git -C "$RUNNER_TEMP/flutter" fetch --depth 1 origin \
+            "refs/tags/$FLUTTER_VERSION:refs/tags/$FLUTTER_VERSION"
+          git -C "$RUNNER_TEMP/flutter" checkout --detach "refs/tags/$FLUTTER_VERSION"
+          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = "$FLUTTER_COMMIT"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+
+      - name: Install Android SDK packages
+        run: |
+          android_sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          test -n "$android_sdk"
+          sdkmanager="$android_sdk/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$sdkmanager"
+          "$sdkmanager" \
+            "platforms;android-36" \
+            "build-tools;36.0.0" \
+            "ndk;29.0.14206865" \
+            "cmake;3.22.1"
+
+      - name: Resolve locked Flutter packages
+        working-directory: apps/usque_gui
+        run: flutter --suppress-analytics pub get --enforce-lockfile
+
+      - name: Generate Android local build configuration
+        working-directory: apps/usque_gui
+        run: flutter --suppress-analytics build apk --debug --config-only --no-pub
+
+      - name: Regenerate Gradle dependency lockfile and verification metadata
+        working-directory: apps/usque_gui/android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --write-verification-metadata sha256 :app:dependencies --write-locks
+
+      - name: Upload Gradle lockfile
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gradle-lockfile
+          path: apps/usque_gui/android/app/gradle.lockfile
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload Gradle verification metadata
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gradle-verification-metadata
+          path: apps/usque_gui/android/gradle/verification-metadata.xml
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Verify Android unit tests, ktlint, and lint
+        working-directory: apps/usque_gui/android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon :app:ktlintCheck :app:testDebugUnitTest :app:lintDebug
+
   update-pub-lock:
     name: Upload resolved pubspec.lock
-    if: github.event_name == 'workflow_dispatch' && inputs.update_pub_lock && !inputs.update_goldens && !inputs.format_dart && !inputs.cloud_build && !inputs.analyze_dart && !inputs.test_dart
+    if: github.event_name == 'workflow_dispatch' && inputs.update_pub_lock && !inputs.update_android_lock && !inputs.update_goldens && !inputs.format_dart && !inputs.cloud_build && !inputs.analyze_dart && !inputs.test_dart
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -416,7 +498,7 @@ jobs:
 
   format-dart:
     name: Upload dart format patch
-    if: github.event_name == 'workflow_dispatch' && inputs.format_dart && !inputs.update_goldens && !inputs.cloud_build && !inputs.update_pub_lock && !inputs.analyze_dart && !inputs.test_dart
+    if: github.event_name == 'workflow_dispatch' && inputs.format_dart && !inputs.update_android_lock && !inputs.update_goldens && !inputs.cloud_build && !inputs.update_pub_lock && !inputs.analyze_dart && !inputs.test_dart && !inputs.update_android_lock
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -461,7 +543,7 @@ jobs:
 
   cloud-build:
     name: Cloud debug build (Rust workspace and Linux preview)
-    if: github.event_name == 'workflow_dispatch' && inputs.cloud_build && !inputs.update_goldens && !inputs.format_dart && !inputs.update_pub_lock && !inputs.analyze_dart && !inputs.test_dart
+    if: github.event_name == 'workflow_dispatch' && inputs.cloud_build && !inputs.update_android_lock && !inputs.update_goldens && !inputs.format_dart && !inputs.update_pub_lock && !inputs.analyze_dart && !inputs.test_dart && !inputs.update_android_lock
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
