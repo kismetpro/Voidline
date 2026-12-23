@@ -449,7 +449,9 @@ class _ProxyScreenState extends State<ProxyScreen> {
           child: SwitchListTile(
             key: ValueKey(socks5 ? 'proxy-socks5-switch' : 'proxy-http-switch'),
             contentPadding: EdgeInsets.zero,
-            secondary: RowLeadingIcon(socks5 ? LucideIcons.network : LucideIcons.globe),
+            secondary: RowLeadingIcon(
+              socks5 ? LucideIcons.network : LucideIcons.globe,
+            ),
             title: Text(
               strings.get(socks5 ? 'socks_listener' : 'http_listener'),
             ),

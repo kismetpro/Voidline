@@ -113,7 +113,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       child: SwitchListTile(
                         key: const ValueKey('settings-kill-switch-row'),
                         contentPadding: EdgeInsets.zero,
-                        secondary: const RowLeadingIcon(LucideIcons.shieldCheck),
+                        secondary: const RowLeadingIcon(
+                          LucideIcons.shieldCheck,
+                        ),
                         title: Text(strings.get('kill_switch')),
                         subtitle: Text(
                           strings.get(
@@ -272,7 +274,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           SwitchListTile(
                             key: const ValueKey('settings-hide-recents'),
                             contentPadding: EdgeInsets.zero,
-                            secondary: const RowLeadingIcon(LucideIcons.layers3),
+                            secondary: const RowLeadingIcon(
+                              LucideIcons.layers3,
+                            ),
                             title: Text(strings.get('hide_from_recents')),
                             subtitle: Text(
                               controller.recentsSettingsError
@@ -304,7 +308,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         padding: RowInsets.tile,
                         child: SwitchListTile(
                           contentPadding: EdgeInsets.zero,
-                          secondary: const RowLeadingIcon(LucideIcons.panelTopClose),
+                          secondary: const RowLeadingIcon(
+                            LucideIcons.panelTopClose,
+                          ),
                           title: Text(strings.get('close_to_tray')),
                           subtitle: controller.trayAvailable
                               ? null

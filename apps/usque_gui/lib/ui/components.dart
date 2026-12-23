@@ -1692,7 +1692,6 @@ class MetricTile extends StatelessWidget {
   }
 }
 
-
 String formatRate(int bytesPerSecond) {
   if (bytesPerSecond < 1000) {
     return '$bytesPerSecond B/s';
