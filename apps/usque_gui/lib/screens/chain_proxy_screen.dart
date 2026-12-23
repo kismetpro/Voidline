@@ -310,7 +310,7 @@ class _ChainProxyScreenState extends State<ChainProxyScreen> {
                         : 'chain-proxy-toggle',
                   ),
                   contentPadding: EdgeInsets.zero,
-                  secondary: const Icon(LucideIcons.link),
+                  secondary: const RowLeadingIcon(LucideIcons.link),
                   title: Text(_app.strings.chain('enable')),
                   subtitle: Text(_app.strings.chain('scope')),
                   value: enabled,

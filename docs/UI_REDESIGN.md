@@ -81,9 +81,18 @@ engine recipe.
 - **Onboarding**: uses the new theme, tonal brand gradient, pill actions and
   the existing hand-off animation.
 - **Shared components**: `ExpressiveHeroCard` (M3E card with material_expressive
-  icon plate and metadata chips), `MetricTile`, `MetaChip`, expressive icon
-  plates on `ContentHeading`/`LinkRow`, and responsive wrapping at large text
-  sizes.
+  icon plate and metadata chips), `MetricTile`, `MetaChip`, and the unified
+  neutral `RowLeadingIcon` used across LinkRows, switch rows, settings pickers
+  and section headings. Accent fills are reserved for active/selected states.
+- **Minimal pass**: removed decorative group-label icons, neutralised metadata
+  chips and row leading icons, tightened group spacing, compacted hero cards,
+  simplified quality readouts to plain label/value columns, turned the log
+  export into a compact card, and aligned hero trailing controls to the card
+  edge. Settings' account hero now opens Accounts directly.
+- **Robustness**: hero chips and trailing controls wrap or stack at 200% text
+  and narrow widths; diagnostics metrics stay readable; settings/switch rows
+  share one title column; long network-quality labels keep their protocol
+  names.
 
 ## Verification
 

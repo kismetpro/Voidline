@@ -943,29 +943,8 @@ class _AccountGlyphTile extends StatelessWidget {
   final bool lit;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return ExcludeSemantics(
-      child: Container(
-        width: 44,
-        height: 44,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: lit
-              ? theme.colorScheme.primaryContainer
-              : theme.colorScheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(15),
-        ),
-        child: Icon(
-          icon,
-          size: 21,
-          color: lit
-              ? theme.colorScheme.onPrimaryContainer
-              : theme.colorScheme.onSurfaceVariant,
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      RowLeadingIcon(icon, size: 44, emphasized: lit);
 }
 
 /// The account's kind in words (with a Zero Trust organization), or why its

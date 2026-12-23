@@ -82,12 +82,12 @@ class DiagnosticExportPanel extends StatelessWidget {
     ),
     builder: (context, view) {
       final strings = controller.strings;
-      return ExpressiveHeroCard(
-        icon: LucideIcons.logs,
-        title: strings.get('logs'),
-        subtitle: strings.get('diag_logs_subtitle'),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+      return Panel(
+        padding: const EdgeInsets.all(18),
+        child: ContentSection(
+          icon: LucideIcons.logs,
+          title: strings.get('logs'),
+          subtitle: strings.get('diag_logs_subtitle'),
           children: <Widget>[
             if (view.path case final path?) ...<Widget>[
               SelectableText(

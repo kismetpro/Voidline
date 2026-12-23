@@ -107,7 +107,7 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
               children: <Widget>[
                 _DiagnosticsBanners(controller: controller),
                 PanelStack(
-                  spacing: 32,
+                  spacing: 24,
                   children: <Widget>[
                     DiagnosticRunPanel(controller: controller),
                     if (view.hasSession)
