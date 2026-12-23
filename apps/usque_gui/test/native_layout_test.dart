@@ -231,7 +231,9 @@ void main() {
           final text = tester.widget<Text>(find.text(tone.name));
           final context = tester.element(find.text(tone.name));
           final foreground = text.style!.color!.computeLuminance();
-          final background = VoidlineTokens.of(context).canvas.computeLuminance();
+          final background = VoidlineTokens.of(
+            context,
+          ).canvas.computeLuminance();
           final contrast = foreground > background
               ? (foreground + 0.05) / (background + 0.05)
               : (background + 0.05) / (foreground + 0.05);

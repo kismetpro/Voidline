@@ -69,7 +69,9 @@ void main() {
             ].contains(locale);
             await tester.pumpWidget(
               MaterialApp(
-                theme: scale == 1 ? VoidlineTheme.light() : VoidlineTheme.dark(),
+                theme: scale == 1
+                    ? VoidlineTheme.light()
+                    : VoidlineTheme.dark(),
                 home: Scaffold(
                   body: MediaQuery(
                     data: MediaQueryData(

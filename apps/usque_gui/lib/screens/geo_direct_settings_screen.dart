@@ -404,8 +404,10 @@ class _GeoDirectSettingsScreenState extends State<GeoDirectSettingsScreen> {
               key: const ValueKey('bypass-country-list'),
               shrinkWrap: true,
               itemCount: countries.length,
-              separatorBuilder: (context, _) =>
-                  Divider(height: 1, color: VoidlineTokens.of(context).hairline),
+              separatorBuilder: (context, _) => Divider(
+                height: 1,
+                color: VoidlineTokens.of(context).hairline,
+              ),
               itemBuilder: (context, index) {
                 final country = countries[index];
                 final entry = byCode[country.code];

@@ -38,7 +38,9 @@ class CountryFlag extends StatelessWidget {
           child: kCountryFlagCodes.contains(code)
               ? Container(
                   foregroundDecoration: BoxDecoration(
-                    border: Border.all(color: VoidlineTokens.of(context).hairline),
+                    border: Border.all(
+                      color: VoidlineTokens.of(context).hairline,
+                    ),
                   ),
                   child: Image.asset(
                     'assets/flags/w80/$code.png',

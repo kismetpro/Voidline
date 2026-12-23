@@ -81,9 +81,8 @@ class PageFrame extends StatelessWidget {
                             titleWidget ??
                                 Text(
                                   title,
-                                  style: theme.textTheme.headlineMedium?.copyWith(
-                                    letterSpacing: -0.5,
-                                  ),
+                                  style: theme.textTheme.headlineMedium
+                                      ?.copyWith(letterSpacing: -0.5),
                                 ),
                             if (subtitle != null) ...<Widget>[
                               const SizedBox(height: 8),
@@ -903,10 +902,7 @@ class _PanelState extends State<Panel> {
       ),
       child: Material(
         color: widget.color ?? theme.colorScheme.surfaceContainerLow,
-        animationDuration: VoidlineMotion.of(
-          context,
-          VoidlineMotion.base,
-        ),
+        animationDuration: VoidlineMotion.of(context, VoidlineMotion.base),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(VoidlineRadii.card),
           side: border,

@@ -18,7 +18,11 @@ abstract final class SetupHandoffTiming {
   static const Interval motif = Interval(0.2, 0.45, curve: VoidlineMotion.exit);
 
   /// Setup's opaque canvas, revealing the shell beneath.
-  static const Interval canvas = Interval(0.2, 0.55, curve: VoidlineMotion.exit);
+  static const Interval canvas = Interval(
+    0.2,
+    0.55,
+    curve: VoidlineMotion.exit,
+  );
 
   /// The brand pane narrowing to the rail and its mark moving onto the rail's.
   static const Interval collapse = Interval(

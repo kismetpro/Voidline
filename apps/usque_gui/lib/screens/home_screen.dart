@@ -171,7 +171,10 @@ class _DesktopHome extends StatelessWidget {
             controller: controller,
             onOpenChainProxy: onOpenChainProxy,
           ),
-          if (fill) const Spacer() else const SizedBox(height: VoidlineSpace.xxs),
+          if (fill)
+            const Spacer()
+          else
+            const SizedBox(height: VoidlineSpace.xxs),
           Divider(height: 1, color: VoidlineTokens.of(context).hairline),
           const SizedBox(height: VoidlineSpace.s),
           HomeLocalProxies(controller: controller),

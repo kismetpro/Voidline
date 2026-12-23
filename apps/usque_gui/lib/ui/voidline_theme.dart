@@ -653,7 +653,10 @@ class VoidlineTheme {
         backgroundColor: tokens.canvas,
         indicatorColor: scheme.primaryContainer,
         indicatorShape: const StadiumBorder(),
-        selectedIconTheme: IconThemeData(color: scheme.onPrimaryContainer, size: 23),
+        selectedIconTheme: IconThemeData(
+          color: scheme.onPrimaryContainer,
+          size: 23,
+        ),
         unselectedIconTheme: IconThemeData(
           color: scheme.onSurfaceVariant,
           size: 23,
@@ -704,8 +707,7 @@ class VoidlineTheme {
               : scheme.surfaceContainerHighest,
         ),
         trackOutlineColor: WidgetStateProperty.resolveWith(
-          (states) =>
-              states.contains(WidgetState.selected)
+          (states) => states.contains(WidgetState.selected)
               ? Colors.transparent
               : scheme.outline,
         ),
