@@ -658,10 +658,7 @@ void main() {
       expect(
         tester
             .widgetList<Semantics>(
-              find.descendant(
-                of: panel,
-                matching: find.byType(Semantics),
-              ),
+              find.descendant(of: panel, matching: find.byType(Semantics)),
             )
             .any((semantics) => semantics.properties.button == true),
         isTrue,
