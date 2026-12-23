@@ -20,7 +20,6 @@ import 'profiles_screen.dart';
 import 'proxy_section.dart';
 import 'settings_screen.dart';
 
-
 const double _railMinWidth = 78;
 const double _railMinExtendedWidth = 232;
 const double _railLogoSize = 30;
@@ -734,9 +733,7 @@ class _ShellScreenState extends State<ShellScreen> {
                                     List<NavigationDestination>.generate(
                                       labels.length,
                                       (index) => NavigationDestination(
-                                        icon: Icon(
-                                          _icons[sections[index]],
-                                        ),
+                                        icon: Icon(_icons[sections[index]]),
                                         selectedIcon: Icon(
                                           _icons[sections[index]],
                                         ),
