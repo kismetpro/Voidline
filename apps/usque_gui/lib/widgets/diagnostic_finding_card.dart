@@ -44,9 +44,7 @@ class DiagnosticFindingCard extends StatelessWidget {
             : theme.colorScheme.surfaceContainerHigh.withValues(alpha: 0.55),
         shape: RoundedRectangleBorder(
           side: BorderSide(
-            color: emphasized
-                ? color.withValues(alpha: 0.30)
-                : tokens.hairline,
+            color: emphasized ? color.withValues(alpha: 0.30) : tokens.hairline,
           ),
           borderRadius: BorderRadius.circular(VoidlineRadii.control + 2),
         ),
@@ -54,120 +52,124 @@ class DiagnosticFindingCard extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          if (observation != null) ...<Widget>[
-            Text(
-              '${diagnosticObservationSourceLabel(strings, observation.source)} · ${diagnosticObservationAvailabilityLabel(strings, observation.availability)}',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 10),
-          ],
-          if (failure != null) ...<Widget>[
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Expanded(
-                  child: Text(
-                    diagnosticFailureTitle(strings, failure.code),
-                    style: theme.textTheme.titleSmall,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              if (observation != null) ...<Widget>[
+                Text(
+                  '${diagnosticObservationSourceLabel(strings, observation.source)} · ${diagnosticObservationAvailabilityLabel(strings, observation.availability)}',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
-                const SizedBox(width: 12),
-                Flexible(
-                  child: Text(
-                    failure.code,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.end,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      fontFamily: VoidlineFonts.mono,
-                      fontFamilyFallback: VoidlineFonts.monoFallback,
-                      color: color,
-                    ),
-                  ),
-                ),
+                const SizedBox(height: 10),
               ],
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: <Widget>[
-                _Fact(label: strings.get('diag_stage'), value: failure.stage),
-                if (failure.transport != null)
-                  _Fact(
-                    label: strings.get('transport'),
-                    value: failure.transport!,
-                  ),
-                if (failure.addressFamily != null)
-                  _Fact(
-                    label: strings.get('diag_family'),
-                    value: failure.addressFamily!,
-                  ),
-                _Fact(
-                  label: strings.get('diag_retryable'),
-                  value: _yesNo(strings, failure.retryable),
-                ),
-                _Fact(
-                  label: strings.get('diag_fallback_allowed'),
-                  value: _yesNo(strings, failure.fallbackAllowed),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Text(
-              diagnosticRemediation(strings, remediation),
-              style: theme.textTheme.bodyMedium,
-            ),
-            const SizedBox(height: 12),
-            Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: OutlinedButton.icon(
-                onPressed: () => _copySupportInfo(context, failure),
-                icon: const Icon(LucideIcons.copy, size: 17),
-                label: Text(strings.get('diag_copy_support')),
-              ),
-            ),
-          ] else ...<Widget>[
-            Text(
-              finding.status == DiagnosticCheckStatus.skipped &&
-                      finding.dependencyReason?.isNotEmpty == true
-                  ? diagnosticSkipReason(strings, finding)
-                  : _summaryText(strings, finding),
-              style: theme.textTheme.bodyMedium,
-            ),
-            if (remediation.isNotEmpty && remediation != 'none') ...<Widget>[
-              const SizedBox(height: 12),
-              Text(
-                diagnosticRemediation(strings, remediation),
-                style: theme.textTheme.bodyMedium,
-              ),
-            ],
-          ],
-          if (evidence.isNotEmpty) ...<Widget>[
-            const SizedBox(height: 10),
-            ExpansionTile(
-              key: PageStorageKey<String>('evidence-${finding.checkId}'),
-              title: Text(strings.get('technical_details')),
-              expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
-              childrenPadding: const EdgeInsets.all(12),
-              children: evidence.indexed
-                  .map(
-                    (entry) => SelectableText(
-                      key: PageStorageKey<String>(
-                        'evidence-value-${finding.checkId}-${entry.$1}',
+              if (failure != null) ...<Widget>[
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        diagnosticFailureTitle(strings, failure.code),
+                        style: theme.textTheme.titleSmall,
                       ),
-                      entry.$2,
-                      style: VoidlineTheme.mono(context, size: 12),
                     ),
-                  )
-                  .toList(growable: false),
-            ),
-          ],
-        ],
+                    const SizedBox(width: 12),
+                    Flexible(
+                      child: Text(
+                        failure.code,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.end,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          fontFamily: VoidlineFonts.mono,
+                          fontFamilyFallback: VoidlineFonts.monoFallback,
+                          color: color,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: <Widget>[
+                    _Fact(
+                      label: strings.get('diag_stage'),
+                      value: failure.stage,
+                    ),
+                    if (failure.transport != null)
+                      _Fact(
+                        label: strings.get('transport'),
+                        value: failure.transport!,
+                      ),
+                    if (failure.addressFamily != null)
+                      _Fact(
+                        label: strings.get('diag_family'),
+                        value: failure.addressFamily!,
+                      ),
+                    _Fact(
+                      label: strings.get('diag_retryable'),
+                      value: _yesNo(strings, failure.retryable),
+                    ),
+                    _Fact(
+                      label: strings.get('diag_fallback_allowed'),
+                      value: _yesNo(strings, failure.fallbackAllowed),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  diagnosticRemediation(strings, remediation),
+                  style: theme.textTheme.bodyMedium,
+                ),
+                const SizedBox(height: 12),
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: OutlinedButton.icon(
+                    onPressed: () => _copySupportInfo(context, failure),
+                    icon: const Icon(LucideIcons.copy, size: 17),
+                    label: Text(strings.get('diag_copy_support')),
+                  ),
+                ),
+              ] else ...<Widget>[
+                Text(
+                  finding.status == DiagnosticCheckStatus.skipped &&
+                          finding.dependencyReason?.isNotEmpty == true
+                      ? diagnosticSkipReason(strings, finding)
+                      : _summaryText(strings, finding),
+                  style: theme.textTheme.bodyMedium,
+                ),
+                if (remediation.isNotEmpty &&
+                    remediation != 'none') ...<Widget>[
+                  const SizedBox(height: 12),
+                  Text(
+                    diagnosticRemediation(strings, remediation),
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                ],
+              ],
+              if (evidence.isNotEmpty) ...<Widget>[
+                const SizedBox(height: 10),
+                ExpansionTile(
+                  key: PageStorageKey<String>('evidence-${finding.checkId}'),
+                  title: Text(strings.get('technical_details')),
+                  expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+                  childrenPadding: const EdgeInsets.all(12),
+                  children: evidence.indexed
+                      .map(
+                        (entry) => SelectableText(
+                          key: PageStorageKey<String>(
+                            'evidence-value-${finding.checkId}-${entry.$1}',
+                          ),
+                          entry.$2,
+                          style: VoidlineTheme.mono(context, size: 12),
+                        ),
+                      )
+                      .toList(growable: false),
+                ),
+              ],
+            ],
           ),
         ),
       ),
