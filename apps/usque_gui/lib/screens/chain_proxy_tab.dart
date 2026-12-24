@@ -817,7 +817,6 @@ class _ChainProxyTabScreenState extends State<ChainProxyTabScreen> {
     _TabView view,
     AppStrings strings,
   ) {
-    final theme = Theme.of(context);
     if (!(_app.engineCapabilities?.vpnGateTcp ?? false)) {
       return <Widget>[
         WarningBanner(
