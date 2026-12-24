@@ -387,11 +387,10 @@ class _RingPainter extends CustomPainter {
           ..drawCircle(tip, 9, Paint()..color = accent.withValues(alpha: 0.14))
           ..drawCircle(tip, 3.6, Paint()..color = accent);
       case RingMode.steady:
-        lit
-          ..shader = SweepGradient(
-            colors: <Color>[accent.withValues(alpha: 0.78), accent, accent],
-            stops: const <double>[0, 0.55, 1],
-          ).createShader(rect);
+        lit.shader = SweepGradient(
+          colors: <Color>[accent.withValues(alpha: 0.78), accent, accent],
+          stops: const <double>[0, 0.55, 1],
+        ).createShader(rect);
         canvas.drawArc(rect, -math.pi / 2, 2 * math.pi * closed, false, lit);
         if (closed > 0.02) {
           final double angle = -math.pi / 2 + 2 * math.pi * closed;

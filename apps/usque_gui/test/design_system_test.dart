@@ -515,18 +515,12 @@ void main() {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
-                      child: DropdownButtonFormField<int>(
+                      child: VoidlineDropdownFormField<int>(
                         key: const ValueKey('picker'),
-                        initialValue: 1,
-                        isExpanded: true,
-                        style: FieldDropdown.valueStyle(context),
-                        iconSize: FieldDropdown.iconSize,
-                        decoration: FieldDropdown.decoration(
-                          context,
-                          labelText: 'Picker',
-                        ),
-                        items: const [
-                          DropdownMenuItem(value: 1, child: Text('One')),
+                        value: 1,
+                        label: 'Picker',
+                        entries: const <VoidlineDropdownEntry<int>>[
+                          VoidlineDropdownEntry<int>(1, 'One'),
                         ],
                         onChanged: (_) {},
                       ),

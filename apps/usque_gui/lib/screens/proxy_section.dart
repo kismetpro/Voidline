@@ -25,10 +25,10 @@ class ProxySection extends StatefulWidget {
   final VoidCallback? onInteractionChanged;
 
   @override
-  State<ProxySection> createState() => _ProxySectionState();
+  State<ProxySection> createState() => ProxySectionState();
 }
 
-class _ProxySectionState extends State<ProxySection> {
+class ProxySectionState extends State<ProxySection> {
   late final _active = ValueNotifier(widget.active);
 
   @override

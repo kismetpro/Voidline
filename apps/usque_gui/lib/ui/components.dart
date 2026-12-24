@@ -903,11 +903,12 @@ class VoidlineDropdownFormField<T> extends FormField<T> {
     this.label,
     this.hintText,
     this.helperText,
-    this.enabled = true,
+    bool enabled = true,
     this.focusNode,
     super.validator,
     super.autovalidateMode,
-  }) : super(
+  }) : fieldEnabled = enabled,
+       super(
          initialValue: value,
          builder: (field) => VoidlineDropdown<T>(
            value: field.value,
@@ -927,13 +928,13 @@ class VoidlineDropdownFormField<T> extends FormField<T> {
          ),
        );
 
-  final T value;
+  final T? value;
   final List<VoidlineDropdownEntry<T>> entries;
   final ValueChanged<T>? onChanged;
   final String? label;
   final String? hintText;
   final String? helperText;
-  final bool enabled;
+  final bool fieldEnabled;
   final FocusNode? focusNode;
 
   @override
@@ -942,10 +943,11 @@ class VoidlineDropdownFormField<T> extends FormField<T> {
 
 class _VoidlineDropdownFormFieldState<T> extends FormFieldState<T> {
   @override
-  void didUpdateWidget(covariant VoidlineDropdownFormField<T> oldWidget) {
+  void didUpdateWidget(covariant FormField<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.value != value) {
-      setValue(widget.value);
+    final host = widget as VoidlineDropdownFormField<T>;
+    if (host.value != value) {
+      setValue(host.value);
     }
   }
 }
