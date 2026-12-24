@@ -540,11 +540,7 @@ class _OutputControl extends StatelessWidget {
             padding: const EdgeInsets.only(top: 2),
             child: Semantics(
               label: title,
-              child: Switch(
-                key: switchKey,
-                value: value,
-                onChanged: onChanged,
-              ),
+              child: Switch(key: switchKey, value: value, onChanged: onChanged),
             ),
           ),
         ],

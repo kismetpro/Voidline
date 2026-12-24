@@ -362,10 +362,9 @@ void main() {
           ),
         ),
       );
-      final selector = tester
-          .widget<VoidlineDropdownFormField<WarpDnsMode>>(
-            find.byType(VoidlineDropdownFormField<WarpDnsMode>),
-          );
+      final selector = tester.widget<VoidlineDropdownFormField<WarpDnsMode>>(
+        find.byType(VoidlineDropdownFormField<WarpDnsMode>),
+      );
       expect(
         selector.entries
             .where((entry) => entry.value != WarpDnsMode.plain)

@@ -430,8 +430,7 @@ class _ScenarioEditorScreenState extends State<ScenarioEditorScreen> {
                       ],
                       onChanged: _saving
                           ? null
-                          : (value) =>
-                                _edit(_draft.copyWith(transport: value)),
+                          : (value) => _edit(_draft.copyWith(transport: value)),
                     ),
                   ],
                 ),

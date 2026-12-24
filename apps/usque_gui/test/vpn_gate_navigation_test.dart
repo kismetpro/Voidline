@@ -202,9 +202,7 @@ void main() {
     },
   );
 
-  testWidgets('switching tabs preserves the inline Gate draft', (
-    tester,
-  ) async {
+  testWidgets('switching tabs preserves the inline Gate draft', (tester) async {
     final engine = GateEngine();
     final app = await openGate(tester, engine);
     await tester.tap(find.byKey(const ValueKey('vpn-gate-toggle')));
@@ -250,54 +248,49 @@ void main() {
     );
   });
 
-  testWidgets(
-    'rail breakpoints keep the same inline Gate draft',
-    (tester) async {
-      final app = await openGate(tester, GateEngine());
-      await tester.tap(find.byKey(const ValueKey('vpn-gate-toggle')));
+  testWidgets('rail breakpoints keep the same inline Gate draft', (
+    tester,
+  ) async {
+    final app = await openGate(tester, GateEngine());
+    await tester.tap(find.byKey(const ValueKey('vpn-gate-toggle')));
+    await tester.pumpAndSettle();
+    final node = find.byKey(ValueKey('vpn-gate-node-${server.id}'));
+    await tester.ensureVisible(node);
+    await tester.tap(node);
+    await tester.pumpAndSettle();
+    final state = tester.state(find.byType(VpnGateChainEditor));
+    final scrollable = find
+        .descendant(
+          of: find.byType(VpnGateChainEditor),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    for (final width in [900.0, 700.0, 390.0, 1200.0, 390.0]) {
+      tester.view.physicalSize = Size(width, 1000);
       await tester.pumpAndSettle();
-      final node = find.byKey(ValueKey('vpn-gate-node-${server.id}'));
-      await tester.ensureVisible(node);
-      await tester.tap(node);
-      await tester.pumpAndSettle();
-      final state = tester.state(find.byType(VpnGateChainEditor));
-      final scrollable = find
-          .descendant(
-            of: find.byType(VpnGateChainEditor),
-            matching: find.byType(Scrollable),
-          )
-          .first;
-      for (final width in [900.0, 700.0, 390.0, 1200.0, 390.0]) {
-        tester.view.physicalSize = Size(width, 1000);
+      expect(tester.state(find.byType(VpnGateChainEditor)), same(state));
+      // The taller phone layout can lay the row out beyond the viewport;
+      // the draft must survive regardless of where the row ends up.
+      if (node.evaluate().isEmpty) {
+        await tester.dragUntilVisible(node, scrollable, const Offset(0, -160));
         await tester.pumpAndSettle();
-        expect(tester.state(find.byType(VpnGateChainEditor)), same(state));
-        // The taller phone layout can lay the row out beyond the viewport;
-        // the draft must survive regardless of where the row ends up.
-        if (node.evaluate().isEmpty) {
-          await tester.dragUntilVisible(
-            node,
-            scrollable,
-            const Offset(0, -160),
-          );
-          await tester.pumpAndSettle();
-        }
-        expect(
-          tester.widget<RadioListTile<(String, String)>>(node).selected,
-          isTrue,
-        );
-        expect(
-          find.byType(NavigationRail),
-          width >= 760 ? findsOneWidget : findsNothing,
-        );
-        expect(
-          find.byType(NavigationBar),
-          width >= 760 ? findsNothing : findsOneWidget,
-        );
-        expect(tester.takeException(), isNull);
       }
-      expect(app.section, AppSection.proxy);
-    },
-  );
+      expect(
+        tester.widget<RadioListTile<(String, String)>>(node).selected,
+        isTrue,
+      );
+      expect(
+        find.byType(NavigationRail),
+        width >= 760 ? findsOneWidget : findsNothing,
+      );
+      expect(
+        find.byType(NavigationBar),
+        width >= 760 ? findsNothing : findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    }
+    expect(app.section, AppSection.proxy);
+  });
 
   testWidgets('leaving cancels an unfinished favorite without saving it', (
     tester,

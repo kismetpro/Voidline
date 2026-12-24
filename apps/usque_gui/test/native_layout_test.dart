@@ -261,7 +261,10 @@ void main() {
           reason: section.name,
         );
         if (section == AppSection.proxy) {
-          expect(find.byKey(const ValueKey('chain-proxy-root')), findsOneWidget);
+          expect(
+            find.byKey(const ValueKey('chain-proxy-root')),
+            findsOneWidget,
+          );
         }
         expect(find.byType(StatusPill), findsNothing, reason: section.name);
         expect(tester.takeException(), isNull);

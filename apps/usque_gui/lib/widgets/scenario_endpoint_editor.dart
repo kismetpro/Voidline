@@ -448,9 +448,7 @@ class ScenarioEndpointEditorState extends State<ScenarioEndpointEditor> {
               }),
             ),
         ],
-        onChanged: widget.enabled
-            ? (value) => _emit(policy: value)
-            : null,
+        onChanged: widget.enabled ? (value) => _emit(policy: value) : null,
       ),
     );
   }

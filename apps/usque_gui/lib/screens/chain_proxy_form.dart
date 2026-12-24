@@ -174,10 +174,7 @@ class _ProxyDialogState extends State<_ProxyDialog> {
                       if (_canEncrypt) ...['auto', 'doh'],
                       'tcp',
                     ])
-                      VoidlineDropdownEntry<String>(
-                        mode,
-                        s.chain('dns_$mode'),
-                      ),
+                      VoidlineDropdownEntry<String>(mode, s.chain('dns_$mode')),
                   ],
                   onChanged: _busy
                       ? null

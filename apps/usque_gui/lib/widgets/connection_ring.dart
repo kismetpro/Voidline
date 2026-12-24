@@ -272,9 +272,7 @@ class _PowerButtonState extends State<_PowerButton> {
                             height: 24 * widget.contentScale,
                             child: CircularProgressIndicator(
                               strokeWidth: 2.6 * widget.contentScale,
-                              color: enabled
-                                  ? foreground
-                                  : theme.disabledColor,
+                              color: enabled ? foreground : theme.disabledColor,
                             ),
                           )
                         else
@@ -343,7 +341,9 @@ class _RingPainter extends CustomPainter {
       center,
       outer,
       Paint()
-        ..color = accent.withValues(alpha: mode == RingMode.idle ? 0.055 : 0.09),
+        ..color = accent.withValues(
+          alpha: mode == RingMode.idle ? 0.055 : 0.09,
+        ),
     );
     canvas.drawCircle(
       center,

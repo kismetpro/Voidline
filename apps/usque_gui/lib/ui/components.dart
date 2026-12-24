@@ -1014,8 +1014,7 @@ class _VoidlineDropdownState<T> extends State<VoidlineDropdown<T>> {
     final arrowUp = key == LogicalKeyboardKey.arrowUp;
     final arrowDown = key == LogicalKeyboardKey.arrowDown;
     final dismiss =
-        key == LogicalKeyboardKey.escape ||
-        key == LogicalKeyboardKey.goBack;
+        key == LogicalKeyboardKey.escape || key == LogicalKeyboardKey.goBack;
     if (_menuController.isOpen) {
       if (activate && down) {
         _selectHighlighted();
@@ -1208,8 +1207,6 @@ class _VoidlineDropdownFormFieldState<T> extends FormFieldState<T> {
     }
   }
 }
-
-
 
 /// Shared list tile metrics for switch and navigation rows.
 class RowTileTheme extends StatelessWidget {

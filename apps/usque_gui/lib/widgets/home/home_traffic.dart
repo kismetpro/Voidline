@@ -179,8 +179,7 @@ class HomeTrafficCard extends StatelessWidget {
         builder: (context, constraints) {
           // Narrow desktop windows keep the desktop sections, so the traffic
           // heading must also stack when its own card is narrow.
-          final stacked =
-              compact || largeText || constraints.maxWidth < 460;
+          final stacked = compact || largeText || constraints.maxWidth < 460;
           final header = stacked
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,

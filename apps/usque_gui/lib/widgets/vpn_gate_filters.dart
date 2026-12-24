@@ -174,5 +174,4 @@ class VpnGateFilters extends StatelessWidget {
       ),
     );
   }
-
 }

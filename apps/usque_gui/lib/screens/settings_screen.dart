@@ -783,13 +783,11 @@ class _Picker<T> extends StatelessWidget {
     value: value,
     semanticLabel: semanticLabel,
     entries: <VoidlineDropdownEntry<T>>[
-      for (final item in values)
-        VoidlineDropdownEntry<T>(item, labelOf(item)),
+      for (final item in values) VoidlineDropdownEntry<T>(item, labelOf(item)),
     ],
     onChanged: onChanged,
   );
 }
-
 
 class _SettingsHeroView {
   const _SettingsHeroView({
