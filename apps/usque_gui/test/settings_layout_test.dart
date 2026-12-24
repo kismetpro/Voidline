@@ -188,6 +188,24 @@ void main() {
     expect(engine.writes, 2);
   });
 
+  testWidgets('Dynamic color toggle follows the controller preference', (
+    tester,
+  ) async {
+    final app = await pumpWorkflow(
+      tester,
+      WorkflowEngine(),
+      section: AppSection.settings,
+    );
+    final row = find.byKey(const ValueKey('settings-dynamic-color-row'));
+    await tester.ensureVisible(row);
+    await tester.pumpAndSettle();
+    expect(tester.widget<SwitchListTile>(row).value, isTrue);
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(app.dynamicColorEnabled, isFalse);
+    expect(tester.widget<SwitchListTile>(row).value, isFalse);
+  });
+
   testWidgets('failed Kill Switch save keeps the confirmed value and error', (
     tester,
   ) async {

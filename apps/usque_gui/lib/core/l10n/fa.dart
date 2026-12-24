@@ -213,6 +213,9 @@ const Map<String, String> kFaCatalog = <String, String>{
   'theme_system': 'سیستم',
   'theme_light': 'روشن',
   'theme_dark': 'تیره',
+  'dynamic_color': 'رنگ پویا',
+  'dynamic_color_help':
+      'از رنگ‌های تصویر زمینه یا رنگ تأکید سیستم استفاده می‌کند.',
   'language': 'زبان',
   'language_system': 'سیستم',
   'language_en': 'English',

@@ -171,13 +171,13 @@ class HomeConnectionHero extends StatelessWidget {
     final canDisconnectProtectedError =
         view.canDisconnectProtectedError && !pendingStart && !retryCleanup;
     final retry = connection.recoverable && !error
-        ? OutlinedButton.icon(
+        ? FilledButton.tonalIcon(
             onPressed: view.busy ? null : controller.retry,
             icon: const Icon(LucideIcons.refreshCw, size: 18),
             label: Text(strings.get('retry')),
           )
         : canDisconnectProtectedError
-        ? OutlinedButton.icon(
+        ? FilledButton.tonalIcon(
             key: const ValueKey('home-error-disconnect'),
             onPressed: view.busy ? null : controller.disconnect,
             icon: const Icon(LucideIcons.powerOff, size: 18),

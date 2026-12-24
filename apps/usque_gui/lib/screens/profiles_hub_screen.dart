@@ -924,11 +924,6 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
               decoration: BoxDecoration(
                 color: theme.colorScheme.surfaceContainerLow,
                 borderRadius: BorderRadius.circular(VoidlineRadii.card + 4),
-                border: Border.all(
-                  color: theme.colorScheme.outlineVariant.withValues(
-                    alpha: 0.55,
-                  ),
-                ),
               ),
               child: Column(
                 children: [

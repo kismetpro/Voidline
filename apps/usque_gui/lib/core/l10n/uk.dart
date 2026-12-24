@@ -215,6 +215,9 @@ const Map<String, String> kUkCatalog = <String, String>{
   'theme_system': 'Системна',
   'theme_light': 'Світла',
   'theme_dark': 'Темна',
+  'dynamic_color': 'Динамічний колір',
+  'dynamic_color_help':
+      'Використовує кольори шпалер або системного акцентного кольору.',
   'language': 'Мова',
   'language_system': 'Системна',
   'language_en': 'English',

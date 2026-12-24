@@ -211,6 +211,9 @@ const Map<String, String> kThCatalog = <String, String>{
   'theme_system': 'ตามระบบ',
   'theme_light': 'สว่าง',
   'theme_dark': 'มืด',
+  'dynamic_color': 'สีแบบไดนามิก',
+  'dynamic_color_help':
+      'ใช้สีจากวอลเปเปอร์หรือสีเน้นของระบบ',
   'language': 'ภาษา',
   'language_system': 'ตามระบบ',
   'language_en': 'English',

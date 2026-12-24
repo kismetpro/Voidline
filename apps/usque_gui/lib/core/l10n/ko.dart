@@ -200,6 +200,9 @@ const Map<String, String> kKoCatalog = <String, String>{
   'theme_system': '시스템',
   'theme_light': '밝게',
   'theme_dark': '어둡게',
+  'dynamic_color': '동적 색상',
+  'dynamic_color_help':
+      '배경 화면 또는 시스템 강조색에서 색상을 가져옵니다.',
   'language': '언어',
   'language_system': '시스템',
   'language_en': 'English',

@@ -222,6 +222,9 @@ const Map<String, String> kFrCatalog = <String, String>{
   'theme_system': 'Système',
   'theme_light': 'Clair',
   'theme_dark': 'Sombre',
+  'dynamic_color': 'Couleur dynamique',
+  'dynamic_color_help':
+      'Utilise les couleurs du fond d’écran ou de la couleur d’accentuation du système.',
   'language': 'Langue',
   'language_system': 'Système',
   'language_en': 'English',

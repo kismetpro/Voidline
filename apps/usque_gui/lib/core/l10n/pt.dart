@@ -217,6 +217,9 @@ const Map<String, String> kPtCatalog = <String, String>{
   'theme_system': 'Sistema',
   'theme_light': 'Claro',
   'theme_dark': 'Escuro',
+  'dynamic_color': 'Cor dinâmica',
+  'dynamic_color_help':
+      'Usa as cores do papel de parede ou da cor de destaque do sistema.',
   'language': 'Idioma',
   'language_system': 'Sistema',
   'language_en': 'English',

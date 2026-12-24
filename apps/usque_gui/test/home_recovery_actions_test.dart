@@ -93,7 +93,7 @@ void main() {
       app.strings.get('disconnect'),
     );
     expect(
-      find.widgetWithText(OutlinedButton, app.strings.get('retry')),
+      find.widgetWithText(FilledButton, app.strings.get('retry')),
       findsOneWidget,
     );
   });

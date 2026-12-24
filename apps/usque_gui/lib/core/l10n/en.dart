@@ -210,6 +210,9 @@ const Map<String, String> kEnCatalog = <String, String>{
   'theme_system': 'System',
   'theme_light': 'Light',
   'theme_dark': 'Dark',
+  'dynamic_color': 'Dynamic color',
+  'dynamic_color_help':
+      'Use colors from your system wallpaper or accent color.',
   'language': 'Language',
   'language_system': 'System',
   'language_en': 'English',

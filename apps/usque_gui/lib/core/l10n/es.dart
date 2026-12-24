@@ -220,6 +220,9 @@ const Map<String, String> kEsCatalog = <String, String>{
   'theme_system': 'Sistema',
   'theme_light': 'Claro',
   'theme_dark': 'Oscuro',
+  'dynamic_color': 'Color dinámico',
+  'dynamic_color_help':
+      'Usa colores del fondo de pantalla o del color de acento del sistema.',
   'language': 'Idioma',
   'language_system': 'Sistema',
   'language_en': 'English',

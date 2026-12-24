@@ -570,6 +570,7 @@ class _ShellScreenState extends State<ShellScreen> {
                 ControllerSelector<
                   ({
                     ThemePreference theme,
+                    bool dynamicColorEnabled,
                     LocalePreference locale,
                     bool startOnBoot,
                     bool closeToTray,
@@ -599,6 +600,7 @@ class _ShellScreenState extends State<ShellScreen> {
                       controller.section == AppSection.settings,
                   selector: (controller) => (
                     theme: controller.themePreference,
+                    dynamicColorEnabled: controller.dynamicColorEnabled,
                     locale: controller.localePreference,
                     startOnBoot: controller.startOnBoot,
                     closeToTray: controller.closeToTray,

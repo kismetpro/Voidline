@@ -220,6 +220,9 @@ const Map<String, String> kDeCatalog = <String, String>{
   'theme_system': 'System',
   'theme_light': 'Hell',
   'theme_dark': 'Dunkel',
+  'dynamic_color': 'Dynamische Farben',
+  'dynamic_color_help':
+      'Verwendet Farben aus dem Hintergrundbild oder der Systemakzentfarbe.',
   'language': 'Sprache',
   'language_system': 'System',
   'language_en': 'English',
