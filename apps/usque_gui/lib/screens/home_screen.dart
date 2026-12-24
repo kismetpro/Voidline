@@ -206,10 +206,7 @@ class _DesktopHome extends StatelessWidget {
                   const SizedBox(width: _cardGap),
                   SizedBox(
                     width: outputsWidth,
-                    child: Panel(
-                      padding: outputsPadding,
-                      child: outputs(),
-                    ),
+                    child: Panel(padding: outputsPadding, child: outputs()),
                   ),
                 ],
               ),

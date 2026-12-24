@@ -312,94 +312,94 @@ class _ProxyScreenState extends State<ProxyScreen> {
       saving: _saving,
       child: Column(
         children: [
-        Expanded(
-          child: PageFrame(
-            title: strings.get('proxy'),
-            contentWidth: 880,
-            subtitle: strings.get('proxy_subtitle'),
-            backLabel: widget.showBack ? strings.get('back') : null,
-            child: Form(
-              key: _formKey,
-              autovalidateMode: _validationAttempted
-                  ? AutovalidateMode.onUserInteraction
-                  : AutovalidateMode.disabled,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  BannerSlot(
-                    child: draft.exposesLan || profile.proxy.exposesLan
-                        ? WarningBanner(
-                            title: strings.get('listener_exposure'),
-                            message: strings.get(
-                              profile.proxy.hasAuth
-                                  ? 'lan_warning_body_authenticated'
-                                  : 'lan_warning_body',
-                            ),
-                          )
-                        : null,
-                  ),
-                  BannerSlot(
-                    child:
-                        const {
-                          ProxyDnsMode.localConfigured,
-                          ProxyDnsMode.system,
-                        }.contains(profile.proxy.dnsMode)
-                        ? WarningBanner(
-                            title: strings.get('dns_leak_warning'),
-                            message: strings.get('dns_leak_warning_body'),
-                          )
-                        : null,
-                  ),
-                  // The same groups, row insets and separators as Settings,
-                  // so icons, text and switches keep one column across pages.
-                  PanelStack(
-                    spacing: 24,
-                    children: [
-                      LocalProxyOutputs(
-                        controller: widget.controller,
-                        enabled: !_saving,
-                      ),
-                      ContentGroup(
-                        title: strings.get('proxy_listeners_group'),
-                        children: [
-                          _listenerPanel(profile, socks5: true),
-                          _listenerPanel(profile, socks5: false),
-                        ],
-                      ),
-                      _AuthPanel(
-                        controller: widget.controller,
-                        enabled: !_saving,
-                      ),
-                    ],
-                  ),
-                ],
+          Expanded(
+            child: PageFrame(
+              title: strings.get('proxy'),
+              contentWidth: 880,
+              subtitle: strings.get('proxy_subtitle'),
+              backLabel: widget.showBack ? strings.get('back') : null,
+              child: Form(
+                key: _formKey,
+                autovalidateMode: _validationAttempted
+                    ? AutovalidateMode.onUserInteraction
+                    : AutovalidateMode.disabled,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    BannerSlot(
+                      child: draft.exposesLan || profile.proxy.exposesLan
+                          ? WarningBanner(
+                              title: strings.get('listener_exposure'),
+                              message: strings.get(
+                                profile.proxy.hasAuth
+                                    ? 'lan_warning_body_authenticated'
+                                    : 'lan_warning_body',
+                              ),
+                            )
+                          : null,
+                    ),
+                    BannerSlot(
+                      child:
+                          const {
+                            ProxyDnsMode.localConfigured,
+                            ProxyDnsMode.system,
+                          }.contains(profile.proxy.dnsMode)
+                          ? WarningBanner(
+                              title: strings.get('dns_leak_warning'),
+                              message: strings.get('dns_leak_warning_body'),
+                            )
+                          : null,
+                    ),
+                    // The same groups, row insets and separators as Settings,
+                    // so icons, text and switches keep one column across pages.
+                    PanelStack(
+                      spacing: 24,
+                      children: [
+                        LocalProxyOutputs(
+                          controller: widget.controller,
+                          enabled: !_saving,
+                        ),
+                        ContentGroup(
+                          title: strings.get('proxy_listeners_group'),
+                          children: [
+                            _listenerPanel(profile, socks5: true),
+                            _listenerPanel(profile, socks5: false),
+                          ],
+                        ),
+                        _AuthPanel(
+                          controller: widget.controller,
+                          enabled: !_saving,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-        // With nothing to apply or report, the bar would only hold a disabled
-        // button, so it appears with the first edit, save or status instead.
-        RevealedSaveBar(
-          visible: showBar,
-          child: SaveChangesBar(
-            key: const ValueKey('proxy-save-bar'),
-            strings: strings,
-            dirty: _dirty,
-            saving: _saving,
-            saved: _saved,
-            statusLabel: statusLabel,
-            onReconnect: onReconnect,
-            onRefresh: settings.canRefresh
-                ? () => settings.refresh(requireRuntime: true)
-                : null,
-            refreshing: settings.refreshing,
-            error: _saveError,
-            validationError: _validationError,
-            contentWidth: 880,
-            matchPageGutter: true,
-            onSave: _save,
+          // With nothing to apply or report, the bar would only hold a disabled
+          // button, so it appears with the first edit, save or status instead.
+          RevealedSaveBar(
+            visible: showBar,
+            child: SaveChangesBar(
+              key: const ValueKey('proxy-save-bar'),
+              strings: strings,
+              dirty: _dirty,
+              saving: _saving,
+              saved: _saved,
+              statusLabel: statusLabel,
+              onReconnect: onReconnect,
+              onRefresh: settings.canRefresh
+                  ? () => settings.refresh(requireRuntime: true)
+                  : null,
+              refreshing: settings.refreshing,
+              error: _saveError,
+              validationError: _validationError,
+              contentWidth: 880,
+              matchPageGutter: true,
+              onSave: _save,
+            ),
           ),
-        ),
         ],
       ),
     );

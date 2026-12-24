@@ -100,14 +100,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       icon: LucideIcons.layers3,
                       title: strings.get('scenario_scenes'),
                       subtitle: strings.get('profiles_subtitle'),
-                      onTap: () => _open(
-                        context,
-                        ProfilesScreen(
-                          controller: controller,
-                          embedded: true,
-                        ),
-                      ),
+                      onTap: () {
+                        controller.setProfilesTab(ProfilesTab.scenes);
+                        _open(
+                          context,
+                          ProfilesScreen(
+                            controller: controller,
+                            embedded: true,
+                          ),
+                        );
+                      },
                     ),
+                    if (controller.endpointSubscriptions.supported)
+                      LinkRow(
+                        key: const ValueKey('settings-subscriptions'),
+                        icon: LucideIcons.listChecks,
+                        title: strings.get('sub_tab_label'),
+                        onTap: () {
+                          controller.setProfilesTab(ProfilesTab.subscriptions);
+                          _open(
+                            context,
+                            ProfilesScreen(
+                              controller: controller,
+                              embedded: true,
+                            ),
+                          );
+                        },
+                      ),
                     LinkRow(
                       key: const ValueKey('settings-accounts'),
                       icon: LucideIcons.users,

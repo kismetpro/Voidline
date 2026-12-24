@@ -287,16 +287,10 @@ class _ShellScreenState extends State<ShellScreen> {
       case ProfilesDestination.subscriptions:
         selectedController.setProfilesTab(ProfilesTab.subscriptions);
         name = '/settings/profiles';
-        page = ProfilesScreen(
-          controller: selectedController,
-          embedded: true,
-        );
+        page = ProfilesScreen(controller: selectedController, embedded: true);
       case ProfilesDestination.root:
         name = '/settings/profiles';
-        page = ProfilesScreen(
-          controller: selectedController,
-          embedded: true,
-        );
+        page = ProfilesScreen(controller: selectedController, embedded: true);
     }
     final route = MaterialPageRoute<void>(
       settings: RouteSettings(name: name),

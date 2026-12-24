@@ -283,10 +283,7 @@ class _ChainProxyTabScreenState extends State<ChainProxyTabScreen> {
         chainExit: exit.copyWith(enabled: enabled),
         vpnGate: profile.vpnGate.copyWith(enabled: false),
       );
-      fields = <String>[
-        'chain_exit',
-        if (profile.vpnGate.enabled) 'vpn_gate',
-      ];
+      fields = <String>['chain_exit', if (profile.vpnGate.enabled) 'vpn_gate'];
     }
     final saved = await app.saveNetwork(updated, changedFields: fields);
     if (!mounted) return;
@@ -303,7 +300,8 @@ class _ChainProxyTabScreenState extends State<ChainProxyTabScreen> {
     if (_busy || app.networkShortcutsLocked) return;
     final latest = app.activeProfile;
     final exit = latest.chainExit;
-    final same = exit?.source == profile.source && exit?.profileId == profile.id;
+    final same =
+        exit?.source == profile.source && exit?.profileId == profile.id;
     final target = ChainExitSettings(
       enabled: true,
       source: profile.source,
@@ -549,10 +547,7 @@ class _ChainProxyTabScreenState extends State<ChainProxyTabScreen> {
           title: strings.chain('error'),
           message: strings
               .chain('failure_reason')
-              .replaceAll(
-                '{reason}',
-                strings.chain('failure_$failure'),
-              ),
+              .replaceAll('{reason}', strings.chain('failure_$failure')),
           danger: true,
         ),
         _ => null,
@@ -645,10 +640,7 @@ class _ChainProxyTabScreenState extends State<ChainProxyTabScreen> {
                 ],
               ),
             ),
-            if (banner != null) ...<Widget>[
-              const SizedBox(height: 16),
-              banner,
-            ],
+            if (banner != null) ...<Widget>[const SizedBox(height: 16), banner],
             const SizedBox(height: 24),
             ContentSection(
               title: strings.chain('source'),
@@ -682,9 +674,7 @@ class _ChainProxyTabScreenState extends State<ChainProxyTabScreen> {
                   : IconButton(
                       key: const ValueKey('chain-tab-manage'),
                       tooltip: strings.chain('menu'),
-                      onPressed: _busy
-                          ? null
-                          : () => widget.onManage!(_source),
+                      onPressed: _busy ? null : () => widget.onManage!(_source),
                       icon: const Icon(LucideIcons.slidersHorizontal, size: 20),
                     ),
               children: <Widget>[
@@ -692,15 +682,12 @@ class _ChainProxyTabScreenState extends State<ChainProxyTabScreen> {
                   ..._gateSection(context, view, strings)
                 else
                   ..._librarySection(context, view, strings),
-                if (widget.onManage != null &&
-                    _source == ChainSource.protonVpn)
+                if (widget.onManage != null && _source == ChainSource.protonVpn)
                   Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: FilledButton.tonalIcon(
                       key: const ValueKey('chain-tab-proton-manage'),
-                      onPressed: _busy
-                          ? null
-                          : () => widget.onManage!(_source),
+                      onPressed: _busy ? null : () => widget.onManage!(_source),
                       icon: const Icon(LucideIcons.slidersHorizontal, size: 18),
                       label: Text(strings.chain('menu')),
                     ),
@@ -751,7 +738,8 @@ class _ChainProxyTabScreenState extends State<ChainProxyTabScreen> {
           message: _source == ChainSource.protonVpn
               ? strings.proton('empty_login')
               : strings.chain(_source.isProxy ? 'empty_proxy' : 'empty'),
-          actionLabel: widget.onManage == null || _source == ChainSource.protonVpn
+          actionLabel:
+              widget.onManage == null || _source == ChainSource.protonVpn
               ? null
               : strings.chain('menu'),
           onAction: widget.onManage == null || _busy
@@ -764,12 +752,7 @@ class _ChainProxyTabScreenState extends State<ChainProxyTabScreen> {
           key: const ValueKey('chain-tab-library'),
           children: <Widget>[
             for (final profile in profiles)
-              _profileRow(
-                context,
-                view,
-                strings,
-                profile,
-              ),
+              _profileRow(context, view, strings, profile),
           ],
         ),
     ];

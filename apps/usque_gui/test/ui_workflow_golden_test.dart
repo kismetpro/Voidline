@@ -928,7 +928,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('proxy-chain-proxy-entry')));
+      await tester.tap(find.byKey(const ValueKey('chain-tab-manage')));
       await tester.pumpAndSettle();
       if (find.byType(VpnGateChainEditor).evaluate().isEmpty) {
         await tester.tap(find.byKey(const ValueKey('chain-source-vpn_gate')));
@@ -995,7 +995,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('proxy-chain-proxy-entry')));
+      await tester.tap(find.byKey(const ValueKey('chain-tab-manage')));
       await tester.pumpAndSettle();
       if (find.byType(VpnGateChainEditor).evaluate().isEmpty) {
         await tester.tap(find.byKey(const ValueKey('chain-source-vpn_gate')));
@@ -1833,6 +1833,15 @@ void main() {
           }
         });
         await tester.pumpAndSettle();
+        if (scene.section == AppSection.profiles) {
+          app.selectSection(AppSection.settings);
+          await tester.pumpAndSettle();
+          final row = find.byKey(const ValueKey('settings-scenes'));
+          await tester.ensureVisible(row);
+          await tester.pumpAndSettle();
+          await tester.tap(row);
+          await tester.pumpAndSettle();
+        }
         if (scene.section == AppSection.home) {
           expect(
             find.byKey(const ValueKey('home-network-quality')),

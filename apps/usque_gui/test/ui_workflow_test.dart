@@ -86,10 +86,7 @@ Finder fieldWithLabel(String label) => find
     )
     .first;
 
-Future<void> _openProxySettings(
-  WidgetTester tester,
-  AppController app,
-) async {
+Future<void> _openProxySettings(WidgetTester tester, AppController app) async {
   final row = find.byKey(const ValueKey('settings-proxy'));
   await tester.ensureVisible(row);
   await tester.pumpAndSettle();
@@ -219,7 +216,10 @@ void main() {
       );
       await tester.tap(home);
       await tester.pumpAndSettle();
-      expect(find.text(app.strings.get('discard_changes_title')), findsOneWidget);
+      expect(
+        find.text(app.strings.get('discard_changes_title')),
+        findsOneWidget,
+      );
       await tester.tap(find.text(app.strings.get('keep_editing')));
       await tester.pumpAndSettle();
       expect(

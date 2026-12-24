@@ -1605,7 +1605,10 @@ void main() {
       AppStrings(LocalePreference.arabic).get('nav_profiles'),
       'ملفات التعريف',
     );
-    expect(AppStrings(LocalePreference.arabic).get('nav_proxy'), 'وكيل السلسلة');
+    expect(
+      AppStrings(LocalePreference.arabic).get('nav_proxy'),
+      'وكيل السلسلة',
+    );
     expect(AppStrings(LocalePreference.arabic).get('nav_settings'), 'إعدادات');
     expect(AppStrings(LocalePreference.german).get('nav_settings'), 'Optionen');
     expect(AppStrings(LocalePreference.french).get('nav_settings'), 'Réglages');

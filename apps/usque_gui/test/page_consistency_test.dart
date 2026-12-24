@@ -263,7 +263,10 @@ void main() {
       ('advanced', AdvancedSettingsScreen, 'routing_protection', 'allow_lan'),
       ('geo_direct', GeoDirectSettingsScreen, 'routing_rules', 'routing_ads'),
     ]) {
-      await tester.tap(find.text(app.strings.get(link)));
+      final linkRow = find.widgetWithText(ActionRow, app.strings.get(link));
+      await tester.ensureVisible(linkRow);
+      await tester.pumpAndSettle();
+      await tester.tap(linkRow);
       await tester.pumpAndSettle();
       final subpage = find.byType(page);
       final switchRow = find.descendant(

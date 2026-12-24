@@ -85,9 +85,7 @@ void main() {
     expect(find.text('Office tunnel'), findsOneWidget);
     expect(find.text('Home tunnel'), findsOneWidget);
 
-    await tester.tap(
-      find.byKey(ValueKey('chain-tab-profile-${imported.id}')),
-    );
+    await tester.tap(find.byKey(ValueKey('chain-tab-profile-${imported.id}')));
     await tester.pumpAndSettle();
     expect(app.activeProfile.chainExit?.profileId, imported.id);
     expect(app.activeProfile.chainExit?.enabled, isTrue);
@@ -126,18 +124,14 @@ void main() {
       ),
     );
     expect(find.text('Office tunnel'), findsNWidgets(2));
-    await tester.tap(
-      find.byKey(const ValueKey('chain-mode-openvpn_custom')),
-    );
+    await tester.tap(find.byKey(const ValueKey('chain-mode-openvpn_custom')));
     await tester.pumpAndSettle();
     expect(find.text('Office OpenVPN'), findsOneWidget);
     expect(
       find.byKey(ValueKey('chain-tab-profile-${imported.id}')),
       findsNothing,
     );
-    await tester.tap(
-      find.byKey(const ValueKey('chain-tab-profile-ovpn')),
-    );
+    await tester.tap(find.byKey(const ValueKey('chain-tab-profile-ovpn')));
     await tester.pumpAndSettle();
     expect(app.activeProfile.chainSource, ChainSource.openvpnCustom);
     expect(app.activeProfile.chainExit?.profileId, 'ovpn');
@@ -212,7 +206,10 @@ void main() {
       );
       expect(tester.takeException(), isNull);
       expect(find.byKey(const ValueKey('chain-tab-hero')), findsOneWidget);
-      expect(find.byKey(const ValueKey('chain-mode-wireguard_custom')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('chain-mode-wireguard_custom')),
+        findsOneWidget,
+      );
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }

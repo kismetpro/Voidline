@@ -87,9 +87,9 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
     if (!mounted ||
         widget.gateObservation &&
             !(app.section == AppSection.profiles ||
-                    app.section == AppSection.settings ||
-                    widget.embedded) ||
-            !app.uiVisible) {
+                app.section == AppSection.settings ||
+                widget.embedded) ||
+        !app.uiVisible) {
       return;
     }
     setState(() {});

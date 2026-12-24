@@ -92,16 +92,17 @@ class PageFrame extends StatelessWidget {
                                   ),
                                   label: Text(backLabel!),
                                   style: TextButton.styleFrom(
-                                    alignment:
-                                        AlignmentDirectional.centerStart,
-                                    padding: const EdgeInsetsDirectional.fromSTEB(
-                                      4,
-                                      10,
-                                      16,
-                                      10,
-                                    ),
-                                    foregroundColor:
-                                        Theme.of(context).colorScheme.primary,
+                                    alignment: AlignmentDirectional.centerStart,
+                                    padding:
+                                        const EdgeInsetsDirectional.fromSTEB(
+                                          4,
+                                          10,
+                                          16,
+                                          10,
+                                        ),
+                                    foregroundColor: Theme.of(
+                                      context,
+                                    ).colorScheme.primary,
                                   ),
                                 ),
                               ),

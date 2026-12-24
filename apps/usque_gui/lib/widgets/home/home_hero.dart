@@ -505,10 +505,7 @@ class _DesktopSessionReadout extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: metric(
-                  strings.get('protocol'),
-                  reading(view.transport),
-                ),
+                child: metric(strings.get('protocol'), reading(view.transport)),
               ),
               const SizedBox(width: VoidlineSpace.s),
               Expanded(

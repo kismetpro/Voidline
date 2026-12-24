@@ -93,6 +93,24 @@ engine recipe.
   and narrow widths; diagnostics metrics stay readable; settings/switch rows
   share one title column; long network-quality labels keep their protocol
   names.
+- **Streamlined navigation**: the shell now has three destinations — Home,
+  Chain proxy and Settings. Profiles and Proxy are no longer primary pages;
+  their configuration moved into Settings: scenes and accounts under the
+  configuration group, and shared proxy/listener/authentication settings plus
+  the full chain-proxy editor under proxy and routing. Desktop shortcuts and
+  the adaptive rail/bottom bar follow the three destinations while keeping a
+  fixed rail width for long localized labels.
+- **Chain proxy quick switcher**: the Chain proxy page is now a focused
+  switcher with a tonal hero card, an immediate on/off switch, exit-source
+  chips, and a server list that selects and enables a server in one tap
+  (including VPN Gate node preparation). Rename, import, credentials and
+  delete remain in the full editor reachable from Settings or the section
+  manage action. Drafts on the embedded Proxy settings page are protected by
+  the shared unsaved-changes guard.
+- **Home simplification**: desktop Home keeps the session hero, quick output
+  switches and live traffic card without the local-proxy address block;
+  session metrics sit in a responsive three-column row, and phone Home keeps
+  the compact header, chain summary, traffic and protection details.
 
 ## Verification
 

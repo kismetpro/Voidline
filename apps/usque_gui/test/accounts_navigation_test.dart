@@ -163,11 +163,7 @@ void main() {
         for (var i = 0; i < 20; i++)
           {...scene, 'id': 'scene-$i', 'name': 'Scene $i'},
       ];
-      final app = await _profiles(
-        tester,
-        engine,
-        section: AppSection.settings,
-      );
+      final app = await _profiles(tester, engine, section: AppSection.settings);
       await tester.tap(find.byKey(const ValueKey('settings-scenes')));
       await tester.pumpAndSettle();
       final list = find.byKey(
@@ -334,10 +330,7 @@ void main() {
     },
   );
 
-  for (final key in [
-    LogicalKeyboardKey.escape,
-    LogicalKeyboardKey.arrowLeft,
-  ]) {
+  for (final key in [LogicalKeyboardKey.escape, LogicalKeyboardKey.arrowLeft]) {
     testWidgets('Accounts returns to scenes using ${key.keyLabel}', (
       tester,
     ) async {
