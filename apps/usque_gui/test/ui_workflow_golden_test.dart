@@ -532,28 +532,25 @@ void main() {
       tester.view.physicalSize = phone
           ? const Size(390, 844)
           : const Size(1080, 900);
-      final app = AppController(GateEngine())
-        ..engineCapabilities = const EngineCapabilities(
-          automaticEndpoints: true,
-          vpnGateTcp: true,
-          vpnGatePoolFavorites: true,
-          networkSettingsApplication: true,
-        )
+      final engine = GateEngine()..legacyProfilesImported = true;
+      engine.storedProfiles[0] = engine.storedProfiles[0].copyWith(
+        chainExit: const ChainExitSettings(
+          enabled: true,
+          source: ChainSource.vpnGate,
+        ),
+        vpnGate: VpnGateSettings(
+          enabled: true,
+          serverId: server.id,
+          configSha256: server.configSha256,
+        ),
+      );
+      final app = AppController(engine);
+      await app.initialize();
+      app
         ..section = AppSection.proxy
         ..localePreference = phone
             ? LocalePreference.simplifiedChinese
             : LocalePreference.english
-        ..sharedNetwork = UsqueProfile.defaultProfile().copyWith(
-          chainExit: const ChainExitSettings(
-            enabled: true,
-            source: ChainSource.vpnGate,
-          ),
-          vpnGate: VpnGateSettings(
-            enabled: true,
-            serverId: server.id,
-            configSha256: server.configSha256,
-          ),
-        )
         ..snapshot = const EngineSnapshot(
           phase: ConnectionPhase.connected,
           vpnGate: VpnGateStatus(stage: 'connected', server: server),
