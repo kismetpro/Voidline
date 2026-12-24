@@ -1061,8 +1061,6 @@ class _VoidlineDropdownState<T> extends State<VoidlineDropdown<T>> {
       return;
     }
     if (_menuShown) setState(() => _menuShown = false);
-    final navigator = Navigator.maybeOf(context);
-    if (navigator != null && navigator.canPop()) navigator.pop(result);
   }
 
   @override
@@ -1128,7 +1126,17 @@ class _VoidlineDropdownState<T> extends State<VoidlineDropdown<T>> {
             }
           : null,
     );
-    Widget content = menu;
+    Widget content = PopScope<Object?>(
+      canPop: !_menuShown,
+      onPopInvokedWithResult: _handlePop,
+      child: TapRegion(
+        onTapInside: (_) => _scheduleMenuSync(),
+        onTapOutside: (_) => _scheduleMenuSync(),
+        onTapUpInside: (_) => _scheduleMenuSync(),
+        onTapUpOutside: (_) => _scheduleMenuSync(),
+        child: menu,
+      ),
+    );
     if (widget.semanticLabel != null) {
       final selected = _labelFor(widget.value);
       content = Semantics(
@@ -1138,17 +1146,7 @@ class _VoidlineDropdownState<T> extends State<VoidlineDropdown<T>> {
         child: content,
       );
     }
-    return PopScope<Object?>(
-      canPop: !_menuShown,
-      onPopInvokedWithResult: _handlePop,
-      child: TapRegion(
-        onTapInside: (_) => _scheduleMenuSync(),
-        onTapOutside: (_) => _scheduleMenuSync(),
-        onTapUpInside: (_) => _scheduleMenuSync(),
-        onTapUpOutside: (_) => _scheduleMenuSync(),
-        child: content,
-      ),
-    );
+    return content;
   }
 }
 
