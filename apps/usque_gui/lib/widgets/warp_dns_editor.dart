@@ -135,48 +135,34 @@ class WarpDnsEditorState extends State<WarpDnsEditor> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        DropdownButtonFormField<WarpDnsMode>(
-          style: FieldDropdown.valueStyle(context),
-          iconSize: FieldDropdown.iconSize,
+        VoidlineDropdownFormField<WarpDnsMode>(
           key: ValueKey<WarpDnsMode>(_mode),
-          initialValue: _mode,
+          value: _mode,
           focusNode: _modeFocus,
-          isExpanded: true,
-          decoration: FieldDropdown.decoration(
-            context,
-            labelText: s.get('warp_dns_type'),
-          ),
-          items:
-              <WarpDnsMode>[
-                    WarpDnsMode.plain,
-                    WarpDnsMode.doh,
-                    WarpDnsMode.dot,
-                    if (_mode == WarpDnsMode.unknown) WarpDnsMode.unknown,
-                  ]
-                  .map(
-                    (mode) => DropdownMenuItem<WarpDnsMode>(
-                      value: mode,
-                      enabled:
-                          widget.encryptedAvailable ||
-                          mode == WarpDnsMode.plain,
-                      child: Text(
-                        s.get(switch (mode) {
-                          WarpDnsMode.plain => 'warp_dns_plain',
-                          WarpDnsMode.doh => 'nq_doh',
-                          WarpDnsMode.dot => 'nq_dot',
-                          _ => 'nq_unsupported',
-                        }),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  )
-                  .toList(growable: false),
+          label: s.get('warp_dns_type'),
+          entries: <VoidlineDropdownEntry<WarpDnsMode>>[
+            for (final mode in <WarpDnsMode>[
+              WarpDnsMode.plain,
+              WarpDnsMode.doh,
+              WarpDnsMode.dot,
+              if (_mode == WarpDnsMode.unknown) WarpDnsMode.unknown,
+            ])
+              VoidlineDropdownEntry<WarpDnsMode>(
+                mode,
+                s.get(switch (mode) {
+                  WarpDnsMode.plain => 'warp_dns_plain',
+                  WarpDnsMode.doh => 'nq_doh',
+                  WarpDnsMode.dot => 'nq_dot',
+                  _ => 'nq_unsupported',
+                }),
+                enabled: widget.encryptedAvailable || mode == WarpDnsMode.plain,
+              ),
+          ],
           onChanged: !widget.enabled
               ? null
               : (value) {
-                  if (value == null ||
-                      !widget.encryptedAvailable &&
-                          value != WarpDnsMode.plain) {
+                  if (!widget.encryptedAvailable &&
+                      value != WarpDnsMode.plain) {
                     return;
                   }
                   setState(() {

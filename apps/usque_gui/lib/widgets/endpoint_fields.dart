@@ -224,26 +224,17 @@ class EndpointFields extends StatelessWidget {
             else if (availableSubscriptions.isEmpty && subscriptionId == null)
               HintText(strings.get('sub_no_matching_tier'))
             else
-              DropdownButtonFormField<String>(
+              VoidlineDropdownFormField<String>(
                 // Key and value follow the same validated id, so a deleted or
                 // re-tiered subscription rebuilds the field without it.
                 key: ValueKey(
                   'endpoint-subscription-picker-$validSubscriptionId',
                 ),
-                initialValue: validSubscriptionId,
-                style: FieldDropdown.valueStyle(context),
-                iconSize: FieldDropdown.iconSize,
-                isExpanded: true,
-                decoration: FieldDropdown.decoration(
-                  context,
-                  labelText: strings.get('endpoint_subscription_field'),
-                ),
-                items: [
+                value: validSubscriptionId,
+                label: strings.get('endpoint_subscription_field'),
+                entries: <VoidlineDropdownEntry<String>>[
                   for (final sub in availableSubscriptions)
-                    DropdownMenuItem<String>(
-                      value: sub.id,
-                      child: Text(sub.name),
-                    ),
+                    VoidlineDropdownEntry<String>(sub.id, sub.name),
                 ],
                 onChanged: saving ? null : onSubscriptionIdChanged,
               ),
@@ -267,28 +258,18 @@ class EndpointFields extends StatelessWidget {
           ],
           if (usingPreset) ...[
             const SizedBox(height: 16),
-            DropdownButtonFormField<EndpointPresetRegion>(
+            VoidlineDropdownFormField<EndpointPresetRegion>(
               key: const ValueKey('endpoint-preset-region'),
-              initialValue: presetRegion,
-              style: FieldDropdown.valueStyle(context),
-              iconSize: FieldDropdown.iconSize,
-              isExpanded: true,
-              decoration: FieldDropdown.decoration(
-                context,
-                labelText: strings.get('endpoint_preset_country'),
-              ),
-              items: [
+              value: presetRegion,
+              label: strings.get('endpoint_preset_country'),
+              entries: <VoidlineDropdownEntry<EndpointPresetRegion>>[
                 for (final region in EndpointPresetRegion.values)
-                  DropdownMenuItem(
-                    value: region,
-                    child: Text(strings.get('endpoint_preset_${region.name}')),
+                  VoidlineDropdownEntry<EndpointPresetRegion>(
+                    region,
+                    strings.get('endpoint_preset_${region.name}'),
                   ),
               ],
-              onChanged: saving
-                  ? null
-                  : (region) {
-                      if (region != null) onRegion(region);
-                    },
+              onChanged: saving ? null : onRegion,
             ),
             if (presetVerified) ...[
               const SizedBox(height: 8),

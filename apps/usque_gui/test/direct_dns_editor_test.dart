@@ -5,6 +5,7 @@ import 'package:usque/core/app_strings.dart';
 import 'package:usque/models/app_models.dart';
 import 'package:usque/models/encrypted_dns_endpoint.dart';
 import 'package:usque/state/app_controller.dart';
+import 'package:usque/ui/components.dart';
 import 'package:usque/ui/voidline_theme.dart';
 import 'package:usque/widgets/direct_dns_editor.dart';
 
@@ -134,7 +135,7 @@ void main() {
         ),
       );
       expect(find.byType(TextFormField), findsNothing);
-      await tester.tap(find.byType(DropdownButtonFormField<DirectDnsMode>));
+      await tester.tap(find.byType(VoidlineDropdownFormField<DirectDnsMode>));
       await tester.pumpAndSettle();
       await tester.tap(find.text(strings.get('nq_doh')).last);
       await tester.pumpAndSettle();
@@ -150,10 +151,15 @@ void main() {
       expect(form.currentState!.validate(), isFalse);
       editor.currentState!.focusFirstError();
       await tester.pump();
-      final fields = tester
-          .widgetList<TextField>(find.byType(TextField))
-          .toList();
-      expect(fields.first.focusNode!.hasFocus, isTrue);
+      final field = tester.widget<TextField>(
+        find
+            .descendant(
+              of: find.byType(TextFormField).first,
+              matching: find.byType(TextField),
+            )
+            .first,
+      );
+      expect(field.focusNode!.hasFocus, isTrue);
       await tester.enterText(
         find.byType(TextFormField).at(0),
         'https://dns.example/dns-query',
@@ -197,8 +203,8 @@ void main() {
       );
       expect(
         tester
-            .widget<DropdownButtonFormField<DirectDnsMode>>(
-              find.byType(DropdownButtonFormField<DirectDnsMode>),
+            .widget<VoidlineDropdownFormField<DirectDnsMode>>(
+              find.byType(VoidlineDropdownFormField<DirectDnsMode>),
             )
             .onChanged,
         isNotNull,
@@ -210,7 +216,7 @@ void main() {
         isTrue,
       );
       expect(value, original);
-      await tester.tap(find.byType(DropdownButtonFormField<DirectDnsMode>));
+      await tester.tap(find.byType(VoidlineDropdownFormField<DirectDnsMode>));
       await tester.pumpAndSettle();
       await tester.tap(
         find

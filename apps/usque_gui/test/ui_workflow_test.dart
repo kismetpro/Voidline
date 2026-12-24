@@ -190,7 +190,7 @@ void main() {
         expect(engine.storedProfiles.single.allowLan, isTrue);
         expect(find.text('Unapplied changes'), findsNothing);
         final guard = tester.widget<PopScope<Object?>>(
-          find.byType(PopScope<Object?>),
+          find.byType(PopScope<Object?>).first,
         );
         expect(guard.canPop, isTrue);
         expect(tester.takeException(), isNull);

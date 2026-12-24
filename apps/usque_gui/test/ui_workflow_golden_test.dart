@@ -13,7 +13,6 @@ import 'package:usque/models/encrypted_dns_endpoint.dart';
 import 'package:usque/models/network_settings.dart';
 import 'package:usque/screens/advanced_settings_screen.dart';
 import 'package:usque/screens/chain_proxy_screen.dart';
-import 'package:usque/screens/chain_proxy_tab.dart';
 import 'package:usque/screens/diagnostics_screen.dart';
 import 'package:usque/screens/geo_direct_settings_screen.dart';
 import 'package:usque/screens/home_screen.dart';
@@ -565,19 +564,23 @@ void main() {
             child: workflowHost(
               app,
               dark: phone,
-              home: ChainProxyTabScreen(controller: app, onManage: (_) {}),
+              home: ChainProxyScreen(
+                controller: app,
+                rootTab: true,
+                now: () => DateTime(2020, 1, 3, 14),
+              ),
             ),
           ),
         );
         await tester.runAsync(
           () => precacheImage(
             const AssetImage('assets/flags/w80/jp.png'),
-            tester.element(find.byType(ChainProxyTabScreen)),
+            tester.element(find.byType(ChainProxyScreen)),
           ),
         );
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        expect(find.byKey(const ValueKey('chain-tab-hero')), findsOneWidget);
+        expect(find.byKey(const ValueKey('chain-proxy-root')), findsOneWidget);
         await expectLater(
           find.byKey(boundary),
           matchesGoldenFile(
@@ -939,8 +942,6 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('chain-tab-manage')));
-      await tester.pumpAndSettle();
       if (find.byType(VpnGateChainEditor).evaluate().isEmpty) {
         await tester.tap(find.byKey(const ValueKey('chain-source-vpn_gate')));
       }
@@ -1005,8 +1006,6 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('chain-tab-manage')));
       await tester.pumpAndSettle();
       if (find.byType(VpnGateChainEditor).evaluate().isEmpty) {
         await tester.tap(find.byKey(const ValueKey('chain-source-vpn_gate')));
@@ -1464,7 +1463,7 @@ void main() {
                 );
                 if (section == AppSection.proxy) {
                   expect(
-                    find.byKey(const ValueKey('chain-tab-hero')),
+                    find.byKey(const ValueKey('chain-proxy-root')),
                     findsOneWidget,
                   );
                   app.selectSection(AppSection.settings);

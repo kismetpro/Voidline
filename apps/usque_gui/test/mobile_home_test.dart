@@ -150,7 +150,7 @@ void main() {
   );
 
   testWidgets(
-    'desktop Home stays side by side across the rail label breakpoint',
+    'desktop Home keeps full-width sections across the rail breakpoint',
     (tester) async {
       final fixture = _Fixture()..sample(1);
       await _show(tester, fixture, size: const Size(1100, 900));
@@ -168,12 +168,15 @@ void main() {
           extended,
           reason: reason,
         );
-        // The output card sits beside the session card, not below it.
-        expect(
-          tester.getRect(find.byKey(const ValueKey('home-tun-switch'))).left,
-          greaterThan(tester.getRect(find.byType(ConnectionRing)).right),
-          reason: reason,
+        final hero = tester.getRect(
+          find.byKey(const ValueKey('home-desktop-hero')),
         );
+        final controls = tester.getRect(
+          find.byKey(const ValueKey('home-desktop-controls')),
+        );
+        expect(controls.top, greaterThan(hero.bottom), reason: reason);
+        expect(controls.left, closeTo(hero.left, 0.5), reason: reason);
+        expect(controls.right, closeTo(hero.right, 0.5), reason: reason);
       }
       expect(tester.takeException(), isNull);
     },
@@ -415,7 +418,7 @@ void main() {
       final status = tester.getRect(find.byKey(const ValueKey('home-status')));
       expect(traffic.top, greaterThan(ring.bottom));
       expect(status.top, greaterThan(traffic.bottom));
-      expect(find.byType(Panel), findsNWidgets(2));
+      expect(find.byType(Panel), findsNWidgets(3));
       expect(find.text('Singapore'), findsOneWidget);
       expect(
         tester.getRect(find.text('Singapore')).top,

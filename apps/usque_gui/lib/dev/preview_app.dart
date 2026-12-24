@@ -9,6 +9,7 @@ import '../core/app_strings.dart';
 import '../core/connection_presentation.dart';
 import '../models/app_models.dart';
 import '../services/engine_client.dart';
+import '../ui/components.dart';
 import '../ui/voidline_theme.dart';
 import 'preview_engine.dart';
 import 'preview_update_downloader.dart';
@@ -115,11 +116,9 @@ class _PreviewAppState extends State<PreviewApp> {
                   Text(strings.get('preview_banner')),
                   SizedBox(
                     width: 280,
-                    child: DropdownButton<ConnectionPhase>(
-                      isExpanded: true,
+                    child: VoidlineDropdown<ConnectionPhase>(
                       value: _phase,
-                      hint: Text(strings.get('connection_status')),
-                      items: [
+                      entries: <VoidlineDropdownEntry<ConnectionPhase>>[
                         for (final phase in const [
                           ConnectionPhase.disconnected,
                           ConnectionPhase.connectingH3,
@@ -127,19 +126,16 @@ class _PreviewAppState extends State<PreviewApp> {
                           ConnectionPhase.reconnecting,
                           ConnectionPhase.error,
                         ])
-                          DropdownMenuItem(
-                            value: phase,
-                            child: Text(
-                              strings.get(
-                                ConnectionPresentation.of(phase).labelKey,
-                              ),
+                          VoidlineDropdownEntry<ConnectionPhase>(
+                            phase,
+                            strings.get(
+                              ConnectionPresentation.of(phase).labelKey,
                             ),
                           ),
                       ],
                       onChanged: !_ready
                           ? null
                           : (phase) {
-                              if (phase == null) return;
                               setState(() => _phase = phase);
                               _engine.showPhase(phase);
                             },

@@ -254,65 +254,101 @@ class _HomeDesktopControlsState extends State<HomeDesktopControls> {
           defaultTargetPlatform == TargetPlatform.windows ||
           defaultTargetPlatform == TargetPlatform.linux ||
           defaultTargetPlatform == TargetPlatform.macOS;
+      final controls = <Widget>[
+        _OutputControl(
+          title: strings.tunnelOutputLabel(Theme.of(context).platform),
+          icon: LucideIcons.ethernetPort,
+          details: Text(
+            strings.get(
+              view.tunnelSupported
+                  ? 'home_tun_hint'
+                  : defaultTargetPlatform == TargetPlatform.macOS
+                  ? 'macos_output_unavailable'
+                  : 'linux_output_unavailable',
+            ),
+          ),
+          switchKey: const ValueKey('home-tun-switch'),
+          value: view.tunnel,
+          onChanged: enabled && (view.tunnelSupported || view.tunnel)
+              ? _tunnel
+              : null,
+        ),
+        if (desktop)
+          _OutputControl(
+            title: strings.get('home_system_proxy'),
+            icon: LucideIcons.monitorCog,
+            details: Text(
+              strings.get(
+                !view.systemProxySupported
+                    ? defaultTargetPlatform == TargetPlatform.macOS
+                          ? 'macos_proxy_unavailable'
+                          : 'linux_proxy_unavailable'
+                    : !view.http && !view.systemProxy
+                    ? 'home_system_proxy_requires_http'
+                    : 'home_system_proxy_hint',
+              ),
+            ),
+            switchKey: const ValueKey('home-system-proxy-switch'),
+            value: view.systemProxy,
+            onChanged:
+                enabled &&
+                    (view.systemProxySupported || view.systemProxy) &&
+                    (view.http || view.systemProxy)
+                ? _systemProxy
+                : null,
+          ),
+        _OutputControl(
+          title: strings.chain('title'),
+          icon: LucideIcons.link,
+          openKey: const ValueKey('home-chain-proxy-settings'),
+          onOpen: _saving ? null : widget.onOpenChainProxy,
+          details: _ChainDetails(controller: widget.controller),
+          switchKey: const ValueKey('home-chain-proxy-switch'),
+          value: view.chainEnabled,
+          onChanged: enabled ? _chain : null,
+        ),
+      ];
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          ContentList(
-            children: [
-              _OutputControl(
-                title: strings.tunnelOutputLabel(Theme.of(context).platform),
-                icon: LucideIcons.ethernetPort,
-                details: Text(
-                  strings.get(
-                    view.tunnelSupported
-                        ? 'home_tun_hint'
-                        : defaultTargetPlatform == TargetPlatform.macOS
-                        ? 'macos_output_unavailable'
-                        : 'linux_output_unavailable',
-                  ),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final stacked =
+                  constraints.maxWidth < 620 ||
+                  MediaQuery.textScalerOf(context).scale(14) > 21;
+              if (stacked) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var index = 0; index < controls.length; index++) ...[
+                      if (index > 0)
+                        Divider(
+                          height: 1,
+                          color: VoidlineTokens.of(context).hairline,
+                        ),
+                      controls[index],
+                    ],
+                  ],
+                );
+              }
+              return IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var index = 0; index < controls.length; index++) ...[
+                      if (index > 0)
+                        VerticalDivider(
+                          width: 25,
+                          thickness: 1,
+                          color: VoidlineTokens.of(context).hairline,
+                        ),
+                      Expanded(child: controls[index]),
+                    ],
+                  ],
                 ),
-                switchKey: const ValueKey('home-tun-switch'),
-                value: view.tunnel,
-                onChanged: enabled && (view.tunnelSupported || view.tunnel)
-                    ? _tunnel
-                    : null,
-              ),
-              if (desktop)
-                _OutputControl(
-                  title: strings.get('home_system_proxy'),
-                  icon: LucideIcons.monitorCog,
-                  details: Text(
-                    strings.get(
-                      !view.systemProxySupported
-                          ? defaultTargetPlatform == TargetPlatform.macOS
-                                ? 'macos_proxy_unavailable'
-                                : 'linux_proxy_unavailable'
-                          : !view.http && !view.systemProxy
-                          ? 'home_system_proxy_requires_http'
-                          : 'home_system_proxy_hint',
-                    ),
-                  ),
-                  switchKey: const ValueKey('home-system-proxy-switch'),
-                  value: view.systemProxy,
-                  onChanged:
-                      enabled &&
-                          (view.systemProxySupported || view.systemProxy) &&
-                          (view.http || view.systemProxy)
-                      ? _systemProxy
-                      : null,
-                ),
-              _OutputControl(
-                title: strings.chain('title'),
-                icon: LucideIcons.link,
-                openKey: const ValueKey('home-chain-proxy-settings'),
-                onOpen: _saving ? null : widget.onOpenChainProxy,
-                details: _ChainDetails(controller: widget.controller),
-                switchKey: const ValueKey('home-chain-proxy-switch'),
-                value: view.chainEnabled,
-                onChanged: enabled ? _chain : null,
-              ),
-            ],
+              );
+            },
           ),
           if (failure != null)
             Padding(
@@ -476,8 +512,9 @@ class _OutputControl extends StatelessWidget {
       ],
     );
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
             child: onOpen == null
@@ -486,6 +523,8 @@ class _OutputControl extends StatelessWidget {
                     key: openKey,
                     onPressed: onOpen,
                     style: TextButton.styleFrom(
+                      minimumSize: const Size(0, 0),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       padding: EdgeInsets.zero,
                       alignment: AlignmentDirectional.centerStart,
                       foregroundColor: theme.colorScheme.onSurface,
@@ -496,10 +535,13 @@ class _OutputControl extends StatelessWidget {
                     child: label,
                   ),
           ),
-          const SizedBox(width: VoidlineSpace.s),
-          Semantics(
-            label: title,
-            child: Switch(key: switchKey, value: value, onChanged: onChanged),
+          const SizedBox(width: VoidlineSpace.xs),
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Semantics(
+              label: title,
+              child: Switch(key: switchKey, value: value, onChanged: onChanged),
+            ),
           ),
         ],
       ),

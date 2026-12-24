@@ -8,6 +8,7 @@ import 'package:usque/screens/advanced_settings_screen.dart';
 import 'package:usque/services/control_codec.dart';
 import 'package:usque/services/engine_client.dart';
 import 'package:usque/state/app_controller.dart';
+import 'package:usque/ui/components.dart';
 
 import 'app_test.dart' show FakeEngineClient;
 import 'congestion_control_test.dart' show codec, decodeProfile, response;
@@ -169,7 +170,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.ensureVisible(
-      find.byType(DropdownButtonFormField<TlsFingerprint>),
+      find.byType(VoidlineDropdownFormField<TlsFingerprint>),
     );
     await tester.pumpAndSettle();
     return app;
@@ -179,11 +180,11 @@ void main() {
     'Chrome 155 is selected initially and unsafe preserves the original wire value',
     (tester) async {
       final app = await screen(tester);
-      final field = tester.widget<DropdownButtonFormField<TlsFingerprint>>(
-        find.byType(DropdownButtonFormField<TlsFingerprint>),
+      final field = tester.widget<VoidlineDropdownFormField<TlsFingerprint>>(
+        find.byType(VoidlineDropdownFormField<TlsFingerprint>),
       );
       expect(field.initialValue, TlsFingerprint.chrome155);
-      await tester.tap(find.byType(DropdownButtonFormField<TlsFingerprint>));
+      await tester.tap(find.byType(VoidlineDropdownFormField<TlsFingerprint>));
       await tester.pumpAndSettle();
       await tester.tap(find.text('unsafe').last);
       await tester.pumpAndSettle();
@@ -200,7 +201,7 @@ void main() {
     'Chrome choice stays a draft until apply and uses exact field mask',
     (tester) async {
       final app = await screen(tester, value: TlsFingerprint.defaultProfile);
-      await tester.tap(find.byType(DropdownButtonFormField<TlsFingerprint>));
+      await tester.tap(find.byType(VoidlineDropdownFormField<TlsFingerprint>));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Chrome 155').last);
       await tester.pumpAndSettle();
@@ -220,8 +221,8 @@ void main() {
         supported: false,
         value: TlsFingerprint.chrome155,
       );
-      final field = tester.widget<DropdownButtonFormField<TlsFingerprint>>(
-        find.byType(DropdownButtonFormField<TlsFingerprint>),
+      final field = tester.widget<VoidlineDropdownFormField<TlsFingerprint>>(
+        find.byType(VoidlineDropdownFormField<TlsFingerprint>),
       );
       expect(field.onChanged, isNull);
       expect(field.initialValue, TlsFingerprint.chrome155);
@@ -244,7 +245,7 @@ void main() {
       );
       expect(find.text('TLS 指纹'), findsOneWidget);
       expect(tester.takeException(), isNull);
-      await tester.tap(find.byType(DropdownButtonFormField<TlsFingerprint>));
+      await tester.tap(find.byType(VoidlineDropdownFormField<TlsFingerprint>));
       await tester.pumpAndSettle();
       await tester.tap(find.text('unsafe').last);
       await tester.pumpAndSettle();

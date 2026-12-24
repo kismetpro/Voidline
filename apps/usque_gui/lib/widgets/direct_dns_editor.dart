@@ -170,47 +170,35 @@ class DirectDnsEditorState extends State<DirectDnsEditor> {
     final custom = _mode != DirectDnsMode.physicalSystem;
     final editable = widget.enabled && widget.encryptedAvailable;
     final children = <Widget>[
-      DropdownButtonFormField<DirectDnsMode>(
-        style: FieldDropdown.valueStyle(context),
-        iconSize: FieldDropdown.iconSize,
+      VoidlineDropdownFormField<DirectDnsMode>(
         key: ValueKey<DirectDnsMode>(_mode),
-        initialValue: _mode,
-        isExpanded: true,
-        decoration: FieldDropdown.decoration(
-          context,
-          labelText: s.get('nq_direct_dns'),
-        ),
-        items:
-            <DirectDnsMode>[
-                  DirectDnsMode.physicalSystem,
-                  DirectDnsMode.doh,
-                  DirectDnsMode.dot,
-                  if (_mode == DirectDnsMode.unknown) DirectDnsMode.unknown,
-                ]
-                .map(
-                  (mode) => DropdownMenuItem<DirectDnsMode>(
-                    value: mode,
-                    enabled:
-                        widget.encryptedAvailable ||
-                        mode == DirectDnsMode.physicalSystem,
-                    child: Text(
-                      s.get(switch (mode) {
-                        DirectDnsMode.physicalSystem => 'nq_system_dns',
-                        DirectDnsMode.doh => 'nq_doh',
-                        DirectDnsMode.dot => 'nq_dot',
-                        _ => 'nq_unsupported',
-                      }),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                )
-                .toList(growable: false),
+        value: _mode,
+        label: s.get('nq_direct_dns'),
+        entries: <VoidlineDropdownEntry<DirectDnsMode>>[
+          for (final mode in <DirectDnsMode>[
+            DirectDnsMode.physicalSystem,
+            DirectDnsMode.doh,
+            DirectDnsMode.dot,
+            if (_mode == DirectDnsMode.unknown) DirectDnsMode.unknown,
+          ])
+            VoidlineDropdownEntry<DirectDnsMode>(
+              mode,
+              s.get(switch (mode) {
+                DirectDnsMode.physicalSystem => 'nq_system_dns',
+                DirectDnsMode.doh => 'nq_doh',
+                DirectDnsMode.dot => 'nq_dot',
+                _ => 'nq_unsupported',
+              }),
+              enabled:
+                  widget.encryptedAvailable ||
+                  mode == DirectDnsMode.physicalSystem,
+            ),
+        ],
         onChanged: !widget.enabled
             ? null
             : (value) {
-                if (value == null ||
-                    !widget.encryptedAvailable &&
-                        value != DirectDnsMode.physicalSystem) {
+                if (!widget.encryptedAvailable &&
+                    value != DirectDnsMode.physicalSystem) {
                   return;
                 }
                 setState(() {

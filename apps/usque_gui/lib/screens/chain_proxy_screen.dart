@@ -32,6 +32,7 @@ class ChainProxyScreen extends StatefulWidget {
   const ChainProxyScreen({
     required this.controller,
     this.active = true,
+    this.rootTab = false,
     this.initialSource,
     this.now = DateTime.now,
     this.draftProfile,
@@ -42,6 +43,10 @@ class ChainProxyScreen extends StatefulWidget {
   }) : assert((draftProfile == null) == (onDraftSelected == null));
   final AppController controller;
   final bool active;
+
+  /// Root navigation page: all chain configuration stays inline without a
+  /// back action or a second page.
+  final bool rootTab;
   final ChainSource? initialSource;
   final DateTime Function() now;
 
@@ -269,16 +274,15 @@ class _ChainProxyScreenState extends State<ChainProxyScreen> {
     required Widget? bottomBar,
     required List<Widget> slivers,
     Widget? warning,
-  }) => SubPage(
-    title: _app.strings.chain('title'),
-    subtitle: widget.draftProfile == null
-        ? _app.strings.chain('subtitle')
-        : _app.strings.get('scenario_library_hint'),
-    backLabel: _app.strings.get('back'),
-    contentWidth: 880,
+  }) {
+    final strings = _app.strings;
+    final title = strings.chain('title');
+    final subtitle = widget.draftProfile == null
+        ? strings.chain('subtitle')
+        : strings.get('scenario_library_hint');
     // With nothing to apply or report, the bar would only hold a disabled
     // button, so it appears with the first edit, save or status instead.
-    bottomBar: AnimatedSwitcher(
+    final bar = AnimatedSwitcher(
       duration: VoidlineMotion.of(context, VoidlineMotion.fast),
       switchInCurve: VoidlineMotion.standard,
       switchOutCurve: VoidlineMotion.exit,
@@ -296,8 +300,8 @@ class _ChainProxyScreenState extends State<ChainProxyScreen> {
               ),
               child: SingleChildScrollView(primary: false, child: bottomBar),
             ),
-    ),
-    slivers: [
+    );
+    final content = <Widget>[
       SliverToBoxAdapter(
         child: Padding(
           padding: const EdgeInsets.only(bottom: 20),
@@ -313,8 +317,8 @@ class _ChainProxyScreenState extends State<ChainProxyScreen> {
                   ),
                   contentPadding: EdgeInsets.zero,
                   secondary: const RowLeadingIcon(LucideIcons.link),
-                  title: Text(_app.strings.chain('enable')),
-                  subtitle: Text(_app.strings.chain('scope')),
+                  title: Text(strings.chain('enable')),
+                  subtitle: Text(strings.chain('scope')),
                   value: enabled,
                   onChanged: onEnabledChanged,
                 ),
@@ -337,8 +341,32 @@ class _ChainProxyScreenState extends State<ChainProxyScreen> {
         ),
       ),
       ...slivers,
-    ],
-  );
+    ];
+    if (widget.rootTab) {
+      return Column(
+        key: const ValueKey('chain-proxy-root'),
+        children: <Widget>[
+          Expanded(
+            child: PageFrame(
+              title: title,
+              subtitle: subtitle,
+              contentWidth: 880,
+              slivers: content,
+            ),
+          ),
+          bar,
+        ],
+      );
+    }
+    return SubPage(
+      title: title,
+      subtitle: subtitle,
+      backLabel: strings.get('back'),
+      contentWidth: 880,
+      bottomBar: bar,
+      slivers: content,
+    );
+  }
 }
 
 /// Configuration text the user started importing under another source.
@@ -393,6 +421,7 @@ class _CustomChainEditorState extends State<_CustomChainEditor> {
   bool _warpEndpointValid = true;
   bool _wasSupported = false;
   bool _accepted = false;
+  int _libraryRevision = -1;
 
   /// Result of the last apply, shown in the action bar.
   String? _error;
@@ -447,6 +476,7 @@ class _CustomChainEditorState extends State<_CustomChainEditor> {
     _draft = widget.initialDraft.source == widget.source
         ? widget.initialDraft
         : _fresh;
+    _libraryRevision = _app.chainLibraryRevision;
     _app.addListener(_changed);
     unawaited(_load());
     if (widget.carriedImport case final carried?) {
@@ -467,6 +497,9 @@ class _CustomChainEditorState extends State<_CustomChainEditor> {
     if (!mounted) return;
     if (!_wasSupported && _supported) {
       _wasSupported = true;
+      unawaited(_load());
+    } else if (_app.chainLibraryRevision != _libraryRevision) {
+      _libraryRevision = _app.chainLibraryRevision;
       unawaited(_load());
     }
     if (!_dirty && !_saving) {

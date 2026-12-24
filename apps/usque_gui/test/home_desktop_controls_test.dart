@@ -134,8 +134,9 @@ void main() {
         proxy: const ProxySettings(httpPort: 9090, systemProxy: true),
       );
       final app = await _app(tester, engine, profile: original);
-      // The rows keep their natural height.
-      expect(tester.getSize(find.byType(ContentList)).height, 323);
+      // The compact switcher no longer uses a scrolling list surface.
+      expect(find.byType(ContentList), findsNothing);
+      expect(tester.getSize(_toggle('tun')).height, greaterThan(0));
       engine.saveBarrier = Completer();
       await tester.tap(_toggle('tun'));
       await tester.pump();

@@ -119,23 +119,17 @@ class _RoutingRulesEditorState extends State<RoutingRulesEditor> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  DropdownButtonFormField<RoutingAction>(
-                    initialValue: action,
-                    style: FieldDropdown.valueStyle(context),
-                    iconSize: FieldDropdown.iconSize,
-                    decoration: FieldDropdown.decoration(
-                      context,
-                      labelText: strings.get('routing_action'),
-                    ),
-                    items: RoutingAction.values
-                        .map(
-                          (value) => DropdownMenuItem(
-                            value: value,
-                            child: Text(routingActionLabel(strings, value)),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (value) => update(() => action = value!),
+                  VoidlineDropdownFormField<RoutingAction>(
+                    value: action,
+                    label: strings.get('routing_action'),
+                    entries: <VoidlineDropdownEntry<RoutingAction>>[
+                      for (final value in RoutingAction.values)
+                        VoidlineDropdownEntry<RoutingAction>(
+                          value,
+                          routingActionLabel(strings, value),
+                        ),
+                    ],
+                    onChanged: (value) => update(() => action = value),
                   ),
                   const SizedBox(height: 16),
                   tvTextFormField(

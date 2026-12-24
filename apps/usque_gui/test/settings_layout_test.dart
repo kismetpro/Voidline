@@ -8,7 +8,6 @@ import 'package:usque/models/app_models.dart';
 import 'package:usque/models/network_settings.dart';
 import 'package:usque/screens/about_screen.dart';
 import 'package:usque/screens/advanced_settings_screen.dart';
-import 'package:usque/screens/chain_proxy_screen.dart';
 import 'package:usque/screens/geo_direct_settings_screen.dart';
 import 'package:usque/screens/profiles_screen.dart';
 import 'package:usque/screens/proxy_screen.dart';
@@ -80,7 +79,6 @@ void main() {
       'settings-scenes',
       'settings-accounts',
       'settings-proxy',
-      'settings-chain-proxy',
     ]) {
       final row = find.byKey(ValueKey(key));
       await tester.ensureVisible(row);
@@ -102,11 +100,6 @@ void main() {
     expect(find.byType(SettingsScreen), findsOneWidget);
     await open('settings-accounts');
     expect(find.byType(AccountsPage), findsOneWidget);
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    expect(find.byType(SettingsScreen), findsOneWidget);
-    await open('settings-chain-proxy');
-    expect(find.byType(ChainProxyScreen), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byType(SettingsScreen), findsOneWidget);

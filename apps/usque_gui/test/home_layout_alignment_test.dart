@@ -51,7 +51,7 @@ void main() {
   );
 
   testWidgets(
-    'desktop session and output cards share one height and text column',
+    'desktop session, quick controls and traffic stack in full-width cards',
     (tester) async {
       for (final size in const [Size(1020, 688), Size(1280, 900)]) {
         final app = await _home(tester, size);
@@ -63,10 +63,10 @@ void main() {
         final traffic = tester.getRect(
           find.byKey(const ValueKey('home-traffic')),
         );
-        expect(outputs.top, moreOrLessEquals(session.top, epsilon: 0.5));
-        expect(outputs.height, moreOrLessEquals(session.height, epsilon: 0.5));
-        expect(outputs.left, greaterThan(session.right));
-        expect(traffic.top, greaterThan(session.bottom));
+        expect(outputs.top, greaterThan(session.bottom));
+        expect(traffic.top, greaterThan(outputs.bottom));
+        expect(outputs.left, moreOrLessEquals(session.left, epsilon: 0.5));
+        expect(outputs.right, moreOrLessEquals(session.right, epsilon: 0.5));
         expect(traffic.left, moreOrLessEquals(session.left, epsilon: 0.5));
         expect(traffic.right, moreOrLessEquals(outputs.right, epsilon: 0.5));
         for (final (title, hint) in [

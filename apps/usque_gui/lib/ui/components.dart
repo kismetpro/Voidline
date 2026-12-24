@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_expressive/components.dart';
@@ -768,36 +769,442 @@ class HintText extends StatelessWidget {
   }
 }
 
-/// Metrics shared by Material dropdown controls and text fields.
-abstract final class FieldDropdown {
-  static const double iconSize = 20;
-  static const double _denseMinimum = 24;
+/// One choice in a [VoidlineDropdown].
+class VoidlineDropdownEntry<T> {
+  const VoidlineDropdownEntry(
+    this.value,
+    this.label, {
+    this.enabled = true,
+    this.leadingIcon,
+  });
 
-  static TextStyle? valueStyle(BuildContext context) {
-    final theme = Theme.of(context);
-    return theme.textTheme.bodyLarge?.copyWith(
-      color: theme.colorScheme.onSurface,
-    );
+  final T value;
+  final String label;
+  final bool enabled;
+  final Widget? leadingIcon;
+}
+
+/// A Material Design 3 [DropdownMenu] styled as an app form field.
+///
+/// The menu is select-only: tapping opens the native Material 3 menu instead
+/// of enabling free text editing. The selected value stays controlled by the
+/// parent; external changes are mirrored into the field text.
+class VoidlineDropdown<T> extends StatefulWidget {
+  const VoidlineDropdown({
+    required this.value,
+    required this.entries,
+    required this.onChanged,
+    this.label,
+    this.hintText,
+    this.helperText,
+    this.errorText,
+    this.enabled = true,
+    this.focusNode,
+    this.semanticLabel,
+    super.key,
+  });
+
+  final T? value;
+  final List<VoidlineDropdownEntry<T>> entries;
+  final ValueChanged<T>? onChanged;
+  final String? label;
+  final String? hintText;
+  final String? helperText;
+  final String? errorText;
+  final bool enabled;
+  final FocusNode? focusNode;
+  final String? semanticLabel;
+
+  @override
+  State<VoidlineDropdown<T>> createState() => _VoidlineDropdownState<T>();
+}
+
+class _VoidlineDropdownState<T> extends State<VoidlineDropdown<T>> {
+  late final TextEditingController _controller = TextEditingController(
+    text: _labelFor(widget.value),
+  );
+  final MenuController _menuController = MenuController();
+  final FocusNode _trailingFocus = FocusNode(
+    skipTraversal: true,
+    canRequestFocus: false,
+    debugLabel: 'dropdown trailing',
+  );
+  FocusNode? _ownedFocus;
+  FocusNode? _hookedNode;
+  FocusOnKeyEventCallback? _previousKeyHandler;
+  late final FocusOnKeyEventCallback _keyHandler = _handleKeyEvent;
+  int? _highlightIndex;
+  bool _menuShown = false;
+  bool _syncScheduled = false;
+
+  FocusNode get _focusNode =>
+      widget.focusNode ??
+      (_ownedFocus ??= FocusNode(debugLabel: 'dropdown field'));
+
+  bool get _enabled => widget.enabled && widget.onChanged != null;
+
+  String _labelFor(T? value) {
+    for (final entry in widget.entries) {
+      if (entry.value == value) return entry.label;
+    }
+    return '';
   }
 
-  static InputDecoration decoration(BuildContext context, {String? labelText}) {
-    final style = valueStyle(context);
-    final line =
-        MediaQuery.textScalerOf(context).scale(style?.fontSize ?? 14) *
-        (style?.height ?? 1);
-    final excess = math.max(0.0, _denseMinimum - line) / 2;
-    final padding =
-        Theme.of(context).inputDecorationTheme.contentPadding?.resolve(
-          Directionality.of(context),
-        ) ??
-        const EdgeInsets.all(14);
-    return InputDecoration(
-      labelText: labelText,
-      contentPadding: padding.copyWith(
-        top: padding.top - excess,
-        bottom: padding.bottom - excess,
+  @override
+  void initState() {
+    super.initState();
+    _hookFocus();
+  }
+
+  void _hookFocus() {
+    final node = _focusNode;
+    if (identical(node, _hookedNode)) return;
+    _unhookFocus();
+    _hookedNode = node;
+    _previousKeyHandler = node.onKeyEvent;
+    node.onKeyEvent = _keyHandler;
+  }
+
+  void _unhookFocus() {
+    final node = _hookedNode;
+    if (node == null) return;
+    if (node.onKeyEvent == _keyHandler) {
+      node.onKeyEvent = _previousKeyHandler;
+    }
+    _hookedNode = null;
+    _previousKeyHandler = null;
+  }
+
+  @override
+  void didUpdateWidget(covariant VoidlineDropdown<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.focusNode != widget.focusNode) {
+      _unhookFocus();
+      _hookFocus();
+    }
+    if (!_enabled && _menuController.isOpen) {
+      _menuController.close();
+      _highlightIndex = null;
+      _menuShown = false;
+    }
+    final label = _labelFor(widget.value);
+    if (_controller.text != label) {
+      _controller.value = TextEditingValue(
+        text: label,
+        selection: TextSelection.collapsed(offset: label.length),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _unhookFocus();
+    _ownedFocus?.dispose();
+    _controller.dispose();
+    _trailingFocus.dispose();
+    super.dispose();
+  }
+
+  void _scheduleMenuSync() {
+    if (_syncScheduled) return;
+    _syncScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _syncScheduled = false;
+      if (!mounted) return;
+      _setMenuShown(_menuController.isOpen);
+    });
+  }
+
+  void _setMenuShown(bool open) {
+    if (open == _menuShown) return;
+    setState(() => _menuShown = open);
+  }
+
+  int? _enabledIndexFrom(int start, int step) {
+    final entries = widget.entries;
+    if (entries.isEmpty) return null;
+    final count = entries.length;
+    for (var offset = 0; offset < count; offset++) {
+      final index = ((start + step * offset) % count + count) % count;
+      if (entries[index].enabled) return index;
+    }
+    return null;
+  }
+
+  int? _initialHighlightIndex() {
+    final entries = widget.entries;
+    final selected = entries.indexWhere((entry) => entry.value == widget.value);
+    if (selected >= 0 && entries[selected].enabled) return selected;
+    return _enabledIndexFrom(0, 1);
+  }
+
+  void _openMenu() {
+    if (_menuController.isOpen || !_enabled) return;
+    final index = _initialHighlightIndex();
+    if (index == null) return;
+    setState(() {
+      _highlightIndex = index;
+      _menuShown = true;
+    });
+    _menuController.open();
+  }
+
+  void _closeMenu() {
+    if (_menuController.isOpen) _menuController.close();
+    if (!mounted) return;
+    if (_highlightIndex != null || _menuShown) {
+      setState(() {
+        _highlightIndex = null;
+        _menuShown = false;
+      });
+    }
+  }
+
+  void _moveHighlight(int step) {
+    final current = _highlightIndex;
+    final next = current == null
+        ? _initialHighlightIndex()
+        : _enabledIndexFrom(current + step, step);
+    if (next == null || next == current) return;
+    setState(() => _highlightIndex = next);
+  }
+
+  void _selectHighlighted() {
+    final index = _highlightIndex;
+    if (index == null || index < 0 || index >= widget.entries.length) {
+      _closeMenu();
+      return;
+    }
+    final entry = widget.entries[index];
+    if (!entry.enabled || !_enabled) {
+      _closeMenu();
+      return;
+    }
+    _controller.value = TextEditingValue(
+      text: entry.label,
+      selection: TextSelection.collapsed(offset: entry.label.length),
+    );
+    if (_menuController.isOpen) _menuController.close();
+    setState(() {
+      _highlightIndex = null;
+      _menuShown = false;
+    });
+    widget.onChanged?.call(entry.value);
+  }
+
+  KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
+    final result = _handleKeys(node, event);
+    if (result != KeyEventResult.ignored) return result;
+    return _previousKeyHandler?.call(node, event) ?? KeyEventResult.ignored;
+  }
+
+  KeyEventResult _handleKeys(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    if (!_enabled) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    final down = event is KeyDownEvent;
+    final activate =
+        key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter ||
+        key == LogicalKeyboardKey.space ||
+        key == LogicalKeyboardKey.select ||
+        key == LogicalKeyboardKey.gameButtonA;
+    final arrowUp = key == LogicalKeyboardKey.arrowUp;
+    final arrowDown = key == LogicalKeyboardKey.arrowDown;
+    final dismiss =
+        key == LogicalKeyboardKey.escape || key == LogicalKeyboardKey.goBack;
+    if (_menuController.isOpen) {
+      if (activate && down) {
+        _selectHighlighted();
+        return KeyEventResult.handled;
+      }
+      if (arrowDown) {
+        _moveHighlight(1);
+        return KeyEventResult.handled;
+      }
+      if (arrowUp) {
+        _moveHighlight(-1);
+        return KeyEventResult.handled;
+      }
+      if (dismiss && down) {
+        _closeMenu();
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.tab) {
+        _closeMenu();
+        return KeyEventResult.ignored;
+      }
+      return KeyEventResult.ignored;
+    }
+    if (activate && down) {
+      _openMenu();
+      return KeyEventResult.handled;
+    }
+    if (arrowDown) {
+      if (!node.focusInDirection(TraversalDirection.down)) node.nextFocus();
+      return KeyEventResult.handled;
+    }
+    if (arrowUp) {
+      if (!node.focusInDirection(TraversalDirection.up)) node.previousFocus();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  void _handlePop(bool didPop, Object? result) {
+    if (didPop) return;
+    if (_menuController.isOpen) {
+      _closeMenu();
+      return;
+    }
+    if (_menuShown) setState(() => _menuShown = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final enabled = _enabled;
+    final decorationTheme = theme.inputDecorationTheme.copyWith(
+      suffixIconConstraints: const BoxConstraints(
+        minWidth: 44,
+        minHeight: 44,
+        maxWidth: 44,
+        maxHeight: 44,
       ),
     );
+    final menu = DropdownMenu<T>(
+      controller: _controller,
+      menuController: _menuController,
+      initialSelection: widget.value,
+      enabled: enabled,
+      selectOnly: true,
+      enableFilter: false,
+      enableSearch: false,
+      requestFocusOnTap: true,
+      expandedInsets: EdgeInsets.zero,
+      focusNode: _focusNode,
+      trailingIconFocusNode: _trailingFocus,
+      label: widget.label == null ? null : Text(widget.label!),
+      hintText: widget.hintText,
+      helperText: widget.helperText,
+      errorText: widget.errorText,
+      inputDecorationTheme: decorationTheme,
+      textStyle: theme.textTheme.bodyLarge,
+      dropdownMenuEntries: <DropdownMenuEntry<T>>[
+        for (var index = 0; index < widget.entries.length; index++)
+          DropdownMenuEntry<T>(
+            value: widget.entries[index].value,
+            label: widget.entries[index].label,
+            enabled: enabled && widget.entries[index].enabled,
+            leadingIcon: widget.entries[index].leadingIcon,
+            labelWidget: enabled && index == _highlightIndex
+                ? Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.secondaryContainer,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      widget.entries[index].label,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  )
+                : null,
+          ),
+      ],
+      onSelected: enabled
+          ? (value) {
+              _setMenuShown(false);
+              if (mounted) setState(() => _highlightIndex = null);
+              if (value != null) widget.onChanged?.call(value);
+            }
+          : null,
+    );
+    Widget content = PopScope<Object?>(
+      canPop: !_menuShown,
+      onPopInvokedWithResult: _handlePop,
+      child: TapRegion(
+        onTapInside: (_) => _scheduleMenuSync(),
+        onTapOutside: (_) => _scheduleMenuSync(),
+        onTapUpInside: (_) => _scheduleMenuSync(),
+        onTapUpOutside: (_) => _scheduleMenuSync(),
+        child: menu,
+      ),
+    );
+    if (widget.semanticLabel != null) {
+      final selected = _labelFor(widget.value);
+      content = Semantics(
+        label: selected.isEmpty
+            ? widget.semanticLabel!
+            : '${widget.semanticLabel}: $selected',
+        child: content,
+      );
+    }
+    return content;
+  }
+}
+
+/// A [VoidlineDropdown] wrapped in a [FormField] for validated forms.
+class VoidlineDropdownFormField<T> extends FormField<T> {
+  VoidlineDropdownFormField({
+    super.key,
+    required this.value,
+    required this.entries,
+    required this.onChanged,
+    this.label,
+    this.hintText,
+    this.helperText,
+    bool enabled = true,
+    this.focusNode,
+    super.validator,
+    super.autovalidateMode,
+  }) : fieldEnabled = enabled,
+       super(
+         initialValue: value,
+         builder: (field) => VoidlineDropdown<T>(
+           value: field.value,
+           entries: entries,
+           label: label,
+           hintText: hintText,
+           helperText: helperText,
+           errorText: field.errorText,
+           enabled: enabled && onChanged != null,
+           focusNode: focusNode,
+           onChanged: onChanged == null
+               ? null
+               : (next) {
+                   field.didChange(next);
+                   onChanged(next);
+                 },
+         ),
+       );
+
+  final T? value;
+  final List<VoidlineDropdownEntry<T>> entries;
+  final ValueChanged<T>? onChanged;
+  final String? label;
+  final String? hintText;
+  final String? helperText;
+  final bool fieldEnabled;
+  final FocusNode? focusNode;
+
+  @override
+  FormFieldState<T> createState() => _VoidlineDropdownFormFieldState<T>();
+}
+
+class _VoidlineDropdownFormFieldState<T> extends FormFieldState<T> {
+  @override
+  void didUpdateWidget(covariant FormField<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final host = widget as VoidlineDropdownFormField<T>;
+    if (host.value != value) {
+      setValue(host.value);
+    }
   }
 }
 
@@ -1176,58 +1583,68 @@ class WarningBanner extends StatelessWidget {
         ),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 14, 10, 14),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Container(
-                width: 34,
-                height: 34,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: foreground.withValues(alpha: 0.14),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  danger ? LucideIcons.circleX : LucideIcons.triangleAlert,
-                  color: foreground,
-                  size: 19,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    if (title case final title?) ...<Widget>[
-                      Text(
-                        title,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          color: foreground,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                    ],
-                    Text(message, style: theme.textTheme.bodyMedium),
-                    if (action case final action?) ...<Widget>[
-                      const SizedBox(height: 8),
-                      Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: action,
-                      ),
-                    ],
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Container(
+                    width: 34,
+                    height: 34,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: foreground.withValues(alpha: 0.14),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      danger ? LucideIcons.circleX : LucideIcons.triangleAlert,
+                      color: foreground,
+                      size: 19,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        if (title case final title?) ...<Widget>[
+                          Text(
+                            title,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              color: foreground,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                        ],
+                        Text(message, style: theme.textTheme.bodyMedium),
+                      ],
+                    ),
+                  ),
+                  if (onDismiss != null) ...<Widget>[
+                    const SizedBox(width: 4),
+                    IconButton(
+                      tooltip: MaterialLocalizations.of(
+                        context,
+                      ).closeButtonTooltip,
+                      onPressed: onDismiss,
+                      iconSize: 18,
+                      visualDensity: VisualDensity.compact,
+                      color: foreground,
+                      icon: const Icon(LucideIcons.x),
+                    ),
                   ],
-                ),
+                ],
               ),
-              if (onDismiss != null) ...<Widget>[
-                const SizedBox(width: 4),
-                IconButton(
-                  tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-                  onPressed: onDismiss,
-                  iconSize: 18,
-                  visualDensity: VisualDensity.compact,
-                  color: foreground,
-                  icon: const Icon(LucideIcons.x),
+              if (action case final action?) ...<Widget>[
+                const SizedBox(height: 8),
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 46),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: action,
+                  ),
                 ),
               ],
             ],

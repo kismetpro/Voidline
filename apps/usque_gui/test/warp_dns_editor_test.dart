@@ -9,6 +9,7 @@ import 'package:usque/models/network_settings.dart';
 import 'package:usque/screens/advanced_settings_screen.dart';
 import 'package:usque/services/control_codec.dart';
 import 'package:usque/state/app_controller.dart';
+import 'package:usque/ui/components.dart';
 import 'package:usque/ui/voidline_theme.dart';
 import 'package:usque/widgets/save_changes_bar.dart';
 import 'package:usque/widgets/warp_dns_editor.dart';
@@ -122,7 +123,7 @@ String warpFieldText(WidgetTester tester, String label) =>
     tester.widget<TextField>(warpFieldWithLabel(label)).controller!.text;
 
 Future<void> selectMode(WidgetTester tester, String label) async {
-  final selector = find.byType(DropdownButtonFormField<WarpDnsMode>);
+  final selector = find.byType(VoidlineDropdownFormField<WarpDnsMode>);
   await tester.ensureVisible(selector);
   await tester.pumpAndSettle();
   await tester.tap(selector);
@@ -283,7 +284,14 @@ void main() {
       await tester.pump();
       expect(
         tester
-            .widget<TextField>(find.byType(TextField).first)
+            .widget<TextField>(
+              find
+                  .descendant(
+                    of: find.byType(TextFormField).first,
+                    matching: find.byType(TextField),
+                  )
+                  .first,
+            )
             .focusNode!
             .hasFocus,
         isTrue,
@@ -354,13 +362,13 @@ void main() {
           ),
         ),
       );
-      final selector = tester.widget<DropdownButton<WarpDnsMode>>(
-        find.byType(DropdownButton<WarpDnsMode>),
+      final selector = tester.widget<VoidlineDropdownFormField<WarpDnsMode>>(
+        find.byType(VoidlineDropdownFormField<WarpDnsMode>),
       );
       expect(
-        selector.items!
-            .where((item) => item.value != WarpDnsMode.plain)
-            .every((item) => !item.enabled),
+        selector.entries
+            .where((entry) => entry.value != WarpDnsMode.plain)
+            .every((entry) => !entry.enabled),
         isTrue,
       );
       expect(

@@ -39,6 +39,7 @@ void main() {
         app.lastError = 'The connection is unavailable.';
         await tester.pumpWidget(shell(app));
         await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: 'home');
 
         final action = find.byKey(const ValueKey('home-error-diagnostics'));
         expect(action, findsOneWidget);
@@ -57,6 +58,7 @@ void main() {
         expect(app.section, AppSection.settings);
         expect(find.byType(DiagnosticsScreen), findsOneWidget);
         expect(engine.modes, [DiagnosticMode.standard]);
+        expect(tester.takeException(), isNull, reason: 'diagnostics');
 
         // Back returns to the Settings list rather than leaving the section.
         await tester.tap(
@@ -66,7 +68,7 @@ void main() {
         expect(find.byType(DiagnosticsScreen), findsNothing);
         expect(find.byType(SettingsScreen), findsOneWidget);
         expect(app.section, AppSection.settings);
-        expect(tester.takeException(), isNull);
+        expect(tester.takeException(), isNull, reason: 'settings');
         await tester.pumpWidget(const SizedBox.shrink());
       },
     );

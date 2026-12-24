@@ -223,37 +223,27 @@ class _EndpointSubscriptionDialogState
                   ),
             ),
             const SizedBox(height: 16),
-            DropdownButtonFormField<SubscriptionRefreshInterval>(
+            VoidlineDropdownFormField<SubscriptionRefreshInterval>(
               key: const ValueKey('subscription-dialog-refresh'),
-              initialValue: _autoRefresh,
-              isExpanded: true,
-              style: FieldDropdown.valueStyle(context),
-              iconSize: FieldDropdown.iconSize,
-              decoration: FieldDropdown.decoration(
-                context,
-                labelText: strings.get('sub_auto_refresh'),
-              ),
-              items: [
-                DropdownMenuItem(
-                  value: SubscriptionRefreshInterval.off,
-                  child: Text(strings.get('sub_refresh_off')),
+              value: _autoRefresh,
+              label: strings.get('sub_auto_refresh'),
+              entries: <VoidlineDropdownEntry<SubscriptionRefreshInterval>>[
+                VoidlineDropdownEntry<SubscriptionRefreshInterval>(
+                  SubscriptionRefreshInterval.off,
+                  strings.get('sub_refresh_off'),
                 ),
-                DropdownMenuItem(
-                  value: SubscriptionRefreshInterval.daily,
-                  child: Text(strings.get('sub_refresh_daily')),
+                VoidlineDropdownEntry<SubscriptionRefreshInterval>(
+                  SubscriptionRefreshInterval.daily,
+                  strings.get('sub_refresh_daily'),
                 ),
-                DropdownMenuItem(
-                  value: SubscriptionRefreshInterval.weekly,
-                  child: Text(strings.get('sub_refresh_weekly')),
+                VoidlineDropdownEntry<SubscriptionRefreshInterval>(
+                  SubscriptionRefreshInterval.weekly,
+                  strings.get('sub_refresh_weekly'),
                 ),
               ],
               onChanged: _saving
                   ? null
-                  : (value) {
-                      if (value != null) {
-                        setState(() => _autoRefresh = value);
-                      }
-                    },
+                  : (value) => setState(() => _autoRefresh = value),
             ),
           ],
         ),

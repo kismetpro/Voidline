@@ -166,75 +166,79 @@ class HomeTrafficCard extends StatelessWidget {
       ),
     );
     final rates = Wrap(
-      spacing: VoidlineSpace.xl,
+      spacing: VoidlineSpace.s,
       runSpacing: VoidlineSpace.s,
       children: [rate(true), rate(false)],
     );
     final largeText = MediaQuery.textScalerOf(context).scale(14) > 21;
-    final Widget header;
-    if (compact || largeText) {
-      header = Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (hasSamples && !largeText)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                title,
-                const SizedBox(width: VoidlineSpace.s),
-                Expanded(
-                  child: Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: caption,
-                  ),
-                ),
-              ],
-            )
-          else ...[
-            title,
-            if (hasSamples) ...[
-              const SizedBox(height: VoidlineSpace.xxs),
-              caption,
-            ],
-          ],
-          const SizedBox(height: VoidlineSpace.s),
-          rates,
-        ],
-      );
-    } else {
-      header = Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                title,
-                if (hasSamples) ...[
-                  const SizedBox(height: VoidlineSpace.xxs),
-                  caption,
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(width: VoidlineSpace.l),
-          rates,
-        ],
-      );
-    }
     return Panel(
       key: const ValueKey('home-traffic'),
-      padding: const EdgeInsets.all(VoidlineSpace.m + 4),
+      padding: const EdgeInsets.all(VoidlineSpace.m),
       // The chart is last: a stretched card hands it every spare pixel.
-      child: FillColumn(
-        children: [
-          header,
-          const SizedBox(height: VoidlineSpace.s),
-          plot,
-        ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // Narrow desktop windows keep the desktop sections, so the traffic
+          // heading must also stack when its own card is narrow.
+          final stacked = compact || largeText || constraints.maxWidth < 460;
+          final header = stacked
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (hasSamples && !largeText)
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          title,
+                          const SizedBox(width: VoidlineSpace.s),
+                          Expanded(
+                            child: Align(
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: caption,
+                            ),
+                          ),
+                        ],
+                      )
+                    else ...[
+                      title,
+                      if (hasSamples) ...[
+                        const SizedBox(height: VoidlineSpace.xxs),
+                        caption,
+                      ],
+                    ],
+                    const SizedBox(height: VoidlineSpace.s),
+                    rates,
+                  ],
+                )
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          title,
+                          if (hasSamples) ...[
+                            const SizedBox(height: VoidlineSpace.xxs),
+                            caption,
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: VoidlineSpace.l),
+                    rates,
+                  ],
+                );
+          return FillColumn(
+            children: [
+              header,
+              const SizedBox(height: VoidlineSpace.s),
+              plot,
+            ],
+          );
+        },
       ),
     );
   }
@@ -270,33 +274,45 @@ class _RateReadout extends StatelessWidget {
       size: size,
       color: rate == null ? muted : null,
     );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHigh.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(VoidlineRadii.control),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            ExcludeSemantics(child: Icon(icon, size: 14, color: color)),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: theme.textTheme.bodySmall?.copyWith(color: muted),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ExcludeSemantics(child: Icon(icon, size: 15, color: color)),
+                const SizedBox(width: 6),
+                Text(
+                  label,
+                  style: theme.textTheme.labelMedium?.copyWith(color: muted),
+                ),
+              ],
             ),
+            const SizedBox(height: 4),
+            if (rate == null)
+              Text('—', key: valueKey, style: style)
+            else
+              TweenAnimationBuilder<double>(
+                tween: Tween<double>(end: rate.toDouble()),
+                duration: VoidlineMotion.of(context, VoidlineMotion.gentle),
+                curve: VoidlineMotion.standard,
+                builder: (context, value, _) => Text(
+                  formatRate(value.round()),
+                  key: valueKey,
+                  style: style,
+                ),
+              ),
           ],
         ),
-        const SizedBox(height: 2),
-        if (rate == null)
-          Text('—', key: valueKey, style: style)
-        else
-          TweenAnimationBuilder<double>(
-            tween: Tween<double>(end: rate.toDouble()),
-            duration: VoidlineMotion.of(context, VoidlineMotion.gentle),
-            curve: VoidlineMotion.standard,
-            builder: (context, value, _) =>
-                Text(formatRate(value.round()), key: valueKey, style: style),
-          ),
-      ],
+      ),
     );
   }
 }

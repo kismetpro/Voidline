@@ -213,8 +213,22 @@ class HomeChainSummary extends StatelessWidget {
                   padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 12, 14),
                   child: Row(
                     children: [
-                      ChainSourceIcon(source: chain.source, size: 20),
-                      const SizedBox(width: VoidlineSpace.s),
+                      Container(
+                        width: 38,
+                        height: 38,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.surfaceContainerHigh
+                              .withValues(alpha: 0.72),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: ChainSourceIcon(
+                          source: chain.source,
+                          size: 20,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,

@@ -417,28 +417,20 @@ class _ScenarioEditorScreenState extends State<ScenarioEditorScreen> {
                     const SizedBox(height: 28),
                     ContentHeading(title: s.get('scenario_connection')),
                     const SizedBox(height: 16),
-                    DropdownButtonFormField<TransportPolicy>(
+                    VoidlineDropdownFormField<TransportPolicy>(
                       key: ValueKey(_draft.transport),
-                      initialValue: _draft.transport,
-                      isExpanded: true,
-                      decoration: FieldDropdown.decoration(
-                        context,
-                        labelText: s.get('transport'),
-                      ),
-                      items: [
+                      value: _draft.transport,
+                      label: s.get('transport'),
+                      entries: <VoidlineDropdownEntry<TransportPolicy>>[
                         for (final policy in TransportPolicy.values)
-                          DropdownMenuItem(
-                            value: policy,
-                            child: Text(s.get(policy.name)),
+                          VoidlineDropdownEntry<TransportPolicy>(
+                            policy,
+                            s.get(policy.name),
                           ),
                       ],
                       onChanged: _saving
                           ? null
-                          : (value) {
-                              if (value != null) {
-                                _edit(_draft.copyWith(transport: value));
-                              }
-                            },
+                          : (value) => _edit(_draft.copyWith(transport: value)),
                     ),
                   ],
                 ),

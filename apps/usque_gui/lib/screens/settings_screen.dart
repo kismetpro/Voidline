@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../core/chain_strings.dart';
 import '../core/connection_presentation.dart';
 import '../models/app_models.dart';
 import '../models/network_settings.dart';
@@ -17,7 +16,6 @@ import '../widgets/macos_service_section.dart';
 import '../widgets/usque_dialog.dart';
 import 'about_screen.dart';
 import 'advanced_settings_screen.dart';
-import 'chain_proxy_screen.dart';
 import 'diagnostics_screen.dart';
 import 'geo_direct_settings_screen.dart';
 import 'network_quality_screen.dart';
@@ -214,16 +212,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       onTap: () => _open(
                         context,
                         ProxyScreen(controller: controller, showBack: true),
-                      ),
-                    ),
-                    LinkRow(
-                      key: const ValueKey('settings-chain-proxy'),
-                      icon: LucideIcons.link,
-                      title: strings.chain('profiles'),
-                      subtitle: strings.chain('subtitle'),
-                      onTap: () => _open(
-                        context,
-                        ChainProxyScreen(controller: controller),
                       ),
                     ),
                     LinkRow(
@@ -791,59 +779,14 @@ class _Picker<T> extends StatelessWidget {
   final ValueChanged<T> onChanged;
 
   @override
-  Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final bool touchPlatform = theme.platform == TargetPlatform.android;
-    return ConstrainedBox(
-      constraints: BoxConstraints(minHeight: touchPlatform ? 48 : 0),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(VoidlineRadii.control),
-          border: Border.all(color: VoidlineTokens.of(context).hairline),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: DropdownButtonHideUnderline(
-            child: Semantics(
-              label: semanticLabel,
-              child: DropdownButton<T>(
-                value: value,
-                isExpanded: true,
-                isDense: true,
-                borderRadius: BorderRadius.circular(VoidlineRadii.control),
-                icon: const Padding(
-                  padding: EdgeInsetsDirectional.only(start: 6),
-                  child: Icon(LucideIcons.chevronDown, size: 16),
-                ),
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurface,
-                ),
-                padding: const EdgeInsets.symmetric(vertical: 11),
-                onChanged: (next) {
-                  if (next != null) {
-                    onChanged(next);
-                  }
-                },
-                items: values
-                    .map(
-                      (item) => DropdownMenuItem<T>(
-                        value: item,
-                        child: Text(
-                          labelOf(item),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    )
-                    .toList(growable: false),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => VoidlineDropdown<T>(
+    value: value,
+    semanticLabel: semanticLabel,
+    entries: <VoidlineDropdownEntry<T>>[
+      for (final item in values) VoidlineDropdownEntry<T>(item, labelOf(item)),
+    ],
+    onChanged: onChanged,
+  );
 }
 
 class _SettingsHeroView {
