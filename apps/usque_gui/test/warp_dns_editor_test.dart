@@ -9,10 +9,10 @@ import 'package:usque/models/network_settings.dart';
 import 'package:usque/screens/advanced_settings_screen.dart';
 import 'package:usque/services/control_codec.dart';
 import 'package:usque/state/app_controller.dart';
+import 'package:usque/ui/components.dart';
 import 'package:usque/ui/voidline_theme.dart';
 import 'package:usque/widgets/save_changes_bar.dart';
 import 'package:usque/widgets/warp_dns_editor.dart';
-import 'package:usque/ui/components.dart';
 
 import 'audit_forms_test.dart' show FormEngine, decode;
 import 'congestion_control_test.dart' show response;
@@ -284,7 +284,14 @@ void main() {
       await tester.pump();
       expect(
         tester
-            .widget<TextField>(find.byType(TextField).first)
+            .widget<TextField>(
+              find
+                  .descendant(
+                    of: find.byType(TextFormField).first,
+                    matching: find.byType(TextField),
+                  )
+                  .first,
+            )
             .focusNode!
             .hasFocus,
         isTrue,

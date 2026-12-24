@@ -392,12 +392,12 @@ void main() {
         await tester.ensureVisible(selector);
         await tester.pumpAndSettle();
         final focus = tester
-            .widgetList<Focus>(
-              find.descendant(of: selector, matching: find.byType(Focus)),
+            .widget<TextField>(
+              find
+                  .descendant(of: selector, matching: find.byType(TextField))
+                  .first,
             )
-            .map((widget) => widget.focusNode)
-            .whereType<FocusNode>()
-            .first;
+            .focusNode!;
         focus.requestFocus();
         await tester.pump();
         await tester.sendKeyEvent(LogicalKeyboardKey.enter);
@@ -482,7 +482,9 @@ void main() {
     );
     expect(find.text(app.strings.get('settings_save_failed')), findsOneWidget);
     expect(
-      tester.widget<PopScope<Object?>>(find.byType(PopScope<Object?>)).canPop,
+      tester
+          .widget<PopScope<Object?>>(find.byType(PopScope<Object?>).first)
+          .canPop,
       isFalse,
     );
     expect(

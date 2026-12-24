@@ -6,8 +6,9 @@ import 'package:usque/core/country_strings.dart';
 import 'package:usque/models/app_models.dart';
 import 'package:usque/screens/geo_direct_settings_screen.dart';
 import 'package:usque/services/engine_client.dart';
-import 'package:usque/widgets/save_changes_bar.dart';
 import 'package:usque/ui/components.dart';
+import 'package:usque/widgets/save_changes_bar.dart';
+
 import 'audit_forms_test.dart' show FormEngine, appFor;
 import 'ui_workflow_test.dart' show workflowHost;
 
@@ -608,12 +609,12 @@ void main() {
 
         final selector = find.byType(VoidlineDropdownFormField<RoutingAction>);
         tester
-            .widgetList<Focus>(
-              find.descendant(of: selector, matching: find.byType(Focus)),
+            .widget<TextField>(
+              find
+                  .descendant(of: selector, matching: find.byType(TextField))
+                  .first,
             )
-            .map((widget) => widget.focusNode)
-            .whereType<FocusNode>()
-            .first
+            .focusNode!
             .requestFocus();
         await tester.pump();
         await tester.sendKeyEvent(activate);

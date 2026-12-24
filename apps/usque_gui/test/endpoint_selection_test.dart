@@ -292,7 +292,7 @@ void main() {
     expect(engine.fields, ['endpoint.selection']);
     expect(app.activeProfile.endpointIpv4, UsqueProfile.defaultEndpointIpv4);
     expect(
-      tester.widget<PopScope<Object?>>(find.byType(PopScope<Object?>)).canPop,
+      tester.widget<PopScope<Object?>>(find.byType(PopScope<Object?>).first).canPop,
       isTrue,
     );
     await choose(tester, 'Custom');
@@ -316,7 +316,7 @@ void main() {
       {EndpointSelection.custom},
     );
     expect(
-      tester.widget<PopScope<Object?>>(find.byType(PopScope<Object?>)).canPop,
+      tester.widget<PopScope<Object?>>(find.byType(PopScope<Object?>).first).canPop,
       isFalse,
     );
   });
