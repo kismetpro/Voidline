@@ -166,26 +166,22 @@ class _ProxyDialogState extends State<_ProxyDialog> {
               childrenPadding: const EdgeInsets.only(bottom: 8),
               expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                DropdownButtonFormField<String>(
+                VoidlineDropdownFormField<String>(
                   key: const ValueKey('chain-proxy-dns-transport'),
-                  initialValue: _dnsTransport,
-                  isExpanded: true,
-                  style: FieldDropdown.valueStyle(context),
-                  iconSize: FieldDropdown.iconSize,
-                  decoration: FieldDropdown.decoration(context),
-                  items: [
+                  value: _dnsTransport,
+                  entries: <VoidlineDropdownEntry<String>>[
                     for (final mode in [
                       if (_canEncrypt) ...['auto', 'doh'],
                       'tcp',
                     ])
-                      DropdownMenuItem(
-                        value: mode,
-                        child: Text(s.chain('dns_$mode')),
+                      VoidlineDropdownEntry<String>(
+                        mode,
+                        s.chain('dns_$mode'),
                       ),
                   ],
                   onChanged: _busy
                       ? null
-                      : (value) => setState(() => _dnsTransport = value!),
+                      : (value) => setState(() => _dnsTransport = value),
                 ),
                 const SizedBox(height: 8),
                 HintText(

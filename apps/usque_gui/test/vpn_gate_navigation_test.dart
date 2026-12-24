@@ -8,6 +8,7 @@ import 'package:usque/screens/proxy_section.dart';
 import 'package:usque/screens/shell_screen.dart';
 import 'package:usque/screens/vpn_gate_chain_editor.dart';
 import 'package:usque/state/app_controller.dart';
+import 'package:usque/ui/components.dart';
 
 import 'ui_workflow_test.dart' show workflowHost;
 import 'vpngate_test.dart' show GateEngine, server;
@@ -33,8 +34,6 @@ Future<AppController> openGate(
   await tester.pumpWidget(
     workflowHost(app, home: ShellScreen(controller: app)),
   );
-  await tester.pumpAndSettle();
-  await tester.tap(find.byKey(const ValueKey('chain-tab-manage')));
   await tester.pumpAndSettle();
   if (find.byType(VpnGateChainEditor).evaluate().isEmpty) {
     await tester.tap(find.byKey(const ValueKey('chain-source-vpn_gate')));
@@ -123,7 +122,7 @@ void main() {
             if (width >= 760) await tester.tap(entry);
           }
           await tester.pumpAndSettle();
-          expect(find.byKey(const ValueKey('chain-tab-hero')), findsOneWidget);
+          expect(find.byType(VpnGateChainEditor), findsOneWidget);
           expect(app.section, AppSection.proxy);
           expect(app.activeProfile.vpnGate, settings);
           expect(app.snapshot, snapshot);
@@ -148,27 +147,25 @@ void main() {
     },
   );
 
-  testWidgets(
-    'system back closes the country popup before leaving the subpage',
-    (tester) async {
-      await openGate(tester, GateEngine(), size: const Size(390, 1000));
-      final country = find.byType(DropdownButtonFormField<String>);
-      await Scrollable.ensureVisible(tester.element(country), alignment: 0.5);
-      await tester.pumpAndSettle();
-      await tester.tap(country);
-      await tester.pumpAndSettle();
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      expect(find.byType(VpnGateChainEditor), findsOneWidget);
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      expect(find.byType(VpnGateChainEditor), findsNothing);
-      expect(find.byType(NavigationBar), findsOneWidget);
-    },
-  );
+  testWidgets('system back closes the country popup inside the chain page', (
+    tester,
+  ) async {
+    await openGate(tester, GateEngine(), size: const Size(390, 1000));
+    final country = find.byType(VoidlineDropdownFormField<String>);
+    await Scrollable.ensureVisible(tester.element(country), alignment: 0.5);
+    await tester.pumpAndSettle();
+    await tester.tap(country);
+    await tester.pumpAndSettle();
+    expect(find.byType(MenuItemButton), findsWidgets);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(MenuItemButton), findsNothing);
+    expect(find.byType(VpnGateChainEditor), findsOneWidget);
+    expect(find.byType(NavigationBar), findsOneWidget);
+  });
 
   testWidgets(
-    'wide Gate keeps the rail and its Proxy item returns from the bottom',
+    'wide Gate keeps the rail and its Chain proxy item stays on the page',
     (tester) async {
       final engine = GateEngine()
         ..nodes = List.generate(
@@ -201,46 +198,38 @@ void main() {
       expect(find.text(app.strings.get('back')).hitTestable(), findsNothing);
       await tester.tap(railItem(app, 'nav_proxy'));
       await tester.pumpAndSettle();
-      expect(find.byType(VpnGateChainEditor), findsNothing);
-      expect(app.section, AppSection.proxy);
-      expect(
-        find.text(app.strings.chain('disabled')).hitTestable(),
-        findsOneWidget,
-      );
-    },
-  );
-
-  testWidgets(
-    'sidebar departure awaits the same discard decision as route back',
-    (tester) async {
-      final engine = GateEngine();
-      final app = await openGate(tester, engine);
-      await tester.tap(find.byKey(const ValueKey('vpn-gate-toggle')));
-      await tester.pumpAndSettle();
-      await tester.tap(railItem(app, 'nav_home'));
-      await tester.pumpAndSettle();
-      expect(app.section, AppSection.proxy);
-      expect(
-        find.text(app.strings.get('discard_changes_title')),
-        findsOneWidget,
-      );
-      await tester.tap(find.text(app.strings.get('keep_editing')));
-      await tester.pumpAndSettle();
       expect(find.byType(VpnGateChainEditor), findsOneWidget);
-      await tester.tap(railItem(app, 'nav_home'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(app.strings.get('discard_changes')));
-      await tester.pumpAndSettle();
-      expect(app.section, AppSection.home);
-      expect(
-        find.byType(VpnGateChainEditor, skipOffstage: false),
-        findsNothing,
-      );
-      expect(engine.saves, 0);
+      expect(app.section, AppSection.proxy);
     },
   );
 
-  testWidgets('rail keyboard navigation cannot discard a Gate draft', (
+  testWidgets('switching tabs preserves the inline Gate draft', (
+    tester,
+  ) async {
+    final engine = GateEngine();
+    final app = await openGate(tester, engine);
+    await tester.tap(find.byKey(const ValueKey('vpn-gate-toggle')));
+    await tester.pumpAndSettle();
+    await tester.tap(railItem(app, 'nav_home'));
+    await tester.pumpAndSettle();
+    expect(app.section, AppSection.home);
+    expect(
+      find.byType(VpnGateChainEditor, skipOffstage: false),
+      findsOneWidget,
+    );
+    await tester.tap(railItem(app, 'nav_proxy'));
+    await tester.pumpAndSettle();
+    expect(app.section, AppSection.proxy);
+    expect(
+      tester
+          .widget<SwitchListTile>(find.byKey(const ValueKey('vpn-gate-toggle')))
+          .value,
+      isTrue,
+    );
+    expect(engine.saves, 0);
+  });
+
+  testWidgets('rail keyboard navigation preserves the inline Gate draft', (
     tester,
   ) async {
     final app = await openGate(tester, GateEngine());
@@ -250,14 +239,20 @@ void main() {
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pumpAndSettle();
-    expect(app.section, AppSection.proxy);
-    await tester.tap(find.text(app.strings.get('keep_editing')));
+    expect(app.section, AppSection.settings);
+    await tester.tap(railItem(app, 'nav_proxy'));
     await tester.pumpAndSettle();
     expect(find.byType(VpnGateChainEditor), findsOneWidget);
+    expect(
+      tester
+          .widget<SwitchListTile>(find.byKey(const ValueKey('vpn-gate-toggle')))
+          .value,
+      isTrue,
+    );
   });
 
   testWidgets(
-    'rail breakpoints keep the same Gate draft and compact system back',
+    'rail breakpoints keep the same inline Gate draft',
     (tester) async {
       final app = await openGate(tester, GateEngine());
       await tester.tap(find.byKey(const ValueKey('vpn-gate-toggle')));
@@ -295,19 +290,12 @@ void main() {
           find.byType(NavigationRail),
           width >= 760 ? findsOneWidget : findsNothing,
         );
-        expect(find.byType(NavigationBar), findsNothing);
+        expect(
+          find.byType(NavigationBar),
+          width >= 760 ? findsNothing : findsOneWidget,
+        );
         expect(tester.takeException(), isNull);
       }
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      expect(
-        find.text(app.strings.get('discard_changes_title')),
-        findsOneWidget,
-      );
-      await tester.tap(find.text(app.strings.get('discard_changes')));
-      await tester.pumpAndSettle();
-      expect(find.byType(VpnGateChainEditor), findsNothing);
-      expect(find.byType(NavigationBar), findsOneWidget);
       expect(app.section, AppSection.proxy);
     },
   );
@@ -327,7 +315,10 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
     expect(app.section, AppSection.settings);
-    expect(find.byType(VpnGateChainEditor, skipOffstage: false), findsNothing);
+    expect(
+      find.byType(VpnGateChainEditor, skipOffstage: false),
+      findsOneWidget,
+    );
     expect(
       engine.nodeRequests.any((request) => request.action == 'cancel'),
       isTrue,

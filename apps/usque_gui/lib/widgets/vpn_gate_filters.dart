@@ -85,70 +85,48 @@ class VpnGateFilters extends StatelessWidget {
         : labelled(
             const ValueKey('vpn-gate-sort-field'),
             strings.get('gate_sort'),
-            DropdownButtonFormField<VpnGateSort>(
+            VoidlineDropdownFormField<VpnGateSort>(
               key: ValueKey('vpn-gate-sort-${sort.name}'),
-              initialValue: sort,
-              isExpanded: true,
-              style: FieldDropdown.valueStyle(context),
-              iconSize: FieldDropdown.iconSize,
-              decoration: FieldDropdown.decoration(context),
-              items: [
+              value: sort,
+              entries: <VoidlineDropdownEntry<VpnGateSort>>[
                 for (final (value, key) in const [
                   (VpnGateSort.status, 'gate_sort_status'),
                   (VpnGateSort.latency, 'gate_sort_latency'),
                   (VpnGateSort.score, 'gate_score'),
                   (VpnGateSort.speed, 'gate_sort_speed'),
                 ])
-                  DropdownMenuItem(
-                    value: value,
-                    child: Text(
-                      strings.get(key),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
+                  VoidlineDropdownEntry<VpnGateSort>(value, strings.get(key)),
               ],
-              onChanged: onSortChanged == null
-                  ? null
-                  : (value) {
-                      if (value != null) onSortChanged!(value);
-                    },
+              onChanged: onSortChanged,
             ),
           );
     final field = labelled(
       const ValueKey('vpn-gate-country-field'),
       strings.get('gate_country'),
-      DropdownButtonFormField<String>(
+      VoidlineDropdownFormField<String>(
         key: ValueKey('vpn-gate-country-$country'),
-        initialValue: country,
-        isExpanded: true,
-        style: FieldDropdown.valueStyle(context),
-        iconSize: FieldDropdown.iconSize,
-        decoration: FieldDropdown.decoration(context),
-        items: [
-          DropdownMenuItem(
-            value: 'ALL',
-            child: _countryLabel(null, strings.get('gate_all_countries')),
+        value: country,
+        entries: <VoidlineDropdownEntry<String>>[
+          VoidlineDropdownEntry<String>(
+            'ALL',
+            strings.get('gate_all_countries'),
+            leadingIcon: const CountryFlag(countryCode: null),
           ),
           for (final item in sortedCountries)
-            DropdownMenuItem(
-              value: item.code ?? 'UNKNOWN',
-              child: _countryLabel(
-                item.code,
-                '${item.code == null ? strings.get('gate_unknown_country') : strings.countryName(item.code, fallback: item.name)} (${item.count})',
-              ),
+            VoidlineDropdownEntry<String>(
+              item.code ?? 'UNKNOWN',
+              '${item.code == null ? strings.get('gate_unknown_country') : strings.countryName(item.code, fallback: item.name)} (${item.count})',
+              leadingIcon: CountryFlag(countryCode: item.code),
             ),
           if (country != 'ALL' &&
               !countries.any((item) => (item.code ?? 'UNKNOWN') == country))
-            DropdownMenuItem(
-              value: country,
-              child: _countryLabel(country, strings.countryName(country)),
+            VoidlineDropdownEntry<String>(
+              country,
+              strings.countryName(country),
+              leadingIcon: CountryFlag(countryCode: country),
             ),
         ],
-        onChanged: onCountryChanged == null
-            ? null
-            : (value) {
-                if (value != null) onCountryChanged!(value);
-              },
+        onChanged: onCountryChanged,
       ),
     );
     return Padding(
@@ -197,11 +175,4 @@ class VpnGateFilters extends StatelessWidget {
     );
   }
 
-  Widget _countryLabel(String? code, String label) => Row(
-    children: [
-      CountryFlag(countryCode: code),
-      const SizedBox(width: 8),
-      Expanded(child: Text(label, overflow: TextOverflow.ellipsis)),
-    ],
-  );
 }

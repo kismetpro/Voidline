@@ -254,15 +254,14 @@ void main() {
       try {
         await tester.pumpWidget(workflowHost(app));
         await tester.pumpAndSettle();
-        // Home groups its session, outputs and traffic in cards; the Chain
-        // proxy quick switcher keeps one hero card.
-        expect(find.byType(Panel), switch (section) {
-          AppSection.home => findsAtLeastNWidgets(2),
-          AppSection.proxy => findsOneWidget,
-          _ => findsNothing,
-        }, reason: section.name);
+        // Home groups its session, outputs and traffic in cards.
+        expect(
+          find.byType(Panel),
+          section == AppSection.home ? findsAtLeastNWidgets(2) : findsNothing,
+          reason: section.name,
+        );
         if (section == AppSection.proxy) {
-          expect(find.byKey(const ValueKey('chain-tab-hero')), findsOneWidget);
+          expect(find.byKey(const ValueKey('chain-proxy-root')), findsOneWidget);
         }
         expect(find.byType(StatusPill), findsNothing, reason: section.name);
         expect(tester.takeException(), isNull);

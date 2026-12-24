@@ -768,38 +768,183 @@ class HintText extends StatelessWidget {
   }
 }
 
-/// Metrics shared by Material dropdown controls and text fields.
-abstract final class FieldDropdown {
-  static const double iconSize = 20;
-  static const double _denseMinimum = 24;
+/// One choice in a [VoidlineDropdown].
+class VoidlineDropdownEntry<T> {
+  const VoidlineDropdownEntry(
+    this.value,
+    this.label, {
+    this.enabled = true,
+    this.leadingIcon,
+  });
 
-  static TextStyle? valueStyle(BuildContext context) {
-    final theme = Theme.of(context);
-    return theme.textTheme.bodyLarge?.copyWith(
-      color: theme.colorScheme.onSurface,
-    );
+  final T value;
+  final String label;
+  final bool enabled;
+  final Widget? leadingIcon;
+}
+
+/// A Material Design 3 [DropdownMenu] styled as an app form field.
+///
+/// The menu is select-only: tapping opens the native Material 3 menu instead
+/// of enabling free text editing. The selected value stays controlled by the
+/// parent; external changes are mirrored into the field text.
+class VoidlineDropdown<T> extends StatefulWidget {
+  const VoidlineDropdown({
+    required this.value,
+    required this.entries,
+    required this.onChanged,
+    this.label,
+    this.hintText,
+    this.helperText,
+    this.errorText,
+    this.enabled = true,
+    this.focusNode,
+    this.semanticLabel,
+    super.key,
+  });
+
+  final T? value;
+  final List<VoidlineDropdownEntry<T>> entries;
+  final ValueChanged<T>? onChanged;
+  final String? label;
+  final String? hintText;
+  final String? helperText;
+  final String? errorText;
+  final bool enabled;
+  final FocusNode? focusNode;
+  final String? semanticLabel;
+
+  @override
+  State<VoidlineDropdown<T>> createState() => _VoidlineDropdownState<T>();
+}
+
+class _VoidlineDropdownState<T> extends State<VoidlineDropdown<T>> {
+  late final TextEditingController _controller = TextEditingController(
+    text: _labelFor(widget.value),
+  );
+
+  String _labelFor(T? value) {
+    for (final entry in widget.entries) {
+      if (entry.value == value) return entry.label;
+    }
+    return '';
   }
 
-  static InputDecoration decoration(BuildContext context, {String? labelText}) {
-    final style = valueStyle(context);
-    final line =
-        MediaQuery.textScalerOf(context).scale(style?.fontSize ?? 14) *
-        (style?.height ?? 1);
-    final excess = math.max(0.0, _denseMinimum - line) / 2;
-    final padding =
-        Theme.of(context).inputDecorationTheme.contentPadding?.resolve(
-          Directionality.of(context),
-        ) ??
-        const EdgeInsets.all(14);
-    return InputDecoration(
-      labelText: labelText,
-      contentPadding: padding.copyWith(
-        top: padding.top - excess,
-        bottom: padding.bottom - excess,
-      ),
+  @override
+  void didUpdateWidget(covariant VoidlineDropdown<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final label = _labelFor(widget.value);
+    if (_controller.text != label) {
+      _controller.value = TextEditingValue(
+        text: label,
+        selection: TextSelection.collapsed(offset: label.length),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final enabled = widget.enabled && widget.onChanged != null;
+    final menu = DropdownMenu<T>(
+      controller: _controller,
+      initialSelection: widget.value,
+      enabled: enabled,
+      selectOnly: true,
+      enableFilter: false,
+      enableSearch: false,
+      requestFocusOnTap: true,
+      expandedInsets: EdgeInsets.zero,
+      focusNode: widget.focusNode,
+      label: widget.label == null ? null : Text(widget.label!),
+      hintText: widget.hintText,
+      helperText: widget.helperText,
+      errorText: widget.errorText,
+      textStyle: theme.textTheme.bodyLarge,
+      dropdownMenuEntries: <DropdownMenuEntry<T>>[
+        for (final entry in widget.entries)
+          DropdownMenuEntry<T>(
+            value: entry.value,
+            label: entry.label,
+            enabled: enabled && entry.enabled,
+            leadingIcon: entry.leadingIcon,
+          ),
+      ],
+      onSelected: enabled
+          ? (value) {
+              if (value != null) widget.onChanged?.call(value);
+            }
+          : null,
     );
+    if (widget.semanticLabel == null) return menu;
+    return Semantics(label: widget.semanticLabel, child: menu);
   }
 }
+
+/// A [VoidlineDropdown] wrapped in a [FormField] for validated forms.
+class VoidlineDropdownFormField<T> extends FormField<T> {
+  VoidlineDropdownFormField({
+    super.key,
+    required this.value,
+    required this.entries,
+    required this.onChanged,
+    this.label,
+    this.hintText,
+    this.helperText,
+    this.enabled = true,
+    this.focusNode,
+    super.validator,
+    super.autovalidateMode,
+  }) : super(
+         initialValue: value,
+         builder: (field) => VoidlineDropdown<T>(
+           value: field.value,
+           entries: entries,
+           label: label,
+           hintText: hintText,
+           helperText: helperText,
+           errorText: field.errorText,
+           enabled: enabled && onChanged != null,
+           focusNode: focusNode,
+           onChanged: onChanged == null
+               ? null
+               : (next) {
+                   field.didChange(next);
+                   onChanged(next);
+                 },
+         ),
+       );
+
+  final T value;
+  final List<VoidlineDropdownEntry<T>> entries;
+  final ValueChanged<T>? onChanged;
+  final String? label;
+  final String? hintText;
+  final String? helperText;
+  final bool enabled;
+  final FocusNode? focusNode;
+
+  @override
+  FormFieldState<T> createState() => _VoidlineDropdownFormFieldState<T>();
+}
+
+class _VoidlineDropdownFormFieldState<T> extends FormFieldState<T> {
+  @override
+  void didUpdateWidget(covariant VoidlineDropdownFormField<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.value != value) {
+      setValue(widget.value);
+    }
+  }
+}
+
+
 
 /// Shared list tile metrics for switch and navigation rows.
 class RowTileTheme extends StatelessWidget {

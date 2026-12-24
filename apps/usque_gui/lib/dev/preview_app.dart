@@ -115,11 +115,9 @@ class _PreviewAppState extends State<PreviewApp> {
                   Text(strings.get('preview_banner')),
                   SizedBox(
                     width: 280,
-                    child: DropdownButton<ConnectionPhase>(
-                      isExpanded: true,
+                    child: VoidlineDropdown<ConnectionPhase>(
                       value: _phase,
-                      hint: Text(strings.get('connection_status')),
-                      items: [
+                      entries: <VoidlineDropdownEntry<ConnectionPhase>>[
                         for (final phase in const [
                           ConnectionPhase.disconnected,
                           ConnectionPhase.connectingH3,
@@ -127,19 +125,16 @@ class _PreviewAppState extends State<PreviewApp> {
                           ConnectionPhase.reconnecting,
                           ConnectionPhase.error,
                         ])
-                          DropdownMenuItem(
-                            value: phase,
-                            child: Text(
-                              strings.get(
-                                ConnectionPresentation.of(phase).labelKey,
-                              ),
+                          VoidlineDropdownEntry<ConnectionPhase>(
+                            phase,
+                            strings.get(
+                              ConnectionPresentation.of(phase).labelKey,
                             ),
                           ),
                       ],
                       onChanged: !_ready
                           ? null
                           : (phase) {
-                              if (phase == null) return;
                               setState(() => _phase = phase);
                               _engine.showPhase(phase);
                             },

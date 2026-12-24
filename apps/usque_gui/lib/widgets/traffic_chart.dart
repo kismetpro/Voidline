@@ -122,7 +122,7 @@ class _TrafficChartPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final guidePaint = Paint()
       ..strokeWidth = 1
-      ..color = guide;
+      ..color = guide.withValues(alpha: 0.65);
     var peak = 0;
     for (final sample in [...download, ...upload]) {
       if (sample != null && sample > peak) peak = sample;
@@ -198,7 +198,7 @@ class _TrafficChartPainter extends CustomPainter {
 
     final stroke = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2
+      ..strokeWidth = 2.4
       ..strokeJoin = StrokeJoin.round
       ..strokeCap = StrokeCap.round
       ..color = color;

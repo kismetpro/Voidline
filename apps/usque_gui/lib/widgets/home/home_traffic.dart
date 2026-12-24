@@ -166,7 +166,7 @@ class HomeTrafficCard extends StatelessWidget {
       ),
     );
     final rates = Wrap(
-      spacing: VoidlineSpace.xl,
+      spacing: VoidlineSpace.s,
       runSpacing: VoidlineSpace.s,
       children: [rate(true), rate(false)],
     );
@@ -270,33 +270,45 @@ class _RateReadout extends StatelessWidget {
       size: size,
       color: rate == null ? muted : null,
     );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHigh.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(VoidlineRadii.control),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            ExcludeSemantics(child: Icon(icon, size: 14, color: color)),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: theme.textTheme.bodySmall?.copyWith(color: muted),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ExcludeSemantics(child: Icon(icon, size: 15, color: color)),
+                const SizedBox(width: 6),
+                Text(
+                  label,
+                  style: theme.textTheme.labelMedium?.copyWith(color: muted),
+                ),
+              ],
             ),
+            const SizedBox(height: 4),
+            if (rate == null)
+              Text('—', key: valueKey, style: style)
+            else
+              TweenAnimationBuilder<double>(
+                tween: Tween<double>(end: rate.toDouble()),
+                duration: VoidlineMotion.of(context, VoidlineMotion.gentle),
+                curve: VoidlineMotion.standard,
+                builder: (context, value, _) => Text(
+                  formatRate(value.round()),
+                  key: valueKey,
+                  style: style,
+                ),
+              ),
           ],
         ),
-        const SizedBox(height: 2),
-        if (rate == null)
-          Text('—', key: valueKey, style: style)
-        else
-          TweenAnimationBuilder<double>(
-            tween: Tween<double>(end: rate.toDouble()),
-            duration: VoidlineMotion.of(context, VoidlineMotion.gentle),
-            curve: VoidlineMotion.standard,
-            builder: (context, value, _) =>
-                Text(formatRate(value.round()), key: valueKey, style: style),
-          ),
-      ],
+      ),
     );
   }
 }

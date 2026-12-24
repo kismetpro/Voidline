@@ -81,11 +81,16 @@ class HomeScreen extends StatelessWidget {
                 strings: strings,
                 onOpen: onOpenChainProxy ?? openChainProxy,
               ),
-              HomeConnectionHero(
-                controller: controller,
-                strings: strings,
-                compact: true,
-                banner: errorSlot,
+              Panel(
+                key: const ValueKey('home-phone-hero'),
+                padding: const EdgeInsets.fromLTRB(16, 20, 16, 18),
+                gradient: _homeHeroGradient(context),
+                child: HomeConnectionHero(
+                  controller: controller,
+                  strings: strings,
+                  compact: true,
+                  banner: errorSlot,
+                ),
               ),
               SizedBox(height: VoidlineSpace.xs + expansion * VoidlineSpace.m),
               HomeTrafficCard(
@@ -145,16 +150,9 @@ class _DesktopHome extends StatelessWidget {
   final List<Widget> header;
   final VoidCallback onOpenChainProxy;
 
-  /// Content width from which the output card sits beside the session card.
-  static const double _sideBySide = 860;
-  static const double _cardGap = VoidlineSpace.m;
-  static const double _heroPadding = VoidlineSpace.l;
-
-  /// Narrowest session readout beside the ring.
-  static const double _readoutMin = 220;
-
   /// The traffic chart grows into spare window height up to this card height.
-  static const double _maxTrafficExtent = 460;
+  static const double _maxTrafficExtent = 520;
+  static const double _cardGap = 16;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -162,73 +160,16 @@ class _DesktopHome extends StatelessWidget {
       final width = constraints.maxWidth;
       final largeText = MediaQuery.textScalerOf(context).scale(14) > 21;
       final details = HomeDetails(controller: controller, strings: strings);
-      Widget outputs() => HomeDesktopControls(
-        controller: controller,
-        onOpenChainProxy: onOpenChainProxy,
-      );
-      const outputsPadding = EdgeInsets.fromLTRB(16, 10, 16, 10);
-      const heroPadding = EdgeInsets.fromLTRB(
-        _heroPadding,
-        _heroPadding,
-        _heroPadding,
-        VoidlineSpace.xs,
-      );
-      final traffic = HomeTrafficCard(controller: controller);
-
-      if (width >= _sideBySide && !largeText) {
-        final outputsWidth = width >= 960 ? 340.0 : 312.0;
-        final heroInner = width - _cardGap - outputsWidth - 2 * _heroPadding;
-        final ring = (heroInner - _readoutMin - VoidlineSpace.xl).clamp(
-          200.0,
-          264.0,
-        );
-        return FillColumn(
-          maxLastExtent: _maxTrafficExtent,
-          children: [
-            ...header,
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    child: Panel(
-                      padding: heroPadding,
-                      gradient: _homeHeroGradient(context),
-                      child: HomeConnectionHero(
-                        controller: controller,
-                        strings: strings,
-                        ringSize: ring,
-                        fill: true,
-                        footer: details,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: _cardGap),
-                  SizedBox(
-                    width: outputsWidth,
-                    child: Panel(padding: outputsPadding, child: outputs()),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: _cardGap),
-            traffic,
-          ],
-        );
-      }
-
-      // Stacked: the ring stays beside its readouts while the card is wide
-      // enough, and moves above them otherwise.
-      final heroInner = width - 2 * _heroPadding;
-      final ring = heroInner >= 520 && !largeText
-          ? (heroInner - _readoutMin - VoidlineSpace.xl).clamp(200.0, 264.0)
+      final ring = !largeText && width >= 620
+          ? (width >= 760 ? 224.0 : 184.0)
           : null;
       return FillColumn(
         maxLastExtent: _maxTrafficExtent,
         children: [
           ...header,
           Panel(
-            padding: heroPadding,
+            key: const ValueKey('home-desktop-hero'),
+            padding: const EdgeInsets.fromLTRB(24, 24, 24, 14),
             gradient: _homeHeroGradient(context),
             child: HomeConnectionHero(
               controller: controller,
@@ -238,9 +179,16 @@ class _DesktopHome extends StatelessWidget {
             ),
           ),
           const SizedBox(height: _cardGap),
-          Panel(padding: outputsPadding, child: outputs()),
+          Panel(
+            key: const ValueKey('home-desktop-controls'),
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+            child: HomeDesktopControls(
+              controller: controller,
+              onOpenChainProxy: onOpenChainProxy,
+            ),
+          ),
           const SizedBox(height: _cardGap),
-          traffic,
+          HomeTrafficCard(controller: controller),
         ],
       );
     },

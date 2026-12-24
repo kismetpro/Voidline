@@ -431,35 +431,25 @@ class ScenarioEndpointEditorState extends State<ScenarioEndpointEditor> {
             ),
         ],
       ),
-      ipPolicyField: DropdownButtonFormField<IpPolicy>(
+      ipPolicyField: VoidlineDropdownFormField<IpPolicy>(
         key: ValueKey(widget.value.ipPolicy),
-        initialValue: widget.value.ipPolicy,
-        style: FieldDropdown.valueStyle(context),
-        iconSize: FieldDropdown.iconSize,
-        isExpanded: true,
-        decoration: FieldDropdown.decoration(
-          context,
-          labelText: s.get('ip_policy'),
-        ),
-        items: [
+        value: widget.value.ipPolicy,
+        label: s.get('ip_policy'),
+        entries: <VoidlineDropdownEntry<IpPolicy>>[
           for (final policy in IpPolicy.values)
-            DropdownMenuItem(
-              value: policy,
-              child: Text(
-                s.get(switch (policy) {
-                  IpPolicy.automatic => 'automatic',
-                  IpPolicy.preferIpv4 => 'prefer_ipv4',
-                  IpPolicy.preferIpv6 => 'prefer_ipv6',
-                  IpPolicy.ipv4Only => 'ipv4_only',
-                  IpPolicy.ipv6Only => 'ipv6_only',
-                }),
-              ),
+            VoidlineDropdownEntry<IpPolicy>(
+              policy,
+              s.get(switch (policy) {
+                IpPolicy.automatic => 'automatic',
+                IpPolicy.preferIpv4 => 'prefer_ipv4',
+                IpPolicy.preferIpv6 => 'prefer_ipv6',
+                IpPolicy.ipv4Only => 'ipv4_only',
+                IpPolicy.ipv6Only => 'ipv6_only',
+              }),
             ),
         ],
         onChanged: widget.enabled
-            ? (value) {
-                if (value != null) _emit(policy: value);
-              }
+            ? (value) => _emit(policy: value)
             : null,
       ),
     );

@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:usque/models/app_models.dart';
-import 'package:usque/screens/chain_proxy_screen.dart';
 import 'package:usque/state/app_controller.dart';
 
 import 'chain_proxy_test.dart' show ChainEngine, imported;
@@ -81,13 +80,9 @@ void main() {
       );
       app.selectSection(AppSection.proxy);
       await tester.pumpAndSettle();
-      String tabTitle() => tester
-          .widget<Text>(find.byKey(const ValueKey('chain-tab-current')))
-          .data!;
-      expect(tabTitle(), imported.name);
+      expect(find.byKey(const ValueKey('chain-proxy-root')), findsOneWidget);
+      expect(find.text(imported.name), findsOneWidget);
 
-      await tester.tap(find.byKey(const ValueKey('chain-tab-manage')));
-      await tester.pumpAndSettle();
       // Use the editor's real mutation path while both summary pages stay mounted.
       await app.chainProfile({
         'action': 'rename',
@@ -99,9 +94,8 @@ void main() {
       expect(engine.actions, contains('rename'));
       expect(engine.library.single.name, 'Renamed office');
       expect(app.activeProfile.chainExit?.revision, imported.revision);
-      Navigator.of(tester.element(find.byType(ChainProxyScreen))).pop();
-      await tester.pumpAndSettle();
-      expect(tabTitle(), 'Renamed office');
+      expect(find.text('Renamed office'), findsOneWidget);
+      expect(find.text(imported.name), findsNothing);
       app.selectSection(AppSection.home);
       await tester.pumpAndSettle();
       expect(

@@ -664,7 +664,7 @@ void main() {
       await tester.pumpAndSettle();
       await primaryKey(tester, LogicalKeyboardKey.digit2);
       expect(app.section, AppSection.proxy);
-      expect(find.byKey(const ValueKey('chain-tab-hero')), findsOneWidget);
+      expect(find.byKey(const ValueKey('chain-proxy-root')), findsOneWidget);
       await primaryKey(tester, LogicalKeyboardKey.digit1);
       await tester.tap(
         find.descendant(

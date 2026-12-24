@@ -782,31 +782,17 @@ class _AdvancedSettingsScreenState extends State<AdvancedSettingsScreen> {
             ),
         ],
       ),
-      ipPolicyField: DropdownButtonFormField<IpPolicy>(
-        style: FieldDropdown.valueStyle(context),
-        iconSize: FieldDropdown.iconSize,
+      ipPolicyField: VoidlineDropdownFormField<IpPolicy>(
         key: ValueKey(_ipPolicy),
-        initialValue: _ipPolicy,
-        isExpanded: true,
-        decoration: FieldDropdown.decoration(
-          context,
-          labelText: strings.get('ip_policy'),
-        ),
-        items: IpPolicy.values
-            .map(
-              (value) => DropdownMenuItem<IpPolicy>(
-                value: value,
-                child: Text(_ipPolicyLabel(value)),
-              ),
-            )
-            .toList(growable: false),
+        value: _ipPolicy,
+        label: strings.get('ip_policy'),
+        entries: <VoidlineDropdownEntry<IpPolicy>>[
+          for (final value in IpPolicy.values)
+            VoidlineDropdownEntry<IpPolicy>(value, _ipPolicyLabel(value)),
+        ],
         onChanged: _saving
             ? null
-            : (value) {
-                if (value != null) {
-                  setState(() => _ipPolicy = value);
-                }
-              },
+            : (value) => setState(() => _ipPolicy = value),
       ),
     );
   }
@@ -908,33 +894,23 @@ class _AdvancedSettingsScreenState extends State<AdvancedSettingsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        DropdownButtonFormField<TlsFingerprint>(
+        VoidlineDropdownFormField<TlsFingerprint>(
           key: ValueKey('tls-fingerprint-$_tlsFingerprint'),
-          style: FieldDropdown.valueStyle(context),
-          iconSize: FieldDropdown.iconSize,
-          initialValue: _tlsFingerprint,
-          isExpanded: true,
-          decoration: FieldDropdown.decoration(
-            context,
-            labelText: strings.get('tls_fingerprint'),
-          ),
-          items: TlsFingerprint.values
-              .map(
-                (value) => DropdownMenuItem(
-                  value: value,
-                  enabled: supported.contains(value),
-                  child: Text(
-                    value == TlsFingerprint.defaultProfile
-                        ? 'unsafe'
-                        : 'Chrome 155',
-                  ),
-                ),
-              )
-              .toList(),
+          value: _tlsFingerprint,
+          label: strings.get('tls_fingerprint'),
+          entries: <VoidlineDropdownEntry<TlsFingerprint>>[
+            for (final value in TlsFingerprint.values)
+              VoidlineDropdownEntry<TlsFingerprint>(
+                value,
+                value == TlsFingerprint.defaultProfile
+                    ? 'unsafe'
+                    : 'Chrome 155',
+                enabled: supported.contains(value),
+              ),
+          ],
           onChanged: _saving || supported.isEmpty
               ? null
               : (value) {
-                  if (value == null) return;
                   setState(() => _tlsFingerprint = value);
                   _edited();
                 },
@@ -997,31 +973,23 @@ class _AdvancedSettingsScreenState extends State<AdvancedSettingsScreen> {
           : pending
           ? strings.get('cc_pending')
           : strings.get('cc_help');
-      final ccPicker = DropdownButtonFormField<CongestionControlAlgorithm>(
-        style: FieldDropdown.valueStyle(context),
-        iconSize: FieldDropdown.iconSize,
+      final ccPicker = VoidlineDropdownFormField<CongestionControlAlgorithm>(
         key: const ValueKey('congestion-control'),
-        initialValue: _congestionControl,
-        isExpanded: true,
-        decoration: FieldDropdown.decoration(
-          context,
-          labelText: strings.get('cc_label'),
-        ),
-        items:
-            const [
-                  CongestionControlAlgorithm.cubic,
-                  CongestionControlAlgorithm.bbr,
-                  CongestionControlAlgorithm.bbr3,
-                  CongestionControlAlgorithm.reno,
-                ]
-                .map(
-                  (algorithm) => DropdownMenuItem(
-                    value: algorithm,
-                    enabled: algorithms.contains(algorithm),
-                    child: Text(algorithm.label),
-                  ),
-                )
-                .toList(),
+        value: _congestionControl,
+        label: strings.get('cc_label'),
+        entries: <VoidlineDropdownEntry<CongestionControlAlgorithm>>[
+          for (final algorithm in const [
+            CongestionControlAlgorithm.cubic,
+            CongestionControlAlgorithm.bbr,
+            CongestionControlAlgorithm.bbr3,
+            CongestionControlAlgorithm.reno,
+          ])
+            VoidlineDropdownEntry<CongestionControlAlgorithm>(
+              algorithm,
+              algorithm.label,
+              enabled: algorithms.contains(algorithm),
+            ),
+        ],
         onChanged:
             _saving ||
                 (_dataPlane == DataPlaneMode.connectIp &&
@@ -1029,7 +997,6 @@ class _AdvancedSettingsScreenState extends State<AdvancedSettingsScreen> {
                 algorithms.isEmpty
             ? null
             : (value) {
-                if (value == null) return;
                 setState(() => _congestionControl = value);
                 _edited();
               },

@@ -147,8 +147,8 @@ class _ConnectionRingState extends State<ConnectionRing>
               ),
             ),
             _PowerButton(
-              diameter: widget.size * (widget.compactControl ? 0.68 : 0.47),
-              contentScale: widget.compactControl ? 1 : widget.size / 244,
+              diameter: widget.size * (widget.compactControl ? 0.68 : 0.54),
+              contentScale: widget.compactControl ? 1 : widget.size / 232,
               label: widget.actionLabel,
               busy: widget.busy,
               engaged:
@@ -240,81 +240,66 @@ class _PowerButtonState extends State<_PowerButton> {
               ),
             ),
           ),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              boxShadow: widget.engaged || !enabled
-                  ? const <BoxShadow>[]
-                  : <BoxShadow>[
-                      BoxShadow(
-                        color: scheme.primary.withValues(alpha: 0.28),
-                        blurRadius: 26,
-                        spreadRadius: 1,
-                        offset: const Offset(0, 10),
-                      ),
-                    ],
-            ),
-            child: Material(
-              color: enabled
-                  ? background
-                  : scheme.surfaceContainerHigh.withValues(alpha: 0.7),
-              shape: const CircleBorder(),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: widget.onPressed,
-                onHighlightChanged: (value) => setState(() => _pressed = value),
-                onHover: (value) => setState(() => _hovered = value),
-                onFocusChange: (value) => setState(() => _focused = value),
-                overlayColor: WidgetStatePropertyAll<Color>(
-                  foreground.withValues(alpha: _hovered ? 0.08 : 0.12),
-                ),
-                child: SizedBox.square(
-                  dimension: widget.diameter,
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: widget.diameter * 0.13,
-                      vertical: widget.diameter * 0.18,
-                    ),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          if (widget.busy)
-                            SizedBox(
-                              width: 24 * widget.contentScale,
-                              height: 24 * widget.contentScale,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.6 * widget.contentScale,
-                                color: enabled
-                                    ? foreground
-                                    : theme.disabledColor,
-                              ),
-                            )
-                          else
-                            Icon(
-                              widget.engaged
-                                  ? LucideIcons.powerOff
-                                  : LucideIcons.power,
-                              size: 28 * widget.contentScale,
-                              color: enabled ? foreground : theme.disabledColor,
+          Material(
+            color: enabled
+                ? background
+                : scheme.surfaceContainerHigh.withValues(alpha: 0.72),
+            shape: const CircleBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: widget.onPressed,
+              onHighlightChanged: (value) => setState(() => _pressed = value),
+              onHover: (value) => setState(() => _hovered = value),
+              onFocusChange: (value) => setState(() => _focused = value),
+              overlayColor: WidgetStatePropertyAll<Color>(
+                foreground.withValues(alpha: _hovered ? 0.08 : 0.12),
+              ),
+              child: SizedBox.square(
+                dimension: widget.diameter,
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: widget.diameter * 0.14,
+                    vertical: widget.diameter * 0.2,
+                  ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        if (widget.busy)
+                          SizedBox(
+                            width: 24 * widget.contentScale,
+                            height: 24 * widget.contentScale,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.6 * widget.contentScale,
+                              color: enabled
+                                  ? foreground
+                                  : theme.disabledColor,
                             ),
-                          SizedBox(height: 7 * widget.contentScale),
-                          Text(
-                            widget.label,
-                            maxLines: 1,
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.labelLarge?.copyWith(
-                              fontSize:
-                                  (theme.textTheme.labelLarge?.fontSize ?? 14) *
-                                  widget.contentScale,
-                              color: enabled ? foreground : theme.disabledColor,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.2,
-                            ),
+                          )
+                        else
+                          Icon(
+                            widget.engaged
+                                ? LucideIcons.powerOff
+                                : LucideIcons.power,
+                            size: 29 * widget.contentScale,
+                            color: enabled ? foreground : theme.disabledColor,
                           ),
-                        ],
-                      ),
+                        SizedBox(height: 6 * widget.contentScale),
+                        Text(
+                          widget.label,
+                          maxLines: 1,
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            fontSize:
+                                (theme.textTheme.labelLarge?.fontSize ?? 14) *
+                                widget.contentScale,
+                            color: enabled ? foreground : theme.disabledColor,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.1,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -340,29 +325,25 @@ class _RingPainter extends CustomPainter {
   final Color accent;
   final Color track;
 
-  static const double _tail = 0.28;
-  static const double _faultGap = 0.24;
-  static const double _stroke = 9;
+  static const double _tail = 0.26;
+  static const double _faultGap = 0.26;
+  static const double _stroke = 6;
 
   @override
   void paint(Canvas canvas, Size size) {
     final Offset center = size.center(Offset.zero);
     final double outer = size.shortestSide / 2 - 2;
-    final double radius = outer - 12;
+    final double radius = outer - 8;
     final double closed = mode == RingMode.steady
         ? Curves.easeOutCubic.transform(t.clamp(0, 1).toDouble())
         : 1;
 
-    _paintBackdrop(canvas, center, radius);
-    _paintArc(canvas, center, radius, closed);
-    _paintInnerRings(canvas, center, radius);
-  }
-
-  void _paintBackdrop(Canvas canvas, Offset center, double radius) {
+    // A quiet tonal disc and one track ring replace the layered halo.
     canvas.drawCircle(
       center,
-      radius + 4,
-      Paint()..color = track.withValues(alpha: 0.10),
+      outer,
+      Paint()
+        ..color = accent.withValues(alpha: mode == RingMode.idle ? 0.055 : 0.09),
     );
     canvas.drawCircle(
       center,
@@ -370,13 +351,11 @@ class _RingPainter extends CustomPainter {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = _stroke
-        ..color = track.withValues(alpha: 0.55),
+        ..color = track.withValues(alpha: 0.5),
     );
-  }
 
-  void _paintArc(Canvas canvas, Offset center, double radius, double closed) {
     final rect = Rect.fromCircle(center: center, radius: radius);
-    final Paint lit = Paint()
+    final lit = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = _stroke
       ..strokeCap = StrokeCap.round;
@@ -395,7 +374,7 @@ class _RingPainter extends CustomPainter {
             ..shader = SweepGradient(
               colors: <Color>[
                 accent.withValues(alpha: 0),
-                accent.withValues(alpha: 0.12),
+                accent.withValues(alpha: 0.14),
                 accent,
               ],
               stops: <double>[0, 1 - _tail, 1],
@@ -405,28 +384,20 @@ class _RingPainter extends CustomPainter {
         final Offset tip =
             center + Offset(math.cos(head), math.sin(head)) * radius;
         canvas
-          ..drawCircle(tip, 10, Paint()..color = accent.withValues(alpha: 0.16))
-          ..drawCircle(tip, 4, Paint()..color = accent);
+          ..drawCircle(tip, 9, Paint()..color = accent.withValues(alpha: 0.14))
+          ..drawCircle(tip, 3.6, Paint()..color = accent);
       case RingMode.steady:
-        canvas.drawCircle(
-          center,
-          radius,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = _stroke + 12
-            ..color = accent.withValues(alpha: 0.12 * closed)
-            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10),
-        );
-        lit.shader = SweepGradient(
-          colors: <Color>[accent.withValues(alpha: 0.72), accent, accent],
-          stops: const <double>[0, 0.55, 1],
-        ).createShader(rect);
+        lit
+          ..shader = SweepGradient(
+            colors: <Color>[accent.withValues(alpha: 0.78), accent, accent],
+            stops: const <double>[0, 0.55, 1],
+          ).createShader(rect);
         canvas.drawArc(rect, -math.pi / 2, 2 * math.pi * closed, false, lit);
         if (closed > 0.02) {
           final double angle = -math.pi / 2 + 2 * math.pi * closed;
           final Offset tip =
               center + Offset(math.cos(angle), math.sin(angle)) * radius;
-          canvas.drawCircle(tip, 4.5, Paint()..color = accent);
+          canvas.drawCircle(tip, 3.8, Paint()..color = accent);
         }
       case RingMode.fault:
         canvas.drawArc(
@@ -437,22 +408,6 @@ class _RingPainter extends CustomPainter {
           lit..color = accent,
         );
     }
-  }
-
-  void _paintInnerRings(Canvas canvas, Offset center, double radius) {
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2
-      ..color = track.withValues(alpha: 0.55);
-    canvas.drawCircle(center, radius - 9, paint);
-    canvas.drawCircle(
-      center,
-      radius - 15,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1
-        ..color = track.withValues(alpha: 0.28),
-    );
   }
 
   @override
