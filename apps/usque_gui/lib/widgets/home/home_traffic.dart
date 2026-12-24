@@ -171,70 +171,75 @@ class HomeTrafficCard extends StatelessWidget {
       children: [rate(true), rate(false)],
     );
     final largeText = MediaQuery.textScalerOf(context).scale(14) > 21;
-    final Widget header;
-    if (compact || largeText) {
-      header = Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (hasSamples && !largeText)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                title,
-                const SizedBox(width: VoidlineSpace.s),
-                Expanded(
-                  child: Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: caption,
-                  ),
-                ),
-              ],
-            )
-          else ...[
-            title,
-            if (hasSamples) ...[
-              const SizedBox(height: VoidlineSpace.xxs),
-              caption,
-            ],
-          ],
-          const SizedBox(height: VoidlineSpace.s),
-          rates,
-        ],
-      );
-    } else {
-      header = Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                title,
-                if (hasSamples) ...[
-                  const SizedBox(height: VoidlineSpace.xxs),
-                  caption,
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(width: VoidlineSpace.l),
-          rates,
-        ],
-      );
-    }
     return Panel(
       key: const ValueKey('home-traffic'),
       padding: const EdgeInsets.all(VoidlineSpace.m + 4),
       // The chart is last: a stretched card hands it every spare pixel.
-      child: FillColumn(
-        children: [
-          header,
-          const SizedBox(height: VoidlineSpace.s),
-          plot,
-        ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // Narrow desktop windows keep the desktop sections, so the traffic
+          // heading must also stack when its own card is narrow.
+          final stacked =
+              compact || largeText || constraints.maxWidth < 460;
+          final header = stacked
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (hasSamples && !largeText)
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          title,
+                          const SizedBox(width: VoidlineSpace.s),
+                          Expanded(
+                            child: Align(
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: caption,
+                            ),
+                          ),
+                        ],
+                      )
+                    else ...[
+                      title,
+                      if (hasSamples) ...[
+                        const SizedBox(height: VoidlineSpace.xxs),
+                        caption,
+                      ],
+                    ],
+                    const SizedBox(height: VoidlineSpace.s),
+                    rates,
+                  ],
+                )
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          title,
+                          if (hasSamples) ...[
+                            const SizedBox(height: VoidlineSpace.xxs),
+                            caption,
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: VoidlineSpace.l),
+                    rates,
+                  ],
+                );
+          return FillColumn(
+            children: [
+              header,
+              const SizedBox(height: VoidlineSpace.s),
+              plot,
+            ],
+          );
+        },
       ),
     );
   }

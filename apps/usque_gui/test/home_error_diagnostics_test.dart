@@ -1,4 +1,3 @@
-import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:usque/models/app_models.dart';
@@ -40,22 +39,7 @@ void main() {
         app.lastError = 'The connection is unavailable.';
         await tester.pumpWidget(shell(app));
         await tester.pumpAndSettle();
-        final homeError = tester.takeException();
-        if (homeError != null) {
-          for (final element in find
-              .byWidgetPredicate((_) => true)
-              .evaluate()) {
-            final renderObject = element.renderObject;
-            if (renderObject is RenderFlex &&
-                renderObject.toStringShort().contains('OVERFLOWING')) {
-              // ignore: avoid_print
-              print('OVERFLOW ${element.widget.runtimeType}:');
-              // ignore: avoid_print
-              print(element.debugGetCreatorChain(30));
-            }
-          }
-        }
-        expect(homeError, isNull, reason: 'home');
+        expect(tester.takeException(), isNull, reason: 'home');
 
         final action = find.byKey(const ValueKey('home-error-diagnostics'));
         expect(action, findsOneWidget);
