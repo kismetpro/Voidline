@@ -550,14 +550,6 @@ class _ShellScreenState extends State<ShellScreen> {
         final fullLabels = <String>[
           for (final item in sections) fullLabelOf(item),
         ];
-        final railLabelStyle = _fitNavigationLabels(
-          context,
-          labels,
-          Theme.of(context).textTheme.labelLarge,
-          extended
-              ? _railMinExtendedWidth - _railMinWidth - 12
-              : _railMinWidth - 16,
-        );
         final pages = <Widget>[
           // Home subscribes per block, so it takes the controller directly.
           HomeScreen(
@@ -664,6 +656,14 @@ class _ShellScreenState extends State<ShellScreen> {
             final useRail = constraints.maxWidth >= ShellScreen.railBreakpoint;
             final extended =
                 constraints.maxWidth >= ShellScreen.extendedBreakpoint;
+            final railLabelStyle = _fitNavigationLabels(
+              context,
+              labels,
+              Theme.of(context).textTheme.labelLarge,
+              extended
+                  ? _railMinExtendedWidth - _railMinWidth - 12
+                  : _railMinWidth - 16,
+            );
             final scaffold = Scaffold(
               body: SafeArea(
                 bottom: false,

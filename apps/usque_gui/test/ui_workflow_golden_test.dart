@@ -16,6 +16,7 @@ import 'package:usque/screens/diagnostics_screen.dart';
 import 'package:usque/screens/geo_direct_settings_screen.dart';
 import 'package:usque/screens/home_screen.dart';
 import 'package:usque/screens/onboarding_screen.dart';
+import 'package:usque/screens/proxy_screen.dart';
 import 'package:usque/screens/settings_screen.dart';
 import 'package:usque/screens/shell_screen.dart';
 import 'package:usque/screens/vpn_gate_chain_editor.dart';
@@ -1234,28 +1235,9 @@ void main() {
               for (final key in ['home-network-quality', 'home-diagnostics']) {
                 expect(find.byKey(ValueKey(key)), findsNothing, reason: reason);
               }
-              final localProxy = find.byKey(
-                const ValueKey('home-local-proxies'),
-              );
-              expect(localProxy, findsOneWidget, reason: reason);
               expect(
-                tester.getRect(localProxy).bottom,
-                lessThanOrEqualTo(size.height - 16),
-                reason: reason,
-              );
-              expect(
-                find.text(app.activeProfile.proxy.socksListeners.join(', ')),
-                findsOneWidget,
-                reason: reason,
-              );
-              expect(
-                find.text(app.activeProfile.proxy.httpListeners.join(', ')),
-                findsOneWidget,
-                reason: reason,
-              );
-              expect(
-                find.byKey(const ValueKey('home-manage-proxies')).hitTestable(),
-                findsOneWidget,
+                find.byKey(const ValueKey('home-local-proxies')),
+                findsNothing,
                 reason: reason,
               );
               expect(tester.takeException(), isNull, reason: reason);
@@ -1470,6 +1452,17 @@ void main() {
                   reason: '$size $locale $section',
                 );
                 if (section == AppSection.proxy) {
+                  expect(
+                    find.byKey(const ValueKey('chain-tab-hero')),
+                    findsOneWidget,
+                  );
+                  app.selectSection(AppSection.settings);
+                  await tester.pumpAndSettle();
+                  final row = find.byKey(const ValueKey('settings-proxy'));
+                  await tester.ensureVisible(row);
+                  await tester.pumpAndSettle();
+                  await tester.tap(row);
+                  await tester.pumpAndSettle();
                   final apply = find.widgetWithText(
                     FilledButton,
                     app.strings.get('save_changes'),
@@ -1852,7 +1845,6 @@ void main() {
               'home-system-proxy-switch',
               'home-chain-proxy-switch',
               'home-chain-proxy-settings',
-              'home-local-proxies',
             ]) {
               expect(find.byKey(ValueKey(key)), findsOneWidget);
             }
@@ -1882,6 +1874,13 @@ void main() {
           expect(find.byType(ErrorWidget), findsNothing);
         }
         if (scene.section == AppSection.proxy) {
+          app.selectSection(AppSection.settings);
+          await tester.pumpAndSettle();
+          final row = find.byKey(const ValueKey('settings-proxy'));
+          await tester.ensureVisible(row);
+          await tester.pumpAndSettle();
+          await tester.tap(row);
+          await tester.pumpAndSettle();
           final port = find
               .byWidgetPredicate(
                 (widget) =>
@@ -1892,9 +1891,17 @@ void main() {
           await tester.enterText(port, '9090');
           FocusManager.instance.primaryFocus?.unfocus();
           await tester.pumpAndSettle();
-          Scrollable.of(
-            tester.element(find.byType(ChainProxyEntry)),
-          ).position.jumpTo(0);
+          tester
+              .state<ScrollableState>(
+                find
+                    .descendant(
+                      of: find.byType(ProxyScreen),
+                      matching: find.byType(Scrollable),
+                    )
+                    .first,
+              )
+              .position
+              .jumpTo(0);
           await tester.pumpAndSettle();
         }
         expect(tester.takeException(), isNull);

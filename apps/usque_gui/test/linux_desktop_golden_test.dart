@@ -973,7 +973,6 @@ void main() {
                   'home-system-proxy-switch',
                   'home-chain-proxy-switch',
                   'home-chain-proxy-settings',
-                  'home-local-proxies',
                 ]) {
                   expect(find.byKey(ValueKey(key)), findsOneWidget);
                 }
