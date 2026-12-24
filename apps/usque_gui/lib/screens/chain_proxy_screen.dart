@@ -367,6 +367,7 @@ class _ChainProxyScreenState extends State<ChainProxyScreen> {
       slivers: content,
     );
   }
+}
 
 /// Configuration text the user started importing under another source.
 typedef _CarriedImport = ({String text, String? defaultName, bool fromFile});

@@ -883,7 +883,13 @@ class _VoidlineDropdownState<T> extends State<VoidlineDropdown<T>> {
           : null,
     );
     if (widget.semanticLabel == null) return menu;
-    return Semantics(label: widget.semanticLabel, child: menu);
+    final selected = _labelFor(widget.value);
+    return Semantics(
+      label: selected.isEmpty
+          ? widget.semanticLabel!
+          : '${widget.semanticLabel}: $selected',
+      child: menu,
+    );
   }
 }
 
