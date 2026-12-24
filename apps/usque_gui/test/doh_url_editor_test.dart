@@ -6,6 +6,7 @@ import 'package:usque/models/encrypted_dns_endpoint.dart';
 import 'package:usque/services/control_codec.dart';
 import 'package:usque/widgets/direct_dns_editor.dart';
 import 'package:usque/widgets/warp_dns_editor.dart';
+import 'package:usque/ui/components.dart';
 
 import 'audit_forms_test.dart' show decode;
 
@@ -17,8 +18,8 @@ Finder input(String key) => find.byWidgetPredicate(
 
 Future<void> selectDns(WidgetTester tester, bool warp, String label) async {
   final picker = warp
-      ? find.byType(DropdownButtonFormField<WarpDnsMode>)
-      : find.byType(DropdownButtonFormField<DirectDnsMode>);
+      ? find.byType(VoidlineDropdownFormField<WarpDnsMode>)
+      : find.byType(VoidlineDropdownFormField<DirectDnsMode>);
   await tester.ensureVisible(picker);
   await tester.pumpAndSettle();
   await tester.tap(picker);

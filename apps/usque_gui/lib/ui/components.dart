@@ -822,6 +822,11 @@ class _VoidlineDropdownState<T> extends State<VoidlineDropdown<T>> {
   late final TextEditingController _controller = TextEditingController(
     text: _labelFor(widget.value),
   );
+  final FocusNode _trailingFocus = FocusNode(
+    skipTraversal: true,
+    canRequestFocus: false,
+    debugLabel: 'dropdown trailing',
+  );
 
   String _labelFor(T? value) {
     for (final entry in widget.entries) {
@@ -845,6 +850,7 @@ class _VoidlineDropdownState<T> extends State<VoidlineDropdown<T>> {
   @override
   void dispose() {
     _controller.dispose();
+    _trailingFocus.dispose();
     super.dispose();
   }
 
@@ -862,10 +868,12 @@ class _VoidlineDropdownState<T> extends State<VoidlineDropdown<T>> {
       requestFocusOnTap: true,
       expandedInsets: EdgeInsets.zero,
       focusNode: widget.focusNode,
+      trailingIconFocusNode: _trailingFocus,
       label: widget.label == null ? null : Text(widget.label!),
       hintText: widget.hintText,
       helperText: widget.helperText,
       errorText: widget.errorText,
+      inputDecorationTheme: theme.inputDecorationTheme,
       textStyle: theme.textTheme.bodyLarge,
       dropdownMenuEntries: <DropdownMenuEntry<T>>[
         for (final entry in widget.entries)

@@ -6,6 +6,7 @@ import 'package:usque/core/country_strings.dart';
 import 'package:usque/models/app_models.dart';
 import 'package:usque/ui/voidline_theme.dart';
 import 'package:usque/widgets/vpn_gate_filters.dart';
+import 'package:usque/ui/components.dart';
 
 import 'vpn_gate_navigation_test.dart' show openGate;
 import 'vpngate_test.dart' show GateEngine, server;
@@ -39,7 +40,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.byType(DropdownButtonFormField<String>));
+        await tester.tap(find.byType(VoidlineDropdownFormField<String>));
         await tester.pumpAndSettle();
         await tester.tap(find.text('${strings.countryName('JP')} (1)').last);
         await tester.pumpAndSettle();
@@ -142,7 +143,7 @@ void main() {
         final engine = GateEngine();
         final app = await openGate(tester, engine);
         expect(find.text('All servers'), findsOneWidget);
-        final country = find.byType(DropdownButtonFormField<String>);
+        final country = find.byType(VoidlineDropdownFormField<String>);
         await tester.ensureVisible(country);
         await tester.pumpAndSettle();
         await tester.tap(country);

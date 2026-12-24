@@ -215,10 +215,12 @@ void main() {
             tester.getSemantics(qualityCard).rect.height,
             greaterThanOrEqualTo(48),
           );
-          final settingsScroll = find.descendant(
-            of: find.byType(SettingsScreen),
-            matching: find.byType(Scrollable),
-          );
+          final settingsScroll = find
+              .descendant(
+                of: find.byType(SettingsScreen),
+                matching: find.byType(Scrollable),
+              )
+              .first;
           final settingsOffset = tester
               .state<ScrollableState>(settingsScroll)
               .position

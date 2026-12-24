@@ -3944,7 +3944,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final themePicker = find.byWidgetPredicate(
-        (widget) => widget is DropdownButton<ThemePreference>,
+        (widget) => widget is VoidlineDropdown<ThemePreference>,
       );
       expect(themePicker, findsOneWidget);
       await tester.ensureVisible(themePicker);

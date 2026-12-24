@@ -7,6 +7,7 @@ import 'package:usque/models/encrypted_dns_endpoint.dart';
 import 'package:usque/state/app_controller.dart';
 import 'package:usque/ui/voidline_theme.dart';
 import 'package:usque/widgets/direct_dns_editor.dart';
+import 'package:usque/ui/components.dart';
 
 import 'quality_test_support.dart';
 
@@ -134,7 +135,7 @@ void main() {
         ),
       );
       expect(find.byType(TextFormField), findsNothing);
-      await tester.tap(find.byType(DropdownButtonFormField<DirectDnsMode>));
+      await tester.tap(find.byType(VoidlineDropdownFormField<DirectDnsMode>));
       await tester.pumpAndSettle();
       await tester.tap(find.text(strings.get('nq_doh')).last);
       await tester.pumpAndSettle();
@@ -197,8 +198,8 @@ void main() {
       );
       expect(
         tester
-            .widget<DropdownButtonFormField<DirectDnsMode>>(
-              find.byType(DropdownButtonFormField<DirectDnsMode>),
+            .widget<VoidlineDropdownFormField<DirectDnsMode>>(
+              find.byType(VoidlineDropdownFormField<DirectDnsMode>),
             )
             .onChanged,
         isNotNull,
@@ -210,7 +211,7 @@ void main() {
         isTrue,
       );
       expect(value, original);
-      await tester.tap(find.byType(DropdownButtonFormField<DirectDnsMode>));
+      await tester.tap(find.byType(VoidlineDropdownFormField<DirectDnsMode>));
       await tester.pumpAndSettle();
       await tester.tap(
         find

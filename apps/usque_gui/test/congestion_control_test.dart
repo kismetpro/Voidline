@@ -8,6 +8,7 @@ import 'package:usque/models/app_models.dart';
 import 'package:usque/screens/advanced_settings_screen.dart';
 import 'package:usque/services/control_codec.dart';
 import 'package:usque/state/app_controller.dart';
+import 'package:usque/ui/components.dart';
 
 import 'app_test.dart' show FakeEngineClient;
 import 'ui_workflow_test.dart' show workflowHost;
@@ -367,13 +368,11 @@ void main() {
         tester.getTopLeft(selector).dy,
         greaterThan(tester.getBottomLeft(sni).dy),
       );
-      final field = tester.widget<DropdownButton<CongestionControlAlgorithm>>(
-        find.descendant(
-          of: selector,
-          matching: find.byType(DropdownButton<CongestionControlAlgorithm>),
-        ),
-      );
-      expect(field.items!.map((item) => (item.child as Text).data), [
+      final field = tester
+          .widget<VoidlineDropdownFormField<CongestionControlAlgorithm>>(
+            selector,
+          );
+      expect(field.entries.map((entry) => entry.label), [
         'cubic',
         'BBRv2',
         'BBRv3',
@@ -408,7 +407,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(
           tester
-              .widget<DropdownButtonFormField<CongestionControlAlgorithm>>(
+              .widget<VoidlineDropdownFormField<CongestionControlAlgorithm>>(
                 selector,
               )
               .initialValue,
@@ -488,7 +487,7 @@ void main() {
     );
     expect(
       tester
-          .widget<DropdownButtonFormField<CongestionControlAlgorithm>>(
+          .widget<VoidlineDropdownFormField<CongestionControlAlgorithm>>(
             find.byKey(const ValueKey('congestion-control')),
           )
           .initialValue,
@@ -503,7 +502,7 @@ void main() {
     final finder = find.byKey(const ValueKey('congestion-control'));
     expect(
       tester
-          .widget<DropdownButtonFormField<CongestionControlAlgorithm>>(finder)
+          .widget<VoidlineDropdownFormField<CongestionControlAlgorithm>>(finder)
           .onChanged,
       isNull,
     );
