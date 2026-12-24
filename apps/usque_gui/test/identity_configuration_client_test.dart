@@ -9,7 +9,7 @@ import 'package:usque/services/desktop_engine_client.dart';
 import 'package:usque/services/desktop_engine_transport.dart';
 import 'package:usque/services/engine_client.dart';
 
-const _channel = MethodChannel('io.github.georgexie2333.usque/engine');
+const _channel = MethodChannel('io.github.kismetpro.voidline/engine');
 
 IdentityConfigurationFile _file() => IdentityConfigurationFile(
   name: 'config.json',

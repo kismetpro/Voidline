@@ -644,7 +644,7 @@ try {
     Assert-Equal $purgeAction.Source "UsqueEngineExecutable" "current-user purge executable"
     Assert-Equal `
         $purgeAction.Target `
-        '--config "[LocalAppDataFolder]Usque\config.json" --purge-user-data --preferences-directory "[AppDataFolder]io.github.georgexie2333\Usque"' `
+        '--config "[LocalAppDataFolder]Usque\config.json" --purge-user-data --preferences-directory "[AppDataFolder]io.github.kismetpro\Voidline"' `
         "current-user purge command"
 
     $startupAction = Assert-OneRow `

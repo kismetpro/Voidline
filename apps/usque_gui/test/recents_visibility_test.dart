@@ -82,7 +82,7 @@ void main() {
     'native preference default and channel payload are compatible',
     () async {
       expect(PlatformPreferences.fromMap({}).hideFromRecents, isFalse);
-      const channel = MethodChannel('io.github.georgexie2333.usque/engine');
+      const channel = MethodChannel('io.github.kismetpro.voidline/engine');
       final calls = <MethodCall>[];
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;

@@ -409,7 +409,7 @@ void main() {
   testWidgets(
     'macOS tray publishes unavailable capabilities and shortcuts only disable saved outputs',
     (tester) async {
-      const channel = MethodChannel('io.github.georgexie2333.usque/engine');
+      const channel = MethodChannel('io.github.kismetpro.voidline/engine');
       final states = <Map<Object?, Object?>>[];
       final messenger = tester.binding.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(channel, (call) async {

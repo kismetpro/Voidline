@@ -6,7 +6,7 @@ import 'package:usque/services/engine_client.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  const channel = 'io.github.georgexie2333.usque/engine';
+  const channel = 'io.github.kismetpro.voidline/engine';
   const codec = StandardMethodCodec();
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;

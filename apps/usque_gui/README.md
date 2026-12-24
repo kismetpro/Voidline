@@ -184,7 +184,7 @@ Android 被动绑定已受理但始终未提供控制端点时，尚未发送的
 ## Linux desktop
 
 The production entry point is `lib/main.dart`; the Linux runner builds `usque`
-with the application ID `io.github.georgexie2333.usque`. It launches the real
+with the application ID `io.github.kismetpro.voidline`. It launches the real
 Engine through a private Unix socket and verifies the connected process UID and
 PID. Engine configuration, cache and state use XDG directories; credentials
 require an unlocked Secret Service keyring. The keyring error remains retryable.
@@ -344,7 +344,7 @@ Fire OS 输入法实测。
 - While the window is hidden or in the background, Windows shows a notification when a session stays in reconnecting for more than five seconds, when a connection ends in an error, and when an announced interruption recovers. A short reconnect, a user disconnect and the first status after start-up stay silent. The text is fixed copy that names an active Kill Switch; engine error details stay inside the app. Notifications respect Windows quiet hours, and clicking one opens the window.
 - Windows reports initial, hidden and minimized window visibility to Flutter. Hidden windows pause quality/history reads, diagnostics refresh timers, UI selectors and animation tickers. Connection/error events, tray commands and settings confirmations remain active. Restoring the window refreshes current state without replaying a mutation. The native event reader waits for data or cancellation with overlapped I/O instead of polling an idle pipe. Fake-engine and IPC fixtures cover this lifecycle; controlled CPU measurements remain separate.
 - Windows 窗口隐藏或最小化时暂停质量历史查询、诊断刷新、界面重建和动画；连接／错误事件、托盘操作与设置确认继续运行。恢复窗口会重新读取状态，不重放保存或连接操作。原生事件管道以可取消的异步读取等待数据，避免空闲轮询；实际 CPU 改善仍须独立测量。
-- Windows opens centred on the monitor under the pointer the first time, then restores the last position, size and maximized state if that monitor is still attached. The frame is stored under `HKCU\Software\io.github.georgexie2333\Usque` next to the close-to-tray preference and holds no account or network data.
+- Windows opens centred on the monitor under the pointer the first time, then restores the last position, size and maximized state if that monitor is still attached. The frame is stored under `HKCU\Software\io.github.kismetpro\Voidline` next to the close-to-tray preference and holds no account or network data.
 - Windows keyboard shortcuts: **Ctrl+1** to **Ctrl+4** select Home, Profiles, Proxy and Settings; **Esc** (outside a text field), **Alt+Left** and the mouse back button leave a subpage through its unapplied-edits prompt; **Ctrl+S** applies the visible apply bar; **F5** refreshes the VPN Gate list, the diagnostics timeline and Profiles. Shortcuts are inactive while a dialog or popup is open and on Android.
 - Windows 托盘图标带状态圆点，托盘菜单可直接切换虚拟网卡和系统代理；窗口在后台时，持续 5 秒以上的重连、连接错误以及之后的恢复会弹出系统通知。窗口首次居中打开，之后恢复上次的位置、大小与最大化状态。快捷键：Ctrl+1～4 切换页面，Esc／Alt+←／鼠标后退键返回，Ctrl+S 应用修改，F5 刷新。
 

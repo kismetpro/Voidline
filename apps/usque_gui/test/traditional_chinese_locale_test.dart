@@ -83,7 +83,7 @@ void main() {
         tester.platformDispatcher.localesTestValue = [systemLocale];
         addTearDown(tester.platformDispatcher.clearLocaleTestValue);
         addTearDown(tester.platformDispatcher.clearLocalesTestValue);
-        const channel = MethodChannel('io.github.georgexie2333.usque/engine');
+        const channel = MethodChannel('io.github.kismetpro.voidline/engine');
         final messenger = tester.binding.defaultBinaryMessenger;
         final trayStates = <Map<String, Object?>>[];
         messenger.setMockMethodCallHandler(channel, (call) async {

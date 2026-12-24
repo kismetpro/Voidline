@@ -78,7 +78,7 @@ void main() {
     testWidgets(
       'Android initialization ${completes ? 'accepts slow fallback completion' : 'times out without replaying registration'}',
       (tester) async {
-        const channel = MethodChannel('io.github.georgexie2333.usque/engine');
+        const channel = MethodChannel('io.github.kismetpro.voidline/engine');
         final messenger =
             TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
         final response = Completer<Map<Object?, Object?>>();

@@ -86,4 +86,4 @@ pub use upstream_config::{
 };
 
 pub const PRODUCT_NAME: &str = "Voidline";
-pub const APPLICATION_ID: &str = "io.github.georgexie2333.usque";
+pub const APPLICATION_ID: &str = "io.github.kismetpro.voidline";

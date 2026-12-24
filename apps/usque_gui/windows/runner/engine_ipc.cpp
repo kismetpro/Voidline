@@ -15,7 +15,7 @@ constexpr uint32_t kMaximumReadyTimeoutMs = 60 * 1000;
 constexpr auto kMissingPipeRetryDelay = std::chrono::milliseconds(50);
 constexpr auto kPipeWaitSlice = std::chrono::milliseconds(250);
 constexpr std::string_view kPipePrefix =
-    R"(\\.\pipe\io.github.georgexie2333.usque.engine.v1-ui-)";
+    R"(\\.\pipe\io.github.kismetpro.voidline.engine.v1-ui-)";
 
 class OwnedHandle {
  public:

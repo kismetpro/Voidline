@@ -4,7 +4,7 @@
 PRODUCT_NAME = Voidline
 
 // Unified reverse-DNS identifier across every supported platform.
-PRODUCT_BUNDLE_IDENTIFIER = io.github.georgexie2333.usque
+PRODUCT_BUNDLE_IDENTIFIER = io.github.kismetpro.voidline
 
 // Displayed by Finder's application information panel.
 PRODUCT_COPYRIGHT = Copyright (c) 2026 Voidline contributors.

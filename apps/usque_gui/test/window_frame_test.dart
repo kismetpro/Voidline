@@ -10,7 +10,7 @@ import 'package:usque/ui/voidline_theme.dart';
 import 'package:usque/widgets/window_titlebar.dart';
 
 void main() {
-  const channel = MethodChannel('io.github.georgexie2333.usque/window_frame');
+  const channel = MethodChannel('io.github.kismetpro.voidline/window_frame');
   tearDown(WindowFrame.instance.debugReset);
 
   for (final active in [true, false]) {

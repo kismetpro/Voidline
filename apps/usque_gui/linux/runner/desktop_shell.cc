@@ -946,7 +946,7 @@ void usque_register_desktop_shell(GtkApplication* application, GtkWindow* window
   }
   g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
   shell->channel = fl_method_channel_new(messenger,
-      "io.github.georgexie2333.usque/engine", FL_METHOD_CODEC(codec));
+      "io.github.kismetpro.voidline/engine", FL_METHOD_CODEC(codec));
   fl_method_channel_set_method_call_handler(shell->channel, method_call, shell, nullptr);
   usque_register_engine_events(messenger);
   g_autoptr(GSimpleAction) show = g_simple_action_new("show-window", nullptr);

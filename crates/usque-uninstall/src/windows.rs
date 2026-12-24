@@ -38,8 +38,8 @@ const BUNDLE_PROVIDER_VALUE: &str = "BundleProviderKey";
 const BUNDLE_CACHE_PATH_VALUE: &str = "BundleCachePath";
 const PARENT_EXIT_TIMEOUT_MS: u32 = 60_000;
 /// Current-user window geometry written by the Flutter runner.
-const WINDOW_PLACEMENT_KEY: &str = r"Software\io.github.georgexie2333\Usque";
-const SETTINGS_COMPANY_KEY: &str = r"Software\io.github.georgexie2333";
+const WINDOW_PLACEMENT_KEY: &str = r"Software\io.github.kismetpro\Voidline";
+const SETTINGS_COMPANY_KEY: &str = r"Software\io.github.kismetpro";
 /// Leave fresh copies alone so a concurrent hand-off is never disturbed.
 const STALE_COPY_AGE: std::time::Duration = std::time::Duration::from_secs(10 * 60);
 struct RegistryKey(HKEY);

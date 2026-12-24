@@ -108,7 +108,7 @@ Future<void> _pumpHome(WidgetTester tester, AppController app) =>
       ),
     );
 
-const _trayChannel = MethodChannel('io.github.georgexie2333.usque/engine');
+const _trayChannel = MethodChannel('io.github.kismetpro.voidline/engine');
 
 List<Map<Object?, Object?>> _attachTray(AppController app) {
   final messenger =

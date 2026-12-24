@@ -237,7 +237,7 @@ void main() {
         exchange: (_) => throw UnimplementedError(),
       );
       addTearDown(transport.dispose);
-      const channel = MethodChannel('io.github.georgexie2333.usque/engine');
+      const channel = MethodChannel('io.github.kismetpro.voidline/engine');
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       final called = Completer<void>();

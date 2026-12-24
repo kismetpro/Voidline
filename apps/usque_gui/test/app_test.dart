@@ -3954,7 +3954,7 @@ void main() {
   testWidgets('Windows settings hide the per-app proxy picker', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     try {
-      const channel = MethodChannel('io.github.georgexie2333.usque/engine');
+      const channel = MethodChannel('io.github.kismetpro.voidline/engine');
       final messenger = tester.binding.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(channel, (call) async {
         if (call.method == 'getWindowVisibility') return true;
@@ -4490,7 +4490,7 @@ void main() {
       expect(find.text('Browser'), findsOneWidget);
       expect(find.text('Mail'), findsOneWidget);
       expect(find.text('Settings'), findsNothing);
-      expect(find.text('io.github.georgexie2333.usque'), findsNothing);
+      expect(find.text('io.github.kismetpro.voidline'), findsNothing);
 
       await tester.tap(find.text('Select visible'));
       await tester.pump();
@@ -4715,8 +4715,8 @@ void main() {
     expect(
       PerAppProxySettings(
         mode: PerAppMode.include,
-        packageNames: const <String>['io.github.georgexie2333.usque'],
-      ).validationError(selfPackage: 'io.github.georgexie2333.usque'),
+        packageNames: const <String>['io.github.kismetpro.voidline'],
+      ).validationError(selfPackage: 'io.github.kismetpro.voidline'),
       'ANDROID_PER_APP_EMPTY',
     );
     expect(
@@ -5121,7 +5121,7 @@ void main() {
   ) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     try {
-      const channel = MethodChannel('io.github.georgexie2333.usque/engine');
+      const channel = MethodChannel('io.github.kismetpro.voidline/engine');
       final messenger = tester.binding.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(channel, (call) async {
         if (call.method == 'getWindowVisibility') return true;

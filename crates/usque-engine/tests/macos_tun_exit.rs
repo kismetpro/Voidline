@@ -23,6 +23,7 @@ use usque_platform::SecretRecord;
 use uuid::Uuid;
 
 const ENGINE: &str = "/Library/PrivilegedHelperTools/com.usque.agent/usque-engine";
+// Legacy keychain service kept after the Voidline package rename.
 const SERVICE: &str = "io.github.georgexie2333.usque.identity";
 
 fn control(socket: &Path, payload: Payload) -> v1::ControlResponse {

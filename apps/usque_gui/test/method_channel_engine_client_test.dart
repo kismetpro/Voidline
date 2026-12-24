@@ -41,7 +41,7 @@ List<String> _outputLabels(EngineSnapshot snapshot) => [
 ];
 
 Future<EngineSnapshot> _readSnapshot(Map<Object?, Object?> value) async {
-  const channel = MethodChannel('io.github.georgexie2333.usque/engine');
+  const channel = MethodChannel('io.github.kismetpro.voidline/engine');
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   messenger.setMockMethodCallHandler(channel, (call) async => value);
@@ -55,7 +55,7 @@ void main() {
   test(
     'Android settings readback preserves durable operation receipts',
     () async {
-      const channel = MethodChannel('io.github.georgexie2333.usque/engine');
+      const channel = MethodChannel('io.github.kismetpro.voidline/engine');
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(
@@ -76,7 +76,7 @@ void main() {
   );
 
   test('reconfigureActiveProfile does not follow up with connect', () async {
-    const channel = MethodChannel('io.github.georgexie2333.usque/engine');
+    const channel = MethodChannel('io.github.kismetpro.voidline/engine');
     final calls = <String>[];
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (MethodCall call) async {
@@ -97,7 +97,7 @@ void main() {
     'snapshotEvents wraps Android maps as non-null snapshot events',
     () async {
       const events = EventChannel(
-        'io.github.georgexie2333.usque/engine_events',
+        'io.github.kismetpro.voidline/engine_events',
       );
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockStreamHandler(
@@ -126,7 +126,7 @@ void main() {
 
   for (final method in ['connect', 'retry', 'snapshot', 'disconnect']) {
     test('$method decodes Android runtime outputs from its reply', () async {
-      const channel = MethodChannel('io.github.georgexie2333.usque/engine');
+      const channel = MethodChannel('io.github.kismetpro.voidline/engine');
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(channel, (call) async {
@@ -157,7 +157,7 @@ void main() {
     'Android events update outputs when TUN and listeners disappear',
     () async {
       const events = EventChannel(
-        'io.github.georgexie2333.usque/engine_events',
+        'io.github.kismetpro.voidline/engine_events',
       );
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;

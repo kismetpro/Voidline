@@ -692,7 +692,7 @@ void main() {
       if (!Platform.isWindows) return;
 
       const events = EventChannel(
-        'io.github.georgexie2333.usque/engine_events',
+        'io.github.kismetpro.voidline/engine_events',
       );
       var listens = 0;
       final messenger =

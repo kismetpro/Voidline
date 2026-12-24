@@ -14,6 +14,8 @@ use zeroize::Zeroizing;
 use crate::{SecretRecord, SecretVault, VaultError};
 
 const MAX_CREDENTIAL_BLOB_BYTES: usize = 5 * 512;
+// Legacy credential namespace kept after the Voidline package rename so
+// existing stored identity records remain readable.
 const TARGET_PREFIX: &str = "io.github.georgexie2333.usque/identity";
 
 #[derive(Debug, Clone, Copy, Default)]

@@ -312,7 +312,7 @@ Which signatures count as official, how fingerprints are published, and what hap
   PRs and `release/<tag>` pushes keep their normal checks. A Beta candidate
   requires its own release-branch push CI and CodeQL and a successful Build.
 - `release-signing` and `release-publish` both require approval.
-- Android Developer Console must show `io.github.georgexie2333.usque` and the certificate fingerprint in `ANDROID_SIGNER_SHA256` as **Registered**.
+- Android Developer Console must show `io.github.kismetpro.voidline` and the certificate fingerprint in `ANDROID_SIGNER_SHA256` as **Registered**.
 - Signing material stays in environment secrets. Do not put it in repository variables, files, artifacts, logs, or caches.
 
 Review the live `main` ruleset, tag restrictions and both environment approval

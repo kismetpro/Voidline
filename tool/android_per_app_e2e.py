@@ -36,11 +36,11 @@ import xml.etree.ElementTree as ElementTree
 from dataclasses import dataclass, field
 from pathlib import Path
 
-PACKAGE = "io.github.georgexie2333.usque"
+PACKAGE = "io.github.kismetpro.voidline"
 ACTIVITY = f"{PACKAGE}/.MainActivity"
 PROBE_PACKAGES = (
-    "io.github.georgexie2333.usque.e2e.probea",
-    "io.github.georgexie2333.usque.e2e.probeb",
+    "io.github.kismetpro.voidline.e2e.probea",
+    "io.github.kismetpro.voidline.e2e.probeb",
 )
 TRACE_HOST = "www.cloudflare.com"
 # Serves the trace over plain HTTP like TRACE_HOST, but is its parent domain,
