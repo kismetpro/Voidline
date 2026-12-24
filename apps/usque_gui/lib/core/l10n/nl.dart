@@ -58,7 +58,7 @@ const Map<String, String> kNlCatalog = <String, String>{
   'diagnostics': 'Diagnostiek',
   'nav_home': 'Start',
   'nav_profiles': 'Profielen',
-  'nav_proxy': 'Proxy',
+  'nav_proxy': 'Kettingproxy',
   'nav_settings': 'Opties',
   'status_stream_degraded': 'Statusupdates zijn vertraagd',
   'status_stream_degraded_body':

@@ -56,7 +56,7 @@ const Map<String, String> kJaCatalog = <String, String>{
   'diagnostics': '診断',
   'nav_home': 'ホーム',
   'nav_profiles': 'プロファイル',
-  'nav_proxy': 'プロキシ',
+  'nav_proxy': 'チェーンプロキシ',
   'nav_settings': '設定',
   'status_stream_degraded': '接続状態の更新が遅れています',
   'status_stream_degraded_body': '状態の更新が遅れています。自動的に再試行します。',

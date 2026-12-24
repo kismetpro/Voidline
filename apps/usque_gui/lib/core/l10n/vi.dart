@@ -57,7 +57,7 @@ const Map<String, String> kViCatalog = <String, String>{
   'diagnostics': 'Chẩn đoán',
   'nav_home': 'Trang chủ',
   'nav_profiles': 'Hồ sơ',
-  'nav_proxy': 'Proxy',
+  'nav_proxy': 'Proxy chuỗi',
   'nav_settings': 'Cài đặt',
   'status_stream_degraded': 'Cập nhật trạng thái bị chậm',
   'status_stream_degraded_body':

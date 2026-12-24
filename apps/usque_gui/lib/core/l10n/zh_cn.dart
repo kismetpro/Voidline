@@ -53,7 +53,7 @@ const Map<String, String> kZhCnCatalog = <String, String>{
   'diagnostics': '诊断',
   'nav_home': '首页',
   'nav_profiles': '配置',
-  'nav_proxy': '代理',
+  'nav_proxy': '链式代理',
   'nav_settings': '设置',
   'status_stream_degraded': '连接状态更新延迟',
   'status_stream_degraded_body': '状态更新已延迟，正在自动重试。',

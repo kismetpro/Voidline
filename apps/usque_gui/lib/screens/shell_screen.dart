@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/chain_strings.dart';
 import '../models/app_models.dart';
 import '../state/app_controller.dart';
 import '../ui/voidline_theme.dart';
@@ -109,16 +110,14 @@ class _ShellScreenState extends State<ShellScreen> {
   AppController get controller => widget.controller;
   final _proxySection = GlobalKey<ProxySectionState>();
   final _sectionNavigators = <AppSection, GlobalKey<SectionNavigatorState>>{
-    AppSection.profiles: GlobalKey<SectionNavigatorState>(),
     AppSection.proxy: GlobalKey<SectionNavigatorState>(),
     AppSection.settings: GlobalKey<SectionNavigatorState>(),
   };
   final _subpageOpen = <AppSection>{};
   bool _changingSection = false;
-  bool _openingChainProxy = false;
   bool _openingDiagnostics = false;
   bool _profilesNavigationScheduled = false;
-  PageRoute<void>? _accountsRoute;
+  PageRoute<void>? _profilesRoute;
   late final bool Function() _nativeNetworkActionGuard =
       _canRunNativeNetworkAction;
   bool _nativeActionNotificationScheduled = false;
@@ -146,7 +145,6 @@ class _ShellScreenState extends State<ShellScreen> {
     LogicalKeyboardKey.digit1,
     LogicalKeyboardKey.digit2,
     LogicalKeyboardKey.digit3,
-    LogicalKeyboardKey.digit4,
   ];
 
   @override
@@ -190,7 +188,7 @@ class _ShellScreenState extends State<ShellScreen> {
   }
 
   /// Startup requests can precede the first mounted section navigator. Consume
-  /// each request once, after a frame, and use the same leave guard as the rail.
+  /// each request once, after a frame, and route it into Settings.
   void _profilesRequested() {
     if (controller.pendingProfilesDestination == null) return;
     // Hidden sections defer rebuilding and cannot mount a lazy navigator yet.
@@ -206,15 +204,64 @@ class _ShellScreenState extends State<ShellScreen> {
       if (!mounted || !controller.uiVisible) return;
       final destination = controller.takeProfilesDestination();
       if (destination == null) return;
-      unawaited(
-        _selectSection(
-          AppSection.profiles,
-          openAccounts: destination == ProfilesDestination.accounts,
-          openSubscriptions: destination == ProfilesDestination.subscriptions,
-        ),
-      );
+      unawaited(_openProfilesInSettings(destination));
     });
     WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  Future<void> _openProfilesInSettings(ProfilesDestination destination) async {
+    final selectedController = controller;
+    if (!await _selectSection(AppSection.settings)) return;
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted ||
+        controller != selectedController ||
+        controller.section != AppSection.settings) {
+      return;
+    }
+    final section = _sectionNavigators[AppSection.settings]?.currentState;
+    if (section == null || section.closing) return;
+    final navigator = section.navigator;
+    if (navigator == null) return;
+    if (destination == ProfilesDestination.accounts &&
+        _profilesRoute?.isCurrent == true) {
+      return;
+    }
+    if (!await section.closeSubpages()) return;
+    if (!mounted ||
+        controller != selectedController ||
+        controller.section != AppSection.settings) {
+      return;
+    }
+    final Widget page;
+    final String name;
+    switch (destination) {
+      case ProfilesDestination.accounts:
+        name = '/settings/accounts';
+        page = AccountsPage(controller: selectedController);
+      case ProfilesDestination.subscriptions:
+        selectedController.setProfilesTab(ProfilesTab.subscriptions);
+        name = '/settings/profiles';
+        page = ProfilesScreen(
+          controller: selectedController,
+          embedded: true,
+        );
+      case ProfilesDestination.root:
+        name = '/settings/profiles';
+        page = ProfilesScreen(
+          controller: selectedController,
+          embedded: true,
+        );
+    }
+    final route = MaterialPageRoute<void>(
+      settings: RouteSettings(name: name),
+      builder: (_) => page,
+    );
+    _profilesRoute = route;
+    unawaited(
+      navigator.push<void>(route).whenComplete(() {
+        if (_profilesRoute == route) _profilesRoute = null;
+      }),
+    );
   }
 
   @override
@@ -301,23 +348,7 @@ class _ShellScreenState extends State<ShellScreen> {
   };
 
   Future<void> _openChainProxy() async {
-    if (_openingChainProxy) return;
-    _openingChainProxy = true;
-    final selectedController = controller;
-    try {
-      if (!await _selectSection(AppSection.proxy)) return;
-      // First visits mount lazily. Wait for the section's navigator and state
-      // before its subpage starts foreground work.
-      await WidgetsBinding.instance.endOfFrame;
-      if (!mounted ||
-          controller != selectedController ||
-          controller.section != AppSection.proxy) {
-        return;
-      }
-      unawaited(_proxySection.currentState?.openChainProxy());
-    } finally {
-      _openingChainProxy = false;
-    }
+    await _selectSection(AppSection.proxy);
   }
 
   /// Opens Diagnostics inside Settings, so desktop navigation stays visible
@@ -355,20 +386,10 @@ class _ShellScreenState extends State<ShellScreen> {
     }
   }
 
-  Future<bool> _selectSection(
-    AppSection section, {
-    bool openAccounts = false,
-    bool openSubscriptions = false,
-  }) async {
+  Future<bool> _selectSection(AppSection section) async {
     // An explicit rail/keyboard action supersedes an unhandled launch request.
     controller.takeProfilesDestination();
     if (_changingSection) return false;
-    // A repeated shortcut or tap must not recreate the current account page.
-    if (openAccounts &&
-        controller.section == AppSection.profiles &&
-        _accountsRoute?.isCurrent == true) {
-      return true;
-    }
     _changingSection = true;
     final selectedController = controller;
     try {
@@ -377,46 +398,7 @@ class _ShellScreenState extends State<ShellScreen> {
         return false;
       }
       if (!mounted || controller != selectedController) return false;
-      if (openSubscriptions) {
-        controller.setProfilesTab(ProfilesTab.subscriptions);
-      }
       controller.selectSection(section);
-      if (openAccounts) {
-        await WidgetsBinding.instance.endOfFrame;
-        if (!mounted ||
-            controller != selectedController ||
-            controller.section != AppSection.profiles) {
-          return false;
-        }
-        // Unknown startup capabilities must not discard an account shortcut.
-        // Account management itself needs no scene support. A confirmed older
-        // engine already renders Accounts at the root.
-        if (controller.engineCapabilities?.connectionScenarios == false) {
-          // Accounts replace the scene list in its tab; leave the
-          // subscription tab so the shortcut actually shows them.
-          controller.setProfilesTab(ProfilesTab.scenes);
-          return true;
-        }
-        final profiles = _sectionNavigators[AppSection.profiles]?.currentState;
-        if (profiles == null || !await profiles.closeSubpages()) return false;
-        if (!mounted ||
-            controller != selectedController ||
-            controller.section != AppSection.profiles) {
-          return false;
-        }
-        final navigator = profiles.navigator;
-        if (navigator == null) return false;
-        final route = MaterialPageRoute<void>(
-          settings: const RouteSettings(name: '/profiles/accounts'),
-          builder: (_) => AccountsPage(controller: selectedController),
-        );
-        _accountsRoute = route;
-        unawaited(
-          navigator.push<void>(route).whenComplete(() {
-            if (_accountsRoute == route) _accountsRoute = null;
-          }),
-        );
-      }
       return true;
     } finally {
       _changingSection = false;
@@ -506,17 +488,21 @@ class _ShellScreenState extends State<ShellScreen> {
       builder: (context, section) {
         final sections = controller.availableSections;
         final strings = controller.strings;
-        final labels = <String>[
-          strings.get('nav_home'),
-          strings.get('nav_profiles'),
-          strings.get('nav_proxy'),
-          strings.get('nav_settings'),
-        ];
+        String labelOf(AppSection item) => switch (item) {
+          AppSection.home => strings.get('nav_home'),
+          AppSection.profiles => strings.get('nav_profiles'),
+          AppSection.proxy => strings.get('nav_proxy'),
+          AppSection.settings => strings.get('nav_settings'),
+        };
+        String fullLabelOf(AppSection item) => switch (item) {
+          AppSection.home => strings.get('home'),
+          AppSection.profiles => strings.get('profiles'),
+          AppSection.proxy => strings.chain('title'),
+          AppSection.settings => strings.get('settings'),
+        };
+        final labels = <String>[for (final item in sections) labelOf(item)];
         final fullLabels = <String>[
-          strings.get('home'),
-          strings.get('profiles'),
-          strings.get('proxy'),
-          strings.get('settings'),
+          for (final item in sections) fullLabelOf(item),
         ];
         final pages = <Widget>[
           // Home subscribes per block, so it takes the controller directly.
@@ -525,18 +511,6 @@ class _ShellScreenState extends State<ShellScreen> {
             controller: controller,
             onOpenChainProxy: () => unawaited(_openChainProxy()),
             onOpenDiagnostics: () => unawaited(_openDiagnostics()),
-          ),
-          SectionNavigator(
-            key: _sectionNavigators[AppSection.profiles],
-            active: section == AppSection.profiles,
-            rootName: '/profiles',
-            onSubpageChanged: _onSubpageChanged(AppSection.profiles),
-            onInteractionChanged: _nativeActionAvailabilityChanged,
-            builder: (context) => ProfilesScreen(
-              controller: controller,
-              gateObservation: true,
-              onOpenAccounts: controller.openAccounts,
-            ),
           ),
           ProxySection(
             key: _proxySection,

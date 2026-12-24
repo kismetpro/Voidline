@@ -53,7 +53,7 @@ const Map<String, String> kZhHkCatalog = <String, String>{
   'diagnostics': '診斷',
   'nav_home': '主頁',
   'nav_profiles': '設定檔',
-  'nav_proxy': '代理',
+  'nav_proxy': '鏈式代理',
   'nav_settings': '設定',
   'status_stream_degraded': '狀態更新延遲',
   'status_stream_degraded_body': '狀態更新有延遲，正在自動重試。',

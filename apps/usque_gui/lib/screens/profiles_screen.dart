@@ -44,7 +44,8 @@ class _AccountsPageState extends State<AccountsPage> {
   void _changed() {
     if (!mounted ||
         !controller.uiVisible ||
-        controller.section != AppSection.profiles) {
+        (controller.section != AppSection.profiles &&
+            controller.section != AppSection.settings)) {
       return;
     }
     setState(() {});

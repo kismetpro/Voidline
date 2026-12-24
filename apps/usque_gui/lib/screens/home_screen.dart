@@ -10,7 +10,6 @@ import '../ui/voidline_theme.dart';
 import '../widgets/controller_selector.dart';
 import '../widgets/home/home_details.dart';
 import '../widgets/home/home_hero.dart';
-import '../widgets/home/home_local_proxies.dart';
 import '../widgets/home/home_phone.dart';
 import '../widgets/home/home_traffic.dart';
 import '../widgets/home_desktop_controls.dart';
@@ -77,11 +76,6 @@ class HomeScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               notice,
-              HomeChainSummary(
-                controller: controller,
-                strings: strings,
-                onOpen: onOpenChainProxy ?? openChainProxy,
-              ),
               HomeConnectionHero(
                 controller: controller,
                 strings: strings,
@@ -163,24 +157,11 @@ class _DesktopHome extends StatelessWidget {
       final width = constraints.maxWidth;
       final largeText = MediaQuery.textScalerOf(context).scale(14) > 21;
       final details = HomeDetails(controller: controller, strings: strings);
-      Widget outputs({required bool fill}) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: fill ? MainAxisSize.max : MainAxisSize.min,
-        children: [
-          HomeDesktopControls(
-            controller: controller,
-            onOpenChainProxy: onOpenChainProxy,
-          ),
-          if (fill)
-            const Spacer()
-          else
-            const SizedBox(height: VoidlineSpace.xxs),
-          Divider(height: 1, color: VoidlineTokens.of(context).hairline),
-          const SizedBox(height: VoidlineSpace.s),
-          HomeLocalProxies(controller: controller),
-        ],
+      Widget outputs() => HomeDesktopControls(
+        controller: controller,
+        onOpenChainProxy: onOpenChainProxy,
       );
-      const outputsPadding = EdgeInsets.fromLTRB(20, 6, 20, 16);
+      const outputsPadding = EdgeInsets.fromLTRB(16, 10, 16, 10);
       const heroPadding = EdgeInsets.fromLTRB(
         _heroPadding,
         _heroPadding,
@@ -222,7 +203,7 @@ class _DesktopHome extends StatelessWidget {
                     width: outputsWidth,
                     child: Panel(
                       padding: outputsPadding,
-                      child: outputs(fill: true),
+                      child: outputs(),
                     ),
                   ),
                 ],
@@ -255,7 +236,7 @@ class _DesktopHome extends StatelessWidget {
             ),
           ),
           const SizedBox(height: _cardGap),
-          Panel(padding: outputsPadding, child: outputs(fill: false)),
+          Panel(padding: outputsPadding, child: outputs()),
           const SizedBox(height: _cardGap),
           traffic,
         ],

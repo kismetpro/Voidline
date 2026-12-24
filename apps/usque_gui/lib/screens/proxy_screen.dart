@@ -11,11 +11,9 @@ import '../core/frontend_presentation.dart';
 import '../models/app_models.dart';
 import '../state/app_controller.dart';
 import '../ui/components.dart';
-import '../widgets/chain_proxy_entry.dart';
 import '../widgets/local_proxy_outputs.dart';
 import '../widgets/save_changes_bar.dart';
 import '../widgets/tv_text_input.dart';
-import 'chain_proxy_screen.dart';
 
 ({String key, bool username})? proxyAuthError(
   String username,
@@ -40,11 +38,11 @@ import 'chain_proxy_screen.dart';
 class ProxyScreen extends StatefulWidget {
   const ProxyScreen({
     required this.controller,
-    this.onOpenChainProxy,
+    this.showBack = false,
     super.key,
   });
   final AppController controller;
-  final VoidCallback? onOpenChainProxy;
+  final bool showBack;
   @override
   State<ProxyScreen> createState() => _ProxyScreenState();
 }
@@ -270,6 +268,7 @@ class _ProxyScreenState extends State<ProxyScreen> {
             title: strings.get('proxy'),
             contentWidth: 880,
             subtitle: strings.get('proxy_subtitle'),
+            backLabel: widget.showBack ? strings.get('back') : null,
             child: Form(
               key: _formKey,
               autovalidateMode: _validationAttempted
@@ -307,23 +306,6 @@ class _ProxyScreenState extends State<ProxyScreen> {
                   PanelStack(
                     spacing: 24,
                     children: [
-                      ContentGroup(
-                        title: strings.get('proxy_exit_group'),
-                        children: [
-                          ChainProxyEntry(
-                            controller: widget.controller,
-                            onOpen:
-                                widget.onOpenChainProxy ??
-                                () => Navigator.of(context).push<void>(
-                                  MaterialPageRoute(
-                                    builder: (_) => ChainProxyScreen(
-                                      controller: widget.controller,
-                                    ),
-                                  ),
-                                ),
-                          ),
-                        ],
-                      ),
                       LocalProxyOutputs(
                         controller: widget.controller,
                         enabled: !_saving,

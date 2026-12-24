@@ -32,6 +32,7 @@ class ChainProxyScreen extends StatefulWidget {
   const ChainProxyScreen({
     required this.controller,
     this.active = true,
+    this.initialSource,
     this.now = DateTime.now,
     this.draftProfile,
     this.onDraftSelected,
@@ -41,6 +42,7 @@ class ChainProxyScreen extends StatefulWidget {
   }) : assert((draftProfile == null) == (onDraftSelected == null));
   final AppController controller;
   final bool active;
+  final ChainSource? initialSource;
   final DateTime Function() now;
 
   /// A scene's local settings. In this mode only library operations are live;
@@ -88,7 +90,7 @@ bool _sameGateLease(ScenarioGateLease? first, ScenarioGateLease? second) =>
 
 class _ChainProxyScreenState extends State<ChainProxyScreen> {
   final _guard = GlobalKey<UnsavedChangesGuardState>();
-  late ChainSource _source = _profile.chainSource;
+  late ChainSource _source = widget.initialSource ?? _profile.chainSource;
 
   /// Unapplied drafts, kept while the user compares sources.
   ///

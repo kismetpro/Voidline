@@ -59,7 +59,7 @@ const Map<String, String> kPtCatalog = <String, String>{
   'diagnostics': 'Diagnósticos',
   'nav_home': 'Início',
   'nav_profiles': 'Perfis',
-  'nav_proxy': 'Proxy',
+  'nav_proxy': 'Proxy em cadeia',
   'nav_settings': 'Ajustes',
   'status_stream_degraded': 'A atualização do status está atrasada',
   'status_stream_degraded_body':

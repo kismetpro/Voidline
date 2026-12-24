@@ -56,7 +56,7 @@ const Map<String, String> kKoCatalog = <String, String>{
   'diagnostics': '진단',
   'nav_home': '홈',
   'nav_profiles': '프로필',
-  'nav_proxy': '프록시',
+  'nav_proxy': '체인 프록시',
   'nav_settings': '설정',
   'status_stream_degraded': '연결 상태 업데이트가 지연되고 있습니다',
   'status_stream_degraded_body': '상태 업데이트가 지연되고 있습니다. 자동으로 다시 시도합니다.',

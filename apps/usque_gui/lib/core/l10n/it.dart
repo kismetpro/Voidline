@@ -61,7 +61,7 @@ const Map<String, String> kItCatalog = <String, String>{
   'diagnostics': 'Diagnostica',
   'nav_home': 'Inizio',
   'nav_profiles': 'Profili',
-  'nav_proxy': 'Proxy',
+  'nav_proxy': 'Proxy a catena',
   'nav_settings': 'Opzioni',
   'status_stream_degraded': 'Gli aggiornamenti di stato sono in ritardo',
   'status_stream_degraded_body':

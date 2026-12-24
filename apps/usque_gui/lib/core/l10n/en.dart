@@ -57,7 +57,7 @@ const Map<String, String> kEnCatalog = <String, String>{
   'diagnostics': 'Diagnostics',
   'nav_home': 'Home',
   'nav_profiles': 'Profiles',
-  'nav_proxy': 'Proxy',
+  'nav_proxy': 'Chain proxy',
   'nav_settings': 'Settings',
   'status_stream_degraded': 'Status updates are delayed',
   'status_stream_degraded_body':

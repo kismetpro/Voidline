@@ -61,7 +61,7 @@ const Map<String, String> kFrCatalog = <String, String>{
   'diagnostics': 'Diagnostics',
   'nav_home': 'Accueil',
   'nav_profiles': 'Profils',
-  'nav_proxy': 'Proxy',
+  'nav_proxy': 'Proxy en chaîne',
   'nav_settings': 'Réglages',
   'status_stream_degraded': 'La mise à jour de l’état est retardée',
   'status_stream_degraded_body':

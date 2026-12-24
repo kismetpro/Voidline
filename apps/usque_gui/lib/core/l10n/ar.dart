@@ -56,7 +56,7 @@ const Map<String, String> kArCatalog = <String, String>{
   'diagnostics': 'التشخيص',
   'nav_home': 'رئيسية',
   'nav_profiles': 'ملفات التعريف',
-  'nav_proxy': 'وكيل',
+  'nav_proxy': 'وكيل السلسلة',
   'nav_settings': 'إعدادات',
   'status_stream_degraded': 'تحديثات الحالة متأخرة',
   'status_stream_degraded_body':

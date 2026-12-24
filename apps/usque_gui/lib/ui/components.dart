@@ -23,6 +23,7 @@ class PageFrame extends StatelessWidget {
     this.fillViewport = false,
     this.contentWidth = maxContentWidth,
     this.actions = const <Widget>[],
+    this.backLabel,
     super.key,
   }) : assert((child == null) != (slivers == null)),
        assert(!fillViewport || child != null);
@@ -37,6 +38,10 @@ class PageFrame extends StatelessWidget {
   final bool fillViewport;
   final double contentWidth;
   final List<Widget> actions;
+
+  /// When set, renders a back action above the title for subpages embedded in
+  /// a section navigator.
+  final String? backLabel;
 
   static const double maxContentWidth = 1120;
   static const double _bottomMargin = 34;
@@ -75,6 +80,33 @@ class PageFrame extends StatelessWidget {
                         final Widget heading = Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
+                            if (backLabel != null) ...<Widget>[
+                              Align(
+                                alignment: AlignmentDirectional.centerStart,
+                                child: TextButton.icon(
+                                  onPressed: () =>
+                                      Navigator.of(context).maybePop(),
+                                  icon: const Icon(
+                                    LucideIcons.arrowLeftDir,
+                                    size: 18,
+                                  ),
+                                  label: Text(backLabel!),
+                                  style: TextButton.styleFrom(
+                                    alignment:
+                                        AlignmentDirectional.centerStart,
+                                    padding: const EdgeInsetsDirectional.fromSTEB(
+                                      4,
+                                      10,
+                                      16,
+                                      10,
+                                    ),
+                                    foregroundColor:
+                                        Theme.of(context).colorScheme.primary,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                            ],
                             if (header != null) ...<Widget>[
                               header!,
                               const SizedBox(height: 18),
