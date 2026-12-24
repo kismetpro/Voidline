@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/chain_strings.dart';
 import '../core/connection_presentation.dart';
 import '../models/app_models.dart';
 import '../models/network_settings.dart';
@@ -16,10 +17,13 @@ import '../widgets/macos_service_section.dart';
 import '../widgets/usque_dialog.dart';
 import 'about_screen.dart';
 import 'advanced_settings_screen.dart';
+import 'chain_proxy_screen.dart';
 import 'diagnostics_screen.dart';
 import 'geo_direct_settings_screen.dart';
 import 'network_quality_screen.dart';
 import 'per_app_proxy_screen.dart';
+import 'profiles_screen.dart';
+import 'proxy_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({required this.controller, super.key});
@@ -89,6 +93,51 @@ class _SettingsScreenState extends State<SettingsScreen> {
               spacing: 24,
               children: <Widget>[
                 ContentGroup(
+                  title: strings.get('profiles'),
+                  children: [
+                    LinkRow(
+                      key: const ValueKey('settings-scenes'),
+                      icon: LucideIcons.layers3,
+                      title: strings.get('scenario_scenes'),
+                      subtitle: strings.get('profiles_subtitle'),
+                      onTap: () {
+                        controller.setProfilesTab(ProfilesTab.scenes);
+                        _open(
+                          context,
+                          ProfilesScreen(
+                            controller: controller,
+                            embedded: true,
+                          ),
+                        );
+                      },
+                    ),
+                    if (controller.endpointSubscriptions.supported)
+                      LinkRow(
+                        key: const ValueKey('settings-subscriptions'),
+                        icon: LucideIcons.listChecks,
+                        title: strings.get('sub_tab_label'),
+                        onTap: () {
+                          controller.setProfilesTab(ProfilesTab.subscriptions);
+                          _open(
+                            context,
+                            ProfilesScreen(
+                              controller: controller,
+                              embedded: true,
+                            ),
+                          );
+                        },
+                      ),
+                    LinkRow(
+                      key: const ValueKey('settings-accounts'),
+                      icon: LucideIcons.users,
+                      title: strings.get('profiles_manage_accounts'),
+                      subtitle: strings.accountName(controller.activeProfile),
+                      onTap: () =>
+                          _open(context, AccountsPage(controller: controller)),
+                    ),
+                  ],
+                ),
+                ContentGroup(
                   title: strings.get('connection_protection_group'),
                   children: [
                     if (controller.supportsMacosServiceMaintenance)
@@ -157,6 +206,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ContentGroup(
                   title: strings.get('proxy_routing_group'),
                   children: [
+                    LinkRow(
+                      key: const ValueKey('settings-proxy'),
+                      icon: LucideIcons.network,
+                      title: strings.get('proxy'),
+                      subtitle: strings.get('proxy_subtitle'),
+                      onTap: () => _open(
+                        context,
+                        ProxyScreen(controller: controller, showBack: true),
+                      ),
+                    ),
+                    LinkRow(
+                      key: const ValueKey('settings-chain-proxy'),
+                      icon: LucideIcons.link,
+                      title: strings.chain('profiles'),
+                      subtitle: strings.chain('subtitle'),
+                      onTap: () => _open(
+                        context,
+                        ChainProxyScreen(controller: controller),
+                      ),
+                    ),
                     LinkRow(
                       icon: LucideIcons.route,
                       title: strings.get('geo_direct'),

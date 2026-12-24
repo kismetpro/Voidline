@@ -58,7 +58,7 @@ const Map<String, String> kThCatalog = <String, String>{
   'diagnostics': 'การวินิจฉัย',
   'nav_home': 'หน้าหลัก',
   'nav_profiles': 'โปรไฟล์',
-  'nav_proxy': 'พร็อกซี',
+  'nav_proxy': 'พร็อกซีแบบลูกโซ่',
   'nav_settings': 'การตั้งค่า',
   'status_stream_degraded': 'การอัปเดตสถานะล่าช้า',
   'status_stream_degraded_body':

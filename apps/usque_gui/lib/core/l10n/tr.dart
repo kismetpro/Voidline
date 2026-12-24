@@ -59,7 +59,7 @@ const Map<String, String> kTrCatalog = <String, String>{
   'diagnostics': 'Tanılama',
   'nav_home': 'Ana sayfa',
   'nav_profiles': 'Profiller',
-  'nav_proxy': 'Proxy',
+  'nav_proxy': 'Zincir proxy',
   'nav_settings': 'Ayarlar',
   'status_stream_degraded': 'Durum güncellemeleri gecikiyor',
   'status_stream_degraded_body':

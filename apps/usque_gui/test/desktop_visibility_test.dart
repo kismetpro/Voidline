@@ -252,13 +252,13 @@ void main() {
         ),
       );
       app.setUiVisible(false);
-      app.selectSection(AppSection.profiles);
+      app.selectSection(AppSection.settings);
       await tester.pump();
       expect((controllerBuilds, mergedBuilds), (1, 1));
       app.setUiVisible(true);
       await tester.pump();
       expect((controllerBuilds, mergedBuilds), (2, 2));
-      expect(find.text('profiles'), findsNWidgets(2));
+      expect(find.text('settings'), findsNWidgets(2));
       await tester.pumpWidget(const SizedBox());
       app.dispose();
       await tester.pump();

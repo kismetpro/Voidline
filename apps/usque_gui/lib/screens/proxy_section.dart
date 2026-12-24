@@ -7,9 +7,9 @@ import '../state/app_controller.dart';
 import '../widgets/controller_selector.dart';
 import '../widgets/section_navigator.dart';
 import 'chain_proxy_screen.dart';
-import 'proxy_screen.dart';
+import 'chain_proxy_tab.dart';
 
-/// The Proxy section and its chain-proxy subpage.
+/// The Chain proxy section and its optional full configuration editor.
 class ProxySection extends StatefulWidget {
   const ProxySection({
     required this.controller,
@@ -46,7 +46,7 @@ class ProxySectionState extends State<ProxySection> {
     super.dispose();
   }
 
-  Future<void> openChainProxy() async {
+  Future<void> openChainProxy({ChainSource? initialSource}) async {
     final section = widget.navigatorKey.currentState;
     final navigator = section?.navigator;
     if (_chainRoute != null || navigator == null || section!.closing) return;
@@ -54,8 +54,11 @@ class ProxySectionState extends State<ProxySection> {
       settings: const RouteSettings(name: '/proxy/chain-proxy'),
       builder: (context) => ValueListenableBuilder<bool>(
         valueListenable: _active,
-        builder: (context, active, _) =>
-            ChainProxyScreen(controller: widget.controller, active: active),
+        builder: (context, active, _) => ChainProxyScreen(
+          controller: widget.controller,
+          active: active,
+          initialSource: initialSource,
+        ),
       ),
     );
     _chainRoute = route;
@@ -78,9 +81,9 @@ class ProxySectionState extends State<ProxySection> {
       controller: widget.controller,
       active: (controller) => controller.section == AppSection.proxy,
       selector: (controller) => controller.activeProfile,
-      builder: (context, _) => ProxyScreen(
+      builder: (context, _) => ChainProxyTabScreen(
         controller: widget.controller,
-        onOpenChainProxy: () => unawaited(openChainProxy()),
+        onManage: (source) => unawaited(openChainProxy(initialSource: source)),
       ),
     ),
   );

@@ -467,6 +467,15 @@ void main() {
           );
         await tester.pumpWidget(workflowHost(controller));
         await tester.pumpAndSettle();
+        if (section == AppSection.proxy) {
+          controller.selectSection(AppSection.settings);
+          await tester.pumpAndSettle();
+          final row = find.byKey(const ValueKey('settings-proxy'));
+          await tester.ensureVisible(row);
+          await tester.pumpAndSettle();
+          await tester.tap(row);
+          await tester.pumpAndSettle();
+        }
 
         Finder output(String key, String label) => section == AppSection.home
             ? find.byKey(ValueKey(key))

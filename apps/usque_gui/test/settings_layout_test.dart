@@ -8,7 +8,9 @@ import 'package:usque/models/app_models.dart';
 import 'package:usque/models/network_settings.dart';
 import 'package:usque/screens/about_screen.dart';
 import 'package:usque/screens/advanced_settings_screen.dart';
+import 'package:usque/screens/chain_proxy_screen.dart';
 import 'package:usque/screens/geo_direct_settings_screen.dart';
+import 'package:usque/screens/profiles_screen.dart';
 import 'package:usque/screens/proxy_screen.dart';
 import 'package:usque/screens/settings_screen.dart';
 import 'package:usque/state/app_controller.dart';
@@ -16,6 +18,7 @@ import 'package:usque/ui/components.dart';
 import 'package:usque/widgets/local_proxy_outputs.dart';
 import 'package:usque/widgets/save_changes_bar.dart';
 
+import 'section_navigation_test.dart' show openSettingsRow;
 import 'ui_workflow_test.dart'
     show WorkflowEngine, fieldWithLabel, pumpWorkflow, workflowHost;
 
@@ -67,6 +70,46 @@ void main() {
     );
     expect(autoConnect, findsOneWidget);
     expect(top(autoConnect), lessThan(routing));
+  });
+
+  testWidgets('Settings hosts profile and proxy configuration rows', (
+    tester,
+  ) async {
+    await pumpWorkflow(tester, WorkflowEngine(), section: AppSection.settings);
+    for (final key in [
+      'settings-scenes',
+      'settings-accounts',
+      'settings-proxy',
+      'settings-chain-proxy',
+    ]) {
+      final row = find.byKey(ValueKey(key));
+      await tester.ensureVisible(row);
+      await tester.pumpAndSettle();
+      expect(row, findsOneWidget, reason: key);
+    }
+    Future<void> open(String key) async {
+      final row = find.byKey(ValueKey(key));
+      await tester.ensureVisible(row);
+      await tester.pumpAndSettle();
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+    }
+
+    await open('settings-scenes');
+    expect(find.byType(ProfilesScreen), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsScreen), findsOneWidget);
+    await open('settings-accounts');
+    expect(find.byType(AccountsPage), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsScreen), findsOneWidget);
+    await open('settings-chain-proxy');
+    expect(find.byType(ChainProxyScreen), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsScreen), findsOneWidget);
   });
 
   testWidgets('Settings Kill Switch shows the saved preference in every mode', (
@@ -175,7 +218,12 @@ void main() {
 
   testWidgets('Proxy outputs lead with the tunnel switch', (tester) async {
     final engine = WorkflowEngine();
-    final app = await pumpWorkflow(tester, engine);
+    final app = await pumpWorkflow(
+      tester,
+      engine,
+      section: AppSection.settings,
+    );
+    await openSettingsRow(tester, app, 'proxy');
     expect(find.byType(ProxyScreen), findsOneWidget);
     final outputs = find.byType(LocalProxyOutputs);
     Finder output(String label) => find.descendant(
@@ -347,7 +395,12 @@ void main() {
   testWidgets('Proxy apply bar appears with edits and lines up with the form', (
     tester,
   ) async {
-    final app = await pumpWorkflow(tester, WorkflowEngine());
+    final app = await pumpWorkflow(
+      tester,
+      WorkflowEngine(),
+      section: AppSection.settings,
+    );
+    await openSettingsRow(tester, app, 'proxy');
     final bar = find.byKey(const ValueKey('proxy-save-bar'));
     expect(app.networkSettingsMessage, isNull);
     expect(bar, findsNothing);
@@ -376,8 +429,10 @@ void main() {
     final app = await pumpWorkflow(
       tester,
       WorkflowEngine(),
+      section: AppSection.settings,
       size: const Size(375, 812),
     );
+    await openSettingsRow(tester, app, 'proxy');
     final httpPort = find
         .byWidgetPredicate(
           (widget) =>

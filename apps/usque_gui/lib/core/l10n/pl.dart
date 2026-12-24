@@ -58,7 +58,7 @@ const Map<String, String> kPlCatalog = <String, String>{
   'diagnostics': 'Diagnostyka',
   'nav_home': 'Główna',
   'nav_profiles': 'Profile',
-  'nav_proxy': 'Proxy',
+  'nav_proxy': 'Proxy łańcuchowe',
   'nav_settings': 'Opcje',
   'status_stream_degraded': 'Aktualizacje stanu są opóźnione',
   'status_stream_degraded_body':

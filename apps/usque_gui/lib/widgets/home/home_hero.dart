@@ -501,17 +501,27 @@ class _DesktopSessionReadout extends StatelessWidget {
             ],
           ),
           const SizedBox(height: VoidlineSpace.l - 4),
-          Wrap(
-            spacing: VoidlineSpace.l,
-            runSpacing: VoidlineSpace.s,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              metric(strings.get('protocol'), reading(view.transport)),
-              metric(strings.get('address_family'), reading(view.family)),
-              metric(
-                strings.get('duration'),
-                LiveDuration(
-                  since: view.since,
-                  style: VoidlineTheme.readout(context, size: 15),
+              Expanded(
+                child: metric(strings.get('protocol'), reading(view.transport)),
+              ),
+              const SizedBox(width: VoidlineSpace.s),
+              Expanded(
+                child: metric(
+                  strings.get('address_family'),
+                  reading(view.family),
+                ),
+              ),
+              const SizedBox(width: VoidlineSpace.s),
+              Expanded(
+                child: metric(
+                  strings.get('duration'),
+                  LiveDuration(
+                    since: view.since,
+                    style: VoidlineTheme.readout(context, size: 15),
+                  ),
                 ),
               ),
             ],

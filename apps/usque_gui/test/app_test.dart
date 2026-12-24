@@ -1605,7 +1605,10 @@ void main() {
       AppStrings(LocalePreference.arabic).get('nav_profiles'),
       'ملفات التعريف',
     );
-    expect(AppStrings(LocalePreference.arabic).get('nav_proxy'), 'وكيل');
+    expect(
+      AppStrings(LocalePreference.arabic).get('nav_proxy'),
+      'وكيل السلسلة',
+    );
     expect(AppStrings(LocalePreference.arabic).get('nav_settings'), 'إعدادات');
     expect(AppStrings(LocalePreference.german).get('nav_settings'), 'Optionen');
     expect(AppStrings(LocalePreference.french).get('nav_settings'), 'Réglages');
@@ -2717,13 +2720,7 @@ void main() {
 
     await tester.pumpWidget(UsqueBootstrap(engine: engine));
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(
-        of: find.byType(NavigationRail),
-        matching: find.text('Profiles'),
-      ),
-    );
-    await tester.pumpAndSettle();
+    await _openSettingsRowByKey(tester, 'settings-scenes');
     await tester.tap(find.text('Add account'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Organization');
@@ -2765,13 +2762,7 @@ void main() {
 
     await tester.pumpWidget(UsqueBootstrap(engine: engine));
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(
-        of: find.byType(NavigationRail),
-        matching: find.text('Profiles'),
-      ),
-    );
-    await tester.pumpAndSettle();
+    await _openSettingsRowByKey(tester, 'settings-scenes');
     await tester.tap(find.text('Add account'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Organization');
@@ -3580,7 +3571,6 @@ void main() {
       if (defaultTargetPlatform == TargetPlatform.windows)
         'home-system-proxy-switch',
       'home-chain-proxy-switch',
-      'home-local-proxies',
     ]) {
       expect(find.byKey(ValueKey(key)), findsOneWidget);
     }
@@ -3620,7 +3610,7 @@ void main() {
   });
 
   testWidgets(
-    'mobile navigation has four destinations and arrow keys cycle them',
+    'mobile navigation has three destinations and arrow keys cycle them',
     (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(600, 900);
@@ -3645,12 +3635,12 @@ void main() {
       final barFinder = find.byType(NavigationBar);
       expect(barFinder, findsOneWidget);
       final bar = tester.widget<NavigationBar>(barFinder);
-      expect(bar.destinations, hasLength(4));
+      expect(bar.destinations, hasLength(3));
       expect(
         bar.destinations.cast<NavigationDestination>().map(
           (destination) => destination.label,
         ),
-        <String>['Home', 'Profiles', 'Proxy', 'Settings'],
+        <String>['Home', 'Chain proxy', 'Settings'],
       );
 
       final homeLabel = find.descendant(
@@ -3677,7 +3667,6 @@ void main() {
         );
       }
 
-      await moveRight(AppSection.profiles);
       await moveRight(AppSection.proxy);
       await moveRight(AppSection.settings);
       await moveRight(AppSection.home);
@@ -3698,13 +3687,7 @@ void main() {
 
       await tester.pumpWidget(UsqueBootstrap(engine: engine));
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.descendant(
-          of: find.byType(NavigationRail),
-          matching: find.text('Profiles'),
-        ),
-      );
-      await tester.pumpAndSettle();
+      await _openSettingsRowByKey(tester, 'settings-scenes');
 
       Future<void> injectStatus(int index) async {
         engine.emitSnapshot(
@@ -3782,8 +3765,7 @@ void main() {
       final context = tester.element(find.byType(Scaffold).first);
       expect(Theme.of(context).brightness, Brightness.dark);
 
-      await tester.tap(find.text('配置').first);
-      await tester.pumpAndSettle();
+      await _openSettingsRowByKey(tester, 'settings-scenes');
       expect(tester.takeException(), isNull);
       expect(find.text('添加账号'), findsOneWidget);
     },
@@ -3814,12 +3796,12 @@ void main() {
 
     final railFinder = find.byType(NavigationRail);
     final rail = tester.widget<NavigationRail>(railFinder);
-    expect(rail.destinations, hasLength(4));
+    expect(rail.destinations, hasLength(3));
     expect(
       rail.destinations.map(
         (destination) => (destination.label as Tooltip).message,
       ),
-      <String>['Home', 'Profiles', 'Proxy', 'Settings'],
+      <String>['Home', 'Chain proxy', 'Settings'],
     );
     final homeLabel = find.descendant(
       of: railFinder,
@@ -3837,7 +3819,6 @@ void main() {
       expect(tester.takeException(), isNull);
     }
 
-    await moveDown(AppSection.profiles);
     await moveDown(AppSection.proxy);
     await moveDown(AppSection.settings);
     await moveDown(AppSection.home);
@@ -5212,13 +5193,7 @@ void main() {
       await toggle('Connect the current account automatically on start');
       expect(controller.activeProfile.autoConnect, isTrue);
 
-      await tester.tap(
-        find.descendant(
-          of: find.byType(NavigationRail),
-          matching: find.text('Proxy'),
-        ),
-      );
-      await tester.pumpAndSettle();
+      await _openSettingsRowByKey(tester, 'settings-proxy');
       expect(find.text('Device traffic'), findsOneWidget);
       await toggle('TUN');
       expect(controller.activeProfile.frontends.tunnel, isFalse);
@@ -5259,13 +5234,7 @@ void main() {
 
       await tester.pumpWidget(UsqueBootstrap(engine: FakeEngineClient()));
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.descendant(
-          of: find.byType(NavigationRail),
-          matching: find.text('Proxy'),
-        ),
-      );
-      await tester.pumpAndSettle();
+      await _openSettingsRowByKey(tester, 'settings-proxy');
 
       expect(find.text('Device traffic'), findsOneWidget);
       expect(find.text('VPN'), findsOneWidget);
@@ -5289,13 +5258,7 @@ void main() {
 
     await tester.pumpWidget(UsqueBootstrap(engine: FakeEngineClient()));
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(
-        of: find.byType(NavigationRail),
-        matching: find.text('Profiles'),
-      ),
-    );
-    await tester.pumpAndSettle();
+    await _openSettingsRowByKey(tester, 'settings-scenes');
 
     final profiles = find.byType(ProfilesScreen);
     expect(
@@ -5375,13 +5338,7 @@ void main() {
 
     await tester.pumpWidget(UsqueBootstrap(engine: engine));
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(
-        of: find.byType(NavigationRail),
-        matching: find.text('Profiles'),
-      ),
-    );
-    await tester.pumpAndSettle();
+    await _openSettingsRowByKey(tester, 'settings-scenes');
 
     expect(find.text('WARP+'), findsOneWidget);
     // A Zero Trust account names its organization beside the kind.
@@ -5410,13 +5367,7 @@ void main() {
 
     await tester.pumpWidget(UsqueBootstrap(engine: engine));
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(
-        of: find.byType(NavigationRail),
-        matching: find.text('Profiles'),
-      ),
-    );
-    await tester.pumpAndSettle();
+    await _openSettingsRowByKey(tester, 'settings-scenes');
 
     expect(find.text('WARP Free'), findsOneWidget);
     expect(find.text('WARP+'), findsNothing);
@@ -5448,8 +5399,7 @@ void main() {
 
       await tester.pumpWidget(UsqueBootstrap(engine: engine));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Profiles').last);
-      await tester.pumpAndSettle();
+      await _openSettingsRowByKey(tester, 'settings-scenes');
 
       expect(tester.takeException(), isNull);
       final name = find.text(nameLabel);
@@ -5463,6 +5413,28 @@ void main() {
       );
     },
   );
+}
+
+Future<void> _openSettingsDestination(WidgetTester tester) async {
+  final nav = find.byType(NavigationRail).evaluate().isNotEmpty
+      ? find.byType(NavigationRail)
+      : find.byType(NavigationBar);
+  await tester.tap(
+    find
+        .descendant(of: nav, matching: find.byIcon(LucideIcons.settings))
+        .hitTestable()
+        .first,
+  );
+  await tester.pumpAndSettle();
+}
+
+Future<void> _openSettingsRowByKey(WidgetTester tester, String key) async {
+  await _openSettingsDestination(tester);
+  final row = find.byKey(ValueKey(key));
+  await tester.ensureVisible(row);
+  await tester.pumpAndSettle();
+  await tester.tap(row);
+  await tester.pumpAndSettle();
 }
 
 /// Opens the first account row's action menu and picks [label].

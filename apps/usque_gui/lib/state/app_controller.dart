@@ -412,11 +412,14 @@ class AppController extends ChangeNotifier {
 
   ProfilesDestination? get pendingProfilesDestination => _profilesDestination;
 
-  /// Scene state is polled only while Home or Profiles is observed.
+  /// Scene state is polled while Home or a Settings subpage that lists scenes
+  /// is observed.
   void _syncScenarioVisibility() => scenarios.setVisible(
     _uiVisible &&
         _observationVisible &&
-        (section == AppSection.profiles || section == AppSection.home),
+        (section == AppSection.profiles ||
+            section == AppSection.home ||
+            section == AppSection.settings),
   );
 
   void _requestProfiles(ProfilesDestination destination) {
@@ -809,7 +812,6 @@ class AppController extends ChangeNotifier {
 
   List<AppSection> get availableSections => const <AppSection>[
     AppSection.home,
-    AppSection.profiles,
     AppSection.proxy,
     AppSection.settings,
   ];
@@ -1428,7 +1430,12 @@ class AppController extends ChangeNotifier {
   }
 
   void selectSection(AppSection value) {
-    if (!availableSections.contains(value)) return;
+    // Profiles is no longer a navigation destination; its pages live in
+    // Settings. Keep the legacy section value reachable for embedded callers
+    // and saved test harnesses without exposing a fourth destination.
+    if (!availableSections.contains(value) && value != AppSection.profiles) {
+      return;
+    }
     section = value;
     _syncScenarioVisibility();
     _notifyListeners();

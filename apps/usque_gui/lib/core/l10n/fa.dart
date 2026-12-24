@@ -58,7 +58,7 @@ const Map<String, String> kFaCatalog = <String, String>{
   'diagnostics': 'عیب‌یابی',
   'nav_home': 'خانه',
   'nav_profiles': 'نمایه‌ها',
-  'nav_proxy': 'پروکسی',
+  'nav_proxy': 'پروکسی زنجیره‌ای',
   'nav_settings': 'تنظیمات',
   'status_stream_degraded': 'به‌روزرسانی وضعیت با تأخیر انجام می‌شود',
   'status_stream_degraded_body':

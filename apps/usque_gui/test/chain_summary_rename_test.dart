@@ -71,7 +71,7 @@ String _selectionText(WidgetTester tester, String key) => tester
 
 void main() {
   testWidgets(
-    'renaming a selected chain refreshes mounted Home and Proxy',
+    'renaming a selected chain refreshes mounted Home and Chain proxy',
     (tester) async {
       final engine = _RenamingEngine();
       final app = await _host(tester, engine);
@@ -81,12 +81,12 @@ void main() {
       );
       app.selectSection(AppSection.proxy);
       await tester.pumpAndSettle();
-      expect(
-        _selectionText(tester, 'proxy-chain-selection'),
-        contains(imported.name),
-      );
+      String tabTitle() => tester
+          .widget<Text>(find.byKey(const ValueKey('chain-tab-current')))
+          .data!;
+      expect(tabTitle(), imported.name);
 
-      await tester.tap(find.byKey(const ValueKey('proxy-chain-proxy-entry')));
+      await tester.tap(find.byKey(const ValueKey('chain-tab-manage')));
       await tester.pumpAndSettle();
       // Use the editor's real mutation path while both summary pages stay mounted.
       await app.chainProfile({
@@ -101,10 +101,7 @@ void main() {
       expect(app.activeProfile.chainExit?.revision, imported.revision);
       Navigator.of(tester.element(find.byType(ChainProxyScreen))).pop();
       await tester.pumpAndSettle();
-      expect(
-        _selectionText(tester, 'proxy-chain-selection'),
-        'WireGuard · Renamed office',
-      );
+      expect(tabTitle(), 'Renamed office');
       app.selectSection(AppSection.home);
       await tester.pumpAndSettle();
       expect(

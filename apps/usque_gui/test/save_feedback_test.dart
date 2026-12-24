@@ -16,7 +16,11 @@ void main() {
         'validation supersedes previous save failure: advanced=$advanced ${locale.name}',
         (tester) async {
           final engine = WorkflowEngine()..failProfileUpsert = true;
-          final app = await pumpWorkflow(tester, engine);
+          final app = await pumpWorkflow(
+            tester,
+            engine,
+            section: AppSection.settings,
+          );
           app.localePreference = locale;
           await tester.pumpWidget(
             workflowHost(
@@ -25,6 +29,13 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
+          if (!advanced) {
+            final row = find.byKey(const ValueKey('settings-proxy'));
+            await tester.ensureVisible(row);
+            await tester.pumpAndSettle();
+            await tester.tap(row);
+            await tester.pumpAndSettle();
+          }
           final port = fieldWithLabel(app.strings.get('port'));
           final apply = find.widgetWithText(
             FilledButton,

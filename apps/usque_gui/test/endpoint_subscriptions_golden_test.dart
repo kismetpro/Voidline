@@ -192,8 +192,7 @@ void main() {
         final app = AppController(engine);
         await app.initialize();
         app.localePreference = fixture.locale;
-        app.selectSection(AppSection.profiles);
-        app.setProfilesTab(ProfilesTab.subscriptions);
+        app.selectSection(AppSection.settings);
         addTearDown(app.dispose);
 
         await tester.pumpWidget(
@@ -203,6 +202,13 @@ void main() {
             home: ShellScreen(controller: app),
           ),
         );
+        await tester.pumpAndSettle();
+        final subscriptionsRow = find.byKey(
+          const ValueKey('settings-subscriptions'),
+        );
+        await tester.ensureVisible(subscriptionsRow);
+        await tester.pumpAndSettle();
+        await tester.tap(subscriptionsRow);
         await tester.pumpAndSettle();
         if (fixture.ztAccount) {
           await tester.tap(

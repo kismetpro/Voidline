@@ -10,7 +10,6 @@ import '../ui/voidline_theme.dart';
 import '../widgets/controller_selector.dart';
 import '../widgets/home/home_details.dart';
 import '../widgets/home/home_hero.dart';
-import '../widgets/home/home_local_proxies.dart';
 import '../widgets/home/home_phone.dart';
 import '../widgets/home/home_traffic.dart';
 import '../widgets/home_desktop_controls.dart';
@@ -155,7 +154,7 @@ class _DesktopHome extends StatelessWidget {
   static const double _readoutMin = 220;
 
   /// The traffic chart grows into spare window height up to this card height.
-  static const double _maxTrafficExtent = 420;
+  static const double _maxTrafficExtent = 460;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -163,24 +162,11 @@ class _DesktopHome extends StatelessWidget {
       final width = constraints.maxWidth;
       final largeText = MediaQuery.textScalerOf(context).scale(14) > 21;
       final details = HomeDetails(controller: controller, strings: strings);
-      Widget outputs({required bool fill}) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: fill ? MainAxisSize.max : MainAxisSize.min,
-        children: [
-          HomeDesktopControls(
-            controller: controller,
-            onOpenChainProxy: onOpenChainProxy,
-          ),
-          if (fill)
-            const Spacer()
-          else
-            const SizedBox(height: VoidlineSpace.xxs),
-          Divider(height: 1, color: VoidlineTokens.of(context).hairline),
-          const SizedBox(height: VoidlineSpace.s),
-          HomeLocalProxies(controller: controller),
-        ],
+      Widget outputs() => HomeDesktopControls(
+        controller: controller,
+        onOpenChainProxy: onOpenChainProxy,
       );
-      const outputsPadding = EdgeInsets.fromLTRB(20, 6, 20, 16);
+      const outputsPadding = EdgeInsets.fromLTRB(16, 10, 16, 10);
       const heroPadding = EdgeInsets.fromLTRB(
         _heroPadding,
         _heroPadding,
@@ -220,10 +206,7 @@ class _DesktopHome extends StatelessWidget {
                   const SizedBox(width: _cardGap),
                   SizedBox(
                     width: outputsWidth,
-                    child: Panel(
-                      padding: outputsPadding,
-                      child: outputs(fill: true),
-                    ),
+                    child: Panel(padding: outputsPadding, child: outputs()),
                   ),
                 ],
               ),
@@ -255,7 +238,7 @@ class _DesktopHome extends StatelessWidget {
             ),
           ),
           const SizedBox(height: _cardGap),
-          Panel(padding: outputsPadding, child: outputs(fill: false)),
+          Panel(padding: outputsPadding, child: outputs()),
           const SizedBox(height: _cardGap),
           traffic,
         ],

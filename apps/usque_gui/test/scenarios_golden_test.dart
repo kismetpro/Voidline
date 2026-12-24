@@ -137,7 +137,7 @@ void main() {
         final app = await pumpWorkflow(
           tester,
           engine,
-          section: AppSection.profiles,
+          section: AppSection.settings,
           size: scene.size,
         );
         app.localePreference = scene.locale;
@@ -145,6 +145,11 @@ void main() {
         if (scene.accounts) seedGoldenAccounts(engine, app);
         await app.scenarios.refresh();
         await tester.pumpWidget(workflowHost(app, scale: scene.scale));
+        await tester.pumpAndSettle();
+        final scenesRow = find.byKey(const ValueKey('settings-scenes'));
+        await tester.ensureVisible(scenesRow);
+        await tester.pumpAndSettle();
+        await tester.tap(scenesRow);
         await tester.pumpAndSettle();
         if (scene.editor) {
           await tester.tap(find.byKey(const ValueKey('scenario-create')));
@@ -185,12 +190,17 @@ void main() {
       final app = await pumpWorkflow(
         tester,
         engine,
-        section: AppSection.profiles,
+        section: AppSection.settings,
         size: const Size(1280, 900),
       );
       app.localePreference = LocalePreference.english;
       await confirmRichScenes(engine, app);
       await tester.pumpWidget(workflowHost(app));
+      await tester.pumpAndSettle();
+      final scenesRow = find.byKey(const ValueKey('settings-scenes'));
+      await tester.ensureVisible(scenesRow);
+      await tester.pumpAndSettle();
+      await tester.tap(scenesRow);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       await settleWorkflowTimers(tester);

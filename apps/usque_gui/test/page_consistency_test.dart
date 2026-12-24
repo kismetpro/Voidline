@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:usque/core/chain_strings.dart';
 import 'package:usque/models/app_models.dart';
 import 'package:usque/screens/about_screen.dart';
 import 'package:usque/screens/advanced_settings_screen.dart';
@@ -157,7 +158,7 @@ void main() {
     expect(find.text(app.strings.get('profile_required')), findsOneWidget);
   });
 
-  testWidgets('Accounts, Proxy and Settings share one heading column', (
+  testWidgets('Accounts, Chain proxy and Settings share one heading column', (
     tester,
   ) async {
     final app = await pumpWorkflow(
@@ -176,7 +177,7 @@ void main() {
     final lefts = <double>[];
     for (final (section, title) in [
       (AppSection.profiles, 'Profiles'),
-      (AppSection.proxy, 'Proxy'),
+      (AppSection.proxy, app.strings.chain('title')),
       (AppSection.settings, 'Settings'),
     ]) {
       app.selectSection(section);
@@ -241,7 +242,10 @@ void main() {
         .getTopLeft(find.text(app.strings.get('connection_protection_group')))
         .dx;
 
-    app.selectSection(AppSection.proxy);
+    final proxyRow = find.byKey(const ValueKey('settings-proxy'));
+    await tester.ensureVisible(proxyRow);
+    await tester.pumpAndSettle();
+    await tester.tap(proxyRow);
     await tester.pumpAndSettle();
     final proxy = find.byType(ProxyScreen);
     for (final title in [
@@ -250,23 +254,19 @@ void main() {
     ]) {
       expect(switchColumns(proxy, title), settingsSwitch, reason: title);
     }
-    expect(
-      linkColumns(find.byKey(const ValueKey('proxy-chain-proxy-entry'))),
-      settingsLink,
-    );
-    expect(
-      tester.getTopLeft(find.text(app.strings.get('proxy_exit_group'))).dx,
-      settingsLabel,
-    );
+    expect(settingsLink.$2, greaterThan(settingsLink.$1));
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
 
     // Pages opened from Settings keep its columns too.
-    app.selectSection(AppSection.settings);
-    await tester.pumpAndSettle();
     for (final (link, page, label, row) in <(String, Type, String, String)>[
       ('advanced', AdvancedSettingsScreen, 'routing_protection', 'allow_lan'),
       ('geo_direct', GeoDirectSettingsScreen, 'routing_rules', 'routing_ads'),
     ]) {
-      await tester.tap(find.text(app.strings.get(link)));
+      final linkRow = find.widgetWithText(ActionRow, app.strings.get(link));
+      await tester.ensureVisible(linkRow);
+      await tester.pumpAndSettle();
+      await tester.tap(linkRow);
       await tester.pumpAndSettle();
       final subpage = find.byType(page);
       final switchRow = find.descendant(

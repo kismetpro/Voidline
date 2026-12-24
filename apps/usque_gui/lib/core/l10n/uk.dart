@@ -58,7 +58,7 @@ const Map<String, String> kUkCatalog = <String, String>{
   'diagnostics': 'Діагностика',
   'nav_home': 'Головна',
   'nav_profiles': 'Профілі',
-  'nav_proxy': 'Проксі',
+  'nav_proxy': 'Ланцюговий проксі',
   'nav_settings': 'Опції',
   'status_stream_degraded': 'Оновлення стану затримуються',
   'status_stream_degraded_body':

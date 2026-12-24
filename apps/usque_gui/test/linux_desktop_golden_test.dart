@@ -673,9 +673,9 @@ void _configure(
       app.section = AppSection.settings;
     case _Scene.proxy:
     case _Scene.proxyPhone:
-      app.section = AppSection.proxy;
+      app.section = AppSection.settings;
     case _Scene.profiles:
-      app.section = AppSection.profiles;
+      app.section = AppSection.settings;
       final active = app.activeProfile;
       app.profiles = [
         active,
@@ -924,6 +924,19 @@ void main() {
             await tester.pumpWidget(
               RepaintBoundary(key: boundary, child: _host(app, fixture)),
             );
+            final settingsRow = switch (fixture.scene) {
+              _Scene.proxy ||
+              _Scene.proxyPhone => const ValueKey('settings-proxy'),
+              _Scene.profiles => const ValueKey('settings-scenes'),
+              _ => null,
+            };
+            if (settingsRow != null) {
+              final row = find.byKey(settingsRow);
+              await tester.ensureVisible(row);
+              await tester.pumpAndSettle();
+              await tester.tap(row);
+              await tester.pumpAndSettle();
+            }
             await tester.runAsync(() async {
               final context = tester.element(find.byType(MaterialApp));
               await precacheImage(
@@ -973,7 +986,6 @@ void main() {
                   'home-system-proxy-switch',
                   'home-chain-proxy-switch',
                   'home-chain-proxy-settings',
-                  'home-local-proxies',
                 ]) {
                   expect(find.byKey(ValueKey(key)), findsOneWidget);
                 }
@@ -1289,7 +1301,7 @@ void main() {
             final app = await pumpWorkflow(
               tester,
               engine,
-              section: AppSection.profiles,
+              section: AppSection.settings,
               size: fixture.size,
             );
             app.localePreference = fixture.locale;
@@ -1297,6 +1309,11 @@ void main() {
             if (fixture.accounts) seedGoldenAccounts(engine, app);
             await app.scenarios.refresh();
             await tester.pumpWidget(workflowHost(app, scale: fixture.scale));
+            await tester.pumpAndSettle();
+            final scenesRow = find.byKey(const ValueKey('settings-scenes'));
+            await tester.ensureVisible(scenesRow);
+            await tester.pumpAndSettle();
+            await tester.tap(scenesRow);
             await tester.pumpAndSettle();
             if (fixture.editor) {
               await tester.tap(find.byKey(const ValueKey('scenario-create')));
@@ -1346,12 +1363,17 @@ void main() {
             final app = await pumpWorkflow(
               tester,
               engine,
-              section: AppSection.profiles,
+              section: AppSection.settings,
               size: fixture.size,
             );
             app.localePreference = fixture.locale;
             await confirmRichScenes(engine, app);
             await tester.pumpWidget(workflowHost(app));
+            await tester.pumpAndSettle();
+            final scenesRow = find.byKey(const ValueKey('settings-scenes'));
+            await tester.ensureVisible(scenesRow);
+            await tester.pumpAndSettle();
+            await tester.tap(scenesRow);
             await tester.pumpAndSettle();
             expect(tester.takeException(), isNull);
             expect(find.byType(ErrorWidget), findsNothing);

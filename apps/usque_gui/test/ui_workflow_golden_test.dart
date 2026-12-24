@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:usque/core/app_strings.dart';
 import 'package:usque/core/chain_strings.dart';
 import 'package:usque/models/app_models.dart';
@@ -12,10 +13,12 @@ import 'package:usque/models/encrypted_dns_endpoint.dart';
 import 'package:usque/models/network_settings.dart';
 import 'package:usque/screens/advanced_settings_screen.dart';
 import 'package:usque/screens/chain_proxy_screen.dart';
+import 'package:usque/screens/chain_proxy_tab.dart';
 import 'package:usque/screens/diagnostics_screen.dart';
 import 'package:usque/screens/geo_direct_settings_screen.dart';
 import 'package:usque/screens/home_screen.dart';
 import 'package:usque/screens/onboarding_screen.dart';
+import 'package:usque/screens/proxy_screen.dart';
 import 'package:usque/screens/settings_screen.dart';
 import 'package:usque/screens/shell_screen.dart';
 import 'package:usque/screens/vpn_gate_chain_editor.dart';
@@ -24,7 +27,6 @@ import 'package:usque/state/network_quality_controller.dart';
 import 'package:usque/state/window_frame.dart';
 import 'package:usque/ui/components.dart';
 import 'package:usque/ui/voidline_theme.dart';
-import 'package:usque/widgets/chain_proxy_entry.dart';
 import 'package:usque/widgets/chain_source_picker.dart';
 import 'package:usque/widgets/connection_ring.dart';
 import 'package:usque/widgets/country_flag.dart';
@@ -521,13 +523,32 @@ void main() {
     }
   }, tags: 'golden');
 
-  testWidgets('VPN Gate chain entry on desktop and phone', (tester) async {
+  testWidgets('Chain proxy quick switcher on desktop and phone', (
+    tester,
+  ) async {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
     for (final phone in [false, true]) {
-      tester.view.physicalSize = Size(phone ? 375 : 880, 600);
-      final app = AppController(GateEngine())
+      SharedPreferences.setMockInitialValues({'update_checks_enabled': false});
+      tester.view.physicalSize = phone
+          ? const Size(390, 844)
+          : const Size(1080, 900);
+      final engine = GateEngine()..legacyProfilesImported = true;
+      engine.storedProfiles[0] = engine.storedProfiles[0].copyWith(
+        chainExit: const ChainExitSettings(
+          enabled: true,
+          source: ChainSource.vpnGate,
+        ),
+        vpnGate: VpnGateSettings(
+          enabled: true,
+          serverId: server.id,
+          configSha256: server.configSha256,
+        ),
+      );
+      final app = AppController(engine);
+      await app.initialize();
+      app
         ..section = AppSection.proxy
         ..localePreference = phone
             ? LocalePreference.simplifiedChinese
@@ -539,33 +560,24 @@ void main() {
       final boundary = GlobalKey();
       try {
         await tester.pumpWidget(
-          workflowHost(
-            app,
-            dark: phone,
-            home: Scaffold(
-              body: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Builder(
-                  builder: (context) => RepaintBoundary(
-                    key: boundary,
-                    child: ColoredBox(
-                      color: Theme.of(context).scaffoldBackgroundColor,
-                      child: ChainProxyEntry(controller: app, onOpen: () {}),
-                    ),
-                  ),
-                ),
-              ),
+          RepaintBoundary(
+            key: boundary,
+            child: workflowHost(
+              app,
+              dark: phone,
+              home: ChainProxyTabScreen(controller: app, onManage: (_) {}),
             ),
           ),
         );
         await tester.runAsync(
           () => precacheImage(
             const AssetImage('assets/flags/w80/jp.png'),
-            tester.element(find.byType(ChainProxyEntry)),
+            tester.element(find.byType(ChainProxyTabScreen)),
           ),
         );
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
+        expect(find.byKey(const ValueKey('chain-tab-hero')), findsOneWidget);
         await expectLater(
           find.byKey(boundary),
           matchesGoldenFile(
@@ -927,7 +939,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('proxy-chain-proxy-entry')));
+      await tester.tap(find.byKey(const ValueKey('chain-tab-manage')));
       await tester.pumpAndSettle();
       if (find.byType(VpnGateChainEditor).evaluate().isEmpty) {
         await tester.tap(find.byKey(const ValueKey('chain-source-vpn_gate')));
@@ -994,7 +1006,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('proxy-chain-proxy-entry')));
+      await tester.tap(find.byKey(const ValueKey('chain-tab-manage')));
       await tester.pumpAndSettle();
       if (find.byType(VpnGateChainEditor).evaluate().isEmpty) {
         await tester.tap(find.byKey(const ValueKey('chain-source-vpn_gate')));
@@ -1234,28 +1246,9 @@ void main() {
               for (final key in ['home-network-quality', 'home-diagnostics']) {
                 expect(find.byKey(ValueKey(key)), findsNothing, reason: reason);
               }
-              final localProxy = find.byKey(
-                const ValueKey('home-local-proxies'),
-              );
-              expect(localProxy, findsOneWidget, reason: reason);
               expect(
-                tester.getRect(localProxy).bottom,
-                lessThanOrEqualTo(size.height - 16),
-                reason: reason,
-              );
-              expect(
-                find.text(app.activeProfile.proxy.socksListeners.join(', ')),
-                findsOneWidget,
-                reason: reason,
-              );
-              expect(
-                find.text(app.activeProfile.proxy.httpListeners.join(', ')),
-                findsOneWidget,
-                reason: reason,
-              );
-              expect(
-                find.byKey(const ValueKey('home-manage-proxies')).hitTestable(),
-                findsOneWidget,
+                find.byKey(const ValueKey('home-local-proxies')),
+                findsNothing,
                 reason: reason,
               );
               expect(tester.takeException(), isNull, reason: reason);
@@ -1470,6 +1463,17 @@ void main() {
                   reason: '$size $locale $section',
                 );
                 if (section == AppSection.proxy) {
+                  expect(
+                    find.byKey(const ValueKey('chain-tab-hero')),
+                    findsOneWidget,
+                  );
+                  app.selectSection(AppSection.settings);
+                  await tester.pumpAndSettle();
+                  final row = find.byKey(const ValueKey('settings-proxy'));
+                  await tester.ensureVisible(row);
+                  await tester.pumpAndSettle();
+                  await tester.tap(row);
+                  await tester.pumpAndSettle();
                   final apply = find.widgetWithText(
                     FilledButton,
                     app.strings.get('save_changes'),
@@ -1840,6 +1844,15 @@ void main() {
           }
         });
         await tester.pumpAndSettle();
+        if (scene.section == AppSection.profiles) {
+          app.selectSection(AppSection.settings);
+          await tester.pumpAndSettle();
+          final row = find.byKey(const ValueKey('settings-scenes'));
+          await tester.ensureVisible(row);
+          await tester.pumpAndSettle();
+          await tester.tap(row);
+          await tester.pumpAndSettle();
+        }
         if (scene.section == AppSection.home) {
           expect(
             find.byKey(const ValueKey('home-network-quality')),
@@ -1852,7 +1865,6 @@ void main() {
               'home-system-proxy-switch',
               'home-chain-proxy-switch',
               'home-chain-proxy-settings',
-              'home-local-proxies',
             ]) {
               expect(find.byKey(ValueKey(key)), findsOneWidget);
             }
@@ -1882,6 +1894,13 @@ void main() {
           expect(find.byType(ErrorWidget), findsNothing);
         }
         if (scene.section == AppSection.proxy) {
+          app.selectSection(AppSection.settings);
+          await tester.pumpAndSettle();
+          final row = find.byKey(const ValueKey('settings-proxy'));
+          await tester.ensureVisible(row);
+          await tester.pumpAndSettle();
+          await tester.tap(row);
+          await tester.pumpAndSettle();
           final port = find
               .byWidgetPredicate(
                 (widget) =>
@@ -1892,9 +1911,17 @@ void main() {
           await tester.enterText(port, '9090');
           FocusManager.instance.primaryFocus?.unfocus();
           await tester.pumpAndSettle();
-          Scrollable.of(
-            tester.element(find.byType(ChainProxyEntry)),
-          ).position.jumpTo(0);
+          tester
+              .state<ScrollableState>(
+                find
+                    .descendant(
+                      of: find.byType(ProxyScreen),
+                      matching: find.byType(Scrollable),
+                    )
+                    .first,
+              )
+              .position
+              .jumpTo(0);
           await tester.pumpAndSettle();
         }
         expect(tester.takeException(), isNull);

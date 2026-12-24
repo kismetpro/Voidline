@@ -60,7 +60,7 @@ const Map<String, String> kDeCatalog = <String, String>{
   'diagnostics': 'Diagnose',
   'nav_home': 'Start',
   'nav_profiles': 'Profile',
-  'nav_proxy': 'Proxy',
+  'nav_proxy': 'Kettenproxy',
   'nav_settings': 'Optionen',
   'status_stream_degraded': 'Statusaktualisierungen sind verzögert',
   'status_stream_degraded_body':

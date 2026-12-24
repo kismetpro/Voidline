@@ -57,7 +57,7 @@ const Map<String, String> kIdCatalog = <String, String>{
   'diagnostics': 'Diagnostik',
   'nav_home': 'Beranda',
   'nav_profiles': 'Profil',
-  'nav_proxy': 'Proksi',
+  'nav_proxy': 'Proksi berantai',
   'nav_settings': 'Setelan',
   'status_stream_degraded': 'Pembaruan status tertunda',
   'status_stream_degraded_body':

@@ -5,6 +5,7 @@ import 'package:usque/models/app_models.dart';
 import 'package:usque/screens/proxy_screen.dart';
 import 'package:usque/screens/settings_screen.dart';
 
+import 'section_navigation_test.dart' show openSettingsRow;
 import 'ui_workflow_test.dart';
 
 void main() {
@@ -31,8 +32,7 @@ void main() {
             findsNothing,
           );
         }
-        app.selectSection(AppSection.proxy);
-        await tester.pumpAndSettle();
+        await openSettingsRow(tester, app, 'proxy');
         expect(find.byType(ProxyScreen), findsOneWidget);
         expect(
           find.text(app.strings.get('proxy_switches_hint')),

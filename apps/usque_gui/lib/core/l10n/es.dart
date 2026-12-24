@@ -60,7 +60,7 @@ const Map<String, String> kEsCatalog = <String, String>{
   'diagnostics': 'Diagnóstico',
   'nav_home': 'Inicio',
   'nav_profiles': 'Perfiles',
-  'nav_proxy': 'Proxy',
+  'nav_proxy': 'Proxy en cadena',
   'nav_settings': 'Ajustes',
   'status_stream_degraded': 'La actualización del estado se está retrasando',
   'status_stream_degraded_body':

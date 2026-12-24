@@ -58,7 +58,7 @@ const Map<String, String> kRuCatalog = <String, String>{
   'diagnostics': 'Диагностика',
   'nav_home': 'Главная',
   'nav_profiles': 'Профили',
-  'nav_proxy': 'Прокси',
+  'nav_proxy': 'Цепной прокси',
   'nav_settings': 'Опции',
   'status_stream_degraded': 'Обновление статуса задерживается',
   'status_stream_degraded_body':

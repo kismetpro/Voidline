@@ -30,9 +30,11 @@ class ProfilesScreen extends StatefulWidget {
     required this.controller,
     this.gateObservation = false,
     this.onOpenAccounts,
+    this.embedded = false,
     super.key,
   });
   final bool gateObservation;
+  final bool embedded;
   final AppController controller;
   final VoidCallback? onOpenAccounts;
   @override
@@ -84,7 +86,10 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
   void _changed() {
     if (!mounted ||
         widget.gateObservation &&
-            (app.section != AppSection.profiles || !app.uiVisible)) {
+            !(app.section == AppSection.profiles ||
+                app.section == AppSection.settings ||
+                widget.embedded) ||
+        !app.uiVisible) {
       return;
     }
     setState(() {});
@@ -1003,6 +1008,7 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
         title: strings.get('profiles'),
         subtitle: strings.get('profiles_subtitle'),
         contentWidth: 880,
+        backLabel: widget.embedded ? strings.get('back') : null,
         actions: [
           if (available || subsSupported)
             TextButton.icon(

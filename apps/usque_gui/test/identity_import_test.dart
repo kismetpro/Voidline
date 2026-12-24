@@ -586,9 +586,14 @@ void main() {
       await tester.tap(
         find.descendant(
           of: find.byType(NavigationRail),
-          matching: find.text('Profiles'),
+          matching: find.text('Settings'),
         ),
       );
+      await tester.pumpAndSettle();
+      final scenes = find.byKey(const ValueKey('settings-scenes'));
+      await tester.ensureVisible(scenes);
+      await tester.pumpAndSettle();
+      await tester.tap(scenes);
       await tester.pumpAndSettle();
       // With scenes, accounts live on their own page.
       if (find.text('Manage accounts').evaluate().isNotEmpty) {
@@ -795,9 +800,14 @@ void main() {
       await tester.tap(
         find.descendant(
           of: find.byType(NavigationRail),
-          matching: find.text('Profiles'),
+          matching: find.text('Settings'),
         ),
       );
+      await tester.pumpAndSettle();
+      final scenes = find.byKey(const ValueKey('settings-scenes'));
+      await tester.ensureVisible(scenes);
+      await tester.pumpAndSettle();
+      await tester.tap(scenes);
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(ValueKey('profile-menu-$profileId')));
       await tester.pumpAndSettle();
@@ -936,9 +946,14 @@ void main() {
       await tester.tap(
         find.descendant(
           of: find.byType(NavigationRail),
-          matching: find.text('Profiles'),
+          matching: find.text('Settings'),
         ),
       );
+      await tester.pumpAndSettle();
+      final scenes = find.byKey(const ValueKey('settings-scenes'));
+      await tester.ensureVisible(scenes);
+      await tester.pumpAndSettle();
+      await tester.tap(scenes);
       await tester.pumpAndSettle();
       const id = UsqueProfile.defaultProfileId;
       await tester.tap(find.byKey(const ValueKey('profile-menu-$id')));

@@ -102,7 +102,7 @@ Future<void> _loadPlatformFallbackFonts() async {
 
 void main() {
   testWidgets(
-    'four-item navigation labels fit every locale on phone and rail',
+    'three-item navigation labels fit every locale on phone and rail',
     (tester) async {
       // This file has its own test isolate, so registered fonts cannot alter
       // typography in app_test.dart or other widget-test files.
@@ -138,7 +138,6 @@ void main() {
           final locale = Locale(strings.languageCode);
           final labels = <String>[
             strings.get('nav_home'),
-            strings.get('nav_profiles'),
             strings.get('nav_proxy'),
             strings.get('nav_settings'),
           ];
@@ -164,7 +163,7 @@ void main() {
           );
           final barFinder = find.byType(NavigationBar);
           final bar = tester.widget<NavigationBar>(barFinder);
-          expect(bar.destinations, hasLength(4));
+          expect(bar.destinations, hasLength(3));
           final context = tester.element(barFinder);
           expect(
             bar.labelBehavior ??
@@ -179,7 +178,7 @@ void main() {
             closeTo(size.height - safeInsets.bottom, 0.01),
           );
           expect(barRect.height, closeTo(66, 0.01));
-          final cellWidth = tester.getSize(barFinder).width / 4;
+          final cellWidth = tester.getSize(barFinder).width / 3;
 
           for (final label in labels) {
             final labelFinder = find.descendant(
@@ -238,7 +237,6 @@ void main() {
           final locale = Locale(strings.languageCode);
           final labels = <String>[
             strings.get('nav_home'),
-            strings.get('nav_profiles'),
             strings.get('nav_proxy'),
             strings.get('nav_settings'),
           ];
@@ -264,7 +262,7 @@ void main() {
           final rail = tester.widget<NavigationRail>(railFinder);
           expect(rail.extended, isFalse);
           expect(rail.labelType, NavigationRailLabelType.all);
-          expect(rail.destinations, hasLength(4));
+          expect(rail.destinations, hasLength(3));
           final availableWidth = tester.getSize(railFinder).width - 16;
 
           for (final label in labels) {

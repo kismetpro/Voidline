@@ -1060,7 +1060,7 @@ void main() {
       await tester.ensureVisible(find.byKey(const ValueKey('home-sub-manage')));
       await tester.tap(find.byKey(const ValueKey('home-sub-manage')));
       await tester.pumpAndSettle();
-      expect(app.section, AppSection.profiles);
+      expect(app.section, AppSection.settings);
       expect(app.profilesTab, ProfilesTab.subscriptions);
     },
   );
