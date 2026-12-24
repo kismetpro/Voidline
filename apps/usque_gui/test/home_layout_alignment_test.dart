@@ -151,7 +151,6 @@ void main() {
           'home-tun-switch',
           'home-system-proxy-switch',
           'home-chain-proxy-switch',
-          'home-local-proxies',
         ]) {
           expect(find.byKey(ValueKey(key)), findsOneWidget, reason: key);
         }

@@ -34,7 +34,7 @@ Future<AppController> openGate(
     workflowHost(app, home: ShellScreen(controller: app)),
   );
   await tester.pumpAndSettle();
-  await tester.tap(find.byKey(const ValueKey('proxy-chain-proxy-entry')));
+  await tester.tap(find.byKey(const ValueKey('chain-tab-manage')));
   await tester.pumpAndSettle();
   if (find.byType(VpnGateChainEditor).evaluate().isEmpty) {
     await tester.tap(find.byKey(const ValueKey('chain-source-vpn_gate')));
@@ -123,7 +123,7 @@ void main() {
             if (width >= 760) await tester.tap(entry);
           }
           await tester.pumpAndSettle();
-          expect(find.byType(VpnGateChainEditor), findsOneWidget);
+          expect(find.byKey(const ValueKey('chain-tab-hero')), findsOneWidget);
           expect(app.section, AppSection.proxy);
           expect(app.activeProfile.vpnGate, settings);
           expect(app.snapshot, snapshot);
@@ -133,19 +133,12 @@ void main() {
               tester
                   .widget<NavigationRail>(find.byType(NavigationRail))
                   .selectedIndex,
-              2,
+              1,
             );
-            await tester.tap(find.text(app.strings.get('back')).hitTestable());
-          } else {
             expect(find.byType(NavigationBar), findsNothing);
-            await tester.binding.handlePopRoute();
+          } else {
+            expect(find.byType(NavigationBar), findsOneWidget);
           }
-          await tester.pumpAndSettle();
-          expect(
-            find.byType(VpnGateChainEditor, skipOffstage: false),
-            findsNothing,
-          );
-          expect(app.section, AppSection.proxy);
           expect(tester.takeException(), isNull);
         } finally {
           await tester.pumpWidget(const SizedBox());
@@ -193,7 +186,7 @@ void main() {
         tester
             .widget<NavigationRail>(find.byType(NavigationRail))
             .selectedIndex,
-        2,
+        1,
       );
       final scroll = tester.state<ScrollableState>(
         find

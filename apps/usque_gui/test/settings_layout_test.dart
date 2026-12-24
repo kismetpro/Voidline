@@ -16,6 +16,7 @@ import 'package:usque/ui/components.dart';
 import 'package:usque/widgets/local_proxy_outputs.dart';
 import 'package:usque/widgets/save_changes_bar.dart';
 
+import 'section_navigation_test.dart' show openSettingsRow;
 import 'ui_workflow_test.dart'
     show WorkflowEngine, fieldWithLabel, pumpWorkflow, workflowHost;
 
@@ -175,7 +176,12 @@ void main() {
 
   testWidgets('Proxy outputs lead with the tunnel switch', (tester) async {
     final engine = WorkflowEngine();
-    final app = await pumpWorkflow(tester, engine);
+    final app = await pumpWorkflow(
+      tester,
+      engine,
+      section: AppSection.settings,
+    );
+    await openSettingsRow(tester, app, 'proxy');
     expect(find.byType(ProxyScreen), findsOneWidget);
     final outputs = find.byType(LocalProxyOutputs);
     Finder output(String label) => find.descendant(
@@ -347,7 +353,12 @@ void main() {
   testWidgets('Proxy apply bar appears with edits and lines up with the form', (
     tester,
   ) async {
-    final app = await pumpWorkflow(tester, WorkflowEngine());
+    final app = await pumpWorkflow(
+      tester,
+      WorkflowEngine(),
+      section: AppSection.settings,
+    );
+    await openSettingsRow(tester, app, 'proxy');
     final bar = find.byKey(const ValueKey('proxy-save-bar'));
     expect(app.networkSettingsMessage, isNull);
     expect(bar, findsNothing);
@@ -376,8 +387,10 @@ void main() {
     final app = await pumpWorkflow(
       tester,
       WorkflowEngine(),
+      section: AppSection.settings,
       size: const Size(375, 812),
     );
+    await openSettingsRow(tester, app, 'proxy');
     final httpPort = find
         .byWidgetPredicate(
           (widget) =>

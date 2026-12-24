@@ -494,7 +494,7 @@ void main() {
       expect(find.byKey(const ValueKey('home-scene-scene-a')), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('home-scene-manage')));
       await tester.pumpAndSettle();
-      expect(app.section, AppSection.profiles);
+      expect(app.section, AppSection.settings);
       expect(find.text('Daily'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
@@ -655,7 +655,7 @@ void main() {
   );
 
   testWidgets(
-    'primary+2 opens scenes while home account and scene entries select their pages',
+    'home account and scene entries open their Settings pages while Ctrl+2 opens Chain proxy',
     (tester) async {
       final engine = SceneEngine();
       final app = await pumpWorkflow(tester, engine, section: AppSection.home);
@@ -663,9 +663,8 @@ void main() {
       await app.scenarios.refresh();
       await tester.pumpAndSettle();
       await primaryKey(tester, LogicalKeyboardKey.digit2);
-      expect(app.section, AppSection.profiles);
-      expect(find.byType(AccountsPage), findsNothing);
-      expect(find.text('Daily'), findsOneWidget);
+      expect(app.section, AppSection.proxy);
+      expect(find.byKey(const ValueKey('chain-tab-hero')), findsOneWidget);
       await primaryKey(tester, LogicalKeyboardKey.digit1);
       await tester.tap(
         find.descendant(
@@ -674,6 +673,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      expect(app.section, AppSection.settings);
       expect(find.byType(AccountsPage), findsOneWidget);
       expect(find.text(app.strings.get('new_profile')), findsOneWidget);
       await primaryKey(tester, LogicalKeyboardKey.digit1);
@@ -683,7 +683,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('home-scene-manage')));
       await tester.pumpAndSettle();
-      expect(app.section, AppSection.profiles);
+      expect(app.section, AppSection.settings);
       expect(find.byType(AccountsPage), findsNothing);
       expect(find.text('Daily'), findsOneWidget);
     },

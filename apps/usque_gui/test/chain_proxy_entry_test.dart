@@ -76,7 +76,7 @@ void main() {
       .toPlainText();
 
   testWidgets(
-    'live Gate updates preserve listener drafts and use chain wording',
+    'live Gate updates preserve proxy listener drafts',
     (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(1220, 1000);
@@ -89,26 +89,17 @@ void main() {
         workflowHost(app, home: ProxyScreen(controller: app)),
       );
       await tester.pumpAndSettle();
-      expect(
-        find.descendant(
-          of: section,
-          matching: find.text('Enabled · not connected'),
-        ),
-        findsOneWidget,
-      );
-      expect(selectionText(tester), contains(server.ip));
-      expect(selectionText(tester), startsWith('VPN Gate · '));
       final port = find.byWidgetPredicate(
         (widget) =>
             widget is TextFormField && widget.controller?.text == '1080',
       );
       expect(port, findsOneWidget);
       await tester.enterText(port, '9091');
-      for (final (phase, stage, label) in [
-        (ConnectionPhase.preparing, 'connected', 'Connected'),
-        (ConnectionPhase.connected, 'connected', 'Connected'),
-        (ConnectionPhase.error, 'error', 'Connection failed'),
-        (ConnectionPhase.disconnecting, 'error', 'Disconnecting'),
+      for (final (phase, stage) in [
+        (ConnectionPhase.preparing, 'connected'),
+        (ConnectionPhase.connected, 'connected'),
+        (ConnectionPhase.error, 'error'),
+        (ConnectionPhase.disconnecting, 'error'),
       ]) {
         engine.current = EngineSnapshot(
           phase: phase,
@@ -116,17 +107,10 @@ void main() {
         );
         await app.refreshSnapshot();
         await tester.pumpAndSettle();
-        expect(
-          find.descendant(of: section, matching: find.text(label)),
-          findsOneWidget,
-        );
-        expect(selectionText(tester), contains(current.ip));
-        expect(selectionText(tester), isNot(contains(server.ip)));
-        // The path is the page's own subject; only Home names WARP → exit.
         expect(find.textContaining('WARP →'), findsNothing);
         expect(find.text('9091'), findsOneWidget);
       }
-      expect(engine.reads, 1);
+      expect(engine.reads, 0);
       expect(engine.refreshes, 0);
       expect(engine.nodeRequests, isEmpty);
       expect(engine.saves, 0);

@@ -254,18 +254,20 @@ void main() {
       try {
         await tester.pumpWidget(workflowHost(app));
         await tester.pumpAndSettle();
-        // Home alone groups its session, outputs and traffic in cards.
+        // Home groups its session, outputs and traffic in cards; the Chain
+        // proxy quick switcher keeps one hero card.
         expect(
           find.byType(Panel),
-          section == AppSection.home ? findsAtLeastNWidgets(2) : findsNothing,
+          switch (section) {
+            AppSection.home => findsAtLeastNWidgets(2),
+            AppSection.proxy => findsOneWidget,
+            _ => findsNothing,
+          },
           reason: section.name,
         );
         if (section == AppSection.proxy) {
-          final chain = find.byKey(const ValueKey('proxy-chain-proxy-section'));
-          final entry = find.byKey(const ValueKey('proxy-chain-proxy-entry'));
-          expect(tester.widget<LinkRow>(entry).onTap, isNotNull);
           expect(
-            find.descendant(of: chain, matching: find.text('Chain proxy')),
+            find.byKey(const ValueKey('chain-tab-hero')),
             findsOneWidget,
           );
         }

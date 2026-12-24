@@ -170,7 +170,7 @@ void main() {
         );
         // The output card sits beside the session card, not below it.
         expect(
-          tester.getRect(find.byKey(const ValueKey('home-local-proxies'))).left,
+          tester.getRect(find.byKey(const ValueKey('home-tun-switch'))).left,
           greaterThan(tester.getRect(find.byType(ConnectionRing)).right),
           reason: reason,
         );

@@ -180,7 +180,7 @@ void main() {
           final navigation = size.width < 760
               ? find.byType(NavigationBar)
               : find.byType(NavigationRail);
-          expect(app.availableSections, hasLength(4));
+          expect(app.availableSections, hasLength(3));
           expect(
             find.descendant(
               of: navigation,
@@ -304,7 +304,7 @@ void main() {
       find.widgetWithText(ActionRow, app.strings.get('network_quality')),
       findsNothing,
     );
-    expect(app.availableSections, hasLength(4));
+    expect(app.availableSections, hasLength(3));
     expect(app.section, AppSection.settings);
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -552,7 +552,7 @@ void main() {
     LocalePreference.english,
     LocalePreference.simplifiedChinese,
   ]) {
-    testWidgets('four phone destinations at 200 percent ${locale.name}', (
+    testWidgets('three phone destinations at 200 percent ${locale.name}', (
       tester,
     ) async {
       await tester.binding.setSurfaceSize(const Size(375, 900));
@@ -563,7 +563,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester.widget<NavigationBar>(find.byType(NavigationBar)).destinations,
-        hasLength(4),
+        hasLength(3),
       );
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
@@ -610,14 +610,14 @@ void main() {
       await tester.pumpWidget(host(app, shell: true));
       expect(
         tester.widget<NavigationRail>(find.byType(NavigationRail)).destinations,
-        hasLength(4),
+        hasLength(3),
       );
-      await tester.tap(find.text(app.strings.get('proxy')).first);
-      await tester.pumpAndSettle();
       final proxyLabel = find.descendant(
         of: find.byType(NavigationRail),
-        matching: find.text(app.strings.get('proxy')),
+        matching: find.text(app.strings.get('nav_proxy')),
       );
+      await tester.tap(proxyLabel);
+      await tester.pumpAndSettle();
       Focus.of(tester.element(proxyLabel)).requestFocus();
       await tester.pump();
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
@@ -631,10 +631,10 @@ void main() {
       app.engineCapabilities = const EngineCapabilities();
       app.selectSection(AppSection.settings);
       await tester.pump();
-      expect(app.availableSections, hasLength(4));
+      expect(app.availableSections, hasLength(3));
       expect(
         tester.widget<NavigationRail>(find.byType(NavigationRail)).destinations,
-        hasLength(4),
+        hasLength(3),
       );
       expect(app.section, AppSection.settings);
       expect(qualityCard, findsNothing);
@@ -642,7 +642,7 @@ void main() {
       app.selectSection(AppSection.settings);
       await tester.pumpAndSettle();
       expect(qualityCard, findsOneWidget);
-      expect(app.availableSections, hasLength(4));
+      expect(app.availableSections, hasLength(3));
       await tester.pumpWidget(const SizedBox.shrink());
       app.dispose();
     },

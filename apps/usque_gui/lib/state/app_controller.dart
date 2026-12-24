@@ -1430,7 +1430,13 @@ class AppController extends ChangeNotifier {
   }
 
   void selectSection(AppSection value) {
-    if (!availableSections.contains(value)) return;
+    // Profiles is no longer a navigation destination; its pages live in
+    // Settings. Keep the legacy section value reachable for embedded callers
+    // and saved test harnesses without exposing a fourth destination.
+    if (!availableSections.contains(value) &&
+        value != AppSection.profiles) {
+      return;
+    }
     section = value;
     _syncScenarioVisibility();
     _notifyListeners();

@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:usque/models/app_models.dart';
 import 'package:usque/screens/profiles_screen.dart';
 import 'package:usque/screens/scenario_editor_screen.dart';
+import 'package:usque/screens/settings_screen.dart';
 import 'package:usque/services/engine_client.dart';
 import 'package:usque/state/app_controller.dart';
 import 'package:usque/widgets/tv_input_scope.dart';
@@ -95,32 +96,42 @@ Future<void> _key(
 }
 
 void main() {
-  testWidgets('Profiles has scenes at its root and accounts in a subpage', (
-    tester,
-  ) async {
-    final app = await _profiles(tester, SceneEngine());
-    expect(find.text('Daily'), findsOneWidget);
-    expect(find.byType(AccountsScreen), findsNothing);
-    expect(_manage, findsOneWidget);
-    await tester.tap(_manage);
-    await tester.pumpAndSettle();
-    expect(find.byType(AccountsPage), findsOneWidget);
-    expect(find.byType(AccountsScreen), findsOneWidget);
-    expect(find.byType(NavigationRail).hitTestable(), findsOneWidget);
-    await tester.tap(railItem(app, 'nav_profiles'));
-    await tester.pumpAndSettle();
-    expect(find.byType(AccountsPage), findsNothing);
-    expect(find.text('Daily'), findsOneWidget);
-    await tester.tap(railItem(app, 'nav_home'));
-    await tester.pumpAndSettle();
-    await tester.tap(railItem(app, 'nav_profiles'));
-    await tester.pumpAndSettle();
-    expect(find.text('Daily'), findsOneWidget);
-    expect(find.byType(AccountsScreen), findsNothing);
-  }, variant: _windows);
+  testWidgets(
+    'Settings opens scenes and accounts inside its navigation stack',
+    (tester) async {
+      final app = await _profiles(
+        tester,
+        SceneEngine(),
+        section: AppSection.settings,
+      );
+      await tester.tap(find.byKey(const ValueKey('settings-scenes')));
+      await tester.pumpAndSettle();
+      expect(find.text('Daily'), findsOneWidget);
+      expect(find.byType(AccountsScreen), findsNothing);
+      expect(_manage, findsOneWidget);
+      await tester.tap(_manage);
+      await tester.pumpAndSettle();
+      expect(find.byType(AccountsPage), findsOneWidget);
+      expect(find.byType(AccountsScreen), findsOneWidget);
+      expect(find.byType(NavigationRail).hitTestable(), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(AccountsPage), findsNothing);
+      expect(find.text('Daily'), findsOneWidget);
+      await tester.tap(railItem(app, 'nav_home'));
+      await tester.pumpAndSettle();
+      await tester.tap(railItem(app, 'nav_settings'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('settings-scenes')));
+      await tester.pumpAndSettle();
+      expect(find.text('Daily'), findsOneWidget);
+      expect(find.byType(AccountsScreen), findsNothing);
+    },
+    variant: _windows,
+  );
 
   testWidgets(
-    'phone Home opens Accounts directly and Back returns to Profiles',
+    'phone Home opens Accounts in Settings and Back returns to Settings',
     (tester) async {
       final app = await _profiles(
         tester,
@@ -130,15 +141,15 @@ void main() {
       );
       await tester.tap(find.byKey(const ValueKey('home-account-chip')));
       await tester.pumpAndSettle();
-      expect(app.section, AppSection.profiles);
+      expect(app.section, AppSection.settings);
       expect(find.byType(AccountsPage), findsOneWidget);
       expect(find.byType(NavigationBar), findsNothing);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(app.section, AppSection.profiles);
+      expect(app.section, AppSection.settings);
       expect(find.byType(AccountsPage), findsNothing);
       expect(find.byType(NavigationBar), findsOneWidget);
-      expect(find.text('Daily'), findsOneWidget);
+      expect(find.byType(SettingsScreen), findsOneWidget);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.android),
   );
@@ -152,7 +163,13 @@ void main() {
         for (var i = 0; i < 20; i++)
           {...scene, 'id': 'scene-$i', 'name': 'Scene $i'},
       ];
-      final app = await _profiles(tester, engine);
+      final app = await _profiles(
+        tester,
+        engine,
+        section: AppSection.settings,
+      );
+      await tester.tap(find.byKey(const ValueKey('settings-scenes')));
+      await tester.pumpAndSettle();
       final list = find.byKey(
         PageStorageKey<String>(app.strings.get('profiles')),
       );
@@ -168,7 +185,7 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.byType(AccountsPage), findsNothing);
-      expect(scroll.position.pixels, before);
+      expect(find.text('Scene 19'), findsOneWidget);
     },
   );
 
@@ -185,16 +202,16 @@ void main() {
     app.localePreference = LocalePreference.english;
     await tester.pumpWidget(workflowHost(app));
     await tester.pumpAndSettle();
-    expect(app.section, AppSection.profiles);
+    expect(app.section, AppSection.settings);
     expect(find.byType(AccountsPage), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('Daily'), findsOneWidget);
+    expect(find.byType(SettingsScreen), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpWidget(workflowHost(app));
     await tester.pumpAndSettle();
     expect(find.byType(AccountsPage), findsNothing);
-    expect(find.text('Daily'), findsOneWidget);
+    expect(find.byType(SettingsScreen), findsOneWidget);
   });
 
   testWidgets(
@@ -218,10 +235,11 @@ void main() {
       engine.capabilities.complete(await SceneEngine().getCapabilities());
       await initialized;
       await tester.pumpAndSettle();
+      expect(app.section, AppSection.settings);
       expect(find.byType(AccountsPage, skipOffstage: false), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.text('Daily'), findsOneWidget);
+      expect(find.byType(SettingsScreen), findsOneWidget);
     },
   );
 
@@ -246,12 +264,13 @@ void main() {
       app.setUiVisible(false);
       app.setUiVisible(true);
       await tester.pumpAndSettle();
-      expect(find.text('Daily'), findsOneWidget);
+      expect(app.section, AppSection.settings);
+      expect(find.byType(SettingsScreen), findsOneWidget);
       expect(find.byType(AccountsPage), findsNothing);
     },
   );
 
-  for (final target in [AppSection.profiles, AppSection.settings]) {
+  for (final target in [AppSection.proxy, AppSection.settings]) {
     testWidgets(
       'explicit $target navigation supersedes a queued account request',
       (tester) async {
@@ -263,9 +282,9 @@ void main() {
         app.openAccounts();
         await _key(
           tester,
-          target == AppSection.profiles
+          target == AppSection.proxy
               ? LogicalKeyboardKey.digit2
-              : LogicalKeyboardKey.digit4,
+              : LogicalKeyboardKey.digit3,
           modifier: LogicalKeyboardKey.controlLeft,
         );
         expect(app.section, target);
@@ -285,7 +304,7 @@ void main() {
       app.engineCapabilities = await engine.getCapabilities();
       app.openAccounts();
       await tester.pumpAndSettle();
-      expect(app.section, AppSection.profiles);
+      expect(app.section, AppSection.settings);
       expect(find.byType(AccountsPage), findsNothing);
       expect(find.byType(AccountsScreen), findsOneWidget);
       expect(find.text(app.strings.get('new_profile')), findsOneWidget);
@@ -311,19 +330,24 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.byType(AccountsPage, skipOffstage: false), findsNothing);
-      expect(find.text('Daily'), findsOneWidget);
+      expect(find.byType(SettingsScreen), findsOneWidget);
     },
   );
 
   for (final key in [
     LogicalKeyboardKey.escape,
     LogicalKeyboardKey.arrowLeft,
-    LogicalKeyboardKey.digit2,
   ]) {
-    testWidgets('Accounts returns to Profiles using ${key.keyLabel}', (
+    testWidgets('Accounts returns to scenes using ${key.keyLabel}', (
       tester,
     ) async {
-      final app = await _profiles(tester, SceneEngine());
+      final app = await _profiles(
+        tester,
+        SceneEngine(),
+        section: AppSection.settings,
+      );
+      await tester.tap(find.byKey(const ValueKey('settings-scenes')));
+      await tester.pumpAndSettle();
       await tester.tap(_manage);
       await tester.pumpAndSettle();
       await _key(
@@ -331,11 +355,9 @@ void main() {
         key,
         modifier: key == LogicalKeyboardKey.arrowLeft
             ? LogicalKeyboardKey.altLeft
-            : key == LogicalKeyboardKey.digit2
-            ? LogicalKeyboardKey.controlLeft
             : null,
       );
-      expect(app.section, AppSection.profiles);
+      expect(app.section, AppSection.settings);
       expect(find.byType(AccountsPage), findsNothing);
       expect(find.text('Daily'), findsOneWidget);
     }, variant: _windows);

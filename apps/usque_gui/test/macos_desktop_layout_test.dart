@@ -357,6 +357,15 @@ void main() {
         await tester.pumpWidget(workflowHost(app));
         await tester.pumpAndSettle();
         final home = section == AppSection.home;
+        if (!home) {
+          app.selectSection(AppSection.settings);
+          await tester.pumpAndSettle();
+          final row = find.byKey(const ValueKey('settings-proxy'));
+          await tester.ensureVisible(row);
+          await tester.pumpAndSettle();
+          await tester.tap(row);
+          await tester.pumpAndSettle();
+        }
         final tunnel = home
             ? find.byKey(const ValueKey('home-tun-switch'))
             : find.descendant(

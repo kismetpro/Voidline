@@ -15,6 +15,8 @@ import '../chain_source_icon.dart';
 import '../controller_selector.dart';
 import '../usque_logo.dart';
 import 'home_details.dart';
+import 'home_endpoint_subscription.dart';
+import 'home_scenario.dart';
 
 /// Phone page heading: the brand and the active account, which opens
 /// Accounts.
@@ -255,6 +257,7 @@ class HomeChainSummary extends StatelessWidget {
 }
 
 typedef _StatusView = ({
+  bool scenes,
   String killKey,
   bool alwaysOn,
   bool lockdown,
@@ -282,6 +285,7 @@ class HomeStatusCard extends StatelessWidget {
     controller: controller,
     active: (app) => app.section == AppSection.home,
     selector: (app) => (
+      scenes: app.scenarios.supported,
       killKey: killSwitchStatusKey(
         profile: app.activeProfile,
         snapshot: app.snapshot,
@@ -382,10 +386,12 @@ class HomeStatusCard extends StatelessWidget {
     ];
     return Panel(
       key: const ValueKey('home-status'),
-      padding: const EdgeInsetsDirectional.fromSTEB(20, 18, 20, 4),
+      padding: EdgeInsetsDirectional.fromSTEB(20, view.scenes ? 8 : 18, 20, 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          ScenarioHomeLink(controller: controller, compact: true),
+          EndpointSubscriptionHomeLink(controller: controller, compact: true),
           for (var i = 0; i < rows.length; i++) ...[
             if (i > 0) const SizedBox(height: VoidlineSpace.m),
             rows[i],

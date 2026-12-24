@@ -39,16 +39,10 @@ void main() {
         LogicalKeyboardKey.digit2,
         modifier: LogicalKeyboardKey.metaLeft,
       );
-      expect(app.section, AppSection.profiles);
-      await _chord(
-        tester,
-        LogicalKeyboardKey.digit3,
-        modifier: LogicalKeyboardKey.metaLeft,
-      );
       expect(app.section, AppSection.proxy);
       await _chord(
         tester,
-        LogicalKeyboardKey.digit4,
+        LogicalKeyboardKey.digit3,
         modifier: LogicalKeyboardKey.metaLeft,
       );
       expect(app.section, AppSection.settings);
@@ -57,13 +51,13 @@ void main() {
         LogicalKeyboardKey.digit2,
         modifier: LogicalKeyboardKey.metaLeft,
       );
-      expect(app.section, AppSection.profiles);
+      expect(app.section, AppSection.proxy);
       await _chord(
         tester,
         LogicalKeyboardKey.digit1,
         modifier: LogicalKeyboardKey.controlLeft,
       );
-      expect(app.section, AppSection.profiles);
+      expect(app.section, AppSection.proxy);
       await _chord(
         tester,
         LogicalKeyboardKey.comma,
@@ -132,7 +126,7 @@ void main() {
     variant: TargetPlatformVariant.only(TargetPlatform.macOS),
   );
 
-  testWidgets('Ctrl+1 to Ctrl+4 select the shell sections', (tester) async {
+  testWidgets('Ctrl+1 to Ctrl+3 select the shell sections', (tester) async {
     final app = await pumpWorkflow(
       tester,
       WorkflowEngine(),
@@ -140,11 +134,9 @@ void main() {
     );
     const control = LogicalKeyboardKey.controlLeft;
     await _chord(tester, LogicalKeyboardKey.digit2, modifier: control);
-    expect(app.section, AppSection.profiles);
-    await _chord(tester, LogicalKeyboardKey.digit4, modifier: control);
-    expect(app.section, AppSection.settings);
-    await _chord(tester, LogicalKeyboardKey.digit3, modifier: control);
     expect(app.section, AppSection.proxy);
+    await _chord(tester, LogicalKeyboardKey.digit3, modifier: control);
+    expect(app.section, AppSection.settings);
     await _chord(tester, LogicalKeyboardKey.digit1, modifier: control);
     expect(app.section, AppSection.home);
 

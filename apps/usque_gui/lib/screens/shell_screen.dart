@@ -110,6 +110,7 @@ class _ShellScreenState extends State<ShellScreen> {
   AppController get controller => widget.controller;
   final _proxySection = GlobalKey<ProxySectionState>();
   final _sectionNavigators = <AppSection, GlobalKey<SectionNavigatorState>>{
+    AppSection.profiles: GlobalKey<SectionNavigatorState>(),
     AppSection.proxy: GlobalKey<SectionNavigatorState>(),
     AppSection.settings: GlobalKey<SectionNavigatorState>(),
   };
@@ -204,9 +205,58 @@ class _ShellScreenState extends State<ShellScreen> {
       if (!mounted || !controller.uiVisible) return;
       final destination = controller.takeProfilesDestination();
       if (destination == null) return;
-      unawaited(_openProfilesInSettings(destination));
+      if (controller.section == AppSection.profiles &&
+          _sectionNavigators[AppSection.profiles]?.currentState != null) {
+        unawaited(_openProfilesInHiddenSection(destination));
+      } else {
+        unawaited(_openProfilesInSettings(destination));
+      }
     });
     WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  /// Compatibility route for callers mounted on the legacy Profiles section:
+  /// keep account and scene subpages inside that section's own stack.
+  Future<void> _openProfilesInHiddenSection(
+    ProfilesDestination destination,
+  ) async {
+    if (_changingSection) return;
+    _changingSection = true;
+    final selectedController = controller;
+    try {
+      final profiles = _sectionNavigators[AppSection.profiles]?.currentState;
+      if (profiles == null) return;
+      if (destination == ProfilesDestination.accounts &&
+          _profilesRoute?.isCurrent == true) {
+        return;
+      }
+      if (!await profiles.closeSubpages()) return;
+      if (!mounted || controller != selectedController) return;
+      if (destination == ProfilesDestination.subscriptions) {
+        controller.setProfilesTab(ProfilesTab.subscriptions);
+        return;
+      }
+      if (destination != ProfilesDestination.accounts) return;
+      if (controller.engineCapabilities?.connectionScenarios == false) {
+        controller.setProfilesTab(ProfilesTab.scenes);
+        return;
+      }
+      final navigator = profiles.navigator;
+      if (navigator == null) return;
+      final route = MaterialPageRoute<void>(
+        settings: const RouteSettings(name: '/profiles/accounts'),
+        builder: (_) => AccountsPage(controller: selectedController),
+      );
+      _profilesRoute = route;
+      unawaited(
+        navigator.push<void>(route).whenComplete(() {
+          if (_profilesRoute == route) _profilesRoute = null;
+        }),
+      );
+    } finally {
+      _changingSection = false;
+      _nativeActionAvailabilityChanged();
+    }
   }
 
   Future<void> _openProfilesInSettings(ProfilesDestination destination) async {
@@ -504,6 +554,12 @@ class _ShellScreenState extends State<ShellScreen> {
         final fullLabels = <String>[
           for (final item in sections) fullLabelOf(item),
         ];
+        final railLabelStyle = _fitNavigationLabels(
+          context,
+          labels,
+          Theme.of(context).textTheme.labelMedium,
+          _railMinWidth - 16,
+        );
         final pages = <Widget>[
           // Home subscribes per block, so it takes the controller directly.
           HomeScreen(
@@ -586,10 +642,24 @@ class _ShellScreenState extends State<ShellScreen> {
                       SettingsScreen(controller: controller),
                 ),
           ),
+          SectionNavigator(
+            key: _sectionNavigators[AppSection.profiles],
+            active: section == AppSection.profiles,
+            rootName: '/profiles',
+            onSubpageChanged: _onSubpageChanged(AppSection.profiles),
+            onInteractionChanged: _nativeActionAvailabilityChanged,
+            builder: (context) => ProfilesScreen(
+              controller: controller,
+              gateObservation: true,
+              onOpenAccounts: controller.openAccounts,
+            ),
+          ),
         ];
-        final selected = sections
-            .indexOf(section)
-            .clamp(0, sections.length - 1);
+        final hiddenProfiles = section == AppSection.profiles;
+        final selected = hiddenProfiles
+            ? 3
+            : sections.indexOf(section).clamp(0, sections.length - 1);
+        final navSelected = hiddenProfiles ? 0 : selected;
 
         return LayoutBuilder(
           builder: (context, constraints) {
@@ -611,7 +681,7 @@ class _ShellScreenState extends State<ShellScreen> {
                           scrollable: true,
                           minWidth: _railMinWidth,
                           minExtendedWidth: _railMinExtendedWidth,
-                          selectedIndex: selected,
+                          selectedIndex: navSelected,
                           onDestinationSelected: (index) =>
                               unawaited(_selectSection(sections[index])),
                           labelType: extended
@@ -636,7 +706,12 @@ class _ShellScreenState extends State<ShellScreen> {
                                     key: _destinationKeys[sections[index]],
                                     message: fullLabels[index],
                                     excludeFromSemantics: true,
-                                    child: Text(labels[index]),
+                                    child: Text(
+                                      labels[index],
+                                      style: extended
+                                          ? null
+                                          : railLabelStyle,
+                                    ),
                                   ),
                                   padding: _destinationPadding,
                                 ),
@@ -684,7 +759,7 @@ class _ShellScreenState extends State<ShellScreen> {
                                   2,
                             ),
                           ),
-                          selectedIndex: selected,
+                          selectedIndex: navSelected,
                           onDestinationSelected: (index) =>
                               unawaited(_selectSection(sections[index])),
                           destinations: List<NavigationDestination>.generate(

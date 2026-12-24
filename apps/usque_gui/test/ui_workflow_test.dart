@@ -86,6 +86,17 @@ Finder fieldWithLabel(String label) => find
     )
     .first;
 
+Future<void> _openProxySettings(
+  WidgetTester tester,
+  AppController app,
+) async {
+  final row = find.byKey(const ValueKey('settings-proxy'));
+  await tester.ensureVisible(row);
+  await tester.pumpAndSettle();
+  await tester.tap(row);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets(
     'phone keeps protection and both rates above the fold and opens quality from Settings',
@@ -191,15 +202,25 @@ void main() {
   }
 
   testWidgets(
-    'proxy draft survives section changes without applying or changing runtime',
+    'proxy draft is guarded on section changes without applying or changing runtime',
     (tester) async {
       final engine = WorkflowEngine();
-      final app = await pumpWorkflow(tester, engine);
+      final app = await pumpWorkflow(
+        tester,
+        engine,
+        section: AppSection.settings,
+      );
+      await _openProxySettings(tester, app);
       await tester.enterText(fieldWithLabel('Port'), '9090');
       await tester.pumpAndSettle();
-      app.selectSection(AppSection.home);
+      final home = find.descendant(
+        of: find.byType(NavigationRail),
+        matching: find.text(app.strings.get('nav_home')),
+      );
+      await tester.tap(home);
       await tester.pumpAndSettle();
-      app.selectSection(AppSection.proxy);
+      expect(find.text(app.strings.get('discard_changes_title')), findsOneWidget);
+      await tester.tap(find.text(app.strings.get('keep_editing')));
       await tester.pumpAndSettle();
       expect(
         tester.widget<TextField>(fieldWithLabel('Port')).controller!.text,
@@ -208,6 +229,12 @@ void main() {
       expect(engine.writes, 0);
       expect(app.snapshot.phase, ConnectionPhase.disconnected);
       expect(find.text('Unapplied changes'), findsOneWidget);
+      await tester.tap(home);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(app.strings.get('discard_changes')));
+      await tester.pumpAndSettle();
+      expect(app.section, AppSection.home);
+      expect(engine.writes, 0);
     },
   );
 
@@ -292,7 +319,12 @@ void main() {
     tester,
   ) async {
     final engine = WorkflowEngine();
-    final app = await pumpWorkflow(tester, engine);
+    final app = await pumpWorkflow(
+      tester,
+      engine,
+      section: AppSection.settings,
+    );
+    await _openProxySettings(tester, app);
     final port = fieldWithLabel('Port');
     for (final value in ['7', '70', '700', '70000']) {
       await tester.enterText(port, value);
@@ -320,7 +352,12 @@ void main() {
     tester,
   ) async {
     final engine = WorkflowEngine()..failProfileUpsert = true;
-    final app = await pumpWorkflow(tester, engine);
+    final app = await pumpWorkflow(
+      tester,
+      engine,
+      section: AppSection.settings,
+    );
+    await _openProxySettings(tester, app);
     await tester.enterText(fieldWithLabel('Port'), '9090');
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Apply changes'));
@@ -338,7 +375,12 @@ void main() {
     tester,
   ) async {
     final engine = WorkflowEngine()..pendingWrite = Completer<void>();
-    await pumpWorkflow(tester, engine);
+    final app = await pumpWorkflow(
+      tester,
+      engine,
+      section: AppSection.settings,
+    );
+    await _openProxySettings(tester, app);
     await tester.enterText(fieldWithLabel('Port'), '9090');
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Apply changes'));
@@ -357,7 +399,12 @@ void main() {
   testWidgets(
     'credential completion is visible beside its action and clears password',
     (tester) async {
-      final app = await pumpWorkflow(tester, WorkflowEngine());
+      final app = await pumpWorkflow(
+        tester,
+        WorkflowEngine(),
+        section: AppSection.settings,
+      );
+      await _openProxySettings(tester, app);
       final username = find.byKey(const ValueKey('proxy-auth-username'));
       final password = find.byKey(const ValueKey('proxy-auth-password'));
       await tester.ensureVisible(username);
