@@ -59,9 +59,26 @@ engine recipe.
   machine values, scaled to Material 3 roles with emphasized weights.
 - **Surfaces**: tonal grouped cards (M3E card lists) replace flat outlined
   rows; panels use soft tonal fills, subtle elevation and pill accents.
-- **Home**: a redesigned connection dial with a thick tonal sweep arc, glowing
-  engaged state and M3 Expressive power control; traffic chart with softer
-  strokes and gradient fill; grouped status readouts.
+- **Home**: a modern single-column layout with a full-width gradient hero
+  card, a responsive three-tile quick-controls strip, tonal traffic rate
+  tiles and a quieter flat connection dial with a larger power control.
+  Desktop and narrow windows share the same stacked rhythm; phone Home wraps
+  the connection hero in a tonal card while keeping the compact header,
+  chain summary, traffic and protection details.
+- **Chain proxy**: the Chain proxy destination is now the full, self-contained
+  chain page. The library, file/clipboard import, proxy add, credentials,
+  rename, delete, WARP WireGuard generation, Proton VPN and VPN Gate operations
+  all live inline on the Chain proxy tab with no secondary configuration page
+  or Settings hand-off. Draft edits and page switches still use the shared
+  unsaved-changes guard, while the scenario editor keeps its subpage back
+  behaviour.
+- **Native dropdowns**: every app dropdown now uses Material 3 native
+  `DropdownMenu` through `VoidlineDropdown` / `VoidlineDropdownFormField`,
+  matching text-field height, announced field and value semantics, select-only
+  tap menus, keyboard and D-pad selection with visible highlight, focus
+  traversal out of closed fields, and system-back dismissal of an open menu.
+  The legacy `FieldDropdown` and all `DropdownButton` /
+  `DropdownButtonFormField` usages are gone.
 - **Shell**: tonal Material 3 navigation rail/bar with pill indicators,
   emphasized brand wordmark, fade-through section changes and soft fade-lift
   subpage transitions. Keyboard shortcuts, D-pad traversal, subpage guards and
@@ -100,14 +117,7 @@ engine recipe.
   the full chain-proxy editor under proxy and routing. Desktop shortcuts and
   the adaptive rail/bottom bar follow the three destinations while keeping a
   fixed rail width for long localized labels.
-- **Chain proxy quick switcher**: the Chain proxy page is now a focused
-  switcher with a tonal hero card, an immediate on/off switch, exit-source
-  chips, and a server list that selects and enables a server in one tap
-  (including VPN Gate node preparation). Rename, import, credentials and
-  delete remain in the full editor reachable from Settings or the section
-  manage action. Drafts on the embedded Proxy settings page are protected by
-  the shared unsaved-changes guard.
-- **Home simplification**: desktop Home keeps the session hero, quick output
+- **Home layout pass**: desktop Home keeps the session hero, quick output
   switches and live traffic card without the local-proxy address block;
   session metrics sit in a responsive three-column row, and phone Home keeps
   the compact header, chain summary, traffic and protection details.

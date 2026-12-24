@@ -40,9 +40,19 @@ void main() {
         await tester.pumpWidget(shell(app));
         await tester.pumpAndSettle();
         final homeError = tester.takeException();
-        if (homeError is FlutterError) {
-          // ignore: avoid_print
-          print(homeError.toStringDeep());
+        if (homeError != null) {
+          for (final element in find
+              .byWidgetPredicate((_) => true)
+              .evaluate()) {
+            final renderObject = element.renderObject;
+            if (renderObject is RenderFlex &&
+                renderObject.toStringShort().contains('OVERFLOWING')) {
+              // ignore: avoid_print
+              print('OVERFLOW ${element.widget.runtimeType}:');
+              // ignore: avoid_print
+              print(element.debugGetCreatorChain(30));
+            }
+          }
         }
         expect(homeError, isNull, reason: 'home');
 
