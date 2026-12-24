@@ -132,10 +132,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       icon: LucideIcons.users,
                       title: strings.get('profiles_manage_accounts'),
                       subtitle: strings.accountName(controller.activeProfile),
-                      onTap: () => _open(
-                        context,
-                        AccountsPage(controller: controller),
-                      ),
+                      onTap: () =>
+                          _open(context, AccountsPage(controller: controller)),
                     ),
                   ],
                 ),

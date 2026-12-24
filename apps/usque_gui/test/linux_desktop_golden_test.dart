@@ -926,9 +926,8 @@ void main() {
             );
             await tester.pumpAndSettle();
             final settingsRow = switch (fixture.scene) {
-              _Scene.proxy || _Scene.proxyPhone => const ValueKey(
-                'settings-proxy',
-              ),
+              _Scene.proxy ||
+              _Scene.proxyPhone => const ValueKey('settings-proxy'),
               _Scene.profiles => const ValueKey('settings-scenes'),
               _ => null,
             };
