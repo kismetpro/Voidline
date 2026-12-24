@@ -644,9 +644,8 @@ void main() {
           );
           final toggle = find.byKey(const ValueKey('vpn-gate-toggle'));
           final node = find.byKey(const ValueKey('vpn-gate-node-v1:node'));
-          await showGateControl(tester, toggle);
-          await tester.tap(toggle);
-          await tester.pumpAndSettle();
+          // The live page saves at once: selecting a node enables Gate and
+          // turning the switch off keeps the saved selection for next time.
           await showGateControl(tester, node);
           await tester.tap(node);
           await tester.pumpAndSettle();
@@ -965,7 +964,7 @@ void main() {
     }
   }, tags: 'golden');
 
-  testWidgets('VPN Gate live server and pending selection remain distinct', (
+  testWidgets('VPN Gate saved selection stays distinct from the live server', (
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;

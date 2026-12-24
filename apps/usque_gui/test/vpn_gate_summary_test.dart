@@ -119,7 +119,7 @@ void main() {
   );
 
   testWidgets(
-    'a changed or disabled draft never replaces the connected server',
+    'saved changes never replace the connected server and disabling keeps the exit selection',
     (tester) async {
       final engine = GateEngine();
       final app = await host(tester, engine);
@@ -141,35 +141,28 @@ void main() {
       app.selectSection(app.section);
       await tester.pumpAndSettle();
       final status = find.byType(ChainCurrentConnection);
-      final bar = find.byType(VpnGateSelectionBar);
-      await showGateControl(
-        tester,
-        find.byKey(ValueKey('vpn-gate-node-${server.id}')),
-      );
-      await tester.tap(find.byKey(ValueKey('vpn-gate-node-${server.id}')));
-      await tester.pumpAndSettle();
-      expect(
-        find.descendant(
-          of: bar,
-          matching: find.text(app.strings.chain('apply_reconnect')),
-        ),
-        findsOneWidget,
-      );
       expect(
         find.descendant(of: status, matching: find.text('KR · ${current.ip}')),
         findsOneWidget,
       );
+      final node = find.byKey(ValueKey('vpn-gate-node-${server.id}'));
+      await showGateControl(tester, node);
+      await tester.pumpAndSettle();
+      await tester.tap(node);
+      await tester.pumpAndSettle();
+      expect(engine.saves, 1);
+      expect(engine.fields, ['vpn_gate', 'chain_exit']);
+      expect(app.activeProfile.vpnGate.configSha256, server.configSha256);
+      expect(app.activeProfile.vpnGate.enabled, isTrue);
+      expect(app.activeProfile.chainEnabled, isTrue);
+      // The connected server remains the live runtime exit.
       expect(
-        find.descendant(of: bar, matching: find.text('JP · ${server.ip}')),
+        find.descendant(of: status, matching: find.text('KR · ${current.ip}')),
         findsOneWidget,
       );
-      expect(
-        find.descendant(
-          of: bar,
-          matching: find.text('${app.strings.chain('draft')}: VPN Gate'),
-        ),
-        findsOneWidget,
-      );
+      expect(find.byType(VpnGateSelectionBar), findsNothing);
+      // A newer confirmed version becomes the stored selection; it never
+      // replaces the connected server either.
       app.sharedNetwork = app.activeProfile.copyWith(
         vpnGate: const VpnGateSettings(enabled: true).copyWith(
           server: VpnGateServer(
@@ -183,16 +176,21 @@ void main() {
       );
       app.selectSection(app.section);
       await tester.pumpAndSettle();
-      expect(
-        tester.widget<VpnGateSelectionBar>(bar).draft.configSha256,
-        server.configSha256,
-      );
-      await showGateControl(
-        tester,
-        find.byKey(const ValueKey('vpn-gate-toggle')),
-      );
-      await tester.tap(find.byKey(const ValueKey('vpn-gate-toggle')));
+      final toggle = find.byKey(const ValueKey('vpn-gate-toggle'));
+      await showGateControl(tester, toggle, delta: -300);
       await tester.pumpAndSettle();
+      expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(engine.saves, 2);
+      expect(engine.fields, ['vpn_gate', 'chain_exit']);
+      expect(app.activeProfile.vpnGate.enabled, isFalse);
+      expect(
+        app.activeProfile.vpnGate.configSha256,
+        'new-confirmed-version',
+      );
+      expect(app.activeProfile.chainExit!.source, ChainSource.vpnGate);
+      expect(app.activeProfile.chainExit!.enabled, isFalse);
       expect(
         find.descendant(
           of: status,
@@ -200,14 +198,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(
-        find.descendant(
-          of: bar,
-          matching: find.text(app.strings.chain('pending_disable')),
-        ),
-        findsOneWidget,
-      );
-      expect(engine.saves, 0);
+      expect(find.byType(VpnGateSelectionBar), findsNothing);
     },
   );
 
@@ -237,34 +228,26 @@ void main() {
   });
 
   testWidgets(
-    'footer keeps the selected version and only says saved after success',
+    'selecting a node saves its exact version at once without a confirmation footer',
     (tester) async {
       final app = await host(tester, GateEngine());
-      final bar = find.byType(VpnGateSelectionBar);
-      await tester.tap(find.byKey(const ValueKey('vpn-gate-toggle')));
-      await tester.pumpAndSettle();
+      expect(find.byType(VpnGateSelectionBar), findsNothing);
       await tester.tap(find.byKey(ValueKey('vpn-gate-node-${server.id}')));
       await tester.pumpAndSettle();
+      expect(app.activeProfile.vpnGate.configSha256, server.configSha256);
+      expect(app.activeProfile.chainSource, ChainSource.vpnGate);
+      expect(app.activeProfile.chainEnabled, isTrue);
       expect(
-        find.descendant(
-          of: bar,
-          matching: find.text('${app.strings.chain('draft')}: VPN Gate'),
-        ),
-        findsOneWidget,
+        tester
+            .widget<SwitchListTile>(
+              find.byKey(const ValueKey('vpn-gate-toggle')),
+            )
+            .value,
+        isTrue,
       );
-      await tester.tap(find.byKey(const ValueKey('vpn-gate-apply')));
-      await tester.pumpAndSettle();
-      expect(
-        find.descendant(
-          of: bar,
-          matching: find.text(app.strings.get('settings_deferred')),
-        ),
-        findsOneWidget,
-      );
-      expect(
-        tester.widget<VpnGateSelectionBar>(bar).draft.configSha256,
-        server.configSha256,
-      );
+      expect(find.byKey(const ValueKey('vpn-gate-apply')), findsNothing);
+      expect(find.byType(VpnGateSelectionBar), findsNothing);
+      expect(find.byKey(const ValueKey('vpn-gate-selection-bar')), findsNothing);
     },
   );
 

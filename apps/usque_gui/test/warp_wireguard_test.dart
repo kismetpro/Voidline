@@ -423,57 +423,86 @@ void main() {
     expect(ip, findsOneWidget);
     // Reset appears only once there is an override to discard.
     expect(find.text(app.strings.get('reset')), findsNothing);
-    expect(engine.saves, 0);
-  });
-  testWidgets('manual endpoint remains a draft and invalid ports block apply', (
-    tester,
-  ) async {
-    final engine = WarpEngine()..library = [warpProfile];
-    final app = await hostChain(tester, engine);
-    await chooseSource(tester, ChainSource.warpWireguard);
-    await tester.tap(find.byKey(const ValueKey('chain-proxy-toggle')));
-    await tester.pumpAndSettle();
-    final row = find.text('WARP test');
-    await tester.scrollUntilVisible(
-      row,
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(row);
-    await tester.pumpAndSettle();
-    final ip = fieldWithLabel('Endpoint IP');
-    await tester.ensureVisible(ip);
-    await tester.enterText(ip, '2606:4700:d0::99');
-    final port = fieldWithLabel('Port');
-    await tester.enterText(port, '65536');
-    await tester.pumpAndSettle();
-    expect(engine.saves, 0);
-    expect(app.activeProfile.chainExit?.endpointOverride, isNull);
-    expect(tester.widget<TextField>(port).decoration!.errorText, isNotNull);
-    await tester.enterText(port, '4500');
-    await tester.pumpAndSettle();
-    expect(tester.widget<TextField>(port).decoration!.errorText, isNull);
-    final panel = tester.widget<WarpWireguardPanel>(
-      find.byType(WarpWireguardPanel),
-    );
-    expect(
-      panel.overrideEndpoint,
-      const ChainEndpoint('2606:4700:d0::99', 4500),
-    );
-    final reset = find.widgetWithText(TextButton, app.strings.get('reset'));
-    await tester.ensureVisible(reset);
-    await tester.tap(reset);
-    await tester.pumpAndSettle();
+    expect(engine.saves, 1);
+    expect(engine.fields, ['chain_exit', 'vpn_gate']);
+    expect(app.activeProfile.chainExit!.enabled, isTrue);
+    expect(app.activeProfile.chainExit!.profileId, warpProfile.id);
+    expect(app.activeProfile.chainExit!.source, ChainSource.warpWireguard);
     expect(
       tester
-          .widget<WarpWireguardPanel>(find.byType(WarpWireguardPanel))
-          .overrideEndpoint,
-      isNull,
+          .widget<SwitchListTile>(
+            find.byKey(const ValueKey('chain-proxy-toggle')),
+          )
+          .value,
+      isTrue,
     );
-    expect(tester.widget<TextField>(ip).controller!.text, '162.159.192.1');
-    expect(tester.widget<TextField>(port).controller!.text, '2408');
-    expect(engine.saves, 0);
-    expect(tester.takeException(), isNull);
   });
+  testWidgets(
+    'manual endpoint applies after a pause and reset applies at once',
+    (tester) async {
+      final engine = WarpEngine()..library = [warpProfile];
+      final app = await hostChain(tester, engine);
+      await chooseSource(tester, ChainSource.warpWireguard);
+      final row = find.text('WARP test');
+      await tester.scrollUntilVisible(
+        row,
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(engine.saves, 1);
+      expect(app.activeProfile.chainExit!.enabled, isTrue);
+      final ip = fieldWithLabel('Endpoint IP');
+      await tester.ensureVisible(ip);
+      await tester.pumpAndSettle();
+      final port = fieldWithLabel('Port');
+      await tester.ensureVisible(port);
+      await tester.pumpAndSettle();
+      await tester.enterText(port, '65536');
+      await tester.ensureVisible(ip);
+      await tester.pumpAndSettle();
+      await tester.enterText(ip, '2606:4700:d0::99');
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(port);
+      await tester.pumpAndSettle();
+      expect(engine.saves, 1);
+      expect(app.activeProfile.chainExit!.endpointOverride, isNull);
+      expect(tester.widget<TextField>(port).decoration!.errorText, isNotNull);
+      await tester.enterText(port, '4500');
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(port).decoration!.errorText, isNull);
+      expect(engine.saves, 2);
+      expect(
+        app.activeProfile.chainExit!.endpointOverride,
+        const ChainEndpoint('2606:4700:d0::99', 4500),
+      );
+      final panel = tester.widget<WarpWireguardPanel>(
+        find.byType(WarpWireguardPanel),
+      );
+      expect(
+        panel.overrideEndpoint,
+        const ChainEndpoint('2606:4700:d0::99', 4500),
+      );
+      final reset = find.widgetWithText(TextButton, app.strings.get('reset'));
+      await tester.ensureVisible(reset);
+      await tester.pumpAndSettle();
+      await tester.tap(reset);
+      await tester.pumpAndSettle();
+      expect(engine.saves, 3);
+      expect(app.activeProfile.chainExit!.endpointOverride, isNull);
+      expect(
+        tester
+            .widget<WarpWireguardPanel>(find.byType(WarpWireguardPanel))
+            .overrideEndpoint,
+        isNull,
+      );
+      expect(tester.widget<TextField>(ip).controller!.text, '162.159.192.1');
+      expect(tester.widget<TextField>(port).controller!.text, '2408');
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

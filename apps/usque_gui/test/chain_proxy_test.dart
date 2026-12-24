@@ -639,11 +639,12 @@ void main() {
         ..previewProfile = multi
         ..library = [multi]
         ..picked = 'client';
-      final app = await hostChain(tester, engine);
-      await tester.tap(
-        find.byKey(const ValueKey('chain-source-openvpn_custom')),
+      final app = await hostChain(
+        tester,
+        engine,
+        source: ChainSource.openvpnCustom,
+        chainEnabled: true,
       );
-      await tester.pumpAndSettle();
       await tester.tap(find.text('Import file'));
       await tester.pumpAndSettle();
       // A chosen file is checked as soon as the dialog opens.
@@ -663,11 +664,8 @@ void main() {
       expect(engine.actions.where((action) => action == 'import'), isEmpty);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('chain-proxy-toggle')));
-      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Multiple servers'));
       await tester.tap(find.text('Multiple servers'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Apply changes'));
       await tester.pumpAndSettle();
       expect(engine.saves, 0);
       expect(
@@ -676,9 +674,16 @@ void main() {
         ),
         findsOneWidget,
       );
+      expect(
+        tester
+            .widget<SwitchListTile>(
+              find.byKey(const ValueKey('chain-proxy-toggle')),
+            )
+            .value,
+        isTrue,
+      );
+      // Turning the stored chain off still works on an old engine.
       await tester.tap(find.byKey(const ValueKey('chain-proxy-toggle')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Apply changes'));
       await tester.pumpAndSettle();
       expect(engine.saves, 1);
       expect(app.activeProfile.chainExit!.enabled, isFalse);
@@ -686,31 +691,34 @@ void main() {
   );
 
   testWidgets(
-    'action bar explains a blocked draft and protects a selected configuration',
+    'choosing a configuration saves at once and protects it from deletion',
     (tester) async {
       final engine = ChainEngine()..library = [imported];
       final app = await hostChain(tester, engine);
-      // Nothing to apply or report yet, so the bar stays out of the way.
+      // Nothing to confirm or apply: live edits save as they are chosen.
       expect(find.byType(SaveChangesBar), findsNothing);
-      await tester.tap(find.byKey(const ValueKey('chain-proxy-toggle')));
+      final toggle = find.byKey(const ValueKey('chain-proxy-toggle'));
+      expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+      await tester.tap(toggle);
       await tester.pumpAndSettle();
       expect(
         find.text('Select a saved configuration to apply.'),
         findsOneWidget,
       );
-      expect(
-        tester
-            .widget<FilledButton>(
-              find.widgetWithText(FilledButton, 'Apply changes'),
-            )
-            .onPressed,
-        isNull,
-      );
+      expect(find.byKey(const ValueKey('chain-proxy-retry')), findsNothing);
+      expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
       await tester.tap(find.text('Office tunnel'));
       await tester.pumpAndSettle();
-      expect(find.text('Pending selection: Office tunnel'), findsOneWidget);
-      // A summary already names the pending edit, without a generic line.
-      expect(find.text(app.strings.get('unsaved_changes')), findsNothing);
+      expect(engine.saves, 1);
+      expect(engine.fields, ['chain_exit', 'vpn_gate']);
+      expect(
+        find.text('Select a saved configuration to apply.'),
+        findsNothing,
+      );
+      expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
+      expect(app.activeProfile.chainExit!.enabled, isTrue);
+      expect(app.activeProfile.chainExit!.profileId, imported.id);
+      expect(find.byType(SaveChangesBar), findsNothing);
       expect(find.textContaining('AllowedIPs'), findsNothing);
       await tester.tap(
         find.byKey(ValueKey('chain-profile-menu-${imported.id}')),
@@ -721,14 +729,6 @@ void main() {
       expect(find.textContaining('AllowedIPs'), findsOneWidget);
       await tester.tap(find.text('Close'));
       await tester.pumpAndSettle();
-      expect(
-        tester
-            .widget<FilledButton>(
-              find.widgetWithText(FilledButton, 'Apply changes'),
-            )
-            .onPressed,
-        isNotNull,
-      );
       await tester.tap(
         find.byKey(ValueKey('chain-profile-menu-${imported.id}')),
       );
@@ -743,13 +743,15 @@ void main() {
       await tester.tap(find.text('Delete'), warnIfMissed: false);
       await tester.pumpAndSettle();
       expect(find.byType(UsqueDialog), findsNothing);
-      // Clearing the draft selection is offered in the same menu.
+      // Clearing the selection also saves at once and turns the chain off.
       await tester.tap(find.text('Clear selection'));
       await tester.pumpAndSettle();
-      expect(find.text('Pending selection: Office tunnel'), findsNothing);
       expect(engine.actions, isNot(contains('remove')));
-      expect(engine.saves, 0);
+      expect(engine.saves, 2);
+      expect(engine.fields, ['chain_exit', 'vpn_gate']);
       expect(app.activeProfile.chainExit!.enabled, isFalse);
+      expect(app.activeProfile.chainExit!.profileId, isNull);
+      expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
     },
   );
 
@@ -1220,24 +1222,30 @@ void main() {
 
   for (final width in [390.0, 980.0]) {
     testWidgets(
-      'L4 draft requires explicit L4 turn-off and survives a source switch at $width',
+      'L4 conflict keeps the chosen exit with a one-tap switch and survives a source switch at $width',
       (tester) async {
         final engine = ChainEngine()..library = [imported];
         final app = await hostChain(tester, engine, l4: true, width: width);
-        await tester.tap(find.byKey(const ValueKey('chain-proxy-toggle')));
-        await tester.pumpAndSettle();
         await tester.tap(find.text('Office tunnel'));
         await tester.pumpAndSettle();
         expect(engine.saves, 0);
         expect(app.activeProfile.dataPlane, DataPlaneMode.l4Proxy);
+        expect(app.activeProfile.chainExit!.profileId, isNull);
         expect(find.text('Not available with L4'), findsOneWidget);
-        // Switching sources is browsing: no discard prompt, and the page switch
-        // travels with the user.
+        expect(
+          find.text('This configuration needs UDP, which L4 does not support.'),
+          findsOneWidget,
+        );
+        final apply = find.byKey(const ValueKey('chain-switch-mode'));
+        expect(apply, findsOneWidget);
+        // Switching sources is browsing: no discard prompt, and the blocked
+        // choice travels with the user.
         await chooseSource(tester, ChainSource.openvpnCustom);
         expect(
           find.text(app.strings.get('discard_changes_title')),
           findsNothing,
         );
+        expect(find.byKey(const ValueKey('chain-l4-conflict')), findsNothing);
         expect(
           tester
               .widget<ChoiceChip>(
@@ -1260,44 +1268,27 @@ void main() {
               .value,
           isTrue,
         );
-        // Merely looking at another source is not an edit.
-        expect(
-          tester
-              .widget<FilledButton>(
-                find.widgetWithText(FilledButton, 'Apply changes'),
-              )
-              .onPressed,
-          isNull,
-        );
-        // Leaving the page still protects the selection made under WireGuard.
-        await tester.binding.handlePopRoute();
-        await tester.pumpAndSettle();
-        expect(
-          find.text(app.strings.get('discard_changes_title')),
-          findsOneWidget,
-        );
-        await tester.tap(find.text(app.strings.get('keep_editing')));
-        await tester.pumpAndSettle();
         await chooseSource(tester, ChainSource.wireguardCustom);
         expect(
           find.text(app.strings.get('discard_changes_title')),
           findsNothing,
         );
         expect(find.text('Not available with L4'), findsOneWidget);
-        // The conflict and its resolution live in the action bar together.
+        // The conflict and its resolution stay in view together.
         expect(
           find.text('This configuration needs UDP, which L4 does not support.'),
           findsOneWidget,
         );
-        final apply = find.text('Turn off L4 and apply');
         expect(apply, findsOneWidget);
-        await tester.ensureVisible(apply);
         await tester.tap(apply);
         await tester.pumpAndSettle();
         expect(engine.saves, 1);
         expect(app.activeProfile.dataPlane, DataPlaneMode.connectIp);
         expect(app.activeProfile.chainExit!.profileId, imported.id);
+        expect(app.activeProfile.chainExit!.enabled, isTrue);
         expect(engine.fields, ['chain_exit', 'vpn_gate', 'data_plane']);
+        expect(find.text('Not available with L4'), findsNothing);
+        expect(find.byKey(const ValueKey('chain-l4-conflict')), findsNothing);
       },
     );
   }
@@ -1307,8 +1298,10 @@ void main() {
     (tester) async {
       final engine = ChainEngine()..library = [imported];
       final app = await hostChain(tester, engine);
-      await tester.tap(find.byKey(const ValueKey('chain-proxy-toggle')));
+      await tester.tap(find.text('Office tunnel'));
       await tester.pumpAndSettle();
+      expect(engine.saves, 1);
+      expect(app.activeProfile.chainExit!.enabled, isTrue);
       await tester.tap(find.byKey(const ValueKey('chain-source-vpn_gate')));
       await tester.pumpAndSettle();
       expect(find.text(app.strings.get('discard_changes_title')), findsNothing);
@@ -1322,8 +1315,15 @@ void main() {
               .dy,
         ),
       );
+      // The page switch is shared: turning it off here disables the stored
+      // WireGuard selection without replacing it.
       await tester.tap(gateToggle);
       await tester.pumpAndSettle();
+      expect(engine.saves, 2);
+      expect(engine.fields, ['vpn_gate', 'chain_exit']);
+      expect(app.activeProfile.chainExit!.enabled, isFalse);
+      expect(app.activeProfile.chainExit!.source, ChainSource.wireguardCustom);
+      expect(app.activeProfile.chainExit!.profileId, imported.id);
       await tester.tap(
         find.byKey(const ValueKey('chain-source-wireguard_custom')),
       );
@@ -1337,11 +1337,15 @@ void main() {
             .value,
         isFalse,
       );
-      // Nothing is pending any more, so leaving asks nothing.
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      expect(find.text(app.strings.get('discard_changes_title')), findsNothing);
-      expect(engine.saves, 0);
+      expect(
+        tester
+            .widget<RadioListTile<String>>(
+              find.byKey(ValueKey('chain-profile-${imported.id}')),
+            )
+            .selected,
+        isTrue,
+      );
+      expect(engine.saves, 2);
     },
   );
 
@@ -1576,7 +1580,7 @@ void main() {
   );
 
   testWidgets(
-    'all sources share the heading, runtime section and apply geometry',
+    'all sources share the heading, runtime section and first-level layout',
     (tester) async {
       final app = await hostChain(tester, ChainEngine());
       for (final (size, scale, locale, dark) in [
@@ -1598,11 +1602,6 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        // Idle, there is nothing to apply or report.
-        expect(find.byType(SaveChangesBar), findsNothing);
-        await tester.tap(find.byKey(const ValueKey('chain-proxy-toggle')));
-        await tester.pumpAndSettle();
-        Size? barSize;
         for (final source in ChainSource.values) {
           await chooseSource(tester, source);
           final page = tester.widget<SubPage>(find.byType(SubPage));
@@ -1614,17 +1613,14 @@ void main() {
             find.byKey(const ValueKey('chain-current-connection')),
             findsOneWidget,
           );
-          // The page switch draft is shared, so every source shows its bar
-          // in the same column.
-          final bar = find.byType(SaveChangesBar);
-          expect(bar, findsOneWidget);
-          final currentSize = tester.getSize(bar);
-          barSize ??= currentSize;
-          expect(currentSize.width, barSize.width);
+          // Live edits apply at once, so no source installs a save bar or a
+          // bottom confirmation area while idle.
+          expect(find.byType(SaveChangesBar), findsNothing);
           expect(
-            find.widgetWithText(FilledButton, app.strings.get('save_changes')),
-            findsOneWidget,
+            find.byKey(const ValueKey('vpn-gate-selection-bar')),
+            findsNothing,
           );
+          expect(find.byKey(const ValueKey('chain-bottom-bar')), findsNothing);
           if (source == ChainSource.vpnGate) {
             await tester.scrollUntilVisible(
               find.byKey(const ValueKey('vpn-gate-refresh')),
@@ -1656,7 +1652,7 @@ void main() {
   );
 
   testWidgets(
-    'runtime exit stays independent of source browsing and pending Gate selection',
+    'runtime exit stays independent of source browsing and saved Gate selections',
     (tester) async {
       final engine = ChainEngine()..library = [imported];
       final app = await hostChain(tester, engine);
@@ -1669,13 +1665,11 @@ void main() {
       );
       await app.refreshSnapshot();
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('chain-proxy-toggle')));
+      await tester.tap(find.text('Office tunnel'));
       await tester.pumpAndSettle();
-      await chooseSource(tester, ChainSource.vpnGate);
-      await tester.tap(find.byKey(ValueKey('vpn-gate-node-${server.id}')));
-      await tester.pumpAndSettle();
+      expect(engine.saves, 1);
+      expect(app.activeProfile.chainExit!.enabled, isTrue);
       final runtime = find.byKey(const ValueKey('chain-current-connection'));
-      final bar = find.byType(SaveChangesBar);
       expect(
         find.descendant(
           of: runtime,
@@ -1683,21 +1677,23 @@ void main() {
         ),
         findsOneWidget,
       );
+      await chooseSource(tester, ChainSource.vpnGate);
+      await tester.tap(find.byKey(ValueKey('vpn-gate-node-${server.id}')));
+      await tester.pumpAndSettle();
+      expect(engine.saves, 2);
+      expect(app.activeProfile.chainSource, ChainSource.vpnGate);
+      expect(app.activeProfile.chainExit!.enabled, isTrue);
+      expect(app.activeProfile.vpnGate.configSha256, server.configSha256);
+      // The runtime snapshot still reports the old exit until a new
+      // connection status arrives.
       expect(
         find.descendant(
-          of: bar,
-          matching: find.text('Pending selection: VPN Gate'),
+          of: runtime,
+          matching: find.text('WireGuard · Office tunnel'),
         ),
         findsOneWidget,
       );
-      expect(
-        find.descendant(of: bar, matching: find.text('JP · ${server.ip}')),
-        findsOneWidget,
-      );
-      expect(
-        find.widgetWithText(FilledButton, 'Apply and reconnect'),
-        findsOneWidget,
-      );
+      expect(find.byType(SaveChangesBar), findsNothing);
       await chooseSource(tester, ChainSource.openvpnCustom);
       expect(
         find.descendant(
@@ -1734,23 +1730,21 @@ void main() {
         find.descendant(of: runtime, matching: find.text('JP · ${server.ip}')),
         findsOneWidget,
       );
-      expect(engine.saves, 0);
+      expect(engine.saves, 2);
     },
   );
 
   testWidgets(
-    'shared Gate footer cancels preparation, retains failures and applies explicitly',
+    'preparing a Gate node can be cancelled and a failed save retried inline',
     (tester) async {
       final engine = ChainEngine()..holdPreparation = true;
       final app = await hostChain(tester, engine, width: 390);
       tester.view.physicalSize = const Size(390, 640);
-      await tester.tap(find.byKey(const ValueKey('chain-proxy-toggle')));
-      await tester.pumpAndSettle();
       await chooseSource(tester, ChainSource.vpnGate);
       final node = find.byKey(ValueKey('vpn-gate-node-${server.id}'));
-      // Scroll past the footer as well as into the viewport.
+      // Scroll past the status tray as well as into the viewport.
       await tester.scrollUntilVisible(
-        node.hitTestable(),
+        node,
         200,
         scrollable: find
             .descendant(
@@ -1759,14 +1753,12 @@ void main() {
             )
             .first,
       );
-      await tester.tap(node);
       await tester.pumpAndSettle();
-      final apply = find.byKey(const ValueKey('vpn-gate-apply'));
-      await tester.tap(apply);
+      await tester.tap(node);
       await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byKey(const ValueKey('vpn-gate-preparing')), findsOneWidget);
       final cancel = find.byKey(const ValueKey('vpn-gate-cancel-node'));
       expect(cancel.hitTestable(), findsOneWidget);
-      expect(tester.widget<FilledButton>(apply).onPressed, isNull);
       await tester.tap(cancel);
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pumpAndSettle();
@@ -1775,26 +1767,38 @@ void main() {
         engine.nodeRequests.any((request) => request.action == 'cancel'),
         isTrue,
       );
+      expect(app.activeProfile.vpnGate.hasSelection, isFalse);
+      expect(
+        tester
+            .widget<SwitchListTile>(
+              find.byKey(const ValueKey('vpn-gate-toggle')),
+            )
+            .value,
+        isFalse,
+      );
       engine.holdPreparation = false;
       engine.failSave = true;
-      await tester.tap(apply);
+      await tester.ensureVisible(node);
       await tester.pumpAndSettle();
+      await tester.tap(node);
+      await tester.pumpAndSettle();
+      expect(engine.saves, 1);
+      final retry = find.byKey(const ValueKey('vpn-gate-retry'));
+      expect(retry.hitTestable(), findsOneWidget);
+      expect(find.text(app.strings.get('gate_select_again')), findsOneWidget);
       expect(
-        find.descendant(
-          of: find.byType(SaveChangesBar),
-          matching: find.text(app.strings.get('gate_select_again')),
-        ),
-        findsOneWidget,
+        tester.widget<RadioListTile<(String, String)>>(node).selected,
+        isTrue,
       );
-      expect(find.text('Pending selection: VPN Gate'), findsOneWidget);
       engine.failSave = false;
-      await tester.tap(apply);
+      await tester.tap(retry);
       await tester.pumpAndSettle();
+      expect(engine.saves, 2);
       expect(app.activeProfile.chainSource, ChainSource.vpnGate);
       expect(app.activeProfile.chainEnabled, isTrue);
       expect(engine.fields, ['vpn_gate', 'chain_exit']);
       expect(app.snapshot.isConnected, isFalse);
-      expect(find.text('Pending selection: VPN Gate'), findsNothing);
+      expect(find.byKey(const ValueKey('vpn-gate-retry')), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
@@ -2104,7 +2108,7 @@ void main() {
   });
 
   testWidgets(
-    'choosing a configuration while the chain is off turns it on in the draft',
+    'choosing a configuration while the chain is off saves and turns it on',
     (tester) async {
       final engine = ChainEngine()..library = [imported];
       final app = await hostChain(tester, engine);
@@ -2115,9 +2119,11 @@ void main() {
       await tester.tap(find.text('Office tunnel'));
       await tester.pumpAndSettle();
       expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
-      expect(find.text('Pending selection: Office tunnel'), findsOneWidget);
-      expect(engine.saves, 0);
-      expect(app.activeProfile.chainExit!.enabled, isFalse);
+      expect(engine.saves, 1);
+      expect(engine.fields, ['chain_exit', 'vpn_gate']);
+      expect(app.activeProfile.chainExit!.enabled, isTrue);
+      expect(app.activeProfile.chainExit!.profileId, imported.id);
+      expect(find.byType(SaveChangesBar), findsNothing);
     },
   );
 
@@ -2207,7 +2213,7 @@ void main() {
     },
   );
 
-  testWidgets('save and select stages an import without connecting', (
+  testWidgets('save and select imports, saves and selects at once without connecting', (
     tester,
   ) async {
     final engine = ChainEngine();
@@ -2225,6 +2231,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(engine.actions, contains('import'));
     expect(find.byType(Dialog), findsNothing);
+    expect(engine.saves, 1);
+    expect(engine.fields, ['chain_exit', 'vpn_gate']);
     expect(
       tester
           .widget<SwitchListTile>(
@@ -2233,9 +2241,11 @@ void main() {
           .value,
       isTrue,
     );
-    expect(find.text('Pending selection: vpn.example'), findsOneWidget);
-    expect(engine.saves, 0);
-    expect(app.activeProfile.chainExit!.profileId, isNull);
+    expect(app.activeProfile.chainExit!.enabled, isTrue);
+    expect(app.activeProfile.chainExit!.profileId, imported.id);
+    expect(app.activeProfile.chainExit!.revision, imported.revision);
+    expect(find.text('Pending selection: vpn.example'), findsNothing);
+    expect(app.snapshot.isConnected, isFalse);
   });
 
   testWidgets('the proxy form can save and select in one step', (tester) async {
@@ -2259,9 +2269,20 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('chain-proxy-save-select')));
     await tester.pumpAndSettle();
-    expect(find.text('Pending selection: proxy.example'), findsOneWidget);
-    expect(engine.saves, 0);
-    expect(app.activeProfile.chainExit!.enabled, isFalse);
+    expect(engine.saves, 1);
+    expect(engine.fields, ['chain_exit', 'vpn_gate']);
+    expect(find.text('Pending selection: proxy.example'), findsNothing);
+    expect(app.activeProfile.chainExit!.enabled, isTrue);
+    expect(app.activeProfile.chainExit!.source, ChainSource.httpProxy);
+    expect(app.activeProfile.chainExit!.profileId, 'proxy');
+    expect(
+      tester
+          .widget<SwitchListTile>(
+            find.byKey(const ValueKey('chain-proxy-toggle')),
+          )
+          .value,
+      isTrue,
+    );
   });
 
   testWidgets('proxy exits report TCP and UDP as labelled facts', (

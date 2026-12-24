@@ -129,8 +129,6 @@ void main() {
       final engine = GateEngine()
         ..nodes = List.generate(50, (i) => observationServer(id: 'node-$i'));
       final app = await host(tester, engine, size: const Size(390, 844));
-      await tester.tap(find.byKey(const ValueKey('vpn-gate-toggle')));
-      await tester.pumpAndSettle();
       final first = find.byKey(const ValueKey('vpn-gate-node-node-0'));
       final last = find.byKey(const ValueKey('vpn-gate-node-node-49'));
       final details = find.byKey(const ValueKey('vpn-gate-details-node-0'));
@@ -139,11 +137,11 @@ void main() {
       );
       final scrollable = find.byType(Scrollable).first;
       await tester.scrollUntilVisible(first, 250, scrollable: scrollable);
-      // The apply bar appears with the draft; keep the row above it.
       await tester.ensureVisible(first);
       await tester.pumpAndSettle();
       await tester.tap(first);
       await tester.pumpAndSettle();
+      expect(engine.saves, 1);
       await tester.ensureVisible(details);
       await tester.tap(details);
       await tester.pumpAndSettle();
@@ -171,9 +169,9 @@ void main() {
         isTrue,
       );
       expect(expanded, findsOneWidget);
-      // Scrolling and expansion never apply the local draft.
-      expect(app.activeProfile.vpnGate.hasSelection, isFalse);
-      expect(engine.saves, 0);
+      // The selection was saved at once and survives scrolling and expansion.
+      expect(app.activeProfile.vpnGate.hasSelection, isTrue);
+      expect(engine.saves, 1);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     },

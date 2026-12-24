@@ -90,6 +90,9 @@ class GateEngine extends FakeEngineClient implements VpnGateClient {
   bool failSave = false;
   DateTime? fetchedAt;
   List<VpnGateServer> nodes = const [server];
+
+  /// Server reported by the directory as the stored selection.
+  VpnGateServer? savedServer;
   List<String> failures = const [];
 
   @override
@@ -135,7 +138,7 @@ class GateEngine extends FakeEngineClient implements VpnGateClient {
           refreshStage: 'complete',
           failures: failures,
           cached: true,
-          savedServer: server,
+          savedServer: savedServer ?? server,
         );
   }
 
@@ -170,6 +173,21 @@ class GateEngine extends FakeEngineClient implements VpnGateClient {
       changedFields,
     );
   }
+}
+
+class L4GateEngine extends GateEngine {
+  @override
+  Future<EngineCapabilities?> getCapabilities() async =>
+      const EngineCapabilities(
+        tlsFingerprints: TlsFingerprint.values,
+        automaticEndpoints: true,
+        vpnGateTcp: true,
+        vpnGatePoolFavorites: true,
+        networkSettingsApplication: true,
+        l4Tcp: true,
+        l4TunTcp: true,
+        l4DnsConversion: true,
+      );
 }
 
 Future<AppController> host(
@@ -298,8 +316,8 @@ void main() {
       await tester.ensureVisible(tab);
       await tester.tap(tab);
       await tester.pumpAndSettle();
-      // Nodes stay selectable while the chain is off; choosing one only
-      // turns the chain on in the draft.
+      // Nodes stay selectable while the chain is off; choosing one saves and
+      // turns the chain on at once.
       expect(
         tester
             .widget<RadioListTile<(String, String)>>(
@@ -355,7 +373,7 @@ void main() {
     },
   );
 
-  testWidgets('updating a favorite retains the exact pending configuration', (
+  testWidgets('updating a favorite retains the selected configuration', (
     tester,
   ) async {
     final engine = GateEngine();
@@ -374,24 +392,24 @@ void main() {
     final app = await host(tester, engine);
     await tester.tap(find.byKey(const ValueKey('vpn-gate-favorites')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('vpn-gate-toggle')));
-    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('vpn-gate-node-v1:node')));
     await tester.pumpAndSettle();
+    // Choosing the favorite node saves it with its pinned configuration.
+    expect(engine.saves, 1);
+    expect(app.activeProfile.vpnGate.configSha256, 'config-one');
     final update = find.text('Update saved configuration');
     await tester.ensureVisible(update);
     await tester.tap(update);
     await tester.pumpAndSettle();
-    expect(engine.nodeRequests.map((r) => r.action), [
-      'prepare',
-      'update_favorite',
-    ]);
+    expect(
+      engine.nodeRequests
+          .where((request) => request.action != 'release')
+          .map((request) => request.action),
+      ['prepare', 'prepare', 'update_favorite'],
+    );
     expect(engine.favorites[server.id]!.configSha256, 'config-two');
-    expect(engine.saves, 0);
-    final apply = find.byKey(const ValueKey('vpn-gate-apply'));
-    await tester.ensureVisible(apply);
-    await tester.tap(apply);
-    await tester.pumpAndSettle();
+    expect(engine.saves, 1);
+    // Updating the favorite never swaps the selected configuration version.
     expect(app.activeProfile.vpnGate.configSha256, 'config-one');
     await tester.pumpWidget(const SizedBox());
   });
@@ -401,11 +419,7 @@ void main() {
     (tester) async {
       final engine = GateEngine()..holdPreparation = true;
       final app = await host(tester, engine);
-      await tester.tap(find.byKey(const ValueKey('vpn-gate-toggle')));
-      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('vpn-gate-node-v1:node')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('vpn-gate-apply')));
       await tester.pump(const Duration(milliseconds: 100));
       expect(engine.nodeRequests.single.action, 'prepare');
       expect(engine.saves, 0);
@@ -605,7 +619,7 @@ void main() {
   });
 
   testWidgets(
-    'cache opens without refresh; choosing only changes draft; explicit save pins ID and hash',
+    'cache opens without refresh; choosing a node saves it at once with its pinned ID and hash',
     (tester) async {
       final engine = GateEngine();
       final app = await host(tester, engine);
@@ -616,23 +630,14 @@ void main() {
       final toggle = find.byKey(const ValueKey('vpn-gate-toggle'));
       await tester.tap(toggle);
       await tester.pumpAndSettle();
-      expect(
-        tester
-            .widget<FilledButton>(find.byKey(const ValueKey('vpn-gate-apply')))
-            .onPressed,
-        isNull,
-      );
-      await tester.tap(toggle);
-      await tester.pumpAndSettle();
-      expect(find.byType(VpnGateSelectionBar), findsNothing);
-      // Choosing a node while the chain is off turns it on in the draft only.
+      expect(find.text(app.strings.get('gate_not_selected')), findsOneWidget);
+      expect(find.byKey(const ValueKey('vpn-gate-retry')), findsNothing);
+      expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+      expect(engine.saves, 0);
+      // Choosing a node while the chain is off saves and turns it on at once.
       await tester.tap(find.byKey(const ValueKey('vpn-gate-node-v1:node')));
       await tester.pumpAndSettle();
       expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
-      expect(engine.saves, 0);
-      expect(app.activeProfile.vpnGate.hasSelection, isFalse);
-      await tester.tap(find.byKey(const ValueKey('vpn-gate-apply')));
-      await tester.pumpAndSettle();
       expect(engine.saves, 1);
       expect(engine.fields, ['vpn_gate', 'chain_exit']);
       expect(app.activeProfile.chainSource, ChainSource.vpnGate);
@@ -641,6 +646,8 @@ void main() {
         app.activeProfile.vpnGate,
         const VpnGateSettings(enabled: true).copyWith(server: server),
       );
+      expect(find.text(app.strings.get('gate_not_selected')), findsNothing);
+      expect(find.byType(VpnGateSelectionBar), findsNothing);
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -701,39 +708,104 @@ void main() {
         await tester.pumpAndSettle();
         expect(tile('v1:node').selected, isTrue);
       }
-      expect(engine.saves, 0);
+      expect(engine.saves, 1);
+      expect(app.activeProfile.chainEnabled, isTrue);
+      expect(
+        app.activeProfile.vpnGate.configSha256,
+        l4 ? server.configSha256 : udp.configSha256,
+      );
       await tester.pumpWidget(const SizedBox());
     }
   });
 
-  testWidgets('failed save preserves draft; closing cancels an owned refresh', (
+  testWidgets('a stored UDP node blocked by L4 offers a one-tap switch', (
     tester,
   ) async {
-    final engine = GateEngine()..failSave = true;
-    final app = await host(tester, engine);
-    await tester.tap(find.byKey(const ValueKey('vpn-gate-toggle')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('vpn-gate-node-v1:node')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('vpn-gate-apply')));
-    await tester.pumpAndSettle();
-    expect(app.activeProfile.vpnGate.hasSelection, isFalse);
-    expect(
-      tester
-          .widget<FilledButton>(find.byKey(const ValueKey('vpn-gate-apply')))
-          .onPressed,
-      isNotNull,
+    const udp = VpnGateServer(
+      id: 'v1:udp',
+      ip: '198.51.100.9',
+      hostname: 'udp.example',
+      configSha256: 'config-udp',
+      countryCode: 'JP',
+      countryName: 'Japan',
+      score: 1300,
+      protocol: 'udp',
     );
-    await tester.tap(find.text('Refresh list'));
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(engine.refreshes, 1);
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump();
-    expect(engine.cancellations, 1);
+    SharedPreferences.setMockInitialValues({});
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(980, 1000);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final engine = L4GateEngine()
+      ..nodes = const [udp, server]
+      ..savedServer = udp;
+    engine.legacyProfilesImported = true;
+    engine.storedProfiles[0] = engine.storedProfiles[0].copyWith(
+      dataPlane: DataPlaneMode.l4Proxy,
+      vpnGate: const VpnGateSettings(enabled: true).copyWith(server: udp),
+      chainExit: const ChainExitSettings(
+        enabled: true,
+        source: ChainSource.vpnGate,
+      ),
+    );
+    final app = AppController(engine);
+    await app.initialize();
+    app.localePreference = LocalePreference.english;
+    addTearDown(app.dispose);
+    await tester.pumpWidget(
+      workflowHost(app, home: ChainProxyScreen(controller: app)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('vpn-gate-l4-conflict')), findsOneWidget);
+    final switchMode = find.byKey(const ValueKey('vpn-gate-switch-mode'));
+    expect(switchMode.hitTestable(), findsOneWidget);
+    await tester.tap(switchMode);
+    await tester.pumpAndSettle();
+    expect(engine.saves, 1);
+    expect(engine.fields, ['vpn_gate', 'chain_exit', 'data_plane']);
+    expect(app.activeProfile.dataPlane, DataPlaneMode.connectIp);
+    expect(app.activeProfile.chainEnabled, isTrue);
+    expect(app.activeProfile.vpnGate.configSha256, udp.configSha256);
+    expect(find.byKey(const ValueKey('vpn-gate-l4-conflict')), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets(
-    'current and draft flags survive a missing catalog node and a disabled chain',
+    'failed save keeps the chosen node and offers retry; closing cancels an owned refresh',
+    (tester) async {
+      final engine = GateEngine()..failSave = true;
+      final app = await host(tester, engine);
+      final node = find.byKey(const ValueKey('vpn-gate-node-v1:node'));
+      await tester.tap(node);
+      await tester.pumpAndSettle();
+      expect(engine.saves, 1);
+      expect(app.activeProfile.vpnGate.hasSelection, isFalse);
+      expect(find.text(app.strings.get('gate_select_again')), findsOneWidget);
+      final retry = find.byKey(const ValueKey('vpn-gate-retry'));
+      expect(tester.widget<FilledButton>(retry).onPressed, isNotNull);
+      expect(
+        tester.widget<RadioListTile<(String, String)>>(node).selected,
+        isTrue,
+      );
+      expect(
+        tester
+            .widget<SwitchListTile>(
+              find.byKey(const ValueKey('vpn-gate-toggle')),
+            )
+            .value,
+        isTrue,
+      );
+      await tester.tap(find.text('Refresh list'));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(engine.refreshes, 1);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+      expect(engine.cancellations, 1);
+    },
+  );
+
+  testWidgets(
+    'current and selected flags survive a missing catalog node and a disabled chain',
     (tester) async {
       final engine = GateEngine();
       final app = await host(tester, engine);
@@ -756,12 +828,19 @@ void main() {
       await tester.pumpAndSettle();
       final toggle = find.byKey(const ValueKey('vpn-gate-toggle'));
       final node = find.byKey(const ValueKey('vpn-gate-node-v1:node'));
-      await tester.tap(toggle);
-      await tester.pumpAndSettle();
       await tester.tap(node);
       await tester.pumpAndSettle();
+      expect(engine.saves, 1);
+      expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
+      expect(app.activeProfile.vpnGate.configSha256, server.configSha256);
+      await showGateControl(tester, toggle, delta: -300);
+      await tester.pumpAndSettle();
       await tester.tap(toggle);
       await tester.pumpAndSettle();
+      // Disabling keeps the saved selection for a quick re-enable.
+      expect(engine.saves, 2);
+      expect(app.activeProfile.chainEnabled, isFalse);
+      expect(app.activeProfile.vpnGate.configSha256, server.configSha256);
       // Turning the chain off keeps the list readable and selectable.
       expect(
         tester.widget<RadioListTile<(String, String)>>(node).enabled,
@@ -780,19 +859,16 @@ void main() {
           .singleWhere((flag) => flag.countryCode == 'KR');
       expect(connected.enabled, isTrue);
       engine.nodes = [];
+      await showGateControl(tester, find.text('Refresh list'), delta: 200);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Refresh list'));
       await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
       expect(node, findsNothing);
-      expect(
-        tester
-            .widget<VpnGateSelectionBar>(find.byType(VpnGateSelectionBar))
-            .draft
-            .configSha256,
-        server.configSha256,
-      );
+      expect(app.activeProfile.vpnGate.configSha256, server.configSha256);
+      expect(app.activeProfile.chainEnabled, isFalse);
       expect(find.text('KR · 203.0.113.9'), findsOneWidget);
-      expect(engine.saves, 0);
+      expect(engine.saves, 2);
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -802,15 +878,13 @@ void main() {
     (tester) async {
       final engine = GateEngine()..failSave = true;
       final app = await host(tester, engine);
-      await tester.tap(find.byKey(const ValueKey('vpn-gate-toggle')));
-      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('vpn-gate-node-v1:node')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('vpn-gate-apply')));
       await tester.pumpAndSettle();
       expect(engine.saves, 1);
       final message = app.strings.get('gate_select_again');
       expect(find.text(message), findsOneWidget);
+      await showGateControl(tester, find.text('Refresh list'), delta: 200);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Refresh list'));
       await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
@@ -836,31 +910,25 @@ void main() {
             locale: locale,
             size: const Size(390, 844),
           );
-          final toggle = find.byKey(const ValueKey('vpn-gate-toggle'));
-          await tester.ensureVisible(toggle);
-          await tester.pumpAndSettle();
-          await tester.tap(toggle);
-          await tester.pumpAndSettle();
           final node = find.byKey(const ValueKey('vpn-gate-node-v1:node'));
-          await tester.scrollUntilVisible(
-            node,
-            250,
-            scrollable: find.byType(Scrollable).first,
-          );
+          await showGateControl(tester, node, delta: 250);
           await tester.pumpAndSettle();
           await tester.tap(node);
           await tester.pumpAndSettle();
-          final apply = find.byKey(const ValueKey('vpn-gate-apply'));
-          await tester.ensureVisible(apply);
+          expect(engine.saves, 1);
+          expect(app.activeProfile.vpnGate.hasSelection, isTrue);
+          expect(app.activeProfile.chainEnabled, isTrue);
+          final refresh = find.byKey(const ValueKey('vpn-gate-refresh'));
+          await showGateControl(tester, refresh, delta: -250);
           await tester.pumpAndSettle();
-          expect(app.activeProfile.vpnGate.hasSelection, isFalse);
-          Focus.of(
-            tester.element(find.text(app.strings.get('save_changes'))),
-          ).requestFocus();
+          final label = find
+              .descendant(of: refresh, matching: find.byType(Text))
+              .first;
+          Focus.of(tester.element(label)).requestFocus();
           await tester.pump();
           await tester.sendKeyEvent(LogicalKeyboardKey.enter);
           await tester.pumpAndSettle();
-          expect(engine.saves, 1);
+          expect(engine.refreshes, 1);
           expect(tester.takeException(), isNull);
           await tester.pumpWidget(const SizedBox());
         }
