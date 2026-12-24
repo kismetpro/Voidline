@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:usque/core/app_strings.dart';
 import 'package:usque/core/chain_strings.dart';
 import 'package:usque/models/app_models.dart';
@@ -529,6 +530,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
     for (final phone in [false, true]) {
+      SharedPreferences.setMockInitialValues({'update_checks_enabled': false});
       tester.view.physicalSize = phone
           ? const Size(390, 844)
           : const Size(1080, 900);
