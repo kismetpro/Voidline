@@ -12,6 +12,7 @@ import 'package:usque/models/encrypted_dns_endpoint.dart';
 import 'package:usque/models/network_settings.dart';
 import 'package:usque/screens/advanced_settings_screen.dart';
 import 'package:usque/screens/chain_proxy_screen.dart';
+import 'package:usque/screens/chain_proxy_tab.dart';
 import 'package:usque/screens/diagnostics_screen.dart';
 import 'package:usque/screens/geo_direct_settings_screen.dart';
 import 'package:usque/screens/home_screen.dart';
@@ -25,7 +26,6 @@ import 'package:usque/state/network_quality_controller.dart';
 import 'package:usque/state/window_frame.dart';
 import 'package:usque/ui/components.dart';
 import 'package:usque/ui/voidline_theme.dart';
-import 'package:usque/widgets/chain_proxy_entry.dart';
 import 'package:usque/widgets/chain_source_picker.dart';
 import 'package:usque/widgets/connection_ring.dart';
 import 'package:usque/widgets/country_flag.dart';
@@ -522,17 +522,38 @@ void main() {
     }
   }, tags: 'golden');
 
-  testWidgets('VPN Gate chain entry on desktop and phone', (tester) async {
+  testWidgets('Chain proxy quick switcher on desktop and phone', (
+    tester,
+  ) async {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
     for (final phone in [false, true]) {
-      tester.view.physicalSize = Size(phone ? 375 : 880, 600);
+      tester.view.physicalSize = phone
+          ? const Size(390, 844)
+          : const Size(1080, 900);
       final app = AppController(GateEngine())
+        ..engineCapabilities = const EngineCapabilities(
+          automaticEndpoints: true,
+          vpnGateTcp: true,
+          vpnGatePoolFavorites: true,
+          networkSettingsApplication: true,
+        )
         ..section = AppSection.proxy
         ..localePreference = phone
             ? LocalePreference.simplifiedChinese
             : LocalePreference.english
+        ..sharedNetwork = UsqueProfile.defaultProfile().copyWith(
+          chainExit: const ChainExitSettings(
+            enabled: true,
+            source: ChainSource.vpnGate,
+          ),
+          vpnGate: VpnGateSettings(
+            enabled: true,
+            serverId: server.id,
+            configSha256: server.configSha256,
+          ),
+        )
         ..snapshot = const EngineSnapshot(
           phase: ConnectionPhase.connected,
           vpnGate: VpnGateStatus(stage: 'connected', server: server),
@@ -540,33 +561,24 @@ void main() {
       final boundary = GlobalKey();
       try {
         await tester.pumpWidget(
-          workflowHost(
-            app,
-            dark: phone,
-            home: Scaffold(
-              body: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Builder(
-                  builder: (context) => RepaintBoundary(
-                    key: boundary,
-                    child: ColoredBox(
-                      color: Theme.of(context).scaffoldBackgroundColor,
-                      child: ChainProxyEntry(controller: app, onOpen: () {}),
-                    ),
-                  ),
-                ),
-              ),
+          RepaintBoundary(
+            key: boundary,
+            child: workflowHost(
+              app,
+              dark: phone,
+              home: ChainProxyTabScreen(controller: app, onManage: (_) {}),
             ),
           ),
         );
         await tester.runAsync(
           () => precacheImage(
             const AssetImage('assets/flags/w80/jp.png'),
-            tester.element(find.byType(ChainProxyEntry)),
+            tester.element(find.byType(ChainProxyTabScreen)),
           ),
         );
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
+        expect(find.byKey(const ValueKey('chain-tab-hero')), findsOneWidget);
         await expectLater(
           find.byKey(boundary),
           matchesGoldenFile(
