@@ -39,7 +39,12 @@ void main() {
         app.lastError = 'The connection is unavailable.';
         await tester.pumpWidget(shell(app));
         await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull, reason: 'home');
+        final homeError = tester.takeException();
+        if (homeError is FlutterError) {
+          // ignore: avoid_print
+          print(homeError.toStringDeep());
+        }
+        expect(homeError, isNull, reason: 'home');
 
         final action = find.byKey(const ValueKey('home-error-diagnostics'));
         expect(action, findsOneWidget);
