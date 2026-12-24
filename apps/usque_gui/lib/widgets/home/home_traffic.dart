@@ -173,7 +173,7 @@ class HomeTrafficCard extends StatelessWidget {
     final largeText = MediaQuery.textScalerOf(context).scale(14) > 21;
     return Panel(
       key: const ValueKey('home-traffic'),
-      padding: const EdgeInsets.all(VoidlineSpace.m + 4),
+      padding: const EdgeInsets.all(VoidlineSpace.m),
       // The chart is last: a stretched card hands it every spare pixel.
       child: LayoutBuilder(
         builder: (context, constraints) {

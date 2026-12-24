@@ -161,7 +161,7 @@ class _DesktopHome extends StatelessWidget {
       final largeText = MediaQuery.textScalerOf(context).scale(14) > 21;
       final details = HomeDetails(controller: controller, strings: strings);
       final ring = !largeText && width >= 620
-          ? (width >= 760 ? 224.0 : 184.0)
+          ? (width >= 760 ? 208.0 : 184.0)
           : null;
       return FillColumn(
         maxLastExtent: _maxTrafficExtent,
@@ -169,7 +169,7 @@ class _DesktopHome extends StatelessWidget {
           ...header,
           Panel(
             key: const ValueKey('home-desktop-hero'),
-            padding: const EdgeInsets.fromLTRB(24, 24, 24, 14),
+            padding: const EdgeInsets.fromLTRB(24, 20, 24, 10),
             gradient: _homeHeroGradient(context),
             child: HomeConnectionHero(
               controller: controller,
