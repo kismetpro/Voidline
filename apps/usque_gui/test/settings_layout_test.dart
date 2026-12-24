@@ -75,11 +75,7 @@ void main() {
   testWidgets('Settings hosts profile and proxy configuration rows', (
     tester,
   ) async {
-    await pumpWorkflow(
-      tester,
-      WorkflowEngine(),
-      section: AppSection.settings,
-    );
+    await pumpWorkflow(tester, WorkflowEngine(), section: AppSection.settings);
     for (final key in [
       'settings-scenes',
       'settings-accounts',
