@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/app_strings.dart';
 import '../core/chain_strings.dart';
+import '../core/proton_strings.dart';
 import '../core/user_facing_errors.dart';
 import '../models/app_models.dart';
 import '../state/app_controller.dart';
@@ -59,6 +60,7 @@ class _ChainProxyTabScreenState extends State<ChainProxyTabScreen> {
   VpnGateDirectory? _gate;
   bool _loadingLibrary = false;
   bool _loadingGate = false;
+  bool _gateAttempted = false;
   bool _saving = false;
   bool _preparing = false;
   bool _libraryLoaded = false;
@@ -99,6 +101,7 @@ class _ChainProxyTabScreenState extends State<ChainProxyTabScreen> {
       _libraryError = null;
       _gate = null;
       _gateError = null;
+      _gateAttempted = false;
       _error = null;
       setState(() {});
       _maybeLoadLibrary();
@@ -110,6 +113,12 @@ class _ChainProxyTabScreenState extends State<ChainProxyTabScreen> {
       _libraryLoaded = false;
       _maybeLoadLibrary();
     }
+    if (!_libraryLoaded &&
+        !_loadingLibrary &&
+        (_app.engineCapabilities?.chainProfileImport ?? false)) {
+      _maybeLoadLibrary();
+    }
+    if (_source == ChainSource.vpnGate) _maybeLoadGate();
   }
 
   void _maybeLoadLibrary() {
@@ -139,10 +148,16 @@ class _ChainProxyTabScreenState extends State<ChainProxyTabScreen> {
             ? null
             : app.strings.chainError(result.error!);
       });
+      if (app.chainLibraryRevision != revision) {
+        _libraryLoaded = false;
+        _libraryRevision = -1;
+        unawaited(_loadLibrary());
+      }
     } on Object {
       if (!mounted) return;
       setState(() {
         _loadingLibrary = false;
+        _libraryLoaded = true;
         _libraryError = app.strings.chain('secure_storage_failed');
       });
     }
@@ -156,7 +171,10 @@ class _ChainProxyTabScreenState extends State<ChainProxyTabScreen> {
   }
 
   void _maybeLoadGate() {
-    if (_source != ChainSource.vpnGate || _loadingGate || _gate != null) {
+    if (_source != ChainSource.vpnGate ||
+        _loadingGate ||
+        _gateAttempted ||
+        _gate != null) {
       return;
     }
     unawaited(_loadGate());
@@ -167,6 +185,7 @@ class _ChainProxyTabScreenState extends State<ChainProxyTabScreen> {
     final app = _app;
     setState(() {
       _loadingGate = true;
+      _gateAttempted = true;
       _gateError = null;
     });
     try {
@@ -188,6 +207,7 @@ class _ChainProxyTabScreenState extends State<ChainProxyTabScreen> {
   void _retryGate() {
     _gate = null;
     _gateError = null;
+    _gateAttempted = false;
     _maybeLoadGate();
   }
 
@@ -728,7 +748,9 @@ class _ChainProxyTabScreenState extends State<ChainProxyTabScreen> {
       ] else if (!_loadingLibrary && profiles.isEmpty) ...<Widget>[
         const SizedBox(height: 4),
         _EmptyServers(
-          message: strings.chain(_source.isProxy ? 'empty_proxy' : 'empty'),
+          message: _source == ChainSource.protonVpn
+              ? strings.proton('empty_login')
+              : strings.chain(_source.isProxy ? 'empty_proxy' : 'empty'),
           actionLabel: widget.onManage == null || _source == ChainSource.protonVpn
               ? null
               : strings.chain('menu'),

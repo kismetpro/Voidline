@@ -7,8 +7,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:usque/models/app_models.dart';
 import 'package:usque/models/network_settings.dart';
 import 'package:usque/screens/about_screen.dart';
+import 'package:usque/screens/chain_proxy_screen.dart';
 import 'package:usque/screens/advanced_settings_screen.dart';
 import 'package:usque/screens/geo_direct_settings_screen.dart';
+import 'package:usque/screens/profiles_screen.dart';
 import 'package:usque/screens/proxy_screen.dart';
 import 'package:usque/screens/settings_screen.dart';
 import 'package:usque/state/app_controller.dart';
@@ -68,6 +70,51 @@ void main() {
     );
     expect(autoConnect, findsOneWidget);
     expect(top(autoConnect), lessThan(routing));
+  });
+
+  testWidgets('Settings hosts profile and proxy configuration rows', (
+    tester,
+  ) async {
+    final app = await pumpWorkflow(
+      tester,
+      WorkflowEngine(),
+      section: AppSection.settings,
+    );
+    final settings = find.byType(SettingsScreen);
+    for (final key in [
+      'settings-scenes',
+      'settings-accounts',
+      'settings-proxy',
+      'settings-chain-proxy',
+    ]) {
+      final row = find.byKey(ValueKey(key));
+      await tester.ensureVisible(row);
+      await tester.pumpAndSettle();
+      expect(row, findsOneWidget, reason: key);
+    }
+    Future<void> open(String key) async {
+      final row = find.byKey(ValueKey(key));
+      await tester.ensureVisible(row);
+      await tester.pumpAndSettle();
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+    }
+
+    await open('settings-scenes');
+    expect(find.byType(ProfilesScreen), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsScreen), findsOneWidget);
+    await open('settings-accounts');
+    expect(find.byType(AccountsPage), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsScreen), findsOneWidget);
+    await open('settings-chain-proxy');
+    expect(find.byType(ChainProxyScreen), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsScreen), findsOneWidget);
   });
 
   testWidgets('Settings Kill Switch shows the saved preference in every mode', (

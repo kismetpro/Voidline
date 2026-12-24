@@ -125,7 +125,7 @@ void main() {
         revision: imported.revision,
       ),
     );
-    expect(find.text('Office tunnel'), findsOneWidget);
+    expect(find.text('Office tunnel'), findsNWidgets(2));
     await tester.tap(
       find.byKey(const ValueKey('chain-mode-openvpn_custom')),
     );

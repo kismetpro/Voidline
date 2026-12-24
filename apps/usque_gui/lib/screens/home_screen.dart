@@ -154,7 +154,7 @@ class _DesktopHome extends StatelessWidget {
   static const double _readoutMin = 220;
 
   /// The traffic chart grows into spare window height up to this card height.
-  static const double _maxTrafficExtent = 420;
+  static const double _maxTrafficExtent = 460;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
