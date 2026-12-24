@@ -29,13 +29,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/GeorgeXie2333/usque-app/releases/latest"><img alt="En son sürümü indir" src="https://img.shields.io/github/v/release/GeorgeXie2333/usque-app?style=for-the-badge&label=Download&color=C2500C"></a>
+  <a href="https://github.com/GeorgeXie2333/usque-app/releases/latest"><img alt="En son sürümü indir" src="https://img.shields.io/github/v/release/GeorgeXie2333/usque-app?style=for-the-badge&label=Download&color=0056D2"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/GeorgeXie2333/usque-app/releases"><img alt="Toplam indirme" src="https://img.shields.io/github/downloads/GeorgeXie2333/usque-app/total?color=C2500C"></a>
+  <a href="https://github.com/GeorgeXie2333/usque-app/releases"><img alt="Toplam indirme" src="https://img.shields.io/github/downloads/GeorgeXie2333/usque-app/total?color=0056D2"></a>
   <img alt="Platformlar: Windows, macOS, Linux, Android" src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android-555555">
-  <a href="LICENSE.md"><img alt="AGPL-3.0 Lisansı" src="https://img.shields.io/badge/license-AGPL--3.0-C2500C.svg"></a>
+  <a href="LICENSE.md"><img alt="AGPL-3.0 Lisansı" src="https://img.shields.io/badge/license-AGPL--3.0-0056D2.svg"></a>
 </p>
 
 <p align="center">
@@ -75,8 +75,8 @@
 - **Yönlendirme ve reklam engelleme** — alan adları ve CIDR'ler için DIRECT / REJECT / PROXY kuralları, reklam (Ads) kuralları ve ülke tabanlı doğrudan yönlendirme.
 - **Şifreli DNS** — WARP çıkışı ve doğrudan kural sorguları için DoH veya DoT.
 - **Ağ tanılaması** — gecikme, paket kaybı ve 60 saniyelik eğilimler; derin kontroller yalnızca onaydan sonra yapılır.
-- **Senaryolar** — yaygın ağ kurulumlarını **Profiller** içinde kaydedin ve aralarında geçiş yapın.
-- **Uç nokta abonelikleri** — WARP hesap türüne (**Free**, **WARP+**, **Zero Trust**) göre eşleştirilen HTTPS düz metin MASQUE uç nokta listelerini içe aktarın, gerçek el sıkışma gecikmesini test edin, **Profiller** ile **Ana sayfa** üzerinden uç noktalar arasında hızla geçiş yapın ve abonelikleri senaryolara bağlayın. Bkz. [Uç nokta abonelikleri](docs/ENDPOINT_SUBSCRIPTIONS.md).
+- **Senaryolar** — yaygın ağ kurulumlarını **Ayarlar → Profiller** içinde kaydedin ve aralarında geçiş yapın.
+- **Uç nokta abonelikleri** — WARP hesap türüne (**Free**, **WARP+**, **Zero Trust**) göre eşleştirilen HTTPS düz metin MASQUE uç nokta listelerini içe aktarın, gerçek el sıkışma gecikmesini test edin, **Ayarlar → Profiller** ile **Ana sayfa** üzerinden uç noktalar arasında hızla geçiş yapın ve abonelikleri senaryolara bağlayın. Bkz. [Uç nokta abonelikleri](docs/ENDPOINT_SUBSCRIPTIONS.md).
 - **Gizlilik** — atlanamayan bir sunucu anahtarı doğrulaması, sistem kimlik bilgisi depoları, hassas verileri gizlenmiş yerel tanılama ve sıfır analitik.
 - **Platform entegrasyonu** — masaüstü sistem tepsisi ve kısayolları (Windows, Linux, macOS), Android Hızlı Ayarlar kutucuğu ve TV gezinmesi; açık ve koyu temalarla 21 dil.
 
@@ -138,7 +138,7 @@ flowchart LR
   warp -.-> chain -.-> net
   usque -.->|"DIRECT kuralları"| local -.-> net
 
-  classDef brand fill:#C2500C,stroke:#C2500C,color:#ffffff
+  classDef brand fill:#0056D2,stroke:#0056D2,color:#ffffff
   class usque brand
 ```
 
@@ -194,12 +194,12 @@ VPN/TUN (Windows, Linux, Android ve arka plan servisi kurulduktan sonra macOS'ta
 
 ### Senaryolar ve hesaplar
 
-- **Profiller** içindeki **[Yerel bağlantı senaryoları](docs/SCENARIOS.md)** hesap bağlamayı, zincir proxy'yi, uç noktaları, uç nokta IP tercihini ve aktarımı kaydeder. Kullanmadan önce değişiklikleri inceleyin ve gerekirse son geçişi geri alın; TUN/VPN ve proxy anahtarları, yönlendirme ve DNS genel kalır. Bir senaryoyu kaydetmek çalışan bağlantıyı değiştirmez; kaydedilen ve uygulanan durumlar ayrı kalır. Hesaplar **Hesapları yönet → Hesaplar** altındadır.
+- **Ayarlar → Profiller** içindeki **[Yerel bağlantı senaryoları](docs/SCENARIOS.md)** hesap bağlamayı, zincir proxy'yi, uç noktaları, uç nokta IP tercihini ve aktarımı kaydeder. Kullanmadan önce değişiklikleri inceleyin ve gerekirse son geçişi geri alın; TUN/VPN ve proxy anahtarları, yönlendirme ve DNS genel kalır. Bir senaryoyu kaydetmek çalışan bağlantıyı değiştirmez; kaydedilen ve uygulanan durumlar ayrı kalır. Hesaplar **Hesapları yönet → Hesaplar** altındadır.
 - **config.json içe ve dışa aktarma:** Consumer WARP® ve deneysel Zero Trust hesapları, upstream [usque](https://github.com/Diniboy1123/usque) komut satırının okuduğu ve yazdığı `config.json` biçimiyle içe ve dışa aktarılabilir. İçe aktarma yeni bir hesap ekler veya eksik ya da geçersiz giriş bilgilerini onarır; çalışan giriş bilgilerinin yerini hiçbir zaman almaz. Consumer içe aktarmalarında dosyadaki özel uç noktalar paylaşılan uç noktaların üzerine yazılmaz, hesaba bağlı seçili olmayan bir senaryo olarak kaydedilir; Zero Trust içe aktarmaları ise hesabın kayıtlı uç noktalarını uygular. Dışa aktarma onaydan sonra yapılır ve kimlik bilgileri düz metin olarak yazılır. Ayrıntılar için [config.json içe ve dışa aktarma](docs/CONFIG_IMPORT_EXPORT.md) belgesine bakın.
 
 ### Zincir proxy
 
-- WARP çıkışını **OpenVPN**, **WireGuard**, [**WireGuard üzerinden WARP**](docs/WARP_WIREGUARD.md), [**Proton VPN**](docs/PROTON_VPN.md), **VPN Gate**, **HTTP** veya **SOCKS5** üzerinden yapmak için **Proxy → Zincir proxy** sayfasını açın. Bir VPN yapılandırması içe aktarın veya bir proxy sunucusu ekleyin, ardından birini seçip uygulayın. Varsayılan olarak kapalıdır; bkz. [zincir proxy kılavuzu](docs/CHAIN_PROXY.md).
+- WARP çıkışını **OpenVPN**, **WireGuard**, [**WireGuard üzerinden WARP**](docs/WARP_WIREGUARD.md), [**Proton VPN**](docs/PROTON_VPN.md), **VPN Gate**, **HTTP** veya **SOCKS5** üzerinden yapmak için **Zincir proxy** sayfasını açın. Bir VPN yapılandırması içe aktarın veya bir proxy sunucusu ekleyin, ardından birini seçin; canlı sayfada seçim hemen kaydedilir ve uygulanır. Varsayılan olarak kapalıdır; bkz. [zincir proxy kılavuzu](docs/CHAIN_PROXY.md).
 - VPN, SOCKS5 ve HTTP çıkışı paylaşır; açık doğrudan kurallar yine uygulanır.
 - Yerel Proton VPN desteği WireGuard UDP çıkışlarıyla çalışır (Windows, Linux ve Android'de hesapla oturum açma, TOTP 2FA ve insan doğrulama bulmacalı misafir kurulumu; macOS'ta misafir kaydı ve gömülü doğrulama tarayıcısı olmadan hesapla oturum açma). Bkz. [Proton VPN kılavuzu](docs/PROTON_VPN.md).
 
@@ -217,7 +217,7 @@ VPN/TUN (Windows, Linux, Android ve arka plan servisi kurulduktan sonra macOS'ta
 
 ### Masaüstü ve Android
 
-- **Masaüstü (Windows, Linux, macOS):** Windows; durum rozetli sistem tepsisi ve sanal ağ bağdaştırıcısı/sistem proxy'si anahtarları, arka plan bildirimleri (5 saniyeden uzun yeniden bağlanma, bağlantı hatası ve bildirilen bir kesinti sonrası kurtarma), tek örnek etkinleştirme, başlangıçta çalıştırma, tepsiye kapatma, pencere konumunu hatırlama ve kısayollar (**Ctrl+1–4** sayfalar, **Ctrl+S** değişiklikleri uygula, **F5** VPN Gate veya tanılamayı yenile; bkz. [tepsi ve klavye kontrolleri](docs/INSTALLATION.md#tray-and-keyboard-controls)) sunar. Linux, GNOME/KDE/Cinnamon/DDE entegrasyonunu ve systemd arka plan servisini destekler; macOS pencere boyutunu ve konumunu korur ve yerel menü çubuğuyla çalışır.
+- **Masaüstü (Windows, Linux, macOS):** Windows; durum rozetli sistem tepsisi ve sanal ağ bağdaştırıcısı/sistem proxy'si anahtarları, arka plan bildirimleri (5 saniyeden uzun yeniden bağlanma, bağlantı hatası ve bildirilen bir kesinti sonrası kurtarma), tek örnek etkinleştirme, başlangıçta çalıştırma, tepsiye kapatma, pencere konumunu hatırlama ve kısayollar (**Ctrl+1–3** sayfalar, **Ctrl+S** değişiklikleri uygula, **F5** VPN Gate veya tanılamayı yenile; bkz. [tepsi ve klavye kontrolleri](docs/INSTALLATION.md#tray-and-keyboard-controls)) sunar. Linux, GNOME/KDE/Cinnamon/DDE entegrasyonunu ve systemd arka plan servisini destekler; macOS pencere boyutunu ve konumunu korur ve yerel menü çubuğuyla çalışır.
 - **Android:** Hızlı Ayarlar kutucuğu, başlatıcı kısayolları, önyükleme kurtarma ve TV gezinmesi.
 - **Android uygulama başına proxy** hesaplar genelinde tüm uygulamaya uygulanır. **Tüm uygulamalar VPN kullanır**, **Yalnızca seçilen uygulamaları proxy'le** (yeni kurulan uygulamalar seçilmelidir) veya **Seçilen uygulamaları hariç tut** (seçilen uygulamalar Voidline'nin DNS, reklam (Ads) veya yönlendirme kuralları olmadan doğrudan bağlanır; yeni kurulanlar dahil diğer tüm uygulamalar VPN'i kullanır) seçeneklerinden birini seçin. Her mod kendi uygulama listesini korur. Android **VPN'si olmayan bağlantıları engelle** açıkken VPN dışındaki uygulamalar tüneli atlamak yerine engellenir.
 - **Her yerde:** açık ve koyu temalarla yirmi bir dil.

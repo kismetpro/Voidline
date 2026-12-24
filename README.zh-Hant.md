@@ -29,13 +29,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/GeorgeXie2333/usque-app/releases/latest"><img alt="下載最新版本" src="https://img.shields.io/github/v/release/GeorgeXie2333/usque-app?style=for-the-badge&label=Download&color=C2500C"></a>
+  <a href="https://github.com/GeorgeXie2333/usque-app/releases/latest"><img alt="下載最新版本" src="https://img.shields.io/github/v/release/GeorgeXie2333/usque-app?style=for-the-badge&label=Download&color=0056D2"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/GeorgeXie2333/usque-app/releases"><img alt="總下載量" src="https://img.shields.io/github/downloads/GeorgeXie2333/usque-app/total?color=C2500C"></a>
+  <a href="https://github.com/GeorgeXie2333/usque-app/releases"><img alt="總下載量" src="https://img.shields.io/github/downloads/GeorgeXie2333/usque-app/total?color=0056D2"></a>
   <img alt="平台：Windows、macOS、Linux、Android" src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android-555555">
-  <a href="LICENSE.md"><img alt="AGPL-3.0 授權" src="https://img.shields.io/badge/license-AGPL--3.0-C2500C.svg"></a>
+  <a href="LICENSE.md"><img alt="AGPL-3.0 授權" src="https://img.shields.io/badge/license-AGPL--3.0-0056D2.svg"></a>
 </p>
 
 <p align="center">
@@ -75,8 +75,8 @@
 - **分流與廣告攔截** — 針對網域名稱和 CIDR 的 DIRECT／REJECT／PROXY 規則、Ads 廣告攔截和依國家直連。
 - **加密 DNS** — WARP 出口和直連規則的網域名稱查詢都可以使用 DoH 或 DoT。
 - **網路診斷** — 延遲、封包遺失和最近 60 秒趨勢；深度檢查需要你確認後才會執行。
-- **情境** — 在 **設定檔** 頁儲存常用網路設定並隨時切換。
-- **端點訂閱** — 依 WARP 帳戶類型（**Free**、**WARP+**、**Zero Trust**）匯入 HTTPS 純文字 MASQUE 端點清單，支援真實握手測速，可在 **設定檔** 和 **首頁** 快速切換端點並與情境動態繫結。請參閱[端點訂閱說明](docs/ENDPOINT_SUBSCRIPTIONS.md)。
+- **情境** — 在 **設定 → 設定檔** 頁儲存常用網路設定並隨時切換。
+- **端點訂閱** — 依 WARP 帳戶類型（**Free**、**WARP+**、**Zero Trust**）匯入 HTTPS 純文字 MASQUE 端點清單，支援真實握手測速，可在 **設定 → 設定檔** 和 **首頁** 快速切換端點並與情境動態繫結。請參閱[端點訂閱說明](docs/ENDPOINT_SUBSCRIPTIONS.md)。
 - **隱私** — 強制驗證伺服器公鑰，認證資料存放在系統認證資料庫，診斷在本機產生並移除敏感資訊，不做使用統計。
 - **平台整合** — 桌面端系統匣與快捷鍵（Windows、Linux、macOS）、Android 快速設定圖塊和電視遙控器導覽；21 種語言，淺色、深色主題。
 
@@ -138,7 +138,7 @@ flowchart LR
   warp -.-> chain -.-> net
   usque -.->|"直連規則"| local -.-> net
 
-  classDef brand fill:#C2500C,stroke:#C2500C,color:#ffffff
+  classDef brand fill:#0056D2,stroke:#0056D2,color:#ffffff
   class usque brand
 ```
 
@@ -194,12 +194,12 @@ Windows、Linux、Android（以及安裝背景服務後的 macOS）預設開啟 
 
 ### 情境與帳戶
 
-- **[本機網路情境](docs/SCENARIOS.md)**在 **設定檔** 頁儲存帳戶綁定、鏈式代理、端點、端點 IP 偏好與傳輸協定。可預覽後使用，並還原切換前的設定；虛擬網卡與代理開關、分流與 DNS 沿用全域設定。儲存情境不改變目前連線，頁面明確區分已儲存和已套用。帳戶在 **帳戶管理 → 帳戶** 中管理。
+- **[本機網路情境](docs/SCENARIOS.md)**在 **設定 → 設定檔** 頁儲存帳戶綁定、鏈式代理、端點、端點 IP 偏好與傳輸協定。可預覽後使用，並還原切換前的設定；虛擬網卡與代理開關、分流與 DNS 沿用全域設定。儲存情境不改變目前連線，頁面明確區分已儲存和已套用。帳戶在 **帳戶管理 → 帳戶** 中管理。
 - **匯入與匯出 config.json：** 個人版 WARP® 與實驗性 Zero Trust 帳戶都可以匯入、匯出為與上游 [usque](https://github.com/Diniboy1123/usque) 命令列相同格式的 `config.json`。匯入用於新增帳戶或修復缺失、無效的登入資訊，不會取代仍可使用的登入資訊：個人版匯入會將檔案中的非預設端點另存為繫結該帳戶的未選取情境（不直接覆蓋共用端點），Zero Trust 匯入則寫入該帳戶登記的端點。匯出需先確認，認證資料以明文寫入檔案。詳見[匯入與匯出 config.json](docs/CONFIG_IMPORT_EXPORT.md)。
 
 ### 鏈式代理
 
-- 在 **代理 → 鏈式代理** 中選擇 **OpenVPN**、**WireGuard**、[**WARP via WireGuard**](docs/WARP_WIREGUARD.md)、[**Proton VPN**](docs/PROTON_VPN.md)、**VPN Gate**、**HTTP** 或 **SOCKS5** 作為 WARP 之後的出口。VPN 設定支援檔案或文字匯入，HTTP/SOCKS5 透過表單新增，儲存後選用並套用。此功能預設關閉，詳見[鏈式代理指南](docs/CHAIN_PROXY.md)。
+- 在主要導覽的 **鏈式代理** 頁面中選擇 **OpenVPN**、**WireGuard**、[**WARP via WireGuard**](docs/WARP_WIREGUARD.md)、[**Proton VPN**](docs/PROTON_VPN.md)、**VPN Gate**、**HTTP** 或 **SOCKS5** 作為 WARP 之後的出口。VPN 設定支援檔案或文字匯入，HTTP/SOCKS5 透過表單新增；在線上頁面選擇後會立即儲存並套用。此功能預設關閉，詳見[鏈式代理指南](docs/CHAIN_PROXY.md)。
 - VPN、SOCKS5 和 HTTP 共用最終出口，明確指定的直連規則仍然生效。
 - 原生 Proton VPN 支援 WireGuard UDP 出口（Windows、Linux 和 Android 支援帳戶登入、TOTP 兩步驟驗證及帶人機拼圖驗證的遊客註冊；macOS 支援一般帳戶登入，不含遊客註冊和內建驗證瀏覽器）。詳見 [Proton VPN 指南](docs/PROTON_VPN.md)。
 
@@ -217,7 +217,7 @@ Windows、Linux、Android（以及安裝背景服務後的 macOS）預設開啟 
 
 ### 桌面與 Android
 
-- **桌面端（Windows、Linux、macOS）：** Windows 系統匣提供狀態標記以及虛擬網卡與系統代理開關；視窗在背景時，如果重新連線超過 5 秒、連線出錯或中斷後恢復，都會彈出系統通知；同時支援單一執行個體、開機啟動、關閉視窗最小化到系統匣、記住視窗位置及快捷鍵（**Ctrl+1～4** 切換頁面，**Ctrl+S** 套用變更，**F5** 重新整理 VPN Gate 或診斷，詳見[系統匣與快捷鍵操作](docs/INSTALLATION.md#tray-and-keyboard-controls)）。Linux 支援 GNOME/KDE/Cinnamon/DDE 桌面整合與 systemd 背景服務；macOS 會保留視窗位置與尺寸並整合系統選單列。
+- **桌面端（Windows、Linux、macOS）：** Windows 系統匣提供狀態標記以及虛擬網卡與系統代理開關；視窗在背景時，如果重新連線超過 5 秒、連線出錯或中斷後恢復，都會彈出系統通知；同時支援單一執行個體、開機啟動、關閉視窗最小化到系統匣、記住視窗位置及快捷鍵（**Ctrl+1～3** 切換頁面，**Ctrl+S** 套用變更，**F5** 重新整理 VPN Gate 或診斷，詳見[系統匣與快捷鍵操作](docs/INSTALLATION.md#tray-and-keyboard-controls)）。Linux 支援 GNOME/KDE/Cinnamon/DDE 桌面整合與 systemd 背景服務；macOS 會保留視窗位置與尺寸並整合系統選單列。
 - **Android：** 快速設定圖塊、啟動器捷徑、開機恢復和電視遙控器導覽。
 - **Android 個別應用程式代理** 對所有帳戶生效。可選擇 **所有應用程式皆使用 VPN**、**僅代理所選應用程式**（新安裝的應用程式需要手動勾選）或 **略過所選應用程式**（所選應用程式直接連線，不經過 Voidline 的 DNS、廣告封鎖與分流規則；其他應用程式包括新安裝的都使用 VPN）。兩種模式各自保存應用程式清單。如果同時啟用了系統的「封鎖未使用 VPN 的連線」，不使用 VPN 的應用程式將無法連線至網路。
 - **全平台：** 提供 21 種語言，以及淺色、深色主題。應用程式內可選擇「繁體中文（香港）」或「繁體中文（台灣）」，分別使用當地用語；本 README 使用通用繁體中文。

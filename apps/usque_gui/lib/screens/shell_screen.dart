@@ -323,7 +323,7 @@ class _ShellScreenState extends State<ShellScreen> {
     }
   }
 
-  /// Cmd/Ctrl+1–4 select a section; Escape and Alt+Left leave a subpage.
+  /// Cmd/Ctrl+1–3 select a section; Escape and Alt+Left leave a subpage.
   bool _handleShortcut(KeyEvent event) {
     if (event is! KeyDownEvent || !mounted || !routeChainIsCurrent(context)) {
       return false;

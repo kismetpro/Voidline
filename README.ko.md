@@ -29,13 +29,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/GeorgeXie2333/usque-app/releases/latest"><img alt="최신 버전 다운로드" src="https://img.shields.io/github/v/release/GeorgeXie2333/usque-app?style=for-the-badge&label=Download&color=C2500C"></a>
+  <a href="https://github.com/GeorgeXie2333/usque-app/releases/latest"><img alt="최신 버전 다운로드" src="https://img.shields.io/github/v/release/GeorgeXie2333/usque-app?style=for-the-badge&label=Download&color=0056D2"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/GeorgeXie2333/usque-app/releases"><img alt="총 다운로드 수" src="https://img.shields.io/github/downloads/GeorgeXie2333/usque-app/total?color=C2500C"></a>
+  <a href="https://github.com/GeorgeXie2333/usque-app/releases"><img alt="총 다운로드 수" src="https://img.shields.io/github/downloads/GeorgeXie2333/usque-app/total?color=0056D2"></a>
   <img alt="지원 플랫폼: Windows, macOS, Linux, Android" src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android-555555">
-  <a href="LICENSE.md"><img alt="AGPL-3.0 라이선스" src="https://img.shields.io/badge/license-AGPL--3.0-C2500C.svg"></a>
+  <a href="LICENSE.md"><img alt="AGPL-3.0 라이선스" src="https://img.shields.io/badge/license-AGPL--3.0-0056D2.svg"></a>
 </p>
 
 <p align="center">
@@ -75,8 +75,8 @@
 - **라우팅과 광고 차단** — 도메인과 CIDR에 대한 DIRECT/REJECT/PROXY 규칙, Ads, 국가별 직접 연결 라우팅.
 - **암호화 DNS** — WARP 출구와 직접 연결 규칙의 질의에 DoH 또는 DoT를 사용할 수 있습니다.
 - **네트워크 진단** — 지연 시간, 패킷 손실, 최근 60초 추이. 심층 검사는 확인을 받은 뒤에만 실행합니다.
-- **시나리오** — 자주 쓰는 네트워크 설정을 **프로필**에 저장하고 전환할 수 있습니다.
-- **엔드포인트 구독** — WARP 계정 등급(**Free**, **WARP+**, **Zero Trust**)별로 HTTPS 일반 텍스트 MASQUE 엔드포인트 목록을 가져와 실제 핸드셰이크 지연을 측정하고, **프로필**과 **홈**에서 빠르게 전환하거나 시나리오에 연결할 수 있습니다([설명서](docs/ENDPOINT_SUBSCRIPTIONS.md)).
+- **시나리오** — 자주 쓰는 네트워크 설정을 **설정 → 프로필**에 저장하고 전환할 수 있습니다.
+- **엔드포인트 구독** — WARP 계정 등급(**Free**, **WARP+**, **Zero Trust**)별로 HTTPS 일반 텍스트 MASQUE 엔드포인트 목록을 가져와 실제 핸드셰이크 지연을 측정하고, **설정 → 프로필**과 **홈**에서 빠르게 전환하거나 시나리오에 연결할 수 있습니다([설명서](docs/ENDPOINT_SUBSCRIPTIONS.md)).
 - **개인정보 보호** — 서버 공개 키 검증을 강제하고, 인증 정보는 운영체제의 자격 증명 저장소에 보관하며, 진단은 로컬에서 생성해 민감한 정보를 제거합니다. 사용 분석은 없습니다.
 - **플랫폼 통합** — 데스크톱 트레이 및 단축키(Windows, Linux, macOS), Android 빠른 설정 타일과 TV 리모컨 탐색. 21개 언어와 밝은 테마 및 어두운 테마.
 
@@ -138,7 +138,7 @@ flowchart LR
   warp -.-> chain -.-> net
   usque -.->|"직접 연결 규칙"| local -.-> net
 
-  classDef brand fill:#C2500C,stroke:#C2500C,color:#ffffff
+  classDef brand fill:#0056D2,stroke:#0056D2,color:#ffffff
   class usque brand
 ```
 
@@ -194,12 +194,12 @@ VPN/TUN(Windows, Linux, Android 및 백그라운드 서비스가 설치된 macOS
 
 ### 시나리오와 계정
 
-- **[로컬 연결 시나리오](docs/SCENARIOS.md)**는 **프로필**에 저장되며 계정 연결, 체인 프록시, 엔드포인트, 엔드포인트 IP 선호 설정 및 전송 방식을 포함합니다. 적용 전에 변경 내용을 확인하고 최근 전환을 복원할 수 있습니다. 가상 네트워크 어댑터 및 프록시 스위치, 라우팅, DNS는 전역 설정을 사용합니다. 시나리오를 저장해도 현재 연결은 바뀌지 않으며 저장 상태와 적용 상태를 구분합니다. 계정은 **계정 관리 → 계정**에서 관리합니다.
+- **[로컬 연결 시나리오](docs/SCENARIOS.md)**는 **설정 → 프로필**에 저장되며 계정 연결, 체인 프록시, 엔드포인트, 엔드포인트 IP 선호 설정 및 전송 방식을 포함합니다. 적용 전에 변경 내용을 확인하고 최근 전환을 복원할 수 있습니다. 가상 네트워크 어댑터 및 프록시 스위치, 라우팅, DNS는 전역 설정을 사용합니다. 시나리오를 저장해도 현재 연결은 바뀌지 않으며 저장 상태와 적용 상태를 구분합니다. 계정은 **계정 관리 → 계정**에서 관리합니다.
 - **config.json 가져오기 및 내보내기:** 개인용 WARP®와 실험적 Zero Trust 계정을 업스트림 [usque](https://github.com/Diniboy1123/usque) 명령줄과 같은 형식의 `config.json`으로 가져오고 내보낼 수 있습니다. 가져오기는 계정을 추가하거나 누락되었거나 잘못된 로그인 정보를 복구할 때 쓰며, 정상 작동하는 로그인 정보는 바꾸지 않습니다. 개인용 가져오기에서는 파일의 비기본 엔드포인트로 공유 엔드포인트를 덮어쓰지 않고 해당 계정에 연결된 미선택 시나리오로 저장하며, Zero Trust 가져오기에서는 파일에 등록된 엔드포인트를 해당 계정에 적용합니다. 내보내기는 확인 후 진행되며 자격 증명이 평문으로 기록됩니다. 자세한 내용은 [config.json 가져오기 및 내보내기](docs/CONFIG_IMPORT_EXPORT.md)를 참고하세요.
 
 ### 체인 프록시
 
-- **프록시 → 체인 프록시**에서 **OpenVPN**, **WireGuard**, [**WireGuard를 통한 WARP**](docs/WARP_WIREGUARD.md), [**Proton VPN**](docs/PROTON_VPN.md), **VPN Gate**, **HTTP**, **SOCKS5**를 WARP 뒤의 출구로 선택할 수 있습니다. VPN 구성을 가져오거나 프록시 서버를 추가한 뒤 하나를 선택하고 적용합니다. 기본값은 꺼짐입니다. [체인 프록시 가이드](docs/CHAIN_PROXY.md)를 참고하세요.
+- **체인 프록시** 페이지에서 **OpenVPN**, **WireGuard**, [**WireGuard를 통한 WARP**](docs/WARP_WIREGUARD.md), [**Proton VPN**](docs/PROTON_VPN.md), **VPN Gate**, **HTTP**, **SOCKS5**를 WARP 뒤의 출구로 선택할 수 있습니다. VPN 구성을 가져오거나 프록시 서버를 추가한 뒤 하나를 선택하면 라이브 화면에서 즉시 저장 및 적용됩니다. 기본값은 꺼짐입니다. [체인 프록시 가이드](docs/CHAIN_PROXY.md)를 참고하세요.
 - VPN, SOCKS5, HTTP는 같은 최종 출구를 사용하며, 명시적인 직접 연결 규칙은 계속 적용됩니다.
 - 네이티브 Proton VPN은 WireGuard UDP 출구를 지원합니다(Windows, Linux, Android에서는 계정 로그인, TOTP 2단계 인증 및 사람 인증 퍼즐을 포함한 게스트 등록을 지원하며, macOS에서는 일반 계정 로그인만 지원합니다). 자세한 내용은 [Proton VPN 가이드](docs/PROTON_VPN.md)를 참고하세요.
 
@@ -217,7 +217,7 @@ VPN/TUN(Windows, Linux, Android 및 백그라운드 서비스가 설치된 macOS
 
 ### 데스크톱과 Android
 
-- **데스크톱(Windows, Linux, macOS):** Windows는 트레이(상태 배지, 가상 네트워크 어댑터와 시스템 프록시 스위치), 백그라운드 알림(5초 이상 이어지는 재연결, 연결 오류, 중단 후 복구), 단일 인스턴스 활성화, 시작 시 실행, 창을 닫을 때 트레이로 최소화, 창 위치 기억 및 단축키(**Ctrl+1~4** 페이지 전환, **Ctrl+S** 변경 적용, **F5** VPN Gate 또는 진단 새로 고침, [트레이 및 키보드 조작](docs/INSTALLATION.md#tray-and-keyboard-controls))를 지원합니다. Linux는 GNOME/KDE/Cinnamon/DDE 통합과 systemd 백그라운드 서비스를 지원하며, macOS는 창 크기와 위치를 유지하고 네이티브 메뉴 막대와 통합됩니다.
+- **데스크톱(Windows, Linux, macOS):** Windows는 트레이(상태 배지, 가상 네트워크 어댑터와 시스템 프록시 스위치), 백그라운드 알림(5초 이상 이어지는 재연결, 연결 오류, 중단 후 복구), 단일 인스턴스 활성화, 시작 시 실행, 창을 닫을 때 트레이로 최소화, 창 위치 기억 및 단축키(**Ctrl+1~3** 페이지 전환, **Ctrl+S** 변경 적용, **F5** VPN Gate 또는 진단 새로 고침, [트레이 및 키보드 조작](docs/INSTALLATION.md#tray-and-keyboard-controls))를 지원합니다. Linux는 GNOME/KDE/Cinnamon/DDE 통합과 systemd 백그라운드 서비스를 지원하며, macOS는 창 크기와 위치를 유지하고 네이티브 메뉴 막대와 통합됩니다.
 - **Android:** 빠른 설정 타일, 런처 바로가기, 재부팅 후 복구, TV 리모컨 탐색.
 - **Android 앱별 프록시**는 모든 계정에 걸쳐 앱 전체에 적용됩니다. **모든 앱이 VPN을 사용합니다**, **선택한 앱만 프록시**(새로 설치한 앱은 직접 선택해야 함), **선택한 앱 제외**(선택한 앱은 Voidline의 DNS, 광고 차단, 라우팅 규칙을 거치지 않고 직접 연결되며, 새 앱을 포함한 다른 모든 앱은 VPN을 사용) 중에서 고를 수 있습니다. 각 모드는 자체 앱 목록을 유지합니다. Android의 **VPN 없는 연결 차단**도 켜져 있으면, VPN을 사용하지 않는 앱은 터널을 우회하는 대신 연결이 차단됩니다.
 - **모든 플랫폼:** 21개 언어와 밝은 테마 및 어두운 테마를 지원합니다.

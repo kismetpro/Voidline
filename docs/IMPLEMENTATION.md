@@ -303,7 +303,8 @@ the official Proton human-verification page. Desktop UI and engine remain unpriv
 
 - [x] Responsive Home, Accounts, Proxy, Settings, Advanced, and Diagnostics/About pages.
 - [x] Four-step permissions, terms, and Consumer WARP or experimental Zero Trust identity onboarding.
-- [x] White/orange visual system, dark mode, Lucide controls and bundled protocol, flag and brand assets.
+- [x] Blue Material 3 Expressive visual system with Monet dynamic colour, vector lightning-V brand mark, dark mode, Lucide controls and bundled protocol, flag and brand assets.
+- [x] Three-destination shell (Home, Chain proxy, Settings), immediate live chain-proxy selection with status tray, and package identifiers renamed to Voidline.
 - [x] Exact default endpoints, SNI, MTU, DNS, listener addresses, and reset action.
 - [x] Composable VPN/SOCKS5/HTTP outputs, Windows system-proxy dependency, and non-loopback listener warning.
 - [x] Proxy DNS through the current exit by default. The Proxy page DNS selector was removed; saved custom/system/proxy-server modes remain supported, with the local-DNS leak warning.

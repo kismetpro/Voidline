@@ -1,13 +1,13 @@
 # WARP® via WireGuard / WARP WireGuard 出口
 
-Open **Proxy → Chain proxy → WARP via WireGuard**. This source uses
+Open the **Chain proxy** destination in the main navigation, then choose **WARP via WireGuard**. This source uses
 `Application → MASQUE WARP → WireGuard WARP → Internet` on Windows, Linux,
 macOS, Android and Android TV. It requires CONNECT-IP. Selecting the source does not change
 the current connection or automatically switch the data-plane mode. Existing
 explicit direct rules still apply to application traffic; registration uses its
 dedicated tunnel path.
 
-打开**代理 → 链式代理 → WARP via WireGuard**。此来源在 Windows、Linux、macOS、Android 和
+打开主导航中的**链式代理**，再选择 **WARP via WireGuard**。此来源在 Windows、Linux、macOS、Android 和
 Android TV 上使用 MASQUE 外层承载 WARP WireGuard 出口，需要 CONNECT-IP。
 浏览此来源不会改变当前连接或自动切换数据平面模式。应用流量仍遵守已有的
 显式直连规则；注册使用专用隧道路径。
@@ -21,22 +21,28 @@ the MASQUE tunnel. Saving a configuration neither selects it nor connects it.
 The private key is encrypted using the same platform storage as imported
 configurations. The outer MASQUE identity is not converted or overwritten.
 
-Select a saved configuration; this also turns on the chain in the draft. Its
+Selecting a saved configuration on the live page also turns on the chain and
+saves immediately; a scene editor keeps the selection in its draft. Its
 **Endpoint IP** and **Port** then appear below the list; until a configuration
 is selected, that section only says so. An override accepts an IPv4 or IPv6
 literal and a port from 1 through 65535. **Reset** appears once an override
-exists and restores the configuration's original endpoint. Edits remain drafts until **Apply changes** or **Apply and reconnect**.
-A disconnected application remains disconnected after saving.
+exists and immediately restores and saves the configuration's original
+endpoint. Valid endpoint edits save after a short typing pause of about half a
+second; toggling or selecting another configuration while that pause is pending
+includes the pending endpoint in the save. A disconnected application remains
+disconnected after saving; a failed save stays recoverable with **Retry** in
+the bottom status tray.
 
 点击**生成 WARP 配置**可注册独立的免费 WireGuard 身份，也可导入或粘贴已有
 WARP WireGuard 配置。生成需要已有 MASQUE 账号及连接设置，注册请求经过
 MASQUE 隧道。保存配置不会自动选用或连接，私钥使用现有平台加密存储，
 不会转换或覆盖外层 MASQUE 身份。
 
-选择配置（同时在草稿中启用链式代理）后，列表下方显示**端点 IP** 和**端口**；
+在在线页面选择配置会同时启用链式代理并立即保存；场景编辑器将选择保留在草稿中。列表下方随后显示**端点 IP** 和**端口**；
 未选择配置时该区域只给出提示。IP 支持 IPv4／IPv6 字面地址，端口范围为 1–65535。
-存在覆盖值时显示**重置**，用于恢复原始配置端点。修改进入草稿，通过**应用修改**或**应用并重新连接**生效；未连接时
-应用只保存设置。原始私钥配置不会因修改端点而被重写。
+存在覆盖值时显示**重置**，用于恢复并立即保存原始配置端点。有效的端点修改在约半秒输入停顿后保存；
+停顿期间切换开关或选择其他配置时，待保存端点会一并写入。未连接时保存后仍保持断开；
+保存失败可在底部状态栏重试。原始私钥配置不会因修改端点而被重写。
 
 ## Connection retries / 连接重试
 

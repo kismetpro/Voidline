@@ -608,8 +608,9 @@ class _CustomChainEditorState extends State<_CustomChainEditor> {
     if (mounted) await _finishImport(outcome);
   }
 
-  /// Reloads the library and, when asked, selects the saved configuration
-  /// as an unapplied draft. Saving alone never changes a connection.
+  /// Reloads the library and, when asked, selects the saved configuration.
+  /// The live page saves that choice immediately; a scene draft keeps it
+  /// local until its choose-exit step. Saving alone never connects.
   Future<void> _finishImport(_ImportOutcome? outcome) async {
     if (outcome?.switchTo case final source?) {
       widget.onSwitchWithImport(source, outcome!.carried!);

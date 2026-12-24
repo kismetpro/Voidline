@@ -1,11 +1,11 @@
 # Endpoint subscriptions / 端点订阅
 
-Import HTTPS plain-text MASQUE endpoint lists in **Profiles → Subscriptions**,
+Import HTTPS plain-text MASQUE endpoint lists in **Settings → Profiles → Subscriptions**,
 match them strictly to a WARP account tier (**WARP Free**, **WARP+**, or
 **Zero Trust**), and switch endpoints in a single action without overwriting
 other account tiers or manual drafts.
 
-在 **配置 → 端点订阅** 中导入 HTTPS 纯文本 MASQUE 端点列表，按 WARP 账号类型
+在 **设置 → 配置 → 端点订阅** 中导入 HTTPS 纯文本 MASQUE 端点列表，按 WARP 账号类型
 （**WARP Free**、**WARP+** 或 **Zero Trust**）严格一对一匹配并单独保存，可在
 同一订阅内单步快速切换端点，而不覆盖其他类型账号的设置或手动草稿。
 

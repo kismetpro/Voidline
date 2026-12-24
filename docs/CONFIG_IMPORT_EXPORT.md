@@ -87,8 +87,8 @@ new account instead.
   shared network settings and sets its endpoint to **Custom** with the file's
   pair; a family missing from the file keeps the shared value. The scene is
   only added to the library: nothing is selected or applied, and a running
-  connection is unaffected. Use the scene from **Profiles** to connect through
-  the file's pair. No scene is created when the file has neither address (an
+  connection is unaffected. Use the scene from **Settings → Profiles** to
+  connect through the file's pair. No scene is created when the file has neither address (an
   export from an older Usque) or only the upstream defaults `162.159.198.1` and
   `2606:4700:103::`. When the library already holds 32 scenes, or the new scene
   would exceed the library's size limit, the account is still imported, only
