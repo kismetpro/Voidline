@@ -14,6 +14,7 @@ import '../ui/components.dart';
 import '../widgets/local_proxy_outputs.dart';
 import '../widgets/save_changes_bar.dart';
 import '../widgets/tv_text_input.dart';
+import '../widgets/unsaved_changes_guard.dart';
 
 ({String key, bool username})? proxyAuthError(
   String username,
@@ -61,6 +62,14 @@ class _ProxyScreenState extends State<ProxyScreen> {
   bool _validationAttempted = false;
   String? _saveError;
   String? _validationError;
+  ({
+    UsqueProfile profile,
+    String? message,
+    bool canRefresh,
+    bool refreshing,
+    bool canReconnect,
+  })?
+  _view;
 
   List<Object> get _values => [
     for (final field in _fields) field.text.trim(),
@@ -72,20 +81,55 @@ class _ProxyScreenState extends State<ProxyScreen> {
   @override
   void initState() {
     super.initState();
+    _view = _currentView();
+    widget.controller.addListener(_controllerChanged);
     _load(widget.controller.activeProfile.proxy);
+  }
+
+  ({
+    UsqueProfile profile,
+    String? message,
+    bool canRefresh,
+    bool refreshing,
+    bool canReconnect,
+  })
+  _currentView() {
+    final app = widget.controller;
+    final settings = app.networkSettings;
+    return (
+      profile: app.activeProfile,
+      message: app.networkSettingsMessage,
+      canRefresh: settings.canRefresh,
+      refreshing: settings.refreshing,
+      canReconnect: app.networkSettingsCanReconnect,
+    );
+  }
+
+  void _controllerChanged() {
+    if (!mounted) return;
+    final next = _currentView();
+    if (next == _view) return;
+    _view = next;
+    // Account switches and external changes may refresh clean fields. Never
+    // overwrite a shared-network draft or an in-flight apply with a snapshot.
+    if (!_dirty && !_saving) {
+      final proxy = next.profile.proxy;
+      if (_editingAccountId != next.profile.id ||
+          !listEquals(_proxyValues(proxy), _baseline)) {
+        _load(proxy);
+      }
+    }
+    setState(() {});
   }
 
   @override
   void didUpdateWidget(covariant ProxyScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // Account switches and external changes may refresh clean fields. Never
-    // overwrite a shared-network draft or an in-flight apply with a snapshot.
-    if (!_dirty && !_saving) {
-      final proxy = widget.controller.activeProfile.proxy;
-      if (_editingAccountId != widget.controller.activeProfile.id ||
-          !listEquals(_proxyValues(proxy), _baseline)) {
-        _load(proxy);
-      }
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_controllerChanged);
+      widget.controller.addListener(_controllerChanged);
+      _view = _currentView();
+      _load(widget.controller.activeProfile.proxy);
     }
   }
 
@@ -117,6 +161,7 @@ class _ProxyScreenState extends State<ProxyScreen> {
 
   @override
   void dispose() {
+    widget.controller.removeListener(_controllerChanged);
     for (final field in _fields) {
       field.dispose();
     }
@@ -261,8 +306,12 @@ class _ProxyScreenState extends State<ProxyScreen> {
         _validationError != null ||
         statusLabel != null ||
         onReconnect != null;
-    return Column(
-      children: [
+    return UnsavedChangesGuard(
+      strings: strings,
+      dirty: _dirty,
+      saving: _saving,
+      child: Column(
+        children: [
         Expanded(
           child: PageFrame(
             title: strings.get('proxy'),
@@ -351,7 +400,8 @@ class _ProxyScreenState extends State<ProxyScreen> {
             onSave: _save,
           ),
         ),
-      ],
+        ],
+      ),
     );
   }
 

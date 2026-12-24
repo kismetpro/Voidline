@@ -107,6 +107,7 @@ class _ChainProxyTabScreenState extends State<ChainProxyTabScreen> {
     }
     if (_app.chainLibraryRevision != _libraryRevision) {
       _libraryRevision = -1;
+      _libraryLoaded = false;
       _maybeLoadLibrary();
     }
   }
@@ -221,7 +222,8 @@ class _ChainProxyTabScreenState extends State<ChainProxyTabScreen> {
     if (_busy || app.networkShortcutsLocked) return;
     final profile = app.activeProfile;
     if (profile.chainEnabled == enabled) return;
-    if (enabled && !_storedSelection(profile)) {
+    if (enabled &&
+        (_source != profile.chainSource || !_storedSelection(profile))) {
       setState(() => _error = app.strings.chain('select_required'));
       return;
     }
@@ -283,7 +285,7 @@ class _ChainProxyTabScreenState extends State<ChainProxyTabScreen> {
     final exit = latest.chainExit;
     final same = exit?.source == profile.source && exit?.profileId == profile.id;
     final target = ChainExitSettings(
-      enabled: latest.chainEnabled,
+      enabled: true,
       source: profile.source,
       profileId: profile.id,
       revision: profile.revision,
@@ -317,7 +319,6 @@ class _ChainProxyTabScreenState extends State<ChainProxyTabScreen> {
     final app = _app;
     if (_busy || app.networkShortcutsLocked) return;
     final profile = app.activeProfile;
-    final enabled = profile.chainEnabled;
     setState(() {
       _preparing = true;
       _error = null;
@@ -333,12 +334,12 @@ class _ChainProxyTabScreenState extends State<ChainProxyTabScreen> {
       final saved = await app.saveNetwork(
         latest.copyWith(
           vpnGate: VpnGateSettings(
-            enabled: enabled,
+            enabled: true,
             serverId: server.id,
             configSha256: server.configSha256,
           ),
-          chainExit: ChainExitSettings(
-            enabled: enabled,
+          chainExit: const ChainExitSettings(
+            enabled: true,
             source: ChainSource.vpnGate,
           ),
         ),

@@ -261,12 +261,14 @@ class _ShellScreenState extends State<ShellScreen> {
 
   Future<void> _openProfilesInSettings(ProfilesDestination destination) async {
     final selectedController = controller;
-    if (!await _selectSection(AppSection.settings)) return;
-    await WidgetsBinding.instance.endOfFrame;
-    if (!mounted ||
-        controller != selectedController ||
-        controller.section != AppSection.settings) {
-      return;
+    if (controller.section != AppSection.settings) {
+      if (!await _selectSection(AppSection.settings)) return;
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted ||
+          controller != selectedController ||
+          controller.section != AppSection.settings) {
+        return;
+      }
     }
     final section = _sectionNavigators[AppSection.settings]?.currentState;
     if (section == null || section.closing) return;
@@ -274,12 +276,6 @@ class _ShellScreenState extends State<ShellScreen> {
     if (navigator == null) return;
     if (destination == ProfilesDestination.accounts &&
         _profilesRoute?.isCurrent == true) {
-      return;
-    }
-    if (!await section.closeSubpages()) return;
-    if (!mounted ||
-        controller != selectedController ||
-        controller.section != AppSection.settings) {
       return;
     }
     final Widget page;
@@ -557,8 +553,10 @@ class _ShellScreenState extends State<ShellScreen> {
         final railLabelStyle = _fitNavigationLabels(
           context,
           labels,
-          Theme.of(context).textTheme.labelMedium,
-          _railMinWidth - 16,
+          Theme.of(context).textTheme.labelLarge,
+          extended
+              ? _railMinExtendedWidth - _railMinWidth - 12
+              : _railMinWidth - 16,
         );
         final pages = <Widget>[
           // Home subscribes per block, so it takes the controller directly.
@@ -708,9 +706,7 @@ class _ShellScreenState extends State<ShellScreen> {
                                     excludeFromSemantics: true,
                                     child: Text(
                                       labels[index],
-                                      style: extended
-                                          ? null
-                                          : railLabelStyle,
+                                      style: railLabelStyle,
                                     ),
                                   ),
                                   padding: _destinationPadding,

@@ -185,7 +185,7 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.byType(AccountsPage), findsNothing);
-      expect(find.text('Scene 19'), findsOneWidget);
+      expect(scroll.position.pixels, before);
     },
   );
 
@@ -297,7 +297,7 @@ void main() {
   }
 
   testWidgets(
-    'account shortcut keeps confirmed older engines at the account root',
+    'account shortcut opens Accounts in Settings on confirmed older engines',
     (tester) async {
       final engine = WorkflowEngine();
       final app = await pumpWorkflow(tester, engine, section: AppSection.home);
@@ -305,7 +305,7 @@ void main() {
       app.openAccounts();
       await tester.pumpAndSettle();
       expect(app.section, AppSection.settings);
-      expect(find.byType(AccountsPage), findsNothing);
+      expect(find.byType(AccountsPage), findsOneWidget);
       expect(find.byType(AccountsScreen), findsOneWidget);
       expect(find.text(app.strings.get('new_profile')), findsOneWidget);
     },
