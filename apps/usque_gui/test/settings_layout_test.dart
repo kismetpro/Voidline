@@ -7,8 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:usque/models/app_models.dart';
 import 'package:usque/models/network_settings.dart';
 import 'package:usque/screens/about_screen.dart';
-import 'package:usque/screens/chain_proxy_screen.dart';
 import 'package:usque/screens/advanced_settings_screen.dart';
+import 'package:usque/screens/chain_proxy_screen.dart';
 import 'package:usque/screens/geo_direct_settings_screen.dart';
 import 'package:usque/screens/profiles_screen.dart';
 import 'package:usque/screens/proxy_screen.dart';
@@ -75,12 +75,11 @@ void main() {
   testWidgets('Settings hosts profile and proxy configuration rows', (
     tester,
   ) async {
-    final app = await pumpWorkflow(
+    await pumpWorkflow(
       tester,
       WorkflowEngine(),
       section: AppSection.settings,
     );
-    final settings = find.byType(SettingsScreen);
     for (final key in [
       'settings-scenes',
       'settings-accounts',

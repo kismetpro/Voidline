@@ -924,7 +924,6 @@ void main() {
             await tester.pumpWidget(
               RepaintBoundary(key: boundary, child: _host(app, fixture)),
             );
-            await tester.pumpAndSettle();
             final settingsRow = switch (fixture.scene) {
               _Scene.proxy ||
               _Scene.proxyPhone => const ValueKey('settings-proxy'),
