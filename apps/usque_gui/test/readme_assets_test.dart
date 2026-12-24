@@ -440,7 +440,7 @@ class _Backdrop extends CustomPainter {
         radius,
         Paint()
           ..color = dark
-              ? VoidlineColors.ember.withValues(alpha: 0.11 * strength)
+              ? VoidlineColors.blue.withValues(alpha: 0.11 * strength)
               : Color.lerp(Colors.white, const Color(0xFFFFE3CC), strength)!,
       );
     }

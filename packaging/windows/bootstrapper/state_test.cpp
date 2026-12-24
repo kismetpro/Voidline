@@ -18,19 +18,19 @@ int main(int argc, char** argv) {
   const auto check = [&failures](bool condition, const char* label) {
     if (!condition) { std::fprintf(stderr, "FAILED: %s\n", label); ++failures; }
   };
-  check(ThemeTokens(false).primary == RGB(180, 70, 10), "light brand accent");
-  check(ThemeTokens(true).primary == RGB(255, 182, 143), "dark brand accent");
+  check(ThemeTokens(false).primary == RGB(0, 86, 210), "light brand accent");
+  check(ThemeTokens(true).primary == RGB(178, 197, 255), "dark brand accent");
   check(ThemeTokens(false).on_primary == RGB(255, 255, 255), "light accent text");
-  check(ThemeTokens(true).on_primary == RGB(85, 33, 0), "dark accent text");
-  check(ThemeTokens(false).primary_pressed == RGB(162, 63, 9), "light pressed accent");
-  check(ThemeTokens(true).primary_pressed == RGB(230, 164, 129), "dark pressed accent");
-  check(ThemeTokens(false).canvas == RGB(255, 248, 245) && ThemeTokens(true).canvas == RGB(26, 18, 15),
+  check(ThemeTokens(true).on_primary == RGB(0, 43, 114), "dark accent text");
+  check(ThemeTokens(false).primary_pressed == RGB(0, 77, 189), "light pressed accent");
+  check(ThemeTokens(true).primary_pressed == RGB(160, 177, 230), "dark pressed accent");
+  check(ThemeTokens(false).canvas == RGB(250, 248, 255) && ThemeTokens(true).canvas == RGB(16, 19, 28),
         "canvas matches the Flutter theme");
   {
     using namespace paint;
     const Rgb background = Rgb::FromColorref(kLightTokens.canvas), track = Rgb::FromColorref(kLightTokens.hairline);
     const Rgb fill = Rgb::FromColorref(kLightTokens.primary), halted = Rgb::FromColorref(kLightTokens.caution);
-    check(fill.r == 0xB4 && fill.g == 0x46 && fill.b == 0x0A && fill.Dib() == 0x00B4460AU, "COLORREF to DIB order");
+    check(fill.r == 0x00 && fill.g == 0x56 && fill.b == 0xD2 && fill.Dib() == 0x00D25600U, "COLORREF to DIB order");
     Canvas rounded(40, 20, background);
     rounded.FillRounded({0, 0, 40, 20}, 10, fill);
     const Rgb edge = rounded.Pixel(2, 3);

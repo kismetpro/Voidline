@@ -628,6 +628,7 @@ class AppController extends ChangeNotifier {
   bool profileIdentitiesLoading = false;
   int _activeOperations = 0;
   bool updateChecksEnabled = true;
+  bool dynamicColorEnabled = true;
   bool startOnBoot = false;
   bool closeToTray = true;
   bool trayAvailable = true;
@@ -1129,6 +1130,8 @@ class AppController extends ChangeNotifier {
     _onboardingProfileId = _preferences?.getString('onboarding_profile_id');
     updateChecksEnabled =
         _preferences?.getBool('update_checks_enabled') ?? true;
+    dynamicColorEnabled =
+        _preferences?.getBool('dynamic_color_enabled') ?? true;
     themePreference = _enumByName(
       ThemePreference.values,
       _preferences?.getString('theme'),
@@ -3032,6 +3035,7 @@ class AppController extends ChangeNotifier {
           _onboardingSubmissionToken = null;
           _onboardingPollTimer?.cancel();
           updateChecksEnabled = true;
+          dynamicColorEnabled = true;
           hideFromRecents = false;
           hideFromRecentsKnown = true;
           recentsSettingsError = false;
@@ -3365,6 +3369,14 @@ class AppController extends ChangeNotifier {
     updateChecksEnabled = value;
     _notifyListeners();
     await _preferences?.setBool('update_checks_enabled', value);
+  }
+
+  /// Enables Material You (Monet) colours when the platform provides them.
+  Future<void> setDynamicColorEnabled(bool value) async {
+    if (dynamicColorEnabled == value) return;
+    dynamicColorEnabled = value;
+    _notifyListeners();
+    await _preferences?.setBool('dynamic_color_enabled', value);
   }
 
   Object? _perAppSaveToken;

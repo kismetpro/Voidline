@@ -13,6 +13,7 @@ import 'services/platform_shell_bridge.dart';
 import 'services/update_downloader.dart';
 import 'state/app_controller.dart';
 import 'state/window_frame.dart';
+import 'ui/dynamic_color_host.dart';
 import 'ui/voidline_theme.dart';
 import 'widgets/controller_selector.dart';
 import 'widgets/setup_handoff.dart';
@@ -23,6 +24,7 @@ typedef _BootstrapView = ({
   bool initialized,
   bool onboardingComplete,
   ThemePreference theme,
+  bool dynamicColor,
   LocalePreference locale,
   String catalogId,
   bool onboardingBusy,
@@ -127,6 +129,7 @@ class _UsqueBootstrapState extends State<UsqueBootstrap>
           startupError: controller.startupError,
           onboardingComplete: controller.onboardingComplete,
           theme: controller.themePreference,
+          dynamicColor: controller.dynamicColorEnabled,
           locale: controller.localePreference,
           catalogId: controller.strings.catalogId,
           onboardingBusy: controller.onboardingComplete
@@ -146,66 +149,69 @@ class _UsqueBootstrapState extends State<UsqueBootstrap>
           final locale = view.locale == LocalePreference.system
               ? null
               : AppStrings(view.locale).locale;
-          return MaterialApp(
-            title: 'Voidline',
-            debugShowCheckedModeBanner: false,
-            theme: VoidlineTheme.light(),
-            darkTheme: VoidlineTheme.dark(),
-            themeMode: themeMode,
-            locale: locale,
-            localeListResolutionCallback: (locales, _) => AppStrings(
-              view.locale,
-              systemLocale: locales?.firstOrNull,
-            ).locale,
-            supportedLocales: const <Locale>[
-              Locale('en'),
-              Locale('zh', 'CN'),
-              Locale('zh', 'HK'),
-              Locale('zh', 'TW'),
-              Locale('ja'),
-              Locale('ko'),
-              Locale('es'),
-              Locale('pt', 'BR'),
-              Locale('fr'),
-              Locale('nl'),
-              Locale('tr'),
-              Locale('ru'),
-              Locale('fa'),
-              Locale('ar'),
-              Locale('de'),
-              Locale('id'),
-              Locale('it'),
-              Locale('pl'),
-              Locale('th'),
-              Locale('uk'),
-              Locale('vi'),
-            ],
-            localizationsDelegates: GlobalMaterialLocalizations.delegates,
-            builder: (context, child) {
-              final content = WindowFrame.instance.enabled
-                  ? _WindowChrome(
-                      controller: controller,
-                      child: child ?? const SizedBox.shrink(),
-                    )
-                  : child ?? const SizedBox.shrink();
-              return VoidlineThemeScope(
-                child: TickerMode(
-                  enabled: view.uiVisible,
-                  child: widget.builder?.call(context, content) ?? content,
-                ),
-              );
-            },
-            home: !view.initialized
-                ? _LoadingScreen(
-                    controller: controller,
-                    error: view.startupError,
-                  )
-                : SetupHandoff(
-                    complete: view.onboardingComplete,
-                    setup: (exit) =>
-                        OnboardingScreen(controller: controller, exit: exit),
-                    shell: ShellScreen(controller: controller),
+          return VoidlineDynamicColorHost(
+            enabled: view.dynamicColor,
+            builder: (lightDynamic, darkDynamic) => MaterialApp(
+              title: 'Voidline',
+              debugShowCheckedModeBanner: false,
+              theme: VoidlineTheme.light(scheme: lightDynamic),
+              darkTheme: VoidlineTheme.dark(scheme: darkDynamic),
+              themeMode: themeMode,
+              locale: locale,
+              localeListResolutionCallback: (locales, _) => AppStrings(
+                view.locale,
+                systemLocale: locales?.firstOrNull,
+              ).locale,
+              supportedLocales: const <Locale>[
+                Locale('en'),
+                Locale('zh', 'CN'),
+                Locale('zh', 'HK'),
+                Locale('zh', 'TW'),
+                Locale('ja'),
+                Locale('ko'),
+                Locale('es'),
+                Locale('pt', 'BR'),
+                Locale('fr'),
+                Locale('nl'),
+                Locale('tr'),
+                Locale('ru'),
+                Locale('fa'),
+                Locale('ar'),
+                Locale('de'),
+                Locale('id'),
+                Locale('it'),
+                Locale('pl'),
+                Locale('th'),
+                Locale('uk'),
+                Locale('vi'),
+              ],
+              localizationsDelegates: GlobalMaterialLocalizations.delegates,
+              builder: (context, child) {
+                final content = WindowFrame.instance.enabled
+                    ? _WindowChrome(
+                        controller: controller,
+                        child: child ?? const SizedBox.shrink(),
+                      )
+                    : child ?? const SizedBox.shrink();
+                return VoidlineThemeScope(
+                  child: TickerMode(
+                    enabled: view.uiVisible,
+                    child: widget.builder?.call(context, content) ?? content,
                   ),
+                );
+              },
+              home: !view.initialized
+                  ? _LoadingScreen(
+                      controller: controller,
+                      error: view.startupError,
+                    )
+                  : SetupHandoff(
+                      complete: view.onboardingComplete,
+                      setup: (exit) =>
+                          OnboardingScreen(controller: controller, exit: exit),
+                      shell: ShellScreen(controller: controller),
+                    ),
+            ),
           );
         },
       ),

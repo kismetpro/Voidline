@@ -3595,14 +3595,7 @@ void main() {
     expect(find.text('Voidline'), findsOneWidget);
     expect(
       find.byWidgetPredicate(
-        (widget) =>
-            widget is Image &&
-            widget.image is AssetImage &&
-            <String>{
-              UsqueLogo.lightAsset,
-              UsqueLogo.darkAsset,
-            }.contains((widget.image as AssetImage).assetName) &&
-            widget.width == 40,
+        (widget) => widget is UsqueLogo && widget.size == 40,
       ),
       findsOneWidget,
     );
@@ -3846,14 +3839,7 @@ void main() {
       matching: find.text('Voidline'),
     );
     final Finder brandIcon = find.byWidgetPredicate(
-      (widget) =>
-          widget is Image &&
-          widget.image is AssetImage &&
-          <String>{
-            UsqueLogo.lightAsset,
-            UsqueLogo.darkAsset,
-          }.contains((widget.image as AssetImage).assetName) &&
-          widget.width == 30,
+      (widget) => widget is UsqueLogo && widget.size == 30,
     );
     final Finder homeIcon = find.descendant(
       of: rail,
@@ -3891,14 +3877,7 @@ void main() {
     expect(railWidget.extended, isFalse);
     expect(railWidget.labelType, NavigationRailLabelType.all);
     final Finder brandIcon = find.byWidgetPredicate(
-      (widget) =>
-          widget is Image &&
-          widget.image is AssetImage &&
-          <String>{
-            UsqueLogo.lightAsset,
-            UsqueLogo.darkAsset,
-          }.contains((widget.image as AssetImage).assetName) &&
-          widget.width == 30,
+      (widget) => widget is UsqueLogo && widget.size == 30,
     );
     expect(
       find.descendant(of: rail, matching: find.text('Voidline')),

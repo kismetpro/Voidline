@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Vector notification, shortcut and Quick Settings tile icon for Voidline. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M7,5h14L34,37l5,-17h-8l8,-15h17L43,35h9L30,59h-6L7,5z" />
+</vector>
