@@ -210,10 +210,7 @@ void main() {
         find.widgetWithText(SelectableText, '198.51.100.10'),
         findsOneWidget,
       );
-      expect(
-        find.widgetWithText(SelectableText, '2001:db8::10'),
-        findsNothing,
-      );
+      expect(find.widgetWithText(SelectableText, '2001:db8::10'), findsNothing);
       expect(
         tester
             .widget<Text>(find.byKey(const ValueKey('home-desktop-protocol')))
@@ -270,7 +267,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(MonoValue), findsNothing);
       expect(
-        tester.widget<Text>(find.byKey(const ValueKey('home-exit-ip'))).data,
+        tester
+            .widget<Text>(find.byKey(const ValueKey('home-desktop-exit-ip')))
+            .data,
         '—',
       );
       expect(tester.takeException(), isNull);

@@ -158,9 +158,7 @@ void main() {
     expect(find.text(app.strings.get('profile_required')), findsOneWidget);
   });
 
-  testWidgets('Profiles and Settings share one heading column', (
-    tester,
-  ) async {
+  testWidgets('Profiles and Settings share one heading column', (tester) async {
     final app = await pumpWorkflow(
       tester,
       WorkflowEngine(),
