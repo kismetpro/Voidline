@@ -121,9 +121,7 @@ pub extern "system" fn Java_io_github_kismetpro_voidline_NativeEngine_nativeIsRe
 }
 
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_io_github_kismetpro_voidline_NativeEngine_nativeCapabilities<
-    'local,
->(
+pub extern "system" fn Java_io_github_kismetpro_voidline_NativeEngine_nativeCapabilities<'local>(
     mut environment: EnvUnowned<'local>,
     _class: JClass<'local>,
 ) -> jstring {
@@ -4051,9 +4049,7 @@ fn continuous_connection_requested(json: &str) -> bool {
 }
 
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_io_github_kismetpro_voidline_NativeEngine_nativeWakeRecovery<
-    'local,
->(
+pub extern "system" fn Java_io_github_kismetpro_voidline_NativeEngine_nativeWakeRecovery<'local>(
     _environment: EnvUnowned<'local>,
     _class: JClass<'local>,
 ) {

@@ -58,9 +58,7 @@ def _gradient(size: int, start: tuple[int, int, int], end: tuple[int, int, int])
     for y in range(steps):
         for x in range(steps):
             t = (x + y) / (2 * (steps - 1))
-            pixels[x, y] = tuple(
-                round(a + (b - a) * t) for a, b in zip(start, end, strict=True)
-            )
+            pixels[x, y] = tuple(round(a + (b - a) * t) for a, b in zip(start, end, strict=True))
     return small.resize((size, size), Image.Resampling.BILINEAR).convert("RGBA")
 
 
