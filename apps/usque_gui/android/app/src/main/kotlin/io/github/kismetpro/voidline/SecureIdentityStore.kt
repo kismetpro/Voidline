@@ -244,6 +244,7 @@ internal class SecureIdentityStore(
     private companion object {
         val proxyLocks = ConcurrentHashMap<String, Any>()
         const val ANDROID_KEYSTORE = "AndroidKeyStore"
+
         // Legacy keystore alias kept after the Voidline package rename so
         // existing encrypted identity records remain readable.
         const val KEY_ALIAS = "io.github.georgexie2333.usque.identity.v1"

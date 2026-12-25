@@ -174,7 +174,8 @@ class VoidlineTokens extends ThemeExtension<VoidlineTokens> {
       tokens != null,
       'VoidlineTokens missing from Theme; use VoidlineTheme.light/dark',
     );
-    return tokens ?? _light;
+    return tokens ??
+        (Theme.of(context).brightness == Brightness.dark ? _dark : _light);
   }
 
   @override
@@ -241,6 +242,21 @@ class VoidlineTokens extends ThemeExtension<VoidlineTokens> {
     outbound: Color(0xFFB3266E),
     ringTrack: Color(0xFFC3C6D6),
     tint: 0.14,
+  );
+
+  static const VoidlineTokens _dark = VoidlineTokens(
+    canvas: Color(0xFF10131C),
+    hairline: Color(0xFF434654),
+    hairlineStrong: Color(0xFF8D909F),
+    brand: Color(0xFFB2C5FF),
+    brandSoft: Color(0xFF0040A1),
+    success: Color(0xFF7ED9A8),
+    caution: Color(0xFFF2B24C),
+    danger: Color(0xFFFFB4AB),
+    inbound: Color(0xFF82D3E6),
+    outbound: Color(0xFFFFB1CE),
+    ringTrack: Color(0xFF434654),
+    tint: 0.18,
   );
 }
 

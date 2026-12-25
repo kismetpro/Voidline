@@ -30,7 +30,7 @@ int main(int argc, char** argv) {
     using namespace paint;
     const Rgb background = Rgb::FromColorref(kLightTokens.canvas), track = Rgb::FromColorref(kLightTokens.hairline);
     const Rgb fill = Rgb::FromColorref(kLightTokens.primary), halted = Rgb::FromColorref(kLightTokens.caution);
-    check(fill.r == 0x00 && fill.g == 0x56 && fill.b == 0xD2 && fill.Dib() == 0x00D25600U, "COLORREF to DIB order");
+    check(fill.r == 0x00 && fill.g == 0x56 && fill.b == 0xD2 && fill.Dib() == 0x000056D2U, "COLORREF to DIB order");
     Canvas rounded(40, 20, background);
     rounded.FillRounded({0, 0, 40, 20}, 10, fill);
     const Rgb edge = rounded.Pixel(2, 3);
