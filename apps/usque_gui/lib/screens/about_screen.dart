@@ -83,7 +83,7 @@ class AboutScreen extends StatelessWidget {
               expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
               children: const <Widget>[
                 SelectableText(
-                  'IPC API: usque.v1',
+                  'IPC API: voidline.v1',
                   key: PageStorageKey<String>('app-ipc-api'),
                 ),
               ],

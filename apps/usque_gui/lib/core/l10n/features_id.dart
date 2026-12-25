@@ -54,6 +54,7 @@ const Map<String, String> kUiWorkflowId = <String, String>{
   'home_exit_region': 'Wilayah keluar',
   'home_kill_switch': 'Kill Switch',
   'home_traffic': 'Lalu lintas',
+  'home_total_traffic': 'Total lalu lintas',
   'home_traffic_window': '60 detik terakhir',
   'home_traffic_idle': 'Lalu lintas muncul setelah terhubung',
   'home_traffic_waiting': 'Menunggu data lalu lintas',

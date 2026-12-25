@@ -49,6 +49,7 @@ const Map<String, String> kUiWorkflowZhTw = <String, String>{
   'home_exit_region': '出口區域',
   'home_kill_switch': 'Kill Switch',
   'home_traffic': '流量',
+  'home_total_traffic': '總流量',
   'home_traffic_window': '過去 60 秒',
   'home_traffic_idle': '連線後顯示流量',
   'home_traffic_waiting': '等待流量資料',

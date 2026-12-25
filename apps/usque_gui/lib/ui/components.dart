@@ -523,7 +523,7 @@ class ContentList extends StatelessWidget {
 
 /// Insets shared by every list row.
 abstract final class RowInsets {
-  static const double horizontal = 8;
+  static const double horizontal = 16;
   static const double textIndent = 32;
   static const EdgeInsets tile = EdgeInsets.symmetric(
     horizontal: horizontal,
@@ -605,7 +605,7 @@ class ActionRow extends StatefulWidget {
   const ActionRow({
     required this.child,
     required this.onTap,
-    this.padding = const EdgeInsets.symmetric(horizontal: 8, vertical: 16),
+    this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
     this.minHeight = 56,
     super.key,
   });
@@ -1789,12 +1789,14 @@ class MonoValue extends StatefulWidget {
     required this.value,
     this.muted = false,
     this.size,
+    this.textAlign = TextAlign.end,
     super.key,
   });
 
   final String value;
   final bool muted;
   final double? size;
+  final TextAlign textAlign;
 
   @override
   State<MonoValue> createState() => _MonoValueState();
@@ -1809,7 +1811,7 @@ class _MonoValueState extends State<MonoValue> {
       bucket: _textStorage,
       child: SelectableText(
         widget.value,
-        textAlign: TextAlign.end,
+        textAlign: widget.textAlign,
         style: VoidlineTheme.address(
           context,
           size: widget.size,
@@ -1956,7 +1958,7 @@ class ExpressiveHeroCard extends StatelessWidget {
     );
     return M3ECard(
       variant: M3ECardVariant.filled,
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
       borderRadius: BorderRadius.circular(VoidlineRadii.card + 4),
       color: fill,
       elevation: 0,
@@ -2153,6 +2155,18 @@ String formatRate(int bytesPerSecond) {
     return '${(bytesPerSecond / (1000 * 1000)).toStringAsFixed(1)} MB/s';
   }
   return '${(bytesPerSecond / (1000 * 1000 * 1000)).toStringAsFixed(1)} GB/s';
+}
+
+String formatBytes(int bytes) {
+  if (bytes < 1024) return '$bytes B';
+  const units = <String>['KB', 'MB', 'GB', 'TB'];
+  var value = bytes / 1024;
+  var unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  return '${value.toStringAsFixed(1)} ${units[unit]}';
 }
 
 String formatDuration(Duration duration) {

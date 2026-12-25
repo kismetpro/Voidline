@@ -48,10 +48,14 @@ class VpnGateChainEditor extends StatefulWidget {
     this.onDraftGateLease,
     this.retainedGateDraft,
     this.onRetainPreparedGate,
+    this.rootTab = false,
     super.key,
   });
   final AppController controller;
   final bool active;
+
+  /// The full Chain proxy tab uses a compact directory header.
+  final bool rootTab;
   final GlobalKey<UnsavedChangesGuardState>? leaveGuardKey;
   final DateTime Function() now;
 
@@ -1048,20 +1052,33 @@ class _VpnGateChainEditorState extends State<VpnGateChainEditor>
               key: const ValueKey('chain-gate-directory'),
               title: strings.get('gate_servers'),
               gap: 12,
-              subtitle:
-                  '${strings.get('gate_source_metrics')} ${strings.get('gate_tcp_scope')}',
+              subtitle: widget.rootTab
+                  ? null
+                  : '${strings.get('gate_source_metrics')} ${strings.get('gate_tcp_scope')}',
               // Refresh belongs to the list it updates, beside its heading.
-              trailing: TextButton.icon(
-                key: const ValueKey('vpn-gate-refresh'),
-                onPressed: onRefresh,
-                icon: Icon(
-                  refreshing ? LucideIcons.x : LucideIcons.refreshCw,
-                  size: 18,
-                ),
-                label: Text(
-                  strings.get(refreshing ? 'cancel' : 'gate_refresh'),
-                ),
-              ),
+              trailing: widget.rootTab
+                  ? IconButton(
+                      key: const ValueKey('vpn-gate-refresh'),
+                      tooltip: strings.get(
+                        refreshing ? 'cancel' : 'gate_refresh',
+                      ),
+                      onPressed: onRefresh,
+                      icon: Icon(
+                        refreshing ? LucideIcons.x : LucideIcons.refreshCw,
+                        size: 20,
+                      ),
+                    )
+                  : TextButton.icon(
+                      key: const ValueKey('vpn-gate-refresh'),
+                      onPressed: onRefresh,
+                      icon: Icon(
+                        refreshing ? LucideIcons.x : LucideIcons.refreshCw,
+                        size: 18,
+                      ),
+                      label: Text(
+                        strings.get(refreshing ? 'cancel' : 'gate_refresh'),
+                      ),
+                    ),
               children: [
                 Text(
                   key: const ValueKey('vpn-gate-list-age'),

@@ -75,6 +75,7 @@ class HomeScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
+              const SizedBox(height: VoidlineSpace.s),
               notice,
               HomeChainSummary(
                 controller: controller,
@@ -83,7 +84,7 @@ class HomeScreen extends StatelessWidget {
               ),
               Panel(
                 key: const ValueKey('home-phone-hero'),
-                padding: const EdgeInsets.fromLTRB(16, 20, 16, 18),
+                padding: const EdgeInsets.fromLTRB(16, 28, 16, 22),
                 gradient: _homeHeroGradient(context),
                 child: HomeConnectionHero(
                   controller: controller,
@@ -92,14 +93,13 @@ class HomeScreen extends StatelessWidget {
                   banner: errorSlot,
                 ),
               ),
-              SizedBox(height: VoidlineSpace.xs + expansion * VoidlineSpace.m),
+              SizedBox(height: VoidlineSpace.m + expansion * VoidlineSpace.m),
               HomeTrafficCard(
                 controller: controller,
                 compact: true,
                 chartHeight: 64 + expansion * 24,
               ),
               const SizedBox(height: VoidlineSpace.m),
-              HomeStatusCard(controller: controller, strings: strings),
             ],
           ),
         ),
@@ -159,7 +159,6 @@ class _DesktopHome extends StatelessWidget {
     builder: (context, constraints) {
       final width = constraints.maxWidth;
       final largeText = MediaQuery.textScalerOf(context).scale(14) > 21;
-      final details = HomeDetails(controller: controller, strings: strings);
       final ring = !largeText && width >= 620
           ? (width >= 760 ? 208.0 : 184.0)
           : null;
@@ -175,7 +174,6 @@ class _DesktopHome extends StatelessWidget {
               controller: controller,
               strings: strings,
               ringSize: ring,
-              footer: details,
             ),
           ),
           const SizedBox(height: _cardGap),

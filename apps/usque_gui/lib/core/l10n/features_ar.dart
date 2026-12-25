@@ -50,6 +50,7 @@ const Map<String, String> kUiWorkflowAr = <String, String>{
   'home_exit_region': 'منطقة الخروج',
   'home_kill_switch': 'Kill Switch',
   'home_traffic': 'حركة البيانات',
+  'home_total_traffic': 'إجمالي حركة البيانات',
   'home_traffic_window': 'آخر 60 ثانية',
   'home_traffic_idle': 'تظهر حركة البيانات بعد الاتصال',
   'home_traffic_waiting': 'بانتظار بيانات الحركة',

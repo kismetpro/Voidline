@@ -29,17 +29,17 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/GeorgeXie2333/usque-app/releases/latest"><img alt="دانلود آخرین نسخه" src="https://img.shields.io/github/v/release/GeorgeXie2333/usque-app?style=for-the-badge&label=Download&color=0056D2"></a>
+  <a href="https://github.com/kismetpro/Voidline/releases/latest"><img alt="دانلود آخرین نسخه" src="https://img.shields.io/github/v/release/kismetpro/Voidline?style=for-the-badge&label=Download&color=0056D2"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/GeorgeXie2333/usque-app/releases"><img alt="مجموع دانلودها" src="https://img.shields.io/github/downloads/GeorgeXie2333/usque-app/total?color=0056D2"></a>
+  <a href="https://github.com/kismetpro/Voidline/releases"><img alt="مجموع دانلودها" src="https://img.shields.io/github/downloads/kismetpro/Voidline/total?color=0056D2"></a>
   <img alt="سکوها: Windows، macOS، Linux، Android" src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android-555555">
   <a href="LICENSE.md"><img alt="مجوز AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-0056D2.svg"></a>
 </p>
 
 <p align="center">
-  <a href="https://trendshift.io/repositories/203867?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-203867" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/203867" alt="GeorgeXie2333%2Fusque-app | Trendshift" width="250" height="55"/></a>
+  <a href="https://trendshift.io/repositories/203867?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-203867" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/203867" alt="kismetpro%2FVoidline | Trendshift" width="250" height="55"/></a>
 </p>
 
 <p align="center">
@@ -156,7 +156,7 @@ flowchart LR
 Windows x64 به پردازنده‌ای با پشتیبانی از **x86-64-v2** نیاز دارد؛ برای Windows ARM64 از بستهٔ بومی ARM64 استفاده کنید. اگر ABI دستگاه Android معلوم نیست، APK یکپارچهٔ بزرگ‌تر را که هر سه ABI را دارد به کار ببرید. هر نسخه همچنین دو فایل Windows MSI ویژهٔ به‌روزرسانی درون‌برنامه دارد؛ برای نصب دستی Windows از EXE استفاده کنید.
 
 > [!IMPORTANT]
-> **بسته‌های رسمی را فقط از [GitHub Releases](https://github.com/GeorgeXie2333/usque-app/releases) بگیرید.** خروجی‌های ساخت Pull Request، ساخت‌های محلی و باینری‌های بدون برچسب رسمی نیستند.
+> **بسته‌های رسمی را فقط از [GitHub Releases](https://github.com/kismetpro/Voidline/releases) بگیرید.** خروجی‌های ساخت Pull Request، ساخت‌های محلی و باینری‌های بدون برچسب رسمی نیستند.
 >
 > **پیش از نصب بررسی کنید.** SHA-256 بسته را با `SHA256SUMS` و چکیدهٔ فایل در GitHub مقایسه کنید، سپس اثرانگشت امضاکننده را که در یادداشت‌های انتشار آمده بررسی کنید. در Linux امضای Ed25519 فهرست بسته را هم بررسی کنید. اگر هر مقداری فرق داشت، متوقف شوید.
 >
@@ -249,7 +249,7 @@ iOS، توزیع فروشگاهی و CLI عمومی بیرون از محدوده
 
 ### macOS
 
-بسته‌های رسمی macOS (فایل‌های DMG برای Apple Silicon `arm64` و Intel `x86_64` روی macOS 13 و جدیدتر) با گواهی خودامضای پروژه در [GitHub Releases](https://github.com/GeorgeXie2333/usque-app/releases) منتشر می‌شوند (بدون notarization از سوی Apple).
+بسته‌های رسمی macOS (فایل‌های DMG برای Apple Silicon `arm64` و Intel `x86_64` روی macOS 13 و جدیدتر) با گواهی خودامضای پروژه در [GitHub Releases](https://github.com/kismetpro/Voidline/releases) منتشر می‌شوند (بدون notarization از سوی Apple).
 
 - **TUN/VPN سراسری و پروکسی سیستم (از v0.4.0):** برای فعال کردن TUN/VPN سراسری (همراه با حفاظت PF و بازیابی DNS/مسیر) و پروکسی سیستم، سرویس پس‌زمینهٔ macOS را در راه‌اندازی اولیه یا در **تنظیمات** نصب کنید. بدون نصب سرویس پس‌زمینه نیز پروکسی‌های محلی HTTP و SOCKS5 آمادهٔ استفاده‌اند.
 - **تأیید یک‌بارهٔ Keychain:** حساب‌ها و اطلاعات حساس مشترک با یک کلید خزانه در Keychain مهروموم می‌شوند تا پس از به‌روزرسانی برنامه به‌جای هر مورد، تنها یک بار تأیید خواسته شود.
@@ -294,13 +294,13 @@ Zero Trust ابتدا از نشانی‌های ثبت‌شده استفاده م
 
 ## مستندات و توسعه
 
-برای راه‌اندازی و راهنماهای عملی از [Wiki](https://github.com/GeorgeXie2333/usque-app/wiki/Home) شروع کنید. مرجع کامل در [فهرست مستندات](docs/README.md) است؛ بیشتر سندهای فنی به انگلیسی‌اند.
+برای راه‌اندازی و راهنماهای عملی از [Wiki](https://github.com/kismetpro/Voidline/wiki/Home) شروع کنید. مرجع کامل در [فهرست مستندات](docs/README.md) است؛ بیشتر سندهای فنی به انگلیسی‌اند.
 
 | نیاز | سند |
 | --- | --- |
 | نصب، به‌روزرسانی، حذف یا بازیابی | [نصب](docs/INSTALLATION.md) |
 | راه‌اندازی بومی مهمان یا حساب Proton | [راهنمای Proton VPN و محدودیت‌های فعلی](docs/PROTON_VPN.md) |
-| اتصال به Proton VPN از راه WARP | [راهنمای WireGuard over MASQUE](https://github.com/GeorgeXie2333/usque-app/wiki/Proton-VPN-over-MASQUE) |
+| اتصال به Proton VPN از راه WARP | [راهنمای WireGuard over MASQUE](https://github.com/kismetpro/Voidline/wiki/Proton-VPN-over-MASQUE) |
 | بررسی محلی کیفیت | [Network Doctor](docs/network-doctor.md) |
 | ساخت و آزمودن امن تغییرات | [مشارکت](CONTRIBUTING.md) |
 | وضعیت پیاده‌سازی و راستی‌آزمایی | [پیاده‌سازی](docs/IMPLEMENTATION.md) |
@@ -319,11 +319,11 @@ Zero Trust ابتدا از نشانی‌های ثبت‌شده استفاده م
 ## Star History
 
 <p align="center">
-  <a href="https://star-history.com/#GeorgeXie2333/usque-app&Date">
+  <a href="https://star-history.com/#kismetpro/Voidline&Date">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=GeorgeXie2333/usque-app&type=Date&theme=dark">
-      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=GeorgeXie2333/usque-app&type=Date">
-      <img alt="نمودار Star History" src="https://api.star-history.com/svg?repos=GeorgeXie2333/usque-app&type=Date">
+      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=kismetpro/Voidline&type=Date&theme=dark">
+      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=kismetpro/Voidline&type=Date">
+      <img alt="نمودار Star History" src="https://api.star-history.com/svg?repos=kismetpro/Voidline&type=Date">
     </picture>
   </a>
 </p>

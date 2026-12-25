@@ -243,6 +243,7 @@ class _ChainProxyScreenState extends State<ChainProxyScreen> {
         onDraftSelected: widget.draftProfile == null ? null : _selectDraft,
         preparedGateDraft: widget.preparedGateDraft,
         retainedGateDraft: _retainedGate,
+        rootTab: widget.rootTab,
         onRetainPreparedGate: widget.draftProfile == null
             ? null
             : _retainGateReference,
@@ -266,6 +267,7 @@ class _ChainProxyScreenState extends State<ChainProxyScreen> {
       draftProfile: widget.draftProfile,
       onDraftSelected: widget.draftProfile == null ? null : _selectDraft,
       onDraftGateLease: (selection) => _acceptedGate = selection,
+      rootTab: widget.rootTab,
     );
   }
 
@@ -315,55 +317,113 @@ class _ChainProxyScreenState extends State<ChainProxyScreen> {
               ),
       );
     }
+    final root = widget.rootTab;
+    final enableTile = RowTileTheme(
+      child: SwitchListTile.adaptive(
+        key: ValueKey(
+          _source == ChainSource.vpnGate
+              ? 'vpn-gate-toggle'
+              : 'chain-proxy-toggle',
+        ),
+        contentPadding: EdgeInsets.zero,
+        secondary: RowLeadingIcon(LucideIcons.link, emphasized: enabled),
+        title: Text(strings.chain('enable')),
+        subtitle: Text(strings.chain('scope')),
+        value: enabled,
+        onChanged: onEnabledChanged,
+      ),
+    );
+    final Widget top;
+    if (root) {
+      final scheme = Theme.of(context).colorScheme;
+      final dark = Theme.of(context).brightness == Brightness.dark;
+      top = Panel(
+        key: const ValueKey('chain-root-overview'),
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+        gradient: LinearGradient(
+          begin: AlignmentDirectional.topStart,
+          end: AlignmentDirectional.bottomEnd,
+          colors: <Color>[
+            Color.lerp(
+              scheme.surfaceContainerLow,
+              scheme.primaryContainer,
+              dark ? 0.24 : 0.22,
+            )!,
+            scheme.surfaceContainerLow,
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            enableTile,
+            if (widget.draftProfile == null) ...<Widget>[
+              const SizedBox(height: 8),
+              Divider(
+                height: 1,
+                color: VoidlineTokens.of(context).hairline,
+              ),
+              const SizedBox(height: 12),
+              ChainCurrentConnection(
+                controller: _app,
+                configuredEnabled: _app.activeProfile.chainEnabled,
+                embedded: true,
+              ),
+            ],
+            const SizedBox(height: 12),
+            Divider(height: 1, color: VoidlineTokens.of(context).hairline),
+            const SizedBox(height: 12),
+            ChainSourcePicker(
+              controller: _app,
+              source: _source,
+              onChanged: _switch,
+              embedded: true,
+            ),
+            if (warning != null) ...<Widget>[
+              const SizedBox(height: 12),
+              warning,
+            ],
+          ],
+        ),
+      );
+    } else {
+      top = PanelStack(
+        spacing: 20,
+        children: [
+          enableTile,
+          // The running exit comes before browsing, so a failure stays
+          // in view whichever source is open below.
+          if (widget.draftProfile == null)
+            ChainCurrentConnection(
+              controller: _app,
+              configuredEnabled: _app.activeProfile.chainEnabled,
+            ),
+          ChainSourcePicker(
+            controller: _app,
+            source: _source,
+            onChanged: _switch,
+          ),
+          ?warning,
+        ],
+      );
+    }
     final content = <Widget>[
       SliverToBoxAdapter(
         child: Padding(
-          padding: const EdgeInsets.only(bottom: 20),
-          child: PanelStack(
-            spacing: 20,
-            children: [
-              RowTileTheme(
-                child: SwitchListTile.adaptive(
-                  key: ValueKey(
-                    _source == ChainSource.vpnGate
-                        ? 'vpn-gate-toggle'
-                        : 'chain-proxy-toggle',
-                  ),
-                  contentPadding: EdgeInsets.zero,
-                  secondary: const RowLeadingIcon(LucideIcons.link),
-                  title: Text(strings.chain('enable')),
-                  subtitle: Text(strings.chain('scope')),
-                  value: enabled,
-                  onChanged: onEnabledChanged,
-                ),
-              ),
-              // The running exit comes before browsing, so a failure stays
-              // in view whichever source is open below.
-              if (widget.draftProfile == null)
-                ChainCurrentConnection(
-                  controller: _app,
-                  configuredEnabled: _app.activeProfile.chainEnabled,
-                ),
-              ChainSourcePicker(
-                controller: _app,
-                source: _source,
-                onChanged: _switch,
-              ),
-              ?warning,
-            ],
-          ),
+          padding: EdgeInsets.only(bottom: root ? 16 : 20),
+          child: top,
         ),
       ),
       ...slivers,
     ];
-    if (widget.rootTab) {
+    if (root) {
       return Column(
         key: const ValueKey('chain-proxy-root'),
         children: <Widget>[
           Expanded(
             child: PageFrame(
               title: title,
-              subtitle: subtitle,
+              showHeading: false,
               contentWidth: 880,
               slivers: content,
             ),
@@ -408,6 +468,7 @@ class _CustomChainEditor extends StatefulWidget {
     this.draftProfile,
     this.onDraftSelected,
     this.onDraftGateLease,
+    this.rootTab = false,
     super.key,
   });
   final AppController controller;
@@ -422,6 +483,7 @@ class _CustomChainEditor extends StatefulWidget {
   final UsqueProfile? draftProfile;
   final ValueChanged<UsqueProfile>? onDraftSelected;
   final ValueChanged<ScenarioGateLease?>? onDraftGateLease;
+  final bool rootTab;
   @override
   State<_CustomChainEditor> createState() => _CustomChainEditorState();
 }
@@ -1344,7 +1406,7 @@ class _CustomChainEditorState extends State<_CustomChainEditor> {
           SliverToBoxAdapter(
             child: ContentSection(
               title: strings.chain('profiles'),
-              gap: 12,
+              gap: widget.rootTab ? 10 : 12,
               children: [
                 Wrap(spacing: 8, runSpacing: 8, children: actions),
                 const SizedBox(height: 12),

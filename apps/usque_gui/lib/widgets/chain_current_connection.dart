@@ -37,10 +37,14 @@ class ChainCurrentConnection extends StatelessWidget {
   const ChainCurrentConnection({
     required this.controller,
     required this.configuredEnabled,
+    this.embedded = false,
     super.key,
   });
   final AppController controller;
   final bool configuredEnabled;
+
+  /// Renders without the section heading when hosted inside another card.
+  final bool embedded;
 
   @override
   Widget build(BuildContext context) =>
@@ -151,11 +155,7 @@ class ChainCurrentConnection extends StatelessWidget {
       style: theme.textTheme.bodyMedium,
     );
 
-    return ContentSection(
-      key: const ValueKey('chain-current-connection'),
-      title: strings.chain('current'),
-      gap: 8,
-      child: PanelStack(
+    final details = PanelStack(
         spacing: 6,
         children: [
           Semantics(
@@ -284,7 +284,18 @@ class ChainCurrentConnection extends StatelessWidget {
                 ),
               ),
         ],
-      ),
+      );
+    if (widget.embedded) {
+      return KeyedSubtree(
+        key: const ValueKey('chain-current-connection'),
+        child: details,
+      );
+    }
+    return ContentSection(
+      key: const ValueKey('chain-current-connection'),
+      title: strings.chain('current'),
+      gap: 8,
+      child: details,
     );
   }
 }

@@ -55,6 +55,7 @@ const Map<String, String> kUiWorkflowIt = <String, String>{
   'home_exit_region': 'Regione di uscita',
   'home_kill_switch': 'Kill Switch',
   'home_traffic': 'Traffico',
+  'home_total_traffic': 'Traffico totale',
   'home_traffic_window': 'Ultimi 60 secondi',
   'home_traffic_idle': 'Il traffico appare dopo la connessione',
   'home_traffic_waiting': 'In attesa dei dati di traffico',

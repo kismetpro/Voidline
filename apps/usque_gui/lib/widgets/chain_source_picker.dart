@@ -19,11 +19,15 @@ class ChainSourcePicker extends StatelessWidget {
     required this.controller,
     required this.source,
     required this.onChanged,
+    this.embedded = false,
     super.key,
   });
   final AppController controller;
   final ChainSource source;
   final ValueChanged<ChainSource> onChanged;
+
+  /// Renders a quiet inline label instead of a full section heading.
+  final bool embedded;
 
   /// Below this width the current choice opens a sheet with all sources.
   static const double compactBelowWidth = 600;
@@ -221,10 +225,7 @@ class ChainSourcePicker extends StatelessWidget {
         );
       }
 
-      return ContentSection(
-        title: strings.chain('source'),
-        gap: 10,
-        child: LayoutBuilder(
+      final body = LayoutBuilder(
           builder: (context, constraints) {
             if (constraints.maxWidth < compactBelowWidth) {
               return Align(
@@ -279,7 +280,27 @@ class ChainSourcePicker extends StatelessWidget {
               ],
             );
           },
-        ),
+        );
+      if (!embedded) {
+        return ContentSection(
+          title: strings.chain('source'),
+          gap: 10,
+          child: body,
+        );
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Text(
+            strings.chain('source'),
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 8),
+          body,
+        ],
       );
     },
   );
