@@ -3565,8 +3565,13 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('Home'), findsWidgets);
     expect(find.text('Connection information'), findsNothing);
-    expect(find.byKey(const ValueKey('home-total-traffic')), findsOneWidget);
-    expect(find.byKey(const ValueKey('home-exit-ip')), findsOneWidget);
+    Finder infoKey(String name) => find.byWidgetPredicate(
+      (widget) =>
+          widget.key == ValueKey('home-$name') ||
+          widget.key == ValueKey('home-desktop-$name'),
+    );
+    expect(infoKey('total-traffic'), findsOneWidget);
+    expect(infoKey('exit-ip'), findsOneWidget);
     for (final key in [
       'home-tun-switch',
       if (defaultTargetPlatform == TargetPlatform.windows)

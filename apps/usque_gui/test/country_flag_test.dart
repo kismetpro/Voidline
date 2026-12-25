@@ -161,7 +161,11 @@ void main() {
               );
               await tester.pumpAndSettle();
               final details = find.byKey(
-                const ValueKey('home-exit-ip-tile'),
+                ValueKey(
+                  platform == TargetPlatform.android
+                      ? 'home-exit-ip-tile'
+                      : 'home-desktop-exit-ip-tile',
+                ),
               );
               await tester.ensureVisible(details);
               await tester.pumpAndSettle();

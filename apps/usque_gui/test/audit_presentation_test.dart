@@ -257,7 +257,10 @@ void main() {
         await tester.pumpWidget(page());
         await tester.pumpAndSettle();
         expect(find.byType(MonoValue), findsOneWidget);
-        expect(find.byType(EmptyValue), findsNothing);
+        expect(
+          find.descendant(of: info, matching: find.byType(EmptyValue)),
+          findsNothing,
+        );
       }
       app.snapshot = const EngineSnapshot(
         phase: ConnectionPhase.disconnected,

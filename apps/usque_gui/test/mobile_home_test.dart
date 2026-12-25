@@ -293,6 +293,7 @@ void main() {
       );
       expect(address, findsOneWidget);
 
+      fixture.engine.current = const EngineSnapshot();
       fixture.app.snapshot = const EngineSnapshot();
       await fixture.app.refreshSnapshot();
       await tester.pumpAndSettle();
