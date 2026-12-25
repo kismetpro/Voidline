@@ -711,10 +711,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(engine.saves, 1);
       expect(engine.fields, ['chain_exit', 'vpn_gate']);
-      expect(
-        find.text('Select a saved configuration to apply.'),
-        findsNothing,
-      );
+      expect(find.text('Select a saved configuration to apply.'), findsNothing);
       expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
       expect(app.activeProfile.chainExit!.enabled, isTrue);
       expect(app.activeProfile.chainExit!.profileId, imported.id);
@@ -2216,40 +2213,41 @@ void main() {
     },
   );
 
-  testWidgets('save and select imports, saves and selects at once without connecting', (
-    tester,
-  ) async {
-    final engine = ChainEngine();
-    final app = await hostChain(tester, engine);
-    await tester.tap(find.text('Paste configuration'));
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      fieldWithLabel('Configuration text'),
-      '[Interface]\nPrivateKey = fixture\n[Peer]\nEndpoint = vpn.example:51820\n',
-    );
-    await tester.pump(const Duration(milliseconds: 700));
-    await tester.pumpAndSettle();
-    expect(engine.actions, contains('preview'));
-    await tester.tap(find.byKey(const ValueKey('chain-import-save-select')));
-    await tester.pumpAndSettle();
-    expect(engine.actions, contains('import'));
-    expect(find.byType(Dialog), findsNothing);
-    expect(engine.saves, 1);
-    expect(engine.fields, ['chain_exit', 'vpn_gate']);
-    expect(
-      tester
-          .widget<SwitchListTile>(
-            find.byKey(const ValueKey('chain-proxy-toggle')),
-          )
-          .value,
-      isTrue,
-    );
-    expect(app.activeProfile.chainExit!.enabled, isTrue);
-    expect(app.activeProfile.chainExit!.profileId, imported.id);
-    expect(app.activeProfile.chainExit!.revision, imported.revision);
-    expect(find.text('Pending selection: vpn.example'), findsNothing);
-    expect(app.snapshot.isConnected, isFalse);
-  });
+  testWidgets(
+    'save and select imports, saves and selects at once without connecting',
+    (tester) async {
+      final engine = ChainEngine();
+      final app = await hostChain(tester, engine);
+      await tester.tap(find.text('Paste configuration'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        fieldWithLabel('Configuration text'),
+        '[Interface]\nPrivateKey = fixture\n[Peer]\nEndpoint = vpn.example:51820\n',
+      );
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pumpAndSettle();
+      expect(engine.actions, contains('preview'));
+      await tester.tap(find.byKey(const ValueKey('chain-import-save-select')));
+      await tester.pumpAndSettle();
+      expect(engine.actions, contains('import'));
+      expect(find.byType(Dialog), findsNothing);
+      expect(engine.saves, 1);
+      expect(engine.fields, ['chain_exit', 'vpn_gate']);
+      expect(
+        tester
+            .widget<SwitchListTile>(
+              find.byKey(const ValueKey('chain-proxy-toggle')),
+            )
+            .value,
+        isTrue,
+      );
+      expect(app.activeProfile.chainExit!.enabled, isTrue);
+      expect(app.activeProfile.chainExit!.profileId, imported.id);
+      expect(app.activeProfile.chainExit!.revision, imported.revision);
+      expect(find.text('Pending selection: vpn.example'), findsNothing);
+      expect(app.snapshot.isConnected, isFalse);
+    },
+  );
 
   testWidgets('the proxy form can save and select in one step', (tester) async {
     final engine = ChainEngine()

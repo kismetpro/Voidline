@@ -213,8 +213,7 @@ const Map<String, String> kViCatalog = <String, String>{
   'theme_light': 'Sáng',
   'theme_dark': 'Tối',
   'dynamic_color': 'Màu động',
-  'dynamic_color_help':
-      'Lấy màu từ hình nền hoặc màu nhấn của hệ thống.',
+  'dynamic_color_help': 'Lấy màu từ hình nền hoặc màu nhấn của hệ thống.',
   'language': 'Ngôn ngữ',
   'language_system': 'Hệ thống',
   'language_en': 'English',

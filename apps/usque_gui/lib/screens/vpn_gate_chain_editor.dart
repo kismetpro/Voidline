@@ -272,8 +272,7 @@ class _VpnGateChainEditorState extends State<VpnGateChainEditor>
         _restoreStored();
       } else {
         _saveError =
-            _controller.networkSettings.saveError ==
-                'VPN_GATE_SELECTION_STALE'
+            _controller.networkSettings.saveError == 'VPN_GATE_SELECTION_STALE'
             ? 'gate_select_again'
             : 'gate_save_error';
         _retrySaveAvailable = true;
@@ -633,11 +632,7 @@ class _VpnGateChainEditorState extends State<VpnGateChainEditor>
       switchMode
           ? selected.copyWith(dataPlane: DataPlaneMode.connectIp)
           : selected,
-      changedFields: [
-        'vpn_gate',
-        'chain_exit',
-        if (switchMode) 'data_plane',
-      ],
+      changedFields: ['vpn_gate', 'chain_exit', if (switchMode) 'data_plane'],
     );
     if (!mounted) return;
     setState(() {
@@ -940,9 +935,7 @@ class _VpnGateChainEditorState extends State<VpnGateChainEditor>
             message: strings.chain('l4'),
             action: FilledButton.tonalIcon(
               key: const ValueKey('vpn-gate-switch-mode'),
-              onPressed: busy
-                  ? null
-                  : () => unawaited(_save(switchMode: true)),
+              onPressed: busy ? null : () => unawaited(_save(switchMode: true)),
               icon: const Icon(LucideIcons.zap, size: 18),
               label: Text(strings.chain('switch_mode')),
             ),
@@ -961,9 +954,7 @@ class _VpnGateChainEditorState extends State<VpnGateChainEditor>
                     child: Text(
                       strings.get('gate_preparing'),
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.onSurfaceVariant,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ),

@@ -2,10 +2,8 @@ import 'package:dynamic_color/dynamic_color.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Builds a subtree from the current Monet/dynamic light and dark schemes.
-typedef VoidlineDynamicColorBuilder = Widget Function(
-  ColorScheme? lightDynamic,
-  ColorScheme? darkDynamic,
-);
+typedef VoidlineDynamicColorBuilder =
+    Widget Function(ColorScheme? lightDynamic, ColorScheme? darkDynamic);
 
 /// Resolves Material You (Monet) colours from the platform.
 ///

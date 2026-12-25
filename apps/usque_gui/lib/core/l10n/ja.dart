@@ -201,8 +201,7 @@ const Map<String, String> kJaCatalog = <String, String>{
   'theme_light': 'ライト',
   'theme_dark': 'ダーク',
   'dynamic_color': 'ダイナミック カラー',
-  'dynamic_color_help':
-      '壁紙やシステムのアクセント カラーから配色を生成します。',
+  'dynamic_color_help': '壁紙やシステムのアクセント カラーから配色を生成します。',
   'language': '言語',
   'language_system': 'システム',
   'language_en': 'English',

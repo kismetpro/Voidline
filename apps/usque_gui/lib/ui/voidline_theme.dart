@@ -167,8 +167,9 @@ class VoidlineTokens extends ThemeExtension<VoidlineTokens> {
   }
 
   static VoidlineTokens of(BuildContext context) {
-    final VoidlineTokens? tokens = Theme.of(context)
-        .extension<VoidlineTokens>();
+    final VoidlineTokens? tokens = Theme.of(
+      context,
+    ).extension<VoidlineTokens>();
     assert(
       tokens != null,
       'VoidlineTokens missing from Theme; use VoidlineTheme.light/dark',
@@ -241,7 +242,6 @@ class VoidlineTokens extends ThemeExtension<VoidlineTokens> {
     ringTrack: Color(0xFFC3C6D6),
     tint: 0.14,
   );
-
 }
 
 /// The Voidline Material 3 Expressive theme.

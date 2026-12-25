@@ -391,9 +391,7 @@ void main() {
             await tester.ensureVisible(node);
             await tester.tap(node);
           } else {
-            await tester.tap(
-              find.byKey(const ValueKey('chain-proxy-toggle')),
-            );
+            await tester.tap(find.byKey(const ValueKey('chain-proxy-toggle')));
           }
           await tester.pumpAndSettle();
           expect(find.byType(AlertDialog), findsNothing);

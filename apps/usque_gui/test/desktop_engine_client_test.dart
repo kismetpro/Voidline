@@ -691,9 +691,7 @@ void main() {
     test('native event channel reopens after end of stream', () async {
       if (!Platform.isWindows) return;
 
-      const events = EventChannel(
-        'io.github.kismetpro.voidline/engine_events',
-      );
+      const events = EventChannel('io.github.kismetpro.voidline/engine_events');
       var listens = 0;
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;

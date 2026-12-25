@@ -96,9 +96,7 @@ void main() {
   test(
     'snapshotEvents wraps Android maps as non-null snapshot events',
     () async {
-      const events = EventChannel(
-        'io.github.kismetpro.voidline/engine_events',
-      );
+      const events = EventChannel('io.github.kismetpro.voidline/engine_events');
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockStreamHandler(
             events,
@@ -156,9 +154,7 @@ void main() {
   test(
     'Android events update outputs when TUN and listeners disappear',
     () async {
-      const events = EventChannel(
-        'io.github.kismetpro.voidline/engine_events',
-      );
+      const events = EventChannel('io.github.kismetpro.voidline/engine_events');
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       messenger.setMockStreamHandler(

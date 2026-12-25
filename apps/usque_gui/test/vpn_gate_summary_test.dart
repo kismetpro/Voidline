@@ -185,10 +185,7 @@ void main() {
       expect(engine.saves, 2);
       expect(engine.fields, ['vpn_gate', 'chain_exit']);
       expect(app.activeProfile.vpnGate.enabled, isFalse);
-      expect(
-        app.activeProfile.vpnGate.configSha256,
-        'new-confirmed-version',
-      );
+      expect(app.activeProfile.vpnGate.configSha256, 'new-confirmed-version');
       expect(app.activeProfile.chainExit!.source, ChainSource.vpnGate);
       expect(app.activeProfile.chainExit!.enabled, isFalse);
       expect(
@@ -247,7 +244,10 @@ void main() {
       );
       expect(find.byKey(const ValueKey('vpn-gate-apply')), findsNothing);
       expect(find.byType(VpnGateSelectionBar), findsNothing);
-      expect(find.byKey(const ValueKey('vpn-gate-selection-bar')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('vpn-gate-selection-bar')),
+        findsNothing,
+      );
     },
   );
 
