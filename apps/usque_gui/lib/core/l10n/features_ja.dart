@@ -49,6 +49,7 @@ const Map<String, String> kUiWorkflowJa = <String, String>{
   'home_exit_region': '出口リージョン',
   'home_kill_switch': 'Kill Switch',
   'home_traffic': 'トラフィック',
+  'home_total_traffic': '合計トラフィック',
   'home_traffic_window': '直近 60 秒',
   'home_traffic_idle': '接続後に通信量を表示',
   'home_traffic_waiting': '通信量データを待っています',

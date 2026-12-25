@@ -52,6 +52,7 @@ const Map<String, String> kUiWorkflowVi = <String, String>{
   'home_exit_region': 'Khu vực lối ra',
   'home_kill_switch': 'Kill Switch',
   'home_traffic': 'Lưu lượng',
+  'home_total_traffic': 'Tổng lưu lượng',
   'home_traffic_window': '60 giây gần nhất',
   'home_traffic_idle': 'Lưu lượng sẽ hiển thị sau khi kết nối',
   'home_traffic_waiting': 'Đang chờ dữ liệu lưu lượng',

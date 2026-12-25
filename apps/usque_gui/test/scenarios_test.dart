@@ -459,7 +459,7 @@ void main() {
   });
 
   testWidgets(
-    'phone scene readout stays close to the card edge and Kill Switch',
+    'phone Home omits the status card while Settings still opens scenes',
     (tester) async {
       final engine = SceneEngine();
       final app = await pumpWorkflow(
@@ -472,29 +472,16 @@ void main() {
       app.engineCapabilities = await engine.getCapabilities();
       await app.scenarios.refresh();
       await tester.pumpAndSettle();
-      final link = find.byKey(const ValueKey('home-scene-link'));
-      await tester.ensureVisible(link);
+      expect(find.byKey(const ValueKey('home-status')), findsNothing);
+      expect(find.byKey(const ValueKey('home-scene-link')), findsNothing);
+      expect(find.byKey(const ValueKey('home-traffic')), findsOneWidget);
+      app.selectSection(AppSection.settings);
       await tester.pumpAndSettle();
-      final label = find.descendant(
-        of: link,
-        matching: find.text(app.strings.get('scenario_current')),
-      );
-      final card = tester.getRect(find.byKey(const ValueKey('home-status')));
-      final selected = tester.getRect(label);
-      final kill = tester.getRect(
-        find.byKey(const ValueKey('home-kill-switch')),
-      );
-      expect(selected.top - card.top, lessThanOrEqualTo(24));
-      expect(kill.top - selected.bottom, lessThanOrEqualTo(20));
-      expect(tester.getSize(link).height, greaterThanOrEqualTo(48));
-      // With saved scenes the row opens a switcher; Profiles is its last entry.
-      await tester.tap(link);
+      final scenes = find.byKey(const ValueKey('settings-scenes'));
+      await tester.ensureVisible(scenes);
       await tester.pumpAndSettle();
-      expect(app.section, AppSection.home);
-      expect(find.byKey(const ValueKey('home-scene-scene-a')), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('home-scene-manage')));
+      await tester.tap(scenes);
       await tester.pumpAndSettle();
-      expect(app.section, AppSection.settings);
       expect(find.text('Daily'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
@@ -1864,18 +1851,17 @@ void main() {
     });
   }
 
-  for (final phone in [false, true]) {
+  {
     testWidgets(
-      'Home switches scenes in place through the same preview (phone: $phone)',
+      'desktop Home switches scenes in place through the same preview',
       (tester) async {
         final engine = richSceneEngine()..extraState = {};
         final app = await pumpWorkflow(
           tester,
           engine,
           section: AppSection.home,
-          size: phone ? const Size(424, 924) : const Size(1280, 900),
+          size: const Size(1280, 900),
         );
-        if (phone) app.localePreference = LocalePreference.simplifiedChinese;
         app.profiles = engine.storedProfiles;
         app.engineCapabilities = await engine.getCapabilities();
         await app.scenarios.refresh();

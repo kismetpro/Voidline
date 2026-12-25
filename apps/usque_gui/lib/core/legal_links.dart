@@ -15,4 +15,4 @@ const List<(String labelKey, String url)> kCloudflareLegalLinks = [
   ),
 ];
 
-const String kSourceCodeUrl = 'https://github.com/GeorgeXie2333/usque-app';
+const String kSourceCodeUrl = 'https://github.com/kismetpro/Voidline';

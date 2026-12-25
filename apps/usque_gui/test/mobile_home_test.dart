@@ -142,7 +142,22 @@ void main() {
       for (final direction in ['download', 'upload']) {
         expect(rate(direction), '—');
       }
-      expect(tester.getSize(chart).height, height);
+      expect(tester.getSize(chart).height, greaterThanOrEqualTo(96));
+      expect(tester.getSize(chart).height, greaterThanOrEqualTo(height));
+      expect(
+        tester
+            .widget<Text>(
+              find.byKey(const ValueKey('home-desktop-total-traffic')),
+            )
+            .data,
+        '—',
+      );
+      expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('home-desktop-protocol')))
+            .data,
+        '—',
+      );
       expect(_chart(tester).download, isEmpty);
       expect(_chart(tester).upload, isEmpty);
     },
@@ -209,16 +224,6 @@ void main() {
         moreOrLessEquals(tester.getRect(find.byType(PageFrame)).bottom - 34),
       );
 
-      await tester.tap(
-        find.text(fixture.app.strings.get('connection_details')),
-      );
-      await tester.pumpAndSettle();
-      // Details grow the session card; the chart gives way, never the
-      // page margin, until it reaches its minimum.
-      final expanded = tester.getSize(chart).height;
-      expect(expanded, lessThanOrEqualTo(open));
-      expect(expanded, greaterThanOrEqualTo(96));
-
       tester.view.physicalSize = const Size(1200, 600);
       await tester.pumpAndSettle();
       expect(tester.getSize(chart).height, 96);
@@ -229,30 +234,24 @@ void main() {
   );
 
   testWidgets(
-    'connected Android home details keep selectable values bounded',
+    'connected Android info centre keeps selectable values and totals',
     (tester) async {
       final fixture = _Fixture()..sample(1);
       fixture.app.localePreference = LocalePreference.simplifiedChinese;
       await _show(tester, fixture, size: const Size(424, 924));
-      final details = find.text(fixture.app.strings.get('connection_details'));
-      await tester.ensureVisible(details);
-      await tester.pumpAndSettle();
-      await tester.tap(details);
-      await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.byType(ErrorWidget), findsNothing);
+      expect(find.text('实时流量'), findsNothing);
+      expect(find.byKey(const ValueKey('home-status')), findsNothing);
       final address = find.widgetWithText(SelectableText, '198.51.100.10');
       expect(address, findsOneWidget);
       expect(tester.getSize(address).height, lessThan(100));
       expect(find.widgetWithText(SelectableText, 'HTTP/3'), findsNothing);
+      Text value(String key) => tester.widget<Text>(find.byKey(ValueKey(key)));
+      expect(value('home-total-traffic').data, formatBytes(2048 + 1024));
+      expect(value('home-protocol').data, 'HTTP/3 · IPv4');
+      expect(find.byKey(const ValueKey('home-exit-ip-tile')), findsOneWidget);
 
-      final tile = find.byKey(const PageStorageKey('home-connection-details'));
-      Object? expansionState() {
-        final context = tester.element(tile);
-        return PageStorage.of(context).readState(context);
-      }
-
-      expect(expansionState(), isTrue);
       String? copied;
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         SystemChannels.platform,
@@ -276,61 +275,38 @@ void main() {
       final editable = tester.state<EditableTextState>(
         find.descendant(of: address, matching: find.byType(EditableText)),
       );
-      expect(editable.widget.controller.selection.isCollapsed, isFalse);
       editable.selectAll(SelectionChangedCause.toolbar);
       editable.copySelection(SelectionChangedCause.toolbar);
       await tester.pump();
       expect(copied, '198.51.100.10');
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpAndSettle();
-      expect(expansionState(), isTrue);
 
-      for (var iteration = 0; iteration < 3; iteration++) {
-        fixture.sample(iteration + 2);
-        await fixture.app.refreshSnapshot();
-        await tester.pump(const Duration(seconds: 1));
-        await tester.ensureVisible(details);
-        await tester.pumpAndSettle();
-        await tester.tap(details);
-        await tester.pumpAndSettle();
-        expect(expansionState(), isFalse);
-        expect(address, findsNothing);
-        await tester.tap(details);
-        await tester.pumpAndSettle();
-        expect(expansionState(), isTrue);
-        expect(address, findsOneWidget);
-      }
+      fixture.sample(2);
+      await fixture.app.refreshSnapshot();
+      await tester.pumpAndSettle();
+      expect(value('home-total-traffic').data, formatBytes(4096 + 2048));
+      expect(address, findsOneWidget);
+
       fixture.engine.current = const EngineSnapshot();
+      fixture.app.snapshot = const EngineSnapshot();
       await fixture.app.refreshSnapshot();
       await tester.pumpAndSettle();
       expect(address, findsNothing);
-      fixture.sample(8);
-      await fixture.app.refreshSnapshot();
-      await tester.pumpAndSettle();
-      expect(address, findsOneWidget);
-      expect(expansionState(), isTrue);
-      fixture.app.selectSection(AppSection.settings);
-      await tester.pumpAndSettle();
-      fixture.app.selectSection(AppSection.home);
-      await tester.pumpAndSettle();
-      expect(expansionState(), isTrue);
-      expect(address, findsOneWidget);
-      // Recreate the compact subtree while retaining the route's PageStorage.
-      tester.view.physicalSize = const Size(1280, 900);
-      await tester.pumpAndSettle();
-      tester.view.physicalSize = const Size(424, 924);
-      await tester.pumpAndSettle();
-      expect(expansionState(), isTrue);
-      expect(address, findsOneWidget);
+      expect(value('home-total-traffic').data, '—');
+      expect(value('home-protocol').data, '—');
+      expect(
+        tester.widget<Text>(find.byKey(const ValueKey('home-exit-ip'))).data,
+        '—',
+      );
       expect(find.byType(ErrorWidget), findsNothing);
       expect(tester.takeException(), isNull);
-      expect(fixture.engine.qualityRequests, 0);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.android),
   );
 
   testWidgets(
-    'expanded Android details fit small screens, landscape and large text',
+    'Android info centre fits small screens, landscape and large text',
     (tester) async {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetDevicePixelRatio);
@@ -359,15 +335,10 @@ void main() {
                   ),
                 );
                 await tester.pumpAndSettle();
-                final details = find.text(
-                  fixture.app.strings.get('connection_details'),
-                );
-                await tester.ensureVisible(details);
+                final info = find.byKey(const ValueKey('home-traffic'));
+                await tester.ensureVisible(info);
                 await tester.pumpAndSettle();
-                await tester.tap(details);
-                await tester.pump(const Duration(milliseconds: 100));
                 expect(tester.takeException(), isNull);
-                await tester.pumpAndSettle();
                 final address = find.widgetWithText(
                   SelectableText,
                   '198.51.100.10',
@@ -401,62 +372,60 @@ void main() {
     variant: TargetPlatformVariant.only(TargetPlatform.android),
   );
 
-  testWidgets(
-    'mobile home centres the control above its traffic and status cards',
-    (tester) async {
-      final fixture = _Fixture()
-        ..sample(0)
-        ..sample(1)
-        ..sample(2);
-      await _show(tester, fixture);
-      expect(find.byType(StatusPill), findsNothing);
-      final ring = tester.getRect(find.byType(ConnectionRing));
-      expect(ring.center.dx, closeTo(375 / 2, 0.1));
-      final traffic = tester.getRect(
-        find.byKey(const ValueKey('home-traffic')),
-      );
-      final status = tester.getRect(find.byKey(const ValueKey('home-status')));
-      expect(traffic.top, greaterThan(ring.bottom));
-      expect(status.top, greaterThan(traffic.bottom));
-      expect(find.byType(Panel), findsNWidgets(3));
-      expect(find.text('Singapore'), findsOneWidget);
-      expect(
-        tester.getRect(find.text('Singapore')).top,
-        greaterThan(ring.bottom),
-      );
-      expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('home-protocol')),
-          matching: find.text('HTTP/3 · IPv4'),
-        ),
-        findsOneWidget,
-      );
-      expect(find.text('198.51.100.10'), findsNothing);
-      expect(
-        tester.widget<LiveDuration>(find.byType(LiveDuration)).since,
-        fixture.since,
-      );
-      expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('home-status')),
-          matching: find.text('Kill Switch'),
-        ),
-        findsOneWidget,
-      );
-      // The account opens Accounts from the page heading.
-      expect(find.byKey(const ValueKey('home-account-chip')), findsOneWidget);
-      for (final key in ['home-network-quality', 'home-diagnostics']) {
-        expect(find.byKey(ValueKey(key)), findsNothing);
-      }
-      expect(find.text('Connection details'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-      fixture.app.selectSection(AppSection.settings);
-      await tester.pumpAndSettle();
-      expect(find.text('Network quality'), findsOneWidget);
-      expect(find.text('Diagnostics'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    },
-  );
+  testWidgets('mobile home centres the control above its information centre', (
+    tester,
+  ) async {
+    final fixture = _Fixture()
+      ..sample(0)
+      ..sample(1)
+      ..sample(2);
+    await _show(tester, fixture);
+    expect(find.byType(StatusPill), findsNothing);
+    final ring = tester.getRect(find.byType(ConnectionRing));
+    expect(ring.center.dx, closeTo(375 / 2, 0.1));
+    final header = tester.getRect(
+      find.byKey(const ValueKey('home-account-chip')),
+    );
+    expect(ring.top, greaterThan(header.bottom + 40));
+    final info = tester.getRect(find.byKey(const ValueKey('home-traffic')));
+    expect(info.top, greaterThan(ring.bottom));
+    expect(find.byType(Panel), findsNWidgets(2));
+    expect(find.byKey(const ValueKey('home-status')), findsNothing);
+    expect(find.text('Traffic'), findsNothing);
+    expect(find.text('Singapore'), findsOneWidget);
+    expect(
+      tester.getRect(find.text('Singapore')).top,
+      greaterThan(ring.bottom),
+    );
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('home-protocol'))).data,
+      'HTTP/3 · IPv4',
+    );
+    expect(find.text('198.51.100.10'), findsOneWidget);
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('home-total-traffic')))
+          .data,
+      formatBytes(4096 + 2048),
+    );
+    expect(
+      tester.widget<LiveDuration>(find.byType(LiveDuration)).since,
+      fixture.since,
+    );
+    expect(find.text('Kill Switch'), findsNothing);
+    expect(find.text('Connection details'), findsNothing);
+    // The account opens Accounts from the page heading.
+    expect(find.byKey(const ValueKey('home-account-chip')), findsOneWidget);
+    for (final key in ['home-network-quality', 'home-diagnostics']) {
+      expect(find.byKey(ValueKey(key)), findsNothing);
+    }
+    expect(tester.takeException(), isNull);
+    fixture.app.selectSection(AppSection.settings);
+    await tester.pumpAndSettle();
+    expect(find.text('Network quality'), findsOneWidget);
+    expect(find.text('Diagnostics'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'traffic curves use timestamped samples including unchanged rates',
@@ -488,11 +457,17 @@ void main() {
       expect(_trace(tester, 'download'), isEmpty);
       expect(_trace(tester, 'upload'), isEmpty);
       expect(find.text('Singapore'), findsNothing);
-      expect(
-        find.text('VPN and proxies for the next connection'),
-        findsOneWidget,
-      );
       expect(find.text('Traffic appears after connecting'), findsOneWidget);
+      expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('home-total-traffic')))
+            .data,
+        '—',
+      );
+      expect(
+        tester.widget<Text>(find.byKey(const ValueKey('home-protocol'))).data,
+        '—',
+      );
       expect(fixture.engine.qualityRequests, 0);
     },
   );
@@ -544,7 +519,8 @@ void main() {
       );
       expect(find.byKey(const ValueKey('home-diagnostics')), findsNothing);
       expect(find.byKey(const ValueKey('home-network-quality')), findsNothing);
-      expect(find.text('Connection details'), findsOneWidget);
+      expect(find.byKey(const ValueKey('home-traffic')), findsOneWidget);
+      expect(find.text('Connection details'), findsNothing);
       expect(_trace(tester, 'download'), isEmpty);
     },
   );
@@ -572,12 +548,12 @@ void main() {
       await tester.pumpWidget(workflowHost(fixture.app, scale: 2, dark: true));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      final details = find.text('Connection details');
-      await tester.ensureVisible(details);
+      final total = find.byKey(const ValueKey('home-total-traffic'));
+      await tester.ensureVisible(total);
       await tester.pumpAndSettle();
-      expect(details.hitTestable(), findsOneWidget);
+      expect(total.hitTestable(), findsOneWidget);
       expect(
-        tester.getRect(details).bottom,
+        tester.getRect(total).bottom,
         lessThanOrEqualTo(tester.getTopLeft(find.byType(NavigationBar)).dy),
       );
       expect(

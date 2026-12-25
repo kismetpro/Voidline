@@ -290,7 +290,11 @@ void main() {
           matching: find.byIcon(LucideIcons.chevronRightDir),
         ),
       );
-      expect(chevron.right, closeTo(rowRect.right - 8, 1), reason: key);
+      expect(
+        chevron.right,
+        closeTo(rowRect.right - RowInsets.horizontal, 1),
+        reason: key,
+      );
       expect(chevron.left, greaterThan(title.right), reason: key);
       // Vertically centred on the row, not pushed onto a line of its own.
       expect(chevron.center.dy, closeTo(rowRect.center.dy, 1), reason: key);

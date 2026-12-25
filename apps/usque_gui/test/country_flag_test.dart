@@ -160,16 +160,15 @@ void main() {
                 workflowHost(app, home: HomeScreen(controller: app)),
               );
               await tester.pumpAndSettle();
-              final expansion = find.text(
-                app.strings.get('connection_details'),
-              );
-              await tester.ensureVisible(expansion);
-              await tester.pumpAndSettle();
-              await tester.tap(expansion);
-              await tester.pumpAndSettle();
               final details = find.byKey(
-                const ValueKey('home-connection-detail-values'),
+                ValueKey(
+                  platform == TargetPlatform.android
+                      ? 'home-exit-ip-tile'
+                      : 'home-desktop-exit-ip-tile',
+                ),
               );
+              await tester.ensureVisible(details);
+              await tester.pumpAndSettle();
               expect(
                 find.descendant(
                   of: details,

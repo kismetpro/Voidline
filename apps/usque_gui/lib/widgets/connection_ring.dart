@@ -23,6 +23,7 @@ class ConnectionRing extends StatefulWidget {
     this.semanticLabel,
     this.compactControl = false,
     this.presentation,
+    this.accentColor,
     super.key,
   });
 
@@ -34,6 +35,7 @@ class ConnectionRing extends StatefulWidget {
   final String? semanticLabel;
   final bool compactControl;
   final ConnectionPresentation? presentation;
+  final Color? accentColor;
 
   @override
   State<ConnectionRing> createState() => _ConnectionRingState();
@@ -113,10 +115,11 @@ class _ConnectionRingState extends State<ConnectionRing>
   }
 
   Color _accent(BuildContext context) {
-    return _presentation.indicatorColor(
-      VoidlineTokens.of(context),
-      Theme.of(context).colorScheme,
-    );
+    return widget.accentColor ??
+        _presentation.indicatorColor(
+          VoidlineTokens.of(context),
+          Theme.of(context).colorScheme,
+        );
   }
 
   @override

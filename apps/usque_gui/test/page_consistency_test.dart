@@ -158,9 +158,7 @@ void main() {
     expect(find.text(app.strings.get('profile_required')), findsOneWidget);
   });
 
-  testWidgets('Accounts, Chain proxy and Settings share one heading column', (
-    tester,
-  ) async {
+  testWidgets('Profiles and Settings share one heading column', (tester) async {
     final app = await pumpWorkflow(
       tester,
       WorkflowEngine(),
@@ -177,7 +175,6 @@ void main() {
     final lefts = <double>[];
     for (final (section, title) in [
       (AppSection.profiles, 'Profiles'),
-      (AppSection.proxy, app.strings.chain('title')),
       (AppSection.settings, 'Settings'),
     ]) {
       app.selectSection(section);
@@ -185,6 +182,16 @@ void main() {
       lefts.add(headingLeft(title));
     }
     expect(lefts.toSet(), hasLength(1), reason: '$lefts');
+    // The Chain proxy root is intentionally unheaded; its tab label names it.
+    app.selectSection(AppSection.proxy);
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('chain-proxy-root')),
+        matching: find.text(app.strings.chain('title')),
+      ),
+      findsNothing,
+    );
   });
 
   testWidgets('Proxy and Settings rows share icon, text and control columns', (

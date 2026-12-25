@@ -108,10 +108,14 @@ void main() {
       await tester.pumpWidget(workflowHost(app));
       await tester.pumpAndSettle();
       final navTop = tester.getTopLeft(find.byType(NavigationBar)).dy;
-      for (final label in ['Kill Switch', 'Download', 'Upload']) {
+      for (final label in ['Download', 'Upload', 'Total traffic']) {
         expect(tester.getBottomLeft(find.text(label)).dy, lessThan(navTop));
       }
-      expect(find.text('Protocol'), findsNothing);
+      expect(find.text('Traffic'), findsNothing);
+      expect(find.byKey(const ValueKey('home-status')), findsNothing);
+      expect(find.byKey(const ValueKey('home-protocol')), findsOneWidget);
+      expect(find.byKey(const ValueKey('home-exit-ip')), findsOneWidget);
+      expect(find.byKey(const ValueKey('home-total-traffic')), findsOneWidget);
       expect(find.byKey(const ValueKey('home-network-quality')), findsNothing);
       expect(find.byKey(const ValueKey('home-diagnostics')), findsNothing);
       app.selectSection(AppSection.settings);
@@ -128,22 +132,7 @@ void main() {
       expect(find.byType(NetworkQualityScreen), findsNothing);
       app.selectSection(AppSection.home);
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Connection details'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Connection details'));
-      await tester.pumpAndSettle();
-      final details = find.byKey(
-        const ValueKey('home-connection-detail-values'),
-      );
-      expect(find.text('Protocol'), findsNothing);
-      expect(
-        find.descendant(of: details, matching: find.text('Exit IP:')),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(of: details, matching: find.textContaining('SOCKS5')),
-        findsOneWidget,
-      );
+      expect(find.text('Connection details'), findsNothing);
       expect(find.text('SOCKS5 · Enabled · not running'), findsNothing);
       expect(tester.takeException(), isNull);
     },

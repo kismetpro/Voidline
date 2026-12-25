@@ -51,6 +51,7 @@ const Map<String, String> kUiWorkflowFa = <String, String>{
   'home_exit_region': 'منطقهٔ خروج',
   'home_kill_switch': 'Kill Switch',
   'home_traffic': 'ترافیک',
+  'home_total_traffic': 'کل ترافیک',
   'home_traffic_window': '۶۰ ثانیهٔ اخیر',
   'home_traffic_idle': 'ترافیک پس از اتصال نمایش داده می‌شود',
   'home_traffic_waiting': 'در انتظار داده‌های ترافیک',

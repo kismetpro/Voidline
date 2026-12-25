@@ -29,22 +29,24 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/GeorgeXie2333/usque-app/releases/latest"><img alt="Download the latest release" src="https://img.shields.io/github/v/release/GeorgeXie2333/usque-app?style=for-the-badge&label=Download&color=0056D2"></a>
+  <a href="https://github.com/kismetpro/Voidline/releases/latest"><img alt="Download the latest release" src="https://img.shields.io/github/v/release/kismetpro/Voidline?style=for-the-badge&label=Download&color=0056D2"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/GeorgeXie2333/usque-app/releases"><img alt="Total downloads" src="https://img.shields.io/github/downloads/GeorgeXie2333/usque-app/total?color=0056D2"></a>
+  <a href="https://github.com/kismetpro/Voidline/releases"><img alt="Total downloads" src="https://img.shields.io/github/downloads/kismetpro/Voidline/total?color=0056D2"></a>
   <img alt="Platforms: Windows, macOS, Linux, Android" src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android-555555">
   <a href="LICENSE.md"><img alt="AGPL-3.0 License" src="https://img.shields.io/badge/license-AGPL--3.0-0056D2.svg"></a>
 </p>
 
 <p align="center">
-  <a href="https://trendshift.io/repositories/203867?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-203867" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/203867" alt="GeorgeXie2333%2Fusque-app | Trendshift" width="250" height="55"/></a>
+  <a href="https://trendshift.io/repositories/203867?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-203867" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/203867" alt="kismetpro%2FVoidline | Trendshift" width="250" height="55"/></a>
 </p>
 
 <p align="center">
   <sub>An independent project. Not affiliated with, sponsored by, or endorsed by Cloudflare, Inc.</sub>
 </p>
+
+<p align="center"><sub>基于它更改，感谢</sub></p>
 
 <table>
   <tr>
@@ -156,7 +158,7 @@ Version **v0.4.0** enables system-wide VPN (TUN) on macOS, adds WARP endpoint su
 Windows x64 requires a CPU supporting **x86-64-v2**; ARM64 Windows uses the native ARM64 package. When the Android ABI is unknown, use the larger universal APK, which contains all three ABIs. Each release also includes two Windows MSI files reserved for in-app updates; install Windows manually with the EXE.
 
 > [!IMPORTANT]
-> **Download official packages only from [GitHub Releases](https://github.com/GeorgeXie2333/usque-app/releases).** Pull Request artifacts, local builds, and untagged binaries are not official.
+> **Download official packages only from [GitHub Releases](https://github.com/kismetpro/Voidline/releases).** Pull Request artifacts, local builds, and untagged binaries are not official.
 >
 > **Verify before installing.** Compare the package SHA-256 with `SHA256SUMS` and GitHub's asset digest, then verify the signer fingerprint published in the release notes. On Linux, also verify the Ed25519 manifest. Stop if any value differs.
 >
@@ -250,7 +252,7 @@ are outside this release's scope.
 
 ### macOS
 
-Official macOS packages (Apple Silicon `arm64` and Intel `x86_64` DMGs on macOS 13 and later) are published on [GitHub Releases](https://github.com/GeorgeXie2333/usque-app/releases) with project self-signing (not notarized by Apple).
+Official macOS packages (Apple Silicon `arm64` and Intel `x86_64` DMGs on macOS 13 and later) are published on [GitHub Releases](https://github.com/kismetpro/Voidline/releases) with project self-signing (not notarized by Apple).
 
 - **System-wide TUN/VPN and system proxy (since v0.4.0):** install the macOS background service during first-run setup or in **Settings** to enable system-wide TUN/VPN (with PF protection and DNS/route recovery) and system proxy. Local HTTP and SOCKS5 proxies work out of the box without installing the background service.
 - **Single Keychain approval:** accounts and shared secrets are sealed under one Keychain vault key, so app updates ask for approval once instead of per item.
@@ -295,13 +297,13 @@ Congestion-control changes are saved for the next manual connection or retry, no
 
 ## Documentation and development
 
-Start with the [Wiki](https://github.com/GeorgeXie2333/usque-app/wiki/Home) for setup and practical tutorials. Use the [documentation index](docs/README.md) for the complete reference; most technical documents are in English.
+Start with the [Wiki](https://github.com/kismetpro/Voidline/wiki/Home) for setup and practical tutorials. Use the [documentation index](docs/README.md) for the complete reference; most technical documents are in English.
 
 | Need | Read |
 | --- | --- |
 | Install, update, uninstall, or recover | [Installation](docs/INSTALLATION.md) |
 | Native Proton guest/account setup | [Proton VPN guide and current limits](docs/PROTON_VPN.md) |
-| Connect to Proton VPN through the WARP tunnel | [WireGuard over MASQUE tutorial](https://github.com/GeorgeXie2333/usque-app/wiki/Proton-VPN-over-MASQUE) |
+| Connect to Proton VPN through the WARP tunnel | [WireGuard over MASQUE tutorial](https://github.com/kismetpro/Voidline/wiki/Proton-VPN-over-MASQUE) |
 | Understand local quality checks | [Network Doctor](docs/network-doctor.md) |
 | Build and test changes safely | [Contributing](CONTRIBUTING.md) |
 | Understand implementation and verification status | [Implementation](docs/IMPLEMENTATION.md) |
@@ -320,11 +322,11 @@ The independent Proton SRP implementation references Proton go-srp (MIT); its [c
 ## Star History
 
 <p align="center">
-  <a href="https://star-history.com/#GeorgeXie2333/usque-app&Date">
+  <a href="https://star-history.com/#kismetpro/Voidline&Date">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=GeorgeXie2333/usque-app&type=Date&theme=dark">
-      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=GeorgeXie2333/usque-app&type=Date">
-      <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=GeorgeXie2333/usque-app&type=Date">
+      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=kismetpro/Voidline&type=Date&theme=dark">
+      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=kismetpro/Voidline&type=Date">
+      <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=kismetpro/Voidline&type=Date">
     </picture>
   </a>
 </p>

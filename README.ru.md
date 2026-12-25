@@ -29,17 +29,17 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/GeorgeXie2333/usque-app/releases/latest"><img alt="Скачать последний выпуск" src="https://img.shields.io/github/v/release/GeorgeXie2333/usque-app?style=for-the-badge&label=Download&color=0056D2"></a>
+  <a href="https://github.com/kismetpro/Voidline/releases/latest"><img alt="Скачать последний выпуск" src="https://img.shields.io/github/v/release/kismetpro/Voidline?style=for-the-badge&label=Download&color=0056D2"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/GeorgeXie2333/usque-app/releases"><img alt="Всего загрузок" src="https://img.shields.io/github/downloads/GeorgeXie2333/usque-app/total?color=0056D2"></a>
+  <a href="https://github.com/kismetpro/Voidline/releases"><img alt="Всего загрузок" src="https://img.shields.io/github/downloads/kismetpro/Voidline/total?color=0056D2"></a>
   <img alt="Платформы: Windows, macOS, Linux, Android" src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android-555555">
   <a href="LICENSE.md"><img alt="Лицензия AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-0056D2.svg"></a>
 </p>
 
 <p align="center">
-  <a href="https://trendshift.io/repositories/203867?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-203867" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/203867" alt="GeorgeXie2333%2Fusque-app | Trendshift" width="250" height="55"/></a>
+  <a href="https://trendshift.io/repositories/203867?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-203867" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/203867" alt="kismetpro%2FVoidline | Trendshift" width="250" height="55"/></a>
 </p>
 
 <p align="center">
@@ -156,7 +156,7 @@ flowchart LR
 Windows x64 требует процессор с поддержкой **x86-64-v2**; для ARM64 Windows используйте нативный пакет ARM64. Если ABI Android неизвестен, возьмите универсальный APK большего размера со всеми тремя ABI. Каждый выпуск также содержит два Windows MSI только для обновления из приложения; для ручной установки Windows используйте EXE.
 
 > [!IMPORTANT]
-> **Скачивайте официальные пакеты только из [GitHub Releases](https://github.com/GeorgeXie2333/usque-app/releases).** Артефакты Pull Request, локальные сборки и двоичные файлы без тега не являются официальными.
+> **Скачивайте официальные пакеты только из [GitHub Releases](https://github.com/kismetpro/Voidline/releases).** Артефакты Pull Request, локальные сборки и двоичные файлы без тега не являются официальными.
 >
 > **Проверяйте перед установкой.** Сравните SHA-256 пакета с `SHA256SUMS` и дайджестом файла на GitHub, затем проверьте отпечаток подписанта из примечаний к выпуску. В Linux также проверьте подпись манифеста Ed25519. Если любое значение не совпадает, остановитесь.
 >
@@ -249,7 +249,7 @@ iOS, распространение через магазины приложен
 
 ### macOS
 
-Официальные пакеты для macOS (образы DMG для Apple Silicon `arm64` и Intel `x86_64` на macOS 13 и новее) публикуются в [GitHub Releases](https://github.com/GeorgeXie2333/usque-app/releases) и подписаны фиксированным самоподписанным сертификатом проекта (без нотаризации Apple).
+Официальные пакеты для macOS (образы DMG для Apple Silicon `arm64` и Intel `x86_64` на macOS 13 и новее) публикуются в [GitHub Releases](https://github.com/kismetpro/Voidline/releases) и подписаны фиксированным самоподписанным сертификатом проекта (без нотаризации Apple).
 
 - **Системный TUN/VPN и системный прокси (начиная с v0.4.0):** установите фоновую службу macOS при первом запуске или в **Настройках**, чтобы включить системный TUN/VPN (с защитой PF и восстановлением DNS/маршрутов) и системный прокси. Локальные прокси HTTP и SOCKS5 работают сразу без установки фоновой службы.
 - **Единое подтверждение Keychain:** аккаунты и общие секреты шифруются одним ключом хранилища Keychain, поэтому после обновления приложения система запрашивает разрешение один раз вместо каждого элемента отдельно.
@@ -294,13 +294,13 @@ Zero Trust изначально использует зарегистриров�
 
 ## Документация и разработка
 
-Для установки и практических руководств начните с [Wiki](https://github.com/GeorgeXie2333/usque-app/wiki/Home). Полный справочник — [указатель документации](docs/README.md); большая часть технических документов на английском.
+Для установки и практических руководств начните с [Wiki](https://github.com/kismetpro/Voidline/wiki/Home). Полный справочник — [указатель документации](docs/README.md); большая часть технических документов на английском.
 
 | Задача | Документ |
 | --- | --- |
 | Установка, обновление, удаление или восстановление | [Установка](docs/INSTALLATION.md) |
 | Нативная настройка гостя или аккаунта Proton | [Руководство Proton VPN и текущие ограничения](docs/PROTON_VPN.md) |
-| Подключение к Proton VPN через WARP | [Руководство WireGuard over MASQUE](https://github.com/GeorgeXie2333/usque-app/wiki/Proton-VPN-over-MASQUE) |
+| Подключение к Proton VPN через WARP | [Руководство WireGuard over MASQUE](https://github.com/kismetpro/Voidline/wiki/Proton-VPN-over-MASQUE) |
 | Локальные проверки качества | [Network Doctor](docs/network-doctor.md) |
 | Безопасная сборка и проверка изменений | [Участие в разработке](CONTRIBUTING.md) |
 | Состояние реализации и проверок | [Реализация](docs/IMPLEMENTATION.md) |
@@ -319,11 +319,11 @@ Zero Trust изначально использует зарегистриров�
 ## Star History
 
 <p align="center">
-  <a href="https://star-history.com/#GeorgeXie2333/usque-app&Date">
+  <a href="https://star-history.com/#kismetpro/Voidline&Date">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=GeorgeXie2333/usque-app&type=Date&theme=dark">
-      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=GeorgeXie2333/usque-app&type=Date">
-      <img alt="График Star History" src="https://api.star-history.com/svg?repos=GeorgeXie2333/usque-app&type=Date">
+      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=kismetpro/Voidline&type=Date&theme=dark">
+      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=kismetpro/Voidline&type=Date">
+      <img alt="График Star History" src="https://api.star-history.com/svg?repos=kismetpro/Voidline&type=Date">
     </picture>
   </a>
 </p>

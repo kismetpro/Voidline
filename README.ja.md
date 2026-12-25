@@ -29,17 +29,17 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/GeorgeXie2333/usque-app/releases/latest"><img alt="最新版をダウンロード" src="https://img.shields.io/github/v/release/GeorgeXie2333/usque-app?style=for-the-badge&label=Download&color=0056D2"></a>
+  <a href="https://github.com/kismetpro/Voidline/releases/latest"><img alt="最新版をダウンロード" src="https://img.shields.io/github/v/release/kismetpro/Voidline?style=for-the-badge&label=Download&color=0056D2"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/GeorgeXie2333/usque-app/releases"><img alt="累計ダウンロード数" src="https://img.shields.io/github/downloads/GeorgeXie2333/usque-app/total?color=0056D2"></a>
+  <a href="https://github.com/kismetpro/Voidline/releases"><img alt="累計ダウンロード数" src="https://img.shields.io/github/downloads/kismetpro/Voidline/total?color=0056D2"></a>
   <img alt="対応プラットフォーム：Windows、macOS、Linux、Android" src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android-555555">
   <a href="LICENSE.md"><img alt="AGPL-3.0 ライセンス" src="https://img.shields.io/badge/license-AGPL--3.0-0056D2.svg"></a>
 </p>
 
 <p align="center">
-  <a href="https://trendshift.io/repositories/203867?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-203867" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/203867" alt="GeorgeXie2333%2Fusque-app | Trendshift" width="250" height="55"/></a>
+  <a href="https://trendshift.io/repositories/203867?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-203867" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/203867" alt="kismetpro%2FVoidline | Trendshift" width="250" height="55"/></a>
 </p>
 
 <p align="center">
@@ -156,7 +156,7 @@ flowchart LR
 Windows x64 には **x86-64-v2** 対応 CPU が必要で、ARM64 Windows にはネイティブ ARM64 パッケージを使用します。Android の ABI が不明な場合は、3 種類の ABI をすべて含む、サイズの大きいユニバーサル APK を使用できます。各リリースにはアプリ内更新専用の Windows MSI も 2 個含まれます。Windows を手動でインストールする場合は EXE を使用してください。
 
 > [!IMPORTANT]
-> **正式なパッケージは [GitHub Releases](https://github.com/GeorgeXie2333/usque-app/releases) からのみダウンロードしてください。** Pull Request の成果物、ローカルビルド、タグのないバイナリは正式リリースではありません。
+> **正式なパッケージは [GitHub Releases](https://github.com/kismetpro/Voidline/releases) からのみダウンロードしてください。** Pull Request の成果物、ローカルビルド、タグのないバイナリは正式リリースではありません。
 >
 > **インストール前に検証してください。** パッケージの SHA-256 を `SHA256SUMS` と GitHub に表示されるファイルのダイジェストに照合し、リリースノートに記載された署名者のフィンガープリントも確認してください。Linux では Ed25519 署名付きマニフェストも検証してください。いずれかが一致しない場合は、インストールを中止してください。
 >
@@ -248,7 +248,7 @@ iOS、アプリストアでの配布、公開 CLI は今回のリリース範囲
 
 ### macOS
 
-正式な macOS パッケージ（macOS 13 以降向けの Apple Silicon `arm64` および Intel `x86_64` 用 DMG）は、プロジェクトの自己署名証明書を用いて [GitHub Releases](https://github.com/GeorgeXie2333/usque-app/releases) で公開されています（Apple の公証は未取得です）。
+正式な macOS パッケージ（macOS 13 以降向けの Apple Silicon `arm64` および Intel `x86_64` 用 DMG）は、プロジェクトの自己署名証明書を用いて [GitHub Releases](https://github.com/kismetpro/Voidline/releases) で公開されています（Apple の公証は未取得です）。
 
 - **システム全体の TUN/VPN とシステムプロキシ（v0.4.0 以降）：** 初回設定または **設定** で macOS バックグラウンドサービスを導入すると、システム全体の TUN/VPN（PF 保護と DNS/経路の復旧を含む）とシステムプロキシを利用できます。バックグラウンドサービス未導入でも、ローカル HTTP / SOCKS5 プロキシをそのまま利用できます。
 - **1 回のキーチェーン承認：** アカウントと共有シークレットは 1 つのキーチェーン保管庫鍵で暗号化されるため、更新後の承認は項目ごとではなく 1 回で済みます。
@@ -293,13 +293,13 @@ Zero Trust は初期状態で登録時のアドレスを使用します。高度
 
 ## 文書と開発
 
-セットアップや実用的な手順は [Wiki](https://github.com/GeorgeXie2333/usque-app/wiki/Home) から始めてください。[文書一覧](docs/README.md)にはすべての参考資料があります。技術文書の多くは英語です。
+セットアップや実用的な手順は [Wiki](https://github.com/kismetpro/Voidline/wiki/Home) から始めてください。[文書一覧](docs/README.md)にはすべての参考資料があります。技術文書の多くは英語です。
 
 | 知りたいこと | 参照先 |
 | --- | --- |
 | インストール、更新、削除、復旧 | [インストール](docs/INSTALLATION.md) |
 | ネイティブ Proton のゲスト／アカウント設定 | [Proton VPN ガイドと現在の制限](docs/PROTON_VPN.md) |
-| WARP 経由で Proton VPN に接続 | [WireGuard over MASQUE チュートリアル](https://github.com/GeorgeXie2333/usque-app/wiki/Proton-VPN-over-MASQUE) |
+| WARP 経由で Proton VPN に接続 | [WireGuard over MASQUE チュートリアル](https://github.com/kismetpro/Voidline/wiki/Proton-VPN-over-MASQUE) |
 | ローカル品質検査の意味 | [Network Doctor](docs/network-doctor.md) |
 | 変更を安全にビルド・テスト | [貢献ガイド](CONTRIBUTING.md) |
 | 実装と検証の状況 | [実装状況](docs/IMPLEMENTATION.md) |
@@ -318,11 +318,11 @@ Zero Trust は初期状態で登録時のアドレスを使用します。高度
 ## Star History
 
 <p align="center">
-  <a href="https://star-history.com/#GeorgeXie2333/usque-app&Date">
+  <a href="https://star-history.com/#kismetpro/Voidline&Date">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=GeorgeXie2333/usque-app&type=Date&theme=dark">
-      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=GeorgeXie2333/usque-app&type=Date">
-      <img alt="Star History チャート" src="https://api.star-history.com/svg?repos=GeorgeXie2333/usque-app&type=Date">
+      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=kismetpro/Voidline&type=Date&theme=dark">
+      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=kismetpro/Voidline&type=Date">
+      <img alt="Star History チャート" src="https://api.star-history.com/svg?repos=kismetpro/Voidline&type=Date">
     </picture>
   </a>
 </p>

@@ -1204,9 +1204,10 @@ void main() {
               );
               await tester.pumpAndSettle();
               final reason = '$size dpi=$dpi connected=$connected zh=$zh';
+              expect(find.text(app.strings.get('duration')), findsOneWidget);
               expect(
-                tester.getTopLeft(find.text(app.strings.get('duration'))).dy,
-                tester.getTopLeft(find.text(app.strings.get('protocol'))).dy,
+                find.byKey(const ValueKey('home-desktop-protocol')),
+                findsOneWidget,
                 reason: reason,
               );
               expect(tester.getSize(find.byType(WindowTitleBar)).height, 40);
@@ -1869,21 +1870,14 @@ void main() {
           }
         }
         if (scene.name.contains('details_expanded')) {
-          final details = find.text(app.strings.get('connection_details'));
-          await tester.ensureVisible(details);
-          await tester.pumpAndSettle();
-          await tester.tap(details);
-          await tester.pumpAndSettle();
-          await Scrollable.ensureVisible(tester.element(details));
+          final info = find.byKey(const ValueKey('home-traffic'));
+          await tester.ensureVisible(info);
           await tester.pumpAndSettle();
           expect(
             find.widgetWithText(SelectableText, '198.51.100.10'),
             findsOneWidget,
           );
-          expect(
-            find.widgetWithText(SelectableText, '2001:db8::10'),
-            findsOneWidget,
-          );
+          expect(find.text('Connection details'), findsNothing);
           expect(
             find.byKey(const ValueKey('home-vpn-gate-settings')),
             findsNothing,

@@ -19,11 +19,15 @@ class ChainSourcePicker extends StatelessWidget {
     required this.controller,
     required this.source,
     required this.onChanged,
+    this.embedded = false,
     super.key,
   });
   final AppController controller;
   final ChainSource source;
   final ValueChanged<ChainSource> onChanged;
+
+  /// Renders a quiet inline label instead of a full section heading.
+  final bool embedded;
 
   /// Below this width the current choice opens a sheet with all sources.
   static const double compactBelowWidth = 600;
@@ -221,65 +225,80 @@ class ChainSourcePicker extends StatelessWidget {
         );
       }
 
-      return ContentSection(
-        title: strings.chain('source'),
-        gap: 10,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            if (constraints.maxWidth < compactBelowWidth) {
-              return Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: chip(source, compact: true),
-              );
-            }
-            final large = MediaQuery.textScalerOf(context).scale(14) > 21;
-            if (large) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 8,
-                children: [
-                  for (final (group, options) in groups) ...[
-                    _groupLabel(context, group),
-                    for (final option in options) chip(option),
-                  ],
-                ],
-              );
-            }
-            // Group names share one column so both rows of choices start at
-            // the same edge; each name is centred on its row of choices.
-            return Table(
-              columnWidths: const {
-                0: IntrinsicColumnWidth(),
-                1: FlexColumnWidth(),
-              },
-              defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+      final body = LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth < compactBelowWidth) {
+            return Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: chip(source, compact: true),
+            );
+          }
+          final large = MediaQuery.textScalerOf(context).scale(14) > 21;
+          if (large) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 8,
               children: [
-                for (final (index, (group, options)) in groups.indexed)
-                  TableRow(
-                    children: [
-                      Padding(
-                        padding: EdgeInsetsDirectional.only(
-                          top: index == 0 ? 0 : 8,
-                          end: 16,
-                        ),
-                        child: _groupLabel(context, group),
-                      ),
-                      Padding(
-                        padding: EdgeInsets.only(top: index == 0 ? 0 : 8),
-                        child: Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            for (final option in options) chip(option),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
+                for (final (group, options) in groups) ...[
+                  _groupLabel(context, group),
+                  for (final option in options) chip(option),
+                ],
               ],
             );
-          },
-        ),
+          }
+          // Group names share one column so both rows of choices start at
+          // the same edge; each name is centred on its row of choices.
+          return Table(
+            columnWidths: const {
+              0: IntrinsicColumnWidth(),
+              1: FlexColumnWidth(),
+            },
+            defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+            children: [
+              for (final (index, (group, options)) in groups.indexed)
+                TableRow(
+                  children: [
+                    Padding(
+                      padding: EdgeInsetsDirectional.only(
+                        top: index == 0 ? 0 : 8,
+                        end: 16,
+                      ),
+                      child: _groupLabel(context, group),
+                    ),
+                    Padding(
+                      padding: EdgeInsets.only(top: index == 0 ? 0 : 8),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [for (final option in options) chip(option)],
+                      ),
+                    ),
+                  ],
+                ),
+            ],
+          );
+        },
+      );
+      if (!embedded) {
+        return ContentSection(
+          title: strings.chain('source'),
+          gap: 10,
+          child: body,
+        );
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Text(
+            strings.chain('source'),
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 8),
+          body,
+        ],
       );
     },
   );

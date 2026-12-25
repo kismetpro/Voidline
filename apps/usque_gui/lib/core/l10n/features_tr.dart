@@ -54,6 +54,7 @@ const Map<String, String> kUiWorkflowTr = <String, String>{
   'home_exit_region': 'Çıkış bölgesi',
   'home_kill_switch': 'Kill Switch',
   'home_traffic': 'Trafik',
+  'home_total_traffic': 'Toplam trafik',
   'home_traffic_window': 'Son 60 saniye',
   'home_traffic_idle': 'Trafik bağlandıktan sonra gösterilir',
   'home_traffic_waiting': 'Trafik verileri bekleniyor',

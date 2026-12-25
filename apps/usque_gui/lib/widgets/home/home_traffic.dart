@@ -73,6 +73,7 @@ class HomeTrafficCard extends StatelessWidget {
     final strings = controller.strings;
     final theme = Theme.of(context);
     final tokens = VoidlineTokens.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
     final snapshot = controller.snapshot;
     final quality = controller.quality;
     final connected = snapshot.isConnected;
@@ -95,22 +96,121 @@ class HomeTrafficCard extends StatelessWidget {
               '${formatRate(present.reduce((a, b) => a < b ? a : b))}–'
               '${formatRate(present.reduce((a, b) => a > b ? a : b))}';
     final keyPrefix = compact ? 'home' : 'home-desktop';
+    final exitIp = connected
+        ? [
+            snapshot.exit.ipv4?.trim() ?? '',
+            snapshot.exit.ipv6?.trim() ?? '',
+          ].firstWhere((value) => value.isNotEmpty, orElse: () => '')
+        : '';
+    final protocol = !connected
+        ? ''
+        : [
+                snapshot.dataPlane == DataPlaneMode.l4Proxy
+                    ? 'L4 / H3'
+                    : snapshot.transport,
+                snapshot.addressFamily,
+              ]
+              .whereType<String>()
+              .where((value) => value.trim().isNotEmpty)
+              .join(' · ');
+    final totalBytes = snapshot.downloadedBytes + snapshot.uploadedBytes;
 
-    Widget rate(bool download) => _RateReadout(
-      key: ValueKey('$keyPrefix-${download ? 'download' : 'upload'}-readout'),
-      valueKey: ValueKey('$keyPrefix-${download ? 'download' : 'upload'}-rate'),
-      icon: download ? LucideIcons.arrowDown : LucideIcons.arrowUp,
-      label: strings.get(download ? 'download' : 'upload'),
-      bytesPerSecond: !connected
+    Widget rateValue(bool download) {
+      final valueKey = ValueKey(
+        '$keyPrefix-${download ? 'download' : 'upload'}-rate',
+      );
+      final rate = !connected
           ? null
           : download
           ? snapshot.downloadBytesPerSecond
-          : snapshot.uploadBytesPerSecond,
-      color: download ? tokens.inbound : tokens.outbound,
-      size: compact ? 20 : 22,
+          : snapshot.uploadBytesPerSecond;
+      final style = VoidlineTheme.readout(
+        context,
+        size: compact ? 19 : 20,
+        color: rate == null ? muted : null,
+      );
+      if (rate == null) {
+        return Text('—', key: valueKey, style: style);
+      }
+      return TweenAnimationBuilder<double>(
+        tween: Tween<double>(end: rate.toDouble()),
+        duration: VoidlineMotion.of(context, VoidlineMotion.gentle),
+        curve: VoidlineMotion.standard,
+        builder: (context, value, _) =>
+            Text(formatRate(value.round()), key: valueKey, style: style),
+      );
+    }
+
+    final valueStyle = VoidlineTheme.readout(
+      context,
+      size: compact ? 19 : 20,
+      color: connected ? null : muted,
+    );
+    final infoStyle = VoidlineTheme.readout(
+      context,
+      size: compact ? 14 : 15,
+      color: connected ? null : muted,
     );
 
-    final muted = theme.colorScheme.onSurfaceVariant;
+    final downloadTile = _InfoTile(
+      key: ValueKey('$keyPrefix-download-readout'),
+      icon: LucideIcons.arrowDown,
+      iconColor: tokens.inbound,
+      label: strings.get('download'),
+      value: rateValue(true),
+    );
+    final uploadTile = _InfoTile(
+      key: ValueKey('$keyPrefix-upload-readout'),
+      icon: LucideIcons.arrowUp,
+      iconColor: tokens.outbound,
+      label: strings.get('upload'),
+      value: rateValue(false),
+    );
+    final totalTile = _InfoTile(
+      key: ValueKey('$keyPrefix-total-traffic-tile'),
+      icon: LucideIcons.arrowDownUp,
+      iconColor: theme.colorScheme.primary,
+      label: strings.get('home_total_traffic'),
+      value: FittedBox(
+        alignment: AlignmentDirectional.centerStart,
+        fit: BoxFit.scaleDown,
+        child: Text(
+          connected ? formatBytes(totalBytes) : '—',
+          key: ValueKey('$keyPrefix-total-traffic'),
+          style: valueStyle,
+        ),
+      ),
+    );
+    final protocolTile = _InfoTile(
+      key: ValueKey('$keyPrefix-protocol-tile'),
+      icon: LucideIcons.network,
+      iconColor: theme.colorScheme.primary,
+      label: strings.get('protocol'),
+      value: FittedBox(
+        alignment: AlignmentDirectional.centerStart,
+        fit: BoxFit.scaleDown,
+        child: Text(
+          protocol.isEmpty ? '—' : protocol,
+          key: ValueKey('$keyPrefix-protocol'),
+          style: infoStyle,
+        ),
+      ),
+    );
+    final exitIpTile = _InfoTile(
+      key: ValueKey('$keyPrefix-exit-ip-tile'),
+      icon: LucideIcons.globe,
+      iconColor: theme.colorScheme.primary,
+      label: strings.get('home_exit_ip'),
+      value: exitIp.isEmpty
+          ? Text('—', key: ValueKey('$keyPrefix-exit-ip'), style: infoStyle)
+          : MonoValue(
+              key: ValueKey('$keyPrefix-exit-ip'),
+              value: exitIp,
+              size: compact ? 13 : 14,
+              textAlign: TextAlign.start,
+            ),
+    );
+
     final caption = Text(
       note,
       key: const ValueKey('home-traffic-note'),
@@ -158,83 +258,70 @@ class HomeTrafficCard extends StatelessWidget {
               ),
             ],
           );
-    final title = Semantics(
-      header: true,
-      child: Text(
-        strings.get('home_traffic'),
-        style: theme.textTheme.titleMedium,
-      ),
-    );
-    final rates = Wrap(
-      spacing: VoidlineSpace.s,
-      runSpacing: VoidlineSpace.s,
-      children: [rate(true), rate(false)],
-    );
     final largeText = MediaQuery.textScalerOf(context).scale(14) > 21;
     return Panel(
       key: const ValueKey('home-traffic'),
       padding: const EdgeInsets.all(VoidlineSpace.m),
-      // The chart is last: a stretched card hands it every spare pixel.
       child: LayoutBuilder(
         builder: (context, constraints) {
-          // Narrow desktop windows keep the desktop sections, so the traffic
-          // heading must also stack when its own card is narrow.
-          final stacked = compact || largeText || constraints.maxWidth < 460;
-          final header = stacked
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (hasSamples && !largeText)
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                        textBaseline: TextBaseline.alphabetic,
-                        children: [
-                          title,
-                          const SizedBox(width: VoidlineSpace.s),
-                          Expanded(
-                            child: Align(
-                              alignment: AlignmentDirectional.centerEnd,
-                              child: caption,
-                            ),
-                          ),
-                        ],
-                      )
-                    else ...[
-                      title,
-                      if (hasSamples) ...[
-                        const SizedBox(height: VoidlineSpace.xxs),
-                        caption,
-                      ],
-                    ],
-                    const SizedBox(height: VoidlineSpace.s),
-                    rates,
-                  ],
-                )
-              : Row(
+          final wideRow = !compact && !largeText && constraints.maxWidth >= 620;
+          Widget grid;
+          if (wideRow) {
+            grid = IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Expanded(child: downloadTile),
+                  const SizedBox(width: VoidlineSpace.xs),
+                  Expanded(child: uploadTile),
+                  const SizedBox(width: VoidlineSpace.xs),
+                  Expanded(child: totalTile),
+                  const SizedBox(width: VoidlineSpace.xs),
+                  Expanded(child: protocolTile),
+                  const SizedBox(width: VoidlineSpace.xs),
+                  Expanded(child: exitIpTile),
+                ],
+              ),
+            );
+          } else {
+            grid = Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          title,
-                          if (hasSamples) ...[
-                            const SizedBox(height: VoidlineSpace.xxs),
-                            caption,
-                          ],
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: VoidlineSpace.l),
-                    rates,
+                  children: <Widget>[
+                    Expanded(child: downloadTile),
+                    const SizedBox(width: VoidlineSpace.xs),
+                    Expanded(child: uploadTile),
                   ],
-                );
+                ),
+                const SizedBox(height: VoidlineSpace.xs),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Expanded(child: totalTile),
+                    const SizedBox(width: VoidlineSpace.xs),
+                    Expanded(child: protocolTile),
+                  ],
+                ),
+                const SizedBox(height: VoidlineSpace.xs),
+                exitIpTile,
+              ],
+            );
+          }
           return FillColumn(
-            children: [
-              header,
+            children: <Widget>[
+              grid,
               const SizedBox(height: VoidlineSpace.s),
+              if (hasSamples)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: VoidlineSpace.xs),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: caption,
+                  ),
+                ),
               plot,
             ],
           );
@@ -244,72 +331,54 @@ class HomeTrafficCard extends StatelessWidget {
   }
 }
 
-/// A direction label over its rate. Rates ease between samples instead of
-/// jumping, and a missing reading is a dash rather than zero.
-class _RateReadout extends StatelessWidget {
-  const _RateReadout({
-    required this.valueKey,
+/// One tonal cell in the Home information centre.
+class _InfoTile extends StatelessWidget {
+  const _InfoTile({
     required this.icon,
     required this.label,
-    required this.bytesPerSecond,
-    required this.color,
-    required this.size,
+    required this.value,
+    this.iconColor,
     super.key,
   });
 
-  final Key valueKey;
   final IconData icon;
   final String label;
-  final int? bytesPerSecond;
-  final Color color;
-  final double size;
+  final Widget value;
+  final Color? iconColor;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
-    final rate = bytesPerSecond;
-    final style = VoidlineTheme.readout(
-      context,
-      size: size,
-      color: rate == null ? muted : null,
-    );
     return DecoratedBox(
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHigh.withValues(alpha: 0.5),
         borderRadius: BorderRadius.circular(VoidlineRadii.control),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
-          children: [
+          children: <Widget>[
             Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ExcludeSemantics(child: Icon(icon, size: 15, color: color)),
+              children: <Widget>[
+                ExcludeSemantics(
+                  child: Icon(icon, size: 15, color: iconColor ?? muted),
+                ),
                 const SizedBox(width: 6),
-                Text(
-                  label,
-                  style: theme.textTheme.labelMedium?.copyWith(color: muted),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelMedium?.copyWith(color: muted),
+                  ),
                 ),
               ],
             ),
             const SizedBox(height: 4),
-            if (rate == null)
-              Text('—', key: valueKey, style: style)
-            else
-              TweenAnimationBuilder<double>(
-                tween: Tween<double>(end: rate.toDouble()),
-                duration: VoidlineMotion.of(context, VoidlineMotion.gentle),
-                curve: VoidlineMotion.standard,
-                builder: (context, value, _) => Text(
-                  formatRate(value.round()),
-                  key: valueKey,
-                  style: style,
-                ),
-              ),
+            value,
           ],
         ),
       ),

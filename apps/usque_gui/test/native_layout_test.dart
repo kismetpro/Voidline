@@ -254,12 +254,13 @@ void main() {
       try {
         await tester.pumpWidget(workflowHost(app));
         await tester.pumpAndSettle();
-        // Home groups its session, outputs and traffic in cards.
-        expect(
-          find.byType(Panel),
-          section == AppSection.home ? findsAtLeastNWidgets(2) : findsNothing,
-          reason: section.name,
-        );
+        // Home groups its session, outputs and traffic in cards; the chain
+        // root's compact overview is one tonal card.
+        expect(find.byType(Panel), switch (section) {
+          AppSection.home => findsAtLeastNWidgets(2),
+          AppSection.proxy => findsOneWidget,
+          _ => findsNothing,
+        }, reason: section.name);
         if (section == AppSection.proxy) {
           expect(
             find.byKey(const ValueKey('chain-proxy-root')),
