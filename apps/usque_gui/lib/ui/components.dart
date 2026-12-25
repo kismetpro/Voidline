@@ -455,7 +455,7 @@ class ContentHeading extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         if (trailing is! Icon &&
-            (constraints.maxWidth < 360 ||
+            (constraints.maxWidth < 320 ||
                 MediaQuery.textScalerOf(context).scale(14) > 21)) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
