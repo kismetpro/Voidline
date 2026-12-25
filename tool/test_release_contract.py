@@ -215,7 +215,7 @@ class ReleaseNotesContractTests(unittest.TestCase):
         rendered = self.render()
 
         self.assertNotIn("{{", rendered)
-        self.assertIn("Usque v9.8.7 official release", rendered)
+        self.assertIn("Voidline v9.8.7 official release", rendered)
         self.assertIn("usque-v9.8.7-windows-x64-v2.exe", rendered)
         self.assertNotIn("usque-v9.8.7-windows-x64-v2.msi", rendered)
         self.assertIn("usque-v9.8.7-android-universal.apk", rendered)
@@ -317,7 +317,7 @@ class ReleaseNotesContractTests(unittest.TestCase):
 
     def test_version_summary_puts_each_english_paragraph_before_its_chinese(self) -> None:
         rendered = self.render()
-        title = "## Usque v9.8.7 official release / Usque v9.8.7 正式版发布"
+        title = "## Voidline v9.8.7 official release / Voidline v9.8.7 正式版发布"
         self.assertEqual(rendered.count(title), 1)
         summary_start = rendered.index(title) + len(title)
         summary = rendered[summary_start : rendered.index("## Highlights / 更新亮点")]
@@ -325,9 +325,9 @@ class ReleaseNotesContractTests(unittest.TestCase):
         self.assertTrue(paragraphs)
         self.assertEqual(len(paragraphs) % 2, 0, paragraphs)
         for english, chinese in zip(paragraphs[::2], paragraphs[1::2], strict=True):
-            self.assertTrue(english.startswith("Usque v9.8.7 "), english)
+            self.assertTrue(english.startswith("Voidline v9.8.7 "), english)
             self.assertNotRegex(english, CJK)
-            self.assertTrue(chinese.startswith("Usque v9.8.7 "), chinese)
+            self.assertTrue(chinese.startswith("Voidline v9.8.7 "), chinese)
             self.assertRegex(chinese, CJK)
 
     def test_current_notes_describe_shipped_chain_features_without_retired_scanning(self) -> None:
