@@ -1768,20 +1768,13 @@ void main() {
         isTrue,
       );
       expect(app.activeProfile.vpnGate.hasSelection, isFalse);
-      if (find.byKey(const ValueKey('vpn-gate-toggle')).evaluate().isEmpty) {
-        // ignore: avoid_print
-        print(
-          'DEBUG toggles=${find.byWidgetPredicate((widget) => widget.key.toString().contains('toggle')).evaluate().map((element) => element.widget.key).toList()}',
-        );
-        // ignore: avoid_print
-        print(
-          'DEBUG chain=${find.byType(ChainProxyScreen).evaluate().length} pickers=${find.byKey(const ValueKey('chain-source-picker')).evaluate().length}',
-        );
-      }
       expect(
         tester
             .widget<SwitchListTile>(
-              find.byKey(const ValueKey('vpn-gate-toggle')),
+              find.byKey(
+                const ValueKey('vpn-gate-toggle'),
+                skipOffstage: false,
+              ),
             )
             .value,
         isFalse,
