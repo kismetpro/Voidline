@@ -155,7 +155,8 @@ const Map<String, String> kArCatalog = <String, String>{
       "أفهم المخاطر وأؤكد أن لدي إذنًا باستخدام نقطة النهاية هذه.",
   "zero_trust_endpoint_risk_continue": "قبول المخاطر ومتابعة التعديل",
   "zero_trust_endpoint_risk_locked": "أكّد فهم المخاطر قبل تعديل هذه العناوين.",
-  "zero_trust_endpoint_unsupported": "حدّث Voidline لتعديل نقاط نهاية Zero Trust.",
+  "zero_trust_endpoint_unsupported":
+      "حدّث Voidline لتعديل نقاط نهاية Zero Trust.",
   "zero_trust_reauth_endpoints":
       "تؤدي إعادة تسجيل الدخول إلى استعادة عناوين نقاط النهاية المسجلة وإزالة العناوين المخصصة.",
   'experimental': 'تجريبي',
@@ -600,7 +601,8 @@ const Map<String, String> kArCatalog = <String, String>{
   'diag_fail_SYSTEM_PROXY_STATE_MISMATCH': 'حالة وكيل النظام غير متطابقة',
   'diag_fail_ROUTE_RESTORE_INCOMPLETE': 'استعادة المسارات غير مكتملة',
   'diag_fail_DNS_RESTORE_INCOMPLETE': 'استعادة DNS غير مكتملة',
-  'diag_fail_SYSTEM_PROXY_STALE': 'لم تُنظَّف حالة وكيل النظام الخاصة بـ Voidline',
+  'diag_fail_SYSTEM_PROXY_STALE':
+      'لم تُنظَّف حالة وكيل النظام الخاصة بـ Voidline',
   'diag_fail_PLATFORM_RECOVERY_PENDING': 'لم تُستعد إعدادات شبكة النظام بعد',
   'diag_fail_PACKET_SEND_FAILED': 'فشل إرسال الرزمة',
   'diag_fail_PACKET_SEND_TIMEOUT': 'انتهت مهلة إرسال الرزمة',

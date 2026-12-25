@@ -310,7 +310,8 @@ const Map<String, String> kNlCatalog = <String, String>{
   'endpoint_automatic_help':
       'Kies het snelste beschikbare eindpunt voor dit account. Adreswijzigingen worden alleen in de modus Aangepast opgeslagen.',
   'endpoint_custom_help': 'Gebruik de onderstaande IPv4- en IPv6-adressen.',
-  'endpoint_unsupported': 'Werk Voidline bij voor automatische eindpuntselectie.',
+  'endpoint_unsupported':
+      'Werk Voidline bij voor automatische eindpuntselectie.',
   'endpoint_ipv4': 'Eindpunt IPv4',
   'endpoint_ipv6': 'Eindpunt IPv6',
   'sni': 'SNI',
@@ -577,7 +578,8 @@ const Map<String, String> kNlCatalog = <String, String>{
   'diag_check_tunnel_ipv6_egress': 'IPv6-uitgang',
   'diag_check_protection_kill_switch': 'Kill Switch-status',
   'diag_check_protection_dns_path': 'DNS-pad',
-  'diag_check_protection_route_ownership': 'Netwerkroutes beheerd door Voidline',
+  'diag_check_protection_route_ownership':
+      'Netwerkroutes beheerd door Voidline',
   'diag_check_protection_recovery_journal': 'Hersteljournaal',
   'diag_fail_ENGINE_UNAVAILABLE':
       'Verbindingsdienst van Voidline niet beschikbaar',

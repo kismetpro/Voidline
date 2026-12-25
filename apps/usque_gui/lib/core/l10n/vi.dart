@@ -750,7 +750,8 @@ const Map<String, String> kViCatalog = <String, String>{
   'tunnelStop': "Dừng chia sẻ",
   'tunnelPending': "Đang chờ Cloudflare",
   'tunnelRecovery': "Cần kiểm tra tài nguyên đám mây",
-  'tunnelExit': "Để tiếp tục chia sẻ, hãy giữ Voidline chạy trong khay hệ thống.",
+  'tunnelExit':
+      "Để tiếp tục chia sẻ, hãy giữ Voidline chạy trong khay hệ thống.",
   'tunnelAcknowledge': "Tôi hiểu ai có thể truy cập dịch vụ này.",
   'tunnelOffline': "Lưu mà không khởi chạy",
   'tunnelDelete': "Xóa máy chủ",

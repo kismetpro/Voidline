@@ -301,7 +301,8 @@ const Map<String, String> kEnCatalog = <String, String>{
   'endpoint_automatic_help':
       'Choose the fastest available endpoint for this account. Custom address edits are saved only in Custom.',
   'endpoint_custom_help': 'Use the IPv4 and IPv6 addresses below.',
-  'endpoint_unsupported': 'Update Voidline to use automatic endpoint selection.',
+  'endpoint_unsupported':
+      'Update Voidline to use automatic endpoint selection.',
   'endpoint_ipv4': 'Endpoint IPv4',
   'endpoint_ipv6': 'Endpoint IPv6',
   'sni': 'SNI',
@@ -607,7 +608,8 @@ const Map<String, String> kEnCatalog = <String, String>{
   'diag_fail_SYSTEM_PROXY_STATE_MISMATCH': 'System proxy state mismatch',
   'diag_fail_ROUTE_RESTORE_INCOMPLETE': 'Route restore incomplete',
   'diag_fail_DNS_RESTORE_INCOMPLETE': 'DNS restore incomplete',
-  'diag_fail_SYSTEM_PROXY_STALE': 'Voidline system-proxy state was not cleaned up',
+  'diag_fail_SYSTEM_PROXY_STALE':
+      'Voidline system-proxy state was not cleaned up',
   'diag_fail_PLATFORM_RECOVERY_PENDING':
       'System network settings not yet restored',
   'diag_fail_PACKET_SEND_FAILED': 'Packet send failed',

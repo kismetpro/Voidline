@@ -588,7 +588,9 @@ class _ExitText extends StatelessWidget {
             WidgetSpan(
               alignment: PlaceholderAlignment.middle,
               child: Padding(
-                padding: const EdgeInsetsDirectional.only(end: VoidlineSpace.xs),
+                padding: const EdgeInsetsDirectional.only(
+                  end: VoidlineSpace.xs,
+                ),
                 child: CountryFlag(countryCode: view.countryCode),
               ),
             ),
@@ -597,7 +599,9 @@ class _ExitText extends StatelessWidget {
             WidgetSpan(
               alignment: PlaceholderAlignment.middle,
               child: Padding(
-                padding: const EdgeInsetsDirectional.only(start: VoidlineSpace.xs),
+                padding: const EdgeInsetsDirectional.only(
+                  start: VoidlineSpace.xs,
+                ),
                 child: _ExitBadge(label: badge),
               ),
             ),

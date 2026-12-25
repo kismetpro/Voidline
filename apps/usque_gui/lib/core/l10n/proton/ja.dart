@@ -27,7 +27,8 @@ const kProtonJa = <String, String>{
   'connection_retry': 'Proton への接続を再試行するか、別のサーバーを選択してください。',
   'title': 'Proton VPN',
   'guest': 'ゲストとして続行',
-  'guest_explanation': 'Voidline が Proton VPN のゲストアカウントを作成します。メールアドレスやパスワードは不要です。',
+  'guest_explanation':
+      'Voidline が Proton VPN のゲストアカウントを作成します。メールアドレスやパスワードは不要です。',
   'independent_client':
       'Proton VPN は Proton AG が提供しています。Voidline は Proton AG と提携していないサードパーティ製クライアントです。',
   'terms': 'Proton 利用規約',

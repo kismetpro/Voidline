@@ -257,9 +257,7 @@ class ChainCurrentConnection extends StatelessWidget {
                   protonGateFailure(strings, failure) ??
                   gateDirectoryFailure(strings, failure) ??
                   switch (failure) {
-                    'authentication' => strings.chain(
-                      'authentication_failed',
-                    ),
+                    'authentication' => strings.chain('authentication_failed'),
                     'unreachable' => strings.chain('node_error'),
                     _ =>
                       strings

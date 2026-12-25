@@ -63,7 +63,8 @@ const kTlsFingerprintCatalogs = <String, Map<String, String>>{
   'ja': {
     "masque_connections": "MASQUE 多重化接続数",
     "masque_connections_help": "1～{max}、既定値は 1。変更後に再接続します。",
-    "masque_connections_unsupported": "複数の MASQUE 接続を設定するには Voidline を更新してください。",
+    "masque_connections_unsupported":
+        "複数の MASQUE 接続を設定するには Voidline を更新してください。",
     'device_p384': 'P-384 デバイス鍵（試験的）',
     'device_p384_help':
         '今回の登録には既定の P-256 に代えて P-384 を使用します。公式 WARP アプリでは利用できない場合があります。',
@@ -281,7 +282,8 @@ const kTlsFingerprintCatalogs = <String, Map<String, String>>{
     'device_p384': 'Kunci perangkat P-384 (eksperimental)',
     'device_p384_help':
         'Gunakan P-384 sebagai pengganti P-256 untuk pendaftaran ini. Aplikasi WARP resmi mungkin menolaknya.',
-    'device_p384_unsupported': 'Perbarui Voidline untuk mendaftarkan kunci P-384.',
+    'device_p384_unsupported':
+        'Perbarui Voidline untuk mendaftarkan kunci P-384.',
     'tls_require_pq': 'Wajibkan pertukaran kunci pascakuantum',
     'tls_require_pq_help':
         'Hanya izinkan X25519MLKEM768. Beberapa server mungkin tidak dapat dijangkau.',
@@ -360,7 +362,8 @@ const kTlsFingerprintCatalogs = <String, Map<String, String>>{
     'device_p384': 'Ключ пристрою P-384 (експериментально)',
     'device_p384_help':
         'Для цієї реєстрації використовується P-384 замість P-256. Офіційний клієнт WARP може відхилити ключ.',
-    'device_p384_unsupported': 'Оновіть Voidline, щоб зареєструвати ключ P-384.',
+    'device_p384_unsupported':
+        'Оновіть Voidline, щоб зареєструвати ключ P-384.',
     'tls_require_pq': 'Вимагати постквантового обміну ключами',
     'tls_require_pq_help':
         'Дозволено лише X25519MLKEM768. Деякі сервери можуть стати недоступними.',

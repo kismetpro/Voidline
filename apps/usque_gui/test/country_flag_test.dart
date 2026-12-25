@@ -188,7 +188,13 @@ void main() {
                   .map((flag) => flag.countryCode)
                   .toList();
               // The exit chip names the measured country, else the node.
-              expect(codes, [measured ? 'SG' : gate ? 'JP' : null]);
+              expect(codes, [
+                measured
+                    ? 'SG'
+                    : gate
+                    ? 'JP'
+                    : null,
+              ]);
               expect(tester.takeException(), isNull);
             }
           }

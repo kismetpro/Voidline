@@ -269,7 +269,8 @@ const Map<String, String> kUkCatalog = <String, String>{
   'update_available': 'Доступний новіший випуск:',
   'already_latest': 'Ця інсталяція вже актуальна.',
   'open_release': 'Відкрити сторінку випуску',
-  'update_startup_description': 'Перевіряти оновлення під час запуску Voidline.',
+  'update_startup_description':
+      'Перевіряти оновлення під час запуску Voidline.',
   'update_checking': 'Перевірка оновлень…',
   'update_downloading': 'Завантаження оновлення…',
   'update_verifying': 'Перевірка пакета оновлення…',

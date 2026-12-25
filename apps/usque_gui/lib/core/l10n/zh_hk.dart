@@ -307,7 +307,8 @@ const Map<String, String> kZhHkCatalog = <String, String>{
   'per_app_bypass_enable': '略過所選應用程式',
   'per_app_bypass_on': '正在略過 {count} 個應用程式',
   'per_app_bypass_help': '已勾選的應用程式會直接連線，不經過 VPN。其他應用程式（包括新安裝的）都會使用 VPN。',
-  'per_app_bypass_scope': '被略過的應用程式不經過 Voidline，因此 Voidline 的 DNS、廣告攔截及分流規則對它們無效。',
+  'per_app_bypass_scope':
+      '被略過的應用程式不經過 Voidline，因此 Voidline 的 DNS、廣告攔截及分流規則對它們無效。',
   'per_app_bypass_lockdown_help':
       '若已開啟「保持開啟 VPN」及「封鎖沒有使用 VPN 的所有連線」，被略過的應用程式會被攔截，而不是直連。',
   'per_app_search': '搜尋應用程式',
@@ -425,7 +426,8 @@ const Map<String, String> kZhHkCatalog = <String, String>{
   'diag_summary_passed': '通過 {count}',
   'diag_summary_warnings': '警告 {count}',
   'diag_summary_failed': '失敗 {count}',
-  'diag_physical_inferred': 'Voidline 根據目前連線推斷有可用的網絡路徑，未直接檢查實體網絡介面。如能正常上網，無需操作。',
+  'diag_physical_inferred':
+      'Voidline 根據目前連線推斷有可用的網絡路徑，未直接檢查實體網絡介面。如能正常上網，無需操作。',
   'diag_summary_skipped': '略過 {count}',
   'diag_check_results': '檢查結果',
   'diag_check_results_empty': '開始診斷以檢查連線問題。',
@@ -552,7 +554,8 @@ const Map<String, String> kZhHkCatalog = <String, String>{
   'diag_fail_DIAGNOSTIC_DEPENDENCY_FAILED': '診斷依賴項失敗',
   'diag_fail_INTERNAL': '內部錯誤',
   'diag_fix_try_http2': '請開啟「設定 → 進階網絡設定」，選擇 HTTP/2 並套用變更，再重新連接。',
-  'diag_fix_check_physical_network': '請確認不使用 Voidline 時 Wi-Fi 或流動網絡能正常上網，再重新連線。',
+  'diag_fix_check_physical_network':
+      '請確認不使用 Voidline 時 Wi-Fi 或流動網絡能正常上網，再重新連線。',
   'diag_fix_refresh_or_replace_identity':
       '請開啟「帳戶 → 設定 WARP 帳戶」，重新登入或建立新帳戶，再連接。',
   'diag_fix_replace_identity': '請開啟「帳戶 → 設定 WARP 帳戶」，重新登入或匯入有效的登入資料。',
