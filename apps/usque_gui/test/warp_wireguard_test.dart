@@ -424,7 +424,7 @@ void main() {
     // Reset appears only once there is an override to discard.
     expect(find.text(app.strings.get('reset')), findsNothing);
     expect(engine.saves, 1);
-    expect(engine.fields, ['chain_exit', 'vpn_gate']);
+    expect(engine.fields, ['vpn_gate', 'chain_exit']);
     expect(app.activeProfile.chainExit!.enabled, isTrue);
     expect(app.activeProfile.chainExit!.profileId, warpProfile.id);
     expect(app.activeProfile.chainExit!.source, ChainSource.warpWireguard);

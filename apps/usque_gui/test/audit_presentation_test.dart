@@ -225,7 +225,7 @@ void main() {
             .data,
         formatBytes(4096),
       );
-      expect(find.text('Singapore'), findsOneWidget);
+      expect(find.textContaining('Singapore'), findsOneWidget);
       expect(find.text('ip.sb'), findsNothing);
       expect(
         find.descendant(of: info, matching: find.byType(CountryFlag)),
@@ -285,13 +285,18 @@ void main() {
     final app = AppController(FakeEngineClient())
       ..localePreference = LocalePreference.english;
     addTearDown(app.dispose);
-    for (final country in ['United States', null, '  ']) {
+    // Cloudflare reports only the code; its name comes from the catalogue.
+    for (final (country, code, label) in [
+      ('United States', 'US', 'United States'),
+      (null, 'US', 'United States'),
+      ('  ', null, app.strings.get('home_exit_unknown')),
+    ]) {
       app.snapshot = EngineSnapshot(
         phase: ConnectionPhase.connected,
         transport: 'HTTP/3',
         addressFamily: 'IPv4',
         connectedAt: DateTime.now().subtract(const Duration(minutes: 2)),
-        exit: ExitInfo(city: 'New York', country: country, countryCode: 'US'),
+        exit: ExitInfo(city: 'New York', country: country, countryCode: code),
       );
       await tester.pumpWidget(workflowHost(app));
       await tester.pumpAndSettle();
@@ -306,18 +311,18 @@ void main() {
       );
       final value = find.descendant(
         of: location,
-        matching: find.text(
-          country?.trim().isNotEmpty == true
-              ? country!
-              : app.strings.get('home_exit_unknown'),
-        ),
+        matching: find.textContaining(label),
       );
       expect(icon, findsOneWidget);
       expect(flag, findsOneWidget);
       expect(value, findsOneWidget);
       expect(find.textContaining('New York'), findsNothing);
       expect(tester.getRect(icon).right, lessThan(tester.getRect(flag).left));
-      expect(tester.getRect(flag).right, lessThan(tester.getRect(value).left));
+      // The flag leads the line that names the country.
+      expect(
+        tester.getRect(flag).left,
+        closeTo(tester.getRect(value).left, 0.5),
+      );
       expect(find.text('Duration'), findsOneWidget);
       expect(
         find.byKey(const ValueKey('home-desktop-protocol')),

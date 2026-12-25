@@ -338,7 +338,11 @@ void main() {
                 final info = find.byKey(const ValueKey('home-traffic'));
                 await tester.ensureVisible(info);
                 await tester.pumpAndSettle();
-                expect(tester.takeException(), isNull);
+                expect(
+                  tester.takeException(),
+                  isNull,
+                  reason: '$size zh=$zh scale=$scale reduced=$reducedMotion',
+                );
                 final address = find.widgetWithText(
                   SelectableText,
                   '198.51.100.10',
@@ -392,9 +396,9 @@ void main() {
     expect(find.byType(Panel), findsNWidgets(2));
     expect(find.byKey(const ValueKey('home-status')), findsNothing);
     expect(find.text('Traffic'), findsNothing);
-    expect(find.text('Singapore'), findsOneWidget);
+    expect(find.textContaining('Singapore'), findsOneWidget);
     expect(
-      tester.getRect(find.text('Singapore')).top,
+      tester.getRect(find.textContaining('Singapore')).top,
       greaterThan(ring.bottom),
     );
     expect(

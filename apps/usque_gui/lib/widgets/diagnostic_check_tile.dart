@@ -5,7 +5,6 @@ import '../core/app_strings.dart';
 import '../core/diagnostics_presentation.dart';
 import '../core/diagnostics_strings.dart';
 import '../models/diagnostics_models.dart';
-import '../ui/voidline_theme.dart';
 import 'diagnostic_finding_card.dart';
 
 class DiagnosticCheckTile extends StatelessWidget {
@@ -20,8 +19,7 @@ class DiagnosticCheckTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = VoidlineTokens.of(context);
-    final color = diagnosticCheckStatusColor(tokens, finding.status);
+    final color = diagnosticCheckStatusColor(context, finding.status);
     final label = diagnosticCheckLabel(strings, finding.checkId);
     final status = diagnosticStatusLabel(strings, finding.status);
     return ExpansionTile(

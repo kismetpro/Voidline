@@ -69,6 +69,12 @@ class DiagnosticSessionPanel extends StatelessWidget {
       final strings = controller.strings;
       final summary = session.summary;
       final activeChecks = session.runningCheckIds;
+      final allSkipped =
+          session.state == DiagnosticSessionState.completed &&
+          session.findings.isNotEmpty &&
+          session.findings.every(
+            (f) => f.status == DiagnosticCheckStatus.skipped,
+          );
       // Zero counts say nothing; only the outcomes that occurred are listed.
       final counts = <(int, String, StatusTone, IconData)>[
         (
@@ -127,9 +133,13 @@ class DiagnosticSessionPanel extends StatelessWidget {
                 const SizedBox(width: 12),
                 InlineStatus(
                   label: diagnosticSessionStateLabel(strings, session.state),
-                  tone: diagnosticSessionTone(session.state),
+                  tone: allSkipped
+                      ? StatusTone.neutral
+                      : diagnosticSessionTone(session.state),
                   icon: session.isActive
                       ? LucideIcons.loaderCircle
+                      : allSkipped
+                      ? LucideIcons.circle
                       : LucideIcons.circleCheck,
                 ),
               ],
@@ -219,9 +229,19 @@ class _Conclusion extends StatelessWidget {
     final tokens = VoidlineTokens.of(context);
     final problems = diagnosticProblems(findings);
     if (problems.isEmpty) {
+      if (findings.isNotEmpty &&
+          findings.every((f) => f.status == DiagnosticCheckStatus.skipped)) {
+        return InlineStatus(
+          label: strings.get('diag_finding_skipped'),
+          tone: StatusTone.neutral,
+          icon: LucideIcons.circle,
+        );
+      }
       return InlineStatus(
         label: strings.get('diag_conclusion_clear'),
-        tone: StatusTone.success,
+        tone: findings.every((f) => f.status == DiagnosticCheckStatus.passed)
+            ? StatusTone.success
+            : StatusTone.neutral,
       );
     }
     final failed = problems.first.status == DiagnosticCheckStatus.failed;
@@ -251,7 +271,7 @@ class _Conclusion extends StatelessWidget {
                 Icon(
                   diagnosticCheckStatusIcon(finding.status),
                   size: 19,
-                  color: diagnosticCheckStatusColor(tokens, finding.status),
+                  color: diagnosticCheckStatusColor(context, finding.status),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -293,6 +313,34 @@ String _conclusionDetail(AppStrings strings, DiagnosticFinding finding) {
   return failure != null
       ? diagnosticFailureTitle(strings, failure.code)
       : diagnosticFindingSummary(strings, finding);
+}
+
+Widget _settledSummary(AppStrings strings, List<DiagnosticFinding> findings) {
+  final passed = findings
+      .where((f) => f.status == DiagnosticCheckStatus.passed)
+      .length;
+  final skipped = findings.length - passed;
+  return Wrap(
+    spacing: 12,
+    runSpacing: 4,
+    children: [
+      if (passed > 0)
+        InlineStatus(
+          label: strings
+              .get('diag_summary_passed')
+              .replaceAll('{count}', '$passed'),
+          tone: StatusTone.success,
+        ),
+      if (skipped > 0)
+        InlineStatus(
+          label: strings
+              .get('diag_summary_skipped')
+              .replaceAll('{count}', '$skipped'),
+          tone: StatusTone.neutral,
+          icon: LucideIcons.circle,
+        ),
+    ],
+  );
 }
 
 /// Check results, most severe category first. A category whose checks all
@@ -370,18 +418,7 @@ class DiagnosticResultsPanel extends StatelessWidget {
                     diagnosticCategoryLabel(strings, group.category),
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
-                  subtitle: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: InlineStatus(
-                      label: strings
-                          .get('diag_summary_passed')
-                          .replaceAll(
-                            '{count}',
-                            '${group.findings.where((finding) => finding.status == DiagnosticCheckStatus.passed).length}',
-                          ),
-                      tone: StatusTone.success,
-                    ),
-                  ),
+                  subtitle: _settledSummary(strings, group.findings),
                   children: <Widget>[
                     for (final finding in group.findings) row(finding),
                   ],

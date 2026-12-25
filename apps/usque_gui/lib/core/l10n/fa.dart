@@ -2,6 +2,21 @@
 const Map<String, String> kFaCatalog = <String, String>{
   'dns_doh_url': 'نشانی DoH',
   'dns_invalid_doh_url': 'نشانی HTTPS معتبر برای DNS وارد کنید',
+  'zt_mesh_inbound': 'اجازه به اتصال‌های ورودی WARP-to-WARP',
+  'zt_mesh_hint':
+      'فقط محدوده‌های IP پیش‌فرض Mesh. پس از اعمال، اتصال دوباره برقرار می‌شود.',
+  'zt_mesh_warning':
+      'دستگاه‌های دیگر سازمان ممکن است از طریق Cloudflare با TCP، ‏UDP و ping به خدمات این دستگاه دسترسی پیدا کنند. ابتدا دیواره آتش و سیاست‌های سازمان را بررسی کنید.',
+  'zt_private_title': 'شبکه خصوصی Zero Trust',
+  'zt_private_help':
+      'برای این حساب در هر خط یک CIDR خصوصی یا پسوند دامنه و IP مربوط به DNS خصوصی وارد کنید. برای غیرفعال کردن، کادر را خالی کنید. درخواست با DNS عمومی تکرار نمی‌شود.',
+  'zt_private_requires':
+      'به VPN، ‏CONNECT-IP و Kill Switch نیاز است. DNS و DNS پروکسی باید از تونل عبور کنند. پروکسی زنجیره‌ای را خاموش کنید.',
+  'zt_mesh_status': 'IP دستگاه · دسترسی از طریق Cloudflare Mesh تأیید نشده است',
+  'warp_exit_ip': 'نسخهٔ IP خروجی WARP',
+  'dual_stack': 'دوگانه (IPv4 و IPv6)',
+  'warp_exit_ip_hint':
+      'فقط برای خروجی WARP است. تنظیمات نقطهٔ پایانی، اتصال‌های مستقیم و خروجی پروکسی زنجیره‌ای تغییری نمی‌کنند.',
   'warp_dns_type': 'DNS ‏WARP',
   'warp_dns_bootstrap_optional': 'اختیاری',
   'warp_dns_plain': 'DNS معمولی',
@@ -10,6 +25,8 @@ const Map<String, String> kFaCatalog = <String, String>{
   'warp_dns_invalid_name': 'نام سرور را وارد کنید',
   'warp_dns_invalid_path': 'مسیر معتبر وارد کنید',
   'warp_dns_invalid_bootstrap': '۱ تا ۸ نشانی IP وارد کنید',
+  'warp_dns_ipv4_required':
+      'در حالت فقط IPv4 در WARP، حداقل یک نشانی IPv4 برای DNS لازم است.',
 
   'disable_quic': "غیرفعال کردن QUIC",
   'disable_quic_managed': 'به‌طور خودکار توسط اتصال فعلی مدیریت می‌شود',
@@ -18,6 +35,8 @@ const Map<String, String> kFaCatalog = <String, String>{
   'disable_quic_unsupported':
       'مسدودسازی QUIC در حال حاضر در دسترس نیست. Voidline را دوباره راه‌اندازی کنید؛ اگر همچنان در دسترس نبود، در تنظیمات به‌روزرسانی‌ها را بررسی کنید.',
   'technical_details': 'جزئیات فنی',
+  'diag_skip_unobserved':
+      'داده‌های لازم برای این بررسی در نشست فعلی در دسترس نبود.',
   'diag_skip_disconnected': 'برای اجرای این بررسی متصل شوید.',
   'diag_skip_disabled': 'این قابلیت خاموش است.',
   'diag_skip_unsupported': 'این بررسی در این دستگاه در دسترس نیست.',
@@ -40,6 +59,8 @@ const Map<String, String> kFaCatalog = <String, String>{
   'tray_connect_profile': 'اتصال حساب فعلی',
   'tray_disconnect_profile': 'قطع اتصال حساب فعلی',
   'tray_disconnect_exit': 'قطع اتصال و خروج',
+  'notice_session_ended':
+      'ارتباط Voidline با پردازش پس‌زمینه قطع شد و اتصال پایان یافت. برای تلاش دوباره «اتصال» را انتخاب کنید.',
   'notice_connection_interrupted':
       'اتصال قطع شد. Voidline در حال تلاش برای بازیابی آن است.',
   'notice_connection_failed':
@@ -245,8 +266,7 @@ const Map<String, String> kFaCatalog = <String, String>{
   'update_available': 'نسخهٔ جدیدتری در دسترس است:',
   'already_latest': 'این نصب هم‌اکنون به‌روز است.',
   'open_release': 'باز کردن صفحهٔ انتشار',
-  'update_startup_description':
-      'هنگام شروع Voidline، به‌روزرسانی‌ها بررسی شوند.',
+  'update_startup_description': 'هنگام شروع Voidline، به‌روزرسانی‌ها بررسی شوند.',
   'update_checking': 'در حال بررسی به‌روزرسانی…',
   'update_downloading': 'در حال دریافت به‌روزرسانی…',
   'update_verifying': 'در حال تأیید بستهٔ به‌روزرسانی…',
@@ -362,7 +382,7 @@ const Map<String, String> kFaCatalog = <String, String>{
       'مشکلات اتصال را بررسی کنید، گزارش‌ها را خروجی بگیرید و داده‌های محلی را مدیریت کنید.',
   'engine_status': 'اطلاعات اتصال',
   'version': 'نسخه',
-  'app_version': 'Voidline 0.4.0',
+  'app_version': 'Voidline 0.4.1',
   'logs': 'گزارش‌های محلی',
   'export_diagnostics': 'صادر کردن بستهٔ عیب‌یابی',
   'diagnostics_saved': 'بستهٔ عیب‌یابی در این مسیر ذخیره شد:',
@@ -468,6 +488,8 @@ const Map<String, String> kFaCatalog = <String, String>{
   'diag_summary_passed': 'موفق {count}',
   'diag_summary_warnings': 'هشدار {count}',
   'diag_summary_failed': 'ناموفق {count}',
+  'diag_physical_inferred':
+      'Voidline وجود مسیر شبکه را از اتصال فعلی استنباط کرد. رابط فیزیکی شبکه مستقیماً بررسی نشد. اگر اتصال کار می‌کند، نیازی به اقدامی نیست.',
   'diag_summary_skipped': 'اجرانشده: {count}',
   'diag_check_results': 'نتایج بررسی',
   'diag_check_results_empty': 'برای بررسی اتصال، عیب‌یابی را شروع کنید.',
@@ -587,8 +609,7 @@ const Map<String, String> kFaCatalog = <String, String>{
   'diag_fail_SYSTEM_PROXY_STATE_MISMATCH': 'وضعیت پروکسی سیستم مطابقت ندارد',
   'diag_fail_ROUTE_RESTORE_INCOMPLETE': 'بازیابی مسیر ناقص است',
   'diag_fail_DNS_RESTORE_INCOMPLETE': 'بازیابی DNS ناقص است',
-  'diag_fail_SYSTEM_PROXY_STALE':
-      'وضعیت پروکسی سیستم Voidline پاک‌سازی نشده است',
+  'diag_fail_SYSTEM_PROXY_STALE': 'وضعیت پروکسی سیستم Voidline پاک‌سازی نشده است',
   'diag_fail_PLATFORM_RECOVERY_PENDING':
       'تنظیمات شبکهٔ سیستم هنوز بازگردانده نشده است',
   'diag_fail_PACKET_SEND_FAILED': 'ارسال بسته ناموفق بود',
@@ -682,4 +703,63 @@ const Map<String, String> kFaCatalog = <String, String>{
       "قواعد مسدودسازی تبلیغات در دسترس نیستند. اتصال‌ها و قواعد سفارشی همچنان در دسترس‌اند.",
   "routing_pending": "قواعد دانلودشده پس از اتصال مجدد اعمال می‌شوند.",
   'routing_current': "اتصال فعلی",
+  'tunnelIntro':
+      "یک سرویس محلی یا شبکهٔ خصوصی را از طریق Cloudflare به اشتراک بگذارید. با خروج از Voidline اشتراک‌گذاری متوقف می‌شود.",
+  'tunnelInstall': "دانلود رابط امضاشده",
+  'tunnelImport': "وارد کردن رابط امضاشده",
+  'tunnelPath': "مسیر بستهٔ محلی",
+  'tunnelMissing': "رابط هنوز دانلود نشده است",
+  'tunnelHost': "میزبان جدید",
+  'tunnelPrivate': "شبکهٔ خصوصی",
+  'tunnelPublic': "وب‌سایت عمومی",
+  'tunnelAccess': "وب‌سایت با Cloudflare Access",
+  'tunnelManaged': "ایجاد منابع اختصاصی Cloudflare",
+  'tunnelExisting': "استفاده از تونل موجود",
+  'tunnelRules': 'هر قانون در یک خط · CIDR TCP/UDP پورت یا بازهٔ پورت‌ها',
+  'tunnelOrigin': 'IP و پورت محلی',
+  'tunnelTeam': "نام تیم",
+  'tunnelEmails': "نشانی‌های ایمیل مجاز، جداشده با ویرگول انگلیسی",
+  'tunnelEgress': "اتصال به Cloudflare",
+  'tunnelPhysical': 'شبکهٔ فیزیکی · پورت 7844',
+  'tunnelWarp': "فقط از طریق WARP",
+  'tunnelReview': "بازبینی اشتراک‌گذاری",
+  'tunnelConfirm':
+      "فقط مقصدهای محلی تأییدشده در دسترس خواهند بود. افراد دارای دسترسی می‌توانند از این سرویس‌ها استفاده کنند.",
+  'tunnelWarnPublic':
+      "هر کسی در اینترنت می‌تواند بدون ورود به حساب به این وب‌سایت دسترسی داشته باشد.",
+  'tunnelWarnPrivate':
+      'ممکن است سایر دستگاه‌های سازمان شما به این پورت‌ها دسترسی داشته باشند. سیاست‌های Gateway را بررسی کنید.',
+  'tunnelWarnAccess':
+      "فقط نشانی‌های ایمیل فهرست‌شده با اطلاعات ورود معتبر Cloudflare Access مجازند.",
+  'tunnelCreate': "ایجاد منابع ابری",
+  'tunnelRemove': "حذف منابع ابری",
+  'tunnelStopAll': "توقف همهٔ اشتراک‌گذاری‌ها",
+  'tunnelVerifiedAbsent':
+      'در Cloudflare تأیید کردم که منبع بالا وجود ندارد. اگر در بررسی بعدی هم پیدا نشد، سابقه‌اش پاک شود.',
+  'tunnelRemoveWarn':
+      "منابع Cloudflare ایجادشده برای این میزبان حذف شوند؟ اگر فقط اشتراک‌گذاری را متوقف کنید، منابع باقی می‌مانند.",
+  'tunnelFailed': "اشتراک‌گذاری در دسترس نیست. تنظیمات و شبکه را بررسی کنید.",
+  'tunnelInvalid': 'فیلدهای الزامی و قالب آن‌ها را بررسی کنید.',
+  'tunnelSecret':
+      "در مخزن اطلاعات ورود سیستم ذخیره می‌شود. برای استفادهٔ دوباره خالی بگذارید.",
+  'tunnelTemporary': "فقط یک بار استفاده می‌شود و ذخیره نمی‌شود.",
+  'tunnelOnline': "رابط آنلاین است",
+  'tunnelUnverified': "دسترسی خارجی تأیید نشده است",
+  'tunnelLocal': "اتصال به سرویس محلی برقرار شد",
+  'tunnelRunning': "اشتراک‌گذاری‌های فعال",
+  'tunnelStopped': "متوقف شد",
+  'tunnelStart': "شروع اشتراک‌گذاری",
+  'tunnelStop': "توقف اشتراک‌گذاری",
+  'tunnelPending': "در انتظار Cloudflare",
+  'tunnelRecovery': "منابع ابری باید بازبینی شوند",
+  'tunnelExit':
+      "برای ادامهٔ اشتراک‌گذاری، بگذارید Voidline در سینی سیستم اجرا شود.",
+  'tunnelAcknowledge':
+      "می‌دانم چه کسانی می‌توانند به این سرویس دسترسی داشته باشند.",
+  'tunnelOffline': "ذخیره بدون شروع",
+  'tunnelDelete': "حذف میزبان",
+  'tunnelDeleteWarn': "میزبان و توکن ذخیره‌شدهٔ آن از این دستگاه حذف شوند؟",
+  'tunnelAddress': 'نام میزبان عمومی',
+  'tunnelName': 'نام',
+  'tunnelUnknown': "در این نسخهٔ Voidline در دسترس نیست",
 };

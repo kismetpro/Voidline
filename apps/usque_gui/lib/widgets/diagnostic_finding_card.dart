@@ -24,8 +24,7 @@ class DiagnosticFindingCard extends StatelessWidget {
     final observation = finding.observation;
     final evidence = finding.publicEvidence;
     final theme = Theme.of(context);
-    final tokens = VoidlineTokens.of(context);
-    final color = diagnosticCheckStatusColor(tokens, finding.status);
+    final color = diagnosticCheckStatusColor(context, finding.status);
     final remediation =
         finding.remediationKey.isNotEmpty && finding.remediationKey != 'none'
         ? finding.remediationKey

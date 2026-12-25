@@ -7,6 +7,7 @@ import '../core/connection_presentation.dart';
 import '../models/app_models.dart';
 import '../ui/voidline_motion.dart';
 import '../ui/voidline_theme.dart';
+import 'tv_input_scope.dart';
 
 /// The Material 3 Expressive connection control.
 ///
@@ -197,6 +198,7 @@ class _PowerButtonState extends State<_PowerButton> {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
     final bool enabled = widget.onPressed != null;
+    final tv = TvInputScope.enabled(context);
     final Color background = widget.engaged
         ? scheme.primaryContainer
         : scheme.primary;
@@ -204,13 +206,16 @@ class _PowerButtonState extends State<_PowerButton> {
         ? scheme.onPrimaryContainer
         : scheme.onPrimary;
 
+    // D-pad and keyboard focus gets a detached halo: an outline flush with a
+    // primary fill would vanish, so a gap of page colour separates them. The
+    // halo is enough on TV, where moving focus should keep the dial still.
     final bool focused = enabled && _focused;
     final double focusScale = math.max(1, widget.contentScale);
 
     return AnimatedScale(
       scale: _pressed
           ? 0.96
-          : focused
+          : focused && !tv
           ? 1.04
           : _hovered
           ? 1.015
@@ -250,6 +255,7 @@ class _PowerButtonState extends State<_PowerButton> {
             shape: const CircleBorder(),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
+              autofocus: enabled && tv,
               onTap: widget.onPressed,
               onHighlightChanged: (value) => setState(() => _pressed = value),
               onHover: (value) => setState(() => _hovered = value),

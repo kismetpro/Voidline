@@ -4,14 +4,11 @@ import 'package:flutter/foundation.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../core/chain_strings.dart';
 import '../models/app_models.dart';
 import '../models/network_settings.dart';
 import '../state/app_controller.dart';
 import '../ui/components.dart';
 import '../ui/voidline_theme.dart';
-import 'chain_exit_summary.dart';
-import 'chain_source_picker.dart';
 import 'controller_selector.dart';
 
 /// Desktop shortcuts to the confirmed network configuration.
@@ -22,12 +19,14 @@ import 'controller_selector.dart';
 class HomeDesktopControls extends StatefulWidget {
   const HomeDesktopControls({
     required this.controller,
-    required this.onOpenChainProxy,
+    this.onOpenChainProxy,
+    this.fill = false,
     super.key,
   });
 
   final AppController controller;
-  final VoidCallback onOpenChainProxy;
+  final VoidCallback? onOpenChainProxy;
+  final bool fill;
 
   @override
   State<HomeDesktopControls> createState() => _HomeDesktopControlsState();
@@ -41,7 +40,6 @@ typedef _ControlsView = ({
   bool systemProxySupported,
   bool http,
   bool systemProxy,
-  bool chainEnabled,
   String? failure,
   bool unconfirmed,
   bool reconnect,
@@ -116,7 +114,6 @@ class _HomeDesktopControlsState extends State<HomeDesktopControls> {
       systemProxySupported: app.systemProxyOutputSupported,
       http: profile.frontends.http,
       systemProxy: profile.proxy.systemProxy,
-      chainEnabled: profile.chainEnabled,
       failure:
           failed || unknown || deferredFailure || settings.saveError != null
           ? app.networkSettingsMessage
@@ -190,45 +187,6 @@ class _HomeDesktopControlsState extends State<HomeDesktopControls> {
     );
   }
 
-  void _chain(bool enabled) {
-    final app = widget.controller;
-    if (_saving || _locked(app)) return;
-    final profile = app.activeProfile;
-    if (profile.chainEnabled == enabled) return;
-    final source = profile.chainSource;
-    final exit = profile.chainExit;
-    final selected = source == ChainSource.vpnGate
-        ? profile.vpnGate.hasSelection
-        : exit?.profileId?.isNotEmpty == true &&
-              exit?.revision?.isNotEmpty == true;
-    if (enabled &&
-        (!selected ||
-            !ChainSourcePicker.available(app.engineCapabilities, source))) {
-      widget.onOpenChainProxy();
-      return;
-    }
-    if (source == ChainSource.vpnGate) {
-      // Keep both the legacy selection and a modern VPN Gate chain in sync.
-      // No new node is selected or prepared by this shortcut.
-      unawaited(
-        _save(
-          profile.copyWith(
-            vpnGate: profile.vpnGate.copyWith(enabled: enabled),
-            chainExit: exit?.copyWith(enabled: enabled),
-          ),
-          ['vpn_gate', if (exit != null) 'chain_exit'],
-        ),
-      );
-    } else if (exit != null) {
-      unawaited(
-        _save(
-          profile.copyWith(chainExit: exit.copyWith(enabled: enabled)),
-          const ['chain_exit'],
-        ),
-      );
-    }
-  }
-
   Future<void> _refresh() async {
     if (_saving) return;
     setState(() {
@@ -297,16 +255,6 @@ class _HomeDesktopControlsState extends State<HomeDesktopControls> {
                 ? _systemProxy
                 : null,
           ),
-        _OutputControl(
-          title: strings.chain('title'),
-          icon: LucideIcons.link,
-          openKey: const ValueKey('home-chain-proxy-settings'),
-          onOpen: _saving ? null : widget.onOpenChainProxy,
-          details: _ChainDetails(controller: widget.controller),
-          switchKey: const ValueKey('home-chain-proxy-switch'),
-          value: view.chainEnabled,
-          onChanged: enabled ? _chain : null,
-        ),
       ];
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -393,53 +341,6 @@ class _HomeDesktopControlsState extends State<HomeDesktopControls> {
   );
 }
 
-/// The chain proxy's source and choice under its title, with its status when
-/// a session can report one. A switched-off chain lets the switch speak.
-class _ChainDetails extends StatelessWidget {
-  const _ChainDetails({required this.controller});
-  final AppController controller;
-
-  @override
-  Widget build(BuildContext context) => ChainExitSummaryBuilder(
-    controller: controller,
-    section: AppSection.home,
-    builder: (context, view) {
-      final strings = controller.strings;
-      final theme = Theme.of(context);
-      if (!view.enabled && !view.live && view.selection == null) {
-        return Text(strings.chain('subtitle'));
-      }
-      final label = view.enabled || view.live
-          ? view.statusLabel(strings)
-          : null;
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ChainSelectionText(
-            view,
-            strings: strings,
-            key: const ValueKey('home-chain-selection'),
-          ),
-          if (label != null) ...[
-            const SizedBox(height: 2),
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                label,
-                key: const ValueKey('home-chain-status'),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: statusToneColor(context, view.tone),
-                ),
-              ),
-            ),
-          ],
-        ],
-      );
-    },
-  );
-}
-
 /// One output row: an icon tile that lights with the switch, the title and a
 /// muted line in one text column, and the switch centred on the whole row.
 class _OutputControl extends StatelessWidget {
@@ -450,8 +351,6 @@ class _OutputControl extends StatelessWidget {
     required this.switchKey,
     required this.value,
     required this.onChanged,
-    this.onOpen,
-    this.openKey,
   });
 
   /// Icon tile (36) plus its gap (14): where titles and their details start.
@@ -463,8 +362,6 @@ class _OutputControl extends StatelessWidget {
   final Key switchKey;
   final bool value;
   final ValueChanged<bool>? onChanged;
-  final VoidCallback? onOpen;
-  final Key? openKey;
 
   @override
   Widget build(BuildContext context) {
@@ -491,14 +388,6 @@ class _OutputControl extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (onOpen != null) ...[
-                    const SizedBox(width: 2),
-                    Icon(
-                      LucideIcons.chevronRightDir,
-                      size: 16,
-                      color: theme.colorScheme.onSurface,
-                    ),
-                  ],
                 ],
               ),
               const SizedBox(height: 2),
@@ -516,25 +405,7 @@ class _OutputControl extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: onOpen == null
-                ? label
-                : TextButton(
-                    key: openKey,
-                    onPressed: onOpen,
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(0, 0),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      padding: EdgeInsets.zero,
-                      alignment: AlignmentDirectional.centerStart,
-                      foregroundColor: theme.colorScheme.onSurface,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(VoidlineRadii.chip),
-                      ),
-                    ),
-                    child: label,
-                  ),
-          ),
+          Expanded(child: label),
           const SizedBox(width: VoidlineSpace.xs),
           Padding(
             padding: const EdgeInsets.only(top: 2),

@@ -11,12 +11,12 @@ import '../../ui/voidline_motion.dart';
 import '../../ui/voidline_theme.dart';
 import '../connection_ring.dart';
 import '../controller_selector.dart';
-import '../country_flag.dart';
 import '../live_duration.dart';
 import '../profile_identity_dialog.dart';
 import '../setup_handoff.dart';
 import 'home_details.dart';
 import 'home_endpoint_subscription.dart';
+import 'home_exit_location.dart';
 import 'home_scenario.dart';
 
 typedef _HeroView = ({
@@ -32,6 +32,8 @@ typedef _HeroView = ({
   bool chainEnabled,
   String chainStage,
   String gateStage,
+  String? warpStage,
+  String? failureSource,
   bool chainProfile,
   bool gateServer,
 });
@@ -44,13 +46,17 @@ _HeroView _heroView(AppController controller) => (
   errorCode: controller.snapshot.errorCode,
   canDisconnectProtectedError: controller.canDisconnectProtectedError,
   needsDisconnectCleanup: controller.needsDisconnectCleanup,
-  profileName: controller.strings.accountName(controller.activeProfile),
+  profileName: controller.homeAccountName,
   identityReady: controller
       .identityState(controller.activeProfileId)
       .canConnect,
   chainEnabled: controller.activeProfile.chainEnabled,
   chainStage: controller.snapshot.chainExit.stage,
   gateStage: controller.snapshot.vpnGate.stage,
+  warpStage:
+      controller.snapshot.chainExit.warpStage ??
+      controller.snapshot.vpnGate.warpStage,
+  failureSource: controller.snapshot.chainExit.failureSource,
   chainProfile: controller.snapshot.chainExit.currentProfile != null,
   gateServer: controller.snapshot.vpnGate.server != null,
 );
@@ -65,6 +71,7 @@ class HomeConnectionHero extends StatelessWidget {
     required this.controller,
     required this.strings,
     this.compact = false,
+    this.onOpenChainProxy,
     this.ringSize,
     this.fill = false,
     this.banner,
@@ -75,6 +82,9 @@ class HomeConnectionHero extends StatelessWidget {
   final AppController controller;
   final AppStrings strings;
   final bool compact;
+
+  /// Opens the chain editor from the exit picker.
+  final VoidCallback? onOpenChainProxy;
 
   /// Desktop ring diameter beside the readouts; null stacks them.
   final double? ringSize;
@@ -104,6 +114,8 @@ class HomeConnectionHero extends StatelessWidget {
       chainEnabled: view.chainEnabled,
       chainStage: view.chainStage,
       gateStage: view.gateStage,
+      warpStage: view.warpStage,
+      failureSource: view.failureSource,
       hasCurrentProfile: view.chainProfile,
       hasGateServer: view.gateServer,
     );
@@ -202,11 +214,11 @@ class HomeConnectionHero extends StatelessWidget {
               Center(child: ring(size)),
               const SizedBox(height: VoidlineSpace.m),
               headline,
-              // A failure is explained by the banner below, not a location.
-              if (!error) ...[
-                const SizedBox(height: VoidlineSpace.xs - 2),
-                _CompactSessionLine(controller: controller),
-              ],
+              const SizedBox(height: VoidlineSpace.xs - 2),
+              _CompactSessionLine(
+                controller: controller,
+                onOpenChainProxy: onOpenChainProxy,
+              ),
               const SizedBox(height: VoidlineSpace.m),
               ?banner,
               if (retry != null) ...[
@@ -231,7 +243,10 @@ class HomeConnectionHero extends StatelessWidget {
         const SizedBox(height: VoidlineSpace.xs),
         headline,
         const SizedBox(height: VoidlineSpace.s),
-        _DesktopSessionReadout(controller: controller),
+        _DesktopSessionReadout(
+          controller: controller,
+          onOpenChainProxy: onOpenChainProxy,
+        ),
         if (retry != null) ...[
           const SizedBox(height: VoidlineSpace.m),
           Align(alignment: AlignmentDirectional.centerStart, child: retry),
@@ -422,8 +437,6 @@ typedef _SessionView = ({
   String? family,
   DateTime? since,
   bool connected,
-  String location,
-  String? countryCode,
   String killKey,
   bool alwaysOn,
   bool lockdown,
@@ -440,10 +453,6 @@ _SessionView _sessionView(AppController app) {
     family: snapshot.addressFamily,
     since: snapshot.connectedAt,
     connected: snapshot.isConnected,
-    location: snapshot.exit.country?.trim().isNotEmpty == true
-        ? snapshot.exit.country!.trim()
-        : strings.get('home_exit_unknown'),
-    countryCode: snapshot.exit.countryCode,
     killKey: killSwitchStatusKey(
       profile: app.activeProfile,
       snapshot: snapshot,
@@ -455,8 +464,12 @@ _SessionView _sessionView(AppController app) {
 
 /// Exit location, session metrics and protection under the desktop status.
 class _DesktopSessionReadout extends StatelessWidget {
-  const _DesktopSessionReadout({required this.controller});
+  const _DesktopSessionReadout({
+    required this.controller,
+    this.onOpenChainProxy,
+  });
   final AppController controller;
+  final VoidCallback? onOpenChainProxy;
 
   @override
   Widget build(BuildContext context) => ControllerSelector<_SessionView>(
@@ -480,28 +493,9 @@ class _DesktopSessionReadout extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            key: const ValueKey('home-exit-location'),
-            children: [
-              Icon(LucideIcons.mapPin, size: 16, color: muted),
-              const SizedBox(width: VoidlineSpace.xs),
-              if (view.connected) ...[
-                CountryFlag(countryCode: view.countryCode),
-                const SizedBox(width: VoidlineSpace.xs),
-              ],
-              Expanded(
-                child: Text(
-                  view.connected
-                      ? view.location
-                      : strings.get('location_disconnected'),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: view.connected
-                      ? theme.textTheme.titleSmall
-                      : theme.textTheme.bodyMedium?.copyWith(color: muted),
-                ),
-              ),
-            ],
+          HomeExitLocation(
+            controller: controller,
+            onOpenChainProxy: onOpenChainProxy,
           ),
           const SizedBox(height: VoidlineSpace.l - 4),
           metric(
@@ -612,11 +606,11 @@ class HomeProtectionLine extends StatelessWidget {
   }
 }
 
-/// The exit and session clock under the phone status, or a quiet waiting
-/// line that holds the same place while disconnected.
+/// The exit and session clock under the phone status.
 class _CompactSessionLine extends StatelessWidget {
-  const _CompactSessionLine({required this.controller});
+  const _CompactSessionLine({required this.controller, this.onOpenChainProxy});
   final AppController controller;
+  final VoidCallback? onOpenChainProxy;
 
   @override
   Widget build(BuildContext context) => ControllerSelector<_SessionView>(
@@ -627,57 +621,38 @@ class _CompactSessionLine extends StatelessWidget {
       final strings = controller.strings;
       final theme = Theme.of(context);
       final muted = theme.colorScheme.onSurfaceVariant;
-      if (!view.connected) {
-        return Text(
-          strings.get('location_disconnected'),
-          key: const ValueKey('home-exit-location'),
-          textAlign: TextAlign.center,
-          style: theme.textTheme.bodyMedium?.copyWith(color: muted),
-        );
-      }
-      return Wrap(
-        key: const ValueKey('home-exit-location'),
-        alignment: WrapAlignment.center,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: VoidlineSpace.xs,
-        runSpacing: VoidlineSpace.xxs,
-        children: [
-          Tooltip(
-            message: '${strings.get('home_exit_region')}: ${view.location}',
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                CountryFlag(countryCode: view.countryCode),
-                const SizedBox(width: VoidlineSpace.xs),
-                Flexible(
-                  child: Text(
-                    view.location,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleSmall,
+      return HomeExitLocation(
+        controller: controller,
+        compact: true,
+        onOpenChainProxy: onOpenChainProxy,
+        // A session without a reported start shows no clock rather than a
+        // dangling dash.
+        trailing: view.connected && view.since != null
+            ? Wrap(
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: VoidlineSpace.xxs,
+                children: [
+                  ExcludeSemantics(
+                    child: Text(
+                      '·',
+                      style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+                    ),
                   ),
-                ),
-              ],
-            ),
-          ),
-          // A session without a reported start shows no clock rather
-          // than a dangling dash.
-          if (view.since != null) ...[
-            ExcludeSemantics(
-              child: Text(
-                '·',
-                style: theme.textTheme.bodyMedium?.copyWith(color: muted),
-              ),
-            ),
-            Semantics(
-              label: strings.get('duration'),
-              child: LiveDuration(
-                since: view.since,
-                style: VoidlineTheme.readout(context, size: 14, color: muted),
-              ),
-            ),
-          ],
-        ],
+                  Semantics(
+                    label: strings.get('duration'),
+                    child: LiveDuration(
+                      since: view.since,
+                      style: VoidlineTheme.readout(
+                        context,
+                        size: 14,
+                        color: muted,
+                      ),
+                    ),
+                  ),
+                ],
+              )
+            : null,
       );
     },
   );

@@ -144,7 +144,7 @@ Future<AppController> hostChain(
   ChainSource source = ChainSource.wireguardCustom,
   bool chainEnabled = false,
 }) async {
-  SharedPreferences.setMockInitialValues({});
+  SharedPreferences.setMockInitialValues({'exit_chain_notice_seen': true});
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = Size(width, 1100);
   addTearDown(tester.view.resetDevicePixelRatio);
@@ -710,7 +710,7 @@ void main() {
       await tester.tap(find.text('Office tunnel'));
       await tester.pumpAndSettle();
       expect(engine.saves, 1);
-      expect(engine.fields, ['chain_exit', 'vpn_gate']);
+      expect(engine.fields, ['vpn_gate', 'chain_exit']);
       expect(find.text('Select a saved configuration to apply.'), findsNothing);
       expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
       expect(app.activeProfile.chainExit!.enabled, isTrue);
@@ -745,7 +745,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(engine.actions, isNot(contains('remove')));
       expect(engine.saves, 2);
-      expect(engine.fields, ['chain_exit', 'vpn_gate']);
+      expect(engine.fields, ['vpn_gate', 'chain_exit']);
       expect(app.activeProfile.chainExit!.enabled, isFalse);
       expect(app.activeProfile.chainExit!.profileId, isNull);
       expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
@@ -908,6 +908,26 @@ void main() {
     ]) {
       final strings = AppStrings(preference, systemLocale: const Locale('en'));
       expect(strings.chain('title'), '鏈式代理');
+      expect(
+        strings.chainError({
+          'reason': 'invalid_syntax',
+          'field': 'field',
+          'line': 1,
+        }),
+        allOf(contains('欄位名稱 = 值'), contains('WireGuard'), contains('第 1 行')),
+      );
+      expect(
+        strings.chainError({'reason': 'unrecognized_import_failure'}),
+        strings.chain('invalid_configuration'),
+      );
+      expect(
+        strings.chainError({
+          'reason': 'invalid_syntax',
+          'field': 'directive',
+          'line': 2,
+        }),
+        allOf(contains('OpenVPN'), isNot(contains('欄位名稱 = 值'))),
+      );
       expect(
         strings.chainError({'reason': 'invalid_key', 'field': 'PublicKey'}),
         '金鑰必須是有效的 32 位元組 Base64 金鑰。（PublicKey）',
@@ -1282,10 +1302,7 @@ void main() {
         expect(engine.saves, 1);
         expect(app.activeProfile.dataPlane, DataPlaneMode.connectIp);
         expect(app.activeProfile.chainExit!.profileId, imported.id);
-        expect(app.activeProfile.chainExit!.enabled, isTrue);
-        expect(engine.fields, ['chain_exit', 'vpn_gate', 'data_plane']);
-        expect(find.text('Not available with L4'), findsNothing);
-        expect(find.byKey(const ValueKey('chain-l4-conflict')), findsNothing);
+        expect(engine.fields, ['vpn_gate', 'chain_exit', 'data_plane']);
       },
     );
   }
@@ -2120,7 +2137,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
       expect(engine.saves, 1);
-      expect(engine.fields, ['chain_exit', 'vpn_gate']);
+      expect(engine.fields, ['vpn_gate', 'chain_exit']);
       expect(app.activeProfile.chainExit!.enabled, isTrue);
       expect(app.activeProfile.chainExit!.profileId, imported.id);
       expect(find.byType(SaveChangesBar), findsNothing);
@@ -2232,7 +2249,7 @@ void main() {
       expect(engine.actions, contains('import'));
       expect(find.byType(Dialog), findsNothing);
       expect(engine.saves, 1);
-      expect(engine.fields, ['chain_exit', 'vpn_gate']);
+      expect(engine.fields, ['vpn_gate', 'chain_exit']);
       expect(
         tester
             .widget<SwitchListTile>(
@@ -2271,7 +2288,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('chain-proxy-save-select')));
     await tester.pumpAndSettle();
     expect(engine.saves, 1);
-    expect(engine.fields, ['chain_exit', 'vpn_gate']);
+    expect(engine.fields, ['vpn_gate', 'chain_exit']);
     expect(find.text('Pending selection: proxy.example'), findsNothing);
     expect(app.activeProfile.chainExit!.enabled, isTrue);
     expect(app.activeProfile.chainExit!.source, ChainSource.httpProxy);

@@ -187,9 +187,8 @@ void main() {
                   .widgetList<CountryFlag>(find.byType(CountryFlag))
                   .map((flag) => flag.countryCode)
                   .toList();
-              expect(codes, contains(measured ? 'SG' : null));
-              // Both layouts name the VPN Gate node in their chain summary.
-              expect(codes.where((code) => code == 'JP').length, gate ? 1 : 0);
+              // The exit chip names the measured country, else the node.
+              expect(codes, [measured ? 'SG' : gate ? 'JP' : null]);
               expect(tester.takeException(), isNull);
             }
           }

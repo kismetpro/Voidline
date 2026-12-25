@@ -1,5 +1,15 @@
 const kLinuxDesktopCatalogs = <String, Map<String, String>>{
   'en': {
+    'linux_ostree_hint':
+        'Use rpm-ostree to deploy the verified Voidline RPM, then reboot. AppImage service installation is unavailable on this system.',
+    'linux_service_runtime_missing':
+        'The service runtime directory is missing. Check whether the background service has started.',
+    'linux_service_socket_missing':
+        'The service socket is missing. Check the background service status.',
+    'linux_service_not_listening':
+        'The background service is not accepting connections.',
+    'linux_service_handshake':
+        'The background service handshake failed. Restart Voidline and check that the service version matches.',
     'diag_fail_LINUX_PLATFORM_FAILED':
         "Linux network setup failed. Export diagnostics for the failed stage.",
     'linux_platform_failed':
@@ -29,6 +39,12 @@ const kLinuxDesktopCatalogs = <String, Map<String, String>>{
         'Start Voidline as your regular user from your desktop session. Running it as root or with sudo is not supported.',
   },
   'zh_CN': {
+    'linux_ostree_hint':
+        '请用 rpm-ostree 部署已验证的 Voidline RPM，然后重启系统。此系统无法通过 AppImage 安装服务。',
+    'linux_service_runtime_missing': '未找到服务运行目录，请检查后台服务是否已启动。',
+    'linux_service_socket_missing': '未找到服务套接字，请检查后台服务状态。',
+    'linux_service_not_listening': '后台服务未在监听连接，请检查服务状态。',
+    'linux_service_handshake': '后台服务握手失败，请重新启动 Voidline 并检查服务版本是否匹配。',
     'diag_fail_LINUX_PLATFORM_FAILED': "Linux 网络初始化失败，请导出诊断查看失败阶段。",
     'linux_platform_failed': "Linux 网络初始化失败，请导出诊断查看失败阶段。",
     'linux_service_dependencies':
@@ -51,6 +67,12 @@ const kLinuxDesktopCatalogs = <String, Map<String, String>>{
         '请在桌面会话中以普通用户身份启动 Voidline。不支持以 root 或 sudo 运行。',
   },
   'zh_TW': {
+    'linux_ostree_hint':
+        '請用 rpm-ostree 部署已驗證的 Voidline RPM，然後重新啟動系統。此系統無法透過 AppImage 安裝服務。',
+    'linux_service_runtime_missing': '找不到服務執行目錄，請檢查背景服務是否已啟動。',
+    'linux_service_socket_missing': '找不到服務通訊端，請檢查背景服務狀態。',
+    'linux_service_not_listening': '背景服務未接受連線，請檢查服務狀態。',
+    'linux_service_handshake': '背景服務交握失敗，請重新啟動 Voidline 並確認服務版本相符。',
     'diag_fail_LINUX_PLATFORM_FAILED': "Linux 網路初始化失敗，請匯出診斷套件以查看失敗階段。",
     'linux_platform_failed': "Linux 網路初始化失敗，請匯出診斷套件以查看失敗階段。",
     'linux_service_dependencies':
@@ -73,6 +95,12 @@ const kLinuxDesktopCatalogs = <String, Map<String, String>>{
         '請在桌面工作階段中以一般使用者身分啟動 Voidline。不支援以 root 或 sudo 執行。',
   },
   'zh_HK': {
+    'linux_ostree_hint':
+        '請用 rpm-ostree 部署已驗證的 Voidline RPM，然後重新啟動系統。此系統無法透過 AppImage 安裝服務。',
+    'linux_service_runtime_missing': '找不到服務運行目錄，請檢查背景服務是否已啟動。',
+    'linux_service_socket_missing': '找不到服務通訊端，請檢查背景服務狀態。',
+    'linux_service_not_listening': '背景服務未接受連線，請檢查服務狀態。',
+    'linux_service_handshake': '背景服務握手失敗，請重新啟動 Voidline 並確認服務版本相符。',
     'diag_fail_LINUX_PLATFORM_FAILED': "Linux 網絡初始化失敗，請匯出診斷套件以查看失敗階段。",
     'linux_platform_failed': "Linux 網絡初始化失敗，請匯出診斷套件以查看失敗階段。",
     'linux_service_dependencies':
@@ -95,6 +123,14 @@ const kLinuxDesktopCatalogs = <String, Map<String, String>>{
         '請在桌面工作階段中以一般使用者身分啟動 Voidline。不支援以 root 或 sudo 執行。',
   },
   'ja': {
+    'linux_ostree_hint':
+        '検証済みの Voidline RPM を rpm-ostree で適用し、再起動してください。この環境では AppImage からサービスをインストールできません。',
+    'linux_service_runtime_missing':
+        '実行時ディレクトリがありません。バックグラウンドサービスの起動を確認してください。',
+    'linux_service_socket_missing': 'ソケットがありません。バックグラウンドサービスの状態を確認してください。',
+    'linux_service_not_listening': 'バックグラウンドサービスが接続を受け付けていません。',
+    'linux_service_handshake':
+        'サービスとのハンドシェイクに失敗しました。Voidline を再起動し、バージョンの一致を確認してください。',
     'diag_fail_LINUX_PLATFORM_FAILED':
         "Linux のネットワーク設定に失敗しました。診断をエクスポートして失敗した段階を確認してください。",
     'linux_platform_failed':
@@ -122,6 +158,13 @@ const kLinuxDesktopCatalogs = <String, Map<String, String>>{
         'デスクトップセッションから通常のユーザーとして Voidline を起動してください。root または sudo での実行はサポートされていません。',
   },
   'ko': {
+    'linux_ostree_hint':
+        'rpm-ostree로 검증된 Voidline RPM을 배포한 후 재부팅하세요. 이 시스템에서는 AppImage로 서비스를 설치할 수 없습니다.',
+    'linux_service_runtime_missing': '런타임 디렉터리가 없습니다. 백그라운드 서비스가 시작되었는지 확인하세요.',
+    'linux_service_socket_missing': '서비스 소켓이 없습니다. 백그라운드 서비스 상태를 확인하세요.',
+    'linux_service_not_listening': '백그라운드 서비스가 연결을 받지 않습니다.',
+    'linux_service_handshake':
+        '서비스 핸드셰이크에 실패했습니다. Usque를 다시 시작하고 서비스 버전이 일치하는지 확인하세요.',
     'diag_fail_LINUX_PLATFORM_FAILED':
         "Linux 네트워크 설정에 실패했습니다. 진단을 내보내 실패한 단계를 확인하세요.",
     'linux_platform_failed': "Linux 네트워크 설정에 실패했습니다. 진단을 내보내 실패한 단계를 확인하세요.",
@@ -146,6 +189,16 @@ const kLinuxDesktopCatalogs = <String, Map<String, String>>{
         '데스크톱 세션에서 일반 사용자로 Voidline를 시작하세요. root 또는 sudo로 실행하는 것은 지원되지 않습니다.',
   },
   'es': {
+    'linux_ostree_hint':
+        'Usa rpm-ostree para desplegar el RPM verificado de Voidline y reinicia el sistema. Aquí no se puede instalar el servicio desde AppImage.',
+    'linux_service_runtime_missing':
+        'Falta el directorio de ejecución. Comprueba si se inició el servicio en segundo plano.',
+    'linux_service_socket_missing':
+        'Falta el socket del servicio. Comprueba su estado.',
+    'linux_service_not_listening':
+        'El servicio en segundo plano no acepta conexiones.',
+    'linux_service_handshake':
+        'Falló la negociación con el servicio. Reinicia Voidline y comprueba que las versiones coincidan.',
     'diag_fail_LINUX_PLATFORM_FAILED':
         "Falló la configuración de red de Linux. Exporta el diagnóstico para ver la etapa del fallo.",
     'linux_platform_failed':
@@ -175,6 +228,16 @@ const kLinuxDesktopCatalogs = <String, Map<String, String>>{
         'Inicia Voidline con tu usuario habitual desde la sesión de escritorio. No se admite ejecutarlo como root ni con sudo.',
   },
   'pt': {
+    'linux_ostree_hint':
+        'Implante o RPM verificado do Voidline com rpm-ostree e reinicie o sistema. A instalação do serviço pelo AppImage não está disponível aqui.',
+    'linux_service_runtime_missing':
+        'Falta o diretório de execução. Confira se o serviço em segundo plano foi iniciado.',
+    'linux_service_socket_missing':
+        'O socket do serviço está ausente. Confira o estado do serviço.',
+    'linux_service_not_listening':
+        'O serviço em segundo plano não aceita conexões.',
+    'linux_service_handshake':
+        'Falha na negociação com o serviço. Reinicie o Voidline e verifique se as versões coincidem.',
     'diag_fail_LINUX_PLATFORM_FAILED':
         "A configuração de rede do Linux falhou. Exporte o diagnóstico para ver a etapa da falha.",
     'linux_platform_failed':
@@ -204,6 +267,16 @@ const kLinuxDesktopCatalogs = <String, Map<String, String>>{
         'Inicie o Voidline com seu usuário comum a partir da sessão da área de trabalho. Não há suporte para executá-lo como root ou com sudo.',
   },
   'fr': {
+    'linux_ostree_hint':
+        'Déployez le RPM Voidline vérifié avec rpm-ostree et redémarrez le système. AppImage ne peut pas installer le service sur ce système.',
+    'linux_service_runtime_missing':
+        'Le répertoire d’exécution est absent. Vérifiez que le service en arrière-plan a démarré.',
+    'linux_service_socket_missing':
+        'Le socket du service est absent. Vérifiez l’état du service.',
+    'linux_service_not_listening':
+        'Le service en arrière-plan n’accepte pas les connexions.',
+    'linux_service_handshake':
+        'Échec de la négociation avec le service. Relancez Voidline et vérifiez que les versions correspondent.',
     'diag_fail_LINUX_PLATFORM_FAILED':
         "La configuration réseau de Linux a échoué. Exportez une archive de diagnostic pour identifier la phase en échec.",
     'linux_platform_failed':
@@ -233,6 +306,16 @@ const kLinuxDesktopCatalogs = <String, Map<String, String>>{
         'Lancez Voidline avec votre utilisateur habituel depuis votre session de bureau. L’exécution en tant que root ou avec sudo n’est pas prise en charge.',
   },
   'nl': {
+    'linux_ostree_hint':
+        'Installeer de geverifieerde Voidline-RPM met rpm-ostree en herstart het systeem. De service kan hier niet via AppImage worden geïnstalleerd.',
+    'linux_service_runtime_missing':
+        'De runtime-map ontbreekt. Controleer of de achtergrondservice is gestart.',
+    'linux_service_socket_missing':
+        'De servicesocket ontbreekt. Controleer de status van de achtergrondservice.',
+    'linux_service_not_listening':
+        'De achtergrondservice accepteert geen verbindingen.',
+    'linux_service_handshake':
+        'De handshake met de service is mislukt. Herstart Voidline en controleer of de versies overeenkomen.',
     'diag_fail_LINUX_PLATFORM_FAILED':
         "De Linux-netwerkinstelling is mislukt. Exporteer de diagnose om de mislukte stap te bekijken.",
     'linux_platform_failed':
@@ -262,6 +345,15 @@ const kLinuxDesktopCatalogs = <String, Map<String, String>>{
         'Start Voidline als je gewone gebruiker vanuit je bureaubladsessie. Uitvoeren als root of met sudo wordt niet ondersteund.',
   },
   'tr': {
+    'linux_ostree_hint':
+        'Doğrulanmış Voidline RPM paketini rpm-ostree ile dağıtıp sistemi yeniden başlatın. Bu sistemde AppImage ile hizmet kurulamaz.',
+    'linux_service_runtime_missing':
+        'Çalışma dizini bulunamadı. Arka plan hizmetinin başlatıldığını doğrulayın.',
+    'linux_service_socket_missing':
+        'Hizmet soketi bulunamadı. Arka plan hizmetinin durumunu kontrol edin.',
+    'linux_service_not_listening': 'Arka plan hizmeti bağlantı kabul etmiyor.',
+    'linux_service_handshake':
+        'Hizmetle el sıkışma başarısız oldu. Voidline’yi yeniden başlatın ve sürümlerin eşleştiğini doğrulayın.',
     'diag_fail_LINUX_PLATFORM_FAILED':
         "Linux ağ kurulumu başarısız oldu. Başarısız aşamayı görmek için tanılama paketini dışa aktarın.",
     'linux_platform_failed':
@@ -291,6 +383,15 @@ const kLinuxDesktopCatalogs = <String, Map<String, String>>{
         "Voidline'yu masaüstü oturumunuzdan normal kullanıcınızla başlatın. root olarak veya sudo ile çalıştırma desteklenmez.",
   },
   'ru': {
+    'linux_ostree_hint':
+        'Установите проверенный RPM Voidline через rpm-ostree и перезагрузите систему. Здесь нельзя установить службу из AppImage.',
+    'linux_service_runtime_missing':
+        'Нет рабочего каталога службы. Проверьте, запущена ли фоновая служба.',
+    'linux_service_socket_missing':
+        'Сокет службы отсутствует. Проверьте состояние фоновой службы.',
+    'linux_service_not_listening': 'Фоновая служба не принимает подключения.',
+    'linux_service_handshake':
+        'Сбой согласования со службой. Перезапустите Voidline и проверьте совпадение версий.',
     'diag_fail_LINUX_PLATFORM_FAILED':
         "Не удалось настроить сеть Linux. Экспортируйте диагностику, чтобы узнать этап сбоя.",
     'linux_platform_failed':
@@ -320,6 +421,15 @@ const kLinuxDesktopCatalogs = <String, Map<String, String>>{
         'Запустите Voidline от имени обычного пользователя в сеансе рабочего стола. Запуск от root или через sudo не поддерживается.',
   },
   'fa': {
+    'linux_ostree_hint':
+        'بستهٔ RPM تأییدشدهٔ Voidline را با rpm-ostree نصب و سیستم را راه‌اندازی مجدد کنید. نصب سرویس از AppImage در این سیستم ممکن نیست.',
+    'linux_service_runtime_missing':
+        'پوشهٔ زمان اجرا پیدا نشد. بررسی کنید که سرویس پس‌زمینه شروع شده باشد.',
+    'linux_service_socket_missing':
+        'سوکت سرویس پیدا نشد. وضعیت سرویس پس‌زمینه را بررسی کنید.',
+    'linux_service_not_listening': 'سرویس پس‌زمینه اتصال نمی‌پذیرد.',
+    'linux_service_handshake':
+        'مذاکره با سرویس ناموفق بود. Voidline را دوباره اجرا و تطابق نسخه‌ها را بررسی کنید.',
     'diag_fail_LINUX_PLATFORM_FAILED':
         "راه‌اندازی شبکه Linux ناموفق بود. برای دیدن مرحله خطا، اطلاعات عیب‌یابی را صادر کنید.",
     'linux_platform_failed':
@@ -349,6 +459,15 @@ const kLinuxDesktopCatalogs = <String, Map<String, String>>{
         'Voidline را با کاربر عادی خود از نشست دسکتاپ اجرا کنید. اجرای آن به‌عنوان root یا با sudo پشتیبانی نمی‌شود.',
   },
   'ar': {
+    'linux_ostree_hint':
+        'انشر حزمة Voidline RPM الموثّقة باستخدام rpm-ostree ثم أعد تشغيل النظام. لا يمكن تثبيت الخدمة من AppImage على هذا النظام.',
+    'linux_service_runtime_missing':
+        'دليل التشغيل مفقود. تحقّق من بدء خدمة الخلفية.',
+    'linux_service_socket_missing':
+        'مقبس الخدمة مفقود. تحقّق من حالة خدمة الخلفية.',
+    'linux_service_not_listening': 'خدمة الخلفية لا تقبل الاتصالات.',
+    'linux_service_handshake':
+        'تعذّرت المصافحة مع الخدمة. أعد تشغيل Voidline وتحقّق من تطابق الإصدارين.',
     'diag_fail_LINUX_PLATFORM_FAILED':
         "فشل إعداد شبكة Linux. صدّر بيانات التشخيص لمعرفة المرحلة التي فشلت.",
     'linux_platform_failed':
@@ -378,6 +497,16 @@ const kLinuxDesktopCatalogs = <String, Map<String, String>>{
         'شغّل Voidline باستخدام حسابك العادي من جلسة سطح المكتب. التشغيل بصلاحيات root أو باستخدام sudo غير مدعوم.',
   },
   'de': {
+    'linux_ostree_hint':
+        'Stelle das geprüfte Voidline-RPM mit rpm-ostree bereit und starte das System neu. Der Dienst kann hier nicht per AppImage installiert werden.',
+    'linux_service_runtime_missing':
+        'Das Laufzeitverzeichnis fehlt. Prüfe, ob der Hintergrunddienst gestartet wurde.',
+    'linux_service_socket_missing':
+        'Der Dienst-Socket fehlt. Prüfe den Status des Hintergrunddienstes.',
+    'linux_service_not_listening':
+        'Der Hintergrunddienst nimmt keine Verbindungen an.',
+    'linux_service_handshake':
+        'Der Handshake mit dem Dienst ist fehlgeschlagen. Starte Voidline neu und prüfe, ob die Versionen übereinstimmen.',
     'diag_fail_LINUX_PLATFORM_FAILED':
         "Die Linux-Netzwerkeinrichtung ist fehlgeschlagen. Exportiere ein Diagnosepaket, um den fehlgeschlagenen Schritt zu sehen.",
     'linux_platform_failed':
@@ -407,6 +536,16 @@ const kLinuxDesktopCatalogs = <String, Map<String, String>>{
         'Starte Voidline als dein normaler Benutzer aus deiner Desktop-Sitzung. Die Ausführung als root oder mit sudo wird nicht unterstützt.',
   },
   'id': {
+    'linux_ostree_hint':
+        'Terapkan RPM Voidline terverifikasi dengan rpm-ostree lalu mulai ulang sistem. Layanan tidak dapat dipasang melalui AppImage di sistem ini.',
+    'linux_service_runtime_missing':
+        'Direktori runtime tidak ditemukan. Periksa apakah layanan latar belakang sudah dimulai.',
+    'linux_service_socket_missing':
+        'Soket layanan tidak ditemukan. Periksa status layanan latar belakang.',
+    'linux_service_not_listening':
+        'Layanan latar belakang tidak menerima koneksi.',
+    'linux_service_handshake':
+        'Negosiasi dengan layanan gagal. Mulai ulang Voidline dan pastikan versinya cocok.',
     'diag_fail_LINUX_PLATFORM_FAILED':
         "Penyiapan jaringan Linux gagal. Ekspor diagnostik untuk melihat tahap yang gagal.",
     'linux_platform_failed':
@@ -436,6 +575,16 @@ const kLinuxDesktopCatalogs = <String, Map<String, String>>{
         'Jalankan Voidline sebagai pengguna biasa dari sesi desktop Anda. Menjalankannya sebagai root atau dengan sudo tidak didukung.',
   },
   'it': {
+    'linux_ostree_hint':
+        'Distribuisci il pacchetto RPM verificato di Voidline con rpm-ostree e riavvia il sistema. Su questo sistema non puoi installare il servizio da AppImage.',
+    'linux_service_runtime_missing':
+        'Manca la directory di esecuzione. Controlla che il servizio in background sia avviato.',
+    'linux_service_socket_missing':
+        'Manca il socket del servizio. Controlla lo stato del servizio in background.',
+    'linux_service_not_listening':
+        'Il servizio in background non accetta connessioni.',
+    'linux_service_handshake':
+        'Negoziazione con il servizio non riuscita. Riavvia Voidline e verifica che le versioni coincidano.',
     'diag_fail_LINUX_PLATFORM_FAILED':
         "Configurazione di rete Linux non riuscita. Esporta un pacchetto diagnostico per individuare la fase non riuscita.",
     'linux_platform_failed':
@@ -465,6 +614,15 @@ const kLinuxDesktopCatalogs = <String, Map<String, String>>{
         "Avvia Voidline con il tuo utente abituale dalla sessione desktop. L'esecuzione come root o con sudo non è supportata.",
   },
   'pl': {
+    'linux_ostree_hint':
+        'Wdróż zweryfikowany pakiet RPM Voidline za pomocą rpm-ostree i uruchom system ponownie. W tym systemie nie można zainstalować usługi z AppImage.',
+    'linux_service_runtime_missing':
+        'Brak katalogu wykonawczego. Sprawdź, czy usługa w tle została uruchomiona.',
+    'linux_service_socket_missing':
+        'Brak gniazda usługi. Sprawdź stan usługi w tle.',
+    'linux_service_not_listening': 'Usługa w tle nie przyjmuje połączeń.',
+    'linux_service_handshake':
+        'Nie udało się uzgodnić połączenia z usługą. Uruchom ponownie Voidline i sprawdź zgodność wersji.',
     'diag_fail_LINUX_PLATFORM_FAILED':
         "Konfiguracja sieci Linux nie powiodła się. Wyeksportuj pakiet diagnostyczny, aby sprawdzić etap błędu.",
     'linux_platform_failed':
@@ -494,6 +652,15 @@ const kLinuxDesktopCatalogs = <String, Map<String, String>>{
         'Uruchom Voidline jako zwykły użytkownik z sesji pulpitu. Uruchamianie jako root lub przez sudo nie jest obsługiwane.',
   },
   'th': {
+    'linux_ostree_hint':
+        'ใช้ rpm-ostree ติดตั้ง RPM ของ Voidline ที่ตรวจสอบแล้ว จากนั้นรีบูตระบบ ระบบนี้ติดตั้งบริการผ่าน AppImage ไม่ได้',
+    'linux_service_runtime_missing':
+        'ไม่พบไดเรกทอรีรันไทม์ โปรดตรวจสอบว่าบริการเบื้องหลังเริ่มทำงานแล้วหรือไม่',
+    'linux_service_socket_missing':
+        'ไม่พบซ็อกเก็ตของบริการ โปรดตรวจสอบสถานะบริการเบื้องหลัง',
+    'linux_service_not_listening': 'บริการเบื้องหลังไม่รับการเชื่อมต่อ',
+    'linux_service_handshake':
+        'การจับมือกับบริการล้มเหลว โปรดเริ่ม Voidline ใหม่และตรวจสอบว่าเวอร์ชันตรงกัน',
     'diag_fail_LINUX_PLATFORM_FAILED':
         "ตั้งค่าเครือข่าย Linux ไม่สำเร็จ ส่งออกชุดข้อมูลวินิจฉัยเพื่อดูขั้นตอนที่ล้มเหลว",
     'linux_platform_failed':
@@ -523,6 +690,15 @@ const kLinuxDesktopCatalogs = <String, Map<String, String>>{
         'เปิด Voidline ด้วยผู้ใช้ปกติจากเซสชันเดสก์ท็อปของคุณ ไม่รองรับการเรียกใช้ในฐานะ root หรือผ่าน sudo',
   },
   'uk': {
+    'linux_ostree_hint':
+        'Розгорніть перевірений RPM Voidline через rpm-ostree й перезавантажте систему. У цій системі неможливо встановити службу з AppImage.',
+    'linux_service_runtime_missing':
+        'Немає робочого каталогу служби. Перевірте, чи запущена фонова служба.',
+    'linux_service_socket_missing':
+        'Сокет служби відсутній. Перевірте стан фонової служби.',
+    'linux_service_not_listening': 'Фонова служба не приймає з’єднань.',
+    'linux_service_handshake':
+        'Не вдалося узгодити з’єднання зі службою. Перезапустіть Voidline й перевірте відповідність версій.',
     'diag_fail_LINUX_PLATFORM_FAILED':
         "Не вдалося налаштувати мережу Linux. Експортуйте діагностику, щоб визначити етап збою.",
     'linux_platform_failed':
@@ -552,6 +728,15 @@ const kLinuxDesktopCatalogs = <String, Map<String, String>>{
         'Запустіть Voidline від імені звичайного користувача в сеансі робочого столу. Запуск від root або через sudo не підтримується.',
   },
   'vi': {
+    'linux_ostree_hint':
+        'Triển khai RPM Voidline đã xác minh bằng rpm-ostree rồi khởi động lại hệ thống. Không thể cài dịch vụ từ AppImage trên hệ thống này.',
+    'linux_service_runtime_missing':
+        'Thiếu thư mục thời gian chạy. Hãy kiểm tra xem dịch vụ nền đã khởi động chưa.',
+    'linux_service_socket_missing':
+        'Thiếu socket của dịch vụ. Hãy kiểm tra trạng thái dịch vụ nền.',
+    'linux_service_not_listening': 'Dịch vụ nền không nhận kết nối.',
+    'linux_service_handshake':
+        'Bắt tay với dịch vụ thất bại. Hãy khởi động lại Voidline và kiểm tra xem các phiên bản có khớp không.',
     'diag_fail_LINUX_PLATFORM_FAILED':
         "Thiết lập mạng Linux thất bại. Xuất chẩn đoán để xem bước gặp lỗi.",
     'linux_platform_failed':
