@@ -666,7 +666,8 @@ void main() {
       protocol: 'udp',
     );
     for (final l4 in [false, true]) {
-      final engine = GateEngine()..nodes = const [udp, server];
+      final engine = (l4 ? L4GateEngine() : GateEngine())
+        ..nodes = const [udp, server];
       final app = await host(
         tester,
         engine,
