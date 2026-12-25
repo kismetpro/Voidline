@@ -121,11 +121,11 @@ class SetupTokenTests(unittest.TestCase):
 
     def test_established_brand_values_survive_the_shared_source(self) -> None:
         light, dark = self.model["palettes"]["light"], self.model["palettes"]["dark"]
-        self.assertEqual(generator.colorref(light["primary"]), "0x000a46b4")
-        self.assertEqual(generator.colorref(dark["primary"]), "0x008fb6ff")
-        self.assertEqual(generator.colorref(light["primary_pressed"]), "0x00093fa2")
-        self.assertEqual(generator.colorref(dark["primary_pressed"]), "0x0081a4e6")
-        self.assertEqual(generator.colorref(dark["on_primary"]), "0x00002155")
+        self.assertEqual(generator.colorref(light["primary"]), "0x00d25600")
+        self.assertEqual(generator.colorref(dark["primary"]), "0x00ffc5b2")
+        self.assertEqual(generator.colorref(light["primary_pressed"]), "0x00bd4d00")
+        self.assertEqual(generator.colorref(dark["primary_pressed"]), "0x00e6b1a0")
+        self.assertEqual(generator.colorref(dark["on_primary"]), "0x00722b00")
 
     def test_notices_follow_the_flutter_warning_banner_blend(self) -> None:
         light, dark = self.model["palettes"]["light"], self.model["palettes"]["dark"]

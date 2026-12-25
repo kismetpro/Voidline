@@ -243,13 +243,14 @@ maximized state.
 
 | Shortcut | Action |
 | --- | --- |
-| **Ctrl+1**, **Ctrl+2**, **Ctrl+3**, **Ctrl+4** | Open Home, Profiles, Proxy or Settings. |
-| **Esc** outside a text field, **Alt+Left**, mouse back button | Leave a subpage; unapplied changes still require a choice. |
+| **Ctrl+1**, **Ctrl+2**, **Ctrl+3** | Open Home, Chain proxy or Settings. |
+| **Esc** outside a text field, **Alt+Left**, mouse back button | Leave a subpage; pages with unapplied drafts still require a choice. |
 | **Ctrl+S** | Apply changes through the visible apply bar when available. |
-| **F5** | Refresh the VPN Gate list or diagnostics timeline on that page. |
+| **F5** | Refresh the VPN Gate list, diagnostics timeline or Profiles on that page. |
 
 Apply and refresh shortcuts pause while their page is covered by a dialog or
-popup. Section changes still check for unapplied edits. These shortcuts do not
+popup. Section changes still check for unapplied edits on pages with drafts;
+live Chain proxy choices are saved immediately. These shortcuts do not
 apply to Android or Android TV.
 
 ### Upgrade
@@ -344,7 +345,7 @@ before installing or upgrading.
 
 The app is distributed outside Google Play. Android may ask you to allow
 installation from the browser or file manager you used to open the APK.
-Official packages use the package name `io.github.georgexie2333.usque` and the
+Official packages use the package name `io.github.kismetpro.voidline` and the
 release signing certificate published in the release notes. The project
 registers that pair through
 [Android developer verification](https://developer.android.com/developer-verification);

@@ -13,6 +13,7 @@ import 'package:usque/services/engine_client.dart';
 import 'package:usque/ui/components.dart';
 import 'package:usque/widgets/country_flag.dart';
 import 'package:usque/widgets/proton_vpn_panel.dart';
+import 'package:usque/widgets/save_changes_bar.dart';
 
 import 'chain_proxy_test.dart' show ChainEngine, hostChain;
 import 'ui_workflow_test.dart' show workflowHost;
@@ -795,7 +796,7 @@ void main() {
     TargetPlatform.macOS,
   ]) {
     _protonWidgetTest(
-      'connected server choice is staged and applied, $platform',
+      'connected server choice saves at once and can be retried, $platform',
       (tester) async {
         const summary = ChainProfileSummary(
           id: 'proton-profile',
@@ -852,37 +853,31 @@ void main() {
         await _changeServer(tester);
         await tester.enterText(find.byType(TextField), 'Server 300');
         await tester.pumpAndSettle();
+        engine.failSave = true;
         await tester.tap(
           find.widgetWithText(RadioListTile<String>, 'Server 300'),
         );
         await tester.pumpAndSettle();
-        expect(engine.saves, saves);
+        expect(engine.saves, saves + 1);
+        expect(app.activeProfile.chainExit!.protonServerId, isNull);
         expect(find.text('Server: Server 300'), findsOneWidget);
+        expect(find.byType(SaveChangesBar), findsNothing);
+        expect(find.byKey(const ValueKey('chain-proxy-retry')), findsOneWidget);
         expect(
           engine.requests.where((r) => r['action'] == 'choose_server'),
           isEmpty,
         );
-        engine.failSave = true;
-        await tester.tap(
-          find.widgetWithText(FilledButton, 'Apply and reconnect'),
-        );
-        await tester.pumpAndSettle();
-        expect(app.activeProfile.chainExit!.protonServerId, isNull);
-        expect(find.text('Server: Server 300'), findsOneWidget);
         engine.failSave = false;
-        await tester.tap(
-          find.widgetWithText(FilledButton, 'Apply and reconnect'),
-        );
+        await tester.tap(find.byKey(const ValueKey('chain-proxy-retry')));
         await tester.pumpAndSettle();
+        expect(engine.saves, saves + 2);
         expect(app.activeProfile.chainExit!.protonServerId, 'logical-300');
         expect(engine.fields, ['chain_exit', 'vpn_gate']);
+        expect(find.byKey(const ValueKey('chain-proxy-retry')), findsNothing);
         await _changeServer(tester);
         await tester.tap(find.text('Automatic'));
         await tester.pumpAndSettle();
-        await tester.tap(
-          find.widgetWithText(FilledButton, 'Apply and reconnect'),
-        );
-        await tester.pumpAndSettle();
+        expect(engine.saves, saves + 3);
         expect(app.activeProfile.chainExit!.protonServerId, '');
         expect(engine.inputs, isEmpty);
         await tester.pumpWidget(const SizedBox.shrink());

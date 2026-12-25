@@ -350,7 +350,7 @@
     <CustomAction
       Id="PurgeUserData"
       FileRef="UsqueEngineExecutable"
-      ExeCommand='--config &quot;[LocalAppDataFolder]Usque\config.json&quot; --purge-user-data --preferences-directory &quot;[AppDataFolder]io.github.georgexie2333\Usque&quot;'
+      ExeCommand='--config &quot;[LocalAppDataFolder]Usque\config.json&quot; --purge-user-data --preferences-directory &quot;[AppDataFolder]io.github.kismetpro\Voidline&quot;'
       Execute="deferred"
       Impersonate="yes"
       Return="check" />

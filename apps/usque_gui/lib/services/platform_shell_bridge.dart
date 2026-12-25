@@ -30,7 +30,7 @@ class PlatformShellBridge {
   }
 
   static const MethodChannel _channel = MethodChannel(
-    'io.github.georgexie2333.usque/engine',
+    'io.github.kismetpro.voidline/engine',
   );
 
   final AppController _controller;

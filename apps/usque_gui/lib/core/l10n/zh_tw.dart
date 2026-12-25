@@ -185,6 +185,8 @@ const Map<String, String> kZhTwCatalog = <String, String>{
   'theme_system': '跟隨系統',
   'theme_light': '淺色',
   'theme_dark': '深色',
+  'dynamic_color': '動態取色',
+  'dynamic_color_help': '從系統桌布或強調色擷取配色，並隨系統自動更新。',
   'language': '語言',
   'language_system': '跟隨系統',
   'language_en': 'English',

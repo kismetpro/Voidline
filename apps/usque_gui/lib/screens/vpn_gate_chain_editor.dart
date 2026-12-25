@@ -10,6 +10,7 @@ import '../state/app_controller.dart';
 import '../state/scenario_gate_leases.dart';
 import '../ui/components.dart';
 import '../widgets/chain_editor_layout.dart';
+import '../widgets/chain_status_tray.dart';
 import '../widgets/controller_selector.dart';
 import '../widgets/desktop_shortcuts.dart';
 import '../widgets/unsaved_changes_guard.dart';
@@ -144,6 +145,13 @@ class _VpnGateChainEditorState extends State<VpnGateChainEditor>
   bool _borrowed(VpnGateSettings selection) =>
       _borrowedReference(selection) != null;
   String? _fetchError, _saveError;
+
+  /// Whether the last failure was a save or switch that [_retrySave] can
+  /// repeat; a failed favorite operation needs its own action instead.
+  bool _retrySaveAvailable = false;
+
+  /// Whether that retry must also switch off L4 mode.
+  bool _retrySwitchMode = false;
   VpnGateSettings get _stored => VpnGateChainEditor.chainBaseline(_profile);
 
   /// L4 mode has no UDP chain transport, so UDP nodes cannot be used there.
@@ -164,6 +172,122 @@ class _VpnGateChainEditorState extends State<VpnGateChainEditor>
     _draft = draft;
     _draftServer = server;
     widget.onDraftChanged?.call(draft, server);
+  }
+
+  /// Whether the live page can retry the last failed save.
+  bool get _canRetrySave => _retrySaveAvailable;
+
+  /// Shows the stored settings as the clean draft after a save, a cancelled
+  /// preparation or an external change.
+  void _restoreStored() {
+    final target = _stored;
+    final server = _draftServer?.matches(target) == true
+        ? _draftServer
+        : (_directory.savedServer?.matches(target) == true
+              ? _directory.savedServer
+              : null);
+    _baseline = target;
+    _retrySaveAvailable = false;
+    _retrySwitchMode = false;
+    _updateDraft(target, server);
+  }
+
+  void _onEnabledChanged(bool enabled) {
+    if (_sceneDraft) {
+      setState(
+        () => _updateDraft(_draft.copyWith(enabled: enabled), _draftServer),
+      );
+      return;
+    }
+    if (_saving || _nodeOperation != null) return;
+    if (!enabled) {
+      unawaited(_disable());
+      return;
+    }
+    if (!_draft.hasSelection) {
+      setState(() {
+        _saveError = 'gate_not_selected';
+        _nodeError = null;
+        _retrySaveAvailable = false;
+      });
+      return;
+    }
+    setState(() {
+      _saveError = null;
+      _nodeError = null;
+      _retrySaveAvailable = false;
+      _updateDraft(_draft.copyWith(enabled: true), _draftServer);
+    });
+    if (_modeConflict) return;
+    unawaited(_save());
+  }
+
+  /// Turns the chain page off and saves at once.
+  ///
+  /// A stored exit selection from another source survives, so disabling from
+  /// this tab never replaces the chosen exit with an empty VPN Gate selection.
+  Future<void> _disable() async {
+    if (_sceneDraft || _saving || _accepted) return;
+    final account = _controller.activeProfile.id;
+    final intent = _controller.connectionIntent;
+    final storedExit =
+        _profile.chainExit ??
+        ChainExitSettings(
+          enabled: _profile.chainEnabled,
+          source: _profile.chainSource,
+        );
+    setState(() {
+      _saving = true;
+      _saveError = null;
+      _nodeError = null;
+      _retrySaveAvailable = false;
+      _retrySwitchMode = false;
+      _updateDraft(_draft.copyWith(enabled: false), _draftServer);
+    });
+    final latest = _controller.activeProfile;
+    if (!mounted ||
+        latest.id != account ||
+        _controller.connectionIntent != intent) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _restoreStored();
+        });
+      }
+      return;
+    }
+    final saved = await _controller.saveNetwork(
+      latest.copyWith(
+        vpnGate: latest.vpnGate.copyWith(enabled: false),
+        chainExit: storedExit.source == ChainSource.vpnGate
+            ? const ChainExitSettings(source: ChainSource.vpnGate)
+            : storedExit.copyWith(enabled: false),
+      ),
+      changedFields: ['vpn_gate', 'chain_exit'],
+    );
+    if (!mounted) return;
+    setState(() {
+      _saving = false;
+      if (saved) {
+        _restoreStored();
+      } else {
+        _saveError =
+            _controller.networkSettings.saveError == 'VPN_GATE_SELECTION_STALE'
+            ? 'gate_select_again'
+            : 'gate_save_error';
+        _retrySaveAvailable = true;
+      }
+    });
+    if (saved) unawaited(_releaseDraft());
+  }
+
+  void _retrySave() {
+    if (_saving || _nodeOperation != null) return;
+    if (_draft.enabled) {
+      unawaited(_save(switchMode: _retrySwitchMode));
+    } else {
+      unawaited(_disable());
+    }
   }
 
   @override
@@ -435,21 +559,41 @@ class _VpnGateChainEditorState extends State<VpnGateChainEditor>
     _refreshRequest = null;
   }
 
-  Future<void> _save() async {
+  /// Saves the current draft at once on the live page.
+  Future<void> _save({bool switchMode = false}) async {
     if (_saving || _accepted) return;
     setState(() {
       _saving = true;
       _saveError = null;
+      _nodeError = null;
+      _retrySaveAvailable = false;
+      _retrySwitchMode = false;
     });
     final target = _draft;
     final account = _controller.activeProfile.id;
     final intent = _controller.connectionIntent;
-    if ((target.enabled || _sceneDraft && target.hasSelection) &&
-        !await (_sceneDraft
-            ? _prepareSceneSelection(target)
-            : _runNode('prepare', target.serverId, target.configSha256))) {
-      if (mounted) setState(() => _saving = false);
-      return;
+    if (target.enabled || _sceneDraft && target.hasSelection) {
+      final prepared = await (_sceneDraft
+          ? _prepareSceneSelection(target)
+          : _runNode(
+              'prepare',
+              target.serverId,
+              target.configSha256,
+              saveAttempt: true,
+            ));
+      if (!prepared) {
+        if (mounted) {
+          setState(() {
+            _saving = false;
+            if (_retrySaveAvailable) _retrySwitchMode = switchMode;
+            if (!_sceneDraft && _saveError == null && _nodeError == null) {
+              // Cancelling preparation leaves nothing pending.
+              _restoreStored();
+            }
+          });
+        }
+        return;
+      }
     }
     if (!mounted ||
         account != _controller.activeProfile.id ||
@@ -485,40 +629,26 @@ class _VpnGateChainEditorState extends State<VpnGateChainEditor>
       return;
     }
     final saved = await _controller.saveNetwork(
-      selected,
-      changedFields: ['vpn_gate', 'chain_exit'],
+      switchMode
+          ? selected.copyWith(dataPlane: DataPlaneMode.connectIp)
+          : selected,
+      changedFields: ['vpn_gate', 'chain_exit', if (switchMode) 'data_plane'],
     );
     if (!mounted) return;
     setState(() {
       _saving = false;
       if (saved) {
-        _baseline = _stored;
-        if (_draft != _baseline) {
-          _updateDraft(
-            _baseline,
-            _directory.savedServer?.matches(_baseline) == true
-                ? _directory.savedServer
-                : _draftServer,
-          );
-        }
+        _restoreStored();
       } else {
         _saveError =
             _controller.networkSettings.saveError == 'VPN_GATE_SELECTION_STALE'
             ? 'gate_select_again'
             : 'gate_save_error';
+        _retrySaveAvailable = true;
+        _retrySwitchMode = switchMode;
       }
     });
-    if (saved) {
-      unawaited(_releaseDraft());
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            _controller.networkSettingsMessage ??
-                _controller.strings.get('settings_unknown'),
-          ),
-        ),
-      );
-    }
+    if (saved) unawaited(_releaseDraft());
   }
 
   Future<void> _releaseDraft() async {
@@ -607,6 +737,7 @@ class _VpnGateChainEditorState extends State<VpnGateChainEditor>
     String hash, {
     String expectedHash = '',
     String expectedSourceEpoch = '',
+    bool saveAttempt = false,
   }) async {
     if (_nodeOperation != null) return false;
     final operation = _controller.newVpnGateOperationId();
@@ -617,6 +748,8 @@ class _VpnGateChainEditorState extends State<VpnGateChainEditor>
       _nodeEpoch = expectedSourceEpoch;
       _nodeError = null;
       _saveError = null;
+      _retrySaveAvailable = false;
+      _retrySwitchMode = false;
     });
     try {
       await _controller.vpnGateNode(
@@ -661,6 +794,7 @@ class _VpnGateChainEditorState extends State<VpnGateChainEditor>
         setState(() {
           _saveError = 'gate_prepare_error';
           _nodeError = userFacingError(_controller.strings, error);
+          _retrySaveAvailable = saveAttempt;
         });
       }
       await _cancelNode();
@@ -704,7 +838,13 @@ class _VpnGateChainEditorState extends State<VpnGateChainEditor>
         );
         if (mounted) await _load();
       } on Object {
-        if (mounted) setState(() => _saveError = 'gate_prepare_error');
+        if (mounted) {
+          setState(() {
+            _saveError = 'gate_prepare_error';
+            _nodeError = null;
+            _retrySaveAvailable = false;
+          });
+        }
       }
       return;
     }
@@ -739,59 +879,159 @@ class _VpnGateChainEditorState extends State<VpnGateChainEditor>
       final supported =
           (_controller.engineCapabilities?.vpnGateTcp ?? false) &&
           (_controller.engineCapabilities?.vpnGatePoolFavorites ?? false);
-      final onEnabledChanged = _saving || !supported
+      final scene = _sceneDraft;
+      final busy = _saving || _nodeOperation != null;
+      final onEnabledChanged = _saving || !supported || !scene && busy
           ? null
-          : (bool enabled) => setState(
-              () =>
-                  _updateDraft(_draft.copyWith(enabled: enabled), _draftServer),
-            );
-      final statusLabel = _sceneDraft
+          : _onEnabledChanged;
+      final statusLabel = scene
           ? null
           : !_dirty ||
                 _controller.networkSettings.unconfirmed ||
                 _controller.networkSettings.saveError != null
           ? _controller.networkSettingsMessage
           : null;
-      // With nothing to apply or report, the bar would only hold a disabled
-      // button, so it appears with the first edit, save or status instead.
-      final showBar =
-          _sceneDraft ||
-          _dirty ||
-          _saving ||
-          _nodeOperation != null ||
-          _nodeError != null ||
-          _saveError != null ||
-          statusLabel != null ||
-          _controller.networkSettings.canRefresh;
       final bottomBar = VpnGateSelectionBar(
         strings: strings,
-        onRefresh: !_sceneDraft && _controller.networkSettings.canRefresh
+        onRefresh: !scene && _controller.networkSettings.canRefresh
             ? () => _controller.networkSettings.refresh(requireRuntime: true)
             : null,
         refreshing: _controller.networkSettings.refreshing,
         statusLabel: statusLabel,
         draft: _draft,
         savedEnabled: _baseline.enabled,
-        dirty: _sceneDraft || _dirty,
+        dirty: scene || _dirty,
         connected: snapshot.isConnected,
         saving: _saving,
         preparing: _nodeOperation != null,
         server: _draftServer,
         saveError: _saveError,
         nodeError: _nodeError,
-        saveLabel: _sceneDraft ? strings.get('scenario_choose_exit') : null,
+        saveLabel: scene ? strings.get('scenario_choose_exit') : null,
         blockedReason: _modeConflict ? strings.chain('l4') : null,
         onCancel: _cancelNode,
         onApply:
             _saving ||
                 _nodeOperation != null ||
-                !_sceneDraft && !_dirty ||
-                !_sceneDraft && snapshot.isTransitional ||
                 _draft.enabled && (!_draft.hasSelection || !supported) ||
                 _modeConflict
             ? null
-            : _save,
+            : () => unawaited(_save()),
       );
+      final warning = !supported
+          ? WarningBanner(
+              title: strings.get('error_generic'),
+              message: strings.vpnGateUnsupported,
+            )
+          : null;
+      // Live node choices prepare and save at once, so the scene bar is not
+      // used here. Progress, cancel and recoverable failures stay in a small
+      // persistent tray that remains visible while the directory scrolls.
+      final tray = <Widget>[
+        if (!scene && _modeConflict)
+          WarningBanner(
+            key: const ValueKey('vpn-gate-l4-conflict'),
+            title: null,
+            message: strings.chain('l4'),
+            action: FilledButton.tonalIcon(
+              key: const ValueKey('vpn-gate-switch-mode'),
+              onPressed: busy ? null : () => unawaited(_save(switchMode: true)),
+              icon: const Icon(LucideIcons.zap, size: 18),
+              label: Text(strings.chain('switch_mode')),
+            ),
+          ),
+        if (!scene && _nodeOperation != null)
+          Column(
+            key: const ValueKey('vpn-gate-preparing'),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const LinearProgressIndicator(minHeight: 2),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      strings.get('gate_preparing'),
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  TextButton.icon(
+                    key: const ValueKey('vpn-gate-cancel-node'),
+                    onPressed: _cancelNode,
+                    icon: const Icon(LucideIcons.x, size: 18),
+                    label: Text(strings.get('cancel')),
+                  ),
+                ],
+              ),
+            ],
+          )
+        else if (!scene && _saving)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const LinearProgressIndicator(minHeight: 2),
+              const SizedBox(height: 8),
+              Text(
+                strings.get('saving_changes'),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        if (!scene && _nodeError != null)
+          WarningBanner(
+            key: const ValueKey('vpn-gate-node-error'),
+            title: strings.get('gate_prepare_error'),
+            message: _nodeError!,
+            danger: true,
+            onDismiss: () => setState(() {
+              if (_retrySaveAvailable) {
+                _restoreStored();
+                unawaited(_releaseDraft());
+              }
+              _saveError = null;
+              _nodeError = null;
+              _retrySaveAvailable = false;
+              _retrySwitchMode = false;
+            }),
+            action: _canRetrySave && !busy
+                ? FilledButton.tonal(
+                    key: const ValueKey('vpn-gate-retry'),
+                    onPressed: _retrySave,
+                    child: Text(strings.get('retry')),
+                  )
+                : null,
+          )
+        else if (!scene && _saveError != null)
+          WarningBanner(
+            key: const ValueKey('vpn-gate-error'),
+            title: null,
+            message: strings.get(_saveError!),
+            danger: true,
+            onDismiss: () => setState(() {
+              if (_retrySaveAvailable) {
+                _restoreStored();
+                unawaited(_releaseDraft());
+              }
+              _saveError = null;
+              _nodeError = null;
+              _retrySaveAvailable = false;
+              _retrySwitchMode = false;
+            }),
+            action: _canRetrySave && !busy
+                ? FilledButton.tonal(
+                    key: const ValueKey('vpn-gate-retry'),
+                    onPressed: _retrySave,
+                    child: Text(strings.get('retry')),
+                  )
+                : null,
+          ),
+      ];
       final onRefresh = _nodeOperation != null || _cancellingRefresh
           ? null
           : refreshing
@@ -1040,13 +1280,12 @@ class _VpnGateChainEditorState extends State<VpnGateChainEditor>
       final page = widget.chainPageBuilder(
         enabled: _draft.enabled,
         onEnabledChanged: onEnabledChanged,
-        bottomBar: showBar ? bottomBar : null,
-        warning: !supported
-            ? WarningBanner(
-                title: strings.get('error_generic'),
-                message: strings.vpnGateUnsupported,
-              )
-            : null,
+        bottomBar: scene
+            ? bottomBar
+            : tray.isEmpty
+            ? null
+            : ChainStatusTray(children: tray),
+        warning: warning,
         slivers: slivers,
       );
       final refreshable = PageShortcut(
@@ -1056,25 +1295,29 @@ class _VpnGateChainEditorState extends State<VpnGateChainEditor>
             : () => unawaited(_refresh()),
         child: page,
       );
-      return UnsavedChangesGuard(
-        key: widget.leaveGuardKey,
-        strings: strings,
-        dirty: !_accepted && (_dirty || widget.otherPending),
-        saving: _saving,
-        child: RadioGroup<(String, String)>(
-          groupValue: (_draft.serverId, _draft.configSha256),
-          onChanged: (value) {
-            if (value == null || _saving || _nodeOperation != null) {
-              return;
-            }
-            final server = _directory.servers
-                .where((server) => (server.id, server.configSha256) == value)
-                .firstOrNull;
-            if (server != null && !_l4Blocked(server)) _selectServer(server);
-          },
-          child: refreshable,
-        ),
+      Widget body = RadioGroup<(String, String)>(
+        groupValue: (_draft.serverId, _draft.configSha256),
+        onChanged: (value) {
+          if (value == null || _saving || _nodeOperation != null) {
+            return;
+          }
+          final server = _directory.servers
+              .where((server) => (server.id, server.configSha256) == value)
+              .firstOrNull;
+          if (server != null && !_l4Blocked(server)) _selectServer(server);
+        },
+        child: refreshable,
       );
+      if (scene) {
+        body = UnsavedChangesGuard(
+          key: widget.leaveGuardKey,
+          strings: strings,
+          dirty: !_accepted && (_dirty || widget.otherPending),
+          saving: _saving,
+          child: body,
+        );
+      }
+      return body;
     },
   );
   Widget _serverRow(VpnGateServer server, AppStrings strings) {
@@ -1114,14 +1357,26 @@ class _VpnGateChainEditorState extends State<VpnGateChainEditor>
     );
   }
 
-  /// Choosing a node also turns the chain on in the draft; nothing changes
-  /// until the draft is applied.
+  /// Choosing a node selects it and, on the live page, prepares and saves it
+  /// at once; a scene keeps it as its draft.
   void _selectServer(VpnGateServer server) {
+    if (_sceneDraft) {
+      if (!server.matches(_draft)) unawaited(_releaseDraft());
+      setState(() {
+        _updateDraft(_draft.copyWith(enabled: true, server: server), server);
+        _saveError = null;
+      });
+      return;
+    }
+    if (_saving || _nodeOperation != null) return;
     if (!server.matches(_draft)) unawaited(_releaseDraft());
     setState(() {
       _updateDraft(_draft.copyWith(enabled: true, server: server), server);
       _saveError = null;
+      _nodeError = null;
+      _retrySaveAvailable = false;
     });
+    unawaited(_save());
   }
 
   String _time(DateTime? value) =>

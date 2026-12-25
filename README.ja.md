@@ -29,13 +29,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/GeorgeXie2333/usque-app/releases/latest"><img alt="最新版をダウンロード" src="https://img.shields.io/github/v/release/GeorgeXie2333/usque-app?style=for-the-badge&label=Download&color=C2500C"></a>
+  <a href="https://github.com/GeorgeXie2333/usque-app/releases/latest"><img alt="最新版をダウンロード" src="https://img.shields.io/github/v/release/GeorgeXie2333/usque-app?style=for-the-badge&label=Download&color=0056D2"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/GeorgeXie2333/usque-app/releases"><img alt="累計ダウンロード数" src="https://img.shields.io/github/downloads/GeorgeXie2333/usque-app/total?color=C2500C"></a>
+  <a href="https://github.com/GeorgeXie2333/usque-app/releases"><img alt="累計ダウンロード数" src="https://img.shields.io/github/downloads/GeorgeXie2333/usque-app/total?color=0056D2"></a>
   <img alt="対応プラットフォーム：Windows、macOS、Linux、Android" src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android-555555">
-  <a href="LICENSE.md"><img alt="AGPL-3.0 ライセンス" src="https://img.shields.io/badge/license-AGPL--3.0-C2500C.svg"></a>
+  <a href="LICENSE.md"><img alt="AGPL-3.0 ライセンス" src="https://img.shields.io/badge/license-AGPL--3.0-0056D2.svg"></a>
 </p>
 
 <p align="center">
@@ -75,8 +75,8 @@
 - **ルーティングと広告ブロック** — ドメインと CIDR に対する DIRECT／REJECT／PROXY ルール、Ads、国別の直結ルーティング。
 - **暗号化 DNS** — WARP 出口と直結規則の問い合わせに DoH または DoT を使用できます。
 - **ネットワーク診断** — 遅延、パケットロス、直近 60 秒の推移。詳細検査は確認後にのみ実行します。
-- **シーン** — よく使うネットワーク設定を **プロファイル** に保存して切り替えられます。
-- **エンドポイントサブスクリプション** — WARP アカウント種別（**Free**、**WARP+**、**Zero Trust**）ごとに HTTPS テキストの MASQUE エンドポイント一覧を取り込み、実際のハンドシェイク遅延を計測して、**プロファイル** や **ホーム** から素早く切り替えたりシーンに紐付けたりできます（[詳細](docs/ENDPOINT_SUBSCRIPTIONS.md)）。
+- **シーン** — よく使うネットワーク設定を **設定 → プロファイル** に保存して切り替えられます。
+- **エンドポイントサブスクリプション** — WARP アカウント種別（**Free**、**WARP+**、**Zero Trust**）ごとに HTTPS テキストの MASQUE エンドポイント一覧を取り込み、実際のハンドシェイク遅延を計測して、**設定 → プロファイル** や **ホーム** から素早く切り替えたりシーンに紐付けたりできます（[詳細](docs/ENDPOINT_SUBSCRIPTIONS.md)）。
 - **プライバシー** — サーバー公開鍵の検証を必須とし、認証情報は OS の資格情報ストアに保存し、診断はローカルで生成して機密情報を除去します。利用状況の分析はありません。
 - **プラットフォーム連携** — デスクトップのトレイやショートカット（Windows、Linux、macOS）、Android のクイック設定タイルと TV のリモコン操作。21 言語とライト・ダークテーマ。
 
@@ -138,7 +138,7 @@ flowchart LR
   warp -.-> chain -.-> net
   usque -.->|"直結規則"| local -.-> net
 
-  classDef brand fill:#C2500C,stroke:#C2500C,color:#ffffff
+  classDef brand fill:#0056D2,stroke:#0056D2,color:#ffffff
   class usque brand
 ```
 
@@ -194,12 +194,12 @@ VPN/TUN（Windows、Linux、Android、およびバックグラウンドサービ
 
 ### シーンとアカウント
 
-- **[ローカルの接続シーン](docs/SCENARIOS.md)**は **プロファイル** に保存し、アカウント紐付け、チェーンプロキシ、エンドポイント、エンドポイントの IP 優先設定、転送方式を含みます。適用前に変更を確認でき、直前の切り替えも復元できます。仮想ネットワークアダプターとプロキシのスイッチ、ルーティング、DNS は全体設定を使います。シーンを保存しても現在の接続は変わらず、保存済みと適用済みを区別します。アカウントは **アカウント管理 → アカウント** で管理します。
+- **[ローカルの接続シーン](docs/SCENARIOS.md)**は **設定 → プロファイル** に保存し、アカウント紐付け、チェーンプロキシ、エンドポイント、エンドポイントの IP 優先設定、転送方式を含みます。適用前に変更を確認でき、直前の切り替えも復元できます。仮想ネットワークアダプターとプロキシのスイッチ、ルーティング、DNS は全体設定を使います。シーンを保存しても現在の接続は変わらず、保存済みと適用済みを区別します。アカウントは **アカウント管理 → アカウント** で管理します。
 - **config.json のインポートとエクスポート：** 個人向け WARP® と試験的な Zero Trust のアカウントを、上流の [usque](https://github.com/Diniboy1123/usque) コマンドラインと同じ形式の `config.json` として入出力できます。インポートはアカウントの追加、または欠落・無効なログイン情報の修復に使い、動作中のログイン情報は置き換えません。個人向けインポートでは、ファイル内の非既定エンドポイントは共有エンドポイントを上書きせず、そのアカウントに紐付いた未選択のシーンとして保存します。Zero Trust インポートでは、ファイル内の登録エンドポイントをそのアカウントに適用します。エクスポートは確認後に行われ、認証情報は平文で書き出されます。詳細は[config.json のインポートとエクスポート](docs/CONFIG_IMPORT_EXPORT.md)を参照してください。
 
 ### チェーンプロキシ
 
-- **プロキシ → チェーンプロキシ** から、**OpenVPN**、**WireGuard**、[**WireGuard 経由の WARP**](docs/WARP_WIREGUARD.md)、[**Proton VPN**](docs/PROTON_VPN.md)、**VPN Gate**、**HTTP**、**SOCKS5** を WARP の先の出口として選べます。VPN 設定をインポートするかプロキシサーバーを追加し、1 つを選択して適用します。既定では無効です。[チェーンプロキシのガイド](docs/CHAIN_PROXY.md)を参照してください。
+- **チェーンプロキシ** ページから、**OpenVPN**、**WireGuard**、[**WireGuard 経由の WARP**](docs/WARP_WIREGUARD.md)、[**Proton VPN**](docs/PROTON_VPN.md)、**VPN Gate**、**HTTP**、**SOCKS5** を WARP の先の出口として選べます。VPN 設定をインポートするかプロキシサーバーを追加し、1 つを選択するとライブ画面では即座に保存・適用されます。既定では無効です。[チェーンプロキシのガイド](docs/CHAIN_PROXY.md)を参照してください。
 - VPN、SOCKS5、HTTP は同じ最終出口を使用します。明示的な直結規則は引き続き適用されます。
 - ネイティブ Proton VPN は WireGuard UDP 出口に対応します（Windows、Linux、Android ではアカウントサインイン、TOTP 二段階認証、人間認証パズル付きのゲスト登録に対応し、macOS では通常アカウントのサインインのみ対応します）。詳細は [Proton VPN ガイド](docs/PROTON_VPN.md)を参照してください。
 
@@ -217,7 +217,7 @@ VPN/TUN（Windows、Linux、Android、およびバックグラウンドサービ
 
 ### デスクトップと Android
 
-- **デスクトップ（Windows、Linux、macOS）：** Windows ではタスクトレイ（状態バッジ、仮想ネットワークアダプターとシステムプロキシのスイッチ）、バックグラウンド時のシステム通知（5 秒以上続く再接続、接続エラー、中断後の復旧）、単一インスタンス、起動時の自動実行、ウィンドウを閉じてトレイへ最小化する機能、ウィンドウ位置の記憶に対応します。**Ctrl+1～4** でページ切替、**Ctrl+S** で変更適用、**F5** で VPN Gate または診断を更新します（[トレイとキーボード操作](docs/INSTALLATION.md#tray-and-keyboard-controls)）。Linux は GNOME/KDE/Cinnamon/DDE 連携と systemd バックグラウンドサービスに対応し、macOS はウィンドウ位置・サイズを保持してネイティブメニューバーと連携します。
+- **デスクトップ（Windows、Linux、macOS）：** Windows ではタスクトレイ（状態バッジ、仮想ネットワークアダプターとシステムプロキシのスイッチ）、バックグラウンド時のシステム通知（5 秒以上続く再接続、接続エラー、中断後の復旧）、単一インスタンス、起動時の自動実行、ウィンドウを閉じてトレイへ最小化する機能、ウィンドウ位置の記憶に対応します。**Ctrl+1～3** でページ切替、**Ctrl+S** で変更適用、**F5** で VPN Gate または診断を更新します（[トレイとキーボード操作](docs/INSTALLATION.md#tray-and-keyboard-controls)）。Linux は GNOME/KDE/Cinnamon/DDE 連携と systemd バックグラウンドサービスに対応し、macOS はウィンドウ位置・サイズを保持してネイティブメニューバーと連携します。
 - **Android：** クイック設定タイル、ランチャーのショートカット、再起動後の復帰、TV のリモコン操作。
 - **Android のアプリごとのプロキシ** は、アカウントに関係なくアプリ全体に適用されます。**すべてのアプリが VPN を使用**、**選択したアプリのみプロキシ**（新しくインストールしたアプリは手動で選択が必要）、**選択したアプリを除外**（選択したアプリは Voidline の DNS、広告ブロック、ルーティングルールを通らずに直接接続し、新しいアプリを含む他のアプリはすべて VPN を使用）から選べます。各モードは個別のアプリリストを保持します。Android の **VPN 以外の接続のブロック** も有効にしている場合、VPN を使わないアプリはトンネルを迂回するのではなく通信をブロックされます。
 - **全プラットフォーム：** 21 言語とライト・ダークテーマに対応しています。

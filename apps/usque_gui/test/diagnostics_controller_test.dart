@@ -235,7 +235,7 @@ void main() {
   testWidgets(
     'timeline accepts the Android timeout fallback after bridge delivery',
     (tester) async {
-      const channel = MethodChannel('io.github.georgexie2333.usque/engine');
+      const channel = MethodChannel('io.github.kismetpro.voidline/engine');
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       var fallbackReplies = 0;

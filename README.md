@@ -29,13 +29,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/GeorgeXie2333/usque-app/releases/latest"><img alt="Download the latest release" src="https://img.shields.io/github/v/release/GeorgeXie2333/usque-app?style=for-the-badge&label=Download&color=C2500C"></a>
+  <a href="https://github.com/GeorgeXie2333/usque-app/releases/latest"><img alt="Download the latest release" src="https://img.shields.io/github/v/release/GeorgeXie2333/usque-app?style=for-the-badge&label=Download&color=0056D2"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/GeorgeXie2333/usque-app/releases"><img alt="Total downloads" src="https://img.shields.io/github/downloads/GeorgeXie2333/usque-app/total?color=C2500C"></a>
+  <a href="https://github.com/GeorgeXie2333/usque-app/releases"><img alt="Total downloads" src="https://img.shields.io/github/downloads/GeorgeXie2333/usque-app/total?color=0056D2"></a>
   <img alt="Platforms: Windows, macOS, Linux, Android" src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android-555555">
-  <a href="LICENSE.md"><img alt="AGPL-3.0 License" src="https://img.shields.io/badge/license-AGPL--3.0-C2500C.svg"></a>
+  <a href="LICENSE.md"><img alt="AGPL-3.0 License" src="https://img.shields.io/badge/license-AGPL--3.0-0056D2.svg"></a>
 </p>
 
 <p align="center">
@@ -75,8 +75,8 @@
 - **Routing and ad blocking** — DIRECT / REJECT / PROXY rules for domains and CIDRs, Ads rules and country-based direct routing.
 - **Encrypted DNS** — DoH or DoT for the WARP exit and for direct-rule queries.
 - **Network diagnostics** — latency, packet loss and 60-second trends, with deep checks only after confirmation.
-- **Scenes** — save common network setups in **Profiles** and switch between them.
-- **Endpoint subscriptions** — import HTTPS plain-text MASQUE endpoint lists matched by WARP account tier (**Free**, **WARP+**, **Zero Trust**), test real handshake latency, switch endpoints quickly in **Profiles** and **Home**, and bind subscriptions to scenes. See [Endpoint subscriptions](docs/ENDPOINT_SUBSCRIPTIONS.md).
+- **Scenes** — save common network setups in **Settings → Profiles** and switch between them.
+- **Endpoint subscriptions** — import HTTPS plain-text MASQUE endpoint lists matched by WARP account tier (**Free**, **WARP+**, **Zero Trust**), test real handshake latency, switch endpoints quickly in **Settings → Profiles** and **Home**, and bind subscriptions to scenes. See [Endpoint subscriptions](docs/ENDPOINT_SUBSCRIPTIONS.md).
 - **Privacy** — a server-key check that cannot be skipped, system credential stores, redacted local diagnostics and no analytics.
 - **Platform integration** — desktop tray and shortcuts (Windows, Linux, macOS), Android Quick Settings tile and TV navigation; 21 languages with light and dark themes.
 
@@ -138,7 +138,7 @@ flowchart LR
   warp -.-> chain -.-> net
   usque -.->|"DIRECT rules"| local -.-> net
 
-  classDef brand fill:#C2500C,stroke:#C2500C,color:#ffffff
+  classDef brand fill:#0056D2,stroke:#0056D2,color:#ffffff
   class usque brand
 ```
 
@@ -194,12 +194,12 @@ VPN/TUN (on Windows, Linux, Android, and macOS once its background service is in
 
 ### Scenes and accounts
 
-- **[Local connection scenes](docs/SCENARIOS.md)** in **Profiles** save account binding, chain proxy, endpoints, endpoint IP preference and transport. Review changes before use and restore the latest switch; the TUN/VPN and proxy switches, routing and DNS stay global. Saving a scene does not change the running connection, and saved and applied states remain distinct. Accounts are under **Manage accounts → Accounts**.
+- **[Local connection scenes](docs/SCENARIOS.md)** in **Settings → Profiles** save account binding, chain proxy, endpoints, endpoint IP preference and transport. Review changes before use and restore the latest switch; the TUN/VPN and proxy switches, routing and DNS stay global. Saving a scene does not change the running connection, and saved and applied states remain distinct. Accounts are under **Manage accounts → Accounts**.
 - **config.json import and export:** move Consumer WARP® and experimental Zero Trust accounts to and from the same `config.json` that the upstream [usque](https://github.com/Diniboy1123/usque) command line reads and writes. Import adds an account or repairs a missing or invalid one without replacing working login information: Consumer imports save non-default file endpoints as an unselected scene bound to that account instead of overwriting shared endpoints, while Zero Trust imports apply the account's registered endpoints. Export asks for confirmation first and writes credentials as plain text. See [config.json import and export](docs/CONFIG_IMPORT_EXPORT.md).
 
 ### Chain proxy
 
-- Open **Proxy → Chain proxy** to leave WARP through **OpenVPN**, **WireGuard**, [**WARP via WireGuard**](docs/WARP_WIREGUARD.md), [**Proton VPN**](docs/PROTON_VPN.md), **VPN Gate**, **HTTP** or **SOCKS5**. Import a VPN configuration or add a proxy server, then select and apply one. Off by default; see the [chain proxy guide](docs/CHAIN_PROXY.md).
+- Open the **Chain proxy** destination to leave WARP through **OpenVPN**, **WireGuard**, [**WARP via WireGuard**](docs/WARP_WIREGUARD.md), [**Proton VPN**](docs/PROTON_VPN.md), **VPN Gate**, **HTTP** or **SOCKS5**. Import a VPN configuration or add a proxy server, then select one; live selections save and apply immediately. Off by default; see the [chain proxy guide](docs/CHAIN_PROXY.md).
 - VPN, SOCKS5 and HTTP share the exit; explicit direct rules still apply.
 - Native Proton VPN supports WireGuard UDP exits (account sign-in, TOTP 2FA, and guest setup with human verification on Windows, Linux and Android; macOS supports account sign-in without guest setup or the embedded verification browser). See the [Proton VPN guide](docs/PROTON_VPN.md).
 
@@ -217,7 +217,7 @@ VPN/TUN (on Windows, Linux, Android, and macOS once its background service is in
 
 ### Desktop and Android
 
-- **Desktop (Windows, Linux, macOS):** Windows provides a tray with a status badge and TUN/system-proxy switches, background notifications (for reconnects lasting over 5 seconds, connection errors, and recovery after an announced interruption), single-instance activation, start on boot, close-to-tray, remembered window geometry, and shortcuts (**Ctrl+1–4** for pages, **Ctrl+S** to apply changes, **F5** to refresh VPN Gate or diagnostics; see [tray and keyboard controls](docs/INSTALLATION.md#tray-and-keyboard-controls)). Linux supports GNOME/KDE/Cinnamon/DDE integration and a systemd background service; macOS preserves window geometry and uses the native menu bar.
+- **Desktop (Windows, Linux, macOS):** Windows provides a tray with a status badge and TUN/system-proxy switches, background notifications (for reconnects lasting over 5 seconds, connection errors, and recovery after an announced interruption), single-instance activation, start on boot, close-to-tray, remembered window geometry, and shortcuts (**Ctrl+1–3** for pages, **Ctrl+S** to apply changes, **F5** to refresh VPN Gate or diagnostics; see [tray and keyboard controls](docs/INSTALLATION.md#tray-and-keyboard-controls)). Linux supports GNOME/KDE/Cinnamon/DDE integration and a systemd background service; macOS preserves window geometry and uses the native menu bar.
 - **Android:** Quick Settings tile, launcher shortcuts, boot recovery and TV navigation.
 - **Android per-app proxy** applies to the whole app, across accounts. Choose **All apps use the VPN**, **Proxy only selected apps** (newly installed apps must be selected) or **Bypass selected apps** (the selected apps connect directly without Voidline's DNS, Ads or routing rules; all other apps, including new ones, use the VPN). Each mode keeps its own app list. With Android **Block connections without VPN**, apps outside the VPN are blocked instead of bypassing the tunnel.
 - **Everywhere:** twenty-one languages, with light and dark themes.

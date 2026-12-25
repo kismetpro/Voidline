@@ -3595,14 +3595,7 @@ void main() {
     expect(find.text('Voidline'), findsOneWidget);
     expect(
       find.byWidgetPredicate(
-        (widget) =>
-            widget is Image &&
-            widget.image is AssetImage &&
-            <String>{
-              UsqueLogo.lightAsset,
-              UsqueLogo.darkAsset,
-            }.contains((widget.image as AssetImage).assetName) &&
-            widget.width == 40,
+        (widget) => widget is UsqueLogo && widget.size == 40,
       ),
       findsOneWidget,
     );
@@ -3846,14 +3839,7 @@ void main() {
       matching: find.text('Voidline'),
     );
     final Finder brandIcon = find.byWidgetPredicate(
-      (widget) =>
-          widget is Image &&
-          widget.image is AssetImage &&
-          <String>{
-            UsqueLogo.lightAsset,
-            UsqueLogo.darkAsset,
-          }.contains((widget.image as AssetImage).assetName) &&
-          widget.width == 30,
+      (widget) => widget is UsqueLogo && widget.size == 30,
     );
     final Finder homeIcon = find.descendant(
       of: rail,
@@ -3891,14 +3877,7 @@ void main() {
     expect(railWidget.extended, isFalse);
     expect(railWidget.labelType, NavigationRailLabelType.all);
     final Finder brandIcon = find.byWidgetPredicate(
-      (widget) =>
-          widget is Image &&
-          widget.image is AssetImage &&
-          <String>{
-            UsqueLogo.lightAsset,
-            UsqueLogo.darkAsset,
-          }.contains((widget.image as AssetImage).assetName) &&
-          widget.width == 30,
+      (widget) => widget is UsqueLogo && widget.size == 30,
     );
     expect(
       find.descendant(of: rail, matching: find.text('Voidline')),
@@ -3975,7 +3954,7 @@ void main() {
   testWidgets('Windows settings hide the per-app proxy picker', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     try {
-      const channel = MethodChannel('io.github.georgexie2333.usque/engine');
+      const channel = MethodChannel('io.github.kismetpro.voidline/engine');
       final messenger = tester.binding.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(channel, (call) async {
         if (call.method == 'getWindowVisibility') return true;
@@ -4511,7 +4490,7 @@ void main() {
       expect(find.text('Browser'), findsOneWidget);
       expect(find.text('Mail'), findsOneWidget);
       expect(find.text('Settings'), findsNothing);
-      expect(find.text('io.github.georgexie2333.usque'), findsNothing);
+      expect(find.text('io.github.kismetpro.voidline'), findsNothing);
 
       await tester.tap(find.text('Select visible'));
       await tester.pump();
@@ -4736,8 +4715,8 @@ void main() {
     expect(
       PerAppProxySettings(
         mode: PerAppMode.include,
-        packageNames: const <String>['io.github.georgexie2333.usque'],
-      ).validationError(selfPackage: 'io.github.georgexie2333.usque'),
+        packageNames: const <String>['io.github.kismetpro.voidline'],
+      ).validationError(selfPackage: 'io.github.kismetpro.voidline'),
       'ANDROID_PER_APP_EMPTY',
     );
     expect(
@@ -5142,7 +5121,7 @@ void main() {
   ) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     try {
-      const channel = MethodChannel('io.github.georgexie2333.usque/engine');
+      const channel = MethodChannel('io.github.kismetpro.voidline/engine');
       final messenger = tester.binding.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(channel, (call) async {
         if (call.method == 'getWindowVisibility') return true;

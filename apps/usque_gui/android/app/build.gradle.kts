@@ -8,7 +8,7 @@ plugins {
 }
 
 android {
-    namespace = "io.github.georgexie2333.usque"
+    namespace = "io.github.kismetpro.voidline"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = "29.0.14206865"
 
@@ -20,7 +20,7 @@ android {
     defaultConfig {
         // Release stays on the public id. Local validation sets
         // USQUE_ANDROID_APPLICATION_ID so a sideload does not replace it.
-        val releaseApplicationId = "io.github.georgexie2333.usque"
+        val releaseApplicationId = "io.github.kismetpro.voidline"
         val requestedApplicationId =
             System.getenv("USQUE_ANDROID_APPLICATION_ID")?.trim().orEmpty()
         if (requestedApplicationId.isNotEmpty()) {

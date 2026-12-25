@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Voidline
+Comment=Desktop client compatible with Cloudflare WARP
+Exec=usque %u
+Icon=io.github.kismetpro.voidline
+Terminal=false
+Categories=Network;
+MimeType=x-scheme-handler/com.cloudflare.warp;
+StartupNotify=true

@@ -10,7 +10,7 @@ import 'package:usque/state/app_controller.dart';
 import 'package:usque/ui/components.dart';
 
 import 'ui_workflow_test.dart' show workflowHost;
-import 'vpngate_test.dart' show GateEngine, server;
+import 'vpngate_test.dart' show GateEngine, server, showGateControl;
 
 Future<AppController> openGate(
   WidgetTester tester,
@@ -202,11 +202,17 @@ void main() {
     },
   );
 
-  testWidgets('switching tabs preserves the inline Gate draft', (tester) async {
+  testWidgets('switching tabs preserves the applied Gate selection', (
+    tester,
+  ) async {
     final engine = GateEngine();
     final app = await openGate(tester, engine);
-    await tester.tap(find.byKey(const ValueKey('vpn-gate-toggle')));
+    final node = find.byKey(ValueKey('vpn-gate-node-${server.id}'));
+    await showGateControl(tester, node);
     await tester.pumpAndSettle();
+    await tester.tap(node);
+    await tester.pumpAndSettle();
+    expect(engine.saves, 1);
     await tester.tap(railItem(app, 'nav_home'));
     await tester.pumpAndSettle();
     expect(app.section, AppSection.home);
@@ -223,15 +229,21 @@ void main() {
           .value,
       isTrue,
     );
-    expect(engine.saves, 0);
+    expect(app.activeProfile.vpnGate.configSha256, server.configSha256);
+    expect(engine.saves, 1);
   });
 
-  testWidgets('rail keyboard navigation preserves the inline Gate draft', (
+  testWidgets('rail keyboard navigation preserves the applied Gate selection', (
     tester,
   ) async {
-    final app = await openGate(tester, GateEngine());
-    await tester.tap(find.byKey(const ValueKey('vpn-gate-toggle')));
+    final engine = GateEngine();
+    final app = await openGate(tester, engine);
+    final node = find.byKey(ValueKey('vpn-gate-node-${server.id}'));
+    await showGateControl(tester, node);
     await tester.pumpAndSettle();
+    await tester.tap(node);
+    await tester.pumpAndSettle();
+    expect(engine.saves, 1);
     Focus.of(tester.element(railItem(app, 'nav_proxy'))).requestFocus();
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
@@ -248,16 +260,17 @@ void main() {
     );
   });
 
-  testWidgets('rail breakpoints keep the same inline Gate draft', (
+  testWidgets('rail breakpoints keep the same applied Gate selection', (
     tester,
   ) async {
-    final app = await openGate(tester, GateEngine());
-    await tester.tap(find.byKey(const ValueKey('vpn-gate-toggle')));
-    await tester.pumpAndSettle();
+    final engine = GateEngine();
+    final app = await openGate(tester, engine);
     final node = find.byKey(ValueKey('vpn-gate-node-${server.id}'));
-    await tester.ensureVisible(node);
+    await showGateControl(tester, node);
+    await tester.pumpAndSettle();
     await tester.tap(node);
     await tester.pumpAndSettle();
+    expect(engine.saves, 1);
     final state = tester.state(find.byType(VpnGateChainEditor));
     final scrollable = find
         .descendant(
@@ -270,7 +283,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.state(find.byType(VpnGateChainEditor)), same(state));
       // The taller phone layout can lay the row out beyond the viewport;
-      // the draft must survive regardless of where the row ends up.
+      // the selection must survive regardless of where the row ends up.
       if (node.evaluate().isEmpty) {
         await tester.dragUntilVisible(node, scrollable, const Offset(0, -160));
         await tester.pumpAndSettle();
@@ -290,6 +303,7 @@ void main() {
       expect(tester.takeException(), isNull);
     }
     expect(app.section, AppSection.proxy);
+    expect(engine.saves, 1);
   });
 
   testWidgets('leaving cancels an unfinished favorite without saving it', (

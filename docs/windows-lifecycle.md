@@ -318,7 +318,7 @@ cleanup and the state remains available for a report.
 The shared Wintun driver package stays, because another application may use it.
 
 After a successful MSI removal, the helper also deletes the current user's
-saved window position (`HKCU\Software\io.github.georgexie2333\Usque`); it is
+saved window position (`HKCU\Software\io.github.kismetpro\Voidline`); it is
 interface geometry, not account data. The helper's temporary copy cannot
 delete its own running image. Each later helper run removes copies left by
 earlier runs that are older than ten minutes and no longer in use.

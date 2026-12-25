@@ -209,6 +209,9 @@ const Map<String, String> kArCatalog = <String, String>{
   'theme_system': 'النظام',
   'theme_light': 'فاتح',
   'theme_dark': 'داكن',
+  'dynamic_color': 'لون ديناميكي',
+  'dynamic_color_help':
+      'يستخدم الألوان المستخرجة من خلفية النظام أو لون التمييز.',
   'language': 'اللغة',
   'language_system': 'النظام',
   'language_en': 'English',

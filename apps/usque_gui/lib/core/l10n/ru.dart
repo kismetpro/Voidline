@@ -214,6 +214,9 @@ const Map<String, String> kRuCatalog = <String, String>{
   'theme_system': 'Системная',
   'theme_light': 'Светлая',
   'theme_dark': 'Тёмная',
+  'dynamic_color': 'Динамический цвет',
+  'dynamic_color_help':
+      'Использует цвета обоев или системного акцентного цвета.',
   'language': 'Язык',
   'language_system': 'Системный',
   'language_en': 'English',

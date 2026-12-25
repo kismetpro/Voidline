@@ -217,6 +217,9 @@ const Map<String, String> kNlCatalog = <String, String>{
   'theme_system': 'Systeem',
   'theme_light': 'Licht',
   'theme_dark': 'Donker',
+  'dynamic_color': 'Dynamische kleuren',
+  'dynamic_color_help':
+      'Gebruikt kleuren uit je systeemachtergrond of accentkleur.',
   'language': 'Taal',
   'language_system': 'Systeem',
   'language_en': 'English',

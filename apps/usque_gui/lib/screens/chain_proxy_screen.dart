@@ -17,6 +17,7 @@ import '../ui/voidline_theme.dart';
 import '../widgets/chain_current_connection.dart';
 import '../widgets/chain_editor_layout.dart';
 import '../widgets/chain_source_picker.dart';
+import '../widgets/chain_status_tray.dart';
 import '../widgets/proton_vpn_panel.dart';
 import '../widgets/save_changes_bar.dart';
 import '../widgets/tv_text_input.dart';
@@ -280,27 +281,40 @@ class _ChainProxyScreenState extends State<ChainProxyScreen> {
     final subtitle = widget.draftProfile == null
         ? strings.chain('subtitle')
         : strings.get('scenario_library_hint');
-    // With nothing to apply or report, the bar would only hold a disabled
-    // button, so it appears with the first edit, save or status instead.
-    final bar = AnimatedSwitcher(
-      duration: VoidlineMotion.of(context, VoidlineMotion.fast),
-      switchInCurve: VoidlineMotion.standard,
-      switchOutCurve: VoidlineMotion.exit,
-      transitionBuilder: (child, animation) => SizeTransition(
-        sizeFactor: animation,
-        alignment: AlignmentDirectional.topStart,
-        child: child,
-      ),
-      child: bottomBar == null
-          ? const SizedBox(width: double.infinity)
-          : ConstrainedBox(
-              key: const ValueKey('chain-bottom-bar'),
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.sizeOf(context).height * .45,
+    // With nothing to apply or report, the scene bar would only hold a
+    // disabled button, so it appears with the first edit, save or status
+    // instead. The live status tray appears at once so progress and recovery
+    // actions are immediately reachable.
+    final Widget bar;
+    if (bottomBar is ChainStatusTray) {
+      bar = ConstrainedBox(
+        key: const ValueKey('chain-bottom-bar'),
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * .45,
+        ),
+        child: SingleChildScrollView(primary: false, child: bottomBar),
+      );
+    } else {
+      bar = AnimatedSwitcher(
+        duration: VoidlineMotion.of(context, VoidlineMotion.fast),
+        switchInCurve: VoidlineMotion.standard,
+        switchOutCurve: VoidlineMotion.exit,
+        transitionBuilder: (child, animation) => SizeTransition(
+          sizeFactor: animation,
+          alignment: AlignmentDirectional.topStart,
+          child: child,
+        ),
+        child: bottomBar == null
+            ? const SizedBox(width: double.infinity)
+            : ConstrainedBox(
+                key: const ValueKey('chain-bottom-bar'),
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(context).height * .45,
+                ),
+                child: SingleChildScrollView(primary: false, child: bottomBar),
               ),
-              child: SingleChildScrollView(primary: false, child: bottomBar),
-            ),
-    );
+      );
+    }
     final content = <Widget>[
       SliverToBoxAdapter(
         child: Padding(
@@ -422,9 +436,19 @@ class _CustomChainEditorState extends State<_CustomChainEditor> {
   bool _wasSupported = false;
   bool _accepted = false;
   int _libraryRevision = -1;
+  Timer? _endpointDebounce;
+  ChainEndpoint? _pendingEndpoint;
 
-  /// Result of the last apply, shown in the action bar.
+  /// Failure shown inline on the live chain page.
+  ///
+  /// On the scene draft this is the action bar's error instead.
   String? _error;
+
+  /// Whether [_error] came from a failed save that can be retried as is.
+  bool _retryable = false;
+
+  /// Whether that retry must also switch off L4 mode.
+  bool _retrySwitchMode = false;
 
   /// Import, file and library problems, shown beside the import actions.
   String? _libraryError;
@@ -493,6 +517,40 @@ class _CustomChainEditorState extends State<_CustomChainEditor> {
     widget.onDraftChanged(draft);
   }
 
+  /// A copy of [value] that belongs to the source this editor shows.
+  ChainExitSettings _inSource(ChainExitSettings value, {bool? enabled}) =>
+      ChainExitSettings(
+        enabled: enabled ?? value.enabled,
+        source: widget.source,
+        profileId: value.profileId,
+        revision: value.revision,
+        endpointOverride: value.endpointOverride,
+        protonServerId: value.protonServerId,
+      );
+
+  void _clearEndpointDebounce() {
+    _endpointDebounce?.cancel();
+    _endpointDebounce = null;
+    _pendingEndpoint = null;
+  }
+
+  void _scheduleEndpoint(ChainEndpoint endpoint, Duration delay) {
+    _endpointDebounce?.cancel();
+    _pendingEndpoint = endpoint;
+    _endpointDebounce = Timer(delay, () {
+      _endpointDebounce = null;
+      _pendingEndpoint = null;
+      _commitEndpoint(endpoint);
+    });
+  }
+
+  /// Folds a valid endpoint that is still waiting for its debounce pause into
+  /// another choice, so toggling or selecting never drops typed settings.
+  ChainExitSettings _withPendingEndpoint(ChainExitSettings draft) =>
+      _pendingEndpoint == null
+      ? draft
+      : _inSource(draft.copyWith(endpointOverride: _pendingEndpoint));
+
   void _changed() {
     if (!mounted) return;
     if (!_wasSupported && _supported) {
@@ -511,6 +569,7 @@ class _CustomChainEditorState extends State<_CustomChainEditor> {
 
   @override
   void dispose() {
+    _clearEndpointDebounce();
     _app.removeListener(_changed);
     super.dispose();
   }
@@ -549,8 +608,9 @@ class _CustomChainEditorState extends State<_CustomChainEditor> {
     if (mounted) await _finishImport(outcome);
   }
 
-  /// Reloads the library and, when asked, selects the saved configuration
-  /// as an unapplied draft. Saving alone never changes a connection.
+  /// Reloads the library and, when asked, selects the saved configuration.
+  /// The live page saves that choice immediately; a scene draft keeps it
+  /// local until its choose-exit step. Saving alone never connects.
   Future<void> _finishImport(_ImportOutcome? outcome) async {
     if (outcome?.switchTo case final source?) {
       widget.onSwitchWithImport(source, outcome!.carried!);
@@ -560,13 +620,11 @@ class _CustomChainEditorState extends State<_CustomChainEditor> {
     final saved = outcome?.saved;
     if (!mounted || saved == null || !outcome!.select || _saving) return;
     if (!_profiles.any((profile) => profile.id == saved.id)) return;
-    setState(
-      () => _setDraft(
-        _draft.copyWith(
-          enabled: true,
-          profileId: saved.id,
-          revision: saved.revision,
-        ),
+    _applySelection(
+      _draft.copyWith(
+        enabled: true,
+        profileId: saved.id,
+        revision: saved.revision,
       ),
     );
   }
@@ -646,38 +704,42 @@ class _CustomChainEditorState extends State<_CustomChainEditor> {
     await _openImport((text: text, defaultName: defaultName, fromFile: true));
   }
 
-  Future<void> _apply({bool switchMode = false}) async {
-    final target = _draft;
+  /// Confirms the draft to its scene. Only the scene editor has a save step.
+  Future<void> _apply() async {
+    if (!_sceneDraft || _saving || _accepted || !_supported) return;
+    if (_validation != null || _modeConflict) return;
+    final selected = _profile.copyWith(
+      chainExit: _draft,
+      vpnGate: _profile.vpnGate.copyWith(enabled: false),
+    );
+    setState(() => _accepted = true);
+    // Let the leave guard rebuild before the parent pops this subpage.
+    await WidgetsBinding.instance.endOfFrame;
+    if (mounted) {
+      widget.onDraftGateLease?.call(null);
+      widget.onDraftSelected!(selected);
+    }
+  }
+
+  /// Saves [target] at once on the live chain page.
+  Future<void> _commit(
+    ChainExitSettings target, {
+    bool switchMode = false,
+  }) async {
+    if (_sceneDraft || _saving || _accepted || !_supported) return;
+    _clearEndpointDebounce();
     final account = _app.activeProfile.id;
     final intent = _app.connectionIntent;
-    if (_saving ||
-        _accepted ||
-        !_supported ||
-        _validation != null ||
-        _modeConflict && !switchMode) {
-      return;
-    }
-    if (_sceneDraft) {
-      final selected = _profile.copyWith(
-        chainExit: target,
-        vpnGate: _profile.vpnGate.copyWith(enabled: false),
-      );
-      setState(() => _accepted = true);
-      // Let the leave guard rebuild before the parent pops this subpage.
-      await WidgetsBinding.instance.endOfFrame;
-      if (mounted) {
-        widget.onDraftGateLease?.call(null);
-        widget.onDraftSelected!(selected);
-      }
-      return;
-    }
     setState(() {
       _saving = true;
       _error = null;
+      _retryable = false;
+      _retrySwitchMode = false;
+      _setDraft(target);
     });
     final latest = _app.activeProfile;
     if (latest.id != account || _app.connectionIntent != intent) {
-      setState(() => _saving = false);
+      if (mounted) setState(() => _saving = false);
       return;
     }
     final saved = await _app.saveNetwork(
@@ -693,11 +755,160 @@ class _CustomChainEditorState extends State<_CustomChainEditor> {
       _saving = false;
       if (saved) {
         _baseline = _stored;
-        _setDraft(_baseline);
+        _setDraft(_fresh);
+        _retryable = false;
+        _retrySwitchMode = false;
+        _error = null;
       } else {
         _error = _app.lastError ?? _app.strings.chain('error');
+        _retryable = target.source == widget.source;
+        _retrySwitchMode = _retryable && switchMode;
+        if (!_retryable) {
+          // A page-wide switch saved the stored source; show that source
+          // again so the next choice starts from the stored settings.
+          _baseline = _stored;
+          _setDraft(_fresh);
+        }
       }
     });
+  }
+
+  /// Applies a configuration choice: a draft for a scene, saved at once on
+  /// the live chain page.
+  void _applySelection(ChainExitSettings target) {
+    if (_sceneDraft) {
+      setState(() => _setDraft(target));
+      return;
+    }
+    if (_saving || _accepted || !_supported) return;
+    final selected = _profiles
+        .where((profile) => profile.id == target.profileId)
+        .firstOrNull;
+    if (selected == null) {
+      _clearEndpointDebounce();
+      setState(() {
+        _error = _app.strings.chain('select_required');
+        _retryable = false;
+      });
+      return;
+    }
+    if (selected.id != _draft.profileId) {
+      // Choosing another configuration shows its own endpoint again.
+      _warpEndpointValid = true;
+    }
+    final chosen = _inSource(_withPendingEndpoint(target), enabled: true);
+    if (_l4 && selected.requiresUdp) {
+      // Keep the choice visible with its one-tap L4 resolution instead of
+      // silently changing the data plane.
+      _clearEndpointDebounce();
+      setState(() {
+        _error = null;
+        _retryable = false;
+        _setDraft(chosen);
+      });
+      return;
+    }
+    if (selected.candidates.length > 1 &&
+        !(_app.engineCapabilities?.chainOpenvpnMultiEndpoint ?? false)) {
+      _clearEndpointDebounce();
+      setState(() {
+        _error = _app.strings.chain('multi_endpoint_unavailable');
+        _retryable = false;
+      });
+      return;
+    }
+    unawaited(_commit(chosen));
+  }
+
+  void _onEnabledChanged(bool value) {
+    if (_sceneDraft) {
+      setState(() => _setDraft(_draft.copyWith(enabled: value)));
+      return;
+    }
+    if (_saving || !_supported) return;
+    final strings = _app.strings;
+    final current = _withPendingEndpoint(_draft);
+    if (!value) {
+      // Turning the page switch off disables the stored chain exit and keeps
+      // whatever exit selection it already has.
+      final stored = _stored;
+      final keep = current.source == stored.source && current.profileId != null
+          ? _inSource(current)
+          : stored;
+      unawaited(_commit(keep.copyWith(enabled: false)));
+      return;
+    }
+    final selected = _selected;
+    String? invalid;
+    if (_draft.profileId == null || selected == null) {
+      invalid = strings.chain('select_required');
+    } else if (!_warpEndpointValid) {
+      invalid = strings.chain('invalid_endpoint');
+    } else if (_l4 && selected.requiresUdp) {
+      _clearEndpointDebounce();
+      setState(() {
+        _error = null;
+        _retryable = false;
+        _setDraft(_inSource(current, enabled: true));
+      });
+      return;
+    } else if (selected.candidates.length > 1 &&
+        !(_app.engineCapabilities?.chainOpenvpnMultiEndpoint ?? false)) {
+      invalid = strings.chain('multi_endpoint_unavailable');
+    }
+    if (invalid != null) {
+      _clearEndpointDebounce();
+      setState(() {
+        _error = invalid;
+        _retryable = false;
+      });
+      return;
+    }
+    unawaited(_commit(_inSource(current, enabled: true)));
+  }
+
+  void _onEndpoint(ChainEndpoint? endpoint) {
+    if (_sceneDraft) {
+      setState(
+        () => _setDraft(
+          _draft.copyWith(
+            endpointOverride: endpoint,
+            clearEndpoint: endpoint == null,
+          ),
+        ),
+      );
+      return;
+    }
+    if (endpoint == null) {
+      _clearEndpointDebounce();
+      _commitEndpoint(null);
+      return;
+    }
+    _scheduleEndpoint(endpoint, const Duration(milliseconds: 500));
+  }
+
+  void _commitEndpoint(ChainEndpoint? endpoint) {
+    if (!mounted) return;
+    if (_sceneDraft || _saving || _accepted || !_supported) {
+      if (!_sceneDraft && _saving && endpoint != null) {
+        _scheduleEndpoint(endpoint, const Duration(milliseconds: 300));
+      }
+      return;
+    }
+    final target = endpoint == null
+        ? _inSource(_draft.copyWith(clearEndpoint: true))
+        : _inSource(_draft.copyWith(endpointOverride: endpoint));
+    if (target == _draft) return;
+    unawaited(_commit(target));
+  }
+
+  void _onEndpointValid(bool valid) {
+    if (valid) {
+      setState(() => _warpEndpointValid = true);
+      return;
+    }
+    _clearEndpointDebounce();
+    setState(() => _warpEndpointValid = false);
   }
 
   Future<void> _manage(ChainProfileSummary profile, String action) async {
@@ -724,7 +935,17 @@ class _CustomChainEditorState extends State<_CustomChainEditor> {
     }
     if (action == 'clear') {
       if (!_saving && profile.id == _draft.profileId) {
-        setState(() => _setDraft(_draft.copyWith(clearSelection: true)));
+        if (_sceneDraft) {
+          setState(() => _setDraft(_draft.copyWith(clearSelection: true)));
+        } else {
+          // Clearing an active selection also turns the chain off, so the
+          // saved settings never name a missing configuration.
+          unawaited(
+            _commit(
+              _inSource(_draft.copyWith(enabled: false, clearSelection: true)),
+            ),
+          );
+        }
       }
       return;
     }
@@ -843,8 +1064,10 @@ class _CustomChainEditorState extends State<_CustomChainEditor> {
         _saving = false;
         if (saved) {
           _baseline = _stored;
+          if (!_sceneDraft) _setDraft(_fresh);
         } else {
           _error = _app.lastError ?? _app.strings.chain('error');
+          _retryable = false;
         }
       });
       if (!saved) return false;
@@ -857,28 +1080,6 @@ class _CustomChainEditorState extends State<_CustomChainEditor> {
     return mounted;
   }
 
-  /// The pending edit, followed by its effect on the selected scene: the exit
-  /// is a setting scenes own, so applying one here leaves the scene modified.
-  Widget? _withSceneHint(ThemeData theme, Widget? summary) {
-    final scene = _app.scenarios.catalog?.selected;
-    if (_sceneDraft || !_dirty || scene == null) return summary;
-    final hint = Text(
-      _app.strings
-          .get('scenario_marks_modified')
-          .replaceAll('{name}', scene.name),
-      key: const ValueKey('scene-drift-hint'),
-      style: theme.textTheme.bodySmall?.copyWith(
-        color: theme.colorScheme.onSurfaceVariant,
-      ),
-    );
-    if (summary == null) return hint;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [summary, const SizedBox(height: 4), hint],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final strings = _app.strings;
@@ -887,34 +1088,16 @@ class _CustomChainEditorState extends State<_CustomChainEditor> {
     final profiles = _profiles.where((p) => p.source == widget.source).toList();
     final current = snapshot.chainExit.currentProfile;
     final validation = _validation;
+    final scene = _sceneDraft;
+    // Only a scene confirms its exit as a draft; the live page saves every
+    // change at once and therefore has no save button.
     final canApply =
-        !_saving &&
-        (_sceneDraft || !snapshot.isTransitional) &&
-        _supported &&
-        validation == null &&
-        (_sceneDraft || _dirty || _modeConflict);
+        scene && !_saving && !_accepted && _supported && validation == null;
     final disabling = _dirty && _baseline.enabled && !_draft.enabled;
     final mutedStyle = theme.textTheme.bodyMedium?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
     final marker = chainCurrentMarker(snapshot);
-    final statusLabel = _sceneDraft || _error != null
-        ? null
-        : _modeConflict
-        ? strings.chain('l4')
-        : !_dirty ||
-              _app.networkSettings.unconfirmed ||
-              _app.networkSettings.saveError != null
-        ? _app.networkSettingsMessage
-        : null;
-    final showBar =
-        _sceneDraft ||
-        _dirty ||
-        _modeConflict ||
-        _saving ||
-        _error != null ||
-        statusLabel != null ||
-        _app.networkSettings.canRefresh;
     final empty = !_loading && profiles.isEmpty;
     final busy = !_supported || _saving;
     // The first way to add a configuration leads while the library is empty.
@@ -971,271 +1154,306 @@ class _CustomChainEditorState extends State<_CustomChainEditor> {
         ),
       ],
     ];
+    final warning = !_supported
+        ? WarningBanner(
+            title: strings.chainSourceLabel(widget.source),
+            message: strings.chain('unsupported'),
+          )
+        : null;
+    // Live edits apply at once, so there is no save bar. Blocked choices and
+    // failures stay in a small persistent tray instead of a scrollable banner
+    // that would leave view while the user is further down the page.
+    final tray = <Widget>[
+      if (!scene && _modeConflict)
+        WarningBanner(
+          key: const ValueKey('chain-l4-conflict'),
+          title: null,
+          message: strings.chain('l4'),
+          action: FilledButton.tonalIcon(
+            key: const ValueKey('chain-switch-mode'),
+            onPressed: _saving
+                ? null
+                : () => unawaited(
+                    _commit(_inSource(_draft, enabled: true), switchMode: true),
+                  ),
+            icon: const Icon(LucideIcons.zap, size: 18),
+            label: Text(strings.chain('switch_mode')),
+          ),
+        ),
+      if (!scene && _error != null)
+        WarningBanner(
+          key: const ValueKey('chain-status-error'),
+          title: strings.get('error_generic'),
+          message: _error!,
+          danger: true,
+          onDismiss: () => setState(() {
+            if (_retryable) {
+              _baseline = _stored;
+              _setDraft(_fresh);
+            }
+            _error = null;
+            _retryable = false;
+            _retrySwitchMode = false;
+          }),
+          action: _retryable && !_saving
+              ? FilledButton.tonal(
+                  key: const ValueKey('chain-proxy-retry'),
+                  onPressed: () =>
+                      unawaited(_commit(_draft, switchMode: _retrySwitchMode)),
+                  child: Text(strings.get('retry')),
+                )
+              : null,
+        ),
+      if (!scene && _saving)
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const LinearProgressIndicator(minHeight: 2),
+            const SizedBox(height: 8),
+            Text(strings.get('saving_changes'), style: mutedStyle),
+          ],
+        ),
+    ];
+    final draftSummary = !_dirty
+        ? null
+        : disabling
+        ? Text(
+            strings.chain('pending_disable'),
+            style: theme.textTheme.labelLarge,
+          )
+        : _draft.enabled && _selected != null
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                '${strings.chain('draft')}: ${_selected!.name}',
+                style: theme.textTheme.labelLarge,
+              ),
+              const SizedBox(height: 2),
+              Text(
+                widget.source == ChainSource.protonVpn
+                    ? strings.proton('resolve_on_connect')
+                    : '${(_draft.endpointOverride ?? ChainEndpoint(_selected!.host, _selected!.port)).label} · ${_selected!.transportLabel}',
+                style: VoidlineTheme.address(
+                  context,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          )
+        : null;
+    final bar = scene
+        ? SaveChangesBar(
+            key: const ValueKey('chain-proxy-bar'),
+            contentWidth: 880,
+            matchPageGutter: true,
+            strings: strings,
+            dirty: true,
+            saving: _saving,
+            onRefresh: null,
+            refreshing: _app.networkSettings.refreshing,
+            error: _error,
+            validationError: validation,
+            statusLabel: null,
+            saveLabel: strings.get('scenario_choose_exit'),
+            summary: draftSummary,
+            onSave: canApply ? () => unawaited(_apply()) : null,
+          )
+        : null;
+    final bottomBar = scene
+        ? bar
+        : tray.isEmpty
+        ? null
+        : ChainStatusTray(children: tray);
+    final page = widget.pageBuilder(
+      enabled: _draft.enabled,
+      onEnabledChanged: busy ? null : _onEnabledChanged,
+      warning: warning,
+      bottomBar: bottomBar,
+      slivers: [
+        if (widget.source == ChainSource.protonVpn && _libraryError != null)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: WarningBanner(
+                title: strings.get('error_generic'),
+                message: _libraryError!,
+                danger: true,
+                onDismiss: () => setState(() => _libraryError = null),
+              ),
+            ),
+          ),
+        if (widget.source == ChainSource.protonVpn && _supported)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 24),
+              child: ProtonVpnPanel(
+                key: _protonPanel,
+                controller: _app,
+                onChanged: () => unawaited(_load()),
+                selectedProfileId: _draft.profileId,
+                selectedServerId: _draft.protonServerId,
+                onSelectServer: (id, server) {
+                  final profile = profiles.where((p) => p.id == id).firstOrNull;
+                  if (profile == null || _saving || !_supported) return;
+                  _applySelection(
+                    _draft.copyWith(
+                      enabled: true,
+                      profileId: profile.id,
+                      revision: profile.revision,
+                      protonServerId: server,
+                    ),
+                  );
+                },
+                savedProfileId: _baseline.profileId,
+                currentProfileId: current?.id,
+                currentStatus: marker == null
+                    ? null
+                    : (
+                        marker.$1 == 'current'
+                            ? strings.proton('current_account')
+                            : strings.chain(marker.$1),
+                        marker.$2,
+                      ),
+                selectionEnabled:
+                    !_saving &&
+                    !_loading &&
+                    _libraryError == null &&
+                    _supported,
+                beforeRemove: _prepareProtonRemoval,
+                onSelectProfile: (id) {
+                  final profile = profiles
+                      .where((profile) => profile.id == id)
+                      .firstOrNull;
+                  if (profile != null && !_saving) {
+                    _applySelection(
+                      _draft.copyWith(
+                        enabled: true,
+                        profileId: profile.id,
+                        revision: profile.revision,
+                      ),
+                    );
+                  }
+                },
+              ),
+            ),
+          ),
+        if (widget.source != ChainSource.protonVpn)
+          SliverToBoxAdapter(
+            child: ContentSection(
+              title: strings.chain('profiles'),
+              gap: 12,
+              children: [
+                Wrap(spacing: 8, runSpacing: 8, children: actions),
+                const SizedBox(height: 12),
+                BannerSlot(
+                  spacing: 12,
+                  child: _libraryError == null
+                      ? null
+                      : WarningBanner(
+                          key: const ValueKey('chain-library-error'),
+                          title: strings.get('error_generic'),
+                          message: _libraryError!,
+                          danger: true,
+                          onDismiss: () => setState(() => _libraryError = null),
+                        ),
+                ),
+                if (_loading) const LinearProgressIndicator(minHeight: 2),
+                if (empty)
+                  _EmptyLibrary(
+                    title: strings.chain(
+                      widget.source.isProxy ? 'empty_proxy' : 'empty',
+                    ),
+                    hints: [
+                      strings.chain(
+                        widget.source.isProxy
+                            ? 'proxy_hint'
+                            : widget.source.isWireguard
+                            ? 'empty_hint_wireguard'
+                            : 'empty_hint_openvpn',
+                      ),
+                      if (!widget.source.isProxy)
+                        strings.chain('import_limits'),
+                    ],
+                    style: mutedStyle,
+                  ),
+                // Choosing a configuration selects it at once on the live
+                // page; a scene keeps it as its draft.
+                RadioGroup<String>(
+                  groupValue: _draft.profileId,
+                  onChanged: (id) {
+                    if (_saving || !_supported || id == null) return;
+                    final profile = profiles
+                        .where((p) => p.id == id)
+                        .firstOrNull;
+                    if (profile == null) return;
+                    _applySelection(
+                      _draft.copyWith(
+                        enabled: true,
+                        profileId: profile.id,
+                        revision: profile.revision,
+                      ),
+                    );
+                  },
+                  child: ContentList(
+                    children: [
+                      for (final profile in profiles)
+                        _ProfileRow(
+                          controller: _app,
+                          profile: profile,
+                          enabled: !_saving && _supported,
+                          busy: _saving,
+                          selected: profile.id == _draft.profileId,
+                          saved:
+                              _baseline.enabled &&
+                              profile.id == _baseline.profileId,
+                          current: profile.id == current?.id ? marker : null,
+                          inUse:
+                              profile.id == _draft.profileId ||
+                              profile.id == _baseline.profileId ||
+                              profile.id ==
+                                  _app.activeProfile.chainExit?.profileId ||
+                              profile.id == current?.id,
+                          needsConnectIp: _l4 && profile.requiresUdp,
+                          onAction: (action) =>
+                              unawaited(_manage(profile, action)),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        if (widget.source == ChainSource.warpWireguard && _supported)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 24),
+              child: WarpWireguardPanel(
+                key: _warpPanel,
+                controller: _app,
+                endpoint: _selected == null
+                    ? null
+                    : ChainEndpoint(_selected!.host, _selected!.port),
+                overrideEndpoint: _draft.endpointOverride,
+                onEndpoint: _onEndpoint,
+                onValid: _onEndpointValid,
+                onGenerated: () => unawaited(_load()),
+              ),
+            ),
+          ),
+      ],
+    );
+    if (!scene) return page;
     return UnsavedChangesGuard(
       key: widget.guard,
       strings: strings,
       dirty: !_accepted && (_dirty || widget.otherPending),
-      discardTitle: _sceneDraft ? strings.get('scenario_discard_title') : null,
-      discardBody: _sceneDraft ? strings.get('scenario_discard_body') : null,
+      discardTitle: strings.get('scenario_discard_title'),
+      discardBody: strings.get('scenario_discard_body'),
       saving: _saving,
-      child: widget.pageBuilder(
-        enabled: _draft.enabled,
-        onEnabledChanged: _saving || !_supported
-            ? null
-            : (value) =>
-                  setState(() => _setDraft(_draft.copyWith(enabled: value))),
-        warning: !_supported
-            ? WarningBanner(
-                title: strings.chainSourceLabel(widget.source),
-                message: strings.chain('unsupported'),
-              )
-            : null,
-        bottomBar: !showBar
-            ? null
-            : SaveChangesBar(
-                key: const ValueKey('chain-proxy-bar'),
-                contentWidth: 880,
-                matchPageGutter: true,
-                strings: strings,
-                dirty: _sceneDraft || _dirty || _modeConflict,
-                saving: _saving,
-                onRefresh: !_sceneDraft && _app.networkSettings.canRefresh
-                    ? () => _app.networkSettings.refresh(requireRuntime: true)
-                    : null,
-                refreshing: _app.networkSettings.refreshing,
-                error: _error,
-                validationError: _sceneDraft || _dirty ? validation : null,
-                statusLabel: statusLabel,
-                saveLabel: _sceneDraft
-                    ? strings.get('scenario_choose_exit')
-                    : _modeConflict
-                    ? strings.chain('switch_mode')
-                    : snapshot.isConnected && _dirty
-                    ? strings.chain('apply_reconnect')
-                    : null,
-                summary: _withSceneHint(
-                  theme,
-                  !_dirty
-                      ? null
-                      : disabling
-                      ? Text(
-                          strings.chain('pending_disable'),
-                          style: theme.textTheme.labelLarge,
-                        )
-                      : _draft.enabled && _selected != null
-                      ? Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              '${strings.chain('draft')}: ${_selected!.name}',
-                              style: theme.textTheme.labelLarge,
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              widget.source == ChainSource.protonVpn
-                                  ? strings.proton('resolve_on_connect')
-                                  : '${(_draft.endpointOverride ?? ChainEndpoint(_selected!.host, _selected!.port)).label} · ${_selected!.transportLabel}',
-                              style: VoidlineTheme.address(
-                                context,
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        )
-                      : null,
-                ),
-                onSave: canApply
-                    ? () => unawaited(_apply(switchMode: _modeConflict))
-                    : null,
-              ),
-        slivers: [
-          if (widget.source == ChainSource.protonVpn && _libraryError != null)
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: WarningBanner(
-                  title: strings.get('error_generic'),
-                  message: _libraryError!,
-                  danger: true,
-                  onDismiss: () => setState(() => _libraryError = null),
-                ),
-              ),
-            ),
-          if (widget.source == ChainSource.protonVpn && _supported)
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 24),
-                child: ProtonVpnPanel(
-                  key: _protonPanel,
-                  controller: _app,
-                  onChanged: () => unawaited(_load()),
-                  selectedProfileId: _draft.profileId,
-                  selectedServerId: _draft.protonServerId,
-                  onSelectServer: (id, server) {
-                    final profile = profiles
-                        .where((p) => p.id == id)
-                        .firstOrNull;
-                    if (profile == null || _saving || !_supported) return;
-                    setState(
-                      () => _setDraft(
-                        _draft.copyWith(
-                          enabled: true,
-                          profileId: profile.id,
-                          revision: profile.revision,
-                          protonServerId: server,
-                        ),
-                      ),
-                    );
-                  },
-                  savedProfileId: _baseline.profileId,
-                  currentProfileId: current?.id,
-                  currentStatus: marker == null
-                      ? null
-                      : (
-                          marker.$1 == 'current'
-                              ? strings.proton('current_account')
-                              : strings.chain(marker.$1),
-                          marker.$2,
-                        ),
-                  selectionEnabled:
-                      !_saving &&
-                      !_loading &&
-                      _libraryError == null &&
-                      _supported,
-                  beforeRemove: _prepareProtonRemoval,
-                  onSelectProfile: (id) {
-                    final profile = profiles
-                        .where((profile) => profile.id == id)
-                        .firstOrNull;
-                    if (profile != null && !_saving) {
-                      setState(
-                        () => _setDraft(
-                          _draft.copyWith(
-                            enabled: true,
-                            profileId: profile.id,
-                            revision: profile.revision,
-                          ),
-                        ),
-                      );
-                    }
-                  },
-                ),
-              ),
-            ),
-          if (widget.source != ChainSource.protonVpn)
-            SliverToBoxAdapter(
-              child: ContentSection(
-                title: strings.chain('profiles'),
-                gap: 12,
-                children: [
-                  Wrap(spacing: 8, runSpacing: 8, children: actions),
-                  const SizedBox(height: 12),
-                  BannerSlot(
-                    spacing: 12,
-                    child: _libraryError == null
-                        ? null
-                        : WarningBanner(
-                            key: const ValueKey('chain-library-error'),
-                            title: strings.get('error_generic'),
-                            message: _libraryError!,
-                            danger: true,
-                            onDismiss: () =>
-                                setState(() => _libraryError = null),
-                          ),
-                  ),
-                  if (_loading) const LinearProgressIndicator(minHeight: 2),
-                  if (empty)
-                    _EmptyLibrary(
-                      title: strings.chain(
-                        widget.source.isProxy ? 'empty_proxy' : 'empty',
-                      ),
-                      hints: [
-                        strings.chain(
-                          widget.source.isProxy
-                              ? 'proxy_hint'
-                              : widget.source.isWireguard
-                              ? 'empty_hint_wireguard'
-                              : 'empty_hint_openvpn',
-                        ),
-                        if (!widget.source.isProxy)
-                          strings.chain('import_limits'),
-                      ],
-                      style: mutedStyle,
-                    ),
-                  // Choosing a configuration also turns the chain on in the
-                  // draft; nothing changes until the draft is applied.
-                  RadioGroup<String>(
-                    groupValue: _draft.profileId,
-                    onChanged: (id) {
-                      if (_saving || !_supported || id == null) return;
-                      final profile = profiles.firstWhere((p) => p.id == id);
-                      setState(
-                        () => _setDraft(
-                          _draft.copyWith(
-                            enabled: true,
-                            profileId: profile.id,
-                            revision: profile.revision,
-                          ),
-                        ),
-                      );
-                    },
-                    child: ContentList(
-                      children: [
-                        for (final profile in profiles)
-                          _ProfileRow(
-                            controller: _app,
-                            profile: profile,
-                            enabled: !_saving && _supported,
-                            busy: _saving,
-                            selected: profile.id == _draft.profileId,
-                            saved:
-                                _baseline.enabled &&
-                                profile.id == _baseline.profileId,
-                            current: profile.id == current?.id ? marker : null,
-                            inUse:
-                                profile.id == _draft.profileId ||
-                                profile.id == _baseline.profileId ||
-                                profile.id ==
-                                    _app.activeProfile.chainExit?.profileId ||
-                                profile.id == current?.id,
-                            needsConnectIp: _l4 && profile.requiresUdp,
-                            onAction: (action) =>
-                                unawaited(_manage(profile, action)),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          if (widget.source == ChainSource.warpWireguard && _supported)
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.only(top: 24),
-                child: WarpWireguardPanel(
-                  key: _warpPanel,
-                  controller: _app,
-                  endpoint: _selected == null
-                      ? null
-                      : ChainEndpoint(_selected!.host, _selected!.port),
-                  overrideEndpoint: _draft.endpointOverride,
-                  onEndpoint: (endpoint) => setState(
-                    () => _setDraft(
-                      _draft.copyWith(
-                        endpointOverride: endpoint,
-                        clearEndpoint: endpoint == null,
-                      ),
-                    ),
-                  ),
-                  onValid: (valid) =>
-                      setState(() => _warpEndpointValid = valid),
-                  onGenerated: () => unawaited(_load()),
-                ),
-              ),
-            ),
-        ],
-      ),
+      child: page,
     );
   }
 }

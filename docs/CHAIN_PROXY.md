@@ -1,6 +1,8 @@
 # Chain proxy / 链式代理
 
-Open **Proxy → Chain proxy**. The page switch comes first, then **Current
+Open the **Chain proxy** destination in the main navigation. The shared local
+listener and authentication settings live under **Settings → Proxy & routing →
+Proxy**. The page switch comes first, then **Current
 connection**, then the source selector. Its seven choices are grouped by who
 provides the exit and always use this order:
 
@@ -21,7 +23,7 @@ Gate's globe. One exit is enabled at a time:
 HTTP share the final exit while retaining their own protocol capabilities;
 HTTP CONNECT does not gain UDP support. Explicit direct rules still apply.
 
-打开 **代理 → 链式代理**，总开关在最上方，其下依次为“当前连接”和出口来源。
+打开主导航中的**链式代理**；共享监听与认证设置位于**设置 → 代理与路由 → 代理**。总开关在最上方，其下依次为“当前连接”和出口来源。
 七个来源按提供方分为两组，顺序固定：**自有配置**（**OpenVPN**、**WireGuard**、
 **HTTP**、**SOCKS5**）和**服务**（**Proton VPN**、**WARP via WireGuard**、
 **VPN Gate**）。来源名称保持英文，分组名称随语言翻译。手机和内容宽度小于
@@ -33,34 +35,39 @@ HTTP 和 SOCKS5 不再与 VPN Gate 共用地球图标。每次启用一个出口
 各入口保留自身协议能力，显式直连规则继续生效。
 
 All sources share the page heading, enable switch, **Current connection** section
-and apply bar. The current connection sits directly under the switch and always
-describes the running exit, even while browsing a different source. Below the
-source selector, custom sources provide import and paste actions with saved
-configurations; VPN Gate provides refresh, country and favorite filters with
-public nodes. Selection rows use the same radio controls and markers: the
-configuration used by the running session shows its state (**Current
-connection**, **Connecting** or **Connection failed**), and **Saved selection**
-appears unless that session is connected or connecting with it. A failed
-session never reads as connected. VPN Gate observations remain labeled as
-remote data. The apply bar appears with the first edit, while saving, or when a
-result or unconfirmed status needs reporting; otherwise it stays hidden.
+and fixed bottom status tray. The current connection sits directly under the
+switch and always describes the running exit, even while browsing a different
+source. Below the source selector, custom sources provide import and paste
+actions with saved configurations; VPN Gate provides refresh, country and
+favorite filters with public nodes. Selection rows use the same radio controls
+and markers: the configuration used by the running session shows its state
+(**Current connection**, **Connecting** or **Connection failed**), and **Saved
+selection** appears unless that session is connected or connecting with it. A
+failed session never reads as connected. VPN Gate observations remain labeled as
+remote data. Live switches, profile and node choices, imports and endpoint
+edits save immediately through `saveNetwork` with no confirmation dialog. The
+bottom status tray appears only when it has something to report: saving
+progress, a failed save with **Retry**, the L4 conflict action, or VPN Gate
+preparation progress with **Cancel**.
 
-七种来源共用页头、总开关、“当前连接”和底部应用栏。“当前连接”紧跟总开关，
+七种来源共用页头、总开关、“当前连接”和固定底部状态栏。“当前连接”紧跟总开关，
 切换来源浏览时仍显示正在使用的出口。来源选择下方的内容随来源变化：
 OpenVPN／WireGuard 提供导入、粘贴和已保存配置，VPN Gate 提供刷新、国家／地区
 筛选、收藏和公共节点。两类列表使用相同的单选控件和标记：运行中会话使用的配置
 显示其状态（“当前连接”“连接中”或“连接失败”），会话已连接或正在连接时不再
 重复显示“已保存的选择”；连接失败不会显示为已连接。VPN Gate 的远端观测说明
-保持可见。底栏在首次修改、保存中或需要报告结果／未确认状态时出现，其余时间
-隐藏。
+保持可见。在线页面的开关、配置与节点选择、导入和端点编辑通过 `saveNetwork`
+立即保存，没有应用栏或二次确认。底部状态栏只在需要报告内容时出现：保存进度、
+带“重试”的保存失败、L4 冲突操作，或可取消的 VPN Gate 准备进度。
 
 The **Current connection** section describes what the running session covers,
 based on its actual state. Proxy-only sessions cover only apps that use the
 local proxies, even after a failure; VPN sessions still honor explicit direct
 and per-app rules. If a VPN session fails while the Kill Switch is off, the
-section warns that apps may use the normal network. Saved changes and drafts
-appear only after they are applied, and anything Usque cannot confirm is shown
-as unknown. Android advice about system blocking is conditional, because Usque
+section warns that apps may use the normal network. On the live page saved
+changes take effect immediately; only the scene editor's draft waits for its
+save step. Anything Voidline cannot confirm is shown
+as unknown. Android advice about system blocking is conditional, because Voidline
 cannot always tell whether Lockdown is on. A SOCKS5 server accepting a UDP
 association does not mean UDP works end to end. Home shows only the compact
 chain summary and WARP status row; without a separate WARP report it shows the
@@ -69,8 +76,8 @@ visible.
 
 链式代理编辑页的“当前连接”根据实际运行状态说明当前会话的覆盖范围：仅代理会话
 （包括失败后）只接管使用本地代理的应用；VPN 会话继续遵守显式直连与分应用规则。
-VPN 会话失败且 Kill Switch 未开启时，会提示应用可能改走普通网络。已保存的修改和
-草稿在应用后才会显示；无法确认的状态显示为未知。Usque 无法总是判断 Lockdown 是否
+VPN 会话失败且 Kill Switch 未开启时，会提示应用可能改走普通网络。在线页面保存后
+立即生效，只有场景编辑器的草稿等待保存；无法确认的状态显示为未知。Voidline 无法总是判断 Lockdown 是否
 开启，因此 Android 系统阻断建议使用条件式说明。SOCKS5 服务器接受 UDP 关联，不代表
 端到端 UDP 可用。首页只显示简短的链式摘要和 WARP 状态行；没有单独的 WARP 上报时
 显示已知的连接阶段，未知时显示横线，重连和失败仍会显示。
@@ -133,24 +140,25 @@ extension; pasted configurations default to the endpoint host. Supply the reques
 username, password or encrypted private-key password and **Save configuration**.
 Errors identify a field and line without reproducing configuration values.
 **Save configuration** only adds it to the library. **Save and select** also
-selects it as an unapplied draft and turns on the page switch in that draft;
-neither starts a connection.
+selects it and turns on the page switch at once on the live page; in the scene
+editor it sets the pending selection and turns on the page switch in the scene
+draft. Neither starts a connection.
 
-Select a saved configuration, then apply from the action bar. Selecting while
-the page switch is off also turns the switch on in the draft. The list marks
-the saved selection, the configuration used by the current connection, and
-configurations marked **Not available with L4**. Each configuration's menu opens
-its **Technical details**; the selected configuration's menu also offers
-**Clear selection**. The action bar names the pending
-selection and states why a draft cannot be applied yet; while connected, its
-button reads **Apply and reconnect**. A disconnected connection stays
-disconnected; an active connection applies the new exit using the existing
-connection workflow. Switching sources is browsing, not editing: it never asks
-to discard anything, and a selection made under one source is still there when
-you return to it until settings are applied. Navigating away asks before
-discarding an unapplied draft. **Current connection** shows the live state,
-the endpoint being tried and the connected endpoint, and explains failures and
-missing DNS inline.
+Selecting a saved configuration on the live page saves the choice immediately
+and turns the page switch on: while disconnected the connection stays
+disconnected, and while connected the new exit is applied through the existing
+connection workflow. The list marks the saved selection, the configuration used
+by the current connection, and configurations marked **Not available with L4**.
+Each configuration's menu opens its **Technical details**; the selected
+configuration's menu also offers **Clear selection**. The fixed bottom status
+tray reports saving progress and failures, offers **Retry** for a failed save,
+and presents **Turn off L4 and apply** when the chosen exit conflicts with L4;
+dismissing a retryable error restores the saved baseline. Switching sources is
+browsing and never prompts because live choices are already saved. Leaving the
+live page asks nothing. The scene editor keeps its draft until its choose-exit
+save step and asks before discarding unsaved edits. **Current connection** shows
+the live state, the endpoint being tried and the connected endpoint, and
+explains failures and missing DNS inline.
 
 Use the configuration's menu to rename it or update OpenVPN credentials. Import
 again to replace configuration content. Credential changes are used on the next
@@ -174,27 +182,31 @@ of the selected WARP account.
 重新检查。粘贴到错误来源的配置会在调用引擎前得到提示，点击“切换到 WireGuard”
 （或 OpenVPN）即可把同一段文本或文件带到对应来源并重新检查。
 检查后补充认证信息、命名（单文件导入默认使用不含后缀的文件名，粘贴导入默认使用
-服务器主机名）。**保存配置**只加入配置库；**保存并选用**还会把它设为待应用的
-选择并在草稿中打开总开关，两者都不会自动连接。选择配置后在底栏应用；总开关
-关闭时选择配置也会在草稿中打开总开关。列表会标记已保存的选择、
-当前连接使用的配置以及标记为**不支持 L4** 的配置；配置菜单中的“技术详情”
-显示详细信息，所选配置的菜单还提供“清除选择”。
-底栏说明待应用的选择及暂时不能应用的原因；已连接时按钮为**应用并重新连接**。
-切换出口来源只是浏览，不会弹出“放弃未应用的修改”提示；在某个来源下做出的
-选择会保留到切回时，直到应用为止。只有离开页面才会询问是否放弃未应用的修改。
+服务器主机名）。**保存配置**只加入配置库；在线页面上的**保存并选用**会立即选中并
+打开总开关，两者都不会自动连接；场景编辑器中则写入场景草稿。在线页面选择已保存配置
+会立即保存并打开总开关：未连接时保持断开，已连接时通过现有连接流程应用新出口。
+列表会标记已保存的选择、当前连接使用的配置以及标记为**不支持 L4** 的配置；配置菜单中的
+“技术详情”显示详细信息，所选配置的菜单还提供“清除选择”。固定底部状态栏显示保存
+进度与失败，为可重试的失败提供“重试”，所选出口与 L4 冲突时提供“关闭 L4 并应用”；
+关闭可重试的错误会恢复已保存基线。切换出口来源只是浏览，在线选择已经保存，不会询问
+是否放弃；离开在线页面也不会询问。场景编辑器保留草稿，使用自己的选出口保存步骤，
+未保存时离开会先确认。
 重命名和更新认证信息使用配置菜单；内容变化请重新导入。被选中、已保存或
 当前连接使用的配置不能删除，菜单中的“删除”保持可见但不可用，并在下方说明原因。
 切换 WARP 账号不会丢失导入配置库。
 
-VPN Gate uses the same **Apply changes** and **Apply and reconnect** actions.
-Preparing a node configuration shows progress and **Cancel** in the apply bar;
-failed preparation or application keeps the requested selection available for
-review and retry. Refresh sits beside the available-server heading, above the
-list's collection time.
+VPN Gate saves node switches and selections immediately on the live page. The
+bottom status tray shows progress and **Cancel** while preparing a node
+configuration; failed preparation or application keeps the requested selection
+available for **Retry**. When the chosen node conflicts with L4, the tray offers
+**Turn off L4 and apply**; dismissing a retryable failure restores the saved
+baseline. The scene editor keeps its VPN Gate selection in the draft. Refresh
+sits beside the available-server heading, above the list's collection time.
 
-VPN Gate 同样使用“应用修改”和“应用并重新连接”。准备节点配置时，应用栏显示
-进度及“取消”；准备或应用失败后，保留待应用的选择供检查和重试。刷新操作位于
-“可选服务器”标题旁，下方显示列表采集时间。
+VPN Gate 在在线页面立即保存节点开关与选择。准备节点配置时，底部状态栏显示
+进度及“取消”；准备或应用失败后，保留所选节点供**重试**。所选节点与 L4 冲突时，
+状态栏提供**关闭 L4 并应用**；关闭可重试错误会恢复已保存基线。场景编辑器将
+VPN Gate 选择保留在草稿中。刷新操作位于“可选服务器”标题旁，下方显示列表采集时间。
 
 ## HTTP and SOCKS5 exits / HTTP 与 SOCKS5 出口
 
@@ -206,10 +218,11 @@ credentials. Expand **DNS** to choose its transport. Optional TCP DNS entries ar
 numeric IP addresses, separated by spaces, commas or newlines. Blank entries use
 the automatic or inherited resolver policy described below.
 
-Use **Save and select**, or save and then select the configuration, and apply.
-Saving alone does not select or connect. Rename and credential changes retain the existing
-selection; credentials take effect on the next connection. Add a replacement
-configuration to change the server, DNS or authentication mode.
+Use **Save and select** to save, select and enable the configuration immediately,
+or save it and select it later; neither connects by itself. Rename and credential
+changes retain the existing selection; credentials take effect on the next
+connection. Add a replacement configuration to change the server, DNS or
+authentication mode.
 
 HTTP means HTTP/1.1 CONNECT, not a TLS connection to the proxy. HTTPS application
 traffic retains its own end-to-end TLS. HTTP Basic and SOCKS5 passwords are not
@@ -309,9 +322,7 @@ UDP arrives, so its refusal or timeout never blocks the DNS relay.
 选择 **HTTP** 或 **SOCKS5**，点击**添加代理**，填写名称、服务器域名或 IPv4/IPv6
 地址和端口；默认端口分别为 8080、1080。按需启用用户名／密码认证。地址栏不接受
 URL 或嵌入凭据。展开 **DNS** 可选择传输方式；可选的 TCP DNS 填写数值 IP，以空格、
-逗号或换行分隔，留空时按下述自动或继承策略解析。点击**保存并选用**（或保存后
-再选择）并应用；仅保存不会选用或连接。修改凭据在下次连接
-生效；修改服务器、DNS 或认证模式时新增替代配置。
+逗号或换行分隔，留空时按下述自动或继承策略解析。点击**保存并选用**会保存、选中并立即启用；也可以先保存再选择；仅保存不会选用或连接。修改凭据在下次连接生效；修改服务器、DNS 或认证模式时新增替代配置。
 
 使用本地 HTTP 代理的应用也可访问 IPv6 地址；CONNECT 目标及网址保留方括号，
 例如 `[2001:db8::1]:443` 和 `http://[2001:db8::1]/`。
@@ -391,8 +402,9 @@ HTTP 出口未使用到代理服务器的 TLS；HTTP Basic 和 SOCKS5 认证在 
 | SOCKS5 | TCP; UDP when accepted by server, except proxied UDP/443 | TCP |
 
 L4 can store UDP and WireGuard imports. Enabling them requires the explicit
-**Turn off L4 and apply** action, which replaces the action bar's
-button while the conflict exists. Capability discovery prevents enabling
+**Turn off L4 and apply** action, shown in the live page's bottom status tray
+while the conflict exists; the scene editor blocks the save and explains the
+conflict in its save bar. Capability discovery prevents enabling
 WireGuard when the native binary was compiled without it. Such a binary rejects
 an existing enabled WireGuard selection; it never ignores that selection.
 

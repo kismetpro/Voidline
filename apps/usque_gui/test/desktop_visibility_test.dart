@@ -57,7 +57,7 @@ class _DesktopEngine extends EventEngineClient {
   }
 }
 
-const _channel = MethodChannel('io.github.georgexie2333.usque/engine');
+const _channel = MethodChannel('io.github.kismetpro.voidline/engine');
 
 Future<void> _nativeVisibility(WidgetTester tester, bool visible) {
   final delivered = Completer<void>();

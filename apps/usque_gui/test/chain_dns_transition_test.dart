@@ -385,21 +385,13 @@ void main() {
             await tester.tap(
               find.byKey(const ValueKey('home-chain-proxy-switch')),
             );
+          } else if (entry == 'gate') {
+            await chooseSource(tester, ChainSource.vpnGate);
+            final node = find.byKey(ValueKey('vpn-gate-node-${server.id}'));
+            await tester.ensureVisible(node);
+            await tester.tap(node);
           } else {
-            if (entry == 'gate') {
-              await chooseSource(tester, ChainSource.vpnGate);
-              final node = find.byKey(ValueKey('vpn-gate-node-${server.id}'));
-              await tester.ensureVisible(node);
-              await tester.tap(node);
-            } else {
-              await tester.tap(
-                find.byKey(const ValueKey('chain-proxy-toggle')),
-              );
-            }
-            await tester.pumpAndSettle();
-            tester
-                .widget<SaveChangesBar>(find.byType(SaveChangesBar))
-                .onSave!();
+            await tester.tap(find.byKey(const ValueKey('chain-proxy-toggle')));
           }
           await tester.pumpAndSettle();
           expect(find.byType(AlertDialog), findsNothing);

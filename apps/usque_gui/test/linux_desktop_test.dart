@@ -123,7 +123,7 @@ void main() {
     'Linux sensitive clipboard uses explicit native ownership and wipes the IPC frame',
     () async {
       if (!Platform.isLinux) return;
-      const channel = MethodChannel('io.github.georgexie2333.usque/engine');
+      const channel = MethodChannel('io.github.kismetpro.voidline/engine');
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       final secret =
@@ -411,7 +411,7 @@ void main() {
   testWidgets(
     'a returning Linux tray host restores the saved close-to-tray preference',
     (tester) async {
-      const channel = MethodChannel('io.github.georgexie2333.usque/engine');
+      const channel = MethodChannel('io.github.kismetpro.voidline/engine');
       final messenger = tester.binding.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(channel, (call) async => null);
       addTearDown(() => messenger.setMockMethodCallHandler(channel, null));

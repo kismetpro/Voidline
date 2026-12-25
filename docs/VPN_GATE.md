@@ -23,13 +23,16 @@ lists, preparation and favorites remain available offline. See
 
 ## Set up an exit
 
-1. Open **Proxy → Chain proxy**, select **VPN Gate**, and turn on the shared **Enable chain proxy**
+1. Open the **Chain proxy** destination, select **VPN Gate**, and turn on the shared **Enable chain proxy**
    switch. It is off by default.
 2. Use **Refresh list** beside the available-server heading, filter by country and select a server.
    Each row names its OpenVPN transport, TCP or UDP. With the L4 data plane, UDP
    nodes remain listed but cannot be selected, and their rows say why.
-3. Use **Apply changes** or **Apply and reconnect** in the shared bottom bar. Selecting a row alone only
-   edits a draft; it does not reconnect.
+3. Selecting a row turns the shared switch on and prepares and saves the node at
+   once; it does not connect by itself. Preparation progress and **Cancel** appear
+   in the bottom status tray, and a failed preparation or save stays available there
+   for **Retry**. If L4 is enabled while a UDP node is already saved, the tray offers
+   **Turn off L4 and apply**.
 4. Check the live connection status to see which server is actually in use.
 
 A terminal VPN Gate failure disconnects the whole chain. On Android, ordinary
@@ -38,36 +41,41 @@ To keep apps blocked, enable both **Always-on VPN** and **Block connections
 without VPN** as described in [Android setup](INSTALLATION.md#keep-apps-blocked-when-the-vpn-ends).
 Your explicit direct-routing exceptions continue to apply.
 Selecting a server while **Enable chain proxy** is off also turns the switch on
-in the draft; nothing changes until you apply. The directory remains browsable
-and existing selections are retained.
+and saves the selection immediately; it does not connect by itself. The directory
+remains browsable and existing selections are retained.
 
 ## Saved selection and current connection
 
-The current connected server and the draft are separate. An enabled selection
-is device-wide and shared across WARP accounts. A failed apply retains the
-requested target and its error. A node disappearing from the directory does
-not change its saved configuration or disconnect an existing session.
+The running session and the saved selection are separate observations; on the
+live page a selection saves immediately, while a scene editor keeps its draft
+until its choose-exit step. An enabled selection is device-wide and shared
+across WARP accounts. A failed save retains the requested target and its error
+in the bottom status tray, with **Retry**; dismissing a retryable failure
+restores the saved baseline. A node disappearing from the directory does not
+change its saved configuration or disconnect an existing session.
 
-On wide layouts, VPN Gate stays inside the Proxy content area and the side
-navigation remains available. Selecting Proxy again returns to its overview;
-selecting another section leaves the subpage after its unsaved-change guard.
-The chain page shares its heading, enable switch, current connection and apply
-bar with the OpenVPN, WireGuard, WARP via WireGuard, Proton VPN, HTTP and SOCKS5 sources. Refresh sits
-beside the available-server heading with the list's collection time below it;
-filtering lives with the public-node list. Collection and cache details and the
-licenses are collapsed under **List update details** after the list. Saved and currently connected nodes use
-the same markers as imported configurations; the current connection remains
-visible when another source is being browsed.
+On wide layouts, VPN Gate lives in the **Chain proxy** destination and the side
+navigation remains available; the scene editor embeds the same chain page as a
+nested draft page. Selecting another section leaves a scene draft through its
+unsaved-change guard; live choices are already saved. The chain page shares its
+heading, enable switch, current connection and fixed bottom status tray with
+the OpenVPN, WireGuard, WARP via WireGuard, Proton VPN, HTTP and SOCKS5 sources.
+Refresh sits beside the available-server heading with the list's collection time
+below it; filtering lives with the public-node list. Collection and cache details
+and the licenses are collapsed under **List update details** after the list.
+Saved and currently connected nodes use the same markers as imported
+configurations; the current connection remains visible when another source is
+being browsed.
 
-Compact layouts keep the full-screen subpage and system Back behavior. Resizing
-preserves the subpage, draft, filters and scroll position. Connection status
-describes the live session; the bottom bar, shown while a selection is pending,
-being prepared or saved, or a result needs reporting, describes the saved or
-pending selection and provides apply and configuration-preparation controls.
-On compact Android layouts, Home's **WARP → VPN Gate** title and connection
-phase open this same settings subpage with Proxy selected. Desktop Home uses
-the chain-proxy settings shortcut instead of that summary above the connection
-control. Opening either shortcut does not save a selection or change the connection.
+Compact layouts keep the full-screen page and system Back behavior. Resizing
+preserves the page, filters and scroll position. Connection status describes
+the live session; the bottom status tray appears only for saving progress,
+preparation progress with **Cancel**, retryable errors with **Retry**, or the L4
+conflict action, while the scene editor uses its save bar. On compact Android
+layouts, Home's **WARP → VPN Gate** title opens the Chain proxy destination,
+which starts on the saved source (VPN Gate in this case); desktop Home's
+chain-proxy controls shortcut does the same. Opening either shortcut does not
+save a selection or change the connection.
 
 ## Connection behavior
 
@@ -210,7 +218,7 @@ only way to read them. Summaries wrap at narrow widths and large text sizes.
 A passing, failing or unknown mark repeats the status text, and test results
 older than twenty-four hours are marked expired.
 Details and favorite actions remain available when server selection is disabled
-and do not change the pending selection.
+and do not change the saved selection.
 
 Favorites are device-local and shared across WARP accounts. Each stable node ID
 has one saved configuration snapshot, stored beside application configuration
@@ -233,10 +241,10 @@ does not release a draft belonging to another operation.
 Unreferenced objects are collected after membership/settings changes; startup
 clears abandoned preparation references. Legacy inline saved selections remain
 readable and migrate on demand; they are not automatically added to favorites.
-Selecting a server while the master switch is off also turns the switch on in
-the draft (nothing changes until applied), and favorite management remains
-available with the switch off. Current, saved and pending selections retain
-their own node metadata and configuration hashes.
+Selecting a server while the master switch is off also turns the switch on and
+saves the selection immediately (it does not connect by itself), and favorite
+management remains available with the switch off. Current, saved and prepared
+selections retain their own node metadata and configuration hashes.
 
 ## Native implementation and verification
 

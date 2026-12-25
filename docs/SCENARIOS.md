@@ -1,22 +1,24 @@
 # Profiles and scenes / 配置与场景
 
-Windows, Linux and macOS desktop Engines support this workflow. On macOS use
-Cmd+2 to open Profiles and Cmd+S to save a draft; Cmd+, opens Settings through
-the same unsaved-change guard. Scenes preserve the device's output limits:
-saving or using a scene does not enable unavailable system VPN or Kill Switch.
+Windows, Linux and macOS desktop Engines support this workflow. On macOS
+**Cmd+1–3** switch Home, Chain proxy and Settings; **Cmd+S** saves a draft and
+**Cmd+,** opens Settings through the same unsaved-change guard. Scenes preserve
+the device's output limits: saving or using a scene does not enable unavailable
+system VPN or Kill Switch.
 
-Windows、Linux 和 macOS 桌面引擎均支持此流程。macOS 使用 Cmd+2 打开配置、
-Cmd+S 保存草稿、Cmd+, 打开设置；离开编辑器仍须确认未保存修改。
+Windows、Linux 和 macOS 桌面引擎均支持此流程。macOS 使用 **Cmd+1～3**
+切换首页、链式代理与设置，**Cmd+S** 保存草稿，**Cmd+,** 打开设置；离开编辑器仍须确认未保存修改。
 场景沿用本机输出限制，保存或使用场景不会启用尚不可用的系统 VPN 或断网保护。
 
-Open **Profiles** to save and reuse a local network setup. The page is the
-scene list; **Manage accounts** opens its **Accounts** subpage. Home's account
-entry and the account launcher open that subpage directly. Home's scene row
-opens a switcher listing the saved scenes, with **Profiles** as its last entry;
-ordinary navigation and Ctrl+2 open the Profiles root. Back from Accounts returns
-to Profiles, retaining the scene list's scroll position. Desktop navigation stays
-visible; phones hide bottom navigation on subpages. Leaving an editor first checks
-its unsaved changes, including when opening Accounts from another entry.
+Open **Settings → Profiles** to save and reuse a local network setup. The page is
+the scene list; **Manage accounts** opens its **Accounts** subpage. Home's
+account entry and the account launcher open that subpage directly. Home's scene
+row opens a switcher listing the saved scenes, with the entry to **Profiles** as
+its last item; ordinary Settings navigation opens the embedded Profiles root.
+Back from Accounts returns to the page that opened it, retaining the scene list's
+scroll position. Desktop navigation stays visible; phones hide bottom navigation
+on subpages. Leaving an editor first checks its unsaved changes, including when
+opening Accounts from another entry.
 
 The page heading holds **Manage accounts** and **New scene**. Each scene row
 starts with its exit's icon and lists what sets it apart: the exit, the
@@ -35,9 +37,9 @@ settings**, which leaves the selected scene; with no scene selected, that row
 reads **No scene**. An empty library shows **New scene** in its empty state.
 Engines without scenes continue to show account management at the root.
 
-在 **配置** 首页保存和使用本机网络场景，通过 **账号管理** 打开 **账号** 二级页。
+在 **设置 → 配置** 中保存和使用本机网络场景，通过 **账号管理** 打开 **账号** 二级页。
 首页账号入口和账号启动入口直达账号页；首页的场景行会弹出已保存场景的切换菜单，
-末项 **配置** 进入配置首页；普通导航和 Ctrl+2 均打开配置首页。账号页返回配置首页
+末项进入 **配置** 页面；普通设置导航打开嵌入的配置首页。账号页返回打开它的页面
 并保留场景列表的滚动位置。桌面保留侧栏，手机在子页面隐藏底部导航。离开编辑器时
 先检查未保存修改，从其他入口打开账号页也遵循同一保护。
 
@@ -140,7 +142,7 @@ IPv6 预设、端口、SNI 与端点 IP 策略。自动与预设保留此前保�
 场景已保存的端口。
 
 The chain-proxy subpage uses the same source, node library, import, generation
-and sign-in controls as **Proxy → Chain proxy**. Choose **Use this selection**
+and sign-in controls as the **Chain proxy** destination. Choose **Use this selection**
 to return to the scene draft. It does not apply the selected exit to the current
 connection. The account subpage is a single-choice list: it can add an
 account, but renaming, licenses, switching and deletion stay on **Accounts**.
@@ -163,7 +165,7 @@ without preventing other scenes or accounts from loading. The same applies to
 saved scene settings that a newer release no longer accepts: the scene shows
 that its settings are no longer valid and the scene cannot be used until
 you edit and save it again. A new binding must name an existing account.
-链式代理子页面复用 **代理 → 链式代理** 的来源选择、节点库、导入、生成与登录功能，
+链式代理子页面复用 **链式代理** 主导航页面的来源选择、节点库、导入、生成与登录功能，
 选择 **使用此选择** 后返回场景草稿，不会应用到当前连接。账号子页面是单选列表，
 可以添加账号，重命名、许可证、切换和删除仍在 **账号** 页完成。选择只修改草稿；
 方向键和遥控器只移动焦点，不会直接选中，按确认键才选中当前项。返回会保留上层场景
@@ -188,9 +190,9 @@ changed fields. When the current settings differ from the selected scene, the
 selected row offers **Update from current settings**, which previews the
 changed fields before saving them into the scene, and **Revert to scene**,
 which previews going back to the scene's own settings. **New scene** saves the
-current settings as another scene. **Advanced network settings** and
-**Chain proxy** note in their apply bar when an edit will leave the selected
-scene modified.
+current settings as another scene. **Advanced network settings** notes in its
+apply bar when an edit will leave the selected scene modified; the scene
+editor's own save bar covers chain, endpoint and transport drafts.
 The native owner submits the account and network settings together. When
 disconnected, selecting a scene leaves the connection disconnected. While
 connected, the preview identifies whether reconnection is needed. Hot routing
@@ -201,8 +203,9 @@ Reconnect when all connections need to adopt the new settings.
 连接保持断开；其余情况先检查账号和设置变更再确认。预览先说明保持断开、对新连接生效
 还是可能重连，并在变更字段前显示 Kill Switch 提示。当前设置与所选场景不同时，已选行提供
 **用当前设置更新**（保存前列出变更字段）和 **还原场景设置**（预览后回到场景自身的设置）；
-**新建场景** 可把当前设置另存为一个场景。在 **高级网络设置** 和 **链式代理** 中修改
-场景管理的设置时，应用栏会提示应用后所选场景将显示为已修改。原生层一次提交账号和网络设置。
+**新建场景** 可把当前设置另存为一个场景。在 **高级网络设置** 中修改
+场景管理的设置时，应用栏会提示应用后所选场景将显示为已修改；场景编辑器自己的保存栏
+负责链式代理、端点与传输协议草稿。原生层一次提交账号和网络设置。
 未连接时选择场景保持断开；连接中会按差异应用或重连。规则热更新对新连接生效，
 已有连接可能保持原路径；需要统一切换时应重连。
 

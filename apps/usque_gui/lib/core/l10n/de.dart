@@ -220,6 +220,9 @@ const Map<String, String> kDeCatalog = <String, String>{
   'theme_system': 'System',
   'theme_light': 'Hell',
   'theme_dark': 'Dunkel',
+  'dynamic_color': 'Dynamische Farben',
+  'dynamic_color_help':
+      'Verwendet Farben aus dem Hintergrundbild oder der Systemakzentfarbe.',
   'language': 'Sprache',
   'language_system': 'System',
   'language_en': 'English',
@@ -561,7 +564,7 @@ const Map<String, String> kDeCatalog = <String, String>{
   'diag_check_protection_recovery_journal': 'Wiederherstellungsjournal',
   'diag_fail_ENGINE_UNAVAILABLE': 'Voidline-Verbindungsdienst nicht verfügbar',
   'diag_fail_AGENT_UNREACHABLE':
-      'Usques Systemnetzwerkdienst ist nicht erreichbar',
+      'Voidlines Systemnetzwerkdienst ist nicht erreichbar',
   'diag_fail_VPN_SERVICE_UNAVAILABLE': 'VPN-Dienst nicht verfügbar',
   'diag_fail_PROXY_PORT_IN_USE': 'Proxy-Port belegt',
   'diag_fail_PHYSICAL_IPV4_UNAVAILABLE': 'Physisches IPv4 nicht verfügbar',

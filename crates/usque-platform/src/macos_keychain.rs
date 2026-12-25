@@ -27,6 +27,8 @@ use zeroize::Zeroizing;
 use crate::{SecretRecord, SecretVault, VaultError};
 
 const MAX_SECRET_BYTES: usize = 5 * 512;
+// Legacy keychain service kept after the Voidline package rename so existing
+// stored identity records remain readable.
 const KEYCHAIN_SERVICE: &str = "io.github.georgexie2333.usque.identity";
 #[cfg(target_os = "macos")]
 const KEYCHAIN_LABEL: &str = "Voidline";

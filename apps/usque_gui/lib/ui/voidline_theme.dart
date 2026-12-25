@@ -79,15 +79,20 @@ class VoidlineColors {
   const VoidlineColors._();
 
   /// Seed colour for both Material and expressive tonal palettes.
-  static const Color ember = Color(0xFFB4460A);
+  ///
+  /// The blue seed follows Material's vibrant tonal scheme: it produces the
+  /// primary `#0056D2` in light mode and `#B2C5FF` in dark mode.
+  static const Color seed = Color(0xFF0B57D0);
 
-  /// Legacy aliases kept for callers that still read the old names.
-  static const Color orange = ember;
-  static const Color emberLight = Color(0xFFFFB68F);
+  /// Light-mode brand primary.
+  static const Color blue = Color(0xFF0056D2);
 
-  static const Color ink = Color(0xFF241A16);
-  static const Color canvas = Color(0xFFFFF8F5);
-  static const Color canvasDark = Color(0xFF1A120F);
+  /// Dark-mode brand primary.
+  static const Color blueLight = Color(0xFFB2C5FF);
+
+  static const Color ink = Color(0xFF181B25);
+  static const Color canvas = Color(0xFFFAF8FF);
+  static const Color canvasDark = Color(0xFF10131C);
 
   static const Color success = Color(0xFF1B6E45);
   static const Color successLight = Color(0xFF7ED9A8);
@@ -99,8 +104,10 @@ class VoidlineColors {
   static const Color inbound = Color(0xFF00687A);
   static const Color inboundLight = Color(0xFF82D3E6);
 
-  static const Color outbound = Color(0xFF6F4BC2);
-  static const Color outboundLight = Color(0xFFC4A5FF);
+  // Rose keeps upload traffic far from the blue brand hue, so data never reads
+  // as an action affordance.
+  static const Color outbound = Color(0xFFB3266E);
+  static const Color outboundLight = Color(0xFFFFB1CE);
 
   /// Legacy alias; new code should use [caution].
   static const Color warning = caution;
@@ -136,6 +143,28 @@ class VoidlineTokens extends ThemeExtension<VoidlineTokens> {
   final Color outbound;
   final Color ringTrack;
   final double tint;
+
+  /// Derives the semantic palette from any resolved [ColorScheme].
+  ///
+  /// Dynamic (Monet) themes pass their own scheme here so accent surfaces and
+  /// hairlines follow the wallpaper while semantic colours keep WCAG contrast.
+  factory VoidlineTokens.fromColorScheme(ColorScheme scheme) {
+    final bool dark = scheme.brightness == Brightness.dark;
+    return VoidlineTokens(
+      canvas: scheme.surface,
+      hairline: scheme.outlineVariant,
+      hairlineStrong: scheme.outline,
+      brand: scheme.primary,
+      brandSoft: scheme.primaryContainer,
+      success: dark ? VoidlineColors.successLight : VoidlineColors.success,
+      caution: dark ? VoidlineColors.cautionLight : VoidlineColors.caution,
+      danger: scheme.error,
+      inbound: dark ? VoidlineColors.inboundLight : VoidlineColors.inbound,
+      outbound: dark ? VoidlineColors.outboundLight : VoidlineColors.outbound,
+      ringTrack: scheme.outlineVariant,
+      tint: dark ? 0.18 : 0.14,
+    );
+  }
 
   static VoidlineTokens of(BuildContext context) {
     final VoidlineTokens? tokens = Theme.of(
@@ -200,33 +229,18 @@ class VoidlineTokens extends ThemeExtension<VoidlineTokens> {
 
   /// Literal mirror of the semantic palette for the native Windows chrome.
   static const VoidlineTokens _light = VoidlineTokens(
-    canvas: Color(0xFFFFF8F5),
-    hairline: Color(0xFFDCC2B8),
-    hairlineStrong: Color(0xFF897168),
-    brand: Color(0xFFB4460A),
-    brandSoft: Color(0xFFFFDBC8),
+    canvas: Color(0xFFFAF8FF),
+    hairline: Color(0xFFC3C6D6),
+    hairlineStrong: Color(0xFF737785),
+    brand: Color(0xFF0056D2),
+    brandSoft: Color(0xFFDAE2FF),
     success: Color(0xFF1B6E45),
     caution: Color(0xFF8A5A00),
     danger: Color(0xFFBA1A1A),
     inbound: Color(0xFF00687A),
-    outbound: Color(0xFF6F4BC2),
-    ringTrack: Color(0xFFDCC2B8),
+    outbound: Color(0xFFB3266E),
+    ringTrack: Color(0xFFC3C6D6),
     tint: 0.14,
-  );
-
-  static const VoidlineTokens _dark = VoidlineTokens(
-    canvas: Color(0xFF1A120F),
-    hairline: Color(0xFF56433A),
-    hairlineStrong: Color(0xFFA18B82),
-    brand: Color(0xFFFFB68F),
-    brandSoft: Color(0xFF7A3200),
-    success: Color(0xFF7ED9A8),
-    caution: Color(0xFFF2B24C),
-    danger: Color(0xFFFFB4AB),
-    inbound: Color(0xFF82D3E6),
-    outbound: Color(0xFFC4A5FF),
-    ringTrack: Color(0xFF56433A),
-    tint: 0.18,
   );
 }
 
@@ -234,102 +248,134 @@ class VoidlineTokens extends ThemeExtension<VoidlineTokens> {
 class VoidlineTheme {
   const VoidlineTheme._();
 
-  static final Map<(Brightness, TargetPlatform), ThemeData> _themes = {};
-  static final Map<Brightness, M3EThemeData> _expressiveM3E = {};
+  static final Map<(Brightness, TargetPlatform, ColorScheme), ThemeData>
+  _themes = {};
+  static final Map<ColorScheme, M3EThemeData> _expressiveM3E = {};
+  static final Map<ColorScheme, ExpressiveThemeData> _expressive = {};
 
+  /// Brand fallback expressive theme, used when Monet colour is unavailable or
+  /// switched off.
   static final ExpressiveThemeData expressive = ExpressiveThemeData.fromSeed(
-    seedColor: VoidlineColors.ember,
+    seedColor: VoidlineColors.seed,
     shapeType: ExpressiveShapeType.rounded,
     vibrancy: 0.22,
     lightColorScheme: _lightScheme,
     darkColorScheme: _darkScheme,
   );
 
-  static ThemeData light() => _cached(Brightness.light);
+  /// Built-in blue light theme, optionally built from a dynamic [scheme].
+  static ThemeData light({ColorScheme? scheme}) =>
+      _cached(Brightness.light, scheme);
 
-  static ThemeData dark() => _cached(Brightness.dark);
+  /// Built-in blue dark theme, optionally built from a dynamic [scheme].
+  static ThemeData dark({ColorScheme? scheme}) =>
+      _cached(Brightness.dark, scheme);
 
-  static ThemeData _cached(Brightness brightness) {
-    final key = (brightness, defaultTargetPlatform);
-    return _themes.putIfAbsent(key, () => _build(brightness));
+  static ThemeData _cached(Brightness brightness, ColorScheme? scheme) {
+    final ColorScheme fallback = brightness == Brightness.dark
+        ? _darkScheme
+        : _lightScheme;
+    final ColorScheme resolved =
+        scheme == null || scheme.brightness != brightness ? fallback : scheme;
+    final key = (brightness, defaultTargetPlatform, resolved);
+    return _themes.putIfAbsent(key, () => _build(resolved));
   }
 
-  static M3EThemeData expressiveThemeOf(Brightness brightness) =>
-      _expressiveM3E.putIfAbsent(brightness, () => _buildM3E(brightness));
+  /// Expressive tokens for the resolved theme, following dynamic colours when
+  /// Monet is active.
+  static ExpressiveThemeData expressiveFor(ColorScheme scheme) {
+    final ColorScheme fallback = scheme.brightness == Brightness.dark
+        ? _darkScheme
+        : _lightScheme;
+    if (scheme == fallback) return expressive;
+    return _expressive.putIfAbsent(
+      scheme,
+      () => ExpressiveThemeData.fromSeed(
+        seedColor: scheme.primary,
+        shapeType: ExpressiveShapeType.rounded,
+        vibrancy: 0.22,
+        lightColorScheme: scheme,
+        darkColorScheme: scheme,
+      ),
+    );
+  }
+
+  static M3EThemeData expressiveThemeOf(ColorScheme scheme) =>
+      _expressiveM3E.putIfAbsent(scheme, () => _buildM3E(scheme));
 
   static const ColorScheme _lightScheme = ColorScheme(
     brightness: Brightness.light,
-    primary: Color(0xFFB4460A),
+    primary: Color(0xFF0056D2),
     onPrimary: Color(0xFFFFFFFF),
-    primaryContainer: Color(0xFFFFDBC8),
-    onPrimaryContainer: Color(0xFF3C1400),
-    secondary: Color(0xFF645A50),
+    primaryContainer: Color(0xFFDAE2FF),
+    onPrimaryContainer: Color(0xFF0040A1),
+    secondary: Color(0xFF5B5B7E),
     onSecondary: Color(0xFFFFFFFF),
-    secondaryContainer: Color(0xFFEDE0D6),
-    onSecondaryContainer: Color(0xFF211A14),
-    tertiary: Color(0xFF006A7A),
+    secondaryContainer: Color(0xFFE1DFFF),
+    onSecondaryContainer: Color(0xFF434465),
+    tertiary: Color(0xFF655688),
     onTertiary: Color(0xFFFFFFFF),
-    tertiaryContainer: Color(0xFFAEEFFF),
-    onTertiaryContainer: Color(0xFF001F26),
+    tertiaryContainer: Color(0xFFE9DDFF),
+    onTertiaryContainer: Color(0xFF4D3F6F),
     error: Color(0xFFBA1A1A),
     onError: Color(0xFFFFFFFF),
     errorContainer: Color(0xFFFFDAD6),
-    onErrorContainer: Color(0xFF410002),
-    surface: Color(0xFFFFF8F5),
-    onSurface: Color(0xFF241A16),
-    onSurfaceVariant: Color(0xFF56433A),
-    surfaceDim: Color(0xFFE8D7CF),
-    surfaceBright: Color(0xFFFFF8F5),
+    onErrorContainer: Color(0xFF93000A),
+    surface: Color(0xFFFAF8FF),
+    onSurface: Color(0xFF181B25),
+    onSurfaceVariant: Color(0xFF434654),
+    surfaceDim: Color(0xFFD8D9E7),
+    surfaceBright: Color(0xFFFAF8FF),
     surfaceContainerLowest: Color(0xFFFFFFFF),
-    surfaceContainerLow: Color(0xFFFFF2EB),
-    surfaceContainer: Color(0xFFFDEBE1),
-    surfaceContainerHigh: Color(0xFFF8E5DB),
-    surfaceContainerHighest: Color(0xFFF2DFD5),
-    outline: Color(0xFF897168),
-    outlineVariant: Color(0xFFDCC2B8),
+    surfaceContainerLow: Color(0xFFF2F3FF),
+    surfaceContainer: Color(0xFFECEDFB),
+    surfaceContainerHigh: Color(0xFFE6E7F5),
+    surfaceContainerHighest: Color(0xFFE0E2EF),
+    outline: Color(0xFF737785),
+    outlineVariant: Color(0xFFC3C6D6),
     shadow: Color(0xFF000000),
     scrim: Color(0xFF000000),
-    inverseSurface: Color(0xFF3A2F2A),
-    onInverseSurface: Color(0xFFFFEDE5),
-    inversePrimary: Color(0xFFFFB68F),
+    inverseSurface: Color(0xFF2D303A),
+    onInverseSurface: Color(0xFFEFF0FE),
+    inversePrimary: Color(0xFFB2C5FF),
     surfaceTint: Color(0x00000000),
   );
 
   static const ColorScheme _darkScheme = ColorScheme(
     brightness: Brightness.dark,
-    primary: Color(0xFFFFB68F),
-    onPrimary: Color(0xFF552100),
-    primaryContainer: Color(0xFF7A3200),
-    onPrimaryContainer: Color(0xFFFFDBC8),
-    secondary: Color(0xFFD8C2B4),
-    onSecondary: Color(0xFF3B2E25),
-    secondaryContainer: Color(0xFF53463C),
-    onSecondaryContainer: Color(0xFFF4DED0),
-    tertiary: Color(0xFF82D3E6),
-    onTertiary: Color(0xFF00363F),
-    tertiaryContainer: Color(0xFF004E5A),
-    onTertiaryContainer: Color(0xFFAEEFFF),
+    primary: Color(0xFFB2C5FF),
+    onPrimary: Color(0xFF002B72),
+    primaryContainer: Color(0xFF0040A1),
+    onPrimaryContainer: Color(0xFFDAE2FF),
+    secondary: Color(0xFFC4C3EB),
+    onSecondary: Color(0xFF2D2D4D),
+    secondaryContainer: Color(0xFF434465),
+    onSecondaryContainer: Color(0xFFE1DFFF),
+    tertiary: Color(0xFFD0BEF6),
+    onTertiary: Color(0xFF362856),
+    tertiaryContainer: Color(0xFF4D3F6F),
+    onTertiaryContainer: Color(0xFFE9DDFF),
     error: Color(0xFFFFB4AB),
     onError: Color(0xFF690005),
     errorContainer: Color(0xFF93000A),
     onErrorContainer: Color(0xFFFFDAD6),
-    surface: Color(0xFF1A120F),
-    onSurface: Color(0xFFF1DFD7),
-    onSurfaceVariant: Color(0xFFD8C2B8),
-    surfaceDim: Color(0xFF1A120F),
-    surfaceBright: Color(0xFF423733),
-    surfaceContainerLowest: Color(0xFF140D0A),
-    surfaceContainerLow: Color(0xFF231A16),
-    surfaceContainer: Color(0xFF281E1A),
-    surfaceContainerHigh: Color(0xFF332823),
-    surfaceContainerHighest: Color(0xFF3E322D),
-    outline: Color(0xFFA18B82),
-    outlineVariant: Color(0xFF56433A),
+    surface: Color(0xFF10131C),
+    onSurface: Color(0xFFE0E2EF),
+    onSurfaceVariant: Color(0xFFC3C6D6),
+    surfaceDim: Color(0xFF10131C),
+    surfaceBright: Color(0xFF363943),
+    surfaceContainerLowest: Color(0xFF0B0E17),
+    surfaceContainerLow: Color(0xFF181B25),
+    surfaceContainer: Color(0xFF1C1F29),
+    surfaceContainerHigh: Color(0xFF272A34),
+    surfaceContainerHighest: Color(0xFF32343F),
+    outline: Color(0xFF8D909F),
+    outlineVariant: Color(0xFF434654),
     shadow: Color(0xFF000000),
     scrim: Color(0xFF000000),
-    inverseSurface: Color(0xFFF1DFD7),
-    onInverseSurface: Color(0xFF3A2F2A),
-    inversePrimary: Color(0xFFB4460A),
+    inverseSurface: Color(0xFFE0E2EF),
+    onInverseSurface: Color(0xFF2D303A),
+    inversePrimary: Color(0xFF0056D2),
     surfaceTint: Color(0x00000000),
   );
 
@@ -511,12 +557,9 @@ class VoidlineTheme {
     ),
   );
 
-  static ThemeData _build(Brightness brightness) {
-    final bool dark = brightness == Brightness.dark;
-    final ColorScheme scheme = dark ? _darkScheme : _lightScheme;
-    final VoidlineTokens tokens = dark
-        ? VoidlineTokens._dark
-        : VoidlineTokens._light;
+  static ThemeData _build(ColorScheme scheme) {
+    final Brightness brightness = scheme.brightness;
+    final VoidlineTokens tokens = VoidlineTokens.fromColorScheme(scheme);
     final TextTheme text = _textTheme.apply(
       bodyColor: scheme.onSurface,
       displayColor: scheme.onSurface,
@@ -531,8 +574,10 @@ class VoidlineTheme {
         canvasColor: tokens.canvas,
       ),
     );
-    final OutlineInputBorder field = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(VoidlineRadii.control),
+    final UnderlineInputBorder field = UnderlineInputBorder(
+      borderRadius: const BorderRadius.vertical(
+        top: Radius.circular(VoidlineRadii.chip),
+      ),
       borderSide: BorderSide(color: tokens.hairline),
     );
 
@@ -571,7 +616,7 @@ class VoidlineTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.45),
+        fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.55),
         hintStyle: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
         labelStyle: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
         floatingLabelStyle: text.labelMedium?.copyWith(color: scheme.primary),
@@ -593,6 +638,7 @@ class VoidlineTheme {
         focusedErrorBorder: field.copyWith(
           borderSide: BorderSide(color: scheme.error, width: 2),
         ),
+        isDense: false,
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
@@ -608,7 +654,7 @@ class VoidlineTheme {
           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 13),
           textStyle: text.labelLarge,
           foregroundColor: scheme.onSurface,
-          side: BorderSide(color: scheme.outline),
+          side: BorderSide(color: scheme.outlineVariant),
           shape: const StadiumBorder(),
         ),
       ),
@@ -814,9 +860,7 @@ class VoidlineTheme {
     );
   }
 
-  static M3EThemeData _buildM3E(Brightness brightness) {
-    final bool dark = brightness == Brightness.dark;
-    final ColorScheme scheme = dark ? _darkScheme : _lightScheme;
+  static M3EThemeData _buildM3E(ColorScheme scheme) {
     return M3EThemeData(
       colorScheme: M3EColorScheme.fromColorScheme(scheme),
       typography: M3ETypography(
@@ -840,7 +884,8 @@ class VoidlineTheme {
 }
 
 /// Installs the Material 3 Expressive token scope inside a [MaterialApp]
-/// builder, deriving brightness from the resolved Material theme.
+/// builder, deriving tokens from the resolved Material theme so dynamic Monet
+/// colours reach every expressive component.
 class VoidlineThemeScope extends StatelessWidget {
   const VoidlineThemeScope({required this.child, super.key});
 
@@ -848,11 +893,11 @@ class VoidlineThemeScope extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
+    final ColorScheme scheme = Theme.of(context).colorScheme;
     return ExpressiveTheme(
-      data: VoidlineTheme.expressive,
+      data: VoidlineTheme.expressiveFor(scheme),
       child: M3ETheme(
-        data: VoidlineTheme.expressiveThemeOf(brightness),
+        data: VoidlineTheme.expressiveThemeOf(scheme),
         child: child,
       ),
     );

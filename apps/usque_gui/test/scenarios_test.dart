@@ -23,7 +23,7 @@ import 'package:usque/widgets/usque_dialog.dart';
 import 'ui_workflow_test.dart'
     show WorkflowEngine, fieldWithLabel, pumpWorkflow, workflowHost;
 
-const _shellChannel = MethodChannel('io.github.georgexie2333.usque/engine');
+const _shellChannel = MethodChannel('io.github.kismetpro.voidline/engine');
 
 Future<Object?> nativeTrayCommand(WidgetTester tester, String command) {
   final reply = Completer<Object?>();

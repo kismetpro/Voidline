@@ -74,7 +74,7 @@ class _QuitSceneEngine extends SceneEngine {
   Future<EngineSnapshot> disconnect() => disconnected.future;
 }
 
-const _channel = MethodChannel('io.github.georgexie2333.usque/engine');
+const _channel = MethodChannel('io.github.kismetpro.voidline/engine');
 
 Future<Object?> _requestQuit(WidgetTester tester) {
   final reply = Completer<Object?>();

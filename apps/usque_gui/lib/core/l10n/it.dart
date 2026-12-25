@@ -219,6 +219,9 @@ const Map<String, String> kItCatalog = <String, String>{
   'theme_system': 'Sistema',
   'theme_light': 'Chiaro',
   'theme_dark': 'Scuro',
+  'dynamic_color': 'Colore dinamico',
+  'dynamic_color_help':
+      'Usa i colori dello sfondo o del colore di accento del sistema.',
   'language': 'Lingua',
   'language_system': 'Sistema',
   'language_en': 'English',

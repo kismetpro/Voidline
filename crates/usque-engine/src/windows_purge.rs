@@ -10,10 +10,10 @@ use thiserror::Error;
 use usque_platform::{VaultError, WindowsCredentialVault};
 
 const ENGINE_DATA_DIRECTORY: &str = "Usque";
-const PREFERENCES_COMPANY_DIRECTORY: &str = "io.github.georgexie2333";
-const PREFERENCES_PRODUCT_DIRECTORY: &str = "Usque";
+const PREFERENCES_COMPANY_DIRECTORY: &str = "io.github.kismetpro";
+const PREFERENCES_PRODUCT_DIRECTORY: &str = "Voidline";
 
-/// Deletes all current-user Usque state after validating that the MSI supplied
+/// Deletes all current-user Voidline state after validating that the MSI supplied
 /// paths exactly match this user's standard application-data directories.
 pub fn purge_current_user_data(
     config_path: &Path,
@@ -179,7 +179,7 @@ mod tests {
     fn accepts_only_the_two_exact_current_user_locations() {
         let paths = validate_user_data_paths(
             Path::new(r"C:\Users\Alice\AppData\Local\Usque\config.json"),
-            Path::new(r"C:\Users\Alice\AppData\Roaming\io.github.georgexie2333\Usque"),
+            Path::new(r"C:\Users\Alice\AppData\Roaming\io.github.kismetpro\Voidline"),
             Path::new(r"C:\Users\Alice\AppData\Local"),
             Path::new(r"C:\Users\Alice\AppData\Roaming"),
         )
@@ -190,7 +190,7 @@ mod tests {
         );
         assert_eq!(
             paths.preferences_company_directory,
-            Path::new(r"C:\Users\Alice\AppData\Roaming\io.github.georgexie2333")
+            Path::new(r"C:\Users\Alice\AppData\Roaming\io.github.kismetpro")
         );
     }
 
@@ -208,7 +208,7 @@ mod tests {
     fn rejects_parent_traversal_and_unrelated_directories() {
         let error = validate_user_data_paths(
             Path::new(r"C:\Users\Alice\AppData\Local\Usque\..\Other\config.json"),
-            Path::new(r"C:\Users\Alice\AppData\Roaming\io.github.georgexie2333\Usque"),
+            Path::new(r"C:\Users\Alice\AppData\Roaming\io.github.kismetpro\Voidline"),
             Path::new(r"C:\Users\Alice\AppData\Local"),
             Path::new(r"C:\Users\Alice\AppData\Roaming"),
         )

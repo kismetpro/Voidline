@@ -4,11 +4,11 @@ Keep it short: one line per item, English first, then Simplified Chinese.
 Rendering is not approval.
 -->
 
-## Usque {{release_tag}} official release / Usque {{release_tag}} 正式版发布
+## Voidline {{release_tag}} official release / Voidline {{release_tag}} 正式版发布
 
-Usque {{release_tag}} adds system-wide VPN on Mac, makes WARP accounts and endpoints easier to manage, and gives Android users more control over which apps use the VPN.
+Voidline {{release_tag}} adds system-wide VPN on Mac, makes WARP accounts and endpoints easier to manage, and gives Android users more control over which apps use the VPN.
 
-Usque {{release_tag}} 为 Mac 带来系统级 VPN，让 WARP 账号和端点更容易管理，也让 Android 用户能更灵活地选择哪些应用使用 VPN。
+Voidline {{release_tag}} 为 Mac 带来系统级 VPN，让 WARP 账号和端点更容易管理，也让 Android 用户能更灵活地选择哪些应用使用 VPN。
 
 ## Highlights / 更新亮点 ✨
 
@@ -18,8 +18,8 @@ Usque {{release_tag}} 为 Mac 带来系统级 VPN，让 WARP 账号和端点更�
 - **WARP endpoint subscriptions** — Import an endpoint list, save favorites, check latency, and switch endpoints from Home.
   <br>**WARP 端点订阅** — 导入端点列表、收藏常用端点、查看延迟，并在首页快速切换。
 
-- **Import and export WARP accounts** — Move personal WARP and experimental Zero Trust accounts between Usque and the `usque` command-line app using `config.json`.
-  <br>**导入和导出 WARP 账号** — 用 `config.json` 在 Usque 和 `usque` 命令行工具之间迁移个人版 WARP 和实验性 Zero Trust 账号。
+- **Import and export WARP accounts** — Move personal WARP and experimental Zero Trust accounts between Voidline and the `usque` command-line app using `config.json`.
+  <br>**导入和导出 WARP 账号** — 用 `config.json` 在 Voidline 和 `usque` 命令行工具之间迁移个人版 WARP 和实验性 Zero Trust 账号。
 
 - **Per-app VPN and more routing rules** — On Android, choose which apps use or bypass the VPN. Add and search up to 4,096 custom routing rules per type.
   <br>**按应用选择 VPN，分流规则更多** — 在 Android 上选择哪些应用使用 VPN、哪些应用直连。每类自定义分流规则可添加至 4,096 条，并支持搜索。
@@ -61,14 +61,14 @@ macOS 正式 DMG 现已支持在引导页或设置中安装后台服务后启用
 - **config.json export** — Exported `config.json` files store the account's private key and access token in plain text. Keep them private and import only files from trusted sources. [config.json guide](https://github.com/{{repository}}/blob/{{release_tag}}/docs/CONFIG_IMPORT_EXPORT.md)
   <br>**导出 config.json** — 导出的 `config.json` 以明文保存账号私钥与访问令牌，请妥善保管并仅导入可信来源的文件。[config.json 指南](https://github.com/{{repository}}/blob/{{release_tag}}/docs/CONFIG_IMPORT_EXPORT.md)
 
-- **Scenes** — Open **Profiles** to create or use a scene and review its changes before switching. [Scenes guide](https://github.com/{{repository}}/blob/{{release_tag}}/docs/SCENARIOS.md)
-  <br>**场景** — 打开“配置”创建或使用场景，切换前可查看变化。[场景指南](https://github.com/{{repository}}/blob/{{release_tag}}/docs/SCENARIOS.md)
+- **Scenes** — Open **Settings → Profiles** to create or use a scene and review its changes before switching. [Scenes guide](https://github.com/{{repository}}/blob/{{release_tag}}/docs/SCENARIOS.md)
+  <br>**场景** — 打开“设置 → 配置”创建或使用场景，切换前可查看变化。[场景指南](https://github.com/{{repository}}/blob/{{release_tag}}/docs/SCENARIOS.md)
 
-- **Proton VPN** — Choose it in **Proxy → Chain proxy**. On macOS, import a Proton configuration if sign-in requires browser verification. [Proton VPN guide](https://github.com/{{repository}}/blob/{{release_tag}}/docs/PROTON_VPN.md)
-  <br>**Proton VPN** — 在“代理 → 链式代理”中选择；在 macOS 上，如果登录需要网页验证，请导入 Proton 配置文件。[Proton VPN 指南](https://github.com/{{repository}}/blob/{{release_tag}}/docs/PROTON_VPN.md)
+- **Proton VPN** — Choose it in **Chain proxy**. On macOS, import a Proton configuration if sign-in requires browser verification. [Proton VPN guide](https://github.com/{{repository}}/blob/{{release_tag}}/docs/PROTON_VPN.md)
+  <br>**Proton VPN** — 在“链式代理”中选择；在 macOS 上，如果登录需要网页验证，请导入 Proton 配置文件。[Proton VPN 指南](https://github.com/{{repository}}/blob/{{release_tag}}/docs/PROTON_VPN.md)
 
-- **Server changes** — Choose a server while connected, then select **Apply and reconnect** to use it.
-  <br>**更换节点** — 连接期间可选择节点，然后点击“应用并重新连接”以使用新节点。
+- **Server changes** — Choose a server in **Chain proxy**; the choice saves immediately and replaces the running exit, which may briefly interrupt traffic.
+  <br>**更换节点** — 在“链式代理”中选择节点；所选节点立即保存并替换当前出口，可能短暂中断流量。
 
 - **Your network choices** — Proton account setup uses your current network; direct rules follow your saved settings. [Connection and privacy guide](https://github.com/{{repository}}/blob/{{release_tag}}/docs/CHAIN_PROXY.md)
   <br>**网络选择** — Proton 账号设置使用当前网络；直连规则遵循你保存的设置。[连接与隐私指南](https://github.com/{{repository}}/blob/{{release_tag}}/docs/CHAIN_PROXY.md)

@@ -216,6 +216,9 @@ const Map<String, String> kTrCatalog = <String, String>{
   'theme_system': 'Sistem',
   'theme_light': 'Açık',
   'theme_dark': 'Koyu',
+  'dynamic_color': 'Dinamik renk',
+  'dynamic_color_help':
+      'Sistem duvar kağıdındaki veya vurgu rengindeki renkleri kullanır.',
   'language': 'Dil',
   'language_system': 'Sistem',
   'language_en': 'English',

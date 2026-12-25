@@ -138,10 +138,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ContentGroup(
                   title: strings.get('connection_protection_group'),
                   children: [
-                    if (controller.supportsMacosServiceMaintenance)
-                      MacosServiceSection(controller: controller),
-                    if (controller.supportsLinuxServiceMaintenance)
-                      LinuxServiceSection(controller: controller),
                     ContentSection(
                       padding: RowInsets.tile,
                       child: SwitchListTile(
@@ -190,6 +186,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         subtitle: strings.get('always_on_vpn_help'),
                         onTap: controller.openAlwaysOnVpnSettings,
                       ),
+                    if (controller.supportsMacosServiceMaintenance)
+                      MacosServiceSection(controller: controller),
+                    if (controller.supportsLinuxServiceMaintenance)
+                      LinuxServiceSection(controller: controller),
                     LinkRow(
                       icon: LucideIcons.slidersHorizontal,
                       title: strings.get('advanced'),
@@ -294,6 +294,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             ThemePreference.dark => 'theme_dark',
                           }),
                         ),
+                      ),
+                    ),
+                    ContentSection(
+                      padding: RowInsets.tile,
+                      child: SwitchListTile(
+                        key: const ValueKey('settings-dynamic-color-row'),
+                        contentPadding: EdgeInsets.zero,
+                        secondary: const RowLeadingIcon(LucideIcons.palette),
+                        title: Text(strings.get('dynamic_color')),
+                        subtitle: Text(strings.get('dynamic_color_help')),
+                        value: controller.dynamicColorEnabled,
+                        onChanged: controller.setDynamicColorEnabled,
                       ),
                     ),
                     ContentSection(

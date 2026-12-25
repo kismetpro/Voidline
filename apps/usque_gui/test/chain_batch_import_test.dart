@@ -103,8 +103,6 @@ void main() {
           ),
         ];
       final app = await hostChain(tester, engine);
-      await tester.tap(find.byKey(const ValueKey('chain-proxy-toggle')));
-      await tester.pumpAndSettle();
       final settings = app.activeProfile.chainExit;
       final phase = app.snapshot.phase;
       await open(tester);
@@ -145,7 +143,7 @@ void main() {
               find.byKey(const ValueKey('chain-proxy-toggle')),
             )
             .value,
-        isTrue,
+        isFalse,
       );
     },
   );

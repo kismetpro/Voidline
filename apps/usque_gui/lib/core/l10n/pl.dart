@@ -216,6 +216,9 @@ const Map<String, String> kPlCatalog = <String, String>{
   'theme_system': 'Systemowy',
   'theme_light': 'Jasny',
   'theme_dark': 'Ciemny',
+  'dynamic_color': 'Kolory dynamiczne',
+  'dynamic_color_help':
+      'Używa kolorów z tapety lub koloru akcentowego systemu.',
   'language': 'Język',
   'language_system': 'Systemowy',
   'language_en': 'English',

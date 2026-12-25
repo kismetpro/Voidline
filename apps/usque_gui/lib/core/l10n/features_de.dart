@@ -290,7 +290,7 @@ const Map<String, String> kNetworkQualityDe = <String, String>{
 
 const Map<String, String> kWindowsRecoveryDe = <String, String>{
   'WINDOWS_DEVICE_REUSE_UNSUPPORTED':
-      'Usques Verbindungskomponenten müssen gemeinsam aktualisiert werden. Suche unter Einstellungen nach Updates. Es wurde keine neue VPN-Verbindung gestartet.',
+      'Voidlines Verbindungskomponenten müssen gemeinsam aktualisiert werden. Suche unter Einstellungen nach Updates. Es wurde keine neue VPN-Verbindung gestartet.',
   'WINDOWS_DEVICE_RECOVERY_REQUIRED':
       'Die vorherige VPN-Verbindung ist noch nicht vollständig bereinigt. Beende Voidline vollständig und öffne es erneut. Hilft das nicht, öffne Diagnose.',
   'WINDOWS_RECOVERY_FAILED':

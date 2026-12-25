@@ -10,7 +10,7 @@ successful connections to public VPN Gate volunteers.
 
 ## Current VPN Gate workflow
 
-Open **Proxy → Chain proxy → VPN Gate** and use **Refresh list**. macOS reuses
+Open the **Chain proxy** destination, select **VPN Gate**, and use **Refresh list**. macOS reuses
 an existing connected WARP underlay, or opens a temporary authenticated WARP
 connection with the active account. You do not need to disable the saved chain
 or connect WARP manually. The temporary runtime has no listeners, uses remote

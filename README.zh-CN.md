@@ -29,13 +29,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/GeorgeXie2333/usque-app/releases/latest"><img alt="下载最新版本" src="https://img.shields.io/github/v/release/GeorgeXie2333/usque-app?style=for-the-badge&label=Download&color=C2500C"></a>
+  <a href="https://github.com/GeorgeXie2333/usque-app/releases/latest"><img alt="下载最新版本" src="https://img.shields.io/github/v/release/GeorgeXie2333/usque-app?style=for-the-badge&label=Download&color=0056D2"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/GeorgeXie2333/usque-app/releases"><img alt="总下载量" src="https://img.shields.io/github/downloads/GeorgeXie2333/usque-app/total?color=C2500C"></a>
+  <a href="https://github.com/GeorgeXie2333/usque-app/releases"><img alt="总下载量" src="https://img.shields.io/github/downloads/GeorgeXie2333/usque-app/total?color=0056D2"></a>
   <img alt="平台：Windows、macOS、Linux、Android" src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android-555555">
-  <a href="LICENSE.md"><img alt="AGPL-3.0 许可证" src="https://img.shields.io/badge/license-AGPL--3.0-C2500C.svg"></a>
+  <a href="LICENSE.md"><img alt="AGPL-3.0 许可证" src="https://img.shields.io/badge/license-AGPL--3.0-0056D2.svg"></a>
 </p>
 
 <p align="center">
@@ -75,8 +75,8 @@
 - **分流与广告拦截** — 针对域名和 CIDR 的 DIRECT／REJECT／PROXY 规则、Ads 广告拦截和按国家直连。
 - **加密 DNS** — WARP 出口和直连规则的域名查询都可以使用 DoH 或 DoT。
 - **网络诊断** — 延迟、丢包和最近 60 秒趋势；深度检查需要你确认后才会执行。
-- **场景** — 在 **配置** 页保存常用网络配置并随时切换。
-- **端点订阅** — 按 WARP 账号类型（**Free**、**WARP+**、**Zero Trust**）导入 HTTPS 纯文本 MASQUE 端点列表，支持真实握手测速，可在 **配置** 和 **首页** 快速切换端点并绑定场景。参阅[端点订阅文档](docs/ENDPOINT_SUBSCRIPTIONS.md)。
+- **场景** — 在 **设置 → 配置** 页保存常用网络配置并随时切换。
+- **端点订阅** — 按 WARP 账号类型（**Free**、**WARP+**、**Zero Trust**）导入 HTTPS 纯文本 MASQUE 端点列表，支持真实握手测速，可在 **设置 → 配置** 和 **首页** 快速切换端点并绑定场景。参阅[端点订阅文档](docs/ENDPOINT_SUBSCRIPTIONS.md)。
 - **隐私** — 强制校验服务端公钥，凭据存放在系统凭据库，诊断在本地生成并脱敏，不做使用统计。
 - **平台集成** — 桌面端托盘与快捷键（Windows、Linux、macOS）、Android 快捷设置磁贴和电视遥控器导航；21 种语言，浅色、深色主题。
 
@@ -138,7 +138,7 @@ flowchart LR
   warp -.-> chain -.-> net
   usque -.->|"直连规则"| local -.-> net
 
-  classDef brand fill:#C2500C,stroke:#C2500C,color:#ffffff
+  classDef brand fill:#0056D2,stroke:#0056D2,color:#ffffff
   class usque brand
 ```
 
@@ -194,12 +194,12 @@ Windows、Linux、Android（以及安装后台服务后的 macOS）默认开启 
 
 ### 场景与账号
 
-- **[本机网络场景](docs/SCENARIOS.md)**在 **配置** 页保存账号绑定、链式代理、端点、端点 IP 偏好与传输协议。可预览后使用，并恢复最近一次切换；虚拟网卡与代理开关、分流与 DNS 保持全局。保存场景不改变当前连接，页面明确区分已保存和已应用。账号在 **账号管理 → 账号** 中管理。
+- **[本机网络场景](docs/SCENARIOS.md)**在 **设置 → 配置** 页保存账号绑定、链式代理、端点、端点 IP 偏好与传输协议。可预览后使用，并恢复最近一次切换；虚拟网卡与代理开关、分流与 DNS 保持全局。保存场景不改变当前连接，页面明确区分已保存和已应用。账号在 **账号管理 → 账号** 中管理。
 - **导入与导出 config.json：** 个人版 WARP® 与实验性 Zero Trust 账号都可以导入、导出为与上游 [usque](https://github.com/Diniboy1123/usque) 命令行相同格式的 `config.json`。导入用于新增账号或修复缺失、无效的登录信息，不会覆盖仍可用的登录信息：个人版导入会将文件中的非默认端点另存为绑定该账号的未选中场景（不直接覆盖共享端点），Zero Trust 导入则写入该账号登记的端点。导出需先确认，凭据以明文写入文件。详见[导入与导出 config.json](docs/CONFIG_IMPORT_EXPORT.md)。
 
 ### 链式代理
 
-- 在 **代理 → 链式代理** 中选择 **OpenVPN**、**WireGuard**、[**WARP via WireGuard**](docs/WARP_WIREGUARD.md)、[**Proton VPN**](docs/PROTON_VPN.md)、**VPN Gate**、**HTTP** 或 **SOCKS5** 作为 WARP 之后的出口。VPN 配置支持文件或文本导入，HTTP/SOCKS5 通过表单添加，保存后选用并应用。此功能默认关闭，详见[链式代理指南](docs/CHAIN_PROXY.md)。
+- 在主导航的 **链式代理** 页面中选择 **OpenVPN**、**WireGuard**、[**WARP via WireGuard**](docs/WARP_WIREGUARD.md)、[**Proton VPN**](docs/PROTON_VPN.md)、**VPN Gate**、**HTTP** 或 **SOCKS5** 作为 WARP 之后的出口。VPN 配置支持文件或文本导入，HTTP/SOCKS5 通过表单添加；在在线页面选择后会立即保存并应用。此功能默认关闭，详见[链式代理指南](docs/CHAIN_PROXY.md)。
 - VPN、SOCKS5 和 HTTP 共用最终出口，显式直连规则仍然生效。
 - 原生 Proton VPN 支持 WireGuard UDP 出口（Windows、Linux 和 Android 支持账号登录、TOTP 二次验证及带人机拼图验证的游客注册；macOS 支持普通账号登录，不含游客注册和内置验证浏览器）。详见 [Proton VPN 指南](docs/PROTON_VPN.md)。
 
@@ -217,7 +217,7 @@ Windows、Linux、Android（以及安装后台服务后的 macOS）默认开启 
 
 ### 桌面与 Android
 
-- **桌面端（Windows、Linux、macOS）：** Windows 托盘提供状态角标以及虚拟网卡与系统代理开关；窗口在后台时，如果重连超过 5 秒、连接出错或中断后恢复，都会弹出系统通知；同时支持单实例、开机启动、关闭窗口最小化到托盘、记住窗口位置及快捷键（**Ctrl+1～4** 切换页面，**Ctrl+S** 应用修改，**F5** 刷新 VPN Gate 或诊断，详见[托盘与快捷键操作](docs/INSTALLATION.md#tray-and-keyboard-controls)）。Linux 支持 GNOME/KDE/Cinnamon/DDE 桌面集成与 systemd 后台服务；macOS 会保留窗口位置与尺寸并集成系统菜单栏。
+- **桌面端（Windows、Linux、macOS）：** Windows 托盘提供状态角标以及虚拟网卡与系统代理开关；窗口在后台时，如果重连超过 5 秒、连接出错或中断后恢复，都会弹出系统通知；同时支持单实例、开机启动、关闭窗口最小化到托盘、记住窗口位置及快捷键（**Ctrl+1～3** 切换页面，**Ctrl+S** 应用修改，**F5** 刷新 VPN Gate 或诊断，详见[托盘与快捷键操作](docs/INSTALLATION.md#tray-and-keyboard-controls)）。Linux 支持 GNOME/KDE/Cinnamon/DDE 桌面集成与 systemd 后台服务；macOS 会保留窗口位置与尺寸并集成系统菜单栏。
 - **Android：** 快捷设置磁贴、启动器快捷方式、开机恢复和电视遥控器导航。
 - **Android 分应用代理** 对所有账号生效。可选择 **所有应用都使用 VPN**、**仅代理选中的应用**（新安装的应用需要手动勾选）或 **绕过选中的应用**（选中的应用直接联网，不经过 Voidline 的 DNS、广告拦截和分流规则；其他应用包括新安装的应用都使用 VPN）。两种模式各自保存应用列表。如果同时启用了系统的“屏蔽未使用 VPN 的所有连接”，不使用 VPN 的应用将无法联网。
 - **全平台：** 提供 21 种语言，以及浅色、深色主题。

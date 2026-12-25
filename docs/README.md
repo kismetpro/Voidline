@@ -62,6 +62,7 @@ Continuous connection behavior and control compatibility: [English technical ref
 | [Routing validation record](ROUTING_VALIDATION.md) | Workstation commands, results and unavailable isolated checks / 分流功能开发机验证与未运行的隔离检查 |
 | [Routing rule limit validation](ROUTING_LIMIT_VALIDATION.md) | 4096 rules per kind, payload sizes, Android handoff, checks and unavailable device validation / 规则上限、载荷大小、Android 跨进程交接、检查与未运行的设备验收 |
 | [GUI development](../apps/usque_gui/README.md) | Editing workflows and native UI conventions / 界面交互与布局约定 |
+| [UI redesign](UI_REDESIGN.md) | Material 3 Expressive system, blue/Monet palette, vector logo, navigation and immediate chain-proxy UX / Material 3 Expressive 体系、蓝色与莫奈配色、矢量 Logo、导航与链式代理即时交互 |
 | [Android TV input validation](ANDROID_TV_INPUT_VALIDATION.md) | D-pad editing, Back handling, automated checks and unavailable device validation / 方向键编辑、返回处理、自动化检查与未运行的设备验收 |
 | [Linux and WSL development](LINUX_DEVELOPMENT.md) | Native tools, debug UI preview, hot reload and checks / Linux 工具、模拟界面预览、热重载与检查 |
 | [Linux TUN repair validation](LINUX_TUN_REPAIR_VALIDATION.md) | Failure evidence, kernel egress selection, safe checks and pending VM acceptance / 失败证据、内核出口选择、安全检查与待运行的 VM 验收 |

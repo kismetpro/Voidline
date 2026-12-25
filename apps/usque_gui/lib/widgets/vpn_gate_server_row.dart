@@ -147,9 +147,8 @@ class _VpnGateServerRowState extends State<VpnGateServerRow> {
       key: key,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: scheme.onSurfaceVariant.withValues(alpha: 0.06),
+        color: scheme.surfaceContainerHigh.withValues(alpha: 0.6),
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: VoidlineTokens.of(context).hairline),
       ),
       child: Text(text, style: style),
     );
@@ -430,9 +429,10 @@ class _VpnGateServerRowState extends State<VpnGateServerRow> {
                         margin: const EdgeInsets.only(top: 8),
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          border: Border.all(
-                            color: VoidlineTokens.of(context).hairline,
-                          ),
+                          color: Theme.of(context)
+                              .colorScheme
+                              .surfaceContainerHigh
+                              .withValues(alpha: 0.45),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: DefaultTextStyle(

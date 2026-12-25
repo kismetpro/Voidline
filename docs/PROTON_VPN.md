@@ -1,12 +1,12 @@
 # Proton VPN chain exit / Proton VPN 链式出口
 
-Open **Proxy → Chain proxy → Proton VPN**. This source prepares and saves a
+Open the **Chain proxy** destination in the main navigation and choose **Proton VPN**. This source prepares and saves a
 Proton session for a WireGuard exit after the outer WARP connection. The order
 is `Application → WARP → Proton VPN → Internet`. Explicit direct rules and
 app exclusions keep their existing meaning. Preparing an account does not
 select the Proton account, apply settings or activate the system VPN.
 
-打开 **代理 → 链式代理 → Proton VPN**，准备并保存 Proton 账号，用作 WARP
+打开主导航中的 **链式代理**，选择 **Proton VPN**，准备并保存 Proton 账号，用作 WARP
 之后的 WireGuard 出口。准备完成不会自动选用 Proton 账号、应用设置或启动系统 VPN；显式直连和分应用例外继续生效。
 
 Maintainer live testing has verified native Proton setup (account sign-in,
@@ -67,19 +67,20 @@ Android、Windows 和 Linux。
    server appears once; its multiple physical entrances do not create duplicate
    rows. The list includes available, compatible WireGuard UDP servers within
    the account's authorized tier, without the former 200-candidate truncation.
-   On supporting Engines, choosing a server stages that account and server in
-   the apply bar, including while connected. Use **Apply and reconnect** to
-   switch; existing connections can be interrupted during replacement. The
-   current connection stays in use until Apply, and cancelling the picker or
-   discarding the draft leaves it unchanged. Automatic is an explicit choice;
-   it does not restore an older manual preference. Failed application keeps
-   the requested choice visible for correction or retry and uses the existing
-   connection protection/recovery behavior. Refresh, sign-in and account removal
-   still require the account to be disconnected.
+   On supporting Engines, choosing a server on the live Chain proxy page saves
+   that account and server immediately, including while connected; existing
+   connections can be interrupted during replacement. A failed save remains
+   visible in the bottom status tray with **Retry**, and dismissing a retryable
+   failure restores the saved baseline. The scene editor keeps server choices in
+   its draft, so cancelling the picker there leaves the draft unchanged.
+   Automatic is an explicit choice; it does not restore an older manual
+   preference. Refresh, sign-in and account removal still require the account
+   to be disconnected.
 7. To connect, select a configured WARP account and a MASQUE mode that supports
    the WireGuard UDP exit; L4 TCP proxy mode cannot provide this exit. Select the
-   Proton account, which also turns on chain proxy in the draft, and use **Apply
-   changes** or **Apply and reconnect**. At connection time Usque checks the
+   Proton account and server; the live page saves that choice immediately and
+   turns on chain proxy, while the scene editor keeps it in the draft. At
+   connection time Voidline checks the
    session, retrieves a fresh directory and resolves the selected logical
    server's current entrance, peer key and agent hostname. It obtains a session
    certificate only when missing or due, reusing a valid certificate bound to the
@@ -117,12 +118,9 @@ Windows 和 Linux 的“以游客身份继续”自动使用固定的合成 Andr
 点击账号下的“节点”行，可按名称、国家代码或城市搜索，或选择“自动”；
 账号菜单中的“刷新列表”更新目录。账号权限内、兼容且在线的 WireGuard UDP 逻辑节点完整保留，
 不再截断为 200 个候选，也不把同一节点的多个入口显示成多行。
-支持的新引擎允许连接中更换节点：选择节点会同时暂存该账号和节点，点击“应用并重新连接”后，
-通过现有保护流程切换 Proton 出口。切换可能中断已有连接；应用前继续使用当前节点，
-关闭节点列表或放弃草稿不会改变它。显式选择“自动”不会恢复旧的手动偏好；手动节点不可用
-则保留目标并报错，供重试或更换。刷新目录、重新登录和移除正在使用的账号仍须先断开。
+支持的新引擎允许连接中更换节点：在在线链式代理页选择节点会立即保存，并通过现有保护流程替换当前 Proton 出口；切换可能中断已有流量，保存失败可在底部状态栏重试。场景编辑器将账号和节点保留在草稿中，关闭节点列表不会改变草稿。显式选择“自动”不会恢复旧的手动偏好；手动节点不可用则保留目标并报错，供重试或更换。刷新目录、重新登录和移除正在使用的账号仍须先断开。
 实际连接仍需配置 WARP 账号及支持 UDP 出口的 MASQUE 模式，L4 不支持此出口。
-选择账号（同时在草稿中启用链式代理）并应用后，连接时重新解析节点入口、公钥和 agent hostname，
+选择账号与节点（在线页面立即保存并启用链式代理，场景编辑器保留在草稿中）后，连接时重新解析节点入口、公钥和 agent hostname，
 检查会话并按需申请证书，有效证书继续复用同一密钥。手动节点不可用会明确报错。
 目录可见、账号已保存或 WireGuard 已握手，都不等于最终授权完成。
 
@@ -216,10 +214,11 @@ profile，也不保证进程死亡后已清理。Android 不因触碰弹窗外�
 
 Use **Refresh list** in the account's menu to update available servers when the
 account is disconnected. On supporting Engines, a server can be selected while
-connected; the existing connection stays active until **Apply and reconnect**
-is chosen. Reconnection can interrupt existing traffic. Selecting a server
-alone does not reconnect. The account row shows the running session's state,
-and a failed connection is never shown as connected.
+connected; the choice is saved and applied immediately, replacing the running
+exit through the existing protected connection lifecycle, and reconnection can
+interrupt existing traffic. A failed save remains recoverable with **Retry** in
+the bottom status tray. The account row shows the running session's state, and a
+failed connection is never shown as connected.
 
 If the reply starting guest setup or sign-in is lost, Usque checks the current
 task once without repeating the login request. Until its status is confirmed,
@@ -260,7 +259,7 @@ visible and retains the local handles for an explicit retry or local removal.
 Canceling unfinished setup also attempts to clean up its known sessions. These
 actions do not sign out other devices' Proton sessions.
 
-账号菜单中的“刷新列表”用于断开连接后更新节点目录。在支持的新引擎上，连接中也可以选择其他节点，当前连接会保持有效，直到点击“应用并重新连接”才切换（切换可能中断现有流量，仅选择节点不会触发重连）。账号行显示运行中会话的状态，连接失败不会显示为已连接。
+账号菜单中的“刷新列表”用于断开连接后更新节点目录。在支持的新引擎上，连接中也可以选择其他节点，选择会立即保存并通过现有保护流程替换当前出口（切换可能中断现有流量）；保存失败可在底部状态栏重试。账号行显示运行中会话的状态，连接失败不会显示为已连接。
 
 游客设置或登录的启动回复丢失时，Usque 会查询一次当前任务，不重复提交登录请求。
 状态确认前暂停新的设置和账号变更；补查也失败时，点击“刷新状态”找回任务，

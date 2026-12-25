@@ -1,115 +1,117 @@
-"""Generate deterministic platform assets from the user-supplied Voidline icon.
+"""Generate deterministic platform assets from the Voidline vector mark.
 
-This intentionally uses Pillow rather than an image model: alpha edges, exact
-dimensions, and repeatability matter for application packaging. README banners
-and screenshots are rendered from the app instead: tool/dev.sh readme-assets.
+The canonical artwork is a 64-unit vector path shared with Flutter's
+``UsqueLogo`` painter (``voidline-logo.svg`` / ``voidline-mark.svg``) and
+Android's vector drawables. This script rasterises it with Pillow for the OS
+packaging slots that still require bitmaps (ICO, ICNS, macOS AppIcon, Windows
+runner, TV banners and README/UI previews), using the Material 3 blue palette.
+
+Run from the repository root::
+
+    python3 tool/generate_brand_assets.py
+
+Settings, widgets and colour tokens are not generated here.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageMath
+from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "assets" / "branding" / "usque-app-icon.png"
 FLUTTER = ROOT / "apps" / "usque_gui"
-ORANGE = "#C2500C"
-INK = "#191C1E"
-LIGHT_FILL = (194, 80, 12)
-LIGHT_LINE = (245, 244, 241)
-DARK_FILL = (255, 164, 92)
-DARK_LINE = (68, 24, 0)
+FONTS = FLUTTER / "assets" / "fonts"
+
+# Material 3 vibrant blue fallback palette (see voidline_theme.dart).
+BRAND = (0, 86, 210)  # light primary #0056D2
+BRAND_END = (46, 86, 185)  # primary -> tertiary blend #2E56B9
+ON_BRAND = (255, 255, 255)
+BRAND_DARK = (178, 197, 255)  # dark primary #B2C5FF
+BRAND_DARK_END = (190, 195, 250)  # #BEC3FA
+ON_BRAND_DARK = (0, 43, 114)  # #002B72
+INK = (24, 27, 37)  # #181B25
+CANVAS = (250, 248, 255)  # #FAF8FF
+BRAND_SOFT = (218, 226, 255)  # #DAE2FF
+
+# Lightning "V" polygon in the 64 x 64 design box.
+GLYPH = (
+    (7, 5),
+    (21, 5),
+    (34, 37),
+    (39, 20),
+    (31, 20),
+    (39, 5),
+    (56, 5),
+    (43, 35),
+    (52, 35),
+    (30, 59),
+    (24, 59),
+)
 
 
-def line_mask(source: Image.Image) -> Image.Image:
-    """Recover line coverage, including antialiasing, from the two source colours."""
-    red, green, blue, alpha = source.split()
-    delta = tuple(line - fill for line, fill in zip(LIGHT_LINE, LIGHT_FILL, strict=True))
-    denominator = sum(channel * channel for channel in delta)
-    coverage = ImageMath.lambda_eval(
-        lambda channels: (
-            (
-                (channels["r"] - LIGHT_FILL[0]) * delta[0]
-                + (channels["g"] - LIGHT_FILL[1]) * delta[1]
-                + (channels["b"] - LIGHT_FILL[2]) * delta[2]
-            )
-            * (255.0 / denominator)
-        ),
-        r=red.convert("F"),
-        g=green.convert("F"),
-        b=blue.convert("F"),
-    ).convert("L")
-    # The line artwork is entirely inside the opaque disk. Its exterior edge
-    # has quantized RGB values at low alpha; those are fill coverage, not line
-    # coverage, and must not become a faint ring in monochrome assets.
-    opaque = alpha.point(lambda value: 255 if value == 255 else 0)
-    return ImageMath.lambda_eval(
-        lambda channels: channels["coverage"] * channels["alpha"] / 255.0 + 0.5,
-        coverage=coverage.convert("F"),
-        alpha=opaque.convert("F"),
-    ).convert("L")
+def _gradient(size: int, start: tuple[int, int, int], end: tuple[int, int, int]) -> Image.Image:
+    """Diagonal top-left to bottom-right gradient, built small and upscaled."""
+    steps = 64
+    small = Image.new("RGB", (steps, steps))
+    pixels = small.load()
+    for y in range(steps):
+        for x in range(steps):
+            t = (x + y) / (2 * (steps - 1))
+            pixels[x, y] = tuple(round(a + (b - a) * t) for a, b in zip(start, end, strict=True))
+    return small.resize((size, size), Image.Resampling.BILINEAR).convert("RGBA")
 
 
-def dark_logo(source: Image.Image, mask: Image.Image) -> Image.Image:
-    """Recolour before resizing; keep the source's exterior alpha unchanged."""
-    # Exterior pixels belong to the fill, not the line. Undo alpha only where
-    # coverage exists so partially transparent outer edges cannot acquire a halo.
-    coverage = ImageMath.lambda_eval(
-        lambda channels: channels["mask"] * 255.0 / channels["alpha"],
-        mask=mask.convert("F"),
-        alpha=source.getchannel("A").point(lambda value: max(1, value)).convert("F"),
-    ).convert("L")
-    channels = [
-        coverage.point(
-            lambda value, fill=fill, line=line: round(fill + (line - fill) * value / 255)
-        )
-        for fill, line in zip(DARK_FILL, DARK_LINE, strict=True)
-    ]
-    return Image.merge("RGBA", (*channels, source.getchannel("A")))
-
-
-def monochrome_logo(mask: Image.Image) -> Image.Image:
-    """The U/star artwork remains visible after Android applies a system tint."""
-    result = Image.new("RGBA", mask.size, "white")
-    result.putalpha(mask)
-    return result
-
-
-def fit_artwork(
-    source: Image.Image,
-    canvas_size: int,
-    artwork_size: int,
-    *,
-    reference_bounds: tuple[int, int, int, int] | None = None,
+def badge(
+    size: int,
+    start: tuple[int, int, int],
+    end: tuple[int, int, int],
+    glyph: tuple[int, int, int],
 ) -> Image.Image:
-    bounds = reference_bounds or source.getchannel("A").getbbox()
-    if bounds is None:
-        raise ValueError("Brand artwork is empty")
-    artwork = source.crop(bounds)
-    artwork.thumbnail((artwork_size, artwork_size), Image.Resampling.LANCZOS)
-    occupied = artwork.getchannel("A").getbbox()
-    if occupied is None:
-        raise ValueError("Brand artwork disappeared when resized")
-    # Keep the lines in their original position when the disk moves into the
-    # adaptive background. Other assets still centre their occupied artwork.
-    if reference_bounds is None:
-        artwork = artwork.crop(occupied)
-    canvas = Image.new("RGBA", (canvas_size, canvas_size))
-    canvas.alpha_composite(
-        artwork, ((canvas_size - artwork.width) // 2, (canvas_size - artwork.height) // 2)
-    )
+    """Round Voidline badge with the vector lightning "V"."""
+    supersample = 4 if size <= 256 else 2
+    side = size * supersample
+    mask = Image.new("L", (side, side), 0)
+    ImageDraw.Draw(mask).ellipse((0, 0, side - 1, side - 1), fill=255)
+    canvas = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+    canvas.alpha_composite(_gradient(side, start, end))
+    canvas.putalpha(mask)
+    glyph_layer = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+    points = [(x * side / 64, y * side / 64) for x, y in GLYPH]
+    ImageDraw.Draw(glyph_layer).polygon(points, fill=(*glyph, 255))
+    canvas.alpha_composite(glyph_layer)
+    if supersample > 1:
+        canvas = canvas.resize((size, size), Image.Resampling.LANCZOS)
     return canvas
+
+
+def glyph(size: int, color: tuple[int, int, int], coverage: float = 1.0) -> Image.Image:
+    """Transparent glyph-only bitmap whose longest side fills ``coverage``."""
+    supersample = 4 if size <= 512 else 2
+    side = size * supersample
+    min_x = min(x for x, _ in GLYPH)
+    max_x = max(x for x, _ in GLYPH)
+    min_y = min(y for _, y in GLYPH)
+    max_y = max(y for _, y in GLYPH)
+    span = max(max_x - min_x, max_y - min_y)
+    scale = side * coverage / span
+    offset_x = (side - (max_x - min_x) * scale) / 2 - min_x * scale
+    offset_y = (side - (max_y - min_y) * scale) / 2 - min_y * scale
+    layer = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+    points = [(x * scale + offset_x, y * scale + offset_y) for x, y in GLYPH]
+    ImageDraw.Draw(layer).polygon(points, fill=(*color, 255))
+    if supersample > 1:
+        layer = layer.resize((size, size), Image.Resampling.LANCZOS)
+    return layer
 
 
 def resize(source: Image.Image, size: int) -> Image.Image:
     return source.resize((size, size), Image.Resampling.LANCZOS)
 
 
-def save_android(source: Image.Image, monochrome: Image.Image) -> None:
+def save_android() -> None:
+    """TV banners only; adaptive/notification/tile icons are vector drawables."""
     resources = FLUTTER / "android" / "app" / "src" / "main" / "res"
-    # Android minSdk 26 uses adaptive launcher icons; only their foreground
-    # layers need density-specific bitmap variants.
     foreground_sizes = {
         "mipmap-mdpi": 108,
         "mipmap-hdpi": 162,
@@ -117,50 +119,21 @@ def save_android(source: Image.Image, monochrome: Image.Image) -> None:
         "mipmap-xxhdpi": 324,
         "mipmap-xxxhdpi": 432,
     }
-    # Android composites adaptive icons over black. Use an opaque brand-colour
-    # background in XML and derive a line-only foreground from the same master.
-    disk_bounds = source.getchannel("A").getbbox()
-    for folder, size in foreground_sizes.items():
-        destination = resources / folder
-        destination.mkdir(parents=True, exist_ok=True)
-        artwork_size = round(size * 66 / 108)
-        line_layer = fit_artwork(monochrome, size, artwork_size, reference_bounds=disk_bounds)
-        # Resize coverage independently so premultiplied RGBA interpolation
-        # cannot shift the line colour at antialiased edges.
-        foreground = Image.new("RGBA", line_layer.size, LIGHT_LINE)
-        foreground.putalpha(line_layer.getchannel("A"))
-        foreground.save(destination / "ic_launcher_foreground.png", optimize=True)
-        fit_artwork(monochrome, size, artwork_size).save(
-            destination / "ic_launcher_monochrome.png", optimize=True
-        )
-        notification_dir = resources / folder.replace("mipmap-", "drawable-")
-        notification_dir.mkdir(parents=True, exist_ok=True)
-        notification_size = round(size * 24 / 108)
-        fit_artwork(monochrome, notification_size, round(notification_size * 20 / 24)).save(
-            notification_dir / "ic_stat_usque.png", optimize=True
-        )
-
-    banner = Image.new("RGB", (320, 180), "white")
+    banner = Image.new("RGB", (320, 180), CANVAS)
     draw = ImageDraw.Draw(banner)
-    draw.ellipse((-60, -90, 180, 150), fill="#FFF0E3")
-    icon = resize(source, 112)
+    draw.ellipse((-70, -100, 170, 140), fill=BRAND_SOFT)
+    icon = badge(112, BRAND, BRAND_END, ON_BRAND)
     banner.paste(icon, (28, 34), icon)
-    title_font = ImageFont.truetype(
-        r"C:\Windows\Fonts\segoeuib.ttf",
-        38,
-    )
-    subtitle_font = ImageFont.truetype(
-        r"C:\Windows\Fonts\segoeui.ttf",
-        14,
-    )
-    draw.text((158, 56), "Voidline", fill=ORANGE, font=title_font)
+    title_font = ImageFont.truetype(str(FONTS / "SpaceGrotesk-Bold.ttf"), 38)
+    subtitle_font = ImageFont.truetype(str(FONTS / "Manrope-Regular.ttf"), 14)
+    draw.text((158, 56), "Voidline", fill=BRAND, font=title_font)
     draw.text((160, 105), "Native WARP client", fill=INK, font=subtitle_font)
-    # Notification bitmaps introduce all density folders. Keep the TV banner
-    # complete in those folders too, rather than suppressing IconDensities.
     for folder, size in foreground_sizes.items():
         destination = resources / folder.replace("mipmap-", "drawable-")
+        destination.mkdir(parents=True, exist_ok=True)
         banner.resize(
-            (round(320 * size / 216), round(180 * size / 216)), Image.Resampling.LANCZOS
+            (round(320 * size / 216), round(180 * size / 216)),
+            Image.Resampling.LANCZOS,
         ).save(destination / "tv_banner.png", optimize=True)
 
 
@@ -168,22 +141,17 @@ def save_macos(source: Image.Image) -> None:
     destination = FLUTTER / "macos" / "Runner" / "Assets.xcassets" / "AppIcon.appiconset"
     destination.mkdir(parents=True, exist_ok=True)
     for size in (16, 32, 64, 128, 256, 512, 1024):
-        resize(source, size).save(
-            destination / f"app_icon_{size}.png",
-            optimize=True,
-        )
+        resize(source, size).save(destination / f"app_icon_{size}.png", optimize=True)
 
 
-def save_macos_menu_bar(monochrome: Image.Image) -> None:
+def save_macos_menu_bar() -> None:
     destination = FLUTTER / "macos" / "Runner" / "Assets.xcassets" / "MenuBarMark.imageset"
     destination.mkdir(parents=True, exist_ok=True)
-    # Add a quarter-point of stroke weight at menu bar size. Both densities
-    # use the same centred outline, including the gap between the two U arcs.
-    mask = fit_artwork(monochrome, 20 * 8, 18 * 8).getchannel("A").filter(ImageFilter.MaxFilter(3))
+    mask = glyph(160, (0, 0, 0), coverage=0.86).getchannel("A")
     for scale in (1, 2):
         size = 20 * scale
-        image = Image.new("RGBA", (size, size), "black")
-        image.putalpha(resize(mask, size))
+        image = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+        image.putalpha(mask.resize((size, size), Image.Resampling.LANCZOS))
         image.save(destination / f"menu_bar_{scale}x.png", optimize=True)
 
 
@@ -212,7 +180,7 @@ def save_distribution_icons(source: Image.Image) -> None:
 
 
 def save_flutter_ui_icon(source: Image.Image, dark: Image.Image) -> None:
-    """Write a compact texture used only by Flutter's in-app brand chrome."""
+    """Raster exports for README previews, fixtures and non-vector consumers."""
     destination = FLUTTER / "assets" / "branding" / "usque-ui-icon.png"
     destination.parent.mkdir(parents=True, exist_ok=True)
     resize(source, 256).save(destination, optimize=True)
@@ -220,21 +188,17 @@ def save_flutter_ui_icon(source: Image.Image, dark: Image.Image) -> None:
 
 
 def main() -> None:
-    source = Image.open(SOURCE).convert("RGBA")
-    if source.size[0] != source.size[1]:
-        raise ValueError(f"App icon must be square, got {source.size}")
-    alpha = source.getchannel("A")
-    if alpha.getextrema()[0] == 255:
-        raise ValueError("App icon has no transparent pixels")
-
-    mask = line_mask(source)
-    monochrome = monochrome_logo(mask)
-    save_android(source, monochrome)
+    source = badge(1024, BRAND, BRAND_END, ON_BRAND)
+    dark = badge(512, BRAND_DARK, BRAND_DARK_END, ON_BRAND_DARK)
+    master = ROOT / "assets" / "branding" / "usque-app-icon.png"
+    master.parent.mkdir(parents=True, exist_ok=True)
+    source.save(master, optimize=True)
+    save_android()
     save_macos(source)
-    save_macos_menu_bar(monochrome)
+    save_macos_menu_bar()
     save_windows(source)
     save_distribution_icons(source)
-    save_flutter_ui_icon(source, dark_logo(source, mask))
+    save_flutter_ui_icon(source, dark)
 
 
 if __name__ == "__main__":

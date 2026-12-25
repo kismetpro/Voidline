@@ -34,59 +34,59 @@ struct Tokens {
 };
 
 inline constexpr Tokens kLightTokens{
-  0x00f5f8ff,  // canvas
-  0x00f5f8ff,  // surface
-  0x00ebf2ff,  // field
-  0x00dbe5f8,  // pressed
-  0x00161a24,  // ink
-  0x003a4356,  // muted
-  0x00b8c2dc,  // hairline
-  0x00687189,  // hairline_strong
-  0x000a46b4,  // primary
+  0x00fff8fa,  // canvas
+  0x00fff8fa,  // surface
+  0x00fff3f2,  // field
+  0x00f5e7e6,  // pressed
+  0x00251b18,  // ink
+  0x00544643,  // muted
+  0x00d6c6c3,  // hairline
+  0x00857773,  // hairline_strong
+  0x00d25600,  // primary
   0x00ffffff,  // on_primary
   0x00005a8a,  // caution
   0x001a1aba,  // danger
   0x00ffffff,  // on_danger
   0x00456e1b,  // success
-  0x00093fa2,  // primary_pressed
+  0x00bd4d00,  // primary_pressed
   0x001717a7,  // danger_pressed
-  0x00dce5df,  // success_soft
-  0x00d3e2ef,  // caution_soft
-  0x00d6d9f5,  // danger_soft
-  0x00a0a4ac,  // disabled_ink
-  0x00dadde5,  // disabled_fill
-  0x00dde8f3,  // caution_fill
-  0x00acc9dc,  // caution_border
-  0x00e1e4f9,  // danger_fill
-  0x00b3b5ea,  // danger_border
+  0x00e5e5db,  // success_soft
+  0x00dbe2ea,  // caution_soft
+  0x00dfd9f1,  // danger_soft
+  0x00aca4a4,  // disabled_ink
+  0x00e5dddf,  // disabled_fill
+  0x00e6e8ef,  // caution_fill
+  0x00b3c9d8,  // caution_border
+  0x00eae4f4,  // danger_fill
+  0x00bab5e7,  // danger_border
 };
 
 inline constexpr Tokens kDarkTokens{
-  0x000f121a,  // canvas
-  0x000f121a,  // surface
-  0x00161a23,  // field
-  0x00232833,  // pressed
-  0x00d7dff1,  // ink
-  0x00b8c2d8,  // muted
-  0x003a4356,  // hairline
-  0x00828ba1,  // hairline_strong
-  0x008fb6ff,  // primary
-  0x00002155,  // on_primary
+  0x001c1310,  // canvas
+  0x001c1310,  // surface
+  0x00251b18,  // field
+  0x00342a27,  // pressed
+  0x00efe2e0,  // ink
+  0x00d6c6c3,  // muted
+  0x00544643,  // hairline
+  0x009f908d,  // hairline_strong
+  0x00ffc5b2,  // primary
+  0x00722b00,  // on_primary
   0x004cb2f2,  // caution
   0x00abb4ff,  // danger
   0x00050069,  // on_danger
   0x00a8d97e,  // success
-  0x0081a4e6,  // primary_pressed
+  0x00e6b1a0,  // primary_pressed
   0x009aa2e6,  // danger_pressed
-  0x002b362c,  // success_soft
-  0x001a2f41,  // caution_soft
-  0x002b2f43,  // danger_soft
-  0x005b606c,  // disabled_ink
-  0x00272b34,  // disabled_fill
-  0x00152230,  // caution_fill
-  0x0021425b,  // caution_border
-  0x001d212f,  // danger_fill
-  0x003e435f,  // danger_border
+  0x00353724,  // success_soft
+  0x00253039,  // caution_soft
+  0x0036303b,  // danger_soft
+  0x006c625f,  // disabled_ink
+  0x00352c29,  // disabled_fill
+  0x00212327,  // caution_fill
+  0x002a4354,  // caution_border
+  0x00292126,  // danger_fill
+  0x00474358,  // danger_border
 };
 
 constexpr const Tokens& ThemeTokens(bool dark) { return dark ? kDarkTokens : kLightTokens; }

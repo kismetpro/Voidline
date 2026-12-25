@@ -181,7 +181,9 @@ class _MetricsStrip extends StatelessWidget {
             (item) => Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
               decoration: BoxDecoration(
-                border: Border.all(color: VoidlineTokens.of(context).hairline),
+                color: Theme.of(
+                  context,
+                ).colorScheme.surfaceContainerHigh.withValues(alpha: 0.55),
                 borderRadius: BorderRadius.circular(VoidlineRadii.chip),
               ),
               child: Text(

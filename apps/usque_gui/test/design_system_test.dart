@@ -784,7 +784,7 @@ void main() {
           return raw > 180 ? 360 - raw : raw;
         }
 
-        // Orange marks what can be pressed; traffic must not read as action.
+        // Blue marks what can be pressed; traffic must not read as action.
         expect(
           distance(hue(tokens.outbound), hue(tokens.brand)),
           greaterThan(90),

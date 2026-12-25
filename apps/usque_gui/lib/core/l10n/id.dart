@@ -213,6 +213,8 @@ const Map<String, String> kIdCatalog = <String, String>{
   'theme_system': 'Sistem',
   'theme_light': 'Terang',
   'theme_dark': 'Gelap',
+  'dynamic_color': 'Warna dinamis',
+  'dynamic_color_help': 'Gunakan warna dari wallpaper atau warna aksen sistem.',
   'language': 'Bahasa',
   'language_system': 'Sistem',
   'language_en': 'English',

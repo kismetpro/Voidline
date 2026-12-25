@@ -11,7 +11,7 @@ import 'engine_client.dart';
 import 'gui_startup_observation.dart';
 
 const String _pipePrefix =
-    r'\\.\pipe\io.github.georgexie2333.usque.engine.v1-ui-';
+    r'\\.\pipe\io.github.kismetpro.voidline.engine.v1-ui-';
 const Duration _windowsEngineReadyTimeout = Duration(seconds: 30);
 const int _maximumStartupStderrBytes = 4096;
 
@@ -89,10 +89,10 @@ class DesktopEngineTransport {
        _fixedEndpoint = 'test-endpoint';
 
   static const MethodChannel _nativeTransport = MethodChannel(
-    'io.github.georgexie2333.usque/engine',
+    'io.github.kismetpro.voidline/engine',
   );
   static const EventChannel _nativeEvents = EventChannel(
-    'io.github.georgexie2333.usque/engine_events',
+    'io.github.kismetpro.voidline/engine_events',
   );
 
   final Future<Uint8List> Function(Uint8List request)? _testExchange;

@@ -1301,15 +1301,9 @@ class _PanelState extends State<Panel> {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final VoidlineTokens tokens = VoidlineTokens.of(context);
     final bool interactive = widget.onTap != null;
     final bool focused = interactive && _focused;
     final bool lifted = interactive && (_hovered || focused);
-    final BorderSide border = focused
-        ? BorderSide(color: theme.colorScheme.primary, width: 2)
-        : BorderSide(
-            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.55),
-          );
 
     Widget panelChild = Padding(padding: widget.padding, child: widget.child);
     if (interactive) {
@@ -1330,18 +1324,12 @@ class _PanelState extends State<Panel> {
         boxShadow: lifted
             ? <BoxShadow>[
                 BoxShadow(
-                  color: theme.colorScheme.shadow.withValues(alpha: 0.10),
-                  blurRadius: 24,
-                  offset: const Offset(0, 8),
+                  color: theme.colorScheme.shadow.withValues(alpha: 0.08),
+                  blurRadius: 20,
+                  offset: const Offset(0, 6),
                 ),
               ]
-            : <BoxShadow>[
-                BoxShadow(
-                  color: theme.colorScheme.shadow.withValues(alpha: 0.035),
-                  blurRadius: 12,
-                  offset: const Offset(0, 3),
-                ),
-              ],
+            : null,
       ),
       child: Material(
         color: widget.gradient != null
@@ -1350,7 +1338,10 @@ class _PanelState extends State<Panel> {
         animationDuration: VoidlineMotion.of(context, VoidlineMotion.base),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(VoidlineRadii.card),
-          side: border,
+          side: BorderSide(
+            width: focused ? 2 : 0,
+            color: focused ? theme.colorScheme.primary : Colors.transparent,
+          ),
         ),
         clipBehavior: Clip.antiAlias,
         child: widget.gradient == null
@@ -1377,7 +1368,7 @@ class _PanelState extends State<Panel> {
               child: Container(
                 width: 4,
                 decoration: BoxDecoration(
-                  color: widget.accent ?? tokens.brand,
+                  color: widget.accent,
                   borderRadius: const BorderRadius.horizontal(
                     right: Radius.circular(4),
                   ),
@@ -1514,9 +1505,10 @@ class StatusPill extends StatelessWidget {
       curve: VoidlineMotion.standard,
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
       decoration: BoxDecoration(
-        color: dim ? Colors.transparent : background,
+        color: dim
+            ? theme.colorScheme.surfaceContainerHigh.withValues(alpha: 0.55)
+            : background,
         borderRadius: BorderRadius.circular(VoidlineRadii.pill),
-        border: dim ? Border.all(color: tokens.hairline) : null,
       ),
       child: !showIndicator
           ? text
@@ -1571,14 +1563,26 @@ class WarningBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
     final VoidlineTokens tokens = VoidlineTokens.of(context);
     final Color foreground = danger ? tokens.danger : tokens.caution;
+    final Color surface = danger
+        ? scheme.errorContainer
+        : Color.alphaBlend(
+            tokens.caution.withValues(
+              alpha: theme.brightness == Brightness.dark ? 0.18 : 0.12,
+            ),
+            scheme.surfaceContainerLow,
+          );
+    final Color titleColor = danger ? scheme.onErrorContainer : foreground;
+    final Color messageColor = danger
+        ? scheme.onErrorContainer
+        : scheme.onSurface;
     return Semantics(
       liveRegion: true,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: foreground.withValues(alpha: danger ? 0.11 : 0.12),
-          border: Border.all(color: foreground.withValues(alpha: 0.28)),
+          color: surface,
           borderRadius: BorderRadius.circular(VoidlineRadii.card - 4),
         ),
         child: Padding(
@@ -1589,18 +1593,12 @@ class WarningBanner extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Container(
-                    width: 34,
-                    height: 34,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: foreground.withValues(alpha: 0.14),
-                      shape: BoxShape.circle,
-                    ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
                     child: Icon(
                       danger ? LucideIcons.circleX : LucideIcons.triangleAlert,
-                      color: foreground,
-                      size: 19,
+                      color: titleColor,
+                      size: 20,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -1612,13 +1610,18 @@ class WarningBanner extends StatelessWidget {
                           Text(
                             title,
                             style: theme.textTheme.titleSmall?.copyWith(
-                              color: foreground,
+                              color: titleColor,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
                           const SizedBox(height: 3),
                         ],
-                        Text(message, style: theme.textTheme.bodyMedium),
+                        Text(
+                          message,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: messageColor,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -1631,7 +1634,7 @@ class WarningBanner extends StatelessWidget {
                       onPressed: onDismiss,
                       iconSize: 18,
                       visualDensity: VisualDensity.compact,
-                      color: foreground,
+                      color: titleColor,
                       icon: const Icon(LucideIcons.x),
                     ),
                   ],
@@ -1640,7 +1643,7 @@ class WarningBanner extends StatelessWidget {
               if (action case final action?) ...<Widget>[
                 const SizedBox(height: 8),
                 Padding(
-                  padding: const EdgeInsetsDirectional.only(start: 46),
+                  padding: const EdgeInsetsDirectional.only(start: 32),
                   child: Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: action,
@@ -2017,10 +2020,9 @@ class MetaChip extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: dim
-            ? Colors.transparent
+            ? scheme.surfaceContainerHigh.withValues(alpha: 0.4)
             : scheme.surfaceContainerHigh.withValues(alpha: 0.66),
         borderRadius: BorderRadius.circular(VoidlineRadii.pill),
-        border: dim ? Border.all(color: scheme.outlineVariant) : null,
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
