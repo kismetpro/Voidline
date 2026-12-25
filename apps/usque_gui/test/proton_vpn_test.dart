@@ -13,6 +13,7 @@ import 'package:usque/services/engine_client.dart';
 import 'package:usque/ui/components.dart';
 import 'package:usque/widgets/country_flag.dart';
 import 'package:usque/widgets/proton_vpn_panel.dart';
+import 'package:usque/widgets/save_changes_bar.dart';
 
 import 'chain_proxy_test.dart' show ChainEngine, hostChain;
 import 'ui_workflow_test.dart' show workflowHost;
