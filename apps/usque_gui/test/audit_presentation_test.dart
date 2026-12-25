@@ -318,9 +318,10 @@ void main() {
       expect(find.textContaining('New York'), findsNothing);
       expect(tester.getRect(icon).right, lessThan(tester.getRect(flag).left));
       expect(tester.getRect(flag).right, lessThan(tester.getRect(value).left));
+      expect(find.text('Duration'), findsOneWidget);
       expect(
-        tester.getTopLeft(find.text('Duration')).dy,
-        tester.getTopLeft(find.text('IP version')).dy,
+        find.byKey(const ValueKey('home-desktop-protocol')),
+        findsOneWidget,
       );
       expect(tester.takeException(), isNull);
     }

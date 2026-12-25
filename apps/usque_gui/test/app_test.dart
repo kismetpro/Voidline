@@ -3494,8 +3494,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Connected'), findsOneWidget);
-    expect(find.text('HTTP/3'), findsOneWidget);
-    expect(find.text('IPv6'), findsWidgets);
+    expect(find.text('HTTP/3 · IPv6'), findsOneWidget);
     expect(find.text('Disconnect'), findsOneWidget);
   });
 
