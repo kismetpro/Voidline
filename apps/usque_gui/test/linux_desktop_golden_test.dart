@@ -994,21 +994,14 @@ void main() {
             }
             switch (fixture.scene) {
               case _Scene.homeDetails:
-                final details = find.text(
-                  app.strings.get('connection_details'),
-                );
-                await tester.ensureVisible(details);
-                await tester.tap(details);
+                final info = find.byKey(const ValueKey('home-traffic'));
+                await tester.ensureVisible(info);
                 await tester.pumpAndSettle();
-                await Scrollable.ensureVisible(tester.element(details));
                 expect(
                   find.widgetWithText(SelectableText, '198.51.100.10'),
                   findsOneWidget,
                 );
-                expect(
-                  find.widgetWithText(SelectableText, '2001:db8::10'),
-                  findsOneWidget,
-                );
+                expect(find.text('Connection details'), findsNothing);
               case _Scene.serviceInstall:
               case _Scene.onboardingPermissions:
                 expect(find.byType(LinuxServiceSection), findsOneWidget);

@@ -476,9 +476,6 @@ class _DesktopSessionReadout extends StatelessWidget {
           value,
         ],
       );
-      Widget reading(String? value) => value == null
-          ? const EmptyValue(label: '—')
-          : Text(value, style: VoidlineTheme.readout(context, size: 15));
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -507,30 +504,12 @@ class _DesktopSessionReadout extends StatelessWidget {
             ],
           ),
           const SizedBox(height: VoidlineSpace.l - 4),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: metric(strings.get('protocol'), reading(view.transport)),
-              ),
-              const SizedBox(width: VoidlineSpace.s),
-              Expanded(
-                child: metric(
-                  strings.get('address_family'),
-                  reading(view.family),
-                ),
-              ),
-              const SizedBox(width: VoidlineSpace.s),
-              Expanded(
-                child: metric(
-                  strings.get('duration'),
-                  LiveDuration(
-                    since: view.since,
-                    style: VoidlineTheme.readout(context, size: 15),
-                  ),
-                ),
-              ),
-            ],
+          metric(
+            strings.get('duration'),
+            LiveDuration(
+              since: view.since,
+              style: VoidlineTheme.readout(context, size: 15),
+            ),
           ),
           const SizedBox(height: VoidlineSpace.l - 4),
           ScenarioHomeLink(controller: controller),
