@@ -359,10 +359,7 @@ class _ChainProxyScreenState extends State<ChainProxyScreen> {
             enableTile,
             if (widget.draftProfile == null) ...<Widget>[
               const SizedBox(height: 8),
-              Divider(
-                height: 1,
-                color: VoidlineTokens.of(context).hairline,
-              ),
+              Divider(height: 1, color: VoidlineTokens.of(context).hairline),
               const SizedBox(height: 12),
               ChainCurrentConnection(
                 controller: _app,

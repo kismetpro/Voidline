@@ -105,11 +105,14 @@ class HomeTrafficCard extends StatelessWidget {
     final protocol = !connected
         ? ''
         : [
-            snapshot.dataPlane == DataPlaneMode.l4Proxy
-                ? 'L4 / H3'
-                : snapshot.transport,
-            snapshot.addressFamily,
-          ].whereType<String>().where((value) => value.trim().isNotEmpty).join(' · ');
+                snapshot.dataPlane == DataPlaneMode.l4Proxy
+                    ? 'L4 / H3'
+                    : snapshot.transport,
+                snapshot.addressFamily,
+              ]
+              .whereType<String>()
+              .where((value) => value.trim().isNotEmpty)
+              .join(' · ');
     final totalBytes = snapshot.downloadedBytes + snapshot.uploadedBytes;
 
     Widget rateValue(bool download) {
@@ -133,11 +136,8 @@ class HomeTrafficCard extends StatelessWidget {
         tween: Tween<double>(end: rate.toDouble()),
         duration: VoidlineMotion.of(context, VoidlineMotion.gentle),
         curve: VoidlineMotion.standard,
-        builder: (context, value, _) => Text(
-          formatRate(value.round()),
-          key: valueKey,
-          style: style,
-        ),
+        builder: (context, value, _) =>
+            Text(formatRate(value.round()), key: valueKey, style: style),
       );
     }
 
@@ -198,7 +198,7 @@ class HomeTrafficCard extends StatelessWidget {
     );
     final exitIpTile = _InfoTile(
       key: ValueKey('$keyPrefix-exit-ip-tile'),
-      icon: LucideIcons.mapPin,
+      icon: LucideIcons.globe,
       iconColor: theme.colorScheme.primary,
       label: strings.get('home_exit_ip'),
       value: exitIp.isEmpty
@@ -264,8 +264,7 @@ class HomeTrafficCard extends StatelessWidget {
       padding: const EdgeInsets.all(VoidlineSpace.m),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final wideRow =
-              !compact && !largeText && constraints.maxWidth >= 620;
+          final wideRow = !compact && !largeText && constraints.maxWidth >= 620;
           Widget grid;
           if (wideRow) {
             grid = IntrinsicHeight(

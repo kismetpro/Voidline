@@ -156,135 +156,135 @@ class ChainCurrentConnection extends StatelessWidget {
     );
 
     final details = PanelStack(
-        spacing: 6,
-        children: [
-          Semantics(
-            liveRegion: true,
-            child: InlineStatus(label: statusLabel, tone: tone),
+      spacing: 6,
+      children: [
+        Semantics(
+          liveRegion: true,
+          child: InlineStatus(label: statusLabel, tone: tone),
+        ),
+        if (gateView?.warpKey case final warpKey?)
+          Text(
+            'WARP: ${strings.get(warpKey)}',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
-          if (gateView?.warpKey case final warpKey?)
-            Text(
-              'WARP: ${strings.get(warpKey)}',
-              style: theme.textTheme.bodyMedium?.copyWith(
+        if (current != null)
+          Row(
+            children: [
+              ChainSourceIcon(
+                source: current.source,
+                size: 18,
                 color: theme.colorScheme.onSurfaceVariant,
               ),
-            ),
-          if (current != null)
-            Row(
-              children: [
-                ChainSourceIcon(
-                  source: current.source,
-                  size: 18,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    '${strings.chainSourceLabel(current.source)} · ${current.name}',
-                  ),
-                ),
-              ],
-            )
-          else if (gateServer != null) ...[
-            Row(
-              children: [
-                Icon(
-                  LucideIcons.globe,
-                  size: 18,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 8),
-                const Expanded(child: Text('VPN Gate')),
-              ],
-            ),
-            VpnGateNodeIdentity(server: gateServer),
-          ],
-          if (current?.source.isProxy == true &&
-              chain.stage == 'connected' &&
-              snapshot.isConnected) ...[
-            fact(
-              strings.chain('tcp_forwarding'),
-              plain(
-                strings.chain(
-                  chain.tcpConnectVerified ? 'verified' : 'not_verified',
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '${strings.chainSourceLabel(current.source)} · ${current.name}',
                 ),
               ),
-            ),
-            fact(
-              'UDP',
-              plain(
-                strings.chain(switch (chain.proxyUdp) {
-                  'available' => 'udp_association',
-                  'unavailable' => 'unavailable',
-                  _ => 'not_verified',
-                }),
-              ),
-            ),
-          ],
-          if (!scope.isEmpty)
-            Text(
-              scope.message(strings),
-              key: const ValueKey('chain-current-scope'),
-              style: theme.textTheme.bodySmall?.copyWith(
+            ],
+          )
+        else if (gateServer != null) ...[
+          Row(
+            children: [
+              Icon(
+                LucideIcons.globe,
+                size: 18,
                 color: theme.colorScheme.onSurfaceVariant,
               ),
-            ),
-          if (chain.attemptingEndpoint case final endpoint?)
-            fact(
-              strings.chain('attempting'),
-              MonoValue(
-                value:
-                    '${endpoint.label} (${chain.attemptCount}/${chain.candidateCount})',
-              ),
-            ),
-          if (chain.activeEndpoint case final endpoint?)
-            fact(strings.chain('actual_endpoint'), MonoValue(value: endpoint)),
-          if (chain.attemptFailures.isNotEmpty)
-            Text(
-              '${strings.chain('attempt_failures')}: ${chain.attemptFailures.map(reason).join(', ')}',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          if (failure != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: WarningBanner(
-                key: const ValueKey('chain-failure'),
-                title: strings.chain('error'),
-                message:
-                    protonGateFailure(strings, failure) ??
-                    (failure == 'authentication'
-                        ? strings.chain('authentication_failed')
-                        : strings
-                              .chain('failure_reason')
-                              .replaceAll('{reason}', reason(failure))),
-                danger: true,
-              ),
-            ),
-          if (chain.dnsUnavailable)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: WarningBanner(
-                title: strings.chain('dns_unavailable_title'),
-                message: strings.chain('dns_unavailable'),
-              ),
-            ),
-          if (gateView?.failed == true)
-            if ((snapshot.warning ??
-                    controller.lastError ??
-                    snapshot.vpnGate.failure)
-                case final error?)
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: TextButton.icon(
-                  onPressed: () => showVpnGateError(context, strings, error),
-                  icon: const Icon(LucideIcons.info, size: 18),
-                  label: Text(strings.get('gate_error_details')),
-                ),
-              ),
+              const SizedBox(width: 8),
+              const Expanded(child: Text('VPN Gate')),
+            ],
+          ),
+          VpnGateNodeIdentity(server: gateServer),
         ],
-      );
+        if (current?.source.isProxy == true &&
+            chain.stage == 'connected' &&
+            snapshot.isConnected) ...[
+          fact(
+            strings.chain('tcp_forwarding'),
+            plain(
+              strings.chain(
+                chain.tcpConnectVerified ? 'verified' : 'not_verified',
+              ),
+            ),
+          ),
+          fact(
+            'UDP',
+            plain(
+              strings.chain(switch (chain.proxyUdp) {
+                'available' => 'udp_association',
+                'unavailable' => 'unavailable',
+                _ => 'not_verified',
+              }),
+            ),
+          ),
+        ],
+        if (!scope.isEmpty)
+          Text(
+            scope.message(strings),
+            key: const ValueKey('chain-current-scope'),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        if (chain.attemptingEndpoint case final endpoint?)
+          fact(
+            strings.chain('attempting'),
+            MonoValue(
+              value:
+                  '${endpoint.label} (${chain.attemptCount}/${chain.candidateCount})',
+            ),
+          ),
+        if (chain.activeEndpoint case final endpoint?)
+          fact(strings.chain('actual_endpoint'), MonoValue(value: endpoint)),
+        if (chain.attemptFailures.isNotEmpty)
+          Text(
+            '${strings.chain('attempt_failures')}: ${chain.attemptFailures.map(reason).join(', ')}',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        if (failure != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: WarningBanner(
+              key: const ValueKey('chain-failure'),
+              title: strings.chain('error'),
+              message:
+                  protonGateFailure(strings, failure) ??
+                  (failure == 'authentication'
+                      ? strings.chain('authentication_failed')
+                      : strings
+                            .chain('failure_reason')
+                            .replaceAll('{reason}', reason(failure))),
+              danger: true,
+            ),
+          ),
+        if (chain.dnsUnavailable)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: WarningBanner(
+              title: strings.chain('dns_unavailable_title'),
+              message: strings.chain('dns_unavailable'),
+            ),
+          ),
+        if (gateView?.failed == true)
+          if ((snapshot.warning ??
+                  controller.lastError ??
+                  snapshot.vpnGate.failure)
+              case final error?)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                onPressed: () => showVpnGateError(context, strings, error),
+                icon: const Icon(LucideIcons.info, size: 18),
+                label: Text(strings.get('gate_error_details')),
+              ),
+            ),
+      ],
+    );
     if (embedded) {
       return KeyedSubtree(
         key: const ValueKey('chain-current-connection'),

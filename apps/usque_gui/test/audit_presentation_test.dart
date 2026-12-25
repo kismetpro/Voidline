@@ -153,152 +153,127 @@ void main() {
     },
   );
 
-  testWidgets('Home details contain only IPs and configured interface names', (
-    tester,
-  ) async {
-    await tester.binding.setSurfaceSize(const Size(1280, 900));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    final app = AppController(FakeEngineClient())
-      ..localePreference = LocalePreference.english;
-    addTearDown(app.dispose);
-    app.sharedNetwork = app.sharedNetwork.copyWith(
-      frontends: const FrontendSettings(
-        tunnel: false,
-        socks5: false,
-        http: false,
-      ),
-    );
-    app.snapshot = const EngineSnapshot(
-      phase: ConnectionPhase.connected,
-      transport: 'HTTP/3',
-      addressFamily: 'IPv4',
-      exit: ExitInfo(
-        country: 'Singapore',
-        countryCode: 'SG',
-        ipv4: '198.51.100.10',
-        ipv6: '2001:db8::10',
-      ),
-      frontends: [
-        FrontendRuntimeStatus(
-          kind: FrontendKind.http,
-          phase: FrontendPhase.active,
-          listeners: ['127.0.0.1:8080'],
+  testWidgets(
+    'Home information centre shows the exit IP and protocol without interface noise',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1280, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final app = AppController(FakeEngineClient())
+        ..localePreference = LocalePreference.english;
+      addTearDown(app.dispose);
+      app.sharedNetwork = app.sharedNetwork.copyWith(
+        frontends: const FrontendSettings(
+          tunnel: false,
+          socks5: false,
+          http: false,
         ),
-        FrontendRuntimeStatus(
-          kind: FrontendKind.socks5,
-          phase: FrontendPhase.active,
-          listeners: ['127.0.0.1:1080'],
-        ),
-        FrontendRuntimeStatus(
-          kind: FrontendKind.systemProxy,
-          phase: FrontendPhase.active,
-        ),
-      ],
-    );
-    Widget page() => workflowHost(app, home: HomeScreen(controller: app));
-    await tester.pumpWidget(page());
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(app.strings.get('connection_details')));
-    await tester.pumpAndSettle();
-    final details = find.byKey(const ValueKey('home-connection-detail-values'));
-    Finder detailText(String value) =>
-        find.descendant(of: details, matching: find.text(value));
-    expect(detailText('198.51.100.10'), findsOneWidget);
-    expect(detailText('2001:db8::10'), findsOneWidget);
-    expect(detailText('Exit IP:'), findsOneWidget);
-    expect(detailText('IPv4'), findsNothing);
-    expect(detailText('IPv6'), findsNothing);
-    for (final key in ['protocol', 'address_family', 'duration', 'location']) {
-      expect(detailText(app.strings.get(key)), findsNothing);
-    }
-    expect(detailText('Singapore'), findsNothing);
-    expect(detailText('ip.sb'), findsNothing);
-    expect(detailText('HTTP/3'), findsNothing);
-    expect(
-      find.descendant(of: details, matching: find.byType(InlineStatus)),
-      findsNothing,
-    );
-    final names = [
-      app.strings.tunnelOutputLabel(Theme.of(tester.element(details)).platform),
-      app.strings.get('home_system_proxy'),
-      'HTTP',
-      'SOCKS5',
-    ];
-    expect(find.byKey(const ValueKey('home-enabled-interfaces')), findsNothing);
-    // Runtime can lag saved preferences. Only configured interfaces belong
-    // in this list; it does not claim that any output is running.
-    for (final name in names) {
-      expect(detailText(name), findsNothing);
-    }
-    expect(find.text(app.strings.get('channel_only_warning')), findsNothing);
-    app.sharedNetwork = app.sharedNetwork.copyWith(
-      frontends: const FrontendSettings(tunnel: true, socks5: true, http: true),
-      proxy: app.sharedNetwork.proxy.copyWith(systemProxy: true),
-      geoDirectCountries: const ['CN'],
-    );
-    await tester.pumpWidget(page());
-    await tester.pumpAndSettle();
-    final enabled = find.byKey(const ValueKey('home-enabled-interfaces'));
-    expect(enabled, findsOneWidget);
-    expect(tester.widget<Text>(enabled).data, 'Enabled: ${names.join(', ')}');
-    expect(
-      find.descendant(of: details, matching: find.byType(Icon)),
-      findsNothing,
-    );
-    expect(
-      tester.getTopLeft(find.text('Exit IP:')).dx,
-      tester.getTopLeft(enabled).dx,
-    );
-    expect(
-      detailText(app.strings.get('geo_chip').replaceAll('{current}', 'CN')),
-      findsNothing,
-    );
-    for (final exit in const [
-      ExitInfo(ipv4: '198.51.100.10'),
-      ExitInfo(ipv6: '2001:db8::10'),
-      ExitInfo(ipv4: '198.51.100.10', ipv6: '  '),
-    ]) {
-      app.snapshot = EngineSnapshot(
-        phase: ConnectionPhase.connected,
-        exit: exit,
       );
+      app.snapshot = const EngineSnapshot(
+        phase: ConnectionPhase.connected,
+        transport: 'HTTP/3',
+        addressFamily: 'IPv4',
+        downloadedBytes: 3072,
+        uploadedBytes: 1024,
+        exit: ExitInfo(
+          country: 'Singapore',
+          countryCode: 'SG',
+          ipv4: '198.51.100.10',
+          ipv6: '2001:db8::10',
+        ),
+        frontends: [
+          FrontendRuntimeStatus(
+            kind: FrontendKind.http,
+            phase: FrontendPhase.active,
+            listeners: ['127.0.0.1:8080'],
+          ),
+          FrontendRuntimeStatus(
+            kind: FrontendKind.socks5,
+            phase: FrontendPhase.active,
+            listeners: ['127.0.0.1:1080'],
+          ),
+          FrontendRuntimeStatus(
+            kind: FrontendKind.systemProxy,
+            phase: FrontendPhase.active,
+          ),
+        ],
+      );
+      Widget page() => workflowHost(app, home: HomeScreen(controller: app));
       await tester.pumpWidget(page());
       await tester.pumpAndSettle();
+      expect(find.text('Traffic'), findsNothing);
+      expect(find.text('Connection details'), findsNothing);
+      expect(find.byKey(const ValueKey('home-status')), findsNothing);
+      final info = find.byKey(const ValueKey('home-traffic'));
+      Finder infoText(String value) =>
+          find.descendant(of: info, matching: find.text(value));
       expect(
-        find.descendant(of: details, matching: find.byType(MonoValue)),
+        find.widgetWithText(SelectableText, '198.51.100.10'),
         findsOneWidget,
       );
       expect(
-        find.descendant(of: details, matching: find.byType(EmptyValue)),
+        find.widgetWithText(SelectableText, '2001:db8::10'),
         findsNothing,
       );
-    }
-    app.sharedNetwork = app.sharedNetwork.copyWith(
-      frontends: const FrontendSettings(
-        tunnel: false,
-        socks5: true,
-        http: false,
-      ),
-      proxy: app.sharedNetwork.proxy.copyWith(systemProxy: false),
-    );
-    app.snapshot = const EngineSnapshot(
-      exit: ExitInfo(ipv4: '198.51.100.10', ipv6: '2001:db8::10'),
-    );
-    await tester.pumpWidget(page());
-    await tester.pumpAndSettle();
-    expect(detailText('Enabled: SOCKS5'), findsOneWidget);
-    for (final name in names.take(3)) {
-      expect(detailText(name), findsNothing);
-    }
-    expect(detailText('198.51.100.10'), findsNothing);
-    expect(detailText('2001:db8::10'), findsNothing);
-    expect(
-      find.descendant(of: details, matching: find.byType(EmptyValue)),
-      findsOneWidget,
-    );
-    expect(tester.takeException(), isNull);
-    await tester.pumpWidget(const SizedBox());
-  });
+      expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('home-desktop-protocol')))
+            .data,
+        'HTTP/3 · IPv4',
+      );
+      expect(
+        tester
+            .widget<Text>(
+              find.byKey(const ValueKey('home-desktop-total-traffic')),
+            )
+            .data,
+        formatBytes(4096),
+      );
+      expect(find.text('Singapore'), findsOneWidget);
+      expect(find.text('ip.sb'), findsNothing);
+      expect(
+        find.descendant(of: info, matching: find.byType(CountryFlag)),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: info, matching: find.byType(InlineStatus)),
+        findsNothing,
+      );
+      for (final name in ['HTTP', 'SOCKS5', 'System proxy']) {
+        expect(infoText(name), findsNothing);
+      }
+      expect(
+        find.byKey(const ValueKey('home-enabled-interfaces')),
+        findsNothing,
+      );
+      for (final exit in const [
+        ExitInfo(ipv4: '198.51.100.10'),
+        ExitInfo(ipv6: '2001:db8::10'),
+        ExitInfo(ipv4: '198.51.100.10', ipv6: '  '),
+      ]) {
+        app.snapshot = EngineSnapshot(
+          phase: ConnectionPhase.connected,
+          exit: exit,
+        );
+        await tester.pumpWidget(page());
+        await tester.pumpAndSettle();
+        expect(find.byType(MonoValue), findsOneWidget);
+        expect(find.byType(EmptyValue), findsNothing);
+      }
+      app.snapshot = const EngineSnapshot(
+        phase: ConnectionPhase.disconnected,
+        exit: ExitInfo(ipv4: '198.51.100.10', ipv6: '2001:db8::10'),
+      );
+      await tester.pumpWidget(page());
+      await tester.pumpAndSettle();
+      expect(find.byType(MonoValue), findsNothing);
+      expect(
+        tester.widget<Text>(find.byKey(const ValueKey('home-exit-ip'))).data,
+        '—',
+      );
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 
   testWidgets('desktop Location keeps its icon and shows flag before country', (
     tester,

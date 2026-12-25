@@ -254,10 +254,15 @@ void main() {
       try {
         await tester.pumpWidget(workflowHost(app));
         await tester.pumpAndSettle();
-        // Home groups its session, outputs and traffic in cards.
+        // Home groups its session, outputs and traffic in cards; the chain
+        // root's compact overview is one tonal card.
         expect(
           find.byType(Panel),
-          section == AppSection.home ? findsAtLeastNWidgets(2) : findsNothing,
+          switch (section) {
+            AppSection.home => findsAtLeastNWidgets(2),
+            AppSection.proxy => findsOneWidget,
+            _ => findsNothing,
+          },
           reason: section.name,
         );
         if (section == AppSection.proxy) {

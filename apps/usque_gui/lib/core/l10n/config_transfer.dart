@@ -68,7 +68,8 @@ const kConfigTransferCatalogs = <String, Map<String, String>>{
     'cfg_export_body_zero_trust':
         "该文件以明文保存此设备由组织签发的凭据（格式与上游 Voidline 一致），并附带端点地址。任何拿到它的人都可以使用此设备。在此删除账号并不会吊销该设备，请联系管理员在 Zero Trust 后台移除设备。",
     'cfg_export_action': "导出",
-    'cfg_err_invalid': "这不是可用的 Voidline config.json。文件必须包含账号密钥、端点公钥、ID、访问令牌和两个地址。",
+    'cfg_err_invalid':
+        "这不是可用的 Voidline config.json。文件必须包含账号密钥、端点公钥、ID、访问令牌和两个地址。",
     'cfg_err_too_large': "文件过大，不是有效的 config.json（上限为 32 KiB）。",
     'cfg_err_team_required': "请输入此文件所属的组织团队名称。",
     'cfg_err_zero_trust_endpoint':
@@ -93,7 +94,8 @@ const kConfigTransferCatalogs = <String, Map<String, String>>{
     'cfg_file_selected': "已選檔案：",
     'cfg_file_none': "尚未選擇檔案。",
     'cfg_zero_trust_switch': "這是組織（Zero Trust）帳號",
-    'cfg_zero_trust_switch_hint': "上游 Voidline 產生的檔案不會標明帳號是否屬於組織；本應用程式匯出的檔案會標明。",
+    'cfg_zero_trust_switch_hint':
+        "上游 Voidline 產生的檔案不會標明帳號是否屬於組織；本應用程式匯出的檔案會標明。",
     'cfg_note_consumer': "檔案中的自訂端點位址會儲存為綁定此帳號的新情境，各帳號的端點設定不會改變。請只匯入來源可信的檔案。",
     'cfg_note_zero_trust':
         "檔案中的端點位址只會套用於此組織帳號，且不會檢查它們是否屬於 Cloudflare。請只匯入來源可信的檔案。",
@@ -129,7 +131,8 @@ const kConfigTransferCatalogs = <String, Map<String, String>>{
     'cfg_file_selected': "已選檔案：",
     'cfg_file_none': "尚未選擇檔案。",
     'cfg_zero_trust_switch': "這是組織（Zero Trust）帳戶",
-    'cfg_zero_trust_switch_hint': "上游 Voidline 產生的檔案不會註明帳戶是否屬於組織；本應用程式匯出的檔案會註明。",
+    'cfg_zero_trust_switch_hint':
+        "上游 Voidline 產生的檔案不會註明帳戶是否屬於組織；本應用程式匯出的檔案會註明。",
     'cfg_note_consumer': "檔案中的自訂端點位址會儲存為綁定此帳戶的新情境，各帳戶的端點設定不會改變。請只匯入來源可信的檔案。",
     'cfg_note_zero_trust':
         "檔案中的端點位址只會套用於此組織帳戶，亦不會檢查它們是否屬於 Cloudflare。請只匯入來源可信的檔案。",
@@ -571,7 +574,8 @@ const kConfigTransferCatalogs = <String, Map<String, String>>{
   },
   'ar': {
     'cfg_import_title': "استيراد config.json",
-    'cfg_import_subtitle': "استخدم ملف حساب أنشأه Voidline أو تطبيق Voidline آخر.",
+    'cfg_import_subtitle':
+        "استخدم ملف حساب أنشأه Voidline أو تطبيق Voidline آخر.",
     'cfg_relogin_title': "تسجيل الدخول مجددًا",
     'cfg_choose_file': "اختيار config.json…",
     'cfg_change_file': "اختيار ملف آخر…",

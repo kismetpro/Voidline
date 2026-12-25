@@ -602,7 +602,7 @@ void main() {
         );
         final title = tester.getRect(find.text('Kill Switch'));
         final value = tester.getRect(find.byKey(const ValueKey('value')));
-        expect(chevron.right, closeTo(row.right - 8, 1));
+        expect(chevron.right, closeTo(row.right - RowInsets.horizontal, 1));
         // The chevron stays beside the text block, never on a line below it.
         expect(chevron.top, lessThan(value.bottom));
         expect(chevron.left, greaterThan(title.right));

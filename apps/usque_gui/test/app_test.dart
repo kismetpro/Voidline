@@ -3565,7 +3565,8 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('Home'), findsWidgets);
     expect(find.text('Connection information'), findsNothing);
-    expect(find.text('Connection details'), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-total-traffic')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-exit-ip')), findsOneWidget);
     for (final key in [
       'home-tun-switch',
       if (defaultTargetPlatform == TargetPlatform.windows)
@@ -4967,17 +4968,9 @@ void main() {
       expect(find.byIcon(LucideIcons.mapPinOff), findsNothing);
       expect(find.text('Singapore'), findsOneWidget);
       expect(find.text('Singapore, Singapore'), findsNothing);
-      expect(find.text('1.2.3.4'), findsNothing);
-      expect(find.text('2001:db8::1'), findsNothing);
-      final details = find.byKey(
-        const PageStorageKey('home-connection-details'),
-      );
-      await tester.ensureVisible(details);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Connection details'));
-      await tester.pumpAndSettle();
       expect(find.text('1.2.3.4'), findsOneWidget);
-      expect(find.text('2001:db8::1'), findsOneWidget);
+      expect(find.text('2001:db8::1'), findsNothing);
+      expect(find.text('Connection details'), findsNothing);
     },
   );
 
