@@ -285,7 +285,7 @@ class ChainCurrentConnection extends StatelessWidget {
               ),
         ],
       );
-    if (widget.embedded) {
+    if (embedded) {
       return KeyedSubtree(
         key: const ValueKey('chain-current-connection'),
         child: details,

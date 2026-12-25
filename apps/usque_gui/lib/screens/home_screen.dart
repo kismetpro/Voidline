@@ -8,7 +8,6 @@ import '../state/app_controller.dart';
 import '../ui/components.dart';
 import '../ui/voidline_theme.dart';
 import '../widgets/controller_selector.dart';
-import '../widgets/home/home_details.dart';
 import '../widgets/home/home_hero.dart';
 import '../widgets/home/home_phone.dart';
 import '../widgets/home/home_traffic.dart';
