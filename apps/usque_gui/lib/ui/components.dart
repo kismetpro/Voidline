@@ -71,7 +71,9 @@ class PageFrame extends StatelessWidget {
             SliverPadding(
               padding: EdgeInsets.fromLTRB(
                 gutter,
-                MediaQuery.sizeOf(context).height < 480 ? VoidlineSpace.s : gutter,
+                MediaQuery.sizeOf(context).height < 480
+                    ? VoidlineSpace.s
+                    : gutter,
                 gutter,
                 VoidlineSpace.m,
               ),
@@ -599,7 +601,7 @@ class ContentGroup extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-        ContentList(children: children, visibleRows: visibleRows),
+        ContentList(visibleRows: visibleRows, children: children),
       ],
     );
   }
