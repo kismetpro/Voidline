@@ -493,19 +493,19 @@ class _ShellScreenState extends State<ShellScreen> {
         ];
         final tv = TvInputScope.enabled(context);
         final scaffold = Scaffold(
-            body: SafeArea(
-              child: AnimatedIndexStack(
-                key: const ValueKey('shell-content'),
-                index: switch (section) {
-                  AppSection.home => 0,
-                  AppSection.proxy => 1,
-                  AppSection.settings => 2,
-                  AppSection.profiles => 3,
-                },
-                duration: tv ? Duration.zero : VoidlineMotion.gentle,
-                children: pages,
-              ),
+          body: SafeArea(
+            child: AnimatedIndexStack(
+              key: const ValueKey('shell-content'),
+              index: switch (section) {
+                AppSection.home => 0,
+                AppSection.proxy => 1,
+                AppSection.settings => 2,
+                AppSection.profiles => 3,
+              },
+              duration: tv ? Duration.zero : VoidlineMotion.gentle,
+              children: pages,
             ),
+          ),
         );
         if (!desktopShortcutsSupported) return scaffold;
         return Listener(

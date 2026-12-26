@@ -179,9 +179,11 @@ void main() {
     ]) {
       app.selectSection(section);
       await tester.pumpAndSettle();
-      lefts.add(section == AppSection.settings
-          ? tester.getTopLeft(find.byKey(const ValueKey('section-home'))).dx
-          : headingLeft(title));
+      lefts.add(
+        section == AppSection.settings
+            ? tester.getTopLeft(find.byKey(const ValueKey('section-home'))).dx
+            : headingLeft(title),
+      );
     }
     expect(lefts.toSet(), hasLength(1), reason: '$lefts');
     // The chain title belongs to the back row above the editor.

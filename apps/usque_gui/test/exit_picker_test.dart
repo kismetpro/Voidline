@@ -467,6 +467,7 @@ void main() {
         findsOneWidget,
       );
     }
+    await _reveal(tester, 'exit-gate-JP');
     expect(_tile(tester, 'exit-gate-JP').enabled, isTrue);
   });
 

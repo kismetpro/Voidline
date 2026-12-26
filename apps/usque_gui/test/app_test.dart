@@ -3605,7 +3605,13 @@ void main() {
     await tester.pumpWidget(UsqueBootstrap(engine: FakeEngineClient()));
     await tester.pumpAndSettle();
 
-    expect(find.ancestor(of: find.byKey(const ValueKey('home-settings')), matching: find.byType(SafeArea)), findsWidgets);
+    expect(
+      find.ancestor(
+        of: find.byKey(const ValueKey('home-settings')),
+        matching: find.byType(SafeArea),
+      ),
+      findsWidgets,
+    );
     expect(find.text('Voidline'), findsOneWidget);
     expect(
       find.byWidgetPredicate(
