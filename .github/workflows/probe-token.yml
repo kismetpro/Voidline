@@ -1,0 +1,22 @@
+name: Probe artifact access
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check upstream public artifact access with GITHUB_TOKEN
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/GeorgeXie2333/usque-app/actions/artifacts/13384238027 --jq '{id,expired,size_in_bytes}' || echo METADATA_FAIL
+          code="$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/repos/GeorgeXie2333/usque-app/actions/artifacts/13384238027/zip || true)"
+          echo "ZIP_STATUS=$code"
+          test "$code" = "302" -o "$code" = "200"
