@@ -12254,6 +12254,7 @@ mod tests {
             .unwrap();
             let mut profile = service.config_snapshot().await.active_profile().unwrap();
             profile.frontends.tunnel = false;
+            profile.frontends.socks5 = true;
             profile.mode = OperatingMode::Socks5;
             profile.frontends.http = true;
             profile.proxy.system_proxy = true;
@@ -12318,6 +12319,7 @@ mod tests {
         .unwrap();
         let mut profile = service.config_snapshot().await.active_profile().unwrap();
         profile.frontends.tunnel = false;
+        profile.frontends.socks5 = true;
         profile.mode = OperatingMode::Socks5;
         profile.frontends.http = true;
         profile.proxy.system_proxy = true;
@@ -12368,6 +12370,7 @@ mod tests {
             let mut profile = service.config_snapshot().await.active_profile().unwrap();
             profile.endpoint.selection = usque_core::EndpointSelection::Custom;
             profile.frontends.tunnel = false;
+            profile.frontends.socks5 = true;
             profile.mode = OperatingMode::Socks5;
             profile.frontends.http = true;
             profile.proxy.system_proxy = true;

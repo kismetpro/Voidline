@@ -242,23 +242,11 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.update_goldens
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    permissions:
-      contents: read
-      actions: read
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      - name: Probe upstream artifact access
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          gh api repos/GeorgeXie2333/usque-app/actions/artifacts/13384238027 --jq '"PROBE_ARTIFACT=" + (.id|tostring) + " expired=" + (.expired|tostring)'
-          code="$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/repos/GeorgeXie2333/usque-app/actions/artifacts/13384238027/zip || true)"
-          echo "PROBE_UPSTREAM_ZIP_STATUS=$code"
 
       - name: Install Flutter from pinned commit
         run: |
