@@ -3605,7 +3605,7 @@ void main() {
     await tester.pumpWidget(UsqueBootstrap(engine: FakeEngineClient()));
     await tester.pumpAndSettle();
 
-    expect(find.byType(SafeArea), findsAtLeastNWidgets(2));
+    expect(find.ancestor(of: find.byKey(const ValueKey('home-settings')), matching: find.byType(SafeArea)), findsWidgets);
     expect(find.text('Voidline'), findsOneWidget);
     expect(
       find.byWidgetPredicate(
@@ -5243,7 +5243,9 @@ Future<void> _openSettingsDestination(WidgetTester tester) async {
 }
 
 Future<void> _openSettingsRowByKey(WidgetTester tester, String key) async {
-  await _openSettingsDestination(tester);
+  if (find.byType(SettingsScreen).evaluate().isEmpty) {
+    await _openSettingsDestination(tester);
+  }
   final row = find.byKey(ValueKey(key));
   await tester.ensureVisible(row);
   await tester.pumpAndSettle();

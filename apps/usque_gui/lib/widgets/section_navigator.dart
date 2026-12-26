@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'tv_input_scope.dart';
@@ -16,7 +15,7 @@ class SectionNavigator extends StatefulWidget {
     required this.active,
     required this.rootName,
     required this.builder,
-    this.onSubpageChanged,
+    this.onRootBack,
     this.onInteractionChanged,
     super.key,
   });
@@ -24,7 +23,7 @@ class SectionNavigator extends StatefulWidget {
   final bool active;
   final String rootName;
   final WidgetBuilder builder;
-  final ValueChanged<bool>? onSubpageChanged;
+  final VoidCallback? onRootBack;
   final VoidCallback? onInteractionChanged;
 
   static SectionNavigatorState? maybeOf(BuildContext context) =>
@@ -39,7 +38,6 @@ class SectionNavigatorState extends State<SectionNavigator> {
   late final _observer = _PageObserver(_pagesChanged, interactionChanged);
   final _guards = <UnsavedChangesGuardState>[];
   bool _closing = false;
-  bool _subpageOpen = false;
   Future<void>? _exit;
 
   NavigatorState? get navigator => _navigator.currentState;
@@ -71,41 +69,17 @@ class SectionNavigatorState extends State<SectionNavigator> {
 
   void _pagesChanged(Route<dynamic>? exiting) {
     final open = _observer.pages.length > 1;
-    if (open) {
-      _report(true);
-      return;
-    }
-    // Keep the subpage state until its exit animation finishes, while the
-    // section is still visible, so its TickerMode cannot delay disposal.
+    if (open) return;
+    // Let a dismissed page finish its exit before muting the section.
     final exit = exiting is TransitionRoute ? exiting.completed : null;
-    if (exit == null) {
-      _report(false);
-      return;
-    }
+    if (exit == null) return;
     final pending = exit.then<void>((_) {});
     _exit = pending;
     unawaited(
       pending.then((_) {
         if (_exit == pending) _exit = null;
-        if (mounted && _observer.pages.length <= 1) _report(false);
       }),
     );
-  }
-
-  void _report(bool open) {
-    if (open == _subpageOpen) return;
-    void apply() {
-      if (!mounted || open == _subpageOpen) return;
-      _subpageOpen = open;
-      widget.onSubpageChanged?.call(open);
-    }
-
-    if (SchedulerBinding.instance.schedulerPhase ==
-        SchedulerPhase.persistentCallbacks) {
-      SchedulerBinding.instance.addPostFrameCallback((_) => apply());
-    } else {
-      apply();
-    }
   }
 
   /// Returns to the root page after every guarded subpage agrees to leave.
@@ -162,24 +136,41 @@ class SectionNavigatorState extends State<SectionNavigator> {
     }
   }
 
+  /// A dropdown may own a local history entry on the first route. Let
+  /// Navigator handle it before deciding that Back should leave the section.
+  Future<void> back() async {
+    if (!widget.active || _closing) return;
+    if (TvInputScope.maybeOf(context)?.consumeBack(context) ?? false) return;
+    final stack = navigator;
+    if (stack == null || await stack.maybePop()) return;
+    if (mounted && widget.active && !_closing) widget.onRootBack?.call();
+  }
+
   @override
-  Widget build(BuildContext context) => NavigatorPopHandler<void>(
-    enabled: widget.active,
-    onPopWithResult: (_) {
-      if (TvInputScope.maybeOf(context)?.consumeBack(context) ?? false) return;
-      if (widget.active && !_closing) {
-        unawaited(_navigator.currentState!.maybePop());
-      }
-    },
-    child: Navigator(
+  Widget build(BuildContext context) {
+    final child = Navigator(
       key: _navigator,
       observers: <NavigatorObserver>[_observer],
       onGenerateRoute: (_) => MaterialPageRoute<void>(
         settings: RouteSettings(name: widget.rootName),
         builder: widget.builder,
       ),
-    ),
-  );
+    );
+    if (widget.onRootBack == null) {
+      return NavigatorPopHandler<void>(
+        enabled: widget.active,
+        onPopWithResult: (_) => unawaited(back()),
+        child: child,
+      );
+    }
+    return PopScope<void>(
+      canPop: !widget.active,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) unawaited(back());
+      },
+      child: child,
+    );
+  }
 }
 
 /// Tracks page routes; dialogs and popup menus are only counted.

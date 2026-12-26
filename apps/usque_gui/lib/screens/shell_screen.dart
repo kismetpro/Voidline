@@ -36,7 +36,6 @@ class _ShellScreenState extends State<ShellScreen> {
     AppSection.proxy: GlobalKey<SectionNavigatorState>(),
     AppSection.settings: GlobalKey<SectionNavigatorState>(),
   };
-  final _subpageOpen = <AppSection>{};
   bool _changingSection = false;
   bool _openingDiagnostics = false;
   bool _profilesNavigationScheduled = false;
@@ -292,24 +291,11 @@ class _ShellScreenState extends State<ShellScreen> {
     final stack = _sectionNavigators[section]?.currentState;
     // Escape belongs to an open dropdown or menu.
     if (stack == null || stack.popupOpen) return false;
-    if (_subpageOpen.contains(section)) {
-      unawaited(stack.navigator?.maybePop());
-    } else {
-      unawaited(_selectSection(AppSection.home));
-    }
+    unawaited(stack.back());
     return true;
   }
 
-  ValueChanged<bool> _onSubpageChanged(AppSection section) => (open) {
-    if (!mounted) return;
-    setState(() {
-      if (open) {
-        _subpageOpen.add(section);
-      } else {
-        _subpageOpen.remove(section);
-      }
-    });
-  };
+  void _returnHome() => unawaited(_selectSection(AppSection.home));
 
   Future<void> _openDiagnostics() async {
     if (_openingDiagnostics) return;
@@ -417,7 +403,7 @@ class _ShellScreenState extends State<ShellScreen> {
               navigatorKey: _sectionNavigators[AppSection.proxy]!,
               controller: controller,
               active: section == AppSection.proxy,
-              onSubpageChanged: _onSubpageChanged(AppSection.proxy),
+              onRootBack: _returnHome,
               onInteractionChanged: _nativeActionAvailabilityChanged,
             ),
           ),
@@ -425,7 +411,7 @@ class _ShellScreenState extends State<ShellScreen> {
             key: _sectionNavigators[AppSection.settings],
             active: section == AppSection.settings,
             rootName: '/settings',
-            onSubpageChanged: _onSubpageChanged(AppSection.settings),
+            onRootBack: _returnHome,
             onInteractionChanged: _nativeActionAvailabilityChanged,
             builder: (context) =>
                 ControllerSelector<
@@ -493,7 +479,7 @@ class _ShellScreenState extends State<ShellScreen> {
             key: _sectionNavigators[AppSection.profiles],
             active: section == AppSection.profiles,
             rootName: '/profiles',
-            onSubpageChanged: _onSubpageChanged(AppSection.profiles),
+            onRootBack: _returnHome,
             onInteractionChanged: _nativeActionAvailabilityChanged,
             builder: (context) => _root(
               AppSection.profiles,
@@ -506,16 +492,7 @@ class _ShellScreenState extends State<ShellScreen> {
           ),
         ];
         final tv = TvInputScope.enabled(context);
-        final atRoot = !_subpageOpen.contains(section);
-        final scaffold = PopScope<Object?>(
-          canPop: section == AppSection.home || !atRoot,
-          onPopInvokedWithResult: (didPop, _) {
-            // Nested navigators handle their own pages, popups and edits.
-            if (!didPop && atRoot && section == controller.section) {
-              _goBack();
-            }
-          },
-          child: Scaffold(
+        final scaffold = Scaffold(
             body: SafeArea(
               child: AnimatedIndexStack(
                 key: const ValueKey('shell-content'),
@@ -529,7 +506,6 @@ class _ShellScreenState extends State<ShellScreen> {
                 children: pages,
               ),
             ),
-          ),
         );
         if (!desktopShortcutsSupported) return scaffold;
         return Listener(

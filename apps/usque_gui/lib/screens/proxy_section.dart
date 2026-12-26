@@ -12,7 +12,7 @@ class ProxySection extends StatefulWidget {
   const ProxySection({
     required this.controller,
     required this.active,
-    required this.onSubpageChanged,
+    required this.onRootBack,
     required this.navigatorKey,
     this.onInteractionChanged,
     super.key,
@@ -20,7 +20,7 @@ class ProxySection extends StatefulWidget {
 
   final AppController controller;
   final bool active;
-  final ValueChanged<bool> onSubpageChanged;
+  final VoidCallback onRootBack;
   final GlobalKey<SectionNavigatorState> navigatorKey;
   final VoidCallback? onInteractionChanged;
 
@@ -48,7 +48,7 @@ class ProxySectionState extends State<ProxySection> {
     key: widget.navigatorKey,
     active: widget.active,
     rootName: '/proxy',
-    onSubpageChanged: widget.onSubpageChanged,
+    onRootBack: widget.onRootBack,
     onInteractionChanged: widget.onInteractionChanged,
     builder: (context) => ControllerSelector<UsqueProfile>(
       controller: widget.controller,

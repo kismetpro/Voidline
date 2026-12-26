@@ -299,66 +299,73 @@ class _ExitPickerState extends State<_ExitPicker> {
     // with large type. The header and actions then scroll with the list.
     final compact = constraints.maxHeight < (largeText ? 540 : 360);
     final header = <Widget>[
-          Row(
-            children: [
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  child: Text(
-                    s.get('region_mode'),
-                    style: theme.textTheme.titleLarge,
-                  ),
-                ),
+      Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: Text(
+                s.get('region_mode'),
+                style: theme.textTheme.titleLarge,
               ),
-              IconButton(
-                key: const ValueKey('exit-picker-close'),
-                tooltip: s.get('close'),
-                onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(LucideIcons.x),
-              ),
-            ],
+            ),
           ),
-        if (chainAvailable)
-          SegmentedButton<_Side>(
-            key: const ValueKey('exit-picker-side'),
-            showSelectedIcon: false,
-            segments: [
-              ButtonSegment(
-                value: _Side.warp,
-                icon: largeText
-                    ? null
-                    : const Icon(LucideIcons.cloud, size: 18),
-                label: const Text('WARP', key: ValueKey('exit-side-warp')),
-              ),
-              ButtonSegment(
-                value: _Side.chain,
-                icon: largeText ? null : const Icon(LucideIcons.link, size: 18),
-                label: Text(
-                  s.chain('title'),
-                  key: const ValueKey('exit-side-chain'),
-                ),
-              ),
-            ],
-            selected: {_side},
-            onSelectionChanged: (selection) => setState(() {
-              _side = selection.first;
-              _search.clear();
-            }),
-          ),
-    ];
-    final actions = <Widget>[
-        if (!warp || _regionSupported) ...[
-          const Divider(height: 1),
-          LinkRow(
-            key: ValueKey(warp ? 'exit-warp-more' : 'exit-chain-manage'),
-            icon: LucideIcons.slidersHorizontal,
-            title: s.get(warp ? 'region_more' : 'exit_manage_chain'),
-            value: largeText ? null : warp ? s.get('region_sources')
-                : app.activeProfile.chainEnabled ? s.chainSourceLabel(app.activeProfile.chainSource) : null,
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-            onTap: locked ? null : warp ? _editRegion : _editChain,
+          IconButton(
+            key: const ValueKey('exit-picker-close'),
+            tooltip: s.get('close'),
+            onPressed: () => Navigator.of(context).pop(),
+            icon: const Icon(LucideIcons.x),
           ),
         ],
+      ),
+      if (chainAvailable)
+        SegmentedButton<_Side>(
+          key: const ValueKey('exit-picker-side'),
+          showSelectedIcon: false,
+          segments: [
+            ButtonSegment(
+              value: _Side.warp,
+              icon: largeText ? null : const Icon(LucideIcons.cloud, size: 18),
+              label: const Text('WARP', key: ValueKey('exit-side-warp')),
+            ),
+            ButtonSegment(
+              value: _Side.chain,
+              icon: largeText ? null : const Icon(LucideIcons.link, size: 18),
+              label: Text(
+                s.chain('title'),
+                key: const ValueKey('exit-side-chain'),
+              ),
+            ),
+          ],
+          selected: {_side},
+          onSelectionChanged: (selection) => setState(() {
+            _side = selection.first;
+            _search.clear();
+          }),
+        ),
+    ];
+    final actions = <Widget>[
+      if (!warp || _regionSupported) ...[
+        const Divider(height: 1),
+        LinkRow(
+          key: ValueKey(warp ? 'exit-warp-more' : 'exit-chain-manage'),
+          icon: LucideIcons.slidersHorizontal,
+          title: s.get(warp ? 'region_more' : 'exit_manage_chain'),
+          value: largeText
+              ? null
+              : warp
+              ? s.get('region_sources')
+              : app.activeProfile.chainEnabled
+              ? s.chainSourceLabel(app.activeProfile.chainSource)
+              : null,
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+          onTap: locked
+              ? null
+              : warp
+              ? _editRegion
+              : _editChain,
+        ),
+      ],
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -397,12 +404,12 @@ class _ExitPickerState extends State<_ExitPicker> {
                     [
                       if (!warp) s.chain('subtitle'),
                       s.get(
-                      !app.snapshot.isConnected
-                          ? 'region_switch_idle'
-                          : warp && _regionSupported
-                          ? 'region_switch_connected'
-                          : 'exit_switch_connected',
-                    ),
+                        !app.snapshot.isConnected
+                            ? 'region_switch_idle'
+                            : warp && _regionSupported
+                            ? 'region_switch_connected'
+                            : 'exit_switch_connected',
+                      ),
                     ].join(' '),
                     key: const ValueKey('exit-picker-note'),
                     style: theme.textTheme.bodySmall?.copyWith(
@@ -426,7 +433,9 @@ class _ExitPickerState extends State<_ExitPicker> {
       return SafeArea(
         top: false,
         child: Padding(
-          padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.viewInsetsOf(context).bottom,
+          ),
           child: SizedBox(
             height: height * 0.84,
             child: Padding(
@@ -684,7 +693,8 @@ class _ExitPickerState extends State<_ExitPicker> {
     ];
     final torFirst = chained && profile.chainSource == ChainSource.tor;
     return [
-      if (torFirst && _available(ChainSource.tor)) ..._torRows(s, chained, locked),
+      if (torFirst && _available(ChainSource.tor))
+        ..._torRows(s, chained, locked),
       if (sources.isNotEmpty) ...[
         if (library == null)
           const LinearProgressIndicator()
@@ -717,7 +727,8 @@ class _ExitPickerState extends State<_ExitPicker> {
           ),
         ),
       ],
-      if (!torFirst && _available(ChainSource.tor)) ..._torRows(s, chained, locked),
+      if (!torFirst && _available(ChainSource.tor))
+        ..._torRows(s, chained, locked),
       if (_available(ChainSource.vpnGate)) ..._gateRows(s, chained, locked),
     ];
   }

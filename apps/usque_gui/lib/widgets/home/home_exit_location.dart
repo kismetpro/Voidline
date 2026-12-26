@@ -532,9 +532,9 @@ class _CompactLocation extends StatelessWidget {
     }
     final location = view.interactive || view.connected
         ? Tooltip(
-            message: view.interactive
-                ? strings.get('exit_change')
-                : '${strings.get('home_exit_region')}: ${view.label}',
+            message: view.connected
+                ? '${strings.get('home_exit_region')}: ${view.label}'
+                : strings.get('exit_change'),
             child: chip,
           )
         : chip;

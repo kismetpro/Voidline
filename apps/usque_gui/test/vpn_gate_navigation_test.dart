@@ -285,6 +285,8 @@ void main() {
       isTrue,
     );
     app.requestSettingsNavigation();
+    await tester.pumpAndSettle();
+    // Allow the pending node poll to observe cancellation.
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
     expect(app.section, AppSection.settings);

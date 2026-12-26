@@ -186,8 +186,20 @@ EngineCapabilities _capabilities({bool region = true, bool chain = true}) =>
 
 Finder _key(String key) => find.byKey(ValueKey(key));
 
-Future<void> _tap(WidgetTester tester, String key) async {
+Future<void> _reveal(WidgetTester tester, String key) async {
+  if (_key(key).evaluate().isEmpty) {
+    await tester.dragUntilVisible(
+      _key(key),
+      find.byType(ListView).last,
+      const Offset(0, -140),
+    );
+  }
   await tester.ensureVisible(_key(key));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _tap(WidgetTester tester, String key) async {
+  await _reveal(tester, key);
   await tester.pumpAndSettle();
   await tester.tap(_key(key));
   await tester.pumpAndSettle();
@@ -274,6 +286,7 @@ void main() {
 
       // It opens where the exit in use is, listed first.
       await open();
+      await _reveal(tester, 'exit-gate-JP');
       expect(_tile(tester, 'exit-gate-JP').selected, isTrue);
       expect(
         tester.getTopLeft(_key('exit-gate-JP')).dy,
@@ -309,6 +322,7 @@ void main() {
     expect(engine.storedProfiles.first.vpnGate.enabled, isFalse);
     await open();
     expect(_tile(tester, 'exit-chain-wg').selected, isTrue);
+    await _reveal(tester, 'exit-gate-JP');
     expect(_tile(tester, 'exit-gate-JP').selected, isFalse);
     expect(app.activeProfile.chainSource, ChainSource.wireguardCustom);
   });
@@ -421,6 +435,7 @@ void main() {
       ),
     );
     await _tap(tester, 'exit-side-chain');
+    await _reveal(tester, 'exit-gate-node');
     expect(find.text('JP · 203.0.113.7'), findsOneWidget);
     await _tap(tester, 'exit-gate-node');
     await _tap(tester, 'region-confirm');
@@ -594,7 +609,11 @@ void main() {
     tester.view.viewInsets = const FakeViewPadding(bottom: 300);
     await tester.pumpAndSettle();
     final option = _key('exit-region-JP');
-    await tester.dragUntilVisible(option, find.byType(ListView), const Offset(0, -100));
+    await tester.dragUntilVisible(
+      option,
+      find.byType(ListView),
+      const Offset(0, -100),
+    );
     await tester.ensureVisible(option);
     await tester.pumpAndSettle();
     expect(option.hitTestable(), findsOneWidget);
@@ -616,8 +635,9 @@ void main() {
     expect(_key('exit-picker-locked'), findsOneWidget);
     expect(_key('exit-picker-note'), findsNothing);
     final writes = engine.writes;
-    await tester.tap(_key('exit-gate-KR'), warnIfMissed: false);
     await tester.tap(_key('exit-chain-wg'), warnIfMissed: false);
+    await _reveal(tester, 'exit-gate-KR');
+    await tester.tap(_key('exit-gate-KR'));
     await tester.pumpAndSettle();
     expect(engine.writes, writes);
     expect(_tile(tester, 'exit-gate-JP').selected, isTrue);
