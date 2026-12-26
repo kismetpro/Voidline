@@ -77,12 +77,13 @@ class HomeScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              const SizedBox(height: VoidlineSpace.s),
+              const SizedBox(height: VoidlineSpace.xxs),
               notice,
               Panel(
                 key: const ValueKey('home-phone-hero'),
-                padding: const EdgeInsets.fromLTRB(16, 28, 16, 22),
-                gradient: _homeHeroGradient(context),
+                padding: const EdgeInsets.fromLTRB(16, 24, 16, 20),
+                radius: VoidlineRadii.hero,
+                gradient: Theme.of(context).colorScheme.heroGradient,
                 child: HomeConnectionHero(
                   controller: controller,
                   strings: strings,
@@ -91,7 +92,7 @@ class HomeScreen extends StatelessWidget {
                   banner: errorSlot,
                 ),
               ),
-              SizedBox(height: VoidlineSpace.m + expansion * VoidlineSpace.m),
+              SizedBox(height: VoidlineSpace.s + expansion * VoidlineSpace.xs),
               HomeTrafficCard(
                 controller: controller,
                 compact: true,
@@ -141,10 +142,7 @@ double _phoneExpansion(BuildContext context) {
   return ((usableHeight - 812) / 120).clamp(0, 1).toDouble();
 }
 
-/// Desktop Home: the session and output cards side by side at one height,
-/// with the traffic card taking the window height left below them.
-///
-/// Narrow windows and text above 150% stack the three cards.
+/// Let the chart take the spare height after measuring translations and warnings.
 class _DesktopHome extends StatelessWidget {
   const _DesktopHome({
     required this.controller,
@@ -160,7 +158,7 @@ class _DesktopHome extends StatelessWidget {
 
   /// The traffic chart grows into spare window height up to this card height.
   static const double _maxTrafficExtent = 520;
-  static const double _cardGap = 16;
+  static const double _cardGap = VoidlineSpace.s;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -168,7 +166,7 @@ class _DesktopHome extends StatelessWidget {
       final width = constraints.maxWidth;
       final largeText = MediaQuery.textScalerOf(context).scale(14) > 21;
       final ring = !largeText && width >= 620
-          ? (width >= 760 ? 208.0 : 184.0)
+          ? (width >= 760 ? 224.0 : 184.0)
           : null;
       return FillColumn(
         maxLastExtent: _maxTrafficExtent,
@@ -176,8 +174,9 @@ class _DesktopHome extends StatelessWidget {
           ...header,
           Panel(
             key: const ValueKey('home-desktop-hero'),
-            padding: const EdgeInsets.fromLTRB(24, 20, 24, 10),
-            gradient: _homeHeroGradient(context),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 22),
+            radius: VoidlineRadii.hero,
+            gradient: Theme.of(context).colorScheme.heroGradient,
             child: HomeConnectionHero(
               controller: controller,
               strings: strings,
@@ -199,23 +198,6 @@ class _DesktopHome extends StatelessWidget {
         ],
       );
     },
-  );
-}
-
-LinearGradient _homeHeroGradient(BuildContext context) {
-  final ColorScheme scheme = Theme.of(context).colorScheme;
-  final bool dark = Theme.of(context).brightness == Brightness.dark;
-  return LinearGradient(
-    begin: AlignmentDirectional.topStart,
-    end: AlignmentDirectional.bottomEnd,
-    colors: <Color>[
-      Color.lerp(
-        scheme.surfaceContainerLow,
-        scheme.primaryContainer,
-        dark ? 0.30 : 0.36,
-      )!,
-      scheme.surfaceContainerLow,
-    ],
   );
 }
 

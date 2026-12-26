@@ -114,10 +114,14 @@ class PageFrame extends StatelessWidget {
                               const SizedBox(height: 18),
                             ],
                             titleWidget ??
-                                Text(
-                                  title,
-                                  style: theme.textTheme.headlineMedium
-                                      ?.copyWith(letterSpacing: -0.5),
+                                Semantics(
+                                  header: true,
+                                  child: Text(
+                                    title,
+                                    style: constraints.maxWidth < 560
+                                        ? theme.textTheme.headlineLarge
+                                        : theme.textTheme.displaySmall,
+                                  ),
                                 ),
                             if (subtitle != null) ...<Widget>[
                               const SizedBox(height: 8),
@@ -156,7 +160,10 @@ class PageFrame extends StatelessWidget {
                           children: <Widget>[
                             Expanded(child: heading),
                             const SizedBox(width: 16),
-                            Wrap(spacing: 8, runSpacing: 8, children: actions),
+                            ConstrainedBox(
+                              constraints: BoxConstraints(maxWidth: constraints.maxWidth * .55),
+                              child: Wrap(spacing: 8, runSpacing: 8, children: actions),
+                            ),
                           ],
                         );
                       },
@@ -239,19 +246,7 @@ class SubPage extends StatelessWidget {
           title: title,
           subtitle: subtitle,
           actions: actions,
-          header: Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: TextButton.icon(
-              onPressed: () => Navigator.of(context).maybePop(),
-              icon: const Icon(LucideIcons.arrowLeftDir, size: 18),
-              label: Text(backLabel),
-              style: TextButton.styleFrom(
-                alignment: AlignmentDirectional.centerStart,
-                padding: const EdgeInsetsDirectional.fromSTEB(4, 10, 16, 10),
-                foregroundColor: Theme.of(context).colorScheme.primary,
-              ),
-            ),
-          ),
+          backLabel: backLabel,
           slivers: slivers,
           child: child,
         ),
@@ -423,7 +418,7 @@ class ContentHeading extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final heading = Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: subtitle == null ? CrossAxisAlignment.center : CrossAxisAlignment.start,
       children: [
         if (icon != null) ...[
           RowLeadingIcon(icon!, size: 32),
@@ -483,8 +478,7 @@ class ContentHeading extends StatelessWidget {
   }
 }
 
-/// A grouped Material 3 tonal list surface, with separators only between
-/// neighbouring entries.
+/// Joined Material 3 list items. Each row owns its ink and focus surface.
 class ContentList extends StatelessWidget {
   const ContentList({required this.children, super.key});
   final List<Widget> children;
@@ -492,31 +486,25 @@ class ContentList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return M3ECard(
-      variant: M3ECardVariant.filled,
-      padding: EdgeInsets.zero,
-      elevation: 0,
-      borderRadius: BorderRadius.circular(VoidlineRadii.card),
-      color: scheme.surfaceContainerLow,
-      clipBehavior: Clip.antiAlias,
-      child: Material(
-        type: MaterialType.transparency,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (var index = 0; index < children.length; index++) ...[
-              if (index > 0)
-                Divider(
-                  height: 1,
-                  indent: RowInsets.horizontal,
-                  endIndent: RowInsets.horizontal,
-                  color: VoidlineTokens.of(context).hairline,
-                ),
-              children[index],
-            ],
-          ],
-        ),
-      ),
+    const outer = Radius.circular(VoidlineRadii.card);
+    const inner = Radius.circular(VoidlineRadii.joined);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 2,
+      children: [
+        for (final (index, child) in children.indexed)
+          Material(
+            key: child.key == null ? null : ValueKey<Key>(child.key!),
+            color: scheme.sheet,
+            borderRadius: BorderRadius.vertical(
+              top: index == 0 ? outer : inner,
+              bottom: index == children.length - 1 ? outer : inner,
+            ),
+            clipBehavior: Clip.antiAlias,
+            animationDuration: VoidlineMotion.of(context, VoidlineMotion.base),
+            child: child,
+          ),
+      ],
     );
   }
 }
@@ -563,8 +551,8 @@ class ContentGroup extends StatelessWidget {
                 header: true,
                 child: Text(
                   title,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: theme.colorScheme.primary,
                   ),
                 ),
               ),
@@ -1278,6 +1266,7 @@ class Panel extends StatefulWidget {
     this.padding = const EdgeInsets.all(20),
     this.color,
     this.gradient,
+    this.radius = VoidlineRadii.card,
     this.onTap,
     this.accent,
     super.key,
@@ -1287,6 +1276,7 @@ class Panel extends StatefulWidget {
   final EdgeInsetsGeometry padding;
   final Color? color;
   final Gradient? gradient;
+  final double radius;
   final VoidCallback? onTap;
   final Color? accent;
 
@@ -1311,7 +1301,7 @@ class _PanelState extends State<Panel> {
         onTap: widget.onTap,
         onHover: (value) => setState(() => _hovered = value),
         onFocusChange: (value) => setState(() => _focused = value),
-        borderRadius: BorderRadius.circular(VoidlineRadii.card),
+        borderRadius: BorderRadius.circular(widget.radius),
         child: panelChild,
       );
     }
@@ -1320,7 +1310,7 @@ class _PanelState extends State<Panel> {
       duration: VoidlineMotion.of(context, VoidlineMotion.fast),
       curve: VoidlineMotion.standard,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(VoidlineRadii.card),
+        borderRadius: BorderRadius.circular(widget.radius),
         boxShadow: lifted
             ? <BoxShadow>[
                 BoxShadow(
@@ -1334,10 +1324,10 @@ class _PanelState extends State<Panel> {
       child: Material(
         color: widget.gradient != null
             ? Colors.transparent
-            : widget.color ?? theme.colorScheme.surfaceContainerLow,
+            : widget.color ?? theme.colorScheme.sheet,
         animationDuration: VoidlineMotion.of(context, VoidlineMotion.base),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(VoidlineRadii.card),
+          borderRadius: BorderRadius.circular(widget.radius),
           side: BorderSide(
             width: focused ? 2 : 0,
             color: focused ? theme.colorScheme.primary : Colors.transparent,
@@ -1349,7 +1339,7 @@ class _PanelState extends State<Panel> {
             : Ink(
                 decoration: BoxDecoration(
                   gradient: widget.gradient,
-                  borderRadius: BorderRadius.circular(VoidlineRadii.card),
+                  borderRadius: BorderRadius.circular(widget.radius),
                 ),
                 child: panelChild,
               ),
@@ -1404,47 +1394,11 @@ class SectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Container(
-          width: 36,
-          height: 36,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: theme.colorScheme.primaryContainer,
-            borderRadius: BorderRadius.circular(VoidlineRadii.chip),
-          ),
-          child: Icon(
-            icon,
-            size: 18,
-            color: theme.colorScheme.onPrimaryContainer,
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.only(top: 3),
-                child: Text(title, style: theme.textTheme.titleMedium),
-              ),
-              if (subtitle != null) ...<Widget>[
-                const SizedBox(height: 4),
-                Text(
-                  subtitle!,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-        if (trailing != null) ...<Widget>[const SizedBox(width: 12), trailing!],
-      ],
+    return ContentHeading(
+      title: title,
+      icon: icon,
+      subtitle: subtitle,
+      trailing: trailing,
     );
   }
 }
@@ -1864,17 +1818,15 @@ class RowLeadingIcon extends StatelessWidget {
         height: size,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: emphasized
-              ? scheme.primaryContainer
-              : scheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(size * 0.36),
+          color: emphasized ? scheme.primary : scheme.inset,
+          borderRadius: BorderRadius.circular(emphasized ? size / 2 : size / 3),
         ),
         child: Icon(
           icon,
           size: size * 0.5,
           color: emphasized
-              ? scheme.onPrimaryContainer
-              : scheme.onSurfaceVariant,
+              ? scheme.onPrimary
+              : scheme.primary,
         ),
       ),
     );
@@ -2023,7 +1975,7 @@ class MetaChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: dim
             ? scheme.surfaceContainerHigh.withValues(alpha: 0.4)
-            : scheme.surfaceContainerHigh.withValues(alpha: 0.66),
+            : scheme.sheet.withValues(alpha: .8),
         borderRadius: BorderRadius.circular(VoidlineRadii.pill),
       ),
       child: Padding(

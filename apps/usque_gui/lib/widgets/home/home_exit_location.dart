@@ -419,7 +419,7 @@ class _DesktopLocation extends StatelessWidget {
           child: Icon(LucideIcons.mapPin, size: 16, color: muted),
         ),
         const SizedBox(width: VoidlineSpace.xs),
-        Flexible(
+        Expanded(
           child: _ExitText(view: view, muted: view.muted),
         ),
         if (view.interactive) ...[
@@ -458,13 +458,14 @@ class _DesktopLocation extends StatelessWidget {
     }
     return Tooltip(
       message: strings.get('exit_change'),
-      child: ActionRow(
-        key: const ValueKey('home-exit-location'),
-        onTap: onOpen,
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        minHeight: 32,
-        child: Align(
-          alignment: AlignmentDirectional.centerStart,
+      child: Material(
+        color: theme.colorScheme.sheet.withValues(alpha: .85),
+        borderRadius: BorderRadius.circular(VoidlineRadii.control),
+        child: ActionRow(
+          key: const ValueKey('home-exit-location'),
+          onTap: onOpen,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          minHeight: 48,
           child: content,
         ),
       ),
@@ -496,15 +497,15 @@ class _CompactLocation extends StatelessWidget {
     );
     if (view.interactive) {
       chip = Material(
-        color: theme.colorScheme.surfaceContainerHigh,
+        color: theme.colorScheme.sheet,
         shape: const StadiumBorder(),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onOpen,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 40),
+            constraints: const BoxConstraints(minHeight: 48),
             child: Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(12, 6, 10, 6),
+              padding: const EdgeInsetsDirectional.fromSTEB(18, 8, 16, 8),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [

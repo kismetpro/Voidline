@@ -11,6 +11,7 @@ import '../models/app_models.dart';
 import '../models/onboarding_models.dart';
 import '../state/app_controller.dart';
 import '../ui/components.dart';
+import '../ui/connection_motif.dart';
 import '../ui/voidline_motion.dart';
 import '../ui/voidline_theme.dart';
 import '../widgets/controller_selector.dart';
@@ -1127,21 +1128,27 @@ class _BrandMotifPainter extends CustomPainter {
     final Offset center = size.center(Offset.zero);
     final double outer = size.shortestSide / 2;
 
-    canvas.drawCircle(
-      center,
-      outer,
+    final motif = connectionMotif(center, outer);
+    canvas.drawPath(motif, Paint()..color = accent.withValues(alpha: .09));
+    canvas.drawPath(
+      motif,
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1
-        ..color = track.withValues(alpha: 0.5),
+        ..color = accent.withValues(alpha: .18),
     );
     canvas.drawCircle(
       center,
-      outer * 0.72,
+      outer * .72,
+      Paint()..color = accent.withValues(alpha: .07),
+    );
+    canvas.drawCircle(
+      center,
+      outer * .54,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.4
-        ..color = accent.withValues(alpha: 0.28),
+        ..strokeWidth = 4
+        ..color = track.withValues(alpha: .15),
     );
     // Counter-clockwise from the top, so the arc grows across the side of
     // the ring that stays inside the pane.
@@ -1152,25 +1159,10 @@ class _BrandMotifPainter extends CustomPainter {
       false,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.4
+        ..strokeWidth = 4
         ..strokeCap = StrokeCap.round
-        ..color = accent.withValues(alpha: 0.5),
+        ..color = accent.withValues(alpha: .8),
     );
-
-    final Paint tick = Paint()
-      ..strokeWidth = 1.2
-      ..strokeCap = StrokeCap.round
-      ..color = track.withValues(alpha: 0.65);
-    for (int i = 0; i < 48; i += 1) {
-      final double angle = -math.pi / 2 + (i / 48) * 2 * math.pi;
-      final Offset direction = Offset(math.cos(angle), math.sin(angle));
-      final double length = i % 4 == 0 ? 11 : 6;
-      canvas.drawLine(
-        center + direction * (outer * 0.88 - length),
-        center + direction * (outer * 0.88),
-        tick,
-      );
-    }
   }
 
   @override
@@ -1215,12 +1207,12 @@ class _StepIndicator extends StatelessWidget {
                 child: AnimatedContainer(
                   duration: VoidlineMotion.of(context, VoidlineMotion.base),
                   curve: VoidlineMotion.emphasized,
-                  height: 3,
+                  height: 6,
                   margin: EdgeInsetsDirectional.only(
                     end: index == total - 1 ? 0 : 6,
                   ),
                   decoration: BoxDecoration(
-                    color: reached ? tokens.brand : tokens.hairlineStrong,
+                    color: reached ? tokens.brand : tokens.hairline,
                     borderRadius: BorderRadius.circular(3),
                   ),
                 ),

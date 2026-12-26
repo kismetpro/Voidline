@@ -381,22 +381,11 @@ class _ChainProxyScreenState extends State<ChainProxyScreen> {
     final Widget top;
     if (root) {
       final scheme = Theme.of(context).colorScheme;
-      final dark = Theme.of(context).brightness == Brightness.dark;
       top = Panel(
         key: const ValueKey('chain-root-overview'),
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
-        gradient: LinearGradient(
-          begin: AlignmentDirectional.topStart,
-          end: AlignmentDirectional.bottomEnd,
-          colors: <Color>[
-            Color.lerp(
-              scheme.surfaceContainerLow,
-              scheme.primaryContainer,
-              dark ? 0.24 : 0.22,
-            )!,
-            scheme.surfaceContainerLow,
-          ],
-        ),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+        gradient: scheme.heroGradient,
+        radius: VoidlineRadii.hero,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
@@ -404,17 +393,20 @@ class _ChainProxyScreenState extends State<ChainProxyScreen> {
             enableTile,
             if (widget.draftProfile == null) ...<Widget>[
               const SizedBox(height: 8),
-              Divider(height: 1, color: VoidlineTokens.of(context).hairline),
-              const SizedBox(height: 12),
-              ChainCurrentConnection(
-                controller: _app,
-                configuredEnabled: _app.activeProfile.chainEnabled,
-                embedded: true,
+              Material(
+                color: scheme.sheet.withValues(alpha: .78),
+                borderRadius: BorderRadius.circular(VoidlineRadii.control),
+                child: Padding(
+                  padding: const EdgeInsets.all(VoidlineSpace.s),
+                  child: ChainCurrentConnection(
+                    controller: _app,
+                    configuredEnabled: _app.activeProfile.chainEnabled,
+                    embedded: true,
+                  ),
+                ),
               ),
             ],
-            const SizedBox(height: 12),
-            Divider(height: 1, color: VoidlineTokens.of(context).hairline),
-            const SizedBox(height: 12),
+            const SizedBox(height: VoidlineSpace.m),
             ChainSourcePicker(
               controller: _app,
               source: _source,

@@ -6,6 +6,7 @@ import '../models/app_models.dart';
 import '../state/app_controller.dart';
 import '../ui/components.dart';
 import '../ui/voidline_motion.dart';
+import '../ui/voidline_theme.dart';
 import 'chain_source_icon.dart';
 
 /// The fixed exit sources, with a compact picker on narrow layouts.
@@ -13,7 +14,7 @@ import 'chain_source_icon.dart';
 /// Sources are grouped by who provides the exit: configurations the user
 /// brings, then services Voidline prepares. The sheet and wide-layout choices
 /// show unavailable sources with their reason. The compact trigger keeps the
-/// selected choice's dimensions below the heading.
+/// selected chip visible below the group heading.
 class ChainSourcePicker extends StatelessWidget {
   const ChainSourcePicker({
     required this.controller,
@@ -178,6 +179,8 @@ class ChainSourcePicker extends StatelessWidget {
       child: ListTile(
         key: ValueKey('chain-source-option-${option.wire}'),
         selected: selected,
+        selectedTileColor: theme.colorScheme.primaryContainer,
+        selectedColor: theme.colorScheme.onPrimaryContainer,
         enabled: enabled,
         leading: ChainSourceIcon(source: option, size: 18, color: foreground),
         title: Text(controller.strings.chainSourceLabel(option)),
@@ -206,12 +209,24 @@ class ChainSourcePicker extends StatelessWidget {
             ? theme.colorScheme.primary
             : theme.colorScheme.onSurfaceVariant;
         return ChoiceChip(
-          key: ValueKey(
-            compact ? 'chain-source-picker' : 'chain-source-${option.wire}',
-          ),
+          key: ValueKey(compact ? 'chain-source-picker' : 'chain-source-${option.wire}'),
           // The selection mark follows the name instead of covering the
           // source icon.
           showCheckmark: false,
+          backgroundColor: theme.colorScheme.sheet,
+          selectedColor: theme.colorScheme.primaryContainer,
+          side: BorderSide(
+            color: selected ? theme.colorScheme.primary : Colors.transparent,
+            width: 1.5,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(
+              selected ? VoidlineRadii.control : VoidlineRadii.chip,
+            ),
+          ),
+          labelStyle: theme.textTheme.titleSmall?.copyWith(
+            color: selected ? theme.colorScheme.onPrimaryContainer : foreground,
+          ),
           avatar: ChainSourceIcon(source: option, size: 18, color: foreground),
           label: Row(
             mainAxisSize: MainAxisSize.min,
@@ -234,11 +249,7 @@ class ChainSourcePicker extends StatelessWidget {
             ],
           ),
           selected: selected,
-          tooltip: compact
-              ? strings.chain('source')
-              : enabled
-              ? null
-              : strings.chain('unsupported'),
+          tooltip: compact ? strings.chain('source') : enabled ? null : strings.chain('unsupported'),
           onSelected: enabled
               ? (_) {
                   if (compact) {

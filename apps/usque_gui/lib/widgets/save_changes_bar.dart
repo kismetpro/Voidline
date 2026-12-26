@@ -101,12 +101,14 @@ class SaveChangesBar extends StatelessWidget {
     String? message,
     VoidCallback? onSaveEnabled,
   ) {
+    final failed = validationError != null || error != null;
+    final scheme = theme.colorScheme;
     return Material(
-      color: theme.colorScheme.surface,
+      color: scheme.sheet,
       child: DecoratedBox(
         decoration: BoxDecoration(
           border: Border(
-            top: BorderSide(color: VoidlineTokens.of(context).hairline),
+            top: BorderSide(color: failed ? scheme.error : scheme.outlineVariant.withValues(alpha: .55)),
           ),
         ),
         child: SafeArea(
@@ -160,7 +162,7 @@ class SaveChangesBar extends StatelessWidget {
                               dimension: 18,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : const Icon(LucideIcons.check, size: 18),
+                          : Icon(saved && !dirty ? LucideIcons.checkCheck : LucideIcons.check, size: 18),
                       label: Text(
                         saving
                             ? savingLabel ?? strings.get('saving_changes')

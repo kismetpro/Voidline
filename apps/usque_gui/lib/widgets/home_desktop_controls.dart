@@ -353,8 +353,8 @@ class _OutputControl extends StatelessWidget {
     required this.onChanged,
   });
 
-  /// Icon tile (36) plus its gap (14): where titles and their details start.
-  static const double textIndent = 50;
+  /// Horizontal inset, icon tile and its gap.
+  static const double textIndent = 12 + 36 + 12;
 
   final String title;
   final IconData icon;
@@ -372,7 +372,7 @@ class _OutputControl extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         RowLeadingIcon(icon, emphasized: lit),
-        const SizedBox(width: 14),
+        const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -383,7 +383,7 @@ class _OutputControl extends StatelessWidget {
                   Flexible(
                     child: Text(
                       title,
-                      style: theme.textTheme.titleSmall?.copyWith(
+                      style: theme.textTheme.titleMedium?.copyWith(
                         color: theme.colorScheme.onSurface,
                       ),
                     ),
@@ -400,21 +400,23 @@ class _OutputControl extends StatelessWidget {
         ),
       ],
     );
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(child: label),
-          const SizedBox(width: VoidlineSpace.xs),
-          Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: Semantics(
-              label: title,
-              child: Switch(key: switchKey, value: value, onChanged: onChanged),
-            ),
+    final change = onChanged;
+    return MergeSemantics(
+      child: InkWell(
+        onTap: change == null ? null : () => change(!value),
+        canRequestFocus: false,
+        excludeFromSemantics: true,
+        borderRadius: BorderRadius.circular(VoidlineRadii.card - 4),
+        child: Padding(
+          padding: const EdgeInsets.all(VoidlineSpace.s),
+          child: Row(
+            children: [
+              Expanded(child: label),
+              const SizedBox(width: VoidlineSpace.xs),
+              Switch(key: switchKey, value: value, onChanged: change),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

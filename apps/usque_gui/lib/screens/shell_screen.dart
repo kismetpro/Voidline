@@ -671,6 +671,11 @@ class _ShellScreenState extends State<ShellScreen> {
             Widget rail(ValueChanged<int> onSelected) => NavigationRail(
               extended: extended,
               scrollable: true,
+              backgroundColor: Theme.of(context).colorScheme.sheet,
+              indicatorColor: extended ? Theme.of(context).colorScheme.primaryContainer : null,
+              selectedIconTheme: extended
+                  ? IconThemeData(size: 23, color: Theme.of(context).colorScheme.onPrimaryContainer)
+                  : null,
               minWidth: _railMinWidth,
               minExtendedWidth: _railMinExtendedWidth,
               selectedIndex: navSelected,
@@ -749,7 +754,7 @@ class _ShellScreenState extends State<ShellScreen> {
                       VerticalDivider(
                         width: 1,
                         thickness: 1,
-                        color: VoidlineTokens.of(context).hairline,
+                        color: VoidlineTokens.of(context).hairline.withValues(alpha: .42),
                       ),
                     ],
                     Expanded(
@@ -819,8 +824,7 @@ class _ShellScreenState extends State<ShellScreen> {
 }
 
 /// Top of the rail: the brand aligned with destination icons when the rail is
-/// extended. Theme is chosen in Settings, so the compact rail only keeps the
-/// spacing above its first destination.
+/// extended. A compact rail keeps the same mark without the wordmark.
 class _RailLeading extends StatelessWidget {
   const _RailLeading({required this.extended});
 
@@ -829,7 +833,11 @@ class _RailLeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!extended) {
-      return const SizedBox(width: _railMinWidth, height: 28);
+      return const SizedBox(
+        width: _railMinWidth,
+        height: 60,
+        child: Center(child: UsqueLogo(size: _railLogoSize)),
+      );
     }
 
     return Padding(

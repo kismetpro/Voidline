@@ -45,7 +45,7 @@ class HomePhoneHeader extends StatelessWidget {
                         'Voidline',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleLarge,
+                        style: theme.textTheme.headlineSmall,
                       ),
                     ),
                   ],
@@ -90,16 +90,17 @@ class _AccountChip extends StatelessWidget {
       child: Semantics(
         button: true,
         label: label,
+        onTap: controller.openAccounts,
         excludeSemantics: true,
         child: Material(
           key: const ValueKey('home-account-chip'),
-          color: theme.colorScheme.surfaceContainerHigh,
+          color: theme.colorScheme.sheet,
           shape: const StadiumBorder(),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: controller.openAccounts,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 40),
+              constraints: const BoxConstraints(minHeight: 48),
               child: Padding(
                 padding: const EdgeInsetsDirectional.fromSTEB(10, 6, 14, 6),
                 child: Row(
@@ -108,7 +109,7 @@ class _AccountChip extends StatelessWidget {
                     Icon(
                       LucideIcons.circleUserRound,
                       size: 18,
-                      color: theme.colorScheme.onSurfaceVariant,
+                      color: theme.colorScheme.primary,
                     ),
                     const SizedBox(width: VoidlineSpace.xs - 2),
                     Flexible(

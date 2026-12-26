@@ -3871,7 +3871,7 @@ void main() {
     );
   });
 
-  testWidgets('compact rail hides the brand and holds only destinations', (
+  testWidgets('compact rail aligns the mark and omits the wordmark', (
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;
@@ -3896,7 +3896,8 @@ void main() {
       find.descendant(of: rail, matching: find.text('Voidline')),
       findsNothing,
     );
-    expect(brandIcon, findsNothing);
+    expect(brandIcon, findsOneWidget);
+    expect(tester.getCenter(brandIcon).dx, closeTo(tester.getRect(rail).center.dx, 2));
     expect(
       find.descendant(of: rail, matching: find.byType(IconButton)),
       findsNothing,
