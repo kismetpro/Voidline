@@ -664,6 +664,7 @@ async fn http_chain_to_direct_retry_get_state_failure_preserves_old_profile_and_
         revision: Some(Uuid::new_v4()),
         endpoint_override: None,
         proton_server_id: None,
+        tor_country: None,
     });
     http_profile.canonicalize_mode();
 

@@ -5594,6 +5594,7 @@ mod tests {
                 source: usque_core::chain_exit::ChainSource::WireguardCustom,
                 endpoint_override: None,
                 proton_server_id: None,
+                tor_country: None,
                 profile_id: Some(Uuid::new_v4()),
                 revision: Some(Uuid::new_v4()),
             }),
