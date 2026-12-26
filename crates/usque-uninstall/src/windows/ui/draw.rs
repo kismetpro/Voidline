@@ -595,7 +595,7 @@ pub(super) fn paint_detail_frame(dc: HDC, viewport: HWND, style: &PaintStyle) {
     } else {
         tones.hairline
     };
-    let width = if focused { STROKE_STRONG } else { 1.0 };
+    let width = if focused { STROKE_STRONG as f32 } else { 1.0 };
     canvas.stroke_rounded(bounds, radius, (width * scale).max(1.0), color(border));
     blit(dc, frame.left, frame.top, &canvas, true);
 }
@@ -664,7 +664,12 @@ pub(super) unsafe extern "system" fn checkbox_proc(
                     mark,
                 );
             } else {
-                canvas.stroke_rounded(bounds, radius, scalef(STROKE_STRONG).max(1.0), outline);
+                canvas.stroke_rounded(
+                    bounds,
+                    radius,
+                    scalef(STROKE_STRONG as f32).max(1.0),
+                    outline,
+                );
             }
             blit(dc, left, top, &canvas, false);
             let old_font = SelectObject(dc, style.font);

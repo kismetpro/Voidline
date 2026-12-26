@@ -624,5 +624,11 @@ mod tests {
             .await
             .expect("Tor stream");
         drop(stream);
+        drop(session);
+        let next = Instant::now() + std::time::Duration::from_secs(60);
+        let session = TorSession::start(directory.path(), Some("US"), None, &cancel, next)
+            .await
+            .expect("reuse Tor cache directory");
+        drop(session);
     }
 }
