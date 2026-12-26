@@ -646,6 +646,10 @@ pub(crate) async fn connect_h2_with_cancellation(
 
 /// Establish CONNECT-IP HTTP/2 over an already connected byte stream. Used by
 /// the embedded Tor helper for its private WARP underlay.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "Tor helper H2 connection carries its stream, identity, timeout and cancellation"
+)]
 pub(crate) async fn connect_h2_over_stream<S>(
     stream: S,
     endpoint: SocketAddr,
