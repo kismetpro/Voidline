@@ -399,6 +399,7 @@ const Map<String, String> kFrCatalog = <String, String>{
   'logs': 'Journaux locaux',
   'export_diagnostics': 'Exporter l’archive de diagnostic',
   'diagnostics_saved': 'Archive de diagnostic enregistrée dans',
+  'telegram_channel': 'Canal Telegram',
   'source_code': 'Code source',
   'license': 'Licence',
   'clear_all_data': 'Effacer toutes les données',

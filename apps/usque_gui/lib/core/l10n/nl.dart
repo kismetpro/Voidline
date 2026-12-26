@@ -393,6 +393,7 @@ const Map<String, String> kNlCatalog = <String, String>{
   'logs': 'Lokale logboeken',
   'export_diagnostics': 'Diagnostisch pakket exporteren',
   'diagnostics_saved': 'Diagnostisch pakket opgeslagen in',
+  'telegram_channel': 'Telegram-kanaal',
   'source_code': 'Broncode',
   'license': 'Licentie',
   'clear_all_data': 'Alle gegevens wissen',

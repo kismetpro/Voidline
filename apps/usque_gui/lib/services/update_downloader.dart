@@ -326,7 +326,7 @@ class UpdateDownloader {
           segments[3] == 'download' &&
           segments[5] == package.name &&
           package.name ==
-              'usque-${segments[4]}-${package.platform}-${package.variant}'
+              'voidline-${segments[4]}-${package.platform}-${package.variant}'
                   '$expectedExtension';
       if (!exactRepositoryAsset) {
         throw const UpdateDownloadException(
@@ -368,7 +368,7 @@ class UpdateDownloader {
 
   bool _isManagedFile(File file) {
     final name = file.uri.pathSegments.last;
-    return name.startsWith('usque-v') &&
+    return name.startsWith('voidline-v') &&
         (name.endsWith('.msi') ||
             name.endsWith('.apk') ||
             name.endsWith('.AppImage') ||

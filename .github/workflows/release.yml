@@ -783,13 +783,13 @@ jobs:
           mkdir -p "$output"
           source_dir="apps/usque_gui/build/app/outputs/flutter-apk"
           cp "$source_dir/app-arm64-v8a-release.apk" \
-            "$output/usque-$RELEASE_TAG-android-arm64-v8a.apk"
+            "$output/voidline-$RELEASE_TAG-android-arm64-v8a.apk"
           cp "$source_dir/app-x86_64-release.apk" \
-            "$output/usque-$RELEASE_TAG-android-x86_64.apk"
+            "$output/voidline-$RELEASE_TAG-android-x86_64.apk"
           cp "$source_dir/app-armeabi-v7a-release.apk" \
-            "$output/usque-$RELEASE_TAG-android-armeabi-v7a.apk"
+            "$output/voidline-$RELEASE_TAG-android-armeabi-v7a.apk"
           cp "$source_dir/app-release.apk" \
-            "$output/usque-$RELEASE_TAG-android-universal.apk"
+            "$output/voidline-$RELEASE_TAG-android-universal.apk"
 
       - name: Verify APK signatures and certificate identity
         shell: bash
@@ -919,12 +919,12 @@ jobs:
       - name: Attest the verified native DMG
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: ${{ runner.temp }}/mac-dmg/usque-${{ env.RELEASE_TAG }}-macos-${{ matrix.arch }}.dmg
+          subject-path: ${{ runner.temp }}/mac-dmg/voidline-${{ env.RELEASE_TAG }}-macos-${{ matrix.arch }}.dmg
       - name: Stage only the signed image
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: usque-release-macos-${{ matrix.arch }}
-          path: ${{ runner.temp }}/mac-dmg/usque-${{ env.RELEASE_TAG }}-macos-${{ matrix.arch }}.dmg
+          path: ${{ runner.temp }}/mac-dmg/voidline-${{ env.RELEASE_TAG }}-macos-${{ matrix.arch }}.dmg
           if-no-files-found: error
       - name: Keep the signed connector for the job that signs all six package headers
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -1021,7 +1021,7 @@ jobs:
         run: |
           set -euo pipefail
           for arch in arm64 x86_64; do
-            gh attestation verify "$RUNNER_TEMP/candidate/usque-$RELEASE_TAG-macos-$arch.dmg" \
+            gh attestation verify "$RUNNER_TEMP/candidate/voidline-$RELEASE_TAG-macos-$arch.dmg" \
               --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" \
               --source-ref "refs/tags/$RELEASE_TAG" --source-digest "$GITHUB_SHA" \
               --signer-digest "$GITHUB_SHA" --predicate-type https://slsa.dev/provenance/v1 --deny-self-hosted-runners
@@ -1125,13 +1125,13 @@ jobs:
       - name: Attest macOS arm64 SPDX SBOM
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: ${{ runner.temp }}/candidate/usque-${{ env.RELEASE_TAG }}-macos-arm64.dmg
-          sbom-path: ${{ runner.temp }}/candidate/usque-${{ env.RELEASE_TAG }}-macos-arm64.dmg.spdx.json
+          subject-path: ${{ runner.temp }}/candidate/voidline-${{ env.RELEASE_TAG }}-macos-arm64.dmg
+          sbom-path: ${{ runner.temp }}/candidate/voidline-${{ env.RELEASE_TAG }}-macos-arm64.dmg.spdx.json
       - name: Attest macOS x86_64 SPDX SBOM
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: ${{ runner.temp }}/candidate/usque-${{ env.RELEASE_TAG }}-macos-x86_64.dmg
-          sbom-path: ${{ runner.temp }}/candidate/usque-${{ env.RELEASE_TAG }}-macos-x86_64.dmg.spdx.json
+          subject-path: ${{ runner.temp }}/candidate/voidline-${{ env.RELEASE_TAG }}-macos-x86_64.dmg
+          sbom-path: ${{ runner.temp }}/candidate/voidline-${{ env.RELEASE_TAG }}-macos-x86_64.dmg.spdx.json
 
       - name: Attest Linux and connector candidate provenance
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
@@ -1145,86 +1145,86 @@ jobs:
       - name: Attest x64-v2 MSI SBOM
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: ${{ runner.temp }}/candidate/usque-${{ env.RELEASE_TAG }}-windows-x64-v2.msi
-          sbom-path: ${{ runner.temp }}/candidate/usque-${{ env.RELEASE_TAG }}-windows-x64-v2.msi.spdx.json
+          subject-path: ${{ runner.temp }}/candidate/voidline-${{ env.RELEASE_TAG }}-windows-x64-v2.msi
+          sbom-path: ${{ runner.temp }}/candidate/voidline-${{ env.RELEASE_TAG }}-windows-x64-v2.msi.spdx.json
 
       - name: Attest ARM64 MSI SBOM
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: ${{ runner.temp }}/candidate/usque-${{ env.RELEASE_TAG }}-windows-arm64.msi
-          sbom-path: ${{ runner.temp }}/candidate/usque-${{ env.RELEASE_TAG }}-windows-arm64.msi.spdx.json
+          subject-path: ${{ runner.temp }}/candidate/voidline-${{ env.RELEASE_TAG }}-windows-arm64.msi
+          sbom-path: ${{ runner.temp }}/candidate/voidline-${{ env.RELEASE_TAG }}-windows-arm64.msi.spdx.json
 
       - name: Attest x64-v2 installer bundle SBOM
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: ${{ runner.temp }}/candidate/usque-${{ env.RELEASE_TAG }}-windows-x64-v2.exe
-          sbom-path: ${{ runner.temp }}/candidate/usque-${{ env.RELEASE_TAG }}-windows-x64-v2.exe.spdx.json
+          subject-path: ${{ runner.temp }}/candidate/voidline-${{ env.RELEASE_TAG }}-windows-x64-v2.exe
+          sbom-path: ${{ runner.temp }}/candidate/voidline-${{ env.RELEASE_TAG }}-windows-x64-v2.exe.spdx.json
 
       - name: Attest ARM64 installer bundle SBOM
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: ${{ runner.temp }}/candidate/usque-${{ env.RELEASE_TAG }}-windows-arm64.exe
-          sbom-path: ${{ runner.temp }}/candidate/usque-${{ env.RELEASE_TAG }}-windows-arm64.exe.spdx.json
+          subject-path: ${{ runner.temp }}/candidate/voidline-${{ env.RELEASE_TAG }}-windows-arm64.exe
+          sbom-path: ${{ runner.temp }}/candidate/voidline-${{ env.RELEASE_TAG }}-windows-arm64.exe.spdx.json
 
       - name: Attest arm64-v8a APK SBOM
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: ${{ runner.temp }}/candidate/usque-${{ env.RELEASE_TAG }}-android-arm64-v8a.apk
-          sbom-path: ${{ runner.temp }}/candidate/usque-${{ env.RELEASE_TAG }}-android-arm64-v8a.apk.spdx.json
+          subject-path: ${{ runner.temp }}/candidate/voidline-${{ env.RELEASE_TAG }}-android-arm64-v8a.apk
+          sbom-path: ${{ runner.temp }}/candidate/voidline-${{ env.RELEASE_TAG }}-android-arm64-v8a.apk.spdx.json
 
       - name: Attest Android x86_64 APK SBOM
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: ${{ runner.temp }}/candidate/usque-${{ env.RELEASE_TAG }}-android-x86_64.apk
-          sbom-path: ${{ runner.temp }}/candidate/usque-${{ env.RELEASE_TAG }}-android-x86_64.apk.spdx.json
+          subject-path: ${{ runner.temp }}/candidate/voidline-${{ env.RELEASE_TAG }}-android-x86_64.apk
+          sbom-path: ${{ runner.temp }}/candidate/voidline-${{ env.RELEASE_TAG }}-android-x86_64.apk.spdx.json
 
       - name: Attest Android armeabi-v7a APK SBOM
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: ${{ runner.temp }}/candidate/usque-${{ env.RELEASE_TAG }}-android-armeabi-v7a.apk
-          sbom-path: ${{ runner.temp }}/candidate/usque-${{ env.RELEASE_TAG }}-android-armeabi-v7a.apk.spdx.json
+          subject-path: ${{ runner.temp }}/candidate/voidline-${{ env.RELEASE_TAG }}-android-armeabi-v7a.apk
+          sbom-path: ${{ runner.temp }}/candidate/voidline-${{ env.RELEASE_TAG }}-android-armeabi-v7a.apk.spdx.json
 
       - name: Attest Android universal APK SBOM
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: ${{ runner.temp }}/candidate/usque-${{ env.RELEASE_TAG }}-android-universal.apk
-          sbom-path: ${{ runner.temp }}/candidate/usque-${{ env.RELEASE_TAG }}-android-universal.apk.spdx.json
+          subject-path: ${{ runner.temp }}/candidate/voidline-${{ env.RELEASE_TAG }}-android-universal.apk
+          sbom-path: ${{ runner.temp }}/candidate/voidline-${{ env.RELEASE_TAG }}-android-universal.apk.spdx.json
 
       - name: Attest Linux amd64 AppImage SBOM
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: ${{ runner.temp }}/candidate/usque-${{ env.RELEASE_TAG }}-linux-amd64.AppImage
-          sbom-path: ${{ runner.temp }}/candidate/usque-${{ env.RELEASE_TAG }}-linux-amd64.AppImage.spdx.json
+          subject-path: ${{ runner.temp }}/candidate/voidline-${{ env.RELEASE_TAG }}-linux-amd64.AppImage
+          sbom-path: ${{ runner.temp }}/candidate/voidline-${{ env.RELEASE_TAG }}-linux-amd64.AppImage.spdx.json
 
       - name: Attest Linux amd64 deb SBOM
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: ${{ runner.temp }}/candidate/usque-${{ env.RELEASE_TAG }}-linux-amd64.deb
-          sbom-path: ${{ runner.temp }}/candidate/usque-${{ env.RELEASE_TAG }}-linux-amd64.deb.spdx.json
+          subject-path: ${{ runner.temp }}/candidate/voidline-${{ env.RELEASE_TAG }}-linux-amd64.deb
+          sbom-path: ${{ runner.temp }}/candidate/voidline-${{ env.RELEASE_TAG }}-linux-amd64.deb.spdx.json
 
       - name: Attest Linux amd64 rpm SBOM
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: ${{ runner.temp }}/candidate/usque-${{ env.RELEASE_TAG }}-linux-amd64.rpm
-          sbom-path: ${{ runner.temp }}/candidate/usque-${{ env.RELEASE_TAG }}-linux-amd64.rpm.spdx.json
+          subject-path: ${{ runner.temp }}/candidate/voidline-${{ env.RELEASE_TAG }}-linux-amd64.rpm
+          sbom-path: ${{ runner.temp }}/candidate/voidline-${{ env.RELEASE_TAG }}-linux-amd64.rpm.spdx.json
 
       - name: Attest Linux arm64 AppImage SBOM
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: ${{ runner.temp }}/candidate/usque-${{ env.RELEASE_TAG }}-linux-arm64.AppImage
-          sbom-path: ${{ runner.temp }}/candidate/usque-${{ env.RELEASE_TAG }}-linux-arm64.AppImage.spdx.json
+          subject-path: ${{ runner.temp }}/candidate/voidline-${{ env.RELEASE_TAG }}-linux-arm64.AppImage
+          sbom-path: ${{ runner.temp }}/candidate/voidline-${{ env.RELEASE_TAG }}-linux-arm64.AppImage.spdx.json
 
       - name: Attest Linux arm64 deb SBOM
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: ${{ runner.temp }}/candidate/usque-${{ env.RELEASE_TAG }}-linux-arm64.deb
-          sbom-path: ${{ runner.temp }}/candidate/usque-${{ env.RELEASE_TAG }}-linux-arm64.deb.spdx.json
+          subject-path: ${{ runner.temp }}/candidate/voidline-${{ env.RELEASE_TAG }}-linux-arm64.deb
+          sbom-path: ${{ runner.temp }}/candidate/voidline-${{ env.RELEASE_TAG }}-linux-arm64.deb.spdx.json
 
       - name: Attest Linux arm64 rpm SBOM
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: ${{ runner.temp }}/candidate/usque-${{ env.RELEASE_TAG }}-linux-arm64.rpm
-          sbom-path: ${{ runner.temp }}/candidate/usque-${{ env.RELEASE_TAG }}-linux-arm64.rpm.spdx.json
+          subject-path: ${{ runner.temp }}/candidate/voidline-${{ env.RELEASE_TAG }}-linux-arm64.rpm
+          sbom-path: ${{ runner.temp }}/candidate/voidline-${{ env.RELEASE_TAG }}-linux-arm64.rpm.spdx.json
 
       - name: Attest connector SBOM (linux x86_64)
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2

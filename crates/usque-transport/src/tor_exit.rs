@@ -33,6 +33,8 @@ use usque_core::vpngate::{GateFailure, GateStage, GateStatus, PreparedProfile};
 
 const TOR_CONNECT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
 const TOR_BOOTSTRAP_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(150);
+const TOR_STREAM_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
+const TOR_CIRCUIT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(90);
 
 /// One Arti client owns its state directory exclusively. Sessions that share
 /// a cache root are serialized until the previous client is dropped.
@@ -245,6 +247,8 @@ impl TorSession {
     ) -> Result<Arc<Self>, TorError> {
         let _ = crate::rustls_provider::ring_provider().install_default();
         let mut prefs = StreamPrefs::new();
+        prefs.ipv4_preferred();
+        prefs.optimistic();
         if let Some(country) = country {
             let code =
                 arti_client::CountryCode::from_str(country).map_err(|_| TorError::Configuration)?;
@@ -255,9 +259,25 @@ impl TorSession {
             prefs.exit_country(code);
         }
         let (state, cache) = prepare_directories(cache_dir)?;
-        let config = arti_client::config::TorClientConfigBuilder::from_directories(state, cache)
-            .build()
-            .map_err(|_| TorError::Configuration)?;
+        let mut builder =
+            arti_client::config::TorClientConfigBuilder::from_directories(state, cache);
+        // A Tor helper connects over a temporary WARP underlay and may need to
+        // build a strict-country circuit. Keep Arti's own timeouts generous so
+        // the caller's round deadline remains the only short cutoff.
+        builder
+            .stream_timeouts()
+            .connect_timeout(TOR_STREAM_TIMEOUT);
+        builder
+            .circuit_timing()
+            .request_timeout(TOR_CIRCUIT_TIMEOUT);
+        builder.download_schedule().retry_certs().attempts(8);
+        builder.download_schedule().retry_certs().parallelism(3);
+        builder.download_schedule().retry_microdescs().attempts(8);
+        builder
+            .download_schedule()
+            .retry_microdescs()
+            .parallelism(8);
+        let config = builder.build().map_err(|_| TorError::Configuration)?;
         let lock = cache_lock(cache_dir);
         let guard = tokio::select! {
             biased;
@@ -293,15 +313,35 @@ impl TorSession {
                 }
             },
         }
-        // Prefer IPv4 for target connections; Tor exits can still resolve
-        // hostnames and IP literals with the chosen country preference.
-        prefs.ipv4_preferred();
         Ok(Arc::new(Self {
             client: Box::new(TorClientHandle(client)),
             prefs,
             cancellation: cancellation.child_token(),
             _lock: StdMutex::new(Some(guard)),
         }))
+    }
+
+    async fn connect_with_prefs(
+        &self,
+        host: &str,
+        port: u16,
+        prefs: &StreamPrefs,
+        deadline: Instant,
+        cancel: &CancellationToken,
+    ) -> Result<arti_client::DataStream, DialError> {
+        tokio::select! {
+            biased;
+            _ = cancel.cancelled() => Err(DialError::Cancelled),
+            _ = self.cancellation.cancelled() => Err(DialError::Closed),
+            _ = tokio::time::sleep_until(deadline) => Err(DialError::Timeout),
+            result = self.client.connect(host, port, prefs) => match result {
+                Ok(stream) => Ok(stream),
+                Err(error) => {
+                    tracing::debug!(kind = ?error.kind(), "Tor stream failed");
+                    Err(DialError::Closed)
+                }
+            },
+        }
     }
 
     pub(crate) async fn connect(
@@ -311,19 +351,23 @@ impl TorSession {
         deadline: Instant,
         cancel: &CancellationToken,
     ) -> Result<arti_client::DataStream, DialError> {
-        tokio::select! {
-            biased;
-            _ = cancel.cancelled() => Err(DialError::Cancelled),
-            _ = self.cancellation.cancelled() => Err(DialError::Closed),
-            _ = tokio::time::sleep_until(deadline) => Err(DialError::Timeout),
-            result = self.client.connect(host, port, &self.prefs) => match result {
-                Ok(stream) => Ok(stream),
-                Err(error) => {
-                    tracing::debug!(kind = ?error.kind(), "Tor stream failed");
-                    Err(DialError::Closed)
-                }
-            },
-        }
+        self.connect_with_prefs(host, port, &self.prefs, deadline, cancel)
+            .await
+    }
+
+    /// Open one helper stream on a fresh Tor circuit. A retry after a
+    /// transient failure must not reuse the broken exit circuit.
+    pub(crate) async fn connect_fresh(
+        &self,
+        host: &str,
+        port: u16,
+        deadline: Instant,
+        cancel: &CancellationToken,
+    ) -> Result<arti_client::DataStream, DialError> {
+        let mut prefs = self.prefs.clone();
+        prefs.new_isolation_group();
+        self.connect_with_prefs(host, port, &prefs, deadline, cancel)
+            .await
     }
 }
 
@@ -337,6 +381,7 @@ impl Drop for TorSession {
 fn tor_prefs(country: Option<&str>) -> Result<StreamPrefs, DialError> {
     let mut prefs = StreamPrefs::new();
     prefs.ipv4_preferred();
+    prefs.optimistic();
     if let Some(country) = country {
         let code =
             arti_client::CountryCode::from_str(country).map_err(|_| DialError::InvalidTarget)?;
@@ -605,9 +650,10 @@ mod tests {
 
     #[test]
     fn country_preferences_validate_iso_codes() {
-        assert!(tor_prefs(Some("JP")).is_ok());
+        let prefs = tor_prefs(Some("JP")).unwrap();
+        assert!(prefs.is_optimistic());
         assert!(tor_prefs(Some("jp")).is_err());
-        assert!(tor_prefs(None).is_ok());
+        assert!(tor_prefs(None).unwrap().is_optimistic());
     }
 
     #[tokio::test]

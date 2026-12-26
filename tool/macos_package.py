@@ -58,7 +58,7 @@ def artifact_name(version: str, architecture: str, *, test_tun: bool = False) ->
     if VERSION.fullmatch(version) is None or architecture not in ARCHITECTURES:
         raise ValueError("Invalid macOS package identity")
     suffix = "-tun-test" if test_tun else ""
-    return f"usque-v{version}-macos-{architecture}{suffix}.dmg"
+    return f"voidline-v{version}-macos-{architecture}{suffix}.dmg"
 
 
 def digest(path: Path) -> str:

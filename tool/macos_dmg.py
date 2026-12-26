@@ -1,6 +1,6 @@
 """Lay out and assemble the macOS drag-to-Applications disk image.
 
-The Finder window shows only Usque.app and an Applications link over a branded
+The Finder window shows only Voidline.app and an Applications link over a branded
 background. Its `.DS_Store` is written with the hash-locked `ds_store` and
 `mac_alias` packages from `tool/macos_dmg_requirements.lock`; no Finder
 scripting or GUI session is involved. Only the classic background alias is
@@ -32,7 +32,7 @@ ASSETS = ROOT / "packaging/macos/dmg"
 APP_ICONSET = ROOT / "apps/usque_gui/macos/Runner/Assets.xcassets/AppIcon.appiconset"
 REQUIREMENTS = "tool/macos_dmg_requirements.lock"
 
-APP = "Usque.app"
+APP = "Voidline.app"
 APPLICATIONS = "Applications"
 BACKGROUND = ".background.tiff"
 VOLUME_ICON = ".VolumeIcon.icns"
@@ -422,7 +422,7 @@ def create_disk_image(
     *,
     inspect_app: Callable[[Path], None] | None = None,
 ) -> None:
-    """Build a compressed image from a staged volume containing only Usque.app.
+    """Build a compressed image from a staged volume containing only Voidline.app.
 
     The staged app is copied by hdiutil exactly as before; the layout is
     written on a scratch read-write image, then the converted image is mounted
@@ -430,7 +430,7 @@ def create_disk_image(
     """
     require_layout_libraries()
     if {path.name for path in volume.iterdir()} != {APP}:
-        raise ValueError("The staged disk-image volume must contain only Usque.app")
+        raise ValueError("The staged disk-image volume must contain only Voidline.app")
     if "/" in volume_name or ":" in volume_name or not volume_name.strip():
         raise ValueError("Invalid disk-image volume name")
     work = Path(tempfile.mkdtemp(prefix=".usque-dmg-", dir=image.parent))

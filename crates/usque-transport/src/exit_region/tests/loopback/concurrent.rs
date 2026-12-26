@@ -130,6 +130,7 @@ async fn the_first_of_three_migrations_wins_and_the_others_release_their_sockets
         let winner = race::run(
             lanes,
             Round::new(true, 0),
+            |_| None,
             |lane, cancel, deadline| {
                 let protector = leases.clone();
                 let identity = &identity;

@@ -120,7 +120,7 @@ void main() {
     final directory = await Directory.systemTemp.createTemp(
       'usque-preview-test-',
     );
-    final existing = File('${directory.path}/usque-v1.msi');
+    final existing = File('${directory.path}/voidline-v1.msi');
     try {
       await existing.writeAsString('sentinel');
       final downloader = PreviewUpdateDownloader(engine);

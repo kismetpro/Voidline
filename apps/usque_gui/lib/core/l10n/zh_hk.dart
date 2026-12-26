@@ -339,6 +339,7 @@ const Map<String, String> kZhHkCatalog = <String, String>{
   'logs': '本機日誌',
   'export_diagnostics': '匯出診斷套件',
   'diagnostics_saved': '診斷套件已儲存至',
+  'telegram_channel': 'Telegram 頻道',
   'source_code': '原始碼',
   'license': '授權條款',
   'clear_all_data': '清除所有資料',

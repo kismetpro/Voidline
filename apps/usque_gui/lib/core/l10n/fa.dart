@@ -387,6 +387,7 @@ const Map<String, String> kFaCatalog = <String, String>{
   'logs': 'گزارش‌های محلی',
   'export_diagnostics': 'صادر کردن بستهٔ عیب‌یابی',
   'diagnostics_saved': 'بستهٔ عیب‌یابی در این مسیر ذخیره شد:',
+  'telegram_channel': 'کانال تلگرام',
   'source_code': 'کد منبع',
   'license': 'مجوز',
   'clear_all_data': 'پاک کردن همهٔ داده‌ها',

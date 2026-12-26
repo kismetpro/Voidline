@@ -386,6 +386,7 @@ const Map<String, String> kIdCatalog = <String, String>{
   'logs': 'Log lokal',
   'export_diagnostics': 'Ekspor bundel diagnostik',
   'diagnostics_saved': 'Bundel diagnostik disimpan ke',
+  'telegram_channel': 'Saluran Telegram',
   'source_code': 'Kode sumber',
   'license': 'Lisensi',
   'clear_all_data': 'Hapus semua data',

@@ -110,17 +110,20 @@ def expected_artifact_names(
         raise ContractError(f"unsupported release tag: {tag}")
     expected: dict[str, tuple[str, str]] = {}
     for variant in WINDOWS_VARIANTS:
-        expected[f"usque-{tag}-windows-{variant}.exe"] = ("windows", variant)
-        expected[f"usque-{tag}-windows-{variant}.msi"] = ("windows", variant)
+        expected[f"voidline-{tag}-windows-{variant}.exe"] = ("windows", variant)
+        expected[f"voidline-{tag}-windows-{variant}.msi"] = ("windows", variant)
     for variant in ANDROID_VARIANTS:
-        expected[f"usque-{tag}-android-{variant}.apk"] = ("android", variant)
+        expected[f"voidline-{tag}-android-{variant}.apk"] = ("android", variant)
     if include_linux:
         for architecture in ("amd64", "arm64"):
             for extension in ("AppImage", "deb", "rpm"):
-                expected[f"usque-{tag}-linux-{architecture}.{extension}"] = ("linux", architecture)
+                expected[f"voidline-{tag}-linux-{architecture}.{extension}"] = (
+                    "linux",
+                    architecture,
+                )
     if include_macos:
         for architecture in ("arm64", "x86_64"):
-            expected[f"usque-{tag}-macos-{architecture}.dmg"] = ("macos", architecture)
+            expected[f"voidline-{tag}-macos-{architecture}.dmg"] = ("macos", architecture)
     if include_tunnel_hosts:
         if not include_linux or not include_macos:
             raise ContractError("Tunnel Host requires a complete desktop candidate")

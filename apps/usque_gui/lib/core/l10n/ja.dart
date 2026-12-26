@@ -362,6 +362,7 @@ const Map<String, String> kJaCatalog = <String, String>{
   'logs': 'ローカルログ',
   'export_diagnostics': '診断バンドルをエクスポート',
   'diagnostics_saved': '診断バンドルの保存先',
+  'telegram_channel': 'Telegram チャンネル',
   'source_code': 'ソースコード',
   'license': 'ライセンス',
   'clear_all_data': 'すべてのデータを消去',

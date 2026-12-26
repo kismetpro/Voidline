@@ -55,7 +55,7 @@ enum MaintenanceTests {
   private static func trustAndMetadata() throws {
     do { try MacReleaseTrust.requireConfigured(); try require(false) }
     catch MacMaintenanceError.trustNotConfigured {}
-    let valid = MacExpectedPackage(version: "1.2.3", variant: "arm64", name: "usque-v1.2.3-macos-arm64.dmg", size: 100, sha256: String(repeating: "a", count: 64))
+    let valid = MacExpectedPackage(version: "1.2.3", variant: "arm64", name: "voidline-v1.2.3-macos-arm64.dmg", size: 100, sha256: String(repeating: "a", count: 64))
     try valid.validate(installedVersion: "1.2.2")
     do { try valid.validate(installedVersion: "1.2.3"); try require(false) }
     catch MacMaintenanceError.invalidMetadata {}

@@ -70,7 +70,7 @@ if (-not (Test-Path -LiteralPath $resolvedTransforms -PathType Container)) {
 }
 
 $displayVersion = $Version.TrimStart("v")
-$expectedMsiName = "usque-v$displayVersion-windows-$Variant.msi"
+$expectedMsiName = "voidline-v$displayVersion-windows-$Variant.msi"
 if (-not [StringComparer]::OrdinalIgnoreCase.Equals(
         [IO.Path]::GetFileName($resolvedMsi),
         $expectedMsiName

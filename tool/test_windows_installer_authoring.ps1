@@ -163,9 +163,9 @@ try {
             -LocalizationPath "packaging/windows/loc/$culture.wxl" `
             -OutputPath $include -ExpectedCulture $culture | Out-Null
         $name = if ($culture -eq "en-US") {
-            "usque-v$version-windows-$Variant.msi"
+            "voidline-v$version-windows-$Variant.msi"
         }
-        else { "usque-v$version-windows-$Variant-$culture.msi" }
+        else { "voidline-v$version-windows-$Variant-$culture.msi" }
         $output = Join-Path $msiDirectory $name
         $arguments = @(
             "build", "-arch", $architecture,
@@ -206,10 +206,10 @@ try {
         Write-Output "AUTHORING_MSI_ICE_PASS=$culture"
     }
 
-    $baseMsi = Join-Path $msiDirectory "usque-v$version-windows-$Variant.msi"
+    $baseMsi = Join-Path $msiDirectory "voidline-v$version-windows-$Variant.msi"
     foreach ($culture in @($cultures | Where-Object { $_ -ne "en-US" })) {
         $summary.current_check = "transform/$culture"
-        $localizedMsi = Join-Path $msiDirectory "usque-v$version-windows-$Variant-$culture.msi"
+        $localizedMsi = Join-Path $msiDirectory "voidline-v$version-windows-$Variant-$culture.msi"
         & dotnet tool run wix -- msi transform $baseMsi $localizedMsi `
             -out (Join-Path $transformDirectory "$culture.mst") -t language
         if ($LASTEXITCODE -ne 0) { throw "WiX transform generation failed for $culture." }
@@ -221,7 +221,7 @@ try {
         "EDE480D1-DE1B-4DC5-BE18-084CCABAE9D0"
     }
     else { "33C3EFF5-32C9-4BD6-B923-FA8FF6506CE3" }
-    $bundle = Join-Path $outputRoot "usque-v$version-windows-$Variant.exe"
+    $bundle = Join-Path $outputRoot "voidline-v$version-windows-$Variant.exe"
     & dotnet tool run wix -- build -arch $architecture `
         -ext "WixToolset.BootstrapperApplications.wixext/5.0.2" `
         -define "DisplayVersion=$version" -define "BundleVersion=$version" `
@@ -272,7 +272,7 @@ try {
 
     $summary.current_check = "japanese_ice03_negative_test"
     & (Join-Path $PSScriptRoot "test_windows_msi_localization.ps1") `
-        -MsiPath (Join-Path $msiDirectory "usque-v$version-windows-$Variant-ja-JP.msi")
+        -MsiPath (Join-Path $msiDirectory "voidline-v$version-windows-$Variant-ja-JP.msi")
     $summary.completed_checks += "japanese_ice03_negative_test"
 
     $summary.current_check = "signed_burn_engine_inert_tests"

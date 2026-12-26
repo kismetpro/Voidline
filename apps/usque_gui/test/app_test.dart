@@ -968,14 +968,14 @@ void main() {
     final downloader = RecordingUpdateDownloader(engine);
     final controller = AppController(engine, updateDownloader: downloader);
     await controller.initialize();
-    const path = 'test-update-cache/usque-v0.4.2-android-arm64-v8a.apk';
+    const path = 'test-update-cache/voidline-v0.4.2-android-arm64-v8a.apk';
     controller.updateResult = const UpdateCheckResult(
       available: true,
       version: 'v0.4.2',
       package: UpdatePackage(
-        name: 'usque-v0.4.2-android-arm64-v8a.apk',
+        name: 'voidline-v0.4.2-android-arm64-v8a.apk',
         downloadUrl:
-            'https://github.com/kismetpro/Voidline/releases/download/v0.4.2/usque-v0.4.2-android-arm64-v8a.apk',
+            'https://github.com/kismetpro/Voidline/releases/download/v0.4.2/voidline-v0.4.2-android-arm64-v8a.apk',
         size: 1024,
         sha256:
             'a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5',
@@ -4022,9 +4022,9 @@ void main() {
           releaseUrl:
               'https://github.com/kismetpro/Voidline/releases/tag/v0.4.2',
           package: UpdatePackage(
-            name: 'usque-v0.4.2-windows-x64-v2.msi',
+            name: 'voidline-v0.4.2-windows-x64-v2.msi',
             downloadUrl:
-                'https://github.com/kismetpro/Voidline/releases/download/v0.4.2/usque-v0.4.2-windows-x64-v2.msi',
+                'https://github.com/kismetpro/Voidline/releases/download/v0.4.2/voidline-v0.4.2-windows-x64-v2.msi',
             size: 20 * 1024 * 1024,
             sha256:
                 'a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5',

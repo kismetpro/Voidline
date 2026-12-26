@@ -338,6 +338,7 @@ const Map<String, String> kZhCnCatalog = <String, String>{
   'logs': '本地日志',
   'export_diagnostics': '导出诊断包',
   'diagnostics_saved': '诊断包已保存至',
+  'telegram_channel': 'Telegram 频道',
   'source_code': '源代码',
   'license': '许可证',
   'clear_all_data': '清除全部数据',

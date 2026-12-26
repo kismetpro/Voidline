@@ -396,6 +396,7 @@ const Map<String, String> kDeCatalog = <String, String>{
   'logs': 'Lokale Protokolle',
   'export_diagnostics': 'Diagnosepaket exportieren',
   'diagnostics_saved': 'Diagnosepaket gespeichert unter',
+  'telegram_channel': 'Telegram-Kanal',
   'source_code': 'Quellcode',
   'license': 'Lizenz',
   'clear_all_data': 'Alle Daten löschen',

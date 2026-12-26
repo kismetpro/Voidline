@@ -148,7 +148,7 @@ class LockedLibraryTests(unittest.TestCase):
 
     def mount(self, root: Path, *, alias_volume: str = "Usque", records=None) -> Path:
         mount = root / "Usque"
-        (mount / "Usque.app/Contents").mkdir(parents=True)
+        (mount / "Voidline.app/Contents").mkdir(parents=True)
         (mount / "Applications").symlink_to("/Applications")
         for name in (macos_dmg.BACKGROUND, macos_dmg.VOLUME_ICON):
             (mount / name).write_bytes(b"asset")
@@ -203,7 +203,7 @@ class AssemblyTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             volume = root / "volume"
-            (volume / "Usque.app").mkdir(parents=True)
+            (volume / "Voidline.app").mkdir(parents=True)
             image = root / "usque.dmg"
             events = []
 
@@ -220,7 +220,7 @@ class AssemblyTests(unittest.TestCase):
                     self.assertEqual(arguments[arguments.index("-format") + 1], "UDRW")
                     self.assertEqual(
                         {path.name for path in volume.iterdir()},
-                        {"Usque.app", "Applications", ".background.tiff", ".VolumeIcon.icns"},
+                        {"Voidline.app", "Applications", ".background.tiff", ".VolumeIcon.icns"},
                     )
                     Path(arguments[-1]).write_bytes(b"scratch")
                 elif arguments[:2] == ["hdiutil", "convert"]:
@@ -269,7 +269,7 @@ class AssemblyTests(unittest.TestCase):
                     "hdiutil convert",
                     "attach read-only",
                     "check",
-                    "inspect Usque.app",
+                    "inspect Voidline.app",
                     "detach",
                     "hdiutil verify",
                 ],
@@ -280,14 +280,14 @@ class AssemblyTests(unittest.TestCase):
     def test_extra_staged_files_are_rejected_before_any_tool_runs(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             volume = Path(directory) / "volume"
-            (volume / "Usque.app").mkdir(parents=True)
+            (volume / "Voidline.app").mkdir(parents=True)
             (volume / "READ ME.txt").write_text("notice", encoding="utf-8")
             with (
                 patch.object(macos_dmg, "run") as run,
                 patch.object(macos_dmg, "require_layout_libraries"),
-                self.assertRaisesRegex(ValueError, "only Usque.app"),
+                self.assertRaisesRegex(ValueError, "only Voidline.app"),
             ):
-                macos_dmg.create_disk_image(volume, Path(directory) / "x.dmg", "Usque", "ULMO")
+                macos_dmg.create_disk_image(volume, Path(directory) / "x.dmg", "Voidline", "ULMO")
             run.assert_not_called()
 
     def test_attach_failure_to_mount_is_reported_without_detaching(self) -> None:

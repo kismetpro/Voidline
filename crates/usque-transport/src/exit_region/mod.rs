@@ -33,6 +33,9 @@ use usque_core::vpngate::{
 };
 use usque_core::{AddressFamily, DataPlaneMode, Profile, TransportPolicy};
 
+const TOR_HELPER_CONNECT_ATTEMPTS: usize = 3;
+const TOR_HELPER_H2_TIMEOUT: Duration = Duration::from_secs(25);
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum RegionError {
     #[error("exit_region_missing_helper")]
@@ -287,6 +290,13 @@ impl Round {
     }
 
     fn next_deadline(&mut self) -> Result<Option<Instant>, RegionError> {
+        self.next_deadline_with(None)
+    }
+
+    fn next_deadline_with(
+        &mut self,
+        slice: Option<Duration>,
+    ) -> Result<Option<Instant>, RegionError> {
         let now = Instant::now();
         if now >= self.expires {
             return Err(RegionError::Timeout);
@@ -295,7 +305,8 @@ impl Round {
             return Ok(None);
         }
         self.remaining -= 1;
-        Ok(Some(self.expires.min(now + self.slice)))
+        let slice = slice.unwrap_or(self.slice);
+        Ok(Some(self.expires.min(now + slice)))
     }
 }
 
@@ -695,25 +706,53 @@ impl Attempt<'_> {
             .on_route(None)
             .with_fingerprint(private.tls_fingerprint);
         let result = async {
-            let stream = session
-                .connect(
-                    &host,
-                    endpoint.port(),
-                    self.deadline,
-                    &self.cancel,
-                )
-                .await
-                .map_err(|_| TransportError::from(RegionError::HelperUnavailable))?;
-            let stream = tokio_util::compat::FuturesAsyncReadCompatExt::compat(stream);
-            let h2 = crate::h2::connect_h2_over_stream(
-                stream,
-                endpoint,
-                &private.endpoint.sni,
-                &identity,
-                None,
-                &self.cancel,
-            )
-            .await?;
+            let h2 = {
+                let mut attempts = 0usize;
+                loop {
+                    attempts += 1;
+                    if self.cancel.is_cancelled() {
+                        return Err(TransportError::TunnelClosed);
+                    }
+                    if Instant::now() >= self.deadline {
+                        return Err(RegionError::Timeout.into());
+                    }
+                    let connected = async {
+                        let stream = session
+                            .connect_fresh(&host, endpoint.port(), self.deadline, &self.cancel)
+                            .await
+                            .map_err(|_| TransportError::from(RegionError::HelperUnavailable))?;
+                        let stream =
+                            tokio_util::compat::FuturesAsyncReadCompatExt::compat(stream);
+                        crate::h2::connect_h2_over_stream(
+                            stream,
+                            endpoint,
+                            &private.endpoint.sni,
+                            &identity,
+                            None,
+                            TOR_HELPER_H2_TIMEOUT,
+                            &self.cancel,
+                        )
+                        .await
+                    }
+                    .await;
+                    match connected {
+                        Ok(h2) => break h2,
+                        Err(error) => {
+                            let retryable = !race::terminal(&error)
+                                && !self.cancel.is_cancelled()
+                                && Instant::now() < self.deadline
+                                && attempts < TOR_HELPER_CONNECT_ATTEMPTS;
+                            if !retryable {
+                                return Err(error);
+                            }
+                            tracing::debug!(
+                                attempt = attempts,
+                                "retrying Tor helper stream on a fresh circuit"
+                            );
+                        }
+                    }
+                }
+            };
             let path = crate::netstack::RuntimePath {
                 transport: usque_core::Transport::Http2,
                 endpoint_family: AddressFamily::Ipv4,

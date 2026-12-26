@@ -342,7 +342,7 @@ internal object AndroidMaintenance {
                     !UPDATE_SHA256.matches(sha256) ||
                     platform != "android" ||
                     variant !in UPDATE_VARIANTS ||
-                    name != "usque-$version-android-$variant.apk"
+                    name != "voidline-$version-android-$variant.apk"
                 ) {
                     throw IOException("The Rust update checker returned an invalid Android package.")
                 }

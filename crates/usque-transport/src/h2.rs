@@ -637,6 +637,7 @@ pub(crate) async fn connect_h2_with_cancellation(
         sni,
         identity,
         attempt,
+        CONNECT_TIMEOUT,
         cancellation,
         Some((protector, expected_generation)),
     )
@@ -645,18 +646,33 @@ pub(crate) async fn connect_h2_with_cancellation(
 
 /// Establish CONNECT-IP HTTP/2 over an already connected byte stream. Used by
 /// the embedded Tor helper for its private WARP underlay.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "Tor helper H2 connection carries its stream, identity, timeout and cancellation"
+)]
 pub(crate) async fn connect_h2_over_stream<S>(
     stream: S,
     endpoint: SocketAddr,
     sni: &str,
     identity: &MasqueTlsIdentity,
     attempt: Option<&ConnectionAttemptTelemetry>,
+    connect_timeout: Duration,
     cancellation: &CancellationToken,
 ) -> Result<H2Tunnel, TransportError>
 where
     S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
 {
-    finish_h2_connect(stream, endpoint, sni, identity, attempt, cancellation, None).await
+    finish_h2_connect(
+        stream,
+        endpoint,
+        sni,
+        identity,
+        attempt,
+        connect_timeout,
+        cancellation,
+        None,
+    )
+    .await
 }
 
 #[expect(
@@ -669,6 +685,7 @@ async fn finish_h2_connect<S>(
     sni: &str,
     identity: &MasqueTlsIdentity,
     attempt: Option<&ConnectionAttemptTelemetry>,
+    connect_timeout: Duration,
     cancellation: &CancellationToken,
     generation: Option<(&dyn SocketProtector, u64)>,
 ) -> Result<H2Tunnel, TransportError>
@@ -685,7 +702,7 @@ where
     let tls_result = tokio::select! {
         biased;
         _ = cancellation.cancelled() => return Err(TransportError::TunnelClosed),
-        result = timeout(CONNECT_TIMEOUT, tokio_boring::connect(config, sni, tcp)) => result,
+        result = timeout(connect_timeout, tokio_boring::connect(config, sni, tcp)) => result,
     };
     let tls = match tls_result {
         Ok(Ok(stream)) => stream,
@@ -746,7 +763,7 @@ where
         }
         let request = connect_request()?;
         let (response, stream) = sender.send_request(request, false)?;
-        let response = timeout(CONNECT_TIMEOUT, response)
+        let response = timeout(connect_timeout, response)
             .await
             .map_err(|_| TransportError::ConnectTimeout)??;
         if response.status() != StatusCode::OK {

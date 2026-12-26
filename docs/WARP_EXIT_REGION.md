@@ -117,8 +117,10 @@ the round's progress and, once connected, the kind of source that won, such as
 **Connected through Proton VPN**. Only source kinds and country codes leave the
 connection: never a server address, name, identifier or account. Each source tries one
 candidate at a time. The round allows up to five candidates in 120 seconds,
-with up to 40 seconds per attempt. Ties and simultaneous requests for remaining
-slots favor IPv6, then Proton VPN, then VPN Gate, then Tor. Each IPv6 preset is used only
+with up to 40 seconds per attempt. The Tor helper may use the remaining round
+budget (up to 120 seconds) to bootstrap and build a strict-country circuit.
+Ties and simultaneous requests for remaining slots favor IPv6, then Proton VPN,
+then VPN Gate, then Tor. Each IPv6 preset is used only
 for a temporary WARP session. The configured long-term endpoint stays unchanged.
 A Tor helper bootstraps its own Tor circuit over the temporary WARP session,
 opens a private WARP HTTP/2 CONNECT-IP carrier through the Tor country exit,
@@ -280,7 +282,8 @@ VPN Gate 列表首次由用户手动下载。已有目录后，打开地区页�
 
 Smart 同时启动所有可用来源。即使最后由其他来源胜出，也可能已联系 Proton VPN 和 VPN Gate 志愿者节点。
 首页和设置页会显示本轮进度，建连后显示胜出来源的类型，例如**经 Proton VPN 建立**。对外只提供来源类型和国家代码，不包含节点地址、名称、标识或账号。
-每个来源同时最多尝试一个节点。整轮最多 5 个候选、120 秒，每次最多 40 秒。
+每个来源同时最多尝试一个节点。整轮最多 5 个候选、120 秒，每次最多 40 秒；
+Tor 辅助节点可使用本轮剩余时间（最长 120 秒）完成引导与指定国家电路。
 同一时刻通过或争用剩余名额时，按内置 IPv6、Proton VPN、VPN Gate、Tor 的顺序处理。
 内置 IPv6 仅供 Smart 建立临时 WARP 会话，原有长期端点设置保持不变。
 Tor 辅助节点会先在临时 WARP 会话上引导 Tor 网络，再通过 Tor 国家出口建立一条私有 WARP H2 CONNECT-IP 载波，
