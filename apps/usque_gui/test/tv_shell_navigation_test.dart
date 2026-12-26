@@ -57,13 +57,23 @@ void _expectPower(WidgetTester tester) {
 
 void main() {
   for (final size in [const Size(960, 540), const Size(1280, 720)]) {
-    testWidgets('TV $size starts on power and opens Settings with Select', (tester) async {
+    testWidgets('TV $size starts on power and opens Settings with Select', (
+      tester,
+    ) async {
       final app = await _start(tester, size: size, dark: size.width == 960);
       _expectPower(tester);
       expect(find.byType(NavigationRail), findsNothing);
       expect(find.byType(NavigationBar), findsNothing);
-      expect(tester.widget<AnimatedIndexStack>(find.byType(AnimatedIndexStack)).duration, Duration.zero);
-      final label = find.descendant(of: find.byKey(const ValueKey('home-settings')), matching: find.byType(Text));
+      expect(
+        tester
+            .widget<AnimatedIndexStack>(find.byType(AnimatedIndexStack))
+            .duration,
+        Duration.zero,
+      );
+      final label = find.descendant(
+        of: find.byKey(const ValueKey('home-settings')),
+        matching: find.byType(Text),
+      );
       Focus.of(tester.element(label)).requestFocus();
       await tester.pumpAndSettle();
       await _press(tester, _ok);
@@ -76,8 +86,13 @@ void main() {
     }, variant: _android);
   }
 
-  for (final locale in [LocalePreference.arabic, LocalePreference.simplifiedChinese]) {
-    testWidgets('TV controls stay reachable with $locale and large text', (tester) async {
+  for (final locale in [
+    LocalePreference.arabic,
+    LocalePreference.simplifiedChinese,
+  ]) {
+    testWidgets('TV controls stay reachable with $locale and large text', (
+      tester,
+    ) async {
       final app = await _start(tester, locale: locale, scale: 2);
       final settings = find.byKey(const ValueKey('home-settings'));
       await tester.ensureVisible(settings);

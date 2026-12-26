@@ -411,7 +411,7 @@ class _DesktopLocation extends StatelessWidget {
     final line = Row(
       children: [
         ExcludeSemantics(
-          child: Icon(LucideIcons.waypoints, size: 18, color: muted),
+          child: Icon(LucideIcons.mapPin, size: 16, color: muted),
         ),
         const SizedBox(width: VoidlineSpace.xs),
         Expanded(

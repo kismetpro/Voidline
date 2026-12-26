@@ -703,35 +703,41 @@ void main() {
     app.dispose();
   });
 
-  testWidgets('short windows keep the Settings action reachable with a keyboard', (
-    tester,
-  ) async {
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    for (final height in <double>[375, 450]) {
-      await tester.binding.setSurfaceSize(Size(900, height));
-      final app = qualityApp(QualityEngineStub(), state: 'disconnected');
-      addTearDown(app.dispose);
-      await tester.pumpWidget(
-        host(app, shell: true, scale: 2, disableAnimations: false),
-      );
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-      for (final key in ['home-settings', 'section-home']) {
-        final button = find.byKey(ValueKey(key));
-        await tester.ensureVisible(button);
+  testWidgets(
+    'short windows keep the Settings action reachable with a keyboard',
+    (tester) async {
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      for (final height in <double>[375, 450]) {
+        await tester.binding.setSurfaceSize(Size(900, height));
+        final app = qualityApp(QualityEngineStub(), state: 'disconnected');
+        addTearDown(app.dispose);
+        await tester.pumpWidget(
+          host(app, shell: true, scale: 2, disableAnimations: false),
+        );
         await tester.pumpAndSettle();
-        expect(button.hitTestable(), findsOneWidget);
-        final label = find.descendant(of: button, matching: find.byType(Icon)).first;
-        Focus.of(tester.element(label)).requestFocus();
-        await tester.pump();
-        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-        await tester.pumpAndSettle();
-        expect(app.section, key == 'home-settings' ? AppSection.settings : AppSection.home);
         expect(tester.takeException(), isNull);
+        for (final key in ['home-settings', 'section-home']) {
+          final button = find.byKey(ValueKey(key));
+          await tester.ensureVisible(button);
+          await tester.pumpAndSettle();
+          expect(button.hitTestable(), findsOneWidget);
+          final label = find
+              .descendant(of: button, matching: find.byType(Icon))
+              .first;
+          Focus.of(tester.element(label)).requestFocus();
+          await tester.pump();
+          await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+          await tester.pumpAndSettle();
+          expect(
+            app.section,
+            key == 'home-settings' ? AppSection.settings : AppSection.home,
+          );
+          expect(tester.takeException(), isNull);
+        }
+        await tester.pumpWidget(const SizedBox.shrink());
       }
-      await tester.pumpWidget(const SizedBox.shrink());
-    }
-  });
+    },
+  );
 
   for (final state in <String>[
     'disconnected',

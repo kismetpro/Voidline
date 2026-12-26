@@ -379,9 +379,7 @@ void main() {
     expect(find.byType(StatusPill), findsNothing);
     final ring = tester.getRect(find.byType(ConnectionRing));
     expect(ring.center.dx, closeTo(375 / 2, 0.1));
-    final header = tester.getRect(
-      find.byKey(const ValueKey('home-settings')),
-    );
+    final header = tester.getRect(find.byKey(const ValueKey('home-settings')));
     expect(ring.top, greaterThan(header.bottom + 40));
     final info = tester.getRect(find.byKey(const ValueKey('home-traffic')));
     expect(info.top, greaterThan(ring.bottom));
@@ -579,10 +577,7 @@ void main() {
       await tester.ensureVisible(total);
       await tester.pumpAndSettle();
       expect(total.hitTestable(), findsOneWidget);
-      expect(
-        tester.getRect(total).bottom,
-        lessThanOrEqualTo(568 - 24),
-      );
+      expect(tester.getRect(total).bottom, lessThanOrEqualTo(568 - 24));
       expect(find.byType(NavigationBar), findsNothing);
       expect(tester.takeException(), isNull);
     },

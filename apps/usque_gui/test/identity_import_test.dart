@@ -584,9 +584,7 @@ void main() {
       });
       await tester.pumpWidget(UsqueBootstrap(engine: engine));
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.byKey(const ValueKey('home-settings')),
-      );
+      await tester.tap(find.byKey(const ValueKey('home-settings')));
       await tester.pumpAndSettle();
       final scenes = find.byKey(const ValueKey('settings-scenes'));
       await tester.ensureVisible(scenes);
@@ -831,9 +829,7 @@ void main() {
       });
       await tester.pumpWidget(UsqueBootstrap(engine: engine));
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.byKey(const ValueKey('home-settings')),
-      );
+      await tester.tap(find.byKey(const ValueKey('home-settings')));
       await tester.pumpAndSettle();
       final scenes = find.byKey(const ValueKey('settings-scenes'));
       await tester.ensureVisible(scenes);
@@ -974,9 +970,7 @@ void main() {
       });
       await tester.pumpWidget(UsqueBootstrap(engine: engine));
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.byKey(const ValueKey('home-settings')),
-      );
+      await tester.tap(find.byKey(const ValueKey('home-settings')));
       await tester.pumpAndSettle();
       final scenes = find.byKey(const ValueKey('settings-scenes'));
       await tester.ensureVisible(scenes);
@@ -1154,7 +1148,7 @@ void main() {
 
       expect(engine.imports.single.kind, 'initialize');
       expect(utf8.decode(engine.imports.single.bytes), '{"id":"onboarding"}');
-      expect(find.text('Home'), findsWidgets);
+      expect(find.byKey(const ValueKey('home-settings')), findsOneWidget);
       final preferences = await SharedPreferences.getInstance();
       expect(preferences.getBool('onboarding_complete'), isTrue);
       expect(tester.takeException(), isNull);

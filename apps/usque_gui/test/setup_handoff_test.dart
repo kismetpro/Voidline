@@ -119,7 +119,13 @@ void main() {
 
     expect(await setupLogoAt(0), const Rect.fromLTWH(48, 48, 72, 72));
     await setupLogoAt(1);
-    expect(_setupLogo().hitTestable(), findsNothing);
+    expect(
+      find.ancestor(
+        of: _setupLogo(),
+        matching: find.byWidgetPredicate((w) => w is Opacity && w.opacity == 0),
+      ),
+      findsWidgets,
+    );
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });

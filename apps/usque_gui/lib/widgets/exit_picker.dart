@@ -261,7 +261,9 @@ class _ExitPickerState extends State<_ExitPicker> {
       listenable: app,
       builder: (context, _) => _sized(switch (_proton) {
         final account? => _protonServers(account),
-        null => _exits(context),
+        null => LayoutBuilder(
+          builder: (context, constraints) => _exits(context, constraints),
+        ),
       }),
     ),
   );
@@ -286,18 +288,17 @@ class _ExitPickerState extends State<_ExitPicker> {
           ),
   );
 
-  Widget _exits(BuildContext context) {
+  Widget _exits(BuildContext context, BoxConstraints constraints) {
     final s = app.strings;
     final theme = Theme.of(context);
     final locked = app.networkShortcutsLocked;
     final chainAvailable = ChainSource.values.any(_available);
     final warp = _side == _Side.warp || !chainAvailable;
     final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.3;
-    final compact = MediaQuery.sizeOf(context).height < 480;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (!compact)
+    // Keep the choices reachable with the keyboard up, in landscape or
+    // with large type. The header and actions then scroll with the list.
+    final compact = constraints.maxHeight < (largeText ? 540 : 360);
+    final header = <Widget>[
           Row(
             children: [
               Expanded(
@@ -344,12 +345,41 @@ class _ExitPickerState extends State<_ExitPicker> {
               _search.clear();
             }),
           ),
+    ];
+    final actions = <Widget>[
+        if (!warp || _regionSupported) ...[
+          const Divider(height: 1),
+          LinkRow(
+            key: ValueKey(warp ? 'exit-warp-more' : 'exit-chain-manage'),
+            icon: LucideIcons.slidersHorizontal,
+            title: s.get(warp ? 'region_more' : 'exit_manage_chain'),
+            value: largeText ? null : warp ? s.get('region_sources')
+                : app.activeProfile.chainEnabled ? s.chainSourceLabel(app.activeProfile.chainSource) : null,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+            onTap: locked ? null : warp ? _editRegion : _editChain,
+          ),
+        ],
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!compact) ...header,
         Expanded(
           child: ListView(
             // Each side keeps its own scroll position.
             key: PageStorageKey<_Side>(_side),
             padding: const EdgeInsets.only(top: 12, bottom: 8),
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             children: [
+              // One stable list item keeps the search field mounted as the
+              // keyboard changes the available height.
+              if (compact)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [...header, ...actions],
+                )
+              else
+                const SizedBox.shrink(),
               if (locked)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
@@ -364,13 +394,16 @@ class _ExitPickerState extends State<_ExitPicker> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
                   child: Text(
-                    s.get(
+                    [
+                      if (!warp) s.chain('subtitle'),
+                      s.get(
                       !app.snapshot.isConnected
                           ? 'region_switch_idle'
                           : warp && _regionSupported
                           ? 'region_switch_connected'
                           : 'exit_switch_connected',
                     ),
+                    ].join(' '),
                     key: const ValueKey('exit-picker-note'),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
@@ -381,18 +414,7 @@ class _ExitPickerState extends State<_ExitPicker> {
             ],
           ),
         ),
-        if (!warp || _regionSupported) ...[
-          const Divider(height: 1),
-          LinkRow(
-            key: ValueKey(warp ? 'exit-warp-more' : 'exit-chain-manage'),
-            icon: LucideIcons.slidersHorizontal,
-            title: warp
-                ? 'WARP · ${s.get('region_more')}'
-                : s.get('exit_manage_chain'),
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-            onTap: warp ? _editRegion : _editChain,
-          ),
-        ],
+        if (!compact) ...actions,
       ],
     );
   }
@@ -403,11 +425,14 @@ class _ExitPickerState extends State<_ExitPicker> {
     if (widget.inSheet) {
       return SafeArea(
         top: false,
-        child: SizedBox(
-          height: height * 0.84,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-            child: body,
+        child: Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+          child: SizedBox(
+            height: height * 0.84,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: body,
+            ),
           ),
         ),
       );
@@ -649,12 +674,17 @@ class _ExitPickerState extends State<_ExitPicker> {
       for (final item in library ?? const <ChainProfileSummary>[])
         if (_available(item.source)) item,
     ];
+    // Promote the active configuration without reordering the others.
+    final current = saved.indexWhere(_inUse);
+    if (current > 0) saved.insert(0, saved.removeAt(current));
     final sources = [
       for (final (_, group) in ChainSourcePicker.groups)
         for (final source in group)
           if (!source.isManaged && _available(source)) source,
     ];
+    final torFirst = chained && profile.chainSource == ChainSource.tor;
     return [
+      if (torFirst && _available(ChainSource.tor)) ..._torRows(s, chained, locked),
       if (sources.isNotEmpty) ...[
         if (library == null)
           const LinearProgressIndicator()
@@ -687,7 +717,7 @@ class _ExitPickerState extends State<_ExitPicker> {
           ),
         ),
       ],
-      if (_available(ChainSource.tor)) ..._torRows(s, chained, locked),
+      if (!torFirst && _available(ChainSource.tor)) ..._torRows(s, chained, locked),
       if (_available(ChainSource.vpnGate)) ..._gateRows(s, chained, locked),
     ];
   }

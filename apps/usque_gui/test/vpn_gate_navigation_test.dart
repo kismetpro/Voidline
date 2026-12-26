@@ -111,7 +111,10 @@ void main() {
           expect(find.byType(NavigationBar), findsNothing);
           await tester.binding.handlePopRoute();
           await tester.pumpAndSettle();
-          expect(find.byKey(const ValueKey('exit-chain-manage')), findsOneWidget);
+          expect(
+            find.byKey(const ValueKey('exit-chain-manage')),
+            findsOneWidget,
+          );
           await tester.binding.handlePopRoute();
           await tester.pumpAndSettle();
           expect(find.byKey(const ValueKey('home-settings')), findsOneWidget);
@@ -176,9 +179,7 @@ void main() {
     },
   );
 
-  testWidgets('Back preserves the applied Gate selection', (
-    tester,
-  ) async {
+  testWidgets('Back preserves the applied Gate selection', (tester) async {
     final engine = GateEngine();
     final app = await openGate(tester, engine);
     final node = find.byKey(ValueKey('vpn-gate-node-${server.id}'));
@@ -264,14 +265,8 @@ void main() {
         tester.widget<RadioListTile<(String, String)>>(node).selected,
         isTrue,
       );
-      expect(
-        find.byType(NavigationRail),
-        findsNothing,
-      );
-      expect(
-        find.byType(NavigationBar),
-        findsNothing,
-      );
+      expect(find.byType(NavigationRail), findsNothing);
+      expect(find.byType(NavigationBar), findsNothing);
       expect(tester.takeException(), isNull);
     }
     expect(app.section, AppSection.proxy);

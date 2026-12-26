@@ -257,6 +257,9 @@ void main() {
       expect(_key('exit-gate-JP'), findsNothing);
 
       await _tap(tester, 'exit-side-chain');
+      expect(app.activeProfile.chainEnabled, isFalse);
+      expect(_key('exit-configure-http_proxy'), findsNothing);
+      expect(_key('exit-configure-wireguard_custom'), findsOneWidget);
       // A country whose nodes all failed their test is not offered.
       expect(_key('exit-gate-DE'), findsNothing);
       await _tap(tester, 'exit-gate-JP');
@@ -583,6 +586,21 @@ void main() {
     app.engineCapabilities = _capabilities(region: false, chain: false);
     await open();
     expect(_key('exit-picker-side'), findsNothing);
+  });
+
+  testWidgets('the phone keyboard leaves countries reachable', (tester) async {
+    final (app, _) = await _open(tester, _Engine(), size: const Size(320, 568));
+    addTearDown(tester.view.resetViewInsets);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await tester.pumpAndSettle();
+    final option = _key('exit-region-JP');
+    await tester.dragUntilVisible(option, find.byType(ListView), const Offset(0, -100));
+    await tester.ensureVisible(option);
+    await tester.pumpAndSettle();
+    expect(option.hitTestable(), findsOneWidget);
+    expect(tester.getBottomLeft(option).dy, lessThanOrEqualTo(268));
+    expect(app.activeProfile.regionEnabled, isFalse);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('nothing can be chosen while the connection changes', (

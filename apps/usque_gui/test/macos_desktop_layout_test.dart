@@ -209,7 +209,11 @@ void main() {
             expect(find.byType(NavigationRail), findsNothing);
             expect(find.byType(NavigationBar), findsNothing);
             expect(
-              find.byKey(ValueKey(section == AppSection.home ? 'home-settings' : 'section-home')),
+              find.byKey(
+                ValueKey(
+                  section == AppSection.home ? 'home-settings' : 'section-home',
+                ),
+              ),
               findsOneWidget,
               reason: '${section.name} navigation must remain reachable',
             );

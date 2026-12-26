@@ -100,78 +100,86 @@ Future<void> _loadPlatformFallbackFonts() async {
 }
 
 void main() {
-  testWidgets(
-    'the Home settings action remains reachable in every locale',
-    (tester) async {
-      // This file has its own test isolate, so registered fonts cannot alter
-      // typography in app_test.dart or other widget-test files.
-      await (FontLoader('Manrope')
-            ..addFont(rootBundle.load('assets/fonts/Manrope-Regular.ttf'))
-            ..addFont(rootBundle.load('assets/fonts/Manrope-Medium.ttf'))
-            ..addFont(rootBundle.load('assets/fonts/Manrope-SemiBold.ttf'))
-            ..addFont(rootBundle.load('assets/fonts/Manrope-Bold.ttf')))
-          .load();
-      await _loadPlatformFallbackFonts();
-      tester.view.devicePixelRatio = 1;
-      const safeInsets = FakeViewPadding(left: 12, right: 16, bottom: 24);
-      tester.view.viewPadding = safeInsets;
-      tester.view.padding = safeInsets;
-      addTearDown(tester.view.resetDevicePixelRatio);
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetPadding);
-      addTearDown(tester.view.resetViewPadding);
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      final preferences = LocalePreference.values
-          .where((preference) => preference != LocalePreference.system)
-          .toList(growable: false);
-      final controller = AppController(MethodChannelEngineClient());
-      addTearDown(controller.dispose);
+  testWidgets('the Home settings action remains reachable in every locale', (
+    tester,
+  ) async {
+    // This file has its own test isolate, so registered fonts cannot alter
+    // typography in app_test.dart or other widget-test files.
+    await (FontLoader('Manrope')
+          ..addFont(rootBundle.load('assets/fonts/Manrope-Regular.ttf'))
+          ..addFont(rootBundle.load('assets/fonts/Manrope-Medium.ttf'))
+          ..addFont(rootBundle.load('assets/fonts/Manrope-SemiBold.ttf'))
+          ..addFont(rootBundle.load('assets/fonts/Manrope-Bold.ttf')))
+        .load();
+    await _loadPlatformFallbackFonts();
+    tester.view.devicePixelRatio = 1;
+    const safeInsets = FakeViewPadding(left: 12, right: 16, bottom: 24);
+    tester.view.viewPadding = safeInsets;
+    tester.view.padding = safeInsets;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetPadding);
+    addTearDown(tester.view.resetViewPadding);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final preferences = LocalePreference.values
+        .where((preference) => preference != LocalePreference.system)
+        .toList(growable: false);
+    final controller = AppController(MethodChannelEngineClient());
+    addTearDown(controller.dispose);
 
-      Future<void> verifyMatrix(Size size, double textScaleFactor) async {
-        tester.view.physicalSize = size;
-        tester.platformDispatcher.textScaleFactorTestValue = textScaleFactor;
-        for (final preference in preferences) {
-          controller.localePreference = preference;
-          controller.section = AppSection.home;
-          final strings = AppStrings(preference);
-          final locale = Locale(strings.languageCode);
-          await tester.pumpWidget(
-            MaterialApp(
-              key: ValueKey<String>(
-                'nav-${size.width}-$textScaleFactor-${preference.name}',
-              ),
-              theme: VoidlineTheme.light(),
-              locale: locale,
-              supportedLocales: <Locale>[locale],
-              localizationsDelegates: GlobalMaterialLocalizations.delegates,
-              home: ShellScreen(controller: controller),
+    Future<void> verifyMatrix(Size size, double textScaleFactor) async {
+      tester.view.physicalSize = size;
+      tester.platformDispatcher.textScaleFactorTestValue = textScaleFactor;
+      for (final preference in preferences) {
+        controller.localePreference = preference;
+        controller.section = AppSection.home;
+        final strings = AppStrings(preference);
+        final locale = Locale(strings.languageCode);
+        await tester.pumpWidget(
+          MaterialApp(
+            key: ValueKey<String>(
+              'nav-${size.width}-$textScaleFactor-${preference.name}',
             ),
-          );
-          await tester.pump();
-          await tester.pump(const Duration(milliseconds: 300));
+            theme: VoidlineTheme.light(),
+            locale: locale,
+            supportedLocales: <Locale>[locale],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            home: ShellScreen(controller: controller),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
 
-          expect(
-            tester.takeException(),
-            isNull,
-            reason: '${preference.name} at $size × $textScaleFactor',
-          );
-          final settings = find.byKey(const ValueKey('home-settings'));
-          expect(settings.hitTestable(), findsOneWidget);
-          expect(find.descendant(of: settings, matching: find.text(strings.get('settings'))), findsOneWidget);
-          expect(tester.getSize(settings).height, greaterThanOrEqualTo(48));
-          expect(find.byType(NavigationBar), findsNothing);
-          expect(find.byType(NavigationRail), findsNothing);
-          expect(tester.getSize(find.byKey(const ValueKey('shell-content'))).width, size.width - 28);
-        }
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: '${preference.name} at $size × $textScaleFactor',
+        );
+        final settings = find.byKey(const ValueKey('home-settings'));
+        expect(settings.hitTestable(), findsOneWidget);
+        expect(
+          find.descendant(
+            of: settings,
+            matching: find.text(strings.get('settings')),
+          ),
+          findsOneWidget,
+        );
+        expect(tester.getSize(settings).height, greaterThanOrEqualTo(48));
+        expect(find.byType(NavigationBar), findsNothing);
+        expect(find.byType(NavigationRail), findsNothing);
+        expect(
+          tester.getSize(find.byKey(const ValueKey('shell-content'))).width,
+          size.width - 28,
+        );
       }
+    }
 
-      await verifyMatrix(const Size(320, 800), 1);
-      await verifyMatrix(const Size(360, 800), 1.3);
-      await verifyMatrix(const Size(900, 800), 1.3);
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pump();
-    },
-  );
+    await verifyMatrix(const Size(320, 800), 1);
+    await verifyMatrix(const Size(360, 800), 1.3);
+    await verifyMatrix(const Size(900, 800), 1.3);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
 
   for (final preference in LocalePreference.values.where(
     (value) => value != LocalePreference.system,

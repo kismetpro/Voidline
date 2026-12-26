@@ -3134,7 +3134,8 @@ void main() {
 
     expect(engine.provisioned, isTrue);
     expect(find.text('Home'), findsWidgets);
-    expect(find.text('Default'), findsOneWidget);
+    expect(find.text('Default'), findsNothing);
+    expect(find.byKey(const ValueKey('home-settings')), findsOneWidget);
   });
 
   testWidgets('typing a WARP license key enables Finish setup', (tester) async {
@@ -3757,8 +3758,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(NavigationRail), findsNothing);
       expect(find.byType(NavigationBar), findsNothing);
-      expect(tester.getSize(find.byKey(const ValueKey('shell-content'))).width, width);
-      expect(find.byKey(const ValueKey('home-settings')).hitTestable(), findsOneWidget);
+      expect(
+        tester.getSize(find.byKey(const ValueKey('shell-content'))).width,
+        width,
+      );
+      expect(
+        find.byKey(const ValueKey('home-settings')).hitTestable(),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
     });
   }
@@ -3778,9 +3785,7 @@ void main() {
 
       await tester.pumpWidget(UsqueBootstrap(engine: FakeEngineClient()));
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.byKey(const ValueKey('home-settings')),
-      );
+      await tester.tap(find.byKey(const ValueKey('home-settings')));
       await tester.pumpAndSettle();
 
       final themePicker = find.byWidgetPredicate(
@@ -3835,9 +3840,7 @@ void main() {
         isTrue,
         reason: 'a visible desktop remains interactive after startup',
       );
-      await tester.tap(
-        find.byKey(const ValueKey('home-settings')),
-      );
+      await tester.tap(find.byKey(const ValueKey('home-settings')));
       await tester.pumpAndSettle();
       expect(find.byType(SettingsScreen), findsOneWidget);
       expect(find.text('Per-app proxy'), findsNothing);
@@ -4124,9 +4127,7 @@ void main() {
 
     await tester.pumpWidget(UsqueBootstrap(engine: FakeEngineClient()));
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.byKey(const ValueKey('home-settings')),
-    );
+    await tester.tap(find.byKey(const ValueKey('home-settings')));
     await tester.pumpAndSettle();
     // Clearing all data is an application action, kept in About.
     final about = find.byKey(const ValueKey('settings-about'));
@@ -4164,9 +4165,7 @@ void main() {
 
     await tester.pumpWidget(UsqueBootstrap(engine: engine));
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.byKey(const ValueKey('home-settings')),
-    );
+    await tester.tap(find.byKey(const ValueKey('home-settings')));
     await tester.pumpAndSettle();
     // Clearing all data is an application action, kept in About.
     final about = find.byKey(const ValueKey('settings-about'));
@@ -4976,9 +4975,7 @@ void main() {
 
       await tester.pumpWidget(UsqueBootstrap(engine: FakeEngineClient()));
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.byKey(const ValueKey('home-settings')),
-      );
+      await tester.tap(find.byKey(const ValueKey('home-settings')));
       await tester.pumpAndSettle();
 
       Future<void> toggle(String title) async {
