@@ -22,8 +22,12 @@ cleanup() {
 trap cleanup EXIT
 case "$mode" in
   release)
-    test "$GITHUB_REF" = "refs/tags/$tag"
-    test "$GITHUB_EVENT_NAME" = push
+    if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+      test "$GITHUB_REF" = refs/heads/main
+    else
+      test "$GITHUB_REF" = "refs/tags/$tag"
+      test "$GITHUB_EVENT_NAME" = push
+    fi
     test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
     build_number=${ANDROID_VERSION_CODE:?missing protected release build number}
     expected=$(cat packaging/macos/release-certificate.sha256)

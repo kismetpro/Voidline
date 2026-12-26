@@ -83,7 +83,7 @@ void main() {
         final controller = AppController(engine, updateDownloader: downloader);
         addTearDown(controller.dispose);
         await controller.initialize();
-        final name = 'usque-v0.4.2-linux-amd64.$format';
+        final name = 'voidline-v0.4.2-linux-amd64.$format';
         final path = 'test-update-cache/$name';
         controller.updateResult = UpdateCheckResult(
           available: true,
@@ -348,7 +348,7 @@ void main() {
         available: true,
         version: 'v0.4.2',
         package: UpdatePackage(
-          name: 'usque-v0.4.2-linux-amd64.rpm',
+          name: 'voidline-v0.4.2-linux-amd64.rpm',
           platform: 'linux',
           installFormat: 'rpm',
           variant: 'amd64',
@@ -745,9 +745,9 @@ void main() {
       final downloader = UpdateDownloader(FakeEngineClient());
       for (final format in ['AppImage', 'deb', 'rpm']) {
         final package = UpdatePackage(
-          name: 'usque-v0.3.3-beta.1-linux-amd64.$format',
+          name: 'voidline-v0.3.3-beta.1-linux-amd64.$format',
           downloadUrl:
-              'https://github.com/kismetpro/Voidline/releases/download/v0.3.3-beta.1/usque-v0.3.3-beta.1-linux-amd64.$format',
+              'https://github.com/kismetpro/Voidline/releases/download/v0.3.3-beta.1/voidline-v0.3.3-beta.1-linux-amd64.$format',
           size: 10,
           sha256: 'a' * 64,
           platform: 'linux',

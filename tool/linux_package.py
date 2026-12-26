@@ -125,7 +125,7 @@ def artifact_name(version: str, architecture: str, package_format: str) -> str:
         or package_format not in FORMATS
     ):
         raise ValueError("Invalid Linux package identity")
-    return f"usque-v{version}-linux-{architecture}.{package_format}"
+    return f"voidline-v{version}-linux-{architecture}.{package_format}"
 
 
 def inspect_elf(path: Path, architecture: str) -> dict[str, object]:
@@ -901,7 +901,7 @@ def build(args: argparse.Namespace) -> None:
     )
     sign_manifest(
         signed,
-        args.output / f"usque-v{version}-linux-{args.architecture}.manifest.json",
+        args.output / f"voidline-v{version}-linux-{args.architecture}.manifest.json",
         args.signing_key,
         test_signing=args.test_signing,
     )

@@ -24,6 +24,7 @@ async fn starts_all_sources_and_waits_for_late_success_to_close() {
     let winner = run(
         vec![0, 1, 2],
         Round::new(true, 0),
+        |_| None,
         |source, cancel, _| {
             started.fetch_add(1, SeqCst);
             let connection = peer(source, &closed);
@@ -63,6 +64,7 @@ async fn same_poll_tie_follows_source_order_and_closes_all_other_connections() {
     let winner = run(
         vec![0, 1, 2],
         Round::new(true, 0),
+        |_| None,
         |source, _, _| {
             let connection = peer(source, &closed);
             Box::pin(async move { (None, Ok(connection)) })
@@ -83,6 +85,7 @@ async fn one_deadline_and_five_candidates_even_with_replacements() {
         let result = run(
             (0..n).collect(),
             Round::new(true, 0),
+            |_| None,
             |source, cancel, _| {
                 started.fetch_add(1, SeqCst);
                 Box::pin(async move {
@@ -121,6 +124,7 @@ async fn cleanup_failure_pin_or_lost_generation_can_veto_a_winner() {
         let result = run(
             vec![0, 1],
             Round::new(true, 0),
+            |_| None,
             |source, cancel, _| {
                 let alive = alive.clone();
                 let closed = closed.clone();
@@ -152,4 +156,29 @@ async fn cleanup_failure_pin_or_lost_generation_can_veto_a_winner() {
         assert!(result.is_err());
         assert_eq!(closed.load(SeqCst), 1);
     }
+}
+
+#[tokio::test(start_paused = true)]
+async fn slow_source_can_receive_the_full_round_budget() {
+    let start = Instant::now();
+    let deadlines = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let recorded = deadlines.clone();
+    let result = run(
+        vec![false, true],
+        Round::new(true, 0),
+        |slow| slow.then_some(ROUND_LIMIT),
+        |_, _, deadline| {
+            recorded
+                .lock()
+                .unwrap()
+                .push(deadline.saturating_duration_since(start));
+            Box::pin(async { (None, Err::<Peer, _>(RegionError::HelperUnavailable.into())) })
+        },
+        std::future::pending(),
+    )
+    .await;
+    assert!(result.is_err());
+    let mut observed = deadlines.lock().unwrap().clone();
+    observed.sort();
+    assert_eq!(observed, vec![Duration::from_secs(40), ROUND_LIMIT]);
 }

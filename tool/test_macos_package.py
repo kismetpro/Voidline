@@ -181,7 +181,7 @@ class MacOSPackageTests(unittest.TestCase):
             self.assertEqual(info["UsqueReleaseVersion"], "0.3.6-beta.1")
             self.assertEqual(
                 macos_release.check_source(packaged, "arm64", "v0.3.6-beta.1", "32"),
-                "usque-v0.3.6-beta.1-macos-arm64.dmg",
+                "voidline-v0.3.6-beta.1-macos-arm64.dmg",
             )
             for tag, build in [("v0.3.6", "32"), ("v0.3.6-beta.2", "32"), ("v0.3.6-beta.1", "31")]:
                 with (
@@ -228,16 +228,16 @@ class MacOSPackageTests(unittest.TestCase):
             self.assertFalse(manifest["production_capable"])
             self.assertEqual(manifest["validation"]["system_utun_network_acceptance"], "not_run")
             self.assertTrue(
-                (root / "out/usque-v0.3.5-macos-arm64-tun-test.manifest.json").is_file()
+                (root / "out/voidline-v0.3.5-macos-arm64-tun-test.manifest.json").is_file()
             )
 
     def test_names_are_architecture_specific_and_reject_path_injection(self) -> None:
         self.assertEqual(
-            macos_package.artifact_name("0.3.3", "arm64"), "usque-v0.3.3-macos-arm64.dmg"
+            macos_package.artifact_name("0.3.3", "arm64"), "voidline-v0.3.3-macos-arm64.dmg"
         )
         self.assertEqual(
             macos_package.artifact_name("0.3.4-beta.1", "x86_64"),
-            "usque-v0.3.4-beta.1-macos-x86_64.dmg",
+            "voidline-v0.3.4-beta.1-macos-x86_64.dmg",
         )
         for version, architecture in (
             ("../0.3.3", "arm64"),
@@ -653,7 +653,8 @@ class MacOSPackageTests(unittest.TestCase):
                     macos_release,
                     "check_source",
                     side_effect=lambda candidate, *_: (
-                        events.append(f"check {label(candidate)}") or "usque-v0.4.1-macos-arm64.dmg"
+                        events.append(f"check {label(candidate)}")
+                        or "voidline-v0.4.1-macos-arm64.dmg"
                     ),
                 ),
                 patch.object(
@@ -679,7 +680,7 @@ class MacOSPackageTests(unittest.TestCase):
                     "identity image",
                 ],
             )
-            self.assertEqual((root / "out/usque-v0.4.1-macos-arm64.dmg").read_bytes(), b"image")
+            self.assertEqual((root / "out/voidline-v0.4.1-macos-arm64.dmg").read_bytes(), b"image")
 
 
 if __name__ == "__main__":

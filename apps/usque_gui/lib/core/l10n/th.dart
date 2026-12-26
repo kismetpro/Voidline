@@ -383,6 +383,7 @@ const Map<String, String> kThCatalog = <String, String>{
   'logs': 'บันทึกในเครื่อง',
   'export_diagnostics': 'ส่งออกชุดข้อมูลวินิจฉัย',
   'diagnostics_saved': 'บันทึกชุดข้อมูลวินิจฉัยไปที่',
+  'telegram_channel': 'ช่อง Telegram',
   'source_code': 'ซอร์สโค้ด',
   'license': 'ใบอนุญาต',
   'clear_all_data': 'ล้างข้อมูลทั้งหมด',

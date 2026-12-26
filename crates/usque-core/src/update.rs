@@ -311,7 +311,7 @@ async fn resolve_release_package(
     target: UpdateTarget,
 ) -> Result<UpdatePackage, UpdateError> {
     let expected_name = format!(
-        "usque-{}-{}-{}.{}",
+        "voidline-{}-{}-{}.{}",
         release.tag_name, target.platform, target.variant, target.extension
     );
     let package_asset = unique_asset(&release.assets, &expected_name)?;
@@ -406,7 +406,7 @@ async fn resolve_linux_package(
     package_asset: &GitHubAsset,
 ) -> Result<UpdatePackage, UpdateError> {
     let manifest_name = format!(
-        "usque-{}-linux-{}.manifest.json",
+        "voidline-{}-linux-{}.manifest.json",
         release.tag_name, target.variant
     );
     let signature_name = format!("{manifest_name}.sig");
@@ -857,7 +857,7 @@ mod tests {
             variant: "x64-v2",
             extension: "msi",
         };
-        let name = "usque-v0.2.2-windows-x64-v2.msi";
+        let name = "voidline-v0.2.2-windows-x64-v2.msi";
         let digest = "a5".repeat(32);
         let asset = GitHubAsset {
             name: name.to_owned(),
@@ -903,15 +903,15 @@ mod tests {
             "tag": "v1.2.3",
             "signers": {"linux_ed25519_public_key": "a5".repeat(32)},
             "artifacts": [
-                {"name": "usque-v1.2.3-linux-amd64.deb", "platform": "linux",
+                {"name": "voidline-v1.2.3-linux-amd64.deb", "platform": "linux",
                  "variant": "amd64", "install_format": "deb", "size": 99,
                  "sha256": "b6".repeat(32)},
-                {"name": "usque-v1.2.3-windows-x64-v2.msi", "platform": "windows",
+                {"name": "voidline-v1.2.3-windows-x64-v2.msi", "platform": "windows",
                  "variant": "x64-v2", "size": 4096, "sha256": "a5".repeat(32)}
             ]
         }))
         .unwrap();
-        let name = "usque-v1.2.3-windows-x64-v2.msi";
+        let name = "voidline-v1.2.3-windows-x64-v2.msi";
         let asset = GitHubAsset {
             name: name.into(),
             browser_download_url: format!("{RELEASE_DOWNLOAD_PREFIX}v1.2.3/{name}"),
@@ -943,7 +943,7 @@ mod tests {
         };
         for variant in ["x64-v2", "arm64"] {
             for extension in ["exe", "msi"] {
-                let name = format!("usque-{tag}-windows-{variant}.{extension}");
+                let name = format!("voidline-{tag}-windows-{variant}.{extension}");
                 let digest = if extension == "msi" { "a5" } else { "b6" }.repeat(32);
                 assets.push(GitHubAsset {
                     name: name.clone(),
@@ -971,7 +971,7 @@ mod tests {
                 variant,
                 extension: "msi",
             };
-            let name = format!("usque-{tag}-windows-{variant}.{}", target.extension);
+            let name = format!("voidline-{tag}-windows-{variant}.{}", target.extension);
             let asset = unique_asset(&assets, &name).unwrap();
             validate_asset(asset, tag, &name).unwrap();
             let package = package_from_manifest(target, &name, asset, &manifest).unwrap();
@@ -982,18 +982,18 @@ mod tests {
         }
         assets.retain(|asset| asset.name.ends_with(".exe"));
         for variant in ["x64-v2", "arm64"] {
-            let name = format!("usque-{tag}-windows-{variant}.msi");
+            let name = format!("voidline-{tag}-windows-{variant}.msi");
             assert!(unique_asset(&assets, &name).is_err());
         }
     }
 
     #[test]
     fn asset_selection_rejects_wrong_domains_duplicates_and_universal_fallbacks() {
-        let selected = "usque-v0.2.2-android-arm64-v8a.apk";
+        let selected = "voidline-v0.2.2-android-arm64-v8a.apk";
         let universal = GitHubAsset {
-            name: "usque-v0.2.2-android-universal.apk".to_owned(),
+            name: "voidline-v0.2.2-android-universal.apk".to_owned(),
             browser_download_url: format!(
-                "{RELEASE_DOWNLOAD_PREFIX}v0.2.2/usque-v0.2.2-android-universal.apk"
+                "{RELEASE_DOWNLOAD_PREFIX}v0.2.2/voidline-v0.2.2-android-universal.apk"
             ),
             size: 1,
             digest: None,

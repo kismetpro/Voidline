@@ -390,6 +390,7 @@ const Map<String, String> kTrCatalog = <String, String>{
   'logs': 'Yerel günlükler',
   'export_diagnostics': 'Tanılama paketini dışa aktar',
   'diagnostics_saved': 'Tanılama paketi şuraya kaydedildi',
+  'telegram_channel': 'Telegram kanalı',
   'source_code': 'Kaynak kodu',
   'license': 'Lisans',
   'clear_all_data': 'Tüm verileri temizle',

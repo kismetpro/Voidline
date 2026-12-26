@@ -397,6 +397,7 @@ const Map<String, String> kItCatalog = <String, String>{
   'logs': 'Log locali',
   'export_diagnostics': 'Esporta pacchetto diagnostico',
   'diagnostics_saved': 'Pacchetto diagnostico salvato in',
+  'telegram_channel': 'Canale Telegram',
   'source_code': 'Codice sorgente',
   'license': 'Licenza',
   'clear_all_data': 'Cancella tutti i dati',

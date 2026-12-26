@@ -39,7 +39,7 @@ class LinuxPackageTests(unittest.TestCase):
         self.assertEqual(len(names), 6)
         self.assertEqual(linux_package.ARCHITECTURES["amd64"][1], "x86_64")
         self.assertEqual(linux_package.ARCHITECTURES["arm64"][1], "aarch64")
-        self.assertIn("usque-v1.2.3-linux-amd64.AppImage", names)
+        self.assertIn("voidline-v1.2.3-linux-amd64.AppImage", names)
         for version in ("../1.2.3", "01.2.3", "1.2.3\n", "1.2.3-beta.0"):
             with self.assertRaises(ValueError):
                 linux_package.artifact_name(version, "amd64", "deb")

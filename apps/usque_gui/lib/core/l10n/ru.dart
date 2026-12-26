@@ -390,6 +390,7 @@ const Map<String, String> kRuCatalog = <String, String>{
   'logs': 'Локальные журналы',
   'export_diagnostics': 'Экспортировать диагностический пакет',
   'diagnostics_saved': 'Диагностический пакет сохранён в',
+  'telegram_channel': 'Канал в Telegram',
   'source_code': 'Исходный код',
   'license': 'Лицензия',
   'clear_all_data': 'Очистить все данные',

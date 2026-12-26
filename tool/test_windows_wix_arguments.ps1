@@ -39,7 +39,7 @@ try {
         if ($null -ne $previousArgumentPassing) { $PSNativeCommandArgumentPassing = $mode }
         $modeRoot = Join-Path $temporaryRoot $mode
         New-Item -ItemType Directory -Path $modeRoot | Out-Null
-        $output = Join-Path $modeRoot "usque-v0.2.9-windows-$Variant.msi"
+        $output = Join-Path $modeRoot "voidline-v0.2.9-windows-$Variant.msi"
         $arguments = @(
             "build",
             "-arch", $architecture,

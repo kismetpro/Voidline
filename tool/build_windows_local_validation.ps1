@@ -51,7 +51,7 @@ New-Item -ItemType Directory -Path $stagingRoot | Out-Null
 $certificate = $null
 $certificateThumbprint = $null
 $certificateSha256 = $null
-$finalMsi = Join-Path $OutputDirectory "usque-v$displayVersion-windows-$Variant-$BuildLabel.msi"
+$finalMsi = Join-Path $OutputDirectory "voidline-v$displayVersion-windows-$Variant-$BuildLabel.msi"
 
 try {
     Copy-Item -LiteralPath $FlutterReleaseDirectory -Destination $payload -Recurse
@@ -89,7 +89,7 @@ try {
     $certificateThumbprint = $certificate.Thumbprint
     $certificateSha256 = Get-CertificateSha256 -Certificate $certificate
 
-    $cerPath = Join-Path $stagingRoot "usque-v$displayVersion-local.cer"
+    $cerPath = Join-Path $stagingRoot "voidline-v$displayVersion-local.cer"
     Export-Certificate -Cert $certificate -FilePath $cerPath | Out-Null
     # Trust the exact leaf for this local validation run. TrustedPeople avoids
     # adding a development identity as a root CA while still allowing
@@ -143,7 +143,7 @@ try {
     if ($LASTEXITCODE -ne 0) {
         throw "MSI construction failed."
     }
-    $unsignedName = "usque-v$displayVersion-windows-$Variant.msi"
+    $unsignedName = "voidline-v$displayVersion-windows-$Variant.msi"
     $builtMsi = Join-Path $msiOutput $unsignedName
     if (-not (Test-Path -LiteralPath $builtMsi -PathType Leaf)) {
         throw "Expected MSI was not produced: $builtMsi"

@@ -322,7 +322,7 @@ try {
     }
 
     $displayVersion = $Version.TrimStart("v")
-    $expectedMsiName = "usque-v$displayVersion-windows-$Variant.msi"
+    $expectedMsiName = "voidline-v$displayVersion-windows-$Variant.msi"
     $containerEntries = @(Get-ChildItem -LiteralPath $payloadRoot -Force)
     if (
         $containerEntries.Count -ne 1 -or

@@ -396,6 +396,7 @@ const Map<String, String> kEsCatalog = <String, String>{
   'logs': 'Registros locales',
   'export_diagnostics': 'Exportar paquete de diagnóstico',
   'diagnostics_saved': 'Paquete de diagnóstico guardado en',
+  'telegram_channel': 'Canal de Telegram',
   'source_code': 'Código fuente',
   'license': 'Licencia',
   'clear_all_data': 'Borrar todos los datos',

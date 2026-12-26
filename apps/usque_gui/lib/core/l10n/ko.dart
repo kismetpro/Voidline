@@ -360,6 +360,7 @@ const Map<String, String> kKoCatalog = <String, String>{
   'logs': '로컬 로그',
   'export_diagnostics': '진단 번들 내보내기',
   'diagnostics_saved': '진단 번들을 저장한 위치',
+  'telegram_channel': 'Telegram 채널',
   'source_code': '소스 코드',
   'license': '라이선스',
   'clear_all_data': '모든 데이터 지우기',

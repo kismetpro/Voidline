@@ -383,6 +383,7 @@ const Map<String, String> kViCatalog = <String, String>{
   'logs': 'Nhật ký cục bộ',
   'export_diagnostics': 'Xuất gói chẩn đoán',
   'diagnostics_saved': 'Đã lưu gói chẩn đoán vào',
+  'telegram_channel': 'Kênh Telegram',
   'source_code': 'Mã nguồn',
   'license': 'Giấy phép',
   'clear_all_data': 'Xóa toàn bộ dữ liệu',

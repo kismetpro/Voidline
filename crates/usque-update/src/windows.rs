@@ -147,7 +147,7 @@ impl ExpectedPackage {
         }
         let product_version = msi_product_version(version_parts)?;
         let expected_name = format!(
-            "usque-v{version}-windows-{}.msi",
+            "voidline-v{version}-windows-{}.msi",
             arguments.variant.as_str()
         );
         if arguments.expected_name != expected_name

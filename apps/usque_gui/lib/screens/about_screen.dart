@@ -55,6 +55,13 @@ class AboutScreen extends StatelessWidget {
                   onTap: () => open(url),
                 ),
               LinkRow(
+                key: const ValueKey('about-telegram'),
+                icon: LucideIcons.send,
+                title: strings.get('telegram_channel'),
+                external: true,
+                onTap: () => open(kTelegramUrl),
+              ),
+              LinkRow(
                 key: const ValueKey('about-source-code'),
                 icon: LucideIcons.code2,
                 title: strings.get('source_code'),

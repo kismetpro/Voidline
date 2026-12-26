@@ -382,6 +382,7 @@ const Map<String, String> kArCatalog = <String, String>{
   'logs': 'السجلات المحلية',
   'export_diagnostics': 'تصدير حزمة التشخيص',
   'diagnostics_saved': 'تم حفظ حزمة التشخيص في',
+  'telegram_channel': 'قناة تيليجرام',
   'source_code': 'الشفرة المصدرية',
   'license': 'الترخيص',
   'clear_all_data': 'مسح جميع البيانات',

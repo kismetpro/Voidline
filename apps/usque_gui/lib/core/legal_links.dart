@@ -16,3 +16,5 @@ const List<(String labelKey, String url)> kCloudflareLegalLinks = [
 ];
 
 const String kSourceCodeUrl = 'https://github.com/kismetpro/Voidline';
+
+const String kTelegramUrl = 'https://t.me/Voidline_Official';

@@ -61,6 +61,7 @@ async fn timed<S, T: RaceConnection>(
 pub(super) async fn run<'a, S: Send + 'a, T: RaceConnection>(
     sources: Vec<S>,
     mut round: Round,
+    mut attempt_slice: impl FnMut(&S) -> Option<Duration>,
     mut start: impl FnMut(S, CancellationToken, Instant) -> Pending<'a, S, T>,
     interrupted: impl Future<Output = TransportError>,
 ) -> Result<T, TransportError> {
@@ -78,7 +79,8 @@ pub(super) async fn run<'a, S: Send + 'a, T: RaceConnection>(
                 let Some(source) = source.take() else {
                     continue;
                 };
-                match round.next_deadline() {
+                let slice = attempt_slice(&source);
+                match round.next_deadline_with(slice) {
                     Ok(Some(deadline)) => {
                         let token = cancel.child_token();
                         let work = start(source, token.clone(), deadline);

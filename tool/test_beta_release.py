@@ -152,7 +152,7 @@ class BetaReleaseTests(unittest.TestCase):
         self.assertEqual(linux_package.distribution_version("0.3.3"), "0.3.3")
         self.assertEqual(
             linux_package.artifact_name(versions[1], "arm64", "rpm"),
-            "usque-v0.3.3-beta.1-linux-arm64.rpm",
+            "voidline-v0.3.3-beta.1-linux-arm64.rpm",
         )
         # Execute only the generated pure comparator, never a package hook.
         hook = linux_package.preinstall("deb", versions[1])

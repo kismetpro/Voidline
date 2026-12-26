@@ -393,6 +393,7 @@ const Map<String, String> kPtCatalog = <String, String>{
   'logs': 'Logs locais',
   'export_diagnostics': 'Exportar pacote de diagnóstico',
   'diagnostics_saved': 'Pacote de diagnóstico salvo em',
+  'telegram_channel': 'Canal do Telegram',
   'source_code': 'Código-fonte',
   'license': 'Licença',
   'clear_all_data': 'Limpar todos os dados',

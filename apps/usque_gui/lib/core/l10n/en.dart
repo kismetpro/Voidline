@@ -384,6 +384,7 @@ const Map<String, String> kEnCatalog = <String, String>{
   'logs': 'Local logs',
   'export_diagnostics': 'Export diagnostic bundle',
   'diagnostics_saved': 'Diagnostic bundle saved to',
+  'telegram_channel': 'Telegram channel',
   'source_code': 'Source code',
   'license': 'License',
   'clear_all_data': 'Clear all data',

@@ -332,6 +332,7 @@ void main() {
       'about-onboarding_application_terms',
       'about-onboarding_personal_privacy',
       'about-onboarding_zero_trust_privacy',
+      'about-telegram',
       'about-source-code',
       'about-licenses',
     ]) {

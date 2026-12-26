@@ -254,7 +254,7 @@ pub fn package_name(
         return Err(ReleaseError::Metadata);
     }
     Ok(format!(
-        "usque-v{version_text}-linux-{architecture}.{format}"
+        "voidline-v{version_text}-linux-{architecture}.{format}"
     ))
 }
 
@@ -477,7 +477,7 @@ mod tests {
             )
             .is_err()
         );
-        for name in ["../usque.deb", "usque-v1.2.3-linux-amd64.rpm"] {
+        for name in ["../usque.deb", "voidline-v1.2.3-linux-amd64.rpm"] {
             let mut bad = manifest.clone();
             bad.entries[0].name = name.into();
             assert!(verify(&bad, &key, "amd64", "1.0.0").is_err());

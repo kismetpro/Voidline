@@ -390,6 +390,7 @@ const Map<String, String> kUkCatalog = <String, String>{
   'logs': 'Локальні журнали',
   'export_diagnostics': 'Експортувати діагностичний пакет',
   'diagnostics_saved': 'Діагностичний пакет збережено до',
+  'telegram_channel': 'Канал у Telegram',
   'source_code': 'Вихідний код',
   'license': 'Ліцензія',
   'clear_all_data': 'Очистити всі дані',

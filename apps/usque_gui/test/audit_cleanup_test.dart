@@ -11,9 +11,9 @@ import 'package:usque/state/app_controller.dart';
 import 'app_test.dart' show FakeEngineClient;
 
 const package = UpdatePackage(
-  name: 'usque-v0.4.2-windows-x64-v2.msi',
+  name: 'voidline-v0.4.2-windows-x64-v2.msi',
   downloadUrl:
-      'https://github.com/kismetpro/Voidline/releases/download/v0.4.2/usque-v0.4.2-windows-x64-v2.msi',
+      'https://github.com/kismetpro/Voidline/releases/download/v0.4.2/voidline-v0.4.2-windows-x64-v2.msi',
   size: 1,
   sha256: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
   platform: 'windows',

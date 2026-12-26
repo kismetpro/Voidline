@@ -254,7 +254,7 @@ if (
     throw "Agent PE FileVersion must match the mapped MSI version. Expected $expectedAgentFileVersion, got $actualAgentFileVersion."
 }
 $cultureSuffix = if ($Culture -eq "en-US") { "" } else { "-$Culture" }
-$outputPath = Join-Path $outputRoot "usque-v$displayVersion-windows-$Variant$cultureSuffix.msi"
+$outputPath = Join-Path $outputRoot "voidline-v$displayVersion-windows-$Variant$cultureSuffix.msi"
 $intermediatePath = Join-Path $outputRoot "wix-$Variant-$Culture"
 $cultureInfo = [Globalization.CultureInfo]::GetCultureInfo($Culture)
 $msiLanguage = $cultureInfo.LCID

@@ -30,6 +30,12 @@ impl Source {
             Self::Tor(_) => "tor",
         }
     }
+
+    /// A Tor bootstrap and strict-country circuit need the whole round budget
+    /// rather than the short per-attempt slice used by direct helpers.
+    fn attempt_slice(&self) -> Option<Duration> {
+        matches!(self, Self::Tor(_)).then_some(ROUND_LIMIT)
+    }
 }
 
 pub(super) async fn connect(
@@ -141,6 +147,7 @@ pub(super) async fn connect(
     let winner = race::run(
         sources,
         round,
+        Source::attempt_slice,
         |source, cancel, deadline| {
             telemetry.region_attempt_started();
             let attempt = Attempt {
@@ -205,7 +212,10 @@ async fn dial(
             };
             selection.manual = Some(&prepared);
             let result = Box::pin(attempt.run(&mut selection)).await;
-            (None, opened_by(result, Some("tor".into())))
+            // A fast transient Tor failure may leave time and slots in the same
+            // round; retry with the remaining budget instead of ending at once.
+            let retry = result.is_err().then_some(Source::Tor(country));
+            (retry, opened_by(result, Some("tor".into())))
         }
         #[cfg(feature = "wireguard")]
         Source::Proton(accounts, mut nodes) => {

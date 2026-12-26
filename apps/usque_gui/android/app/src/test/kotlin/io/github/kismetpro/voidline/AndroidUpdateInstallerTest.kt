@@ -28,11 +28,11 @@ class AndroidUpdateInstallerTest {
         val request =
             AndroidUpdateInstaller.fromArguments(
                 mapOf(
-                    "path" to "/private/cache/usque-v0.4.2-android-arm64-v8a.apk",
+                    "path" to "/private/cache/voidline-v0.4.2-android-arm64-v8a.apk",
                     "version" to "v0.4.2",
                     "package" to
                         mapOf(
-                            "name" to "usque-v0.4.2-android-arm64-v8a.apk",
+                            "name" to "voidline-v0.4.2-android-arm64-v8a.apk",
                             "size" to 4_294_967_296L,
                             "sha256" to "a5".repeat(32),
                             "platform" to "android",

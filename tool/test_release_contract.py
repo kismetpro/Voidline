@@ -270,8 +270,8 @@ class ReleaseContractTests(unittest.TestCase):
         )
         with self.assertRaises(release_contract.ContractError):
             release_contract.verify_artifacts(self.root, legacy, require_macos=True)
-        arm = self.root / f"usque-{self.tag}-macos-arm64.dmg"
-        intel = self.root / f"usque-{self.tag}-macos-x86_64.dmg"
+        arm = self.root / f"voidline-{self.tag}-macos-arm64.dmg"
+        intel = self.root / f"voidline-{self.tag}-macos-x86_64.dmg"
         arm.write_bytes(b"Apple Silicon image")
         with self.assertRaises(release_contract.ContractError):
             create()
@@ -325,9 +325,9 @@ class ReleaseNotesContractTests(unittest.TestCase):
         rendered = self.render()
         self.assertNotIn("{{", rendered)
         self.assertIn("## Voidline v9.8.7\n", rendered)
-        self.assertIn("usque-v9.8.7-windows-x64-v2.exe", rendered)
-        self.assertNotIn("usque-v9.8.7-windows-x64-v2.msi", rendered)
-        self.assertIn("usque-v9.8.7-android-universal.apk", rendered)
+        self.assertIn("voidline-v9.8.7-windows-x64-v2.exe", rendered)
+        self.assertNotIn("voidline-v9.8.7-windows-x64-v2.msi", rendered)
+        self.assertIn("voidline-v9.8.7-android-universal.apk", rendered)
         self.assertIn("`" + "b" * 64 + "`", rendered)
         self.assertIn("`" + "c" * 64 + "`", rendered)
         self.assertIn("Download packages only", rendered)
@@ -424,7 +424,7 @@ class ReleaseNotesContractTests(unittest.TestCase):
             "v9.8.7", include_linux=True, include_macos=True
         )
         installers = {name for name in expected if not name.endswith(".msi")}
-        linked = re.findall(r"/releases/download/v9\.8\.7/(usque-[^)]+)", download)
+        linked = re.findall(r"/releases/download/v9\.8\.7/(voidline-[^)]+)", download)
         self.assertEqual(len(linked), 14)
         self.assertEqual(set(linked), installers)
         badges = re.findall(r"!\[([^\]]+)\]\(([^)]+)\)", download)
