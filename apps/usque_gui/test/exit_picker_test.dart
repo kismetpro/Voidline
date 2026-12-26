@@ -533,7 +533,9 @@ void main() {
     expect(engine.refreshes, 1);
     expect(_key('exit-gate-JP'), findsOneWidget);
     await _tap(tester, 'exit-configure-wireguard_custom');
-    final editor = tester.widget<ChainProxyScreen>(find.byType(ChainProxyScreen));
+    final editor = tester.widget<ChainProxyScreen>(
+      find.byType(ChainProxyScreen),
+    );
     expect(editor.initialSource, ChainSource.wireguardCustom);
     expect(editor.rootTab, isTrue);
     engine.library = const [_wireguard];

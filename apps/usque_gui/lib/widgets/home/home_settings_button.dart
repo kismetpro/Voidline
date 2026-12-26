@@ -24,7 +24,11 @@ class HomeSettingsButton extends StatelessWidget {
         minimumSize: const Size(48, 48),
         shape: const StadiumBorder(),
       ),
-      icon: Icon(LucideIcons.settings, size: 19, color: theme.colorScheme.primary),
+      icon: Icon(
+        LucideIcons.settings,
+        size: 19,
+        color: theme.colorScheme.primary,
+      ),
       label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
     );
   }

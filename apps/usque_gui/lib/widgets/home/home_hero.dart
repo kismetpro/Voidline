@@ -81,7 +81,6 @@ class HomeConnectionHero extends StatelessWidget {
   final AppStrings strings;
   final bool compact;
 
-
   /// Desktop ring diameter beside the readouts; null stacks them.
   final double? ringSize;
 
@@ -207,9 +206,7 @@ class HomeConnectionHero extends StatelessWidget {
               const SizedBox(height: VoidlineSpace.m),
               headline,
               const SizedBox(height: VoidlineSpace.s),
-              _CompactSessionLine(
-                controller: controller,
-              ),
+              _CompactSessionLine(controller: controller),
               ?banner,
               if (retry != null) ...[
                 const SizedBox(height: VoidlineSpace.s),
@@ -238,9 +235,7 @@ class HomeConnectionHero extends StatelessWidget {
         const SizedBox(height: VoidlineSpace.xs),
         headline,
         const SizedBox(height: VoidlineSpace.s),
-        _DesktopSessionReadout(
-          controller: controller,
-        ),
+        _DesktopSessionReadout(controller: controller),
         if (retry != null) ...[
           const SizedBox(height: VoidlineSpace.m),
           Align(alignment: AlignmentDirectional.centerStart, child: retry),
@@ -425,9 +420,7 @@ _SessionView _sessionView(AppController app) {
 
 /// Exit selection, shortcuts and protection under the desktop status.
 class _DesktopSessionReadout extends StatelessWidget {
-  const _DesktopSessionReadout({
-    required this.controller,
-  });
+  const _DesktopSessionReadout({required this.controller});
   final AppController controller;
 
   @override
@@ -441,9 +434,7 @@ class _DesktopSessionReadout extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          HomeExitLocation(
-            controller: controller,
-          ),
+          HomeExitLocation(controller: controller),
           const SizedBox(height: VoidlineSpace.s),
           ScenarioHomeLink(controller: controller),
           EndpointSubscriptionHomeLink(controller: controller),
@@ -551,8 +542,6 @@ class _CompactSessionLine extends StatelessWidget {
   final AppController controller;
 
   @override
-  Widget build(BuildContext context) => HomeExitLocation(
-    controller: controller,
-    compact: true,
-  );
+  Widget build(BuildContext context) =>
+      HomeExitLocation(controller: controller, compact: true);
 }

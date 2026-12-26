@@ -585,10 +585,7 @@ void main() {
       await tester.pumpWidget(UsqueBootstrap(engine: engine));
       await tester.pumpAndSettle();
       await tester.tap(
-        find.descendant(
-          of: find.byType(NavigationRail),
-          matching: find.text('Settings'),
-        ),
+        find.byKey(const ValueKey('home-settings')),
       );
       await tester.pumpAndSettle();
       final scenes = find.byKey(const ValueKey('settings-scenes'));
@@ -835,10 +832,7 @@ void main() {
       await tester.pumpWidget(UsqueBootstrap(engine: engine));
       await tester.pumpAndSettle();
       await tester.tap(
-        find.descendant(
-          of: find.byType(NavigationRail),
-          matching: find.text('Settings'),
-        ),
+        find.byKey(const ValueKey('home-settings')),
       );
       await tester.pumpAndSettle();
       final scenes = find.byKey(const ValueKey('settings-scenes'));
@@ -981,10 +975,7 @@ void main() {
       await tester.pumpWidget(UsqueBootstrap(engine: engine));
       await tester.pumpAndSettle();
       await tester.tap(
-        find.descendant(
-          of: find.byType(NavigationRail),
-          matching: find.text('Settings'),
-        ),
+        find.byKey(const ValueKey('home-settings')),
       );
       await tester.pumpAndSettle();
       final scenes = find.byKey(const ValueKey('settings-scenes'));

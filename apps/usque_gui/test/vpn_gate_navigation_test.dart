@@ -41,11 +41,6 @@ Future<AppController> openGate(
   return app;
 }
 
-Finder railItem(AppController app, String key) => find.descendant(
-  of: find.byType(NavigationRail),
-  matching: find.text(app.strings.get(key)),
-);
-
 void main() {
   testWidgets(
     'the exit picker on Home opens the shared subpage by pointer and D-pad',
@@ -108,21 +103,19 @@ void main() {
           }
           await tester.pumpAndSettle();
           expect(find.byType(VpnGateChainEditor), findsOneWidget);
-          expect(app.section, AppSection.proxy);
+          expect(app.section, AppSection.home);
           expect(app.activeProfile.vpnGate, settings);
           expect(app.snapshot, snapshot);
           expect(engine.saves, 0);
-          if (width >= 760) {
-            expect(
-              tester
-                  .widget<NavigationRail>(find.byType(NavigationRail))
-                  .selectedIndex,
-              1,
-            );
-            expect(find.byType(NavigationBar), findsNothing);
-          } else {
-            expect(find.byType(NavigationBar), findsOneWidget);
-          }
+          expect(find.byType(NavigationRail), findsNothing);
+          expect(find.byType(NavigationBar), findsNothing);
+          await tester.binding.handlePopRoute();
+          await tester.pumpAndSettle();
+          expect(find.byKey(const ValueKey('exit-chain-manage')), findsOneWidget);
+          await tester.binding.handlePopRoute();
+          await tester.pumpAndSettle();
+          expect(find.byKey(const ValueKey('home-settings')), findsOneWidget);
+          expect(engine.saves, 0);
           expect(tester.takeException(), isNull);
         } finally {
           await tester.pumpWidget(const SizedBox());
@@ -146,11 +139,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(MenuItemButton), findsNothing);
     expect(find.byType(VpnGateChainEditor), findsOneWidget);
-    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
   });
 
   testWidgets(
-    'wide Gate keeps the rail and its Chain proxy item stays on the page',
+    'wide Gate keeps the return action visible when scrolled to the end',
     (tester) async {
       final engine = GateEngine()
         ..nodes = List.generate(
@@ -164,12 +157,7 @@ void main() {
           ),
         );
       final app = await openGate(tester, engine);
-      expect(
-        tester
-            .widget<NavigationRail>(find.byType(NavigationRail))
-            .selectedIndex,
-        1,
-      );
+      expect(find.byType(NavigationRail), findsNothing);
       final scroll = tester.state<ScrollableState>(
         find
             .descendant(
@@ -180,15 +168,15 @@ void main() {
       );
       scroll.position.jumpTo(scroll.position.maxScrollExtent);
       await tester.pumpAndSettle();
-      expect(find.text(app.strings.get('back')).hitTestable(), findsNothing);
-      await tester.tap(railItem(app, 'nav_proxy'));
+      final back = find.byKey(const ValueKey('section-home'));
+      expect(back.hitTestable(), findsOneWidget);
+      await tester.tap(back);
       await tester.pumpAndSettle();
-      expect(find.byType(VpnGateChainEditor), findsOneWidget);
-      expect(app.section, AppSection.proxy);
+      expect(app.section, AppSection.home);
     },
   );
 
-  testWidgets('switching tabs preserves the applied Gate selection', (
+  testWidgets('Back preserves the applied Gate selection', (
     tester,
   ) async {
     final engine = GateEngine();
@@ -199,14 +187,14 @@ void main() {
     await tester.tap(node);
     await tester.pumpAndSettle();
     expect(engine.saves, 1);
-    await tester.tap(railItem(app, 'nav_home'));
+    await tester.tap(find.byKey(const ValueKey('section-home')));
     await tester.pumpAndSettle();
     expect(app.section, AppSection.home);
     expect(
       find.byType(VpnGateChainEditor, skipOffstage: false),
       findsOneWidget,
     );
-    await tester.tap(railItem(app, 'nav_proxy'));
+    app.selectSection(AppSection.proxy);
     await tester.pumpAndSettle();
     expect(app.section, AppSection.proxy);
     expect(
@@ -219,7 +207,7 @@ void main() {
     expect(engine.saves, 1);
   });
 
-  testWidgets('rail keyboard navigation preserves the applied Gate selection', (
+  testWidgets('system Back preserves the applied Gate selection', (
     tester,
   ) async {
     final engine = GateEngine();
@@ -230,12 +218,10 @@ void main() {
     await tester.tap(node);
     await tester.pumpAndSettle();
     expect(engine.saves, 1);
-    Focus.of(tester.element(railItem(app, 'nav_proxy'))).requestFocus();
-    await tester.pump();
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(app.section, AppSection.settings);
-    await tester.tap(railItem(app, 'nav_proxy'));
+    expect(app.section, AppSection.home);
+    app.selectSection(AppSection.proxy);
     await tester.pumpAndSettle();
     expect(find.byType(VpnGateChainEditor), findsOneWidget);
     expect(
@@ -246,7 +232,7 @@ void main() {
     );
   });
 
-  testWidgets('rail breakpoints keep the same applied Gate selection', (
+  testWidgets('window resizes keep the same applied Gate selection', (
     tester,
   ) async {
     final engine = GateEngine();
@@ -280,11 +266,11 @@ void main() {
       );
       expect(
         find.byType(NavigationRail),
-        width >= 760 ? findsOneWidget : findsNothing,
+        findsNothing,
       );
       expect(
         find.byType(NavigationBar),
-        width >= 760 ? findsNothing : findsOneWidget,
+        findsNothing,
       );
       expect(tester.takeException(), isNull);
     }
@@ -303,7 +289,7 @@ void main() {
       engine.nodeRequests.any((request) => request.action == 'favorite'),
       isTrue,
     );
-    await tester.tap(railItem(app, 'nav_settings'));
+    app.requestSettingsNavigation();
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
     expect(app.section, AppSection.settings);

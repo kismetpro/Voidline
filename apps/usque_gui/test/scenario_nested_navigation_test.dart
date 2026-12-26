@@ -100,11 +100,7 @@ void main() {
       (tester) async {
         final engine = _NestedSceneEngine();
         final app = await _openDirtyChild(tester, engine);
-        final home = find.descendant(
-          of: find.byType(NavigationRail),
-          matching: find.text(app.strings.get('nav_home')),
-        );
-        await tester.tap(home);
+        app.requestSettingsNavigation();
         await tester.pumpAndSettle();
         // A concurrent request must not open another confirmation or commit
         // the in-progress section departure.

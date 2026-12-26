@@ -25,7 +25,7 @@ Widget _host(Widget child, {bool dark = false}) => MaterialApp(
 
 void main() {
   testWidgets(
-    'Windows home hides the content heading and retains navigation',
+    'Windows home opens Settings from the connection panel',
     (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(1280, 900);
@@ -40,15 +40,9 @@ void main() {
         find.descendant(of: find.byType(HomeScreen), matching: find.text('首页')),
         findsNothing,
       );
-      expect(
-        find.descendant(
-          of: find.byType(NavigationRail),
-          matching: find.text('首页'),
-        ),
-        findsOneWidget,
-      );
+      expect(find.byType(NavigationRail), findsNothing);
       expect(tester.getTopLeft(find.byType(Panel).first).dy, 32);
-      app.selectSection(AppSection.settings);
+      await tester.tap(find.byKey(const ValueKey('home-settings')));
       await tester.pumpAndSettle();
       expect(
         find.descendant(of: find.byType(PageFrame), matching: find.text('设置')),

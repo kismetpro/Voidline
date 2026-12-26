@@ -25,7 +25,6 @@ import 'exit_region_explainer.dart';
 import 'proton_vpn_panel.dart' show loadCachedProtonServers;
 import 'tv_text_input.dart';
 
-
 /// Traffic leaves through WARP itself, or through a node reached by WARP.
 enum _Side { warp, chain }
 
@@ -83,7 +82,8 @@ class _ExitPickerState extends State<_ExitPicker> {
   late final _sources = ExitRegionSources(app, app.activeProfile.id);
   final _search = TextEditingController();
   late _Side _side = exitMode(app.activeProfile) == ExitMode.chain
-      ? _Side.chain : _Side.warp;
+      ? _Side.chain
+      : _Side.warp;
   int _generation = 0;
 
   /// Saved configurations. Null while the library is being read.
@@ -205,7 +205,9 @@ class _ExitPickerState extends State<_ExitPicker> {
   Future<void> _edit(Widget page) async {
     if (ModalRoute.of(context)?.isCurrent != true) return;
     FocusScope.of(context).unfocus();
-    await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => page));
+    await Navigator.of(
+      context,
+    ).push<void>(MaterialPageRoute(builder: (_) => page));
     if (!mounted) return;
     // The editor can import, rename or delete a profile and refresh its
     // server list. Ignore outstanding reads from before the edit.
@@ -224,24 +226,28 @@ class _ExitPickerState extends State<_ExitPicker> {
 
   void _editChain([ChainSource? source]) {
     final current = app.activeProfile.chainSource;
-    final initial = source ?? (_available(current)
-        ? current
-        : ChainSource.values.where(_available).firstOrNull);
+    final initial =
+        source ??
+        (_available(current)
+            ? current
+            : ChainSource.values.where(_available).firstOrNull);
     if (initial == null || !_available(initial)) return;
-    _edit(Scaffold(
-      appBar: AppBar(
-        title: Text(app.strings.chain('title')),
-        leading: const BackButton(),
-      ),
-      body: SafeArea(
-        top: false,
-        child: ChainProxyScreen(
-          controller: app,
-          rootTab: true,
-          initialSource: initial,
+    _edit(
+      Scaffold(
+        appBar: AppBar(
+          title: Text(app.strings.chain('title')),
+          leading: const BackButton(),
+        ),
+        body: SafeArea(
+          top: false,
+          child: ChainProxyScreen(
+            controller: app,
+            rootTab: true,
+            initialSource: initial,
+          ),
         ),
       ),
-    ));
+    );
   }
 
   @override
@@ -297,7 +303,10 @@ class _ExitPickerState extends State<_ExitPicker> {
               Expanded(
                 child: Semantics(
                   header: true,
-                  child: Text(s.get('region_mode'), style: theme.textTheme.titleLarge),
+                  child: Text(
+                    s.get('region_mode'),
+                    style: theme.textTheme.titleLarge,
+                  ),
                 ),
               ),
               IconButton(
@@ -309,30 +318,32 @@ class _ExitPickerState extends State<_ExitPicker> {
             ],
           ),
         if (chainAvailable)
-        SegmentedButton<_Side>(
-          key: const ValueKey('exit-picker-side'),
-          showSelectedIcon: false,
-          segments: [
-            ButtonSegment(
-              value: _Side.warp,
-              icon: largeText ? null : const Icon(LucideIcons.cloud, size: 18),
-              label: const Text('WARP', key: ValueKey('exit-side-warp')),
-            ),
-            ButtonSegment(
-              value: _Side.chain,
-              icon: largeText ? null : const Icon(LucideIcons.link, size: 18),
-              label: Text(
-                s.chain('title'),
-                key: const ValueKey('exit-side-chain'),
+          SegmentedButton<_Side>(
+            key: const ValueKey('exit-picker-side'),
+            showSelectedIcon: false,
+            segments: [
+              ButtonSegment(
+                value: _Side.warp,
+                icon: largeText
+                    ? null
+                    : const Icon(LucideIcons.cloud, size: 18),
+                label: const Text('WARP', key: ValueKey('exit-side-warp')),
               ),
-            ),
-          ],
-          selected: {_side},
-          onSelectionChanged: (selection) => setState(() {
-            _side = selection.first;
-            _search.clear();
-          }),
-        ),
+              ButtonSegment(
+                value: _Side.chain,
+                icon: largeText ? null : const Icon(LucideIcons.link, size: 18),
+                label: Text(
+                  s.chain('title'),
+                  key: const ValueKey('exit-side-chain'),
+                ),
+              ),
+            ],
+            selected: {_side},
+            onSelectionChanged: (selection) => setState(() {
+              _side = selection.first;
+              _search.clear();
+            }),
+          ),
         Expanded(
           child: ListView(
             // Each side keeps its own scroll position.
@@ -375,7 +386,9 @@ class _ExitPickerState extends State<_ExitPicker> {
           LinkRow(
             key: ValueKey(warp ? 'exit-warp-more' : 'exit-chain-manage'),
             icon: LucideIcons.slidersHorizontal,
-            title: warp ? 'WARP · ${s.get('region_more')}' : s.get('exit_manage_chain'),
+            title: warp
+                ? 'WARP · ${s.get('region_more')}'
+                : s.get('exit_manage_chain'),
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
             onTap: warp ? _editRegion : _editChain,
           ),
@@ -786,18 +799,21 @@ class _ExitPickerState extends State<_ExitPicker> {
     final blocked =
         node?.requiresUdp == true && profile.dataPlane == DataPlaneMode.l4Proxy;
     return [
-      _heading('VPN Gate', trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (downloaded) _refresh(s),
-          IconButton(
-            key: const ValueKey('exit-configure-vpn_gate'),
-            tooltip: 'VPN Gate · ${s.get('region_more')}',
-            onPressed: locked ? null : () => _editChain(ChainSource.vpnGate),
-            icon: const Icon(LucideIcons.slidersHorizontal, size: 18),
-          ),
-        ],
-      )),
+      _heading(
+        'VPN Gate',
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (downloaded) _refresh(s),
+            IconButton(
+              key: const ValueKey('exit-configure-vpn_gate'),
+              tooltip: 'VPN Gate · ${s.get('region_more')}',
+              onPressed: locked ? null : () => _editChain(ChainSource.vpnGate),
+              icon: const Icon(LucideIcons.slidersHorizontal, size: 18),
+            ),
+          ],
+        ),
+      ),
       if (gate.hasSelection)
         ExitChoiceTile(
           key: const ValueKey('exit-gate-node'),

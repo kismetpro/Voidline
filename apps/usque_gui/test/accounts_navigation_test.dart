@@ -14,7 +14,6 @@ import 'package:usque/widgets/tv_input_scope.dart';
 import 'package:usque/widgets/usque_dialog.dart';
 
 import 'scenarios_test.dart' show SceneEngine;
-import 'section_navigation_test.dart' show railItem;
 import 'ui_workflow_test.dart'
     show WorkflowEngine, fieldWithLabel, pumpWorkflow, workflowHost;
 
@@ -113,14 +112,17 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(AccountsPage), findsOneWidget);
       expect(find.byType(AccountsScreen), findsOneWidget);
-      expect(find.byType(NavigationRail).hitTestable(), findsOneWidget);
+      expect(find.byType(NavigationRail), findsNothing);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.byType(AccountsPage), findsNothing);
       expect(find.text('Daily'), findsOneWidget);
-      await tester.tap(railItem(app, 'nav_home'));
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      await tester.tap(railItem(app, 'nav_settings'));
+      await tester.tap(find.byKey(const ValueKey('section-home')));
+      await tester.pumpAndSettle();
+      expect(app.section, AppSection.home);
+      await tester.tap(find.byKey(const ValueKey('home-settings')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('settings-scenes')));
       await tester.pumpAndSettle();
@@ -131,7 +133,7 @@ void main() {
   );
 
   testWidgets(
-    'phone Home opens Accounts in Settings and Back returns to Settings',
+    'phone Home opens Settings, then Accounts, and Back retraces both steps',
     (tester) async {
       final app = await _profiles(
         tester,
@@ -139,7 +141,11 @@ void main() {
         section: AppSection.home,
         size: const Size(390, 844),
       );
-      await tester.tap(find.byKey(const ValueKey('home-account-chip')));
+      await tester.tap(find.byKey(const ValueKey('home-settings')));
+      await tester.pumpAndSettle();
+      expect(find.byType(SettingsScreen), findsOneWidget);
+      expect(find.byType(AccountsPage), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('settings-accounts')));
       await tester.pumpAndSettle();
       expect(app.section, AppSection.settings);
       expect(find.byType(AccountsPage), findsOneWidget);
@@ -148,8 +154,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(app.section, AppSection.settings);
       expect(find.byType(AccountsPage), findsNothing);
-      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byType(NavigationBar), findsNothing);
       expect(find.byType(SettingsScreen), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(app.section, AppSection.home);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.android),
   );

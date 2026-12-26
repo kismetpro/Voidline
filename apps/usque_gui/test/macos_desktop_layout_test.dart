@@ -206,8 +206,10 @@ void main() {
             expect(tester.takeException(), isNull, reason: section.name);
             expect(find.byType(ShellScreen), findsOneWidget);
             expect(find.byType(WindowTitleBar), findsNothing);
+            expect(find.byType(NavigationRail), findsNothing);
+            expect(find.byType(NavigationBar), findsNothing);
             expect(
-              find.byType(size.width >= 760 ? NavigationRail : NavigationBar),
+              find.byKey(ValueKey(section == AppSection.home ? 'home-settings' : 'section-home')),
               findsOneWidget,
               reason: '${section.name} navigation must remain reachable',
             );

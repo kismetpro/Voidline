@@ -499,21 +499,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
       onInvoke: _find,
       child: PageFrame(
         title: strings.get('settings'),
-        titleWidget: widget.onBack == null ? null : Row(
-          children: [
-            IconButton(
-              key: const ValueKey('section-home'),
-              tooltip: strings.get('home'),
-              onPressed: widget.onBack,
-              icon: const Icon(LucideIcons.arrowLeftDir),
-            ),
-            const SizedBox(width: VoidlineSpace.xs),
-            Expanded(child: Semantics(
-              header: true,
-              child: Text(strings.get('settings'), style: Theme.of(context).textTheme.headlineLarge),
-            )),
-          ],
-        ),
+        titleWidget: widget.onBack == null
+            ? null
+            : Row(
+                children: [
+                  IconButton(
+                    key: const ValueKey('section-home'),
+                    tooltip: strings.get('home'),
+                    onPressed: widget.onBack,
+                    icon: const Icon(LucideIcons.arrowLeftDir),
+                  ),
+                  const SizedBox(width: VoidlineSpace.xs),
+                  Expanded(
+                    child: Semantics(
+                      header: true,
+                      child: Text(
+                        strings.get('settings'),
+                        style: Theme.of(context).textTheme.headlineLarge,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
         contentWidth: 880,
         actions: [
           SizedBox(

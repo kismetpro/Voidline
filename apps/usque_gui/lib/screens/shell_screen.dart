@@ -411,13 +411,16 @@ class _ShellScreenState extends State<ShellScreen> {
             controller: controller,
             onOpenDiagnostics: () => unawaited(_openDiagnostics()),
           ),
-          _root(AppSection.proxy, ProxySection(
-            navigatorKey: _sectionNavigators[AppSection.proxy]!,
-            controller: controller,
-            active: section == AppSection.proxy,
-            onSubpageChanged: _onSubpageChanged(AppSection.proxy),
-            onInteractionChanged: _nativeActionAvailabilityChanged,
-          )),
+          _root(
+            AppSection.proxy,
+            ProxySection(
+              navigatorKey: _sectionNavigators[AppSection.proxy]!,
+              controller: controller,
+              active: section == AppSection.proxy,
+              onSubpageChanged: _onSubpageChanged(AppSection.proxy),
+              onInteractionChanged: _nativeActionAvailabilityChanged,
+            ),
+          ),
           SectionNavigator(
             key: _sectionNavigators[AppSection.settings],
             active: section == AppSection.settings,
@@ -492,11 +495,14 @@ class _ShellScreenState extends State<ShellScreen> {
             rootName: '/profiles',
             onSubpageChanged: _onSubpageChanged(AppSection.profiles),
             onInteractionChanged: _nativeActionAvailabilityChanged,
-            builder: (context) => _root(AppSection.profiles, ProfilesScreen(
-              controller: controller,
-              gateObservation: true,
-              onOpenAccounts: controller.openAccounts,
-            )),
+            builder: (context) => _root(
+              AppSection.profiles,
+              ProfilesScreen(
+                controller: controller,
+                gateObservation: true,
+                onOpenAccounts: controller.openAccounts,
+              ),
+            ),
           ),
         ];
         final tv = TvInputScope.enabled(context);

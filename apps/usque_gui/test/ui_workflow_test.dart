@@ -107,9 +107,9 @@ void main() {
       app.engineCapabilities = const EngineCapabilities(networkQuality: true);
       await tester.pumpWidget(workflowHost(app));
       await tester.pumpAndSettle();
-      final navTop = tester.getTopLeft(find.byType(NavigationBar)).dy;
+      expect(find.byType(NavigationBar), findsNothing);
       for (final label in ['Download', 'Upload', 'Total traffic']) {
-        expect(tester.getBottomLeft(find.text(label)).dy, lessThan(navTop));
+        expect(tester.getBottomLeft(find.text(label)).dy, lessThan(812));
       }
       expect(find.text('Traffic'), findsNothing);
       expect(find.byKey(const ValueKey('home-status')), findsNothing);
@@ -199,11 +199,7 @@ void main() {
       await _openProxySettings(tester, app);
       await tester.enterText(fieldWithLabel('Port'), '9090');
       await tester.pumpAndSettle();
-      final home = find.descendant(
-        of: find.byType(NavigationRail),
-        matching: find.text(app.strings.get('nav_home')),
-      );
-      await tester.tap(home);
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(
         find.text(app.strings.get('discard_changes_title')),
@@ -218,9 +214,12 @@ void main() {
       expect(engine.writes, 0);
       expect(app.snapshot.phase, ConnectionPhase.disconnected);
       expect(find.text('Unapplied changes'), findsOneWidget);
-      await tester.tap(home);
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       await tester.tap(find.text(app.strings.get('discard_changes')));
+      await tester.pumpAndSettle();
+      expect(app.section, AppSection.settings);
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(app.section, AppSection.home);
       expect(engine.writes, 0);

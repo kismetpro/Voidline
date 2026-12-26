@@ -351,12 +351,10 @@ class HomeExitLocation extends StatelessWidget {
   final AppController controller;
   final bool compact;
 
-
   /// Phone only: the session clock after the chip.
   final Widget? trailing;
 
-  void _open(BuildContext context) =>
-      showExitPicker(context, controller);
+  void _open(BuildContext context) => showExitPicker(context, controller);
 
   @override
   Widget build(BuildContext context) => ControllerSelector<bool>(
@@ -508,7 +506,11 @@ class _CompactLocation extends StatelessWidget {
                 children: [
                   if (!view.showFlag) ...[
                     ExcludeSemantics(
-                      child: Icon(LucideIcons.waypoints, size: 18, color: muted),
+                      child: Icon(
+                        LucideIcons.waypoints,
+                        size: 18,
+                        color: muted,
+                      ),
                     ),
                     const SizedBox(width: VoidlineSpace.xs),
                   ],
@@ -530,7 +532,9 @@ class _CompactLocation extends StatelessWidget {
     }
     final location = view.interactive || view.connected
         ? Tooltip(
-            message: view.interactive ? strings.get('exit_change') : '${strings.get('home_exit_region')}: ${view.label}',
+            message: view.interactive
+                ? strings.get('exit_change')
+                : '${strings.get('home_exit_region')}: ${view.label}',
             child: chip,
           )
         : chip;

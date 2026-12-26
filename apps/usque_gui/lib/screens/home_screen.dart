@@ -38,7 +38,6 @@ class HomeScreen extends StatelessWidget {
 
   final AppController controller;
 
-
   /// Opens Diagnostics with a Standard run; the shell keeps it in Settings.
   final VoidCallback? onOpenDiagnostics;
 
@@ -102,10 +101,7 @@ class HomeScreen extends StatelessWidget {
     return PageShortcut(
       activator: primaryDesktopShortcut(LogicalKeyboardKey.keyL),
       // The picker itself does nothing for engines without other exits.
-      onInvoke: () => showExitPicker(
-        context,
-        controller,
-      ),
+      onInvoke: () => showExitPicker(context, controller),
       child: PageFrame(
         title: strings.get('home'),
         showHeading:
@@ -177,9 +173,7 @@ class _DesktopHome extends StatelessWidget {
           Panel(
             key: const ValueKey('home-desktop-controls'),
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-            child: HomeDesktopControls(
-              controller: controller,
-            ),
+            child: HomeDesktopControls(controller: controller),
           ),
           const SizedBox(height: _cardGap),
           HomeTrafficCard(controller: controller),
@@ -327,10 +321,7 @@ class _ErrorSlot extends StatelessWidget {
                 children: [
                   TextButton.icon(
                     key: const ValueKey('home-error-exit-change'),
-                    onPressed: () => showExitPicker(
-                      context,
-                      controller,
-                    ),
+                    onPressed: () => showExitPicker(context, controller),
                     icon: const Icon(LucideIcons.mapPin),
                     label: Text(strings.get('exit_change')),
                   ),
