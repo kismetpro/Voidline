@@ -10,6 +10,38 @@ use serde::{Deserialize, Serialize};
 pub const MAX_NODES: usize = 5;
 pub const ROUND_LIMIT: std::time::Duration = std::time::Duration::from_secs(120);
 
+/// A temporary-server source Smart may use for a country request.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum RegionHelperSource {
+    #[serde(rename = "ipv6")]
+    Ipv6,
+    #[serde(rename = "proton")]
+    Proton,
+    #[serde(rename = "vpngate")]
+    VpnGate,
+    #[serde(rename = "tor")]
+    Tor,
+}
+
+impl RegionHelperSource {
+    pub const ALL: [Self; 4] = [Self::Ipv6, Self::Proton, Self::VpnGate, Self::Tor];
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Ipv6 => "ipv6",
+            Self::Proton => "proton",
+            Self::VpnGate => "vpngate",
+            Self::Tor => "tor",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|source| source.as_str() == value)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ExitRegionSettings {
@@ -17,6 +49,9 @@ pub struct ExitRegionSettings {
     /// Only Smart has a target. Never persist an observed helper location.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub country: String,
+    /// Smart optionally restricts temporary helpers to one source.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub helper_source: Option<RegionHelperSource>,
     /// Both references absent means Smart. A manual choice pins one helper.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub node: Option<Selection>,
@@ -52,6 +87,7 @@ impl ExitRegionSettings {
         if !valid_country
             || self.direct && self.custom.is_none()
             || self.node.is_some() && self.custom.is_some()
+            || self.helper_source.is_some() && !self.automatic()
         {
             return Err(ConfigError::InvalidExitRegion);
         }
@@ -137,10 +173,27 @@ mod tests {
         ExitRegionSettings {
             enabled: true,
             country: "JP".into(),
+            helper_source: None,
             node: None,
             custom: None,
             direct: false,
         }
+    }
+
+    #[test]
+    fn smart_helper_source_is_serialized_and_rejected_for_manual_helpers() {
+        let mut settings = automatic();
+        settings.helper_source = Some(RegionHelperSource::Tor);
+        let json = serde_json::to_string(&settings).unwrap();
+        assert!(json.contains("\"helper_source\":\"tor\""));
+        let restored: ExitRegionSettings = serde_json::from_str(&json).unwrap();
+        assert_eq!(restored, settings);
+        settings.validate().unwrap();
+        settings.node = Some(crate::vpngate::Selection {
+            server_id: "server".into(),
+            config_sha256: "hash".into(),
+        });
+        assert_eq!(settings.validate(), Err(ConfigError::InvalidExitRegion));
     }
 
     #[test]

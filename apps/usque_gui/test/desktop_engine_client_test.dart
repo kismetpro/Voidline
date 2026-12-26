@@ -26,6 +26,7 @@ const UsqueProfile _goldenProfile = UsqueProfile(
   killSwitch: true,
   allowLan: false,
   autoConnect: false,
+  frontends: FrontendSettings(tunnel: true, socks5: true, http: true),
   proxy: ProxySettings(
     socksIpv4: 's',
     socksIpv6: 't',

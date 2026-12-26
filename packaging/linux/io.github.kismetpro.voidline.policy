@@ -2,7 +2,7 @@
 <!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
 <policyconfig>
   <vendor>Voidline contributors</vendor>
-  <vendor_url>https://github.com/GeorgeXie2333/usque-app</vendor_url>
+  <vendor_url>https://github.com/kismetpro/Voidline</vendor_url>
   <action id="io.github.kismetpro.voidline.maintain">
     <description>Install, update or remove the Voidline background service</description>
     <message>Administrator authorization is required to maintain the Voidline service</message>

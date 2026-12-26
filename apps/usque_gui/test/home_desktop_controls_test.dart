@@ -153,7 +153,9 @@ void main() {
     'system proxy preserves listeners and requires HTTP',
     (tester) async {
       final engine = _ControlsEngine();
-      final profile = UsqueProfile.defaultProfile().copyWith(
+      final defaults = UsqueProfile.defaultProfile();
+      final profile = defaults.copyWith(
+        frontends: defaults.frontends.copyWith(http: true, socks5: true),
         proxy: const ProxySettings(httpPort: 9090, socksPort: 1180),
       );
       final app = await _app(tester, engine, profile: profile);
@@ -241,7 +243,14 @@ void main() {
             ..applyError = withError
                 ? 'NETWORK_SETTINGS_SYSTEM_PROXY_BUSY'
                 : null;
-          final app = await _app(tester, engine);
+          final defaults = UsqueProfile.defaultProfile();
+          final app = await _app(
+            tester,
+            engine,
+            profile: defaults.copyWith(
+              frontends: defaults.frontends.copyWith(http: true, socks5: true),
+            ),
+          );
           await tester.tap(_toggle('system-proxy'));
           await tester.pumpAndSettle();
           expect(app.activeProfile.proxy.systemProxy, isTrue);

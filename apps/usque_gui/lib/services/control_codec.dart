@@ -177,6 +177,7 @@ class ControlCodec {
         ..boolean(1, region.enabled)
         ..boolean(5, region.direct);
       if (region.country.isNotEmpty) payload.string(2, region.country);
+      if (region.helperSource case final source?) payload.string(6, source);
       if (region.node case final node?) {
         payload.message(
           3,
@@ -899,6 +900,7 @@ Map<String, Object?> _decodeVpnGate(_ProtoReader reader, String kind) {
       3: ('node', 'settings'),
       4: ('custom', 'chain_settings'),
       5: ('direct', 'b'),
+      6: ('helper_source', 's'),
     },
     'chain_settings': {
       1: ('enabled', 'b'),

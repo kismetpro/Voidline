@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../core/app_strings.dart';
 import '../core/chain_strings.dart';
 import '../core/country_strings.dart';
 import '../core/iso_countries.dart';
@@ -54,6 +53,7 @@ class _TorChainEditorState extends State<TorChainEditor> {
   late ChainExitSettings _baseline, _draft;
   bool _saving = false, _accepted = false;
   String? _error;
+  final _search = TextEditingController();
 
   AppController get _app => widget.controller;
   bool get _sceneDraft => widget.draftProfile != null;
@@ -128,6 +128,12 @@ class _TorChainEditorState extends State<TorChainEditor> {
     });
   }
 
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
   void _onEnabledChanged(bool value) {
     if (_sceneDraft) {
       setState(() => _setDraft(_draft.copyWith(enabled: value)));
@@ -154,25 +160,6 @@ class _TorChainEditorState extends State<TorChainEditor> {
     unawaited(_commit(next));
   }
 
-  Future<void> _chooseCountry() async {
-    final s = _app.strings;
-    final countries = [...kIsoCountries]
-      ..sort((a, b) => s.countryName(a.code).compareTo(s.countryName(b.code)));
-    final picked = await showModalBottomSheet<String>(
-      context: context,
-      useSafeArea: true,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (context) => _TorCountrySheet(
-        strings: s,
-        countries: countries,
-        selected: _draft.torCountry,
-      ),
-    );
-    if (!mounted || picked == null) return;
-    _selectCountry(picked.isEmpty ? null : picked);
-  }
-
   Future<void> _apply() async {
     if (!_sceneDraft || _saving || _accepted) return;
     setState(() => _accepted = true);
@@ -193,6 +180,15 @@ class _TorChainEditorState extends State<TorChainEditor> {
     final theme = Theme.of(context);
     final country = _draft.torCountry;
     final scene = _sceneDraft;
+    final countries = [...kIsoCountries]
+      ..sort((a, b) => s.countryName(a.code).compareTo(s.countryName(b.code)));
+    final query = _search.text.trim().toLowerCase();
+    final listed = countries.where((c) {
+      if (query.isEmpty) return true;
+      return c.code.toLowerCase().contains(query) ||
+          c.name.toLowerCase().contains(query) ||
+          s.countryName(c.code).toLowerCase().contains(query);
+    }).toList();
     final bar = scene
         ? SaveChangesBar(
             key: const ValueKey('chain-proxy-bar'),
@@ -244,11 +240,47 @@ class _TorChainEditorState extends State<TorChainEditor> {
                             : s.countryName(country),
                       ),
                       subtitle: Text(s.chain('tor_country_hint')),
-                      trailing: const Icon(LucideIcons.chevronRight),
-                      onTap: _saving ? null : _chooseCountry,
                     ),
                   ),
                   HintText(s.chain('tor_hint')),
+                  tvTextField(
+                    key: const ValueKey('tor-country-search'),
+                    controller: _search,
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      prefixIcon: const Icon(LucideIcons.search),
+                      hintText: s.get('geo_search'),
+                    ),
+                  ),
+                ],
+              ),
+              ContentSection(
+                gap: 0,
+                children: [
+                  ListTile(
+                    key: const ValueKey('tor-country-automatic'),
+                    contentPadding: EdgeInsets.zero,
+                    selected: country == null,
+                    leading: const Icon(LucideIcons.globe),
+                    title: Text(s.chain('tor_automatic')),
+                    trailing: country == null
+                        ? const Icon(LucideIcons.check, size: 18)
+                        : null,
+                    onTap: _saving ? null : () => _selectCountry(null),
+                  ),
+                  Divider(height: 1, color: theme.colorScheme.outlineVariant),
+                  for (final c in listed)
+                    ListTile(
+                      key: ValueKey('tor-country-${c.code}'),
+                      contentPadding: EdgeInsets.zero,
+                      selected: c.code == country,
+                      leading: CountryFlag(countryCode: c.code),
+                      title: Text(s.countryName(c.code)),
+                      trailing: c.code == country
+                          ? const Icon(LucideIcons.check, size: 18)
+                          : null,
+                      onTap: _saving ? null : () => _selectCountry(c.code),
+                    ),
                 ],
               ),
             ],
@@ -263,96 +295,6 @@ class _TorChainEditorState extends State<TorChainEditor> {
       dirty: !_accepted && (_dirty || widget.otherPending),
       saving: _saving,
       child: page,
-    );
-  }
-}
-
-class _TorCountrySheet extends StatefulWidget {
-  const _TorCountrySheet({
-    required this.strings,
-    required this.countries,
-    required this.selected,
-  });
-  final AppStrings strings;
-  final List<({String code, String name})> countries;
-  final String? selected;
-
-  @override
-  State<_TorCountrySheet> createState() => _TorCountrySheetState();
-}
-
-class _TorCountrySheetState extends State<_TorCountrySheet> {
-  final _search = TextEditingController();
-
-  @override
-  void dispose() {
-    _search.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = widget.strings;
-    final q = _search.text.trim().toLowerCase();
-    final listed = widget.countries.where((c) {
-      if (q.isEmpty) return true;
-      return c.code.toLowerCase().contains(q) ||
-          c.name.toLowerCase().contains(q) ||
-          s.countryName(c.code).toLowerCase().contains(q);
-    }).toList();
-    return SafeArea(
-      top: false,
-      child: SizedBox(
-        height: MediaQuery.sizeOf(context).height * .78,
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 4, 24, 12),
-              child: tvTextField(
-                key: const ValueKey('tor-country-search'),
-                controller: _search,
-                onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(
-                  prefixIcon: const Icon(LucideIcons.search),
-                  hintText: s.get('geo_search'),
-                ),
-              ),
-            ),
-            Expanded(
-              child: ListView.builder(
-                itemCount: listed.length + 1,
-                itemBuilder: (context, index) {
-                  if (index == 0) {
-                    final selected = widget.selected == null;
-                    return ListTile(
-                      key: const ValueKey('tor-country-automatic'),
-                      selected: selected,
-                      leading: const Icon(LucideIcons.globe),
-                      title: Text(s.chain('tor_automatic')),
-                      trailing: selected
-                          ? const Icon(LucideIcons.check, size: 18)
-                          : null,
-                      onTap: () => Navigator.pop(context, ''),
-                    );
-                  }
-                  final c = listed[index - 1];
-                  final selected = c.code == widget.selected;
-                  return ListTile(
-                    key: ValueKey('tor-country-${c.code}'),
-                    selected: selected,
-                    leading: CountryFlag(countryCode: c.code),
-                    title: Text(s.countryName(c.code)),
-                    trailing: selected
-                        ? const Icon(LucideIcons.check, size: 18)
-                        : null,
-                    onTap: () => Navigator.pop(context, c.code),
-                  );
-                },
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

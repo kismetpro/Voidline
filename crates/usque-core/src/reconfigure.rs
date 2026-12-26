@@ -633,6 +633,7 @@ mod tests {
     #[test]
     fn disabling_http_and_its_system_proxy_keeps_other_outputs_hot() {
         let mut previous = base();
+        previous.frontends.http = true;
         previous.proxy.system_proxy = true;
         let mut next = previous.clone();
         next.frontends.http = false;

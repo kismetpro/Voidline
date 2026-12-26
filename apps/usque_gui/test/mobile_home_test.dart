@@ -416,6 +416,37 @@ void main() {
       tester.widget<LiveDuration>(find.byType(LiveDuration)).since,
       fixture.since,
     );
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('home-duration-tile')),
+        matching: find.byType(LiveDuration),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester.getCenter(find.byKey(const ValueKey('home-exit-location'))).dx,
+      closeTo(375 / 2, 1),
+    );
+    final tiles = [
+      'home-download-readout',
+      'home-upload-readout',
+      'home-total-traffic-tile',
+      'home-duration-tile',
+      'home-protocol-tile',
+      'home-exit-ip-tile',
+    ].map((key) => tester.getRect(find.byKey(ValueKey(key)))).toList();
+    for (final rect in tiles) {
+      expect(rect.width, closeTo(tiles.first.width, 0.5));
+      expect(rect.height, closeTo(tiles.first.height, 0.5));
+    }
+    final protocol = tester.getRect(
+      find.byKey(const ValueKey('home-protocol-tile')),
+    );
+    final exitIp = tester.getRect(
+      find.byKey(const ValueKey('home-exit-ip-tile')),
+    );
+    expect(protocol.top, closeTo(exitIp.top, 0.5));
+    expect(protocol.left, lessThan(exitIp.left));
     expect(find.text('Kill Switch'), findsNothing);
     expect(find.text('Connection details'), findsNothing);
     // The account opens Accounts from the page heading.

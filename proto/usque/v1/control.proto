@@ -261,6 +261,9 @@ message ExitRegionSettings {
   VpnGateSettings node = 3;
   ChainExitSettings custom = 4;
   bool direct = 5;
+  // Smart-only restriction: empty tries every available source, otherwise
+  // ipv6, proton, vpngate or tor.
+  string helper_source = 6;
 }
 
 message RoutingSettings {

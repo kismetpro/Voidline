@@ -102,6 +102,7 @@ async fn only_a_confirmed_physical_ipv6_route_can_start_a_temporary_preset() {
             node: None,
             custom: None,
             direct: false,
+            helper_source: None,
         })),
         ip_policy: IpPolicy::Ipv4Only,
         ..Profile::default()

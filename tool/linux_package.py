@@ -576,7 +576,7 @@ def build_deb(root: Path, output: Path, version: str, architecture: str) -> None
         f"""Package: usque
 Version: {distribution_version(version)}
 Architecture: {architecture}
-Maintainer: Voidline contributors <65408965+GeorgeXie2333@users.noreply.github.com>
+Maintainer: Voidline contributors
 Section: net
 Priority: optional
 Depends: libc6 (>= 2.35), libstdc++6 (>= 12), libgtk-3-0, libsecret-1-0, libgl1, libgles2, systemd, policykit-1 | polkitd, policykit-1 | pkexec, nftables, iproute2, python3, desktop-file-utils
@@ -735,7 +735,7 @@ Version: {distribution_version(version)}
 Release: 1
 Summary: Desktop client compatible with Cloudflare WARP
 License: AGPL-3.0-only
-URL: https://github.com/GeorgeXie2333/usque-app
+URL: https://github.com/kismetpro/Voidline
 BuildArch: {rpm_arch}
 Requires: gtk3, libsecret, mesa-libGL, systemd, polkit, nftables, iproute, python3, desktop-file-utils
 %description

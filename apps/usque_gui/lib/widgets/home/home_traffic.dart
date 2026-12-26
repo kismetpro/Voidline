@@ -8,6 +8,7 @@ import '../../ui/components.dart';
 import '../../ui/voidline_motion.dart';
 import '../../ui/voidline_theme.dart';
 import '../controller_selector.dart';
+import '../live_duration.dart';
 import '../traffic_chart.dart';
 
 /// Both home layouts describe the same observed history, not just its capacity.
@@ -210,6 +211,23 @@ class HomeTrafficCard extends StatelessWidget {
               textAlign: TextAlign.start,
             ),
     );
+    final since = connected ? snapshot.connectedAt : null;
+    final durationTile = _InfoTile(
+      key: ValueKey('$keyPrefix-duration-tile'),
+      icon: LucideIcons.clock,
+      iconColor: theme.colorScheme.primary,
+      label: strings.get('duration'),
+      value: connected && since != null
+          ? Semantics(
+              label: strings.get('duration'),
+              child: LiveDuration(
+                key: ValueKey('$keyPrefix-duration'),
+                since: since,
+                style: infoStyle,
+              ),
+            )
+          : Text('—', key: ValueKey('$keyPrefix-duration'), style: infoStyle),
+    );
 
     final caption = Text(
       note,
@@ -266,7 +284,43 @@ class HomeTrafficCard extends StatelessWidget {
         builder: (context, constraints) {
           final wideRow = !compact && !largeText && constraints.maxWidth >= 620;
           Widget grid;
-          if (wideRow) {
+          if (compact) {
+            // Two equal columns with flexed tiles keep every cell the same
+            // size. Reading row by row, protocol and exit IP share the bottom
+            // row.
+            Widget column(List<Widget> tiles) => Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                for (var index = 0; index < tiles.length; index++) ...[
+                  if (index > 0) const SizedBox(height: VoidlineSpace.xs),
+                  Expanded(child: tiles[index]),
+                ],
+              ],
+            );
+            grid = IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Expanded(
+                    child: column(<Widget>[
+                      downloadTile,
+                      totalTile,
+                      protocolTile,
+                    ]),
+                  ),
+                  const SizedBox(width: VoidlineSpace.xs),
+                  Expanded(
+                    child: column(<Widget>[
+                      uploadTile,
+                      durationTile,
+                      exitIpTile,
+                    ]),
+                  ),
+                ],
+              ),
+            );
+          } else if (wideRow) {
             grid = IntrinsicHeight(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,

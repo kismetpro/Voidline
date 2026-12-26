@@ -115,6 +115,7 @@ async fn the_first_of_three_migrations_wins_and_the_others_release_their_sockets
                 direct: false,
                 node: None,
                 custom: None,
+                helper_source: None,
             })),
             ip_policy: usque_core::IpPolicy::Ipv4Only,
             ..Default::default()

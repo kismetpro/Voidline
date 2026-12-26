@@ -396,16 +396,21 @@ class _RingPainter extends CustomPainter {
           ..drawCircle(tip, 9, Paint()..color = accent.withValues(alpha: 0.14))
           ..drawCircle(tip, 3.6, Paint()..color = accent);
       case RingMode.steady:
-        lit.shader = SweepGradient(
-          colors: <Color>[accent.withValues(alpha: 0.78), accent, accent],
-          stops: const <double>[0, 0.55, 1],
-        ).createShader(rect);
-        canvas.drawArc(rect, -math.pi / 2, 2 * math.pi * closed, false, lit);
-        if (closed > 0.02) {
-          final double angle = -math.pi / 2 + 2 * math.pi * closed;
-          final Offset tip =
-              center + Offset(math.cos(angle), math.sin(angle)) * radius;
-          canvas.drawCircle(tip, 3.8, Paint()..color = accent);
+        final solid = Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = _stroke
+          ..color = accent;
+        if (closed >= 0.999) {
+          // Hold one uniform, closed ring with no gradient, seam or end cap.
+          canvas.drawCircle(center, radius, solid);
+        } else if (closed > 0) {
+          canvas.drawArc(
+            rect,
+            -math.pi / 2,
+            2 * math.pi * closed,
+            false,
+            solid..strokeCap = StrokeCap.butt,
+          );
         }
       case RingMode.fault:
         canvas.drawArc(

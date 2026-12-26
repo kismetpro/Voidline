@@ -2123,6 +2123,7 @@ fn regional_proton_binding_requires_the_selected_server_and_both_credentials() {
             node: None,
             custom: Some(choice),
             direct: false,
+            helper_source: None,
         })),
         ..Default::default()
     };

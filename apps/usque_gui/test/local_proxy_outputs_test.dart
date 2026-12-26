@@ -142,6 +142,13 @@ void main() {
             findsNothing,
           );
         }
+        app.sharedNetwork = app.sharedNetwork.copyWith(
+          frontends: app.sharedNetwork.frontends.copyWith(
+            http: true,
+            socks5: true,
+          ),
+        );
+        await tester.pumpAndSettle();
         await openSettingsRow(tester, app, 'proxy');
         expect(find.byType(ProxyScreen), findsOneWidget);
         expect(

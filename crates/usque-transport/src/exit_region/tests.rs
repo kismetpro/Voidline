@@ -52,6 +52,7 @@ fn manual_profile(prepared: &PreparedProfile, port: u16) -> (Profile, MasqueTlsI
             direct: true,
             node: None,
             custom: Some(summary.selection()),
+            helper_source: None,
         })),
         ip_policy: usque_core::IpPolicy::Ipv4Only,
         ..Default::default()
@@ -223,6 +224,7 @@ async fn manual_helper_denies_self_reference_and_private_route_conflicts() {
             direct: true,
             node: None,
             custom: Some(p.summary.as_ref().unwrap().selection()),
+            helper_source: None,
         })),
         ..Profile::default()
     };
@@ -305,6 +307,42 @@ async fn one_deadline_covers_the_fifth_attempt_and_only_a_new_round_resets_it() 
 }
 
 #[tokio::test]
+async fn smart_source_restriction_never_falls_back_to_another_source() {
+    let mut profile = Profile {
+        exit_region: Some(Box::new(ExitRegionSettings {
+            country: "JP".into(),
+            enabled: true,
+            helper_source: Some(usque_core::exit_region::RegionHelperSource::Ipv6),
+            direct: false,
+            node: None,
+            custom: None,
+        })),
+        ..Default::default()
+    };
+    profile.apply_region_transport();
+    let mut identity = fixture_identity(
+        &usque_core::MasqueKeyPair::generate(),
+        &usque_core::MasqueKeyPair::generate(),
+    );
+    identity
+        .bind_exit_region(&profile, Path::new("unused"), None)
+        .unwrap();
+    // Tor is enabled, but the saved Smart intent selected IPv6 only.
+    identity.bind_smart_tor();
+    let result = connect(
+        &profile,
+        &identity,
+        crate::socket::noop_socket_protector(),
+        &ConnectionTelemetry::default(),
+    )
+    .await;
+    assert!(matches!(
+        result,
+        Err(TransportError::ExitRegion(RegionError::NoNodes))
+    ));
+}
+
+#[tokio::test]
 async fn helpers_that_led_elsewhere_use_up_the_round_and_end_it() {
     let mut round = Round::new(true, 3);
     assert!(round.next_deadline().unwrap().is_some());
@@ -318,6 +356,7 @@ async fn helpers_that_led_elsewhere_use_up_the_round_and_end_it() {
             direct: false,
             node: None,
             custom: None,
+            helper_source: None,
         })),
         ..Default::default()
     };

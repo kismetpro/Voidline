@@ -2,6 +2,7 @@
 //! directory/account availability and is bound to one physical generation.
 use super::*;
 use std::net::SocketAddr;
+use usque_core::exit_region::RegionHelperSource;
 use usque_core::{EndpointPresetRegion, IpPolicy};
 
 /// The built-in IPv6 endpoint among the helpers.
@@ -61,13 +62,19 @@ pub(super) async fn connect(
     let country = settings.country.clone();
     let pool = store.clone();
     let excluded = wrong.clone();
+    let allowed = settings.helper_source;
+    let allow_ipv6 = allowed.is_none() || allowed == Some(RegionHelperSource::Ipv6);
+    let allow_gate = allowed.is_none() || allowed == Some(RegionHelperSource::VpnGate);
+    let allow_tor = allowed.is_none() || allowed == Some(RegionHelperSource::Tor);
+    #[cfg(feature = "wireguard")]
+    let allow_proton = allowed.is_none() || allowed == Some(RegionHelperSource::Proton);
     #[cfg(feature = "wireguard")]
     let accounts = intent.accounts.clone();
     let load = tokio::task::spawn_blocking(move || {
         let mut sources = Vec::new();
         let mut unavailable = false;
         #[cfg(feature = "wireguard")]
-        if let Some(accounts) = accounts {
+        if allow_proton && let Some(accounts) = accounts {
             match accounts.candidates(&country, &excluded) {
                 Ok(nodes) if !nodes.is_empty() => {
                     sources.push(Source::Proton(accounts, nodes.into_iter()))
@@ -76,24 +83,27 @@ pub(super) async fn connect(
                 _ => {}
             }
         }
-        match pool.cached_region_candidates(&country, &excluded) {
-            Ok(Some(nodes)) => {
-                sources.push(Source::Gate((!nodes.is_empty()).then(|| nodes.into_iter())))
+        if allow_gate {
+            match pool.cached_region_candidates(&country, &excluded) {
+                Ok(Some(nodes)) => {
+                    sources.push(Source::Gate((!nodes.is_empty()).then(|| nodes.into_iter())))
+                }
+                Err(_) => unavailable = true,
+                Ok(None) => {}
             }
-            Err(_) => unavailable = true,
-            Ok(None) => {}
         }
         (sources, unavailable)
     });
     let (mut sources, unavailable) = load.await.map_err(|_| RegionError::DirectoryUnavailable)?;
-    if let Some(region) = settings.smart_preset()
+    if allow_ipv6
+        && let Some(region) = settings.smart_preset()
         && !wrong.contains(PRESET)
         && identity.endpoint_preset_tier().is_ok()
         && protector.region_ipv6_available()
     {
         sources.insert(0, Source::Preset(region));
     }
-    if *tor && !wrong.contains("tor") && !settings.country.is_empty() {
+    if allow_tor && *tor && !wrong.contains("tor") && !settings.country.is_empty() {
         sources.push(Source::Tor(settings.country.clone()));
     }
     telemetry.region_sources(sources.iter().map(Source::kind).collect());

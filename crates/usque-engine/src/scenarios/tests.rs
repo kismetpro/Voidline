@@ -455,6 +455,8 @@ async fn hot_scene_changes_publish_confirmed_profile_and_keep_actual_session_alg
         let (_directory, service) = fixture().await;
         let mut profile = service.config_snapshot().await.active_profile().unwrap();
         profile.frontends.tunnel = false;
+        profile.frontends.socks5 = true;
+        profile.frontends.http = true;
         service
             .install_test_session(profile.clone(), false, 0)
             .await
@@ -648,6 +650,8 @@ async fn scene_noop_and_failed_hot_rollback_keep_private_listener_authentication
         .unwrap();
     let mut profile = service.config_snapshot().await.active_profile().unwrap();
     profile.frontends.tunnel = false;
+    profile.frontends.socks5 = true;
+    profile.frontends.http = true;
     profile.proxy.auth_username = Some("scene-test-listener-user".into());
     profile.proxy.auth_password = Some(zeroize::Zeroizing::new(password.to_vec()));
     service

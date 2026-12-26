@@ -42,6 +42,23 @@ const _capabilities = EngineCapabilities(
   chainWarpWireguard: true,
 );
 
+const _torCapabilities = EngineCapabilities(
+  tlsFingerprints: TlsFingerprint.values,
+  exitRegion: true,
+  networkSettingsApplication: true,
+  automaticEndpoints: true,
+  endpointPresets: true,
+  chainProfileImport: true,
+  vpnGateTcp: true,
+  chainWireguard: true,
+  chainSocks5Proxy: true,
+  chainHttpProxy: true,
+  chainProtonVpn: true,
+  protonServerSwitching: true,
+  chainWarpWireguard: true,
+  chainTor: true,
+);
+
 const _auto = ExitRegionSettings(country: 'JP');
 const _custom = ExitRegionSettings(
   direct: true,
@@ -577,6 +594,46 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('by-country mode can restrict helpers to one source', (
+    tester,
+  ) async {
+    final engine = _Engine()
+      ..countries = const [
+        VpnGateCountry(code: 'JP', count: 3, verifiedCount: 1),
+      ];
+    engine.storedProfiles = [
+      for (final profile in engine.storedProfiles)
+        profile.copyWith(exitRegion: _auto),
+    ];
+    final app = await pumpWorkflow(tester, engine);
+    app.engineCapabilities = _torCapabilities;
+    app.sharedNetwork = app.sharedNetwork.copyWith(exitRegion: _auto);
+    await tester.pumpWidget(
+      workflowHost(app, home: ExitRegionScreen(controller: app)),
+    );
+    await tester.pumpAndSettle();
+    expect(_key('region-helper-source'), findsOneWidget);
+    expect(
+      tester.widget<Text>(_key('region-helper-source-value')).data,
+      app.strings.get('automatic'),
+    );
+    await _tap(tester, 'region-helper-source');
+    expect(_key('region-source-automatic'), findsOneWidget);
+    expect(_key('region-source-tor'), findsOneWidget);
+    await _tap(tester, 'region-source-tor');
+    expect(tester.widget<Text>(_key('region-helper-source-value')).data, 'Tor');
+    // Only the selected source stays in the source management group.
+    expect(_key('region-tor-setup'), findsOneWidget);
+    expect(_key('region-proton-setup'), findsNothing);
+    expect(_key('region-gate-setup'), findsNothing);
+    await _tap(tester, 'region-apply');
+    await _tap(tester, 'region-confirm');
+    expect(engine.saved, isNotEmpty);
+    expect(engine.saved.last.$1.exitRegion?.helperSource, 'tor');
+    expect(engine.saved.last.$2, contains('exit_region'));
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'older engines have no entry, current engines confirm before saving a region',

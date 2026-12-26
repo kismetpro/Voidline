@@ -6993,6 +6993,18 @@ fn profile_from_proto(source: v1::Profile) -> Result<Profile, ControlServiceErro
                 let region = usque_core::exit_region::ExitRegionSettings {
                     enabled: r.enabled,
                     country: r.country,
+                    helper_source: if r.helper_source.is_empty() {
+                        None
+                    } else {
+                        Some(
+                            usque_core::exit_region::RegionHelperSource::parse(&r.helper_source)
+                                .ok_or_else(|| {
+                                    ControlServiceError::InvalidRequest(
+                                        "unknown region helper source".to_owned(),
+                                    )
+                                })?,
+                        )
+                    },
                     node: vpngate::settings_from_proto(r.node)?.selection,
                     custom: r.custom.map(chain_exit::settings_from_proto).transpose()?,
                     direct: r.direct,
@@ -7157,6 +7169,10 @@ pub(crate) fn profile_to_proto(profile: &Profile) -> v1::Profile {
                 }),
                 custom: r.custom.as_ref().map(chain_exit::settings_to_proto),
                 direct: r.direct,
+                helper_source: r
+                    .helper_source
+                    .map(|source| source.as_str().to_owned())
+                    .unwrap_or_default(),
             }),
         id: profile.id.to_string(),
         name: profile.name.clone(),
@@ -12238,6 +12254,7 @@ mod tests {
             .unwrap();
             let mut profile = service.config_snapshot().await.active_profile().unwrap();
             profile.frontends.tunnel = false;
+            profile.frontends.socks5 = true;
             profile.mode = OperatingMode::Socks5;
             profile.frontends.http = true;
             profile.proxy.system_proxy = true;
@@ -12302,6 +12319,7 @@ mod tests {
         .unwrap();
         let mut profile = service.config_snapshot().await.active_profile().unwrap();
         profile.frontends.tunnel = false;
+        profile.frontends.socks5 = true;
         profile.mode = OperatingMode::Socks5;
         profile.frontends.http = true;
         profile.proxy.system_proxy = true;
@@ -12352,6 +12370,7 @@ mod tests {
             let mut profile = service.config_snapshot().await.active_profile().unwrap();
             profile.endpoint.selection = usque_core::EndpointSelection::Custom;
             profile.frontends.tunnel = false;
+            profile.frontends.socks5 = true;
             profile.mode = OperatingMode::Socks5;
             profile.frontends.http = true;
             profile.proxy.system_proxy = true;

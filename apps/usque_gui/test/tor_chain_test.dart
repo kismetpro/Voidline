@@ -53,6 +53,26 @@ void main() {
     expect(chosen, ChainSource.tor);
   });
 
+  test('Smart helper source round-trips through profile IPC', () {
+    final profile = UsqueProfile.defaultProfile().copyWith(
+      exitRegion: const ExitRegionSettings(country: 'JP', helperSource: 'tor'),
+    );
+    final decoded = decodeProfile(codec.encodeProfile(profile));
+    expect(decoded.exitRegion, profile.exitRegion);
+    expect(decoded.exitRegion?.helperSource, 'tor');
+    expect(
+      () => ExitRegionSettings.fromMap({
+        'country': 'JP',
+        'helper_source': 'tor',
+        'custom': const ChainExitSettings(
+          enabled: true,
+          source: ChainSource.tor,
+        ).toMap(),
+      }),
+      throwsFormatException,
+    );
+  });
+
   test('Tor country and capability round-trip through appended fields', () {
     final profile = UsqueProfile.defaultProfile().copyWith(
       chainExit: const ChainExitSettings(
@@ -88,8 +108,6 @@ void main() {
       source: ChainSource.tor,
       chainEnabled: true,
     );
-    await tester.tap(find.byKey(const ValueKey('tor-country')));
-    await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey('tor-country-search')),
       'Japan',

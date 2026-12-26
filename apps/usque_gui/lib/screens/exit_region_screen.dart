@@ -52,6 +52,9 @@ class _ExitRegionScreenState extends State<ExitRegionScreen> {
   late bool _enabled = _saved?.enabled ?? false;
   late bool _manual = _saved != null && !_saved.automatic;
   late String? _country = _saved?.automatic == true ? _saved?.country : null;
+  late String? _helperSource = _saved?.automatic == true
+      ? _saved?.helperSource
+      : null;
   late VpnGateSettings? _gate = _saved?.node;
   late ChainExitSettings? _custom = _saved?.custom;
   late bool _direct = _saved?.direct ?? false;
@@ -135,6 +138,7 @@ class _ExitRegionScreenState extends State<ExitRegionScreen> {
     if (!_enabled) return _saved?.withEnabled(false);
     return ExitRegionSettings(
       country: _manual ? '' : _country ?? '',
+      helperSource: _manual ? null : _helperSource,
       node: _manual ? _gate : null,
       custom: _manual ? _custom : null,
       direct:
@@ -232,6 +236,75 @@ class _ExitRegionScreenState extends State<ExitRegionScreen> {
     if (!mounted || country == null) return;
     setState(() {
       _country = country;
+      _error = null;
+    });
+  }
+
+  Future<void> _chooseHelperSource() async {
+    final s = app.strings;
+    final options = <({String value, String label, IconData icon})>[
+      (value: '', label: s.get('automatic'), icon: LucideIcons.sparkles),
+      if (app.engineCapabilities?.endpointPresets == true)
+        (value: 'ipv6', label: s.get('region_ipv6'), icon: LucideIcons.network),
+      if (app.engineCapabilities?.chainProtonVpn == true)
+        (value: 'proton', label: 'Proton VPN', icon: LucideIcons.userRound),
+      (value: 'vpngate', label: 'VPN Gate', icon: LucideIcons.server),
+      if (app.engineCapabilities?.chainTor == true)
+        (value: 'tor', label: 'Tor', icon: LucideIcons.globe),
+    ];
+    final selected = _helperSource;
+    if (selected != null &&
+        !options.any((option) => option.value == selected)) {
+      options.add((
+        value: selected,
+        label: selected == 'ipv6'
+            ? s.get('region_ipv6')
+            : regionSourceLabel(selected),
+        icon: LucideIcons.route,
+      ));
+    }
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(
+                  s.get('region_sources'),
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              for (final option in options)
+                ListTile(
+                  key: ValueKey(
+                    'region-source-${option.value.isEmpty ? 'automatic' : option.value}',
+                  ),
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(option.icon),
+                  title: Text(option.label),
+                  selected: (selected ?? '') == option.value,
+                  trailing: (selected ?? '') == option.value
+                      ? const Icon(LucideIcons.check, size: 18)
+                      : null,
+                  onTap: () => Navigator.pop(context, option.value),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted || picked == null) return;
+    setState(() {
+      _helperSource = picked.isEmpty ? null : picked;
       _error = null;
     });
   }
@@ -343,33 +416,34 @@ class _ExitRegionScreenState extends State<ExitRegionScreen> {
   Widget _sourceGroup({required bool setup}) {
     final s = app.strings;
     String available(int count) => "${s.get('gate_servers')} · $count";
-    return ContentGroup(
-      title: s.get('region_sources'),
-      hint: setup ? s.get('region_setup') : null,
-      children: [
-        if (app.engineCapabilities?.chainProtonVpn == true)
-          LinkRow(
-            key: const ValueKey('region-proton-setup'),
-            title: 'Proton VPN',
-            icon: LucideIcons.userRound,
-            subtitle: _sources.protonFailed
-                ? s.proton('failed')
-                : _sources.protonTotal > 0
-                ? available(_sources.protonTotal)
-                : [
-                    if (app.protonGuestLoginSupported) s.proton('guest'),
-                    s.proton('login'),
-                  ].join(' · '),
-            onTap: _busy ? null : _manageProton,
-          ),
-        if (app.engineCapabilities?.chainTor == true)
-          LinkRow(
-            key: const ValueKey('region-tor-setup'),
-            title: 'Tor',
-            icon: LucideIcons.globe,
-            subtitle: s.get('region_tor_hint'),
-            onTap: null,
-          ),
+    final filter = !setup && _mode == _Mode.smart ? _helperSource : null;
+    final rows = <Widget>[
+      if (app.engineCapabilities?.chainProtonVpn == true &&
+          (filter == null || filter == 'proton'))
+        LinkRow(
+          key: const ValueKey('region-proton-setup'),
+          title: 'Proton VPN',
+          icon: LucideIcons.userRound,
+          subtitle: _sources.protonFailed
+              ? s.proton('failed')
+              : _sources.protonTotal > 0
+              ? available(_sources.protonTotal)
+              : [
+                  if (app.protonGuestLoginSupported) s.proton('guest'),
+                  s.proton('login'),
+                ].join(' · '),
+          onTap: _busy ? null : _manageProton,
+        ),
+      if (app.engineCapabilities?.chainTor == true &&
+          (filter == null || filter == 'tor'))
+        LinkRow(
+          key: const ValueKey('region-tor-setup'),
+          title: 'Tor',
+          icon: LucideIcons.globe,
+          subtitle: s.get('region_tor_hint'),
+          onTap: null,
+        ),
+      if (filter == null || filter == 'vpngate')
         LinkRow(
           key: const ValueKey('region-gate-setup'),
           title: 'VPN Gate',
@@ -391,7 +465,12 @@ class _ExitRegionScreenState extends State<ExitRegionScreen> {
               ? null
               : () => _sources.readGate(refresh: true),
         ),
-      ],
+    ];
+    if (rows.isEmpty) return const SizedBox.shrink();
+    return ContentGroup(
+      title: s.get('region_sources'),
+      hint: setup ? s.get('region_setup') : null,
+      children: rows,
     );
   }
 
@@ -626,10 +705,23 @@ class _ExitRegionScreenState extends State<ExitRegionScreen> {
                     value: _country,
                     onTap: _busy ? null : _chooseCountry,
                   ),
-                  Padding(
-                    padding: RowInsets.row,
-                    child: HintText(s.get('region_automatic')),
+                  LinkRow(
+                    key: const ValueKey('region-helper-source'),
+                    icon: LucideIcons.route,
+                    title: s.get('region_sources'),
+                    value: _helperSource == null
+                        ? s.get('automatic')
+                        : _helperSource == 'ipv6'
+                        ? s.get('region_ipv6')
+                        : regionSourceLabel(_helperSource!),
+                    valueKey: const ValueKey('region-helper-source-value'),
+                    onTap: _busy ? null : _chooseHelperSource,
                   ),
+                  if (_helperSource == null)
+                    Padding(
+                      padding: RowInsets.row,
+                      child: HintText(s.get('region_automatic')),
+                    ),
                 ],
                 if (_mode == _Mode.manual) ...[
                   LinkRow(
