@@ -590,4 +590,10 @@ const Map<String, String> kChainFr = <String, String>{
   "unavailable": "Indisponible",
   "udp_association":
       "Relais UDP accepté ; transfert de bout en bout non vérifié",
+  'tor_automatic': "Automatique",
+  'tor_country_hint':
+      "Tor choisit un relais de sortie dans ce pays lors de la connexion de la chaîne.",
+  'tor_hint':
+      "Le trafic passe par WARP puis par le réseau Tor. Le pays sélectionné limite le relais de sortie Tor.",
+  'tor_save_error': "Impossible de mettre à jour la sortie Tor. Réessayez.",
 };

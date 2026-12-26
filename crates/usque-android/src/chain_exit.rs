@@ -182,6 +182,15 @@ pub(crate) fn prepare_node(
     let cipher = CIPHER.get().ok_or("Chain secure storage is unavailable")?;
     let result = usque_core::chain_exit::prepare_selection(parent, profile, cipher)
         .map_err(|e| e.to_string())?;
+    let mut result = result;
+    if let Some((_, prepared)) = result.as_mut()
+        && matches!(
+            prepared.custom.as_deref(),
+            Some(usque_core::chain_exit::ValidatedProfile::Tor(_))
+        )
+    {
+        prepared.tor_cache_dir = Some(parent.to_path_buf());
+    }
     #[cfg(feature = "wireguard")]
     let result = {
         let mut result = result;

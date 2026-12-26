@@ -26,7 +26,8 @@ class ChainSourceIcon extends StatelessWidget {
       ChainSource.protonVpn => 'proton-vpn',
       ChainSource.vpnGate ||
       ChainSource.httpProxy ||
-      ChainSource.socks5Proxy => null,
+      ChainSource.socks5Proxy ||
+      ChainSource.tor => null,
     };
     if (asset == null) {
       // Each source keeps its own glyph so the two proxy protocols and the
@@ -35,6 +36,7 @@ class ChainSourceIcon extends StatelessWidget {
         switch (source) {
           ChainSource.httpProxy => LucideIcons.server,
           ChainSource.socks5Proxy => LucideIcons.cable,
+          ChainSource.tor => LucideIcons.globe,
           _ => LucideIcons.globe,
         },
         size: size,

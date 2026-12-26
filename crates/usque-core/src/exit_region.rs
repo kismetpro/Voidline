@@ -65,6 +65,12 @@ impl ExitRegionSettings {
             .map_err(|_| ConfigError::InvalidExitRegion)?;
         }
         if let Some(custom) = &self.custom {
+            let invalid_reference = if custom.source == ChainSource::Tor {
+                custom.profile_id.is_some() || custom.revision.is_some()
+            } else {
+                custom.profile_id.is_none_or(|id| id.is_nil())
+                    || custom.revision.is_none_or(|id| id.is_nil())
+            };
             if !custom.enabled
                 || !matches!(
                     custom.source,
@@ -72,10 +78,10 @@ impl ExitRegionSettings {
                         | ChainSource::WireguardCustom
                         | ChainSource::Socks5Proxy
                         | ChainSource::ProtonVpn
+                        | ChainSource::Tor
                 )
-                || self.direct && custom.source == ChainSource::ProtonVpn
-                || custom.profile_id.is_none_or(|id| id.is_nil())
-                || custom.revision.is_none_or(|id| id.is_nil())
+                || self.direct && matches!(custom.source, ChainSource::ProtonVpn | ChainSource::Tor)
+                || invalid_reference
             {
                 return Err(ConfigError::InvalidExitRegion);
             }

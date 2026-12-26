@@ -27,7 +27,7 @@ import 'tv_text_input.dart';
 import 'usque_dialog.dart';
 
 /// Pages behind the picker, for what one tap cannot decide.
-enum _Page { region, chain }
+enum _Page { region, chain, tor }
 
 /// Traffic leaves through WARP itself, or through a node reached by WARP.
 enum _Side { warp, chain }
@@ -90,6 +90,13 @@ Future<void> showExitPicker(
     case _Page.region:
       await Navigator.of(context).push<void>(
         MaterialPageRoute(builder: (_) => ExitRegionScreen(controller: app)),
+      );
+    case _Page.tor:
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) =>
+              ChainProxyScreen(controller: app, initialSource: ChainSource.tor),
+        ),
       );
     case _Page.chain when onOpenChainProxy != null:
       onOpenChainProxy();
@@ -635,6 +642,28 @@ class _ExitPickerState extends State<_ExitPicker> {
         ],
       ],
       if (_available(ChainSource.vpnGate)) ..._gateRows(s, chained, locked),
+      if (_available(ChainSource.tor)) ..._torRows(s, chained, locked),
+    ];
+  }
+
+  List<Widget> _torRows(AppStrings s, bool chained, bool locked) {
+    final profile = app.activeProfile;
+    final active = chained && profile.chainSource == ChainSource.tor;
+    final country = active && profile.chainExit?.source == ChainSource.tor
+        ? profile.chainExit?.torCountry
+        : null;
+    return [
+      _heading('Tor'),
+      ExitChoiceTile(
+        key: const ValueKey('exit-tor'),
+        leading: const Icon(LucideIcons.globe, size: 20),
+        title: country == null
+            ? s.chain('tor_automatic')
+            : s.countryName(country),
+        subtitle: s.chain('tor_country_hint'),
+        selected: active,
+        onTap: locked ? null : () => _pick(_Page.tor),
+      ),
     ];
   }
 

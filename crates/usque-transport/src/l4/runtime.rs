@@ -59,7 +59,7 @@ impl L4Runtime {
     pub(crate) fn update_traffic_policy(&self, disable_quic: bool) {
         self.services
             .traffic_policy
-            .set_disable_quic(disable_quic || self.client.proxy.is_some());
+            .set_disable_quic(disable_quic || self.client.has_final_exit());
     }
     pub(crate) fn internal_network(&self) -> crate::InternalNetwork {
         crate::InternalNetwork::for_streams(
@@ -230,7 +230,7 @@ impl L4Runtime {
             })
             .transpose()
             .map_err(|error| TransportError::Dns(error.to_string()))?;
-        if client.proxy.is_none() && profile.uses_encrypted_warp_dns() {
+        if !client.has_final_exit() && profile.uses_encrypted_warp_dns() {
             doh = Some(
                 crate::encrypted_dns::FinalDohResolver::for_warp(
                     &profile.warp_dns,
@@ -250,13 +250,13 @@ impl L4Runtime {
                 .map_err(|error| TransportError::Dns(error.to_string()))?,
             );
         }
-        if let Some(proxy) = &client.proxy {
-            proxy.status.send_modify(|status| {
+        if let Some(exit) = client.final_exit() {
+            exit.status_sender().send_modify(|status| {
                 status.final_dns_transport = Some(if doh.is_some() { "doh" } else { "tcp" }.into())
             });
             tracing::info!(
                 dns_transport = if doh.is_some() { "doh" } else { "tcp" },
-                "Final proxy DNS configured"
+                "Final stream exit DNS configured"
             );
         }
         let resolver = Resolver::for_streams(
@@ -265,7 +265,7 @@ impl L4Runtime {
             profile.proxy.dns_mode,
             protector.clone(),
         );
-        let resolver = if client.proxy.is_some() {
+        let resolver = if client.has_final_exit() {
             resolver.with_doh(doh)
         } else {
             resolver
@@ -275,7 +275,7 @@ impl L4Runtime {
         let services = ProxyServices {
             telemetry: telemetry.clone(),
             traffic_policy: Arc::new(crate::application_traffic::ApplicationTrafficPolicy::new(
-                profile.disable_quic || client.proxy.is_some(),
+                profile.disable_quic || client.has_final_exit(),
             )),
             admission: Some(Arc::new(crate::tcp::FrontendAdmission::new(
                 client.budget.clone(),
@@ -294,7 +294,7 @@ impl L4Runtime {
                         as Arc<dyn crate::proxy_udp::UdpFactory>
                 })
                 .or_else(|| {
-                    (client.proxy.is_some()
+                    (client.has_final_exit()
                         && profile.data_plane != usque_core::DataPlaneMode::L4Proxy)
                         .then(|| {
                             Arc::new(crate::proxy_udp::DirectOnly)
@@ -386,28 +386,17 @@ impl L4Runtime {
     ) -> Result<Self, TransportError> {
         let recovering = continuous.unwrap_or_default();
         let continuous = continuous.is_some();
-        crate::encrypted_dns::validate_direct_dns_support(&profile.direct_dns)?;
-        let cancellation = CancellationToken::new();
-        let guard = cancellation.clone().drop_guard();
-        let telemetry = ConnectionTelemetry::with_features(
-            crate::telemetry::CONNECTION_TIMELINE_CAPACITY,
-            underlay_quality.features(),
-        );
-        let quality = telemetry.network_quality();
-        quality.use_stream_data_plane();
-        let protector = crate::encrypted_dns::configure_direct_dns(
-            &profile.direct_dns,
+        let prepared_state = prepare_stream_exit(profile, &underlay_quality, protector)?;
+        let PrepareStreamExit {
+            cancellation,
+            guard,
+            telemetry,
+            quality,
             protector,
-            quality.clone(),
-            &cancellation,
-        )?;
-        let counters = Arc::new(TrafficCounters::default());
-        let metrics = Arc::new(super::L4Metrics::default());
-        let budget = Arc::new(super::BufferBudget::new(
-            super::Limits::platform().buffers,
-            metrics.clone(),
-            Arc::new(tokio::sync::Notify::new()),
-        ));
+            counters,
+            metrics,
+            budget,
+        } = prepared_state;
         let proxy_result = if continuous {
             crate::proxy_exit::ProxyDialer::prepare(
                 prepared,
@@ -444,104 +433,114 @@ impl L4Runtime {
         } else {
             network.health_snapshot()
         };
-        let (final_health, final_updates) = tokio::sync::watch::channel(initial_health);
-        let client = Arc::new(crate::stream_client::StreamClient {
-            l4: None,
-            proxy: Some(proxy.clone()),
-            budget,
-            metrics,
-            health: final_updates,
-        });
-        // The final exit owns its identity and traffic. Transport observations
-        // remain attached to the selected WARP attempt, including H2/L4 limits.
-        let path = network.health_snapshot().path();
-        quality.begin_connection(path.transport, path.endpoint_family);
-        // Auto recognizes the exact inherited dual-stack defaults. Decide
-        // before replacing them with the exit's usable DNS server list.
         let proxy_doh = proxy.config.uses_doh(profile);
         let effective = crate::data_plane::proxy_exit_profile(profile, exit, &proxy.config);
-        let mut runtime = Self::finish(
+        let runtime = start_stream_exit(
             &effective,
-            client,
-            (
-                exit.ipv4.unwrap_or(Ipv4Addr::UNSPECIFIED),
-                exit.ipv6.unwrap_or(Ipv6Addr::UNSPECIFIED),
-            ),
+            network,
+            underlay_quality,
+            exit,
             protector,
             geo_policy,
             cancellation,
             telemetry,
-            Some(underlay_quality),
+            quality,
             proxy_doh,
             counters,
+            budget,
+            metrics,
+            crate::stream_client::FinalExit::Proxy(proxy),
+            initial_health,
+            continuous,
+            recovering,
         )
         .await?;
-        let mut health = network.health();
-        runtime.tasks.push(tokio::spawn(async move {
-            use std::sync::atomic::Ordering;
-            use usque_core::vpngate::{GateFailure, GateStage};
-            let mut generation = if proxy.verified.load(Ordering::Acquire) { network.session_generation() } else { None };
-            let mut attempt = 0u32;
-            let mut ever_ready = !continuous;
-            let mut retries = crate::gate_selection::StartupRetries::new(recovering);
-            loop {
-                let state = health.borrow_and_update().clone();
-                match &state {
-                    RuntimeHealth::Failed { .. } => {
-                        proxy.status.send_modify(|s| s.warp_stage = Some("error".into()));
-                        final_health.send_replace(state);
-                        proxy.fail(GateFailure::Transport);
-                        break;
-                    }
-                    RuntimeHealth::Connected { .. } => {
-                        if generation != network.session_generation() || !proxy.verified.load(Ordering::Acquire) {
-                            proxy.verified.store(false, Ordering::Release);
-                            attempt = attempt.saturating_add(1);
-                            retries.attempt();
-                            final_health.send_replace(if !ever_ready { RuntimeHealth::Connecting { requested: state.path(), attempt } } else { RuntimeHealth::Reconnecting {
-                                last_path: state.path(), attempt, reconnect_count: state.reconnect_count(),
-                                reason: "Checking final proxy after WARP recovery".into(),
-                                failure: TransportError::VpnGate(GateFailure::Transport).failure(None, None),
-                            }});
-                            let verified = tokio::select! {
-                                biased;
-                                _ = proxy.cancellation.cancelled() => break,
-                                changed = health.changed() => { if changed.is_err() { break; } continue; },
-                                result = proxy.verify(tokio::time::Instant::now() + std::time::Duration::from_secs(10)) => result,
-                            };
-                            match verified {
-                                Ok(()) => { ever_ready = true; generation = network.session_generation(); final_health.send_replace(state); },
-                                Err(crate::tcp::DialError::Rejected(407)) => { proxy.fail(GateFailure::Authentication); break; },
-                                Err(crate::tcp::DialError::Protocol | crate::tcp::DialError::InvalidTarget) => { proxy.fail(GateFailure::Protocol); break; },
-                                Err(_) if !ever_ready && retries.exhausted() => {
-                                    proxy.fail(GateFailure::Unreachable);
-                                    break;
-                                },
-                                Err(_) => {
-                                    proxy.status.send_modify(|s| {
-                                        crate::vpngate::node_progress(s, &state, GateStage::Reconnecting);
-                                    });
-                                },
-                            }
-                        } else { final_health.send_replace(state); }
-                    }
-                    _ => {
-                        retries.interrupted();
-                        proxy.verified.store(false, Ordering::Release);
-                        proxy.status.send_modify(|s| {
-                            crate::vpngate::node_progress(s, &state, GateStage::Reconnecting);
-                        });
-                        final_health.send_replace(state);
-                    }
+        guard.disarm();
+        Ok(runtime)
+    }
+
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "final Tor startup carries its underlay, identity and admission deadline"
+    )]
+    pub(crate) async fn start_tor(
+        profile: &Profile,
+        prepared: &usque_core::vpngate::PreparedProfile,
+        network: crate::InternalNetwork,
+        underlay_quality: crate::NetworkQualityTelemetry,
+        exit: &FinalNetworkParameters,
+        protector: Arc<dyn SocketProtector>,
+        geo_policy: Arc<GeoDirectPolicy>,
+        status: Option<tokio::sync::watch::Sender<usque_core::vpngate::GateStatus>>,
+        startup_cancel: &CancellationToken,
+        deadline: tokio::time::Instant,
+    ) -> Result<Self, TransportError> {
+        let prepared_state = prepare_stream_exit(profile, &underlay_quality, protector)?;
+        let PrepareStreamExit {
+            cancellation,
+            guard,
+            telemetry,
+            quality,
+            protector,
+            counters,
+            metrics,
+            budget,
+        } = prepared_state;
+        let dial_result = tokio::select! {
+            biased;
+            _ = startup_cancel.cancelled() => return Err(TransportError::TunnelClosed),
+            result = crate::tor_exit::TorExitDialer::start(
+                prepared,
+                network.clone(),
+                status,
+                cancellation.clone(),
+                budget.clone(),
+                counters.clone(),
+                deadline,
+            ) => result,
+        };
+        let dialer = dial_result.map_err(|e| {
+            TransportError::VpnGate(match e {
+                crate::tcp::DialError::Rejected(407) => {
+                    usque_core::vpngate::GateFailure::Authentication
                 }
-                tokio::select! {
-                    biased;
-                    _ = proxy.cancellation.cancelled() => break,
-                    changed = health.changed() => if changed.is_err() { break; },
-                    _ = tokio::time::sleep(usque_core::recovery::RETRY_INTERVAL) => {},
+                crate::tcp::DialError::Protocol => usque_core::vpngate::GateFailure::Protocol,
+                crate::tcp::DialError::InvalidTarget => {
+                    usque_core::vpngate::GateFailure::Configuration
                 }
-            }
-        }));
+                _ => usque_core::vpngate::GateFailure::Transport,
+            })
+        })?;
+        let initial_health = network.health_snapshot();
+        let proxy_doh = matches!(
+            profile.proxy.dns_mode,
+            ProxyDnsMode::Remote | ProxyDnsMode::EdgeResolved
+        ) && profile.dns_servers
+            == [
+                IpAddr::V4(usque_core::config::DEFAULT_DNS_V4),
+                IpAddr::V6(usque_core::config::DEFAULT_DNS_V6),
+            ];
+        let effective = crate::data_plane::tor_exit_profile(profile, exit);
+        let runtime = start_stream_exit(
+            &effective,
+            network,
+            underlay_quality,
+            exit,
+            protector,
+            geo_policy,
+            cancellation,
+            telemetry,
+            quality,
+            proxy_doh,
+            counters,
+            budget,
+            metrics,
+            crate::stream_client::FinalExit::Tor(dialer),
+            initial_health,
+            false,
+            false,
+        )
+        .await?;
         guard.disarm();
         Ok(runtime)
     }
@@ -554,7 +553,7 @@ impl L4Runtime {
             profile.proxy.dns_mode,
             services.protector.clone(),
         );
-        services.resolver = if self.client.proxy.is_some() {
+        services.resolver = if self.client.has_final_exit() {
             services
                 .resolver
                 .with_doh(self.services.resolver.final_doh())
@@ -840,4 +839,205 @@ fn dns_servers(profile: &Profile, proxy: Option<&crate::proxy_exit::ProxyDialer>
     } else {
         profile.dns_servers.clone()
     }
+}
+
+struct PrepareStreamExit {
+    cancellation: CancellationToken,
+    guard: tokio_util::sync::DropGuard,
+    telemetry: ConnectionTelemetry,
+    quality: crate::NetworkQualityTelemetry,
+    protector: Arc<dyn SocketProtector>,
+    counters: Arc<TrafficCounters>,
+    metrics: Arc<super::L4Metrics>,
+    budget: Arc<super::BufferBudget>,
+}
+
+fn prepare_stream_exit(
+    profile: &Profile,
+    underlay_quality: &crate::NetworkQualityTelemetry,
+    protector: Arc<dyn SocketProtector>,
+) -> Result<PrepareStreamExit, TransportError> {
+    crate::encrypted_dns::validate_direct_dns_support(&profile.direct_dns)?;
+    let cancellation = CancellationToken::new();
+    let guard = cancellation.clone().drop_guard();
+    let telemetry = ConnectionTelemetry::with_features(
+        crate::telemetry::CONNECTION_TIMELINE_CAPACITY,
+        underlay_quality.features(),
+    );
+    let quality = telemetry.network_quality();
+    quality.use_stream_data_plane();
+    let protector = crate::encrypted_dns::configure_direct_dns(
+        &profile.direct_dns,
+        protector,
+        quality.clone(),
+        &cancellation,
+    )?;
+    let counters = Arc::new(TrafficCounters::default());
+    let metrics = Arc::new(super::L4Metrics::default());
+    let budget = Arc::new(super::BufferBudget::new(
+        super::Limits::platform().buffers,
+        metrics.clone(),
+        Arc::new(tokio::sync::Notify::new()),
+    ));
+    Ok(PrepareStreamExit {
+        cancellation,
+        guard,
+        telemetry,
+        quality,
+        protector,
+        counters,
+        metrics,
+        budget,
+    })
+}
+
+#[expect(
+    clippy::too_many_arguments,
+    reason = "shared final stream exit construction owns its underlay, policy, budget and recovery"
+)]
+async fn start_stream_exit(
+    effective: &Profile,
+    network: crate::InternalNetwork,
+    underlay_quality: crate::NetworkQualityTelemetry,
+    exit: &FinalNetworkParameters,
+    protector: Arc<dyn SocketProtector>,
+    geo_policy: Arc<GeoDirectPolicy>,
+    cancellation: CancellationToken,
+    telemetry: ConnectionTelemetry,
+    quality: crate::NetworkQualityTelemetry,
+    proxy_doh: bool,
+    counters: Arc<TrafficCounters>,
+    budget: Arc<super::BufferBudget>,
+    metrics: Arc<super::L4Metrics>,
+    final_exit: crate::stream_client::FinalExit,
+    initial_health: RuntimeHealth,
+    continuous: bool,
+    recovering: bool,
+) -> Result<L4Runtime, TransportError> {
+    let (final_health, final_updates) = tokio::sync::watch::channel(initial_health);
+    let (proxy, tor) = match &final_exit {
+        crate::stream_client::FinalExit::Proxy(proxy) => (Some(proxy.clone()), None),
+        crate::stream_client::FinalExit::Tor(tor) => (None, Some(tor.clone())),
+    };
+    let client = Arc::new(crate::stream_client::StreamClient {
+        l4: None,
+        proxy,
+        tor,
+        budget,
+        metrics,
+        health: final_updates,
+    });
+    let path = network.health_snapshot().path();
+    quality.begin_connection(path.transport, path.endpoint_family);
+    let mut runtime = L4Runtime::finish(
+        effective,
+        client,
+        (
+            exit.ipv4.unwrap_or(Ipv4Addr::UNSPECIFIED),
+            exit.ipv6.unwrap_or(Ipv6Addr::UNSPECIFIED),
+        ),
+        protector,
+        geo_policy,
+        cancellation,
+        telemetry,
+        Some(underlay_quality),
+        proxy_doh,
+        counters,
+    )
+    .await?;
+    let mut health = network.health();
+    runtime.tasks.push(tokio::spawn(async move {
+        use usque_core::vpngate::{GateFailure, GateStage};
+        let exit_cancel = final_exit.cancellation();
+        let mut generation = if final_exit.is_verified() {
+            network.session_generation()
+        } else {
+            None
+        };
+        let mut attempt = 0u32;
+        let mut ever_ready = !continuous;
+        let mut retries = crate::gate_selection::StartupRetries::new(recovering);
+        loop {
+            let state = health.borrow_and_update().clone();
+            match &state {
+                RuntimeHealth::Failed { .. } => {
+                    final_exit
+                        .status_sender()
+                        .send_modify(|s| s.warp_stage = Some("error".into()));
+                    final_health.send_replace(state);
+                    final_exit.fail(GateFailure::Transport);
+                    break;
+                }
+                RuntimeHealth::Connected { .. } => {
+                    if generation != network.session_generation() || !final_exit.is_verified() {
+                        final_exit.set_verified(false);
+                        attempt = attempt.saturating_add(1);
+                        retries.attempt();
+                        final_health.send_replace(if !ever_ready {
+                            RuntimeHealth::Connecting {
+                                requested: state.path(),
+                                attempt,
+                            }
+                        } else {
+                            RuntimeHealth::Reconnecting {
+                                last_path: state.path(),
+                                attempt,
+                                reconnect_count: state.reconnect_count(),
+                                reason: "Checking final exit after WARP recovery".into(),
+                                failure: TransportError::VpnGate(GateFailure::Transport)
+                                    .failure(None, None),
+                            }
+                        });
+                        let verified = tokio::select! {
+                            biased;
+                            _ = exit_cancel.cancelled() => break,
+                            changed = health.changed() => { if changed.is_err() { break; } continue; },
+                            result = final_exit.verify(tokio::time::Instant::now() + std::time::Duration::from_secs(10)) => result,
+                        };
+                        match verified {
+                            Ok(()) => {
+                                ever_ready = true;
+                                generation = network.session_generation();
+                                final_health.send_replace(state);
+                            }
+                            Err(crate::tcp::DialError::Rejected(407)) => {
+                                final_exit.fail(GateFailure::Authentication);
+                                break;
+                            }
+                            Err(crate::tcp::DialError::Protocol | crate::tcp::DialError::InvalidTarget) => {
+                                final_exit.fail(GateFailure::Protocol);
+                                break;
+                            }
+                            Err(_) if !ever_ready && retries.exhausted() => {
+                                final_exit.fail(GateFailure::Unreachable);
+                                break;
+                            }
+                            Err(_) => {
+                                final_exit.status_sender().send_modify(|s| {
+                                    crate::vpngate::node_progress(s, &state, GateStage::Reconnecting);
+                                });
+                            }
+                        }
+                    } else {
+                        final_health.send_replace(state);
+                    }
+                }
+                _ => {
+                    retries.interrupted();
+                    final_exit.set_verified(false);
+                    final_exit.status_sender().send_modify(|s| {
+                        crate::vpngate::node_progress(s, &state, GateStage::Reconnecting);
+                    });
+                    final_health.send_replace(state);
+                }
+            }
+            tokio::select! {
+                biased;
+                _ = exit_cancel.cancelled() => break,
+                changed = health.changed() => if changed.is_err() { break; },
+                _ = tokio::time::sleep(usque_core::recovery::RETRY_INTERVAL) => {},
+            }
+        }
+    }));
+    Ok(runtime)
 }

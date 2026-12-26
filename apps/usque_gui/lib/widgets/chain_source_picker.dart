@@ -38,7 +38,10 @@ class ChainSourcePicker extends StatelessWidget {
               ChainSource.socks5Proxy,
             ],
           ),
-          ('service', [ChainSource.protonVpn, ChainSource.vpnGate]),
+          (
+            'service',
+            [ChainSource.protonVpn, ChainSource.vpnGate, ChainSource.tor],
+          ),
         ]
       : groups;
 
@@ -61,7 +64,12 @@ class ChainSourcePicker extends StatelessWidget {
     ),
     (
       'service',
-      [ChainSource.protonVpn, ChainSource.warpWireguard, ChainSource.vpnGate],
+      [
+        ChainSource.protonVpn,
+        ChainSource.warpWireguard,
+        ChainSource.vpnGate,
+        ChainSource.tor,
+      ],
     ),
   ];
 
@@ -69,6 +77,7 @@ class ChainSourcePicker extends StatelessWidget {
     if (capabilities == null) {
       return source != ChainSource.warpWireguard &&
           source != ChainSource.protonVpn &&
+          source != ChainSource.tor &&
           !source.isProxy;
     }
     return switch (source) {
@@ -88,6 +97,7 @@ class ChainSourcePicker extends StatelessWidget {
         capabilities.chainProfileImport && capabilities.chainHttpProxy,
       ChainSource.socks5Proxy =>
         capabilities.chainProfileImport && capabilities.chainSocks5Proxy,
+      ChainSource.tor => capabilities.chainTor,
     };
   }
 

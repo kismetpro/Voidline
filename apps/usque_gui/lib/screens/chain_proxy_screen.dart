@@ -26,6 +26,7 @@ import '../widgets/tv_text_input.dart';
 import '../widgets/unsaved_changes_guard.dart';
 import '../widgets/usque_dialog.dart';
 import '../widgets/warp_wireguard_panel.dart';
+import 'tor_chain_editor.dart';
 import 'vpn_gate_chain_editor.dart';
 
 part 'chain_batch_import.dart';
@@ -266,6 +267,27 @@ class _ChainProxyScreenState extends State<ChainProxyScreen> {
             ? null
             : _retainGateReference,
         onDraftGateLease: (selection) => _acceptedGate = selection,
+      );
+    }
+    if (_source == ChainSource.tor) {
+      return TorChainEditor(
+        controller: _app,
+        chainPageBuilder: _buildPage,
+        active: widget.active,
+        leaveGuardKey: _guard,
+        rootTab: widget.rootTab,
+        initialDraft: _initialDraft(ChainSource.tor),
+        initialEnabled: widget.regionHelper ? true : _enabled,
+        onDraftChanged: _retain,
+        otherPending: _otherPending(ChainSource.tor),
+        draftProfile: widget.draftProfile,
+        onDraftSelected: widget.draftProfile == null
+            ? null
+            : (selected) {
+                _gateServer = null;
+                widget.onRegionServer?.call(null);
+                _selectDraft(selected);
+              },
       );
     }
     // The carried import opens once, in the editor created for its source.

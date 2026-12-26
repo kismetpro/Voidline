@@ -79,6 +79,8 @@ const kExitRegionCatalogs = <String, Map<String, String>>{
         "Temporary servers open WARP in the chosen country, then WARP connects directly. If the exit is in another country, Voidline tries the next server and stops when none is left. Existing routing rules still apply.",
     'region_mode_manual_hint':
         "Advanced: always use one temporary server to open WARP, without choosing a country. Only the server's location at setup is shown; the final WARP exit may be elsewhere.",
+    'region_tor_hint':
+        "Tor country exits can open WARP without an account or download. Traffic still leaves through WARP after setup.",
   },
   'zh_CN': {
     'region_title': "WARP 出口地区",
@@ -144,6 +146,7 @@ const kExitRegionCatalogs = <String, Map<String, String>>{
         '借助辅助节点在所选国家建立 WARP 连接，随后直连。出口不在所选国家时自动切换到下一个节点，全部不符则停止连接。现有分流规则继续生效。',
     'region_mode_manual_hint':
         "高级：固定用一个辅助节点建立 WARP 连接，不指定国家。只显示建连时节点的实测地区，最终出口可能位于其他地区。",
+    'region_tor_hint': "Tor 各国出口节点无需账号或下载即可辅助建立 WARP 连接，连接迁移后流量仍经 WARP 出去。",
   },
   'zh_TW': {
     'region_title': "WARP 出口地區",
@@ -209,6 +212,7 @@ const kExitRegionCatalogs = <String, Map<String, String>>{
         '透過輔助節點在所選國家建立 WARP 連線，隨後直連。出口不在所選國家時自動切換到下一個節點，全部不符則停止連線。現有分流規則繼續生效。',
     'region_mode_manual_hint':
         "進階：固定使用一個輔助節點建立 WARP 連線，不指定國家。只顯示建立連線時節點的實測地區，最終出口可能位於其他地區。",
+    'region_tor_hint': "Tor 各國出口節點無需帳號或下載即可輔助建立 WARP 連線，連線遷移後流量仍經 WARP 出去。",
   },
   'zh_HK': {
     'region_title': "WARP 出口地區",
@@ -274,6 +278,7 @@ const kExitRegionCatalogs = <String, Map<String, String>>{
         '經輔助節點在所選國家建立 WARP 連線，隨後直連。出口不在所選國家時自動切換到下一個節點，全部不符則停止連線。現有分流規則繼續生效。',
     'region_mode_manual_hint':
         "進階：固定使用一個輔助節點建立 WARP 連線，不指定國家。只顯示建立連線時節點的實測地區，最終出口可能位於其他地區。",
+    'region_tor_hint': "Tor 各國出口節點無需帳號或下載即可輔助建立 WARP 連線，連線遷移後流量仍經 WARP 出去。",
   },
   'ja': {
     'region_title': "WARP の出口地域",
@@ -345,6 +350,8 @@ const kExitRegionCatalogs = <String, Map<String, String>>{
         "一時サーバーを使って選んだ国で WARP 接続を開き、その後は直接接続します。出口が別の国の場合は次のサーバーを試し、残りがなければ接続を停止します。既存のルーティング規則は維持されます。",
     'region_mode_manual_hint':
         "詳細設定：国を選ばず、特定の一時サーバーで WARP 接続を開きます。表示されるのは接続時に確認したサーバーの地域のみで、最終的な出口は別の地域になる場合があります。",
+    'region_tor_hint':
+        "Tor の各国出口はアカウントやダウンロードなしで WARP 接続を開けます。設定後の通信は WARP から出ます。",
   },
   'ko': {
     'region_title': "WARP 출구 지역",
@@ -415,6 +422,8 @@ const kExitRegionCatalogs = <String, Map<String, String>>{
         "임시 서버로 선택한 국가에서 WARP 연결을 연 뒤 직접 연결합니다. 출구가 다른 국가이면 다음 서버를 시도하고, 남은 서버가 없으면 연결을 중지합니다. 기존 라우팅 규칙은 유지됩니다.",
     'region_mode_manual_hint':
         "고급: 국가를 지정하지 않고 특정 임시 서버 하나로 WARP 연결을 엽니다. 연결 시 측정한 서버 위치만 표시되며 최종 출구는 다를 수 있습니다.",
+    'region_tor_hint':
+        "Tor 국가별 출구는 계정이나 다운로드 없이 WARP 연결을 열 수 있습니다. 설정 후 트래픽은 WARP를 통해 나갑니다.",
   },
   'es': {
     'region_title': "Región de salida de WARP",
@@ -495,6 +504,8 @@ const kExitRegionCatalogs = <String, Map<String, String>>{
         "Unos servidores temporales abren WARP en el país elegido y después WARP se conecta directamente. Si la salida está en otro país, Voidline prueba el siguiente servidor y se detiene cuando no queda ninguno. Las reglas de enrutamiento existentes se mantienen.",
     'region_mode_manual_hint':
         "Avanzado: usa siempre un servidor temporal para abrir WARP, sin elegir país. Solo se muestra la ubicación del servidor durante la conexión; la salida final de WARP puede estar en otro lugar.",
+    'region_tor_hint':
+        "Las salidas Tor por país pueden abrir WARP sin cuenta ni descarga. El tráfico sigue saliendo por WARP tras la configuración.",
   },
   'pt': {
     'region_title': "Região de saída do WARP",
@@ -576,6 +587,8 @@ const kExitRegionCatalogs = <String, Map<String, String>>{
         "Servidores temporários abrem o WARP no país escolhido e depois o WARP se conecta diretamente. Se a saída for em outro país, o Voidline tenta o próximo servidor e para quando não houver mais nenhum. As regras de roteamento existentes continuam valendo.",
     'region_mode_manual_hint':
         "Avançado: sempre usa um servidor temporário para abrir o WARP, sem escolher país. Só a localização do servidor na conexão é exibida; a saída final do WARP pode estar em outro lugar.",
+    'region_tor_hint':
+        "As saídas Tor por país podem abrir o WARP sem conta ou download. O tráfego continua a sair pelo WARP após a configuração.",
   },
   'fr': {
     'region_title': "Région de sortie WARP",
@@ -657,6 +670,8 @@ const kExitRegionCatalogs = <String, Map<String, String>>{
         "Des serveurs temporaires ouvrent WARP dans le pays choisi, puis WARP se connecte directement. Si la sortie se trouve dans un autre pays, Voidline essaie le serveur suivant et s’arrête quand il n’en reste plus. Les règles de routage existantes restent appliquées.",
     'region_mode_manual_hint':
         "Avancé : utilise toujours un serveur temporaire pour ouvrir WARP, sans choisir de pays. Seule la position du serveur à la connexion est affichée ; la sortie WARP finale peut se trouver ailleurs.",
+    'region_tor_hint':
+        "Les sorties Tor par pays peuvent ouvrir WARP sans compte ni téléchargement. Le trafic sort toujours par WARP après la configuration.",
   },
   'nl': {
     'region_title': "WARP-uitgangsregio",
@@ -740,6 +755,8 @@ const kExitRegionCatalogs = <String, Map<String, String>>{
         "Tijdelijke servers openen WARP in het gekozen land, daarna verbindt WARP rechtstreeks. Ligt de uitgang in een ander land, dan probeert Voidline de volgende server en stopt als er geen meer is. Bestaande routeringsregels blijven gelden.",
     'region_mode_manual_hint':
         "Geavanceerd: gebruikt altijd één tijdelijke server om WARP te openen, zonder land te kiezen. Alleen de locatie van de server bij het verbinden wordt getoond; de uiteindelijke WARP-uitgang kan elders liggen.",
+    'region_tor_hint':
+        "Tor-exits per land kunnen WARP openen zonder account of download. Verkeer verlaat na de installatie nog steeds WARP.",
   },
   'tr': {
     'region_title': "WARP çıkış bölgesi",
@@ -821,6 +838,8 @@ const kExitRegionCatalogs = <String, Map<String, String>>{
         "Geçici sunucular WARP'ı seçilen ülkede açar, ardından WARP doğrudan bağlanır. Çıkış başka bir ülkedeyse Voidline sıradaki sunucuyu dener, sunucu kalmazsa durur. Mevcut yönlendirme kuralları geçerli kalır.",
     'region_mode_manual_hint':
         "Gelişmiş: Ülke seçmeden WARP'ı açmak için her zaman tek bir geçici sunucu kullanır. Yalnızca bağlantı sırasındaki sunucu konumu gösterilir; son WARP çıkışı başka yerde olabilir.",
+    'region_tor_hint':
+        "Ülke bazlı Tor çıkışları hesap veya indirme olmadan WARP açabilir. Kurulumdan sonra trafik yine WARP üzerinden çıkar.",
   },
   'ru': {
     'region_title': "Регион выхода WARP",
@@ -902,6 +921,8 @@ const kExitRegionCatalogs = <String, Map<String, String>>{
         "Временные серверы открывают WARP в выбранной стране, затем WARP подключается напрямую. Если выход в другой стране, Voidline пробует следующий сервер и останавливается, когда серверов не осталось. Действующие правила маршрутизации сохраняются.",
     'region_mode_manual_hint':
         "Расширенно: всегда использует один временный сервер для открытия WARP, без выбора страны. Показывается только местоположение сервера при подключении; итоговый выход WARP может быть в другом месте.",
+    'region_tor_hint':
+        "Выходные узлы Tor по странам могут открыть WARP без аккаунта и загрузки. После настройки трафик всё равно выходит через WARP.",
   },
   'de': {
     'region_title': "WARP-Ausgangsregion",
@@ -984,6 +1005,8 @@ const kExitRegionCatalogs = <String, Map<String, String>>{
         "Temporäre Server öffnen WARP im gewählten Land, danach verbindet sich WARP direkt. Liegt der Ausgang in einem anderen Land, versucht Voidline den nächsten Server und stoppt, wenn keiner übrig ist. Bestehende Routing-Regeln gelten weiter.",
     'region_mode_manual_hint':
         "Erweitert: Öffnet WARP immer über einen bestimmten temporären Server, ohne Land. Angezeigt wird nur der Standort des Servers beim Verbindungsaufbau; der endgültige WARP-Ausgang kann woanders liegen.",
+    'region_tor_hint':
+        "Tor-Ausgänge nach Land können WARP ohne Konto oder Download öffnen. Der Datenverkehr verlässt nach der Einrichtung weiterhin WARP.",
   },
   'fa': {
     'region_title': "منطقه خروجی WARP",
@@ -1065,6 +1088,8 @@ const kExitRegionCatalogs = <String, Map<String, String>>{
         "سرورهای موقت، WARP را در کشور انتخابی باز می‌کنند و سپس WARP مستقیم متصل می‌شود. اگر خروجی در کشور دیگری باشد، Voidline سرور بعدی را امتحان می‌کند و اگر سروری نماند متوقف می‌شود. قوانین مسیریابی فعلی همچنان اعمال می‌شوند.",
     'region_mode_manual_hint':
         "پیشرفته: بدون انتخاب کشور، همیشه از یک سرور موقت برای باز کردن WARP استفاده می‌کند. فقط مکان سرور در زمان اتصال نمایش داده می‌شود؛ خروجی نهایی WARP ممکن است جای دیگری باشد.",
+    'region_tor_hint':
+        "خروجی‌های کشوری Tor می‌توانند WARP را بدون حساب یا دانلود باز کنند. ترافیک پس از راه‌اندازی همچنان از WARP خارج می‌شود.",
   },
   'ar': {
     'region_title': "منطقة خروج WARP",
@@ -1144,6 +1169,8 @@ const kExitRegionCatalogs = <String, Map<String, String>>{
         'تفتح خوادم مؤقتة اتصال WARP في البلد المختار، ثم يتصل WARP مباشرة. إذا كان المخرج في بلد آخر، يجرّب Voidline الخادم التالي ويتوقف عند نفاد الخوادم. تبقى قواعد التوجيه الحالية سارية.',
     'region_mode_manual_hint':
         'متقدم: يستخدم دائمًا خادمًا مؤقتًا واحدًا لفتح WARP دون اختيار بلد. يُعرض موقع الخادم عند الاتصال فقط، وقد يكون مخرج WARP النهائي في مكان آخر.',
+    'region_tor_hint':
+        "يمكن لمخارج Tor حسب البلد فتح WARP دون حساب أو تنزيل. يظل المرور يخرج عبر WARP بعد الإعداد.",
   },
   'id': {
     'region_title': "Wilayah keluar WARP",
@@ -1227,6 +1254,8 @@ const kExitRegionCatalogs = <String, Map<String, String>>{
         'Server sementara membuka WARP di negara pilihan, lalu WARP terhubung langsung. Jika pintu keluar berada di negara lain, Voidline mencoba server berikutnya dan berhenti jika tidak ada lagi. Aturan perutean yang ada tetap berlaku.',
     'region_mode_manual_hint':
         'Lanjutan: selalu memakai satu server sementara untuk membuka WARP, tanpa memilih negara. Hanya lokasi server saat terhubung yang ditampilkan; pintu keluar WARP akhir bisa berada di tempat lain.',
+    'region_tor_hint':
+        "Keluar Tor per negara dapat membuka WARP tanpa akun atau unduhan. Lalu lintas tetap keluar melalui WARP setelah penyiapan.",
   },
   'it': {
     'region_title': "Area di uscita WARP",
@@ -1309,6 +1338,8 @@ const kExitRegionCatalogs = <String, Map<String, String>>{
         "Server temporanei aprono WARP nel paese scelto, poi WARP si connette direttamente. Se l’uscita è in un altro paese, Voidline prova il server successivo e si ferma quando non ne restano. Le regole di instradamento esistenti restano valide.",
     'region_mode_manual_hint':
         "Avanzato: usa sempre un server temporaneo per aprire WARP, senza scegliere un paese. Viene mostrata solo la posizione del server durante la connessione; l’uscita WARP finale può trovarsi altrove.",
+    'region_tor_hint':
+        "Le uscite Tor per paese possono aprire WARP senza account o download. Il traffico esce comunque da WARP dopo la configurazione.",
   },
   'pl': {
     'region_title': "Region wyjścia WARP",
@@ -1390,6 +1421,8 @@ const kExitRegionCatalogs = <String, Map<String, String>>{
         "Serwery tymczasowe otwierają WARP w wybranym kraju, potem WARP łączy się bezpośrednio. Jeśli wyjście jest w innym kraju, Voidline próbuje następnego serwera i kończy, gdy żaden nie zostanie. Istniejące reguły routingu nadal obowiązują.",
     'region_mode_manual_hint':
         "Zaawansowane: zawsze używa jednego serwera tymczasowego do otwarcia WARP, bez wyboru kraju. Widać tylko lokalizację serwera przy łączeniu; końcowe wyjście WARP może być gdzie indziej.",
+    'region_tor_hint':
+        "Węzły wyjściowe Tor w danym kraju mogą otworzyć WARP bez konta i pobierania. Po skonfigurowaniu ruch nadal wychodzi przez WARP.",
   },
   'th': {
     'region_title': 'ภูมิภาคทางออกของ WARP',
@@ -1470,6 +1503,8 @@ const kExitRegionCatalogs = <String, Map<String, String>>{
         'เซิร์ฟเวอร์ชั่วคราวจะเปิด WARP ในประเทศที่เลือก แล้ว WARP จะเชื่อมต่อโดยตรง หากทางออกอยู่ในประเทศอื่น Voidline จะลองเซิร์ฟเวอร์ถัดไป และหยุดเมื่อไม่เหลือเซิร์ฟเวอร์ กฎการกำหนดเส้นทางเดิมยังมีผล',
     'region_mode_manual_hint':
         'ขั้นสูง: ใช้เซิร์ฟเวอร์ชั่วคราวเครื่องเดียวเปิด WARP เสมอโดยไม่เลือกประเทศ แสดงเฉพาะตำแหน่งเซิร์ฟเวอร์ขณะเชื่อมต่อ ทางออก WARP สุดท้ายอาจอยู่ที่อื่น',
+    'region_tor_hint':
+        "ทางออก Tor ตามประเทศสามารถเปิด WARP ได้โดยไม่ต้องมีบัญชีหรือดาวน์โหลด หลังตั้งค่าแล้วการรับส่งข้อมูลยังออกผ่าน WARP",
   },
   'uk': {
     'region_title': "Регіон виходу WARP",
@@ -1551,6 +1586,8 @@ const kExitRegionCatalogs = <String, Map<String, String>>{
         "Тимчасові сервери відкривають WARP у вибраній країні, потім WARP підключається напряму. Якщо вихід в іншій країні, Voidline пробує наступний сервер і зупиняється, коли серверів не лишилося. Чинні правила маршрутизації зберігаються.",
     'region_mode_manual_hint':
         "Розширено: завжди використовує один тимчасовий сервер для відкриття WARP, без вибору країни. Показується лише розташування сервера під час підключення; остаточний вихід WARP може бути деінде.",
+    'region_tor_hint':
+        "Вихідні вузли Tor за країнами можуть відкрити WARP без облікового запису й завантаження. Після налаштування трафік усе одно виходить через WARP.",
   },
   'vi': {
     'region_title': 'Khu vực lối ra WARP',
@@ -1631,5 +1668,7 @@ const kExitRegionCatalogs = <String, Map<String, String>>{
         'Máy chủ tạm thời mở WARP ở quốc gia đã chọn, rồi WARP kết nối trực tiếp. Nếu lối ra ở quốc gia khác, Voidline thử máy chủ tiếp theo và dừng khi không còn máy chủ nào. Các quy tắc định tuyến hiện có vẫn áp dụng.',
     'region_mode_manual_hint':
         'Nâng cao: luôn dùng một máy chủ tạm thời để mở WARP, không chọn quốc gia. Chỉ hiển thị vị trí máy chủ khi kết nối; lối ra WARP cuối cùng có thể ở nơi khác.',
+    'region_tor_hint':
+        "Các lối thoát Tor theo quốc gia có thể mở WARP mà không cần tài khoản hay tải xuống. Sau khi thiết lập, lưu lượng vẫn đi qua WARP.",
   },
 };

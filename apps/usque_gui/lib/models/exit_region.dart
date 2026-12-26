@@ -53,15 +53,24 @@ class ExitRegionSettings {
         ? VpnGateSettings.fromMap(node).copyWith(enabled: true)
         : null;
     final profile = custom is Map ? ChainExitSettings.fromMap(custom) : null;
+    final torCountry = profile?.torCountry;
     if (selection != null && !selection.hasSelection ||
         profile != null &&
             (!profile.enabled ||
-                profile.profileId == null ||
-                profile.revision == null ||
-                profile.source == ChainSource.protonVpn &&
-                    map['direct'] == true ||
-                profile.source != ChainSource.protonVpn &&
-                    profile.protonServerId != null ||
+                (profile.source == ChainSource.tor
+                    ? profile.profileId != null ||
+                          profile.revision != null ||
+                          profile.protonServerId != null ||
+                          profile.endpointOverride != null ||
+                          torCountry != null &&
+                              !RegExp(r'^[A-Z]{2}$').hasMatch(torCountry) ||
+                          map['direct'] == true
+                    : profile.profileId == null ||
+                          profile.revision == null ||
+                          profile.source == ChainSource.protonVpn &&
+                              map['direct'] == true ||
+                          profile.source != ChainSource.protonVpn &&
+                              profile.protonServerId != null) ||
                 !sources.contains(profile.source))) {
       throw const FormatException('Invalid region helper');
     }
@@ -79,6 +88,7 @@ class ExitRegionSettings {
     ChainSource.wireguardCustom,
     ChainSource.socks5Proxy,
     ChainSource.protonVpn,
+    ChainSource.tor,
   };
 
   Map<String, Object?> toMap() => {
@@ -168,6 +178,7 @@ class RegionStatus {
     'openvpn',
     'wireguard',
     'socks5',
+    'tor',
   };
   static final _country = RegExp(r'^[A-Z]{2}$');
 

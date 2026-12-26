@@ -21,7 +21,7 @@ use crate::{
     ConnectionTelemetry, InternalNetwork, MasqueRuntime, MasqueTlsIdentity, SocketProtector,
     TransportError,
 };
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::time::Instant;
@@ -56,6 +56,9 @@ pub enum RegionError {
 pub(crate) struct RegionSelection {
     settings: ExitRegionSettings,
     store: CatalogueStore,
+    cache_dir: PathBuf,
+    /// Engine opted this Smart intent into Tor country helpers.
+    tor: bool,
     manual: Option<Box<PreparedProfile>>,
     #[cfg(feature = "wireguard")]
     accounts: Option<crate::proton_vpn::regions::Accounts>,
@@ -93,6 +96,24 @@ impl MasqueTlsIdentity {
                 Some(Box::new(p))
             }
             (Some((_, mut p)), None, Some(custom))
+                if custom.source == usque_core::chain_exit::ChainSource::Tor
+                    && custom.profile_id.is_none()
+                    && p.custom.as_deref().is_some_and(|profile| {
+                        matches!(
+                            profile,
+                            usque_core::chain_exit::ValidatedProfile::Tor(tor)
+                                if tor.country == custom.tor_country
+                        )
+                    })
+                    && p.summary.as_ref().is_some_and(|summary| {
+                        summary.source == usque_core::chain_exit::ChainSource::Tor
+                    }) =>
+            {
+                p.proton_selection = Default::default();
+                p.tor_cache_dir = Some(cache_dir.to_path_buf());
+                Some(Box::new(p))
+            }
+            (Some((_, mut p)), None, Some(custom))
                 if p.summary.as_ref().is_some_and(|s| {
                     Some(s.id) == custom.profile_id
                         && Some(s.revision) == custom.revision
@@ -113,6 +134,10 @@ impl MasqueTlsIdentity {
         }
         if let Some(p) = &manual
             && settings.custom.is_some()
+            && !matches!(
+                p.custom.as_deref(),
+                Some(usque_core::chain_exit::ValidatedProfile::Tor(_))
+            )
         {
             for endpoint in direct::helper_endpoints(p)? {
                 let local = endpoint.host == "localhost";
@@ -131,6 +156,8 @@ impl MasqueTlsIdentity {
             RegionSelection {
                 settings: settings.clone(),
                 store: CatalogueStore::new(cache_dir),
+                cache_dir: cache_dir.to_path_buf(),
+                tor: false,
                 manual,
                 #[cfg(feature = "wireguard")]
                 accounts: None,
@@ -138,6 +165,16 @@ impl MasqueTlsIdentity {
             },
         ))));
         Ok(())
+    }
+
+    /// Tor country helpers are available only when the embedding engine
+    /// enables them for an automatic (Smart) region intent.
+    pub fn bind_smart_tor(&mut self) {
+        if let Some(RegionRoute::Selection(selection)) = self.region.as_mut().and_then(Arc::get_mut)
+            && selection.settings.automatic()
+        {
+            selection.tor = true;
+        }
     }
 
     /// Only the outer Smart intent carries the local account store. Neither
@@ -185,12 +222,13 @@ struct Selection<'a> {
 impl Selection<'_> {
     async fn prepare(
         &mut self,
-        network: &InternalNetwork,
+        network: Option<&InternalNetwork>,
         cancel: &CancellationToken,
     ) -> Result<PreparedProfile, RegionError> {
         if let Some(profile) = self.manual {
             return Ok(profile.clone());
         }
+        let network = network.ok_or(RegionError::HelperUnavailable)?;
         let downloader = DirectoryDownloader::new(self.store.clone());
         let primary: Arc<dyn CatalogueHttp> = Arc::new(network.clone());
         let mirror = Catalogue(network.clone());
@@ -305,6 +343,7 @@ fn manual_source(settings: &ExitRegionSettings) -> &'static str {
         Some(ChainSource::OpenvpnCustom) => "openvpn",
         Some(ChainSource::WireguardCustom) => "wireguard",
         Some(ChainSource::Socks5Proxy) => "socks5",
+        Some(ChainSource::Tor) => "tor",
         Some(_) => "",
     }
 }
@@ -477,13 +516,27 @@ impl Attempt<'_> {
     async fn run(&self, selection: &mut Selection<'_>) -> Admission {
         let private = self.private_profile();
         let mut underlay = None;
-        let network = if selection.settings.direct {
-            direct::network(
+        let direct_tor = selection.settings.direct
+            && (selection
+                .settings
+                .custom
+                .as_ref()
+                .is_some_and(|c| c.source == usque_core::chain_exit::ChainSource::Tor)
+                || selection
+                    .manual
+                    .and_then(|p| p.custom.as_deref())
+                    .is_some_and(|profile| {
+                        matches!(profile, usque_core::chain_exit::ValidatedProfile::Tor(_))
+                    }));
+        let network = if direct_tor {
+            None
+        } else if selection.settings.direct {
+            Some(direct::network(
                 self.profile,
                 selection.manual.ok_or(RegionError::MissingHelper)?,
                 self.protector.clone(),
                 self.cancel.clone(),
-            )?
+            )?)
         } else {
             let runtime = Box::pin(MasqueRuntime::start_with_geo_policy_and_telemetry(
                 &private,
@@ -496,9 +549,12 @@ impl Attempt<'_> {
             .await?;
             let network = runtime.internal_network();
             underlay = Some(runtime);
-            network
+            Some(network)
         };
-        let permission = network.direct_helper.as_ref().map(|a| a.permission.clone());
+        let permission = network
+            .as_ref()
+            .and_then(|network| network.direct_helper.as_ref())
+            .map(|a| a.permission.clone());
         let result = self.dial_via_helper(selection, &private, network).await;
         if let Some(mut underlay) = underlay {
             underlay.shutdown().await;
@@ -526,12 +582,18 @@ impl Attempt<'_> {
         &self,
         selection: &mut Selection<'_>,
         private: &Profile,
-        network: InternalNetwork,
+        network: Option<InternalNetwork>,
     ) -> DialResult {
-        let mut prepared = Box::pin(selection.prepare(&network, &self.cancel)).await?;
+        let mut prepared = Box::pin(selection.prepare(network.as_ref(), &self.cancel)).await?;
         if self.cancel.is_cancelled() {
             return Err(TransportError::TunnelClosed);
         }
+        if let Some(usque_core::chain_exit::ValidatedProfile::Tor(tor)) = prepared.custom.as_deref()
+        {
+            let country = tor.country.clone();
+            return Box::pin(self.dial_via_tor(country, &prepared, private, network)).await;
+        }
+        let network = network.ok_or(RegionError::MissingHelper)?;
         if let Some(usque_core::chain_exit::ValidatedProfile::Proxy(_)) = prepared.custom.as_deref()
         {
             let proxy = crate::proxy_exit::ProxyDialer::prepare(
@@ -603,6 +665,111 @@ impl Attempt<'_> {
             }
             return Err(RegionError::Cleanup.into());
         }
+        result
+    }
+
+    async fn dial_via_tor(
+        &self,
+        country: Option<String>,
+        prepared: &PreparedProfile,
+        private: &Profile,
+        network: Option<InternalNetwork>,
+    ) -> DialResult {
+        let cache_dir = prepared
+            .tor_cache_dir
+            .as_deref()
+            .ok_or(RegionError::HelperUnavailable)?;
+        let session = crate::tor_exit::TorSession::start(
+            cache_dir,
+            country.as_deref(),
+            network,
+            &self.cancel,
+            self.deadline,
+        )
+        .await
+        .map_err(|_| TransportError::from(RegionError::HelperUnavailable))?;
+        let endpoint = private.endpoint.ipv4_socket();
+        let host = endpoint.ip().to_string();
+        let identity = self
+            .identity
+            .on_route(None)
+            .with_fingerprint(private.tls_fingerprint);
+        let result = async {
+            let stream = session
+                .connect(
+                    &host,
+                    endpoint.port(),
+                    self.deadline,
+                    &self.cancel,
+                )
+                .await
+                .map_err(|_| TransportError::from(RegionError::HelperUnavailable))?;
+            let stream = tokio_util::compat::FuturesAsyncReadCompatExt::compat(stream);
+            let h2 = crate::h2::connect_h2_over_stream(
+                stream,
+                endpoint,
+                &private.endpoint.sni,
+                &identity,
+                None,
+                &self.cancel,
+            )
+            .await?;
+            let path = crate::netstack::RuntimePath {
+                transport: usque_core::Transport::Http2,
+                endpoint_family: AddressFamily::Ipv4,
+                ipv4_available: identity.assigned_ipv4
+                    != std::net::Ipv4Addr::UNSPECIFIED,
+                ipv6_available: identity.assigned_ipv6
+                    != std::net::Ipv6Addr::UNSPECIFIED,
+            };
+            let params = usque_core::vpngate::FinalNetworkParameters {
+                ipv4: Some(identity.assigned_ipv4),
+                ipv6: Some(identity.assigned_ipv6),
+                dns_servers: private.dns_servers.clone(),
+                mtu: private.mtu,
+            };
+            let managed = crate::netstack::ManagedTunnelRuntime::from_h2_tunnel(
+                h2,
+                path,
+                crate::NetworkQualityTelemetry::default(),
+            );
+            let mut profile = crate::data_plane::final_profile(private, &params);
+            profile.mtu = params.mtu.clamp(1280, 1500);
+            profile.transport = TransportPolicy::Http2;
+            let runtime = Box::pin(MasqueRuntime::start_over_bound_tunnel(
+                &profile,
+                managed,
+                (
+                    params.ipv4.unwrap_or(std::net::Ipv4Addr::UNSPECIFIED),
+                    params.ipv6.unwrap_or(std::net::Ipv6Addr::UNSPECIFIED),
+                ),
+                self.protector.clone(),
+                Arc::new(GeoDirectPolicy::disabled()),
+                None,
+            ))
+            .await;
+            match runtime {
+                Ok(mut runtime) => {
+                    let helper_network = runtime.internal_network();
+                    let ready = tokio::select! {
+                        biased;
+                        _ = self.cancel.cancelled() => Err(TransportError::TunnelClosed),
+                        _ = tokio::time::sleep_until(self.deadline) => Err(RegionError::Timeout.into()),
+                        readiness = helper_network.wait_until_ready() =>
+                            readiness.map_err(|_| TransportError::from(RegionError::HelperUnavailable)),
+                    };
+                    let result = match ready {
+                        Ok(()) => self.dial_target(Helper::tunnel(helper_network, prepared)).await,
+                        Err(error) => Err(error),
+                    };
+                    runtime.shutdown().await;
+                    result
+                }
+                Err(error) => Err(error),
+            }
+        }
+        .await;
+        drop(session);
         result
     }
 

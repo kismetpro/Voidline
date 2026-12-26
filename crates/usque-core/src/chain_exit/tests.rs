@@ -172,7 +172,8 @@ fn labels_and_protocol_capabilities_are_explicit() {
             "Proton VPN",
             "VPN Gate",
             "HTTP",
-            "SOCKS5"
+            "SOCKS5",
+            "Tor"
         ]
     );
     assert!(!ChainProtocol::OpenvpnTcp.requires_udp());
@@ -284,6 +285,7 @@ fn imported_library_is_shared_and_legacy_writers_cannot_clear_its_selection() {
         source: ChainSource::WireguardCustom,
         endpoint_override: None,
         proton_server_id: None,
+        tor_country: None,
         profile_id: Some(Uuid::new_v4()),
         revision: Some(Uuid::new_v4()),
     });
@@ -617,4 +619,37 @@ fn proxy_v4_dns_metadata_migration_is_read_only_and_new_writes_are_v5() {
     )
     .unwrap();
     assert!(store.list().is_err());
+}
+
+#[test]
+fn tor_source_is_managed_and_selects_a_country_without_imported_profiles() {
+    let mut settings = ChainExitSettings {
+        enabled: true,
+        source: ChainSource::Tor,
+        ..Default::default()
+    };
+    settings.validate().unwrap();
+    settings.tor_country = Some("JP".into());
+    settings.validate().unwrap();
+    let (server, prepared) = crate::chain_exit::tor_selection(Some("JP"), None).unwrap();
+    assert_eq!(server.config_sha256.len(), 64);
+    assert_eq!(prepared.summary.as_ref().unwrap().source, ChainSource::Tor);
+    assert_eq!(
+        prepared.summary.as_ref().unwrap().protocol,
+        ChainProtocol::Tor
+    );
+    assert!(matches!(
+        prepared.custom.as_deref(),
+        Some(ValidatedProfile::Tor(tor)) if tor.country.as_deref() == Some("JP")
+    ));
+    settings.source = ChainSource::HttpProxy;
+    assert!(settings.validate().is_err());
+    settings.source = ChainSource::Tor;
+    settings.profile_id = Some(Uuid::new_v4());
+    settings.revision = Some(Uuid::new_v4());
+    assert!(settings.validate().is_err());
+    settings.profile_id = None;
+    settings.revision = None;
+    settings.tor_country = Some("jp".into());
+    assert!(settings.validate().is_err());
 }

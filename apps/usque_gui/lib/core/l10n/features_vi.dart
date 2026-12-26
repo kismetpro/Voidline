@@ -539,4 +539,10 @@ const Map<String, String> kChainVi = <String, String>{
   "unavailable": "Không khả dụng",
   "udp_association":
       "Đã chấp nhận trung chuyển UDP; chưa xác minh chuyển tiếp đầu cuối",
+  'tor_automatic': "Tự động",
+  'tor_country_hint':
+      "Tor chọn một relay thoát ở quốc gia này khi chuỗi kết nối.",
+  'tor_hint':
+      "Lưu lượng đi qua WARP rồi qua mạng Tor. Quốc gia đã chọn giới hạn vị trí relay thoát của Tor.",
+  'tor_save_error': "Không thể cập nhật lối thoát Tor. Hãy thử lại.",
 };

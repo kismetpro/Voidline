@@ -39,6 +39,7 @@ fn main() {
     }
     let out = build.build();
     println!("cargo:rustc-link-search=native={}/lib", out.display());
+    println!("cargo:rustc-link-search=native={}/lib64", out.display());
     for lib in [
         "usque_openvpn",
         "mbedtls",

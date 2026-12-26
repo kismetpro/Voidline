@@ -52,10 +52,14 @@ class ChainExitSummaryBuilder extends StatelessWidget {
       final capabilities = app.engineCapabilities;
       return (
         active: app.section == section,
-        supported: profile.chainSource == ChainSource.vpnGate
+        supported: profile.chainSource == ChainSource.tor
+            ? capabilities?.chainTor ?? false
+            : profile.chainSource == ChainSource.vpnGate
             ? capabilities?.vpnGateTcp ?? false
             : capabilities?.chainProfileImport ?? false,
-        libraryRevision: profile.chainSource == ChainSource.vpnGate
+        libraryRevision:
+            profile.chainSource == ChainSource.vpnGate ||
+                profile.chainSource == ChainSource.tor
             ? 0
             : app.chainLibraryRevision,
         catalogId: app.strings.catalogId,

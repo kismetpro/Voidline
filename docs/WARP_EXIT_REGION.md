@@ -5,10 +5,11 @@
 A WARP exit region keeps the connection on Cloudflare WARP and changes only the
 country it exits in. It is not a chain proxy:
 
-1. A temporary server (built-in IPv6, Proton VPN or VPN Gate) opens the WARP
-   connection, so Cloudflare assigns an exit in that country. Proton VPN and
-   VPN Gate servers are reached through a private WARP (MASQUE) connection
-   unless **Connect directly to this server** is on.
+1. A temporary server (built-in IPv6, Proton VPN, VPN Gate or a Tor country
+   exit) opens the WARP connection, so Cloudflare assigns an exit in that
+   country. Proton VPN, VPN Gate and Tor helpers are reached through a private
+   WARP (MASQUE) connection unless **Connect directly to this server** is on.
+   Tor has no direct option: its guard connections stay inside WARP.
 2. The same WARP connection then moves back to your network and talks to
    Cloudflare's official endpoint directly.
 3. The temporary server is disconnected and WARP starts carrying traffic. Usque
@@ -104,6 +105,7 @@ page or connection budget. Each source counts its own distinct servers.
 | Built-in IPv6 | One per supported region when the physical network has IPv6 and the WARP account has a matching preset. Available for the US, Germany, Finland, the Netherlands, the UK and Malaysia. |
 | Proton VPN | Each logical server once across all ready accounts. Usque checks the selected account's permissions again when connecting. |
 | VPN Gate | Each public IP once for supported configurations verified within 24 hours and still in the public pool. A server can qualify even if it is absent from the latest upstream list. |
+| Tor | One per country where the embedded Tor network is expected to have an exit relay; the actual relay is chosen while connecting. Requires no account or download. |
 
 The first VPN Gate download is manual. Once a list exists, opening the editor
 refreshes it if it is over an hour old. During setup of a connection, a missing
@@ -116,8 +118,13 @@ the round's progress and, once connected, the kind of source that won, such as
 connection: never a server address, name, identifier or account. Each source tries one
 candidate at a time. The round allows up to five candidates in 120 seconds,
 with up to 40 seconds per attempt. Ties and simultaneous requests for remaining
-slots favor IPv6, then Proton VPN, then VPN Gate. Each IPv6 preset is used only
+slots favor IPv6, then Proton VPN, then VPN Gate, then Tor. Each IPv6 preset is used only
 for a temporary WARP session. The configured long-term endpoint stays unchanged.
+A Tor helper bootstraps its own Tor circuit over the temporary WARP session,
+opens a private WARP HTTP/2 CONNECT-IP carrier through the Tor country exit,
+and uses that carrier only for the target H3 handshake. The target connection
+then migrates back to your network before Tor and the private carrier are torn
+down, so Tor never relays the later traffic.
 
 The first session that completes its migration wins. Completed means that
 Cloudflare has acknowledged a full-sized packet sent directly from your network.
@@ -156,6 +163,7 @@ for **Server region at setup**.
 | Proton VPN | Choose one account and a server, or select **Automatic** across all countries available to that account. The temporary MASQUE connection keeps the long-lived chain's server preference intact. |
 | OpenVPN or WireGuard | Use an imported profile that can carry UDP to the WARP endpoint. WireGuard's allowed IPs must include that endpoint. |
 | SOCKS5 | Requires UDP ASSOCIATE and a working TCP control channel. If the proxy rejects TCP CONNECT for the lookup, its region can remain unknown. Username and password authentication sends credentials in cleartext on the SOCKS link. |
+| Tor | Choose **Automatic** or a Tor exit country. The Tor helper always connects through temporary WARP; direct connection is not offered. |
 
 Within 120 seconds Usque retries only the selected helper, at most once.
 If it has been removed or changed, check the profile and choose it again.
@@ -199,8 +207,8 @@ application bypass to fix a loop. A failed MASQUE attempt never switches to dire
 
 WARP 出口地区仍然连接 Cloudflare WARP，只改变出口所在的国家，并不是链式代理：
 
-1. 先借助辅助节点（内置 IPv6、Proton VPN 或 VPN Gate）建立 WARP 连接，使 Cloudflare 分配该国家的出口。
-   除非开启**直连此节点**，Proton VPN 和 VPN Gate 节点都经一条私有 WARP（MASQUE）连接访问。
+1. 先借助辅助节点（内置 IPv6、Proton VPN、VPN Gate 或 Tor 国家出口）建立 WARP 连接，使 Cloudflare 分配该国家的出口。
+   除非开启**直连此节点**，Proton VPN、VPN Gate 和 Tor 辅助节点都经一条私有 WARP（MASQUE）连接访问。Tor 不提供直连选项，其守卫连接始终位于 WARP 内。
 2. 随后同一条 WARP 连接迁回你的网络，直连 Cloudflare 官方端点。
 3. 辅助节点断开，WARP 开始承载流量。随后核验出口国家，不是所选国家时自动切换到其他辅助节点并重新连接。
 
@@ -266,14 +274,17 @@ Usque 不会自行改用其他国家。
 | 内置 IPv6 | 本地物理网络有 IPv6 且账号支持时，美国、德国、芬兰、荷兰、英国和马来西亚各计 1 个。 |
 | Proton VPN | 合并所有就绪账号，按逻辑服务器 ID 去重。建连时重新检查所用账号的权限。 |
 | VPN Gate | 仍在公开池中、配置受支持且过去 24 小时内验证通过的节点，按公网 IP 去重。最新一批上游列表缺少某个节点，不影响其在公开池中的有效验证。 |
+| Tor | 内置 Tor 网络通常有出口中继的每个国家计 1 个；实际中继在连接时选择。无需账号或下载。 |
 
 VPN Gate 列表首次由用户手动下载。已有目录后，打开地区页时若缓存超过 1 小时就会自动刷新。连接时若目标地区没有合格节点，也会尝试通过 WARP 刷新已有目录。
 
 Smart 同时启动所有可用来源。即使最后由其他来源胜出，也可能已联系 Proton VPN 和 VPN Gate 志愿者节点。
 首页和设置页会显示本轮进度，建连后显示胜出来源的类型，例如**经 Proton VPN 建立**。对外只提供来源类型和国家代码，不包含节点地址、名称、标识或账号。
 每个来源同时最多尝试一个节点。整轮最多 5 个候选、120 秒，每次最多 40 秒。
-同一时刻通过或争用剩余名额时，按内置 IPv6、Proton VPN、VPN Gate 的顺序处理。
+同一时刻通过或争用剩余名额时，按内置 IPv6、Proton VPN、VPN Gate、Tor 的顺序处理。
 内置 IPv6 仅供 Smart 建立临时 WARP 会话，原有长期端点设置保持不变。
+Tor 辅助节点会先在临时 WARP 会话上引导 Tor 网络，再通过 Tor 国家出口建立一条私有 WARP H2 CONNECT-IP 载波，
+仅用于目标 H3 握手；目标连接随后迁回本机网络，Tor 与临时载波随即断开，因此之后流量不再经过 Tor。
 
 最先完成迁移的会话胜出。完成迁移是指 Cloudflare 已确认收到从你的网络直接发出的完整大小数据包。
 Usque 断开该辅助节点，取消其余尝试并等待清理完成，随后立即放行 WARP 流量。
@@ -300,6 +311,7 @@ Usque 断开该辅助节点，取消其余尝试并等待清理完成，随后�
 | Proton VPN | 选择一个账号并指定服务器，或选“自动”在该账号可用的所有国家中选服。仅通过临时 MASQUE 连接，保留长期链式代理的选服偏好。 |
 | OpenVPN 或 WireGuard | 选择已导入的配置。隧道要能承载到 WARP 端点的 UDP 流量。WireGuard 的允许地址范围需要覆盖该端点。 |
 | SOCKS5 | 要求支持 UDP ASSOCIATE，且 TCP 控制连接可用。如果代理拒绝地区查询所需的 TCP CONNECT，可能显示地区未知。SOCKS5 用户名和密码认证会在 SOCKS 链路上明文发送凭据。 |
+| Tor | 可选择**自动**或某个 Tor 出口国家。Tor 辅助节点始终通过临时 WARP 连接，不提供直连选项。 |
 
 120 秒内最多对原选择重试一次。节点已删除、配置已变化或无法连接时，请检查并重新选择。
 

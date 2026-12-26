@@ -578,4 +578,11 @@ const Map<String, String> kChainPl = <String, String>{
   "unavailable": "Niedostępne",
   "udp_association":
       "Przekaźnik UDP przyjęty; pełne przekazywanie do celu niesprawdzone",
+  'tor_automatic': "Automatycznie",
+  'tor_country_hint':
+      "Tor wybiera węzeł wyjściowy w tym kraju podczas łączenia łańcucha.",
+  'tor_hint':
+      "Ruch przechodzi przez WARP, a następnie przez sieć Tor. Wybrany kraj ogranicza położenie węzła wyjściowego Tor.",
+  'tor_save_error':
+      "Nie udało się zaktualizować wyjścia Tor. Spróbuj ponownie.",
 };

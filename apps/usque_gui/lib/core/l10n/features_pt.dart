@@ -575,4 +575,10 @@ const Map<String, String> kChainPt = <String, String>{
   "unavailable": "Indisponível",
   "udp_association":
       "Retransmissão UDP aceita; encaminhamento de ponta a ponta não verificado",
+  'tor_automatic': "Automático",
+  'tor_country_hint':
+      "O Tor escolhe um relé de saída neste país ao conectar a cadeia.",
+  'tor_hint':
+      "O tráfego passa pelo WARP e depois pela rede Tor. O país selecionado restringe a localização do relé de saída do Tor.",
+  'tor_save_error': "Não foi possível atualizar a saída Tor. Tente novamente.",
 };

@@ -22,10 +22,8 @@ ChainExitSettings _selection(ChainSource source, {bool enabled = true}) =>
     ChainExitSettings(
       enabled: enabled,
       source: source,
-      profileId: source == ChainSource.vpnGate
-          ? null
-          : '${source.wire}-profile',
-      revision: source == ChainSource.vpnGate ? null : 'revision-1',
+      profileId: source.isManaged ? null : '${source.wire}-profile',
+      revision: source.isManaged ? null : 'revision-1',
     );
 
 UsqueProfile _initial({DataPlaneMode mode = DataPlaneMode.connectIp}) =>
@@ -79,7 +77,7 @@ class _TransitionEngine extends ChainEngine {
     final invalidDns =
         values.proxy.dnsMode == ProxyDnsMode.edgeResolved &&
         values.dataPlane != DataPlaneMode.l4Proxy &&
-        !(values.chainExit?.enabled == true && values.chainSource.isProxy);
+        !(values.chainExit?.enabled == true && values.chainSource.isStreamExit);
     if (rejectSave || invalidDns) {
       throw const EngineException('CONFIGURATION_INVALID', 'Invalid settings');
     }
@@ -172,7 +170,8 @@ void main() {
           final fields = ['chain_exit'];
           expect(await controller.save(target, fields), isTrue);
           final supported =
-              mode == DataPlaneMode.l4Proxy || enabled && targetSource.isProxy;
+              mode == DataPlaneMode.l4Proxy ||
+              enabled && targetSource.isStreamExit;
           expect(
             engine.edits.single.$1.proxy.dnsMode,
             supported ? ProxyDnsMode.edgeResolved : ProxyDnsMode.remote,

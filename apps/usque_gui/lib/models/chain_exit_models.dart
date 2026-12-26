@@ -7,12 +7,16 @@ enum ChainSource {
   vpnGate('vpn_gate', 'VPN Gate'),
   httpProxy('http_proxy', 'HTTP'),
   socks5Proxy('socks5_proxy', 'SOCKS5'),
-  protonVpn('proton_vpn', 'Proton VPN');
+  protonVpn('proton_vpn', 'Proton VPN'),
+  tor('tor', 'Tor');
 
   const ChainSource(this.wire, this.label);
   final String wire;
   final String label;
   bool get isProxy => this == httpProxy || this == socks5Proxy;
+  bool get isTor => this == tor;
+  bool get isStreamExit => isProxy || isTor;
+  bool get isManaged => this == vpnGate || isTor;
   bool get isWireguard =>
       this == wireguardCustom || this == warpWireguard || this == protonVpn;
   static ChainSource parse(Object? value) => ChainSource.values.firstWhere(
@@ -30,6 +34,7 @@ class ChainExitSettings {
     this.revision,
     this.endpointOverride,
     this.protonServerId,
+    this.torCountry,
   });
   final bool enabled;
   final ChainSource source;
@@ -39,6 +44,9 @@ class ChainExitSettings {
 
   /// Null inherits the account preference; empty explicitly selects Automatic.
   final String? protonServerId;
+
+  /// ISO 3166-1 alpha-2 exit country for a Tor source; null is Automatic.
+  final String? torCountry;
   factory ChainExitSettings.fromMap(Map<Object?, Object?> map) =>
       ChainExitSettings(
         enabled: map['enabled'] == true,
@@ -46,6 +54,7 @@ class ChainExitSettings {
         profileId: _reference(map['profile_id']),
         revision: _reference(map['revision']),
         protonServerId: map['proton_server_id'] as String?,
+        torCountry: _reference(map['tor_country']),
         endpointOverride: map['endpoint_override'] is Map
             ? ChainEndpoint.fromMap(map['endpoint_override'] as Map)
             : map['endpoint_override_ip'] is String
@@ -63,6 +72,7 @@ class ChainExitSettings {
     'profile_id': profileId,
     'revision': revision,
     if (protonServerId != null) 'proton_server_id': protonServerId,
+    if (torCountry != null) 'tor_country': torCountry,
     'endpoint_override': endpointOverride == null
         ? null
         : {'host': endpointOverride!.host, 'port': endpointOverride!.port},
@@ -76,6 +86,8 @@ class ChainExitSettings {
     bool clearEndpoint = false,
     String? protonServerId,
     bool clearProtonServer = false,
+    String? torCountry,
+    bool clearTorCountry = false,
   }) => ChainExitSettings(
     enabled: enabled ?? this.enabled,
     source: source,
@@ -90,6 +102,12 @@ class ChainExitSettings {
     endpointOverride: clearSelection || clearEndpoint
         ? null
         : endpointOverride ?? this.endpointOverride,
+    torCountry: clearSelection || clearTorCountry
+        ? null
+        : torCountry ??
+              (profileId != null && profileId != this.profileId
+                  ? null
+                  : this.torCountry),
   );
   @override
   bool operator ==(Object other) =>
@@ -99,6 +117,7 @@ class ChainExitSettings {
       profileId == other.profileId &&
       revision == other.revision &&
       protonServerId == other.protonServerId &&
+      torCountry == other.torCountry &&
       endpointOverride == other.endpointOverride;
   @override
   int get hashCode => Object.hash(
@@ -108,6 +127,7 @@ class ChainExitSettings {
     revision,
     endpointOverride,
     protonServerId,
+    torCountry,
   );
 }
 

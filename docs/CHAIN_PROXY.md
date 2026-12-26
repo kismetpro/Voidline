@@ -3,11 +3,11 @@
 Open the **Chain proxy** destination in the main navigation. The shared local
 listener and authentication settings live under **Settings → Proxy & routing →
 Proxy**. The page switch comes first, then **Current
-connection**, then the source selector. Its seven choices are grouped by who
+connection**, then the source selector. Its eight choices are grouped by who
 provides the exit and always use this order:
 
 - **Your configurations**: **OpenVPN**, **WireGuard**, **HTTP**, **SOCKS5**
-- **Services**: **Proton VPN**, **WARP® via WireGuard**, **VPN Gate**
+- **Services**: **Proton VPN**, **WARP® via WireGuard**, **VPN Gate**, **Tor**
 
 The source names remain English in every locale; the group names are
 translated. On phones and other layouts with less than 600 logical pixels of
@@ -24,9 +24,9 @@ HTTP share the final exit while retaining their own protocol capabilities;
 HTTP CONNECT does not gain UDP support. Explicit direct rules still apply.
 
 打开主导航中的**链式代理**；共享监听与认证设置位于**设置 → 代理与路由 → 代理**。总开关在最上方，其下依次为“当前连接”和出口来源。
-七个来源按提供方分为两组，顺序固定：**自有配置**（**OpenVPN**、**WireGuard**、
+八个来源按提供方分为两组，顺序固定：**自有配置**（**OpenVPN**、**WireGuard**、
 **HTTP**、**SOCKS5**）和**服务**（**Proton VPN**、**WARP via WireGuard**、
-**VPN Gate**）。来源名称保持英文，分组名称随语言翻译。手机和内容宽度小于
+**VPN Gate**、**Tor**）。来源名称保持英文，分组名称随语言翻译。手机和内容宽度小于
 600 逻辑像素的窄屏上，“出口来源”标题独占一行，下方选择框显示当前来源，大小与
 原来的选中标签一致。点击选择框打开按同样分组排列的底部列表，选中来源后列表
 自动收起并显示对应配置。宽屏每组一行，组名对齐在同一列，选项通常横向排列并
@@ -531,6 +531,26 @@ WireGuard 首版支持标准单 Peer 和部分 AllowedIPs；范围之外的代�
 显式直连规则仍生效。局部网络配置不能访问公网探测服务时，出口信息可能不可用，
 这不等同于连接失败。
 
+### Tor exit / Tor 出口
+
+**Tor** is a managed source: choose **Automatic** or a country for the Tor exit
+relay. No profile import or account is needed. The embedded Arti runtime
+bootstraps over the current WARP underlay, so Tor guards and directory
+connections never bypass WARP. Application TCP streams leave through the
+selected Tor country exit (`Application → WARP → Tor → Internet`). Tor only
+carries TCP: local HTTP/SOCKS frontends can forward hostnames to the Tor exit,
+DNS uses TCP or DoH through the final stream, and UDP associations are rejected.
+Tor state and directory cache live under the engine cache directory and are
+removed with app data. The selected Tor country is an opaque `tor_country` IPC
+field and requires no imported profile record; engines advertise this source with
+`chain_tor`.
+
+**Tor** 是内置托管来源：可选择**自动**或 Tor 出口中继所在的国家，无需导入配置或账号。
+内嵌 Arti 内核通过当前 WARP 底层引导，因此 Tor 守卫和目录连接不会绕过 WARP。应用 TCP 流经所选 Tor 国家出口离开
+（`应用 → WARP → Tor → Internet`）。Tor 仅承载 TCP：本地 HTTP/SOCKS 入口可将域名交给 Tor 出口解析，
+DNS 通过最终流使用 TCP 或 DoH，UDP 关联会被拒绝。Tor 状态和目录缓存保存在引擎缓存目录下，并随应用数据一并清除。
+所选 Tor 国家使用不透明 IPC 字段 `tor_country`，不需要导入配置记录；引擎通过 `chain_tor` 能力位声明支持。
+
 ## DNS, MTU and failures / DNS、MTU 与故障
 
 WARP recovers internally after physical-network changes. HTTP/SOCKS chain exits
@@ -834,7 +854,7 @@ occurs. Windows selection commits and deletion hold the configuration transactio
 before the library lock, so concurrent operations cannot leave a dangling reference.
 
 共享配置保存链式配置引用，以及 **WARP via WireGuard** 可选的端点
-覆盖（IPC `ChainExitSettings` 字段 5/6）。HTTP/SOCKS5 加密对象写入版本 5，新增 `dns_transport`（`auto`、`doh`、`tcp`）；
+覆盖（IPC `ChainExitSettings` 字段 5/6）；内置 Tor 来源只保存可选 ISO 国家代码（`tor_country`，IPC 字段 8），不建立配置库记录。HTTP/SOCKS5 加密对象写入版本 5，新增 `dns_transport`（`auto`、`doh`、`tcp`）；
 读取版本 4 只补齐新元数据，不重写凭据、ID 或版本引用。旧客户端拒绝 v5。
 修改链 DNS 模式需添加替代配置，共享 DNS 策略变更会重建会话。VPN 对象仍写入
 版本 3，明确记录出口来源；

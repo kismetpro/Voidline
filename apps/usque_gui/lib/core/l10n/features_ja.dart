@@ -490,4 +490,8 @@ const Map<String, String> kChainJa = <String, String>{
   "not_verified": "未検証",
   "unavailable": "利用不可",
   "udp_association": "UDP 中継は受理済み、エンドツーエンドの転送は未確認",
+  'tor_automatic': "自動",
+  'tor_country_hint': "接続時に Tor が選択した国の出口リレーを選びます。",
+  'tor_hint': "通信は WARP を経由してから Tor ネットワークを通ります。選択した国は Tor 出口リレーの位置を制限します。",
+  'tor_save_error': "Tor 出口を更新できませんでした。もう一度お試しください。",
 };

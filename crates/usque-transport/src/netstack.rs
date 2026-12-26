@@ -972,6 +972,82 @@ impl ManagedTunnelRuntime {
             },
         )
     }
+    /// Run a userspace packet stack over an already established MASQUE H2
+    /// tunnel. The caller closes this runtime when the temporary helper ends.
+    pub(crate) fn from_h2_tunnel(
+        h2: crate::h2::H2Tunnel,
+        path: RuntimePath,
+        transport: crate::NetworkQualityTelemetry,
+    ) -> Self {
+        let (mut runtime, channels) = Self::for_external_packets(path, transport);
+        let ExternalPacketChannels {
+            outgoing,
+            incoming,
+            health: _,
+            failure: _,
+            counters: _,
+            cancellation,
+        } = channels;
+        let mut outgoing = outgoing.expect("fresh external packet channels own outgoing");
+        let (send, mut receive, driver, _control) = h2.into_parts();
+        let driver_abort = driver.abort_handle();
+        let driver_cancel = cancellation.clone();
+        runtime.tasks.push(tokio::spawn(async move {
+            let mut wait = Box::pin(driver.wait());
+            tokio::select! {
+                biased;
+                _ = driver_cancel.cancelled() => {
+                    driver_abort.abort();
+                    let _ = wait.await;
+                }
+                _ = &mut wait => {
+                    driver_cancel.cancel();
+                }
+            }
+        }));
+        let send_cancel = cancellation.clone();
+        runtime.tasks.push(tokio::spawn(async move {
+            loop {
+                let packet = tokio::select! {
+                    biased;
+                    _ = send_cancel.cancelled() => break,
+                    packet = outgoing.recv() => match packet {
+                        Some(packet) => packet,
+                        None => break,
+                    },
+                };
+                let bytes = packet.freeze();
+                if crate::h2::validate_ip_packet(&bytes).is_err()
+                    || send
+                        .start_owned_batch(PacketBatch::single(bytes))
+                        .await
+                        .is_err()
+                {
+                    send_cancel.cancel();
+                    break;
+                }
+            }
+        }));
+        let receive_cancel = cancellation.clone();
+        runtime.tasks.push(tokio::spawn(async move {
+            loop {
+                let batch = tokio::select! {
+                    biased;
+                    _ = receive_cancel.cancelled() => break,
+                    batch = receive.receive_batch() => match batch {
+                        Ok(batch) => batch,
+                        Err(_) => break,
+                    },
+                };
+                let bytes = batch.bytes();
+                if incoming.send(batch, bytes).await.is_err() {
+                    break;
+                }
+            }
+        }));
+        runtime
+    }
+
     #[cfg(test)]
     pub(crate) fn packet_mux_test_channels(
         outgoing_capacity: usize,

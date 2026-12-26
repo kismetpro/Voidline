@@ -284,6 +284,8 @@ message ChainExitSettings {
   optional uint32 endpoint_override_port = 6;
   // Absent inherits the account preference; present empty selects Automatic.
   optional string proton_server_id = 7;
+  // ISO 3166-1 alpha-2 exit country for the managed Tor source.
+  optional string tor_country = 8;
 }
 
 // Single bounded secret-bearing request. It must never enter logs/diagnostics.
@@ -660,6 +662,8 @@ message Capabilities {
   bool warp_ipv4_only = 73;
   // VpnGateSettings.country_code selects a country instead of one server.
   bool vpn_gate_country = 74;
+  // Embedded Tor runtime, country exit selection and Tor regional helpers.
+  bool chain_tor = 75;
 }
 
 message FrontendStatus {
@@ -714,7 +718,7 @@ message RegionStatus {
   uint32 max_attempts = 4;
   // Wall-clock end of the current round.
   uint64 deadline_unix_ms = 5;
-  // ipv6, proton, vpngate, openvpn, wireguard or socks5.
+  // ipv6, proton, vpngate, openvpn, wireguard, socks5 or tor.
   repeated string sources = 6;
   // The WARP exit country Cloudflare reported for the running session. Empty
   // until the lookup that follows admission answers.

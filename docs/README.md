@@ -33,7 +33,7 @@ Continuous connection behavior and control compatibility: [English technical ref
 | [WARP® exit DNS](WARP_DNS.md) | Configure Plain DNS, DoH or DoT inside the WARP tunnel / 配置 WARP 隧道内普通 DNS、DoH、DoT |
 | [MASQUE TLS fingerprint](TLS_FINGERPRINT.md) | Choose the H2/H3/L4 fingerprint and optionally require hybrid key exchange / 选择 H2、H3、L4 指纹及是否强制后量子密钥交换 |
 | [WARP via WireGuard](WARP_WIREGUARD.md) | Generate/import WARP configurations and edit endpoints / 生成、导入 WARP 配置与编辑端点 |
-| [Chain proxy](CHAIN_PROXY.md) | OpenVPN, WireGuard, WARP via WireGuard, Proton VPN, VPN Gate, HTTP, SOCKS5: configure, select and apply / 导入、选用与应用 |
+| [Chain proxy](CHAIN_PROXY.md) | OpenVPN, WireGuard, WARP via WireGuard, Proton VPN, VPN Gate, Tor, HTTP, SOCKS5: configure, select and apply / 导入、选用与应用 |
 | [Native Proton VPN](PROTON_VPN.md) | Guest/account setup, manual verification, renewal, and platform/protocol limits / 游客与账号准备、人工验证、续期及平台与协议边界 |
 | Proton VPN over MASQUE: [English](https://github.com/GeorgeXie2333/usque-app/wiki/Proton-VPN-over-MASQUE) / [简体中文](https://github.com/GeorgeXie2333/usque-app/wiki/Proton-VPN-over-MASQUE-zh-CN) | Download a WireGuard configuration, import, apply, verify the exit and troubleshoot / 下载 WireGuard 配置、导入、应用、验证出口与排障 |
 | [WARP exit region](WARP_EXIT_REGION.md) | Switch the exit country from Home, verify a Smart target region or choose a temporary helper / 在首页快速切换出口国家，Smart 核验目标出口地区，或手动指定辅助节点 |

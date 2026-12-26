@@ -460,4 +460,8 @@ const Map<String, String> kChainZhHk = <String, String>{
   "not_verified": "尚未驗證",
   "unavailable": "不可用",
   "udp_association": "UDP 中繼已建立，端對端轉送尚未驗證",
+  'tor_automatic': "自動選擇",
+  'tor_country_hint': "連線時 Tor 會在所選國家選擇出口中繼。",
+  'tor_hint': "流量先經 WARP，再經 Tor 網絡。所選國家用於限制 Tor 出口中繼的位置。",
+  'tor_save_error': "無法更新 Tor 出口，請重試。",
 };

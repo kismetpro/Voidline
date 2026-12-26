@@ -132,7 +132,7 @@ ExitChange exitChange(UsqueProfile base, ExitChoice next) {
 bool supportsEdgeDns(UsqueProfile profile) =>
     profile.regionEnabled ||
     profile.dataPlane == DataPlaneMode.l4Proxy ||
-    profile.chainExit?.enabled == true && profile.chainSource.isProxy;
+    profile.chainExit?.enabled == true && profile.chainSource.isStreamExit;
 
 /// The fields an exit change was confirmed against. Profiles are rebuilt on
 /// every read, so compare values rather than identity.

@@ -929,7 +929,7 @@ impl Profile {
             && self.active_region().is_none()
             && !self
                 .custom_chain()
-                .is_some_and(|c| c.enabled && c.source.is_proxy())
+                .is_some_and(|c| c.enabled && c.source.is_stream_exit())
         {
             return Err(ConfigError::EdgeDnsRequiresL4);
         }

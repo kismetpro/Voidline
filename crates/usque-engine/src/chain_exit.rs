@@ -14,6 +14,7 @@ pub(crate) fn settings_from_proto(
         profile_id: uuid(&value.profile_id)?,
         revision: uuid(&value.revision)?,
         proton_server_id: value.proton_server_id,
+        tor_country: value.tor_country,
         endpoint_override: match (value.endpoint_override_ip, value.endpoint_override_port) {
             (None, None) => None,
             (Some(ip), Some(port)) => Some(
@@ -44,6 +45,7 @@ pub(crate) fn settings_to_proto(value: &ChainExitSettings) -> v1::ChainExitSetti
         endpoint_override_ip: value.endpoint_override.as_ref().map(|v| v.host.clone()),
         endpoint_override_port: value.endpoint_override.as_ref().map(|v| u32::from(v.port)),
         proton_server_id: value.proton_server_id.clone(),
+        tor_country: value.tor_country.clone(),
     }
 }
 fn source(value: &str) -> Result<ChainSource, ControlServiceError> {
@@ -55,6 +57,7 @@ fn source(value: &str) -> Result<ChainSource, ControlServiceError> {
         "vpn_gate" => Ok(ChainSource::VpnGate),
         "http_proxy" => Ok(ChainSource::HttpProxy),
         "socks5_proxy" => Ok(ChainSource::Socks5Proxy),
+        "tor" => Ok(ChainSource::Tor),
         _ => Err(ControlServiceError::InvalidRequest(
             "Unknown chain source".into(),
         )),
@@ -69,6 +72,7 @@ fn source_name(value: ChainSource) -> &'static str {
         ChainSource::VpnGate => "vpn_gate",
         ChainSource::HttpProxy => "http_proxy",
         ChainSource::Socks5Proxy => "socks5_proxy",
+        ChainSource::Tor => "tor",
     }
 }
 fn uuid(value: &str) -> Result<Option<uuid::Uuid>, ControlServiceError> {
@@ -226,6 +230,21 @@ impl ControlService {
 #[cfg(test)]
 mod server_selection_tests {
     use super::*;
+    #[test]
+    fn tor_country_round_trips_through_the_appended_proto_field() {
+        let settings = ChainExitSettings {
+            enabled: true,
+            source: ChainSource::Tor,
+            tor_country: Some("DE".into()),
+            ..Default::default()
+        };
+        settings.validate().unwrap();
+        assert_eq!(
+            settings_from_proto(settings_to_proto(&settings)).unwrap(),
+            settings
+        );
+    }
+
     #[test]
     fn server_choice_preserves_presence_across_protobuf_mapping() {
         for choice in [None, Some(String::new()), Some("logical-server".into())] {

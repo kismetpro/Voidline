@@ -805,6 +805,7 @@ fn migrate_app_config(config: &mut AppConfig) {
             revision: None,
             endpoint_override: None,
             proton_server_id: None,
+            tor_country: None,
         });
         config.schema_version = 17;
     }

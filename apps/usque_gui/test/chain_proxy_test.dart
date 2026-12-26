@@ -71,6 +71,7 @@ class ChainEngine extends GateEngine
     chainHttpProxy: true,
     chainSocks5Proxy: true,
     chainProxyEncryptedDns: encryptedDns,
+    chainTor: true,
     chainOpenvpnMultiEndpoint: multiEndpoint,
   );
   @override
@@ -1172,6 +1173,7 @@ void main() {
         'HTTP',
         'SOCKS5',
         'Proton VPN',
+        'Tor',
       ]);
       const codec = ControlCodec();
       final payload = (ControlPayloadWriter()..string(1, 'list')).takeBytes();
@@ -1908,7 +1910,7 @@ void main() {
     'SVGs render at 18 20 24 32 with selected disabled and focus colors',
     (tester) async {
       tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(800, 600);
+      tester.view.physicalSize = const Size(800, 800);
       addTearDown(tester.view.resetDevicePixelRatio);
       addTearDown(tester.view.resetPhysicalSize);
       final app = AppController(ChainEngine());
@@ -2075,6 +2077,7 @@ void main() {
       ChainSource.protonVpn,
       ChainSource.warpWireguard,
       ChainSource.vpnGate,
+      ChainSource.tor,
     ];
     for (final source in own) {
       expect(top(source), top(ChainSource.openvpnCustom));
@@ -2094,6 +2097,7 @@ void main() {
       left(ChainSource.warpWireguard),
       lessThan(left(ChainSource.vpnGate)),
     );
+    expect(left(ChainSource.vpnGate), lessThan(left(ChainSource.tor)));
     expect(
       tester.getTopLeft(custom).dy,
       lessThan(tester.getTopLeft(service).dy),
@@ -2121,6 +2125,7 @@ void main() {
       option(ChainSource.warpWireguard),
       lessThan(option(ChainSource.vpnGate)),
     );
+    expect(option(ChainSource.vpnGate), lessThan(option(ChainSource.tor)));
     expect(tester.takeException(), isNull);
   });
 

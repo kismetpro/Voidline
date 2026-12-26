@@ -59,6 +59,9 @@ class ControlCodec {
       // An explicitly empty value means Automatic, so retain wire presence.
       payload.message(7, Uint8List.fromList(utf8.encode(server)));
     }
+    if (chain.torCountry case final country?) {
+      payload.message(8, Uint8List.fromList(utf8.encode(country)));
+    }
     return payload.takeBytes();
   }
 
@@ -905,6 +908,7 @@ Map<String, Object?> _decodeVpnGate(_ProtoReader reader, String kind) {
       5: ('endpoint_override_ip', 's'),
       6: ('endpoint_override_port', 'u'),
       7: ('proton_server_id', 's'),
+      8: ('tor_country', 's'),
     },
     'settings': {
       1: ('enabled', 'b'),
@@ -2252,7 +2256,8 @@ EngineCapabilities _decodeCapabilities(_ProtoReader reader) {
       chainHttpProxy = false,
       chainSocks5Proxy = false,
       chainProxyEncryptedDns = false,
-      chainOpenvpnMultiEndpoint = false;
+      chainOpenvpnMultiEndpoint = false,
+      chainTor = false;
   var customBypass = false;
   var routingRules = false;
   var liveAdsRules = false;
@@ -2344,6 +2349,8 @@ EngineCapabilities _decodeCapabilities(_ProtoReader reader) {
         vpnGateEpochRequests = reader.varint(field) != 0;
       case 74:
         vpnGateCountry = reader.varint(field) != 0;
+      case 75:
+        chainTor = reader.varint(field) != 0;
       case 47:
         liveAdsRules = reader.varint(field) != 0;
       case 48:
@@ -2457,6 +2464,7 @@ EngineCapabilities _decodeCapabilities(_ProtoReader reader) {
     chainHttpProxy: chainHttpProxy,
     chainSocks5Proxy: chainSocks5Proxy,
     chainProxyEncryptedDns: chainProxyEncryptedDns,
+    chainTor: chainTor,
     customBypass: customBypass,
     routingRules: routingRules,
     liveAdsRules: liveAdsRules,

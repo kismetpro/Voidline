@@ -145,7 +145,7 @@ pub fn classify_reconfigure(previous: &Profile, next: &Profile) -> ReconfigureCl
         || previous.private_network != next.private_network
         || previous.warp_dns != next.warp_dns
         // Final proxy DNS is shared by TUN and local frontends for the session.
-        || previous.chain_enabled() && previous.chain_exit.as_ref().is_some_and(|chain| chain.source.is_proxy())
+        || previous.chain_enabled() && previous.chain_exit.as_ref().is_some_and(|chain| chain.source.is_stream_exit())
             && (previous.proxy.dns_mode != next.proxy.dns_mode
                 || previous.proxy.dns_servers != next.proxy.dns_servers)
         // Automatic MASQUE sockets need leases owned by the new VPN operation.

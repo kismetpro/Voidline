@@ -14,7 +14,7 @@ fn is_proxy_vpn(profile: &Profile) -> bool {
     profile.frontends.tunnel
         && profile
             .custom_chain()
-            .is_some_and(|selection| selection.enabled && selection.source.is_proxy())
+            .is_some_and(|selection| selection.enabled && selection.source.is_stream_exit())
 }
 
 fn can_handoff(active: &ActiveDataPlane) -> bool {

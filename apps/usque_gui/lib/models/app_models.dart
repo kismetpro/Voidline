@@ -2591,6 +2591,7 @@ class EngineCapabilities {
     this.chainHttpProxy = false,
     this.chainSocks5Proxy = false,
     this.chainProxyEncryptedDns = false,
+    this.chainTor = false,
     this.customBypass = false,
     this.routingRules = false,
     this.liveAdsRules = false,
@@ -2653,6 +2654,7 @@ class EngineCapabilities {
     chainHttpProxy: map['chain_http_proxy'] == true,
     chainSocks5Proxy: map['chain_socks5_proxy'] == true,
     chainProxyEncryptedDns: map['chain_proxy_encrypted_dns'] == true,
+    chainTor: map['chain_tor'] == true,
     customBypass: map['custom_bypass'] == true,
     routingRules: map['routing_rules'] == true,
     liveAdsRules: map['live_ads_rules'] == true,
@@ -2745,6 +2747,7 @@ class EngineCapabilities {
       chainHttpProxy,
       chainSocks5Proxy,
       chainProxyEncryptedDns,
+      chainTor,
       chainOpenvpnMultiEndpoint;
   final bool vpnGatePoolFavorites;
   final bool vpnGateEpochRequests;
@@ -2820,6 +2823,7 @@ class EngineCapabilities {
           chainHttpProxy == other.chainHttpProxy &&
           chainSocks5Proxy == other.chainSocks5Proxy &&
           chainProxyEncryptedDns == other.chainProxyEncryptedDns &&
+          chainTor == other.chainTor &&
           customBypass == other.customBypass &&
           routingRules == other.routingRules &&
           liveAdsRules == other.liveAdsRules &&

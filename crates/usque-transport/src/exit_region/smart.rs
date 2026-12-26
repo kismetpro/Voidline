@@ -15,6 +15,7 @@ enum Source {
         std::vec::IntoIter<crate::proton_vpn::regions::Candidate>,
     ),
     Gate(Option<std::vec::IntoIter<ServerSummary>>),
+    Tor(String),
 }
 
 impl Source {
@@ -25,6 +26,7 @@ impl Source {
             #[cfg(feature = "wireguard")]
             Self::Proton(..) => "proton",
             Self::Gate(_) => "vpngate",
+            Self::Tor(_) => "tor",
         }
     }
 }
@@ -37,7 +39,11 @@ pub(super) async fn connect(
     intent: &RegionSelection,
 ) -> Admission {
     let RegionSelection {
-        settings, store, ..
+        settings,
+        store,
+        cache_dir,
+        tor,
+        ..
     } = intent;
     let wrong = intent.check.wrong();
     let round = Round::new(true, wrong.len());
@@ -87,6 +93,9 @@ pub(super) async fn connect(
     {
         sources.insert(0, Source::Preset(region));
     }
+    if *tor && !wrong.contains("tor") && !settings.country.is_empty() {
+        sources.push(Source::Tor(settings.country.clone()));
+    }
     telemetry.region_sources(sources.iter().map(Source::kind).collect());
     if sources.is_empty() {
         return Err(if !wrong.is_empty() {
@@ -134,7 +143,7 @@ pub(super) async fn connect(
                 deadline,
                 source: source.kind(),
             };
-            Box::pin(dial(source, attempt, settings, store, &wrong))
+            Box::pin(dial(source, attempt, settings, store, cache_dir, &wrong))
         },
         interrupt,
     )
@@ -151,6 +160,7 @@ async fn dial(
     attempt: Attempt<'_>,
     settings: &ExitRegionSettings,
     store: &CatalogueStore,
+    cache_dir: &std::path::Path,
     wrong: &std::collections::HashSet<String>,
 ) -> (Option<Source>, Admission) {
     let mut selection = Selection {
@@ -175,6 +185,17 @@ async fn dial(
             let node = nodes.next().map(|node| node.id);
             let next = (nodes.len() > 0).then_some(Source::Gate(Some(nodes)));
             (next, opened_by(result, node))
+        }
+        Source::Tor(country) => {
+            let Ok((_, prepared)) = usque_core::chain_exit::tor_selection(
+                Some(&country),
+                Some(cache_dir.to_path_buf()),
+            ) else {
+                return (None, Err(RegionError::HelperUnavailable.into()));
+            };
+            selection.manual = Some(&prepared);
+            let result = Box::pin(attempt.run(&mut selection)).await;
+            (None, opened_by(result, Some("tor".into())))
         }
         #[cfg(feature = "wireguard")]
         Source::Proton(accounts, mut nodes) => {

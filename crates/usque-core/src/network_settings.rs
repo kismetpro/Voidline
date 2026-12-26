@@ -961,6 +961,7 @@ mod tests {
             revision: Some(Uuid::new_v4()),
             endpoint_override: None,
             proton_server_id: None,
+            tor_country: None,
         });
         config.network.proxy.dns_mode = crate::ProxyDnsMode::EdgeResolved;
         let before = config.active_profile().unwrap();

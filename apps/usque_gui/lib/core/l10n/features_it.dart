@@ -574,4 +574,10 @@ const Map<String, String> kChainIt = <String, String>{
   "not_verified": "Non verificato",
   "unavailable": "Non disponibile",
   "udp_association": "Relay UDP accettato; inoltro end-to-end non verificato",
+  'tor_automatic': "Automatico",
+  'tor_country_hint':
+      "Tor sceglie un relè di uscita in questo paese quando la catena si connette.",
+  'tor_hint':
+      "Il traffico passa via WARP e poi via rete Tor. Il paese selezionato limita la posizione del relè di uscita Tor.",
+  'tor_save_error': "Impossibile aggiornare l'uscita Tor. Riprova.",
 };

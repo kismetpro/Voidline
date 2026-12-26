@@ -526,4 +526,9 @@ const Map<String, String> kChainTh = <String, String>{
   "unavailable": "ใช้ไม่ได้",
   "udp_association":
       "ยอมรับการรีเลย์ UDP แล้ว ยังไม่ยืนยันการส่งต่อแบบต้นทางถึงปลายทาง",
+  'tor_automatic': "อัตโนมัติ",
+  'tor_country_hint': "Tor จะเลือก relay ทางออกในประเทศนี้เมื่อเชื่อมต่อเชน",
+  'tor_hint':
+      "การรับส่งข้อมูลผ่าน WARP แล้วจึงผ่านเครือข่าย Tor ประเทศที่เลือกจะจำกัดตำแหน่ง relay ทางออกของ Tor",
+  'tor_save_error': "อัปเดตทางออก Tor ไม่ได้ โปรดลองอีกครั้ง",
 };

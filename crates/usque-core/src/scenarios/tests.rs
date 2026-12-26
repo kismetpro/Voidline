@@ -1277,6 +1277,7 @@ fn gui_contract_sample() -> ScenarioSettings {
         revision: Some(Uuid::from_u128(0x5ce0_0000_0000_4000_8000_0000_0000_0003)),
         endpoint_override: None,
         proton_server_id: None,
+        tor_country: None,
     });
     settings.normalized().unwrap()
 }

@@ -43,11 +43,12 @@ impl GateSelection {
         }
     }
 
-    /// Proxy exits connect while the final session is already admitted.
+    /// Stream exits connect while the final session is already admitted.
     pub(crate) fn is_proxy(&self) -> bool {
         matches!(self, Self::Fixed(node) if matches!(
             node.1.custom.as_deref(),
             Some(usque_core::chain_exit::ValidatedProfile::Proxy(_))
+                | Some(usque_core::chain_exit::ValidatedProfile::Tor(_))
         ))
     }
 

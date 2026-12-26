@@ -584,4 +584,11 @@ const Map<String, String> kChainDe = <String, String>{
   "unavailable": "Nicht verfügbar",
   "udp_association":
       "UDP-Relay akzeptiert; Ende-zu-Ende-Weiterleitung ungeprüft",
+  'tor_automatic': "Automatisch",
+  'tor_country_hint':
+      "Tor wählt beim Verbinden der Kette einen Exit-Relay in diesem Land.",
+  'tor_hint':
+      "Der Datenverkehr läuft über WARP und dann über das Tor-Netzwerk. Das gewählte Land beschränkt den Tor-Exit-Relay.",
+  'tor_save_error':
+      "Der Tor-Ausgang konnte nicht aktualisiert werden. Versuche es erneut.",
 };

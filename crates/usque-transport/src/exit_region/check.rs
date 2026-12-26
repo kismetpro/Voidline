@@ -351,6 +351,8 @@ mod tests {
                     }),
                 },
                 store: CatalogueStore::new(Path::new("unused")),
+                cache_dir: Path::new("unused").to_path_buf(),
+                tor: false,
                 manual: None,
                 #[cfg(feature = "wireguard")]
                 accounts: None,

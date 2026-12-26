@@ -17,7 +17,18 @@ import 'usque_dialog.dart';
 String regionLabel(AppStrings strings, ExitRegionSettings? region) {
   if (region == null || !region.enabled) return strings.get('off');
   if (region.automatic) return strings.countryName(region.country);
-  final helper = region.custom?.source.label ?? 'VPN Gate';
+  final custom = region.custom;
+  final helper = custom == null
+      ? 'VPN Gate'
+      : custom.source == ChainSource.tor
+      ? [
+          'Tor',
+          if (custom.torCountry == null)
+            strings.chain('tor_automatic')
+          else
+            strings.countryName(custom.torCountry!),
+        ].join(' · ')
+      : custom.source.label;
   return "${strings.get('region_manual')} · $helper";
 }
 
@@ -52,6 +63,7 @@ String regionSourceLabel(String kind) => switch (kind) {
   'openvpn' => 'OpenVPN',
   'wireguard' => 'WireGuard',
   'socks5' => 'SOCKS5',
+  'tor' => 'Tor',
   _ => kind,
 };
 

@@ -306,6 +306,7 @@ void main() {
       'http_proxy',
       'socks5_proxy',
       'proton_vpn',
+      'tor',
     ]);
     final body = ControlPayloadWriter()
       ..string(1, 'warp-cap')

@@ -40,7 +40,7 @@ class ChainScopePresentation {
                     snapshot.chainExit.stage != 'disabled')
             ? appliedProfile.chainSource
             : null);
-    if (source?.isProxy != true) return empty;
+    if (source?.isStreamExit != true) return empty;
     final tunnel = snapshot.frontends
         .where((frontend) => frontend.kind == FrontendKind.tunnel)
         .firstOrNull;
@@ -66,7 +66,7 @@ class ChainScopePresentation {
     final androidTerminalVpn =
         isAndroid &&
         failed &&
-        current?.source.isProxy == true &&
+        current?.source.isStreamExit == true &&
         (snapshot.killSwitchState == 'active' ||
             snapshot.killSwitchState == 'inactive');
     // Desktop preserves a failed tunnel frontend after retiring its runtime
@@ -96,7 +96,7 @@ class ChainScopePresentation {
         !knownVpn &&
         (tunnel?.phase == FrontendPhase.disabled ||
             appliedProfile?.frontends.tunnel == false) &&
-        (current?.source.isProxy == true || failedProxyFrontend);
+        (current?.source.isStreamExit == true || failedProxyFrontend);
     final scopeKey = failed
         ? knownVpn && snapshot.killSwitchState == 'inactive'
               ? 'scope_interrupted'

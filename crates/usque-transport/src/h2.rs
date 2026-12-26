@@ -630,7 +630,51 @@ pub(crate) async fn connect_h2_with_cancellation(
             TransportStage::SocketConnect,
         );
     }
+    let tcp = LeasedIo::new(tcp, egress_lease);
+    finish_h2_connect(
+        tcp,
+        endpoint,
+        sni,
+        identity,
+        attempt,
+        cancellation,
+        Some((protector, expected_generation)),
+    )
+    .await
+}
 
+/// Establish CONNECT-IP HTTP/2 over an already connected byte stream. Used by
+/// the embedded Tor helper for its private WARP underlay.
+pub(crate) async fn connect_h2_over_stream<S>(
+    stream: S,
+    endpoint: SocketAddr,
+    sni: &str,
+    identity: &MasqueTlsIdentity,
+    attempt: Option<&ConnectionAttemptTelemetry>,
+    cancellation: &CancellationToken,
+) -> Result<H2Tunnel, TransportError>
+where
+    S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
+{
+    finish_h2_connect(stream, endpoint, sni, identity, attempt, cancellation, None).await
+}
+
+#[expect(
+    clippy::too_many_arguments,
+    reason = "shared H2 TLS and CONNECT-IP setup carries generation checks and cancellation"
+)]
+async fn finish_h2_connect<S>(
+    tcp: S,
+    endpoint: SocketAddr,
+    sni: &str,
+    identity: &MasqueTlsIdentity,
+    attempt: Option<&ConnectionAttemptTelemetry>,
+    cancellation: &CancellationToken,
+    generation: Option<(&dyn SocketProtector, u64)>,
+) -> Result<H2Tunnel, TransportError>
+where
+    S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
+{
     let (connector, pin_state) = tls_connector(identity)?;
     let mut config = connector
         .configure()?
@@ -667,10 +711,11 @@ pub(crate) async fn connect_h2_with_cancellation(
     if let Some(attempt) = attempt {
         attempt.record(ConnectionEventType::TlsReady, TransportStage::TlsHandshake);
     }
-    if protector.network_generation().unwrap_or_default() != expected_generation {
+    if let Some((protector, expected_generation)) = generation
+        && protector.network_generation().unwrap_or_default() != expected_generation
+    {
         return Err(TransportError::UnderlyingNetworkChanged);
     }
-    let tls = LeasedIo::new(tls, egress_lease);
 
     let quality = attempt
         .map(ConnectionAttemptTelemetry::quality)

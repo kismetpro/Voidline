@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../core/app_strings.dart';
 import '../core/country_strings.dart';
 import '../core/iso_countries.dart';
+import '../core/tor_countries.dart';
 import '../models/app_models.dart';
 import 'app_controller.dart';
 
@@ -44,7 +45,9 @@ class ExitRegionSources extends ChangeNotifier {
   /// Recently tested VPN Gate nodes per country.
   Map<String, int> get gateCountries => _gate;
 
-  bool get ready => _gate.isNotEmpty || _proton.isNotEmpty;
+  bool get _torEnabled => app.engineCapabilities?.chainTor == true;
+  bool get ready => _gate.isNotEmpty || _proton.isNotEmpty || _torEnabled;
+  int get torTotal => _torEnabled ? kTorExitCountries.length : 0;
   bool get setupComplete => _admitted || app.regionSetupComplete;
   int get gateTotal => _gate.values.fold(0, (a, b) => a + b);
   int get protonTotal => _proton.values.fold(0, (a, b) => a + b);
@@ -57,6 +60,11 @@ class ExitRegionSources extends ChangeNotifier {
         (count) => count + entry.value,
         ifAbsent: () => entry.value,
       );
+    }
+    if (_torEnabled) {
+      for (final code in kTorExitCountries) {
+        result.update(code, (count) => count + 1, ifAbsent: () => 1);
+      }
     }
     if (_ipv6 && app.engineCapabilities?.endpointPresets == true) {
       final identity = app.identityStatus(profileId);
@@ -125,6 +133,7 @@ class ExitRegionSources extends ChangeNotifier {
     }
     if (_proton.containsKey(code)) yield 'Proton VPN';
     if (_gate.containsKey(code)) yield 'VPN Gate';
+    if (_torEnabled && kTorExitCountries.contains(code)) yield 'Tor';
   }
 
   void _publish() {

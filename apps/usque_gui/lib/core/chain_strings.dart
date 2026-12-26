@@ -4,10 +4,11 @@ import 'app_strings.dart';
 import 'l10n/chain.dart';
 
 extension ChainStrings on AppStrings {
-  String chainSourceLabel(ChainSource source) =>
-      source == ChainSource.warpWireguard
-      ? get('warp_via_wireguard')
-      : source.label;
+  String chainSourceLabel(ChainSource source) => switch (source) {
+    ChainSource.warpWireguard => get('warp_via_wireguard'),
+    ChainSource.tor => 'Tor',
+    _ => source.label,
+  };
 
   String chain(String key) {
     final table = kChainCatalogs[catalogId] ?? kChainEn;

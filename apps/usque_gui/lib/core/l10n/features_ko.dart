@@ -490,4 +490,8 @@ const Map<String, String> kChainKo = <String, String>{
   "not_verified": "미검증",
   "unavailable": "사용 불가",
   "udp_association": "UDP 중계 수락됨, 종단 간 전달은 확인되지 않음",
+  'tor_automatic': "자동",
+  'tor_country_hint': "연결할 때 Tor가 선택한 국가의 출구 릴레이를 고릅니다.",
+  'tor_hint': "트래픽은 WARP를 거쳐 Tor 네트워크를 통과합니다. 선택한 국가는 Tor 출구 릴레이 위치를 제한합니다.",
+  'tor_save_error': "Tor 출구를 업데이트하지 못했습니다. 다시 시도하세요.",
 };

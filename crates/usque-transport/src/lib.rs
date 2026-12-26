@@ -70,6 +70,7 @@ mod tcp_candidates;
 mod tcp_packet_budget;
 mod telemetry;
 mod tls_fingerprint;
+mod tor_exit;
 mod transport_performance;
 pub mod tun_pump;
 mod tunnel;

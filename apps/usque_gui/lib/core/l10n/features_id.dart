@@ -557,4 +557,10 @@ const Map<String, String> kChainId = <String, String>{
   "unavailable": "Tidak tersedia",
   "udp_association":
       "Relai UDP diterima; penerusan ujung ke ujung belum diverifikasi",
+  'tor_automatic': "Otomatis",
+  'tor_country_hint':
+      "Tor memilih relai keluar di negara ini saat rantai terhubung.",
+  'tor_hint':
+      "Lalu lintas melewati WARP lalu jaringan Tor. Negara yang dipilih membatasi lokasi relai keluar Tor.",
+  'tor_save_error': "Tidak dapat memperbarui keluar Tor. Coba lagi.",
 };

@@ -525,4 +525,9 @@ const Map<String, String> kChainAr = <String, String>{
   "unavailable": "غير متاح",
   "udp_association":
       "تم قبول نقل UDP عبر الوكيل؛ لم يتم التحقق من التمرير بين الطرفين",
+  'tor_automatic': "تلقائي",
+  'tor_country_hint': "يختار Tor مرحّل خروج في هذا البلد عند اتصال السلسلة.",
+  'tor_hint':
+      "يمرّ المرور عبر WARP ثم عبر شبكة Tor. يحدّ البلد المختار من موقع مرحّل خروج Tor.",
+  'tor_save_error': "تعذر تحديث خروج Tor. حاول مرة أخرى.",
 };

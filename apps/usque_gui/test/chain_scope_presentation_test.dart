@@ -67,7 +67,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final strings = AppStrings(LocalePreference.english);
 
-  test('only HTTP/SOCKS sessions get scope hints, independently of UDP', () {
+  test('only stream exits get scope hints, independently of UDP', () {
     for (final source in ChainSource.values) {
       for (final udp in [null, 'unknown', 'available', 'unavailable']) {
         final presentation = ChainScopePresentation.of(
@@ -77,7 +77,7 @@ void main() {
         );
         expect(
           presentation.scopeKey,
-          source.isProxy ? 'scope_bypass' : null,
+          source.isStreamExit ? 'scope_bypass' : null,
           reason: '$source / $udp',
         );
       }

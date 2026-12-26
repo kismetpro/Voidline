@@ -95,7 +95,15 @@ class ChainExitPresentation {
     final savedKey = live ? null : savedSelectionKey(profile);
     final country = !live && source == ChainSource.vpnGate
         ? profile.vpnGate.country
+        : !live &&
+              source == ChainSource.tor &&
+              profile.chainExit?.source == ChainSource.tor
+        ? profile.chainExit?.torCountry ?? ''
         : '';
+    final torAutomatic =
+        !live &&
+        source == ChainSource.tor &&
+        profile.chainExit?.torCountry == null;
     final selection = current != null
         ? ChainSelection(
             name: current.name,
@@ -107,6 +115,8 @@ class ChainExitPresentation {
         ? ChainSelection(server: server)
         : country.isNotEmpty
         ? ChainSelection(country: country)
+        : torAutomatic
+        ? const ChainSelection(automatic: true)
         : savedKey == null
         ? null
         : saved ??
@@ -152,6 +162,7 @@ class ChainExitPresentation {
   /// country needs no lookup.
   static String? savedSelectionKey(UsqueProfile profile) {
     final source = profile.chainSource;
+    if (source == ChainSource.tor) return null;
     if (source == ChainSource.vpnGate) {
       final gate = profile.vpnGate;
       return gate.hasSelection

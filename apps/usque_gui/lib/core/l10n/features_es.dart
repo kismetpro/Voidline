@@ -575,4 +575,11 @@ const Map<String, String> kChainEs = <String, String>{
   "unavailable": "No disponible",
   "udp_association":
       "Retransmisión UDP aceptada; reenvío de extremo a extremo sin verificar",
+  'tor_automatic': "Automático",
+  'tor_country_hint':
+      "Tor elige un relé de salida en este país al conectar la cadena.",
+  'tor_hint':
+      "El tráfico pasa por WARP y luego por la red Tor. El país seleccionado restringe la ubicación del relé de salida de Tor.",
+  'tor_save_error':
+      "No se pudo actualizar la salida de Tor. Inténtalo de nuevo.",
 };

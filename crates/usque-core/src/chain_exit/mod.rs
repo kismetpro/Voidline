@@ -4,6 +4,7 @@ mod proxy;
 pub mod store;
 #[cfg(test)]
 mod tests;
+mod tor;
 mod wireguard;
 
 use serde::{Deserialize, Serialize};
@@ -13,6 +14,7 @@ use uuid::Uuid;
 use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
 pub use proxy::{ProxyAuthMode, ProxyDnsTransport, ProxyExitConfiguration, ProxyProfile};
+pub use tor::{TorProfile, selection as tor_selection};
 pub use wireguard::WireGuardProfile;
 pub const MAX_CONFIG_BYTES: usize = 128 * 1024;
 pub const MAX_IMPORTED_PROFILES: usize = 128;
@@ -28,9 +30,10 @@ pub enum ChainSource {
     HttpProxy,
     Socks5Proxy,
     ProtonVpn,
+    Tor,
 }
 impl ChainSource {
-    pub const DISPLAY_ORDER: [Self; 7] = [
+    pub const DISPLAY_ORDER: [Self; 8] = [
         Self::OpenvpnCustom,
         Self::WireguardCustom,
         Self::WarpWireguard,
@@ -38,6 +41,7 @@ impl ChainSource {
         Self::VpnGate,
         Self::HttpProxy,
         Self::Socks5Proxy,
+        Self::Tor,
     ];
     pub const fn is_wireguard(self) -> bool {
         matches!(
@@ -48,6 +52,18 @@ impl ChainSource {
     pub const fn is_proxy(self) -> bool {
         matches!(self, Self::HttpProxy | Self::Socks5Proxy)
     }
+    pub const fn is_tor(self) -> bool {
+        matches!(self, Self::Tor)
+    }
+    /// HTTP, SOCKS5 and Tor exits carry application streams through the final
+    /// L4 runtime rather than a protocol tunnel.
+    pub const fn is_stream_exit(self) -> bool {
+        matches!(self, Self::HttpProxy | Self::Socks5Proxy | Self::Tor)
+    }
+    /// Managed sources need no imported profile record.
+    pub const fn is_managed(self) -> bool {
+        matches!(self, Self::VpnGate | Self::Tor)
+    }
     pub const fn label(self) -> &'static str {
         match self {
             Self::OpenvpnCustom => "OpenVPN",
@@ -57,6 +73,7 @@ impl ChainSource {
             Self::VpnGate => "VPN Gate",
             Self::HttpProxy => "HTTP",
             Self::Socks5Proxy => "SOCKS5",
+            Self::Tor => "Tor",
         }
     }
 }
@@ -73,9 +90,21 @@ pub struct ChainExitSettings {
     /// selects Automatic. A concrete logical ID is resolved through Proton.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub proton_server_id: Option<String>,
+    /// ISO 3166-1 alpha-2 exit country for the managed Tor source. Absent
+    /// selects automatic exit placement.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tor_country: Option<String>,
 }
 impl ChainExitSettings {
     pub fn validate(&self) -> Result<(), ImportError> {
+        if let Some(country) = &self.tor_country {
+            let valid = self.source == ChainSource::Tor
+                && usque_geo::CountryCode::parse(country)
+                    .is_ok_and(|code| code.as_str() == country);
+            if !valid {
+                return Err(ImportError::new(0, "tor_country", "invalid_selection"));
+            }
+        }
         if self.proton_server_id.as_ref().is_some_and(|id| {
             self.source != ChainSource::ProtonVpn
                 || self.profile_id.is_none()
@@ -95,8 +124,8 @@ impl ChainExitSettings {
             Endpoint::parse(&endpoint.host, &endpoint.port.to_string(), 0)?;
         }
         if self.profile_id.is_some() != self.revision.is_some()
-            || self.enabled && self.source != ChainSource::VpnGate && self.profile_id.is_none()
-            || self.source == ChainSource::VpnGate && self.profile_id.is_some()
+            || self.enabled && !self.source.is_managed() && self.profile_id.is_none()
+            || self.source.is_managed() && self.profile_id.is_some()
         {
             return Err(ImportError::new(0, "selection", "invalid_selection"));
         }
@@ -112,6 +141,7 @@ pub enum ChainProtocol {
     Wireguard,
     HttpConnect,
     Socks5,
+    Tor,
 }
 impl ChainProtocol {
     pub const fn requires_udp(self) -> bool {
@@ -123,6 +153,7 @@ impl ChainProtocol {
             Self::Wireguard => ChainSource::WireguardCustom,
             Self::HttpConnect => ChainSource::HttpProxy,
             Self::Socks5 => ChainSource::Socks5Proxy,
+            Self::Tor => ChainSource::Tor,
         }
     }
 }
@@ -273,6 +304,7 @@ impl ChainProfileSummary {
             revision: Some(self.revision),
             endpoint_override: None,
             proton_server_id: None,
+            tor_country: None,
         }
     }
     pub fn reference_hash(&self) -> String {
@@ -352,6 +384,7 @@ pub enum ValidatedProfile {
     OpenVpn(OpenVpnProfile),
     WireGuard(WireGuardProfile),
     Proxy(ProxyProfile),
+    Tor(TorProfile),
 }
 impl fmt::Debug for ValidatedProfile {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -372,7 +405,9 @@ impl ValidatedProfile {
             ChainSource::WireguardCustom | ChainSource::WarpWireguard | ChainSource::ProtonVpn => {
                 wireguard::parse(&secrets.configuration).map(Self::WireGuard)
             }
-            ChainSource::VpnGate => Err(ImportError::new(0, "source", "directory_only")),
+            ChainSource::VpnGate | ChainSource::Tor => {
+                Err(ImportError::new(0, "source", "managed_source_only"))
+            }
             ChainSource::HttpProxy | ChainSource::Socks5Proxy => unreachable!("handled above"),
         }
     }
@@ -439,6 +474,15 @@ impl ValidatedProfile {
                 result.allowed_ips = p.allowed_ips.iter().map(ToString::to_string).collect();
                 result.dns_servers = p.dns_servers.clone();
                 result.mtu = Some(p.mtu);
+            }
+            Self::Tor(p) => {
+                result.protocol = ChainProtocol::Tor;
+                result.source = ChainSource::Tor;
+                result.endpoint = Endpoint {
+                    host: "tor".into(),
+                    port: 443,
+                };
+                result.address_family = p.country.clone().unwrap_or_else(|| "Automatic".into());
             }
         }
         if let Some(address) = result.endpoint.address() {
@@ -568,6 +612,21 @@ pub fn prepare_selection(
         return Ok(None);
     }
     if let Some(chain) = profile.custom_chain() {
+        if chain.source == ChainSource::Tor {
+            chain.validate()?;
+            let parsed = ValidatedProfile::Tor(TorProfile {
+                country: chain.tor_country.clone(),
+            });
+            let mut summary = parsed.summary("Tor", Uuid::nil(), Uuid::nil())?;
+            summary.source = ChainSource::Tor;
+            let server = summary.server_summary();
+            let prepared = crate::vpngate::PreparedProfile::imported(
+                summary,
+                parsed,
+                ImportSecrets::default(),
+            );
+            return Ok(Some((server, prepared)));
+        }
         let (mut summary, mut parsed, secrets) =
             store::ChainProfileStore::new(parent, cipher).load(chain)?;
         if let Some(endpoint) = &chain.endpoint_override {

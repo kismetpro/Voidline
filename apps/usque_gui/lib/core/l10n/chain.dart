@@ -221,6 +221,12 @@ const kChainEn = <String, String>{
   "not_verified": "Not verified",
   "unavailable": "Unavailable",
   "udp_association": "UDP relay accepted; end-to-end forwarding not verified",
+  'tor_automatic': "Automatic",
+  'tor_country_hint':
+      "Tor picks a relay in this country when the chain connects.",
+  'tor_hint':
+      "Traffic travels through WARP and then through the Tor network. The selected country restricts the Tor exit relay.",
+  'tor_save_error': "Could not update the Tor exit. Try again.",
 };
 
 const kChainZhCn = <String, String>{
@@ -387,6 +393,10 @@ const kChainZhCn = <String, String>{
   "not_verified": "尚未验证",
   "unavailable": "不可用",
   "udp_association": "UDP 中继已建立，尚未验证端到端转发",
+  'tor_automatic': "自动选择",
+  'tor_country_hint': "连接时 Tor 会在所选国家选择出口中继。",
+  'tor_hint': "流量先经 WARP，再经 Tor 网络。所选国家用于限制 Tor 出口中继的位置。",
+  'tor_save_error': "无法更新 Tor 出口，请重试。",
 };
 
 const Map<String, Map<String, String>> kChainCatalogs =

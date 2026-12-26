@@ -4,6 +4,7 @@
 //! outside this module. This service accepts already-authenticated protobuf
 //! requests, serializes configuration mutations, and persists only non-secret
 //! profile data through [`ConfigStore`].
+#![recursion_limit = "512"]
 
 use std::{
     net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
@@ -7464,6 +7465,7 @@ fn current_capabilities() -> v1::Capabilities {
         vpn_gate_pool_favorites: true,
         vpn_gate_epoch_requests: true,
         vpn_gate_country: true,
+        chain_tor: true,
         max_masque_connections: u32::from(usque_core::MAX_MASQUE_CONNECTIONS),
         l4_masque_connections: true,
         max_routing_rules_per_kind: if cfg!(any(windows, target_os = "macos", target_os = "linux"))

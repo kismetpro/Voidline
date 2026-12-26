@@ -141,6 +141,7 @@ class _ExitRegionScreenState extends State<ExitRegionScreen> {
           _manual &&
           _custom != null &&
           _custom!.source != ChainSource.protonVpn &&
+          _custom!.source != ChainSource.tor &&
           _direct,
     );
   }
@@ -281,7 +282,11 @@ class _ExitRegionScreenState extends State<ExitRegionScreen> {
     final old = _owned;
     setState(() {
       _owned = identical(transferred, widget.lease) ? null : transferred;
-      if (_custom != custom || custom == null) _direct = false;
+      if (_custom != custom ||
+          custom == null ||
+          custom.source == ChainSource.tor) {
+        _direct = false;
+      }
       _custom = custom;
       _gate = gate;
       _name = null;
@@ -356,6 +361,14 @@ class _ExitRegionScreenState extends State<ExitRegionScreen> {
                     s.proton('login'),
                   ].join(' · '),
             onTap: _busy ? null : _manageProton,
+          ),
+        if (app.engineCapabilities?.chainTor == true)
+          LinkRow(
+            key: const ValueKey('region-tor-setup'),
+            title: 'Tor',
+            icon: LucideIcons.globe,
+            subtitle: s.get('region_tor_hint'),
+            onTap: null,
           ),
         LinkRow(
           key: const ValueKey('region-gate-setup'),
@@ -492,7 +505,12 @@ class _ExitRegionScreenState extends State<ExitRegionScreen> {
               ? s.get('gate_not_selected')
               : _name ?? 'VPN Gate'
         : [
-            _name,
+            if (source == ChainSource.tor)
+              _custom?.torCountry == null
+                  ? s.chain('tor_automatic')
+                  : s.countryName(_custom!.torCountry!)
+            else
+              _name,
             s.chainSourceLabel(source),
             if (source == ChainSource.protonVpn &&
                 _custom?.protonServerId != null)
@@ -638,7 +656,9 @@ class _ExitRegionScreenState extends State<ExitRegionScreen> {
                       padding: RowInsets.row,
                       child: HintText(s.get('region_socks')),
                     ),
-                  if (source != null && source != ChainSource.protonVpn)
+                  if (source != null &&
+                      source != ChainSource.protonVpn &&
+                      source != ChainSource.tor)
                     RowTileTheme(
                       child: Padding(
                         padding: RowInsets.tile,

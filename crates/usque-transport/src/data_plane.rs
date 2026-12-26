@@ -87,18 +87,21 @@ enum RuntimeInner {
 enum ExitDriver {
     Vpn(crate::vpngate::GateDriver),
     Proxy(Arc<crate::proxy_exit::ProxyDialer>),
+    Tor(Arc<crate::tor_exit::TorExitDialer>),
 }
 impl ExitDriver {
     fn status(&self) -> watch::Receiver<GateStatus> {
         match self {
             Self::Vpn(d) => d.status.clone(),
             Self::Proxy(d) => d.status.subscribe(),
+            Self::Tor(d) => d.status.subscribe(),
         }
     }
     fn cancel(&self) {
         match self {
             Self::Vpn(d) => d.cancel(),
             Self::Proxy(d) => d.cancellation.cancel(),
+            Self::Tor(d) => d.cancellation.cancel(),
         }
     }
     fn admit(&self) {
@@ -113,18 +116,39 @@ impl ExitDriver {
                     }
                 }
             }
+            Self::Tor(d) => {
+                if !d.cancellation.is_cancelled() {
+                    d.admitted.store(true, std::sync::atomic::Ordering::Release);
+                    if d.verified.load(std::sync::atomic::Ordering::Acquire) {
+                        d.status
+                            .send_modify(|s| s.stage = usque_core::vpngate::GateStage::Connected);
+                    }
+                }
+            }
+        }
+    }
+    fn is_verified(&self) -> bool {
+        match self {
+            Self::Vpn(_) => true,
+            Self::Proxy(d) => d.verified.load(std::sync::atomic::Ordering::Acquire),
+            Self::Tor(d) => d.verified.load(std::sync::atomic::Ordering::Acquire),
         }
     }
     fn fail(&self, reason: GateFailure) {
         match self {
             Self::Vpn(d) => d.fail(reason),
             Self::Proxy(d) => d.fail(reason),
+            Self::Tor(d) => d.fail(reason),
         }
     }
     async fn shutdown(&mut self) -> bool {
         match self {
             Self::Vpn(d) => d.shutdown().await,
             Self::Proxy(d) => {
+                d.cancellation.cancel();
+                true
+            }
+            Self::Tor(d) => {
                 d.cancellation.cancel();
                 true
             }
@@ -786,14 +810,22 @@ impl DataPlaneRuntime {
             None => return Err(TransportError::VpnGate(GateFailure::Configuration)),
         };
         let matches = if let Some(chain) = profile.custom_chain() {
-            prepared.summary.as_ref().is_some_and(|summary| {
-                Some(summary.id) == chain.profile_id
-                    && Some(summary.revision) == chain.revision
-                    && summary.source == chain.source
-                    && prepared.proton_server_id == chain.proton_server_id
-                    && !(summary.protocol.requires_udp()
-                        && profile.data_plane == DataPlaneMode::L4Proxy)
-            })
+            if chain.source == usque_core::chain_exit::ChainSource::Tor {
+                matches!(
+                    prepared.custom.as_deref(),
+                    Some(usque_core::chain_exit::ValidatedProfile::Tor(tor))
+                        if tor.country == chain.tor_country
+                )
+            } else {
+                prepared.summary.as_ref().is_some_and(|summary| {
+                    Some(summary.id) == chain.profile_id
+                        && Some(summary.revision) == chain.revision
+                        && summary.source == chain.source
+                        && prepared.proton_server_id == chain.proton_server_id
+                        && !(summary.protocol.requires_udp()
+                            && profile.data_plane == DataPlaneMode::L4Proxy)
+                })
+            }
         } else {
             profile
                 .vpn_gate
@@ -867,6 +899,57 @@ impl DataPlaneRuntime {
             self.gate = Some(Box::new(GateRuntime {
                 frontend: GateFrontend::Stream(Box::new(frontend)),
                 driver: ExitDriver::Proxy(driver),
+                network,
+                server,
+            }));
+            self.final_blocked = false;
+            return Ok(());
+        }
+        if let Some(usque_core::chain_exit::ValidatedProfile::Tor(_)) = prepared.custom.as_deref() {
+            let network = tor_exit_network(profile, &self.warp_network);
+            let start = || {
+                L4Runtime::start_tor(
+                    profile,
+                    &prepared,
+                    warp.clone(),
+                    telemetry.clone(),
+                    &network,
+                    protector.clone(),
+                    policy.clone(),
+                    status.clone(),
+                    &cancellation,
+                    connection_deadline,
+                )
+            };
+            let mut frontend = if continuous {
+                start().await?
+            } else {
+                crate::gate_selection::dial_fixed(
+                    recovering,
+                    status.as_ref(),
+                    warp.health(),
+                    &cancellation,
+                    connection_deadline,
+                    start,
+                )
+                .await?
+            };
+            if cancellation.is_cancelled() {
+                frontend.shutdown().await;
+                return Err(TransportError::TunnelClosed);
+            }
+            let driver = frontend
+                .client
+                .tor
+                .clone()
+                .ok_or(TransportError::VpnGate(GateFailure::Configuration))?;
+            driver.status.send_modify(|s| {
+                s.network = Some(network.clone());
+                s.dns_unavailable = network.dns_servers.is_empty();
+            });
+            self.gate = Some(Box::new(GateRuntime {
+                frontend: GateFrontend::Stream(Box::new(frontend)),
+                driver: ExitDriver::Tor(driver),
                 network,
                 server,
             }));
@@ -1253,8 +1336,7 @@ impl DataPlaneRuntime {
         if let Some(gate) = &mut self.gate {
             let mut status = gate.driver.status();
             gate.driver.admit();
-            if matches!(&gate.driver, ExitDriver::Proxy(d) if !d.verified.load(std::sync::atomic::Ordering::Acquire))
-            {
+            if !gate.driver.is_verified() {
                 self.activation_deadline = None;
                 return Ok(());
             }
@@ -1297,7 +1379,7 @@ impl DataPlaneRuntime {
         // Keep them for DIRECT rules, including rules added during a session.
         // Android installs both routes independently of the assignment.
         if cfg!(any(windows, target_os = "linux", target_os = "macos"))
-            && matches!(gate.driver, ExitDriver::Proxy(_))
+            && matches!(gate.driver, ExitDriver::Proxy(_) | ExitDriver::Tor(_))
         {
             self.warp_network.ipv6
         } else {
@@ -1583,6 +1665,7 @@ impl DataPlaneRuntime {
                 ExitDriver::Proxy(proxy) => {
                     proxy_exit_profile(profile, &gate.network, &proxy.config)
                 }
+                ExitDriver::Tor(_) => tor_exit_profile(profile, &gate.network),
                 ExitDriver::Vpn(_) => final_profile(profile, &gate.network),
             };
             return gate.frontend.reconfigure_frontends(&effective).await;
@@ -1833,18 +1916,34 @@ fn proxy_exit_network(
     network
 }
 
+fn tor_exit_network(profile: &Profile, warp: &FinalNetworkParameters) -> FinalNetworkParameters {
+    let mut network = FinalNetworkParameters {
+        ipv4: warp.ipv4,
+        ipv6: None,
+        mtu: profile.mtu,
+        dns_servers: vec![],
+    };
+    filter_final_dns(&mut network, &profile.dns_servers, None);
+    network
+}
+
 pub(crate) fn final_profile(profile: &Profile, network: &FinalNetworkParameters) -> Profile {
     let mut final_profile = profile.clone();
     final_profile.warp_dns = usque_core::WarpDnsSettings::default();
     final_profile.warp_ipv4_only = false;
-    if !profile.custom_chain().is_some_and(|c| c.source.is_proxy()) {
+    if !profile
+        .custom_chain()
+        .is_some_and(|c| c.source.is_stream_exit())
+    {
         final_profile.data_plane = DataPlaneMode::ConnectIp;
     }
     final_profile.mtu = final_mtu(profile, network.mtu);
     if profile.dns_mode == usque_core::DnsMode::Tunnel || profile.custom_chain().is_some() {
         final_profile.dns_servers = network.dns_servers.clone();
     }
-    if !profile.custom_chain().is_some_and(|c| c.source.is_proxy())
+    if !profile
+        .custom_chain()
+        .is_some_and(|c| c.source.is_stream_exit())
         && (profile.custom_chain().is_some()
             || final_profile.proxy.dns_mode == usque_core::ProxyDnsMode::EdgeResolved)
     {
@@ -1865,6 +1964,16 @@ pub(crate) fn proxy_exit_profile(
     if config.forwards_hostnames()
         && final_profile.proxy.dns_mode == usque_core::ProxyDnsMode::Remote
     {
+        final_profile.proxy.dns_mode = usque_core::ProxyDnsMode::EdgeResolved;
+    }
+    final_profile
+}
+
+/// Tor resolves public hostnames at the exit when the saved final DNS mode is
+/// remote; local IP-rule DNS still uses the stream resolver through Tor.
+pub(crate) fn tor_exit_profile(profile: &Profile, network: &FinalNetworkParameters) -> Profile {
+    let mut final_profile = final_profile(profile, network);
+    if final_profile.proxy.dns_mode == usque_core::ProxyDnsMode::Remote {
         final_profile.proxy.dns_mode = usque_core::ProxyDnsMode::EdgeResolved;
     }
     final_profile

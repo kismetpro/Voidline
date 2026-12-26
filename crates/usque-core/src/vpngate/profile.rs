@@ -31,6 +31,8 @@ pub struct PreparedProfile {
     pub proton_persistence: Option<std::sync::Arc<dyn crate::proton_vpn::LeasePersistence>>,
     pub proton_server_id: Option<String>,
     pub proton_selection: crate::proton_vpn::ConnectionSelection,
+    /// Arti state/cache root for a managed Tor exit. Never persisted.
+    pub tor_cache_dir: Option<std::path::PathBuf>,
 }
 impl fmt::Debug for PreparedProfile {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -54,7 +56,8 @@ impl PreparedProfile {
         let content = match &custom {
             crate::chain_exit::ValidatedProfile::OpenVpn(p) => p.content.clone(),
             crate::chain_exit::ValidatedProfile::WireGuard(_)
-            | crate::chain_exit::ValidatedProfile::Proxy(_) => Zeroizing::new(String::new()),
+            | crate::chain_exit::ValidatedProfile::Proxy(_)
+            | crate::chain_exit::ValidatedProfile::Tor(_) => Zeroizing::new(String::new()),
         };
         Self {
             remote,
@@ -67,6 +70,7 @@ impl PreparedProfile {
             proton_persistence: None,
             proton_server_id: None,
             proton_selection: Default::default(),
+            tor_cache_dir: None,
         }
     }
     pub fn content(&self) -> &str {
@@ -222,6 +226,7 @@ pub fn prepare_profile(
         proton_persistence: None,
         proton_server_id: None,
         proton_selection: Default::default(),
+        tor_cache_dir: None,
     })
 }
 

@@ -549,4 +549,10 @@ const Map<String, String> kChainTr = <String, String>{
   "not_verified": "Doğrulanmadı",
   "unavailable": "Kullanılamıyor",
   "udp_association": "UDP rölesi kabul edildi; uçtan uca iletim doğrulanmadı",
+  'tor_automatic': "Otomatik",
+  'tor_country_hint':
+      "Zincir bağlanırken Tor bu ülkedeki bir çıkış aktarıcısını seçer.",
+  'tor_hint':
+      "Trafik önce WARP üzerinden, ardından Tor ağı üzerinden gider. Seçilen ülke Tor çıkış aktarıcısının konumunu sınırlar.",
+  'tor_save_error': "Tor çıkışı güncellenemedi. Tekrar deneyin.",
 };

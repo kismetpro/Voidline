@@ -539,4 +539,10 @@ const Map<String, String> kChainFa = <String, String>{
   "not_verified": "تأیید نشده",
   "unavailable": "در دسترس نیست",
   "udp_association": "رلهٔ UDP پذیرفته شد؛ انتقال سرتاسری تأیید نشده است",
+  'tor_automatic': "خودکار",
+  'tor_country_hint':
+      "هنگام اتصال زنجیره، Tor یک رله خروجی در این کشور انتخاب می‌کند.",
+  'tor_hint':
+      "ترافیک از WARP و سپس از شبکه Tor عبور می‌کند. کشور انتخابی موقعیت رله خروجی Tor را محدود می‌کند.",
+  'tor_save_error': "خروج Tor به‌روزرسانی نشد. دوباره تلاش کنید.",
 };

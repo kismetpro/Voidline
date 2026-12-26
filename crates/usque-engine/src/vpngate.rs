@@ -238,7 +238,7 @@ impl ControlService {
                     && active
                         .profile
                         .custom_chain()
-                        .is_some_and(|exit| exit.enabled && exit.source.is_proxy())
+                        .is_some_and(|exit| exit.enabled && exit.source.is_stream_exit())
             })
             .map(|active| {
                 let mut frontends = active.runtime.frontend_statuses(active.frontends);
@@ -875,6 +875,7 @@ impl ControlService {
         identity
             .bind_exit_region(profile, &self.cache_dir, manual)
             .map_err(|e| ControlServiceError::Transport(e.into()))?;
+        identity.bind_smart_tor();
         #[cfg(all(
             feature = "wireguard",
             any(windows, target_os = "macos", target_os = "linux")
