@@ -613,47 +613,9 @@ class _CompactSessionLine extends StatelessWidget {
   final VoidCallback? onOpenChainProxy;
 
   @override
-  Widget build(BuildContext context) => ControllerSelector<_SessionView>(
+  Widget build(BuildContext context) => HomeExitLocation(
     controller: controller,
-    active: (app) => app.section == AppSection.home,
-    selector: _sessionView,
-    builder: (context, view) {
-      final strings = controller.strings;
-      final theme = Theme.of(context);
-      final muted = theme.colorScheme.onSurfaceVariant;
-      return HomeExitLocation(
-        controller: controller,
-        compact: true,
-        onOpenChainProxy: onOpenChainProxy,
-        // A session without a reported start shows no clock rather than a
-        // dangling dash.
-        trailing: view.connected && view.since != null
-            ? Wrap(
-                alignment: WrapAlignment.center,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: VoidlineSpace.xxs,
-                children: [
-                  ExcludeSemantics(
-                    child: Text(
-                      '·',
-                      style: theme.textTheme.bodyMedium?.copyWith(color: muted),
-                    ),
-                  ),
-                  Semantics(
-                    label: strings.get('duration'),
-                    child: LiveDuration(
-                      since: view.since,
-                      style: VoidlineTheme.readout(
-                        context,
-                        size: 14,
-                        color: muted,
-                      ),
-                    ),
-                  ),
-                ],
-              )
-            : null,
-      );
-    },
+    compact: true,
+    onOpenChainProxy: onOpenChainProxy,
   );
 }

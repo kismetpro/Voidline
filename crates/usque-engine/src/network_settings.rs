@@ -940,6 +940,7 @@ mod tests {
                 node: None,
                 custom: None,
                 direct: false,
+                helper_source: None,
             })),
             ..plain.clone()
         };

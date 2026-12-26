@@ -590,6 +590,10 @@ void main() {
           ..initialized = true
           ..engineCapabilities = await engine.getCapabilities()
           ..sharedNetwork = controller.activeProfile.copyWith(
+            frontends: controller.activeProfile.frontends.copyWith(
+              socks5: true,
+              http: true,
+            ),
             proxy: controller.activeProfile.proxy.copyWith(systemProxy: true),
           );
         await tester.pumpWidget(workflowHost(controller));
@@ -657,6 +661,7 @@ void main() {
         ..initialized = true
         ..engineCapabilities = await engine.getCapabilities()
         ..sharedNetwork = controller.activeProfile.copyWith(
+          frontends: controller.activeProfile.frontends.copyWith(http: true),
           proxy: controller.activeProfile.proxy.copyWith(systemProxy: true),
         )
         ..snapshot = const EngineSnapshot(phase: ConnectionPhase.preparing);
@@ -742,7 +747,7 @@ void main() {
         final package = UpdatePackage(
           name: 'usque-v0.3.3-beta.1-linux-amd64.$format',
           downloadUrl:
-              'https://github.com/GeorgeXie2333/usque-app/releases/download/v0.3.3-beta.1/usque-v0.3.3-beta.1-linux-amd64.$format',
+              'https://github.com/kismetpro/Voidline/releases/download/v0.3.3-beta.1/usque-v0.3.3-beta.1-linux-amd64.$format',
           size: 10,
           sha256: 'a' * 64,
           platform: 'linux',

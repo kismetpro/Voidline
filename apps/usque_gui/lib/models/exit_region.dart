@@ -10,6 +10,7 @@ class ExitRegionSettings {
   const ExitRegionSettings({
     this.country = '',
     this.enabled = true,
+    this.helperSource,
     this.node,
     this.custom,
     this.direct = false,
@@ -19,6 +20,9 @@ class ExitRegionSettings {
 
   /// Smart's target. Manual profiles have no stored or inferred country.
   final String country;
+
+  /// Smart-only helper source kind, or null to try every available source.
+  final String? helperSource;
   final VpnGateSettings? node;
   final ChainExitSettings? custom;
   final bool direct;
@@ -28,6 +32,7 @@ class ExitRegionSettings {
   ExitRegionSettings withEnabled(bool enabled) => ExitRegionSettings(
     enabled: enabled,
     country: country,
+    helperSource: helperSource,
     node: node,
     custom: custom,
     direct: direct,
@@ -35,6 +40,7 @@ class ExitRegionSettings {
 
   factory ExitRegionSettings.fromMap(Map<Object?, Object?> map) {
     final country = map.containsKey('country') ? map['country'] : '';
+    final helperSource = map['helper_source'];
     final node = map['node'];
     final custom = map['custom'];
     if ((map.containsKey('enabled') && map['enabled'] is! bool) ||
@@ -43,6 +49,11 @@ class ExitRegionSettings {
         (node == null && custom == null
             ? !RegExp(r'^[A-Z]{2}$').hasMatch(country)
             : country.isNotEmpty) ||
+        (map.containsKey('helper_source') &&
+            (helperSource is! String ||
+                !helperSources.contains(helperSource) ||
+                node != null ||
+                custom != null)) ||
         (node != null && node is! Map) ||
         (custom != null && custom is! Map) ||
         node != null && custom != null ||
@@ -77,11 +88,14 @@ class ExitRegionSettings {
     return ExitRegionSettings(
       country: country,
       enabled: map['enabled'] == true,
+      helperSource: helperSource as String?,
       node: selection,
       custom: profile,
       direct: map['direct'] == true,
     );
   }
+
+  static const helperSources = ['ipv6', 'proton', 'vpngate', 'tor'];
 
   static const sources = {
     ChainSource.openvpnCustom,
@@ -94,6 +108,7 @@ class ExitRegionSettings {
   Map<String, Object?> toMap() => {
     'enabled': enabled,
     if (country.isNotEmpty) 'country': country,
+    if (helperSource != null) 'helper_source': helperSource,
     if (node case final server?)
       'node': {
         'server_id': server.serverId,
@@ -108,12 +123,14 @@ class ExitRegionSettings {
       other is ExitRegionSettings &&
       enabled == other.enabled &&
       country == other.country &&
+      helperSource == other.helperSource &&
       node == other.node &&
       custom == other.custom &&
       direct == other.direct;
 
   @override
-  int get hashCode => Object.hash(enabled, country, node, custom, direct);
+  int get hashCode =>
+      Object.hash(enabled, country, helperSource, node, custom, direct);
 }
 
 /// WARP exit region progress reported by the engine for one connection.

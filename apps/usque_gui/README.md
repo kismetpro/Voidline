@@ -1,7 +1,5 @@
 # Voidline GUI
 
-基于它更改，感谢
-
 Flutter UI for Windows, macOS, Linux and Android / Android TV. The macOS app
 (since v0.3.5) supports Apple Silicon and Intel on macOS 13 and later. It runs
 the user Engine for local HTTP and SOCKS5 proxies and provides menu bar controls.
@@ -204,7 +202,7 @@ Android 被动绑定已受理但始终未提供控制端点时，尚未发送的
 ## Linux desktop
 
 The production entry point is `lib/main.dart`; the Linux runner builds `usque`
-with the application ID `io.github.georgexie2333.usque`. It launches the real
+with the application ID `io.github.kismetpro.voidline`. It launches the real
 Engine through a private Unix socket and verifies the connected process UID and
 PID. Engine configuration, cache and state use XDG directories; credentials
 require an unlocked Secret Service keyring. The keyring error remains retryable.

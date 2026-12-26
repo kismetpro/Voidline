@@ -41,12 +41,12 @@ default-members = [
 ]
 
 [workspace.package]
-version = "0.4.1"
+version = "0.0.1"
 edition = "2024"
 rust-version = "1.97.1"
 license = "AGPL-3.0-only"
-repository = "https://github.com/GeorgeXie2333/usque-app"
-authors = ["Usque contributors"]
+repository = "https://github.com/kismetpro/Voidline"
+authors = ["Voidline contributors"]
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

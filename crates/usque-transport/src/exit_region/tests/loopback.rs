@@ -459,6 +459,7 @@ async fn ipv6_h3_underlay_carries_target_h3_and_stops_before_admission() {
             direct: false,
             node: None,
             custom: None,
+            helper_source: None,
         })),
         ip_policy: usque_core::IpPolicy::Ipv4Only,
         ..Default::default()
@@ -542,6 +543,7 @@ async fn serves_before_its_exit_is_known(route: Route, ipv6: bool) {
             direct,
             node: None,
             custom: Some(prepared.summary.as_ref().unwrap().selection()),
+            helper_source: None,
         }));
         profile.ip_policy = usque_core::IpPolicy::Ipv4Only;
         profile.endpoint.selection = usque_core::EndpointSelection::Custom;

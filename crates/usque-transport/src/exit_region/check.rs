@@ -349,6 +349,7 @@ mod tests {
                         let helper = super::super::tests::helper_at("192.0.2.42", 1080);
                         helper.summary.unwrap().selection()
                     }),
+                    helper_source: None,
                 },
                 store: CatalogueStore::new(Path::new("unused")),
                 cache_dir: Path::new("unused").to_path_buf(),

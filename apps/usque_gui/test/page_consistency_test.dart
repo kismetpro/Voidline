@@ -347,7 +347,10 @@ void main() {
   ) async {
     final app = await pumpWorkflow(tester, WorkflowEngine());
     app.sharedNetwork = app.sharedNetwork.copyWith(
-      frontends: app.activeProfile.frontends.copyWith(socks5: false),
+      frontends: app.activeProfile.frontends.copyWith(
+        socks5: false,
+        http: true,
+      ),
     );
     await tester.pumpWidget(
       workflowHost(

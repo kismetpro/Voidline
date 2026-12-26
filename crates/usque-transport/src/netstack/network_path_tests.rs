@@ -259,6 +259,7 @@ async fn region_path_change(handover: Handover) {
             node: None,
             custom: None,
             direct: false,
+            helper_source: None,
         })),
         ..Default::default()
     };

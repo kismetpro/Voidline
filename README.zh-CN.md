@@ -39,10 +39,6 @@
 </p>
 
 <p align="center">
-  <a href="https://trendshift.io/repositories/203867?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-203867" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/203867" alt="kismetpro%2FVoidline | Trendshift" width="250" height="55"/></a>
-</p>
-
-<p align="center">
   <sub>独立项目，与 Cloudflare, Inc. 无隶属、赞助或背书关系。</sub>
 </p>
 
@@ -145,7 +141,7 @@ flowchart LR
 
 ## 下载
 
-**v0.4.1** — 支持选择 WARP 出口地区、按城市浏览 Proton VPN 节点，以及让 VPN Gate 在选定国家自动选择节点。Windows 新增分应用直连。升级前请备份数据和凭据，旧版无法读取新版设置。
+**v0.0.1** — 支持选择 WARP 出口地区、按城市浏览 Proton VPN 节点，以及让 VPN Gate 在选定国家自动选择节点。Windows 新增分应用直连。升级前请备份数据和凭据，旧版无法读取新版设置。
 
 | 平台 | 最低系统 | 安装包 |
 | --- | --- | --- |
@@ -168,12 +164,10 @@ Windows x64 需要支持 **x86-64-v2** 的 CPU；ARM64 Windows 使用原生 ARM6
 - **更新**下载需要用户确认，安装通过平台安装程序完成，不会未经确认自动安装。
 - 升级、卸载、恢复及 Android 开发者验证说明见[安装指南](docs/INSTALLATION.md)，官方签名身份见[代码签名策略](docs/CODE_SIGNING.md)。
 
-**[Voidline iOS 版](https://github.com/huangyebiaoke/usque-ios)** 由社区成员 @huangyebiaoke 独立维护。构建和签名说明见该仓库。安装前需自行签名 IPA 文件。
-
 ## 快速上手
 
 1. 按[安装指南](docs/INSTALLATION.md#verify-before-installing)核验正式安装包，安装后打开 Voidline。
-2. 完成首次启动的权限与条款步骤，然后注册个人版 WARP® 账号（也可以填写 WARP 许可证密钥），或导入 usque 及其他 Voidline 应用生成的 `config.json`。若设置中断，先检查已保存结果再重新注册或导入。
+2. 完成首次启动的权限与条款步骤，然后注册个人版 WARP® 账号（也可以填写 WARP 许可证密钥），或导入 Voidline 或其他兼容应用生成的 `config.json`。若设置中断，先检查已保存结果再重新注册或导入。
 3. 打开 **代理**。按需在 **本机流量** 中开启 **虚拟网卡**（Android 为 **VPN**；macOS 需先在引导页或设置中安装后台服务），并在各自分组顶部开启 **SOCKS5 代理** 或 **HTTP 代理**，然后在 **首页** 连接。
 
 Android 引导只申请可选通知权限，连接需要 VPN 输出时才申请系统授权，授权可能断开其他 VPN；仅本地代理连接不申请。这些开关立即生效，监听地址和端口的修改需要点击 **应用修改**。
@@ -185,7 +179,7 @@ Android 引导只申请可选通知权限，连接需要 VPN 输出时才申请�
 | HTTP 代理 | 为支持它的应用提供本地 HTTP 代理，也支持通过 CONNECT 访问 HTTPS。 |
 | 系统代理（Windows/Linux；macOS 需安装后台服务） | 将 Windows、GNOME/KDE/Cinnamon/DDE 或 macOS（已安装后台服务时）的代理设置指向 Voidline；需同时启用 HTTP 代理。 |
 
-Windows、Linux、Android（以及安装后台服务后的 macOS）默认开启 VPN/TUN、SOCKS5 和 HTTP，系统代理默认关闭。开启的出口共用一条 WARP 连接，可以同时使用。全部关闭后，WARP 连接仍会保持，但不再承载任何应用流量。每个账号单独保存凭据，一次只能使用一个账号连接；网络设置由所有账号共享。
+Windows、Linux、Android（以及安装后台服务后的 macOS）默认仅开启 VPN/TUN；SOCKS5 代理、HTTP 代理和系统代理默认关闭。开启的出口共用一条 WARP 连接，可以同时使用。全部关闭后，WARP 连接仍会保持，但不再承载任何应用流量。每个账号单独保存凭据，一次只能使用一个账号连接；网络设置由所有账号共享。
 
 ## 功能详解
 
@@ -198,7 +192,8 @@ Windows、Linux、Android（以及安装后台服务后的 macOS）默认开启 
 ### 场景与账号
 
 - **[本机网络场景](docs/SCENARIOS.md)**在 **设置 → 配置** 页保存账号绑定、链式代理、端点、端点 IP 偏好与传输协议。可预览后使用，并恢复最近一次切换；虚拟网卡与代理开关、分流与 DNS 保持全局。保存场景不改变当前连接，页面明确区分已保存和已应用。账号在 **账号管理 → 账号** 中管理。
-- **导入与导出 config.json：** 个人版 WARP® 与实验性 Zero Trust 账号都可以导入、导出为与上游 [usque](https://github.com/Diniboy1123/usque) 命令行相同格式的 `config.json`。导入用于新增账号或修复缺失、无效的登录信息，不会覆盖仍可用的登录信息：个人版导入会将文件中的非默认端点另存为绑定该账号的未选中场景（不直接覆盖共享端点），Zero Trust 导入则写入该账号登记的端点。导出需先确认，凭据以明文写入文件。详见[导入与导出 config.json](docs/CONFIG_IMPORT_EXPORT.md)。
+
+- **导入与导出 config.json：** 个人版 WARP® 与实验性 Zero Trust 账号都可以导入、导出为标准格式的 `config.json`。导入用于新增账号或修复缺失、无效的登录信息，不会覆盖仍可用的登录信息：个人版导入会将文件中的非默认端点另存为绑定该账号的未选中场景（不直接覆盖共享端点），Zero Trust 导入则写入该账号登记的端点。导出需先确认，凭据以明文写入文件。详见[导入与导出 config.json](docs/CONFIG_IMPORT_EXPORT.md)。
 
 ### 链式代理
 
@@ -302,13 +297,10 @@ Zero Trust 端点初始使用注册地址。在高级网络设置中选择 **编
 
 ## 文档与开发
 
-从 [Wiki 使用指南](https://github.com/kismetpro/Voidline/wiki/Home-zh-CN)开始，查找设置步骤与实用教程；完整参考见[文档索引](docs/README.md)，技术文档目前以英文为主。
-
 | 需要了解 | 阅读文档 |
 | --- | --- |
 | 安装、更新、卸载与恢复 | [安装指南](docs/INSTALLATION.md) |
 | 原生 Proton 游客／账号准备 | [Proton VPN 使用指南与当前限制](docs/PROTON_VPN.md) |
-| 通过 WARP 隧道连接 Proton VPN | [WireGuard over MASQUE 教程](https://github.com/kismetpro/Voidline/wiki/Proton-VPN-over-MASQUE-zh-CN) |
 | 本地网络质量检查 | [Network Doctor](docs/network-doctor.md) |
 | 安全地构建和测试改动 | [贡献指南](CONTRIBUTING.md) |
 | 使用 Codex 或 Claude Code 参与开发 | [Voidline App 开发技能](plugins/usque-app/README.md) |
@@ -319,23 +311,9 @@ Zero Trust 端点初始使用注册地址。在高级网络设置中选择 **编
 
 ## 上游与许可
 
-协议与行为参考 [Diniboy1123/usque](https://github.com/Diniboy1123/usque)。本仓库在 `oracle/go` 中保存一份快照，供互操作测试使用。Flutter 界面与 Rust 引擎为本项目新实现。上游版权声明见[上游许可声明](UPSTREAM_LICENSE.md)。
-
 第一方源码采用 [AGPL-3.0](LICENSE.md)，上游 Voidline 代码保留其 [MIT 声明](UPSTREAM_LICENSE.md)。第三方组件保留各自许可证。可选的[链式代理](docs/CHAIN_PROXY.md)内嵌 OpenVPN 3 Core（MPL-2.0）和 Mbed TLS（Apache-2.0）。对应源码、补丁和许可文本保存在 `third_party`；应用中的 VPN Gate 页面可查看原生依赖许可声明。WireGuard 使用 BoringTun 0.7.1（BSD-3-Clause），本地 SVG 图标使用 flutter_svg 2.5.1（MIT）；相应声明已纳入应用许可证列表。
 
 独立 Proton SRP 实现参考 Proton go-srp（MIT）；其[版权声明与完整许可](apps/usque_gui/assets/licenses/proton-srp.txt)保留在源码、测试向量及应用许可证列表中。
-
-## Star History
-
-<p align="center">
-  <a href="https://star-history.com/#kismetpro/Voidline&Date">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=kismetpro/Voidline&type=Date&theme=dark">
-      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=kismetpro/Voidline&type=Date">
-      <img alt="Star History 图表" src="https://api.star-history.com/svg?repos=kismetpro/Voidline&type=Date">
-    </picture>
-  </a>
-</p>
 
 ---
 

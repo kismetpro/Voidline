@@ -29,7 +29,7 @@ impl Transport {
     pub async fn package(&self, filename: &str) -> Result<Vec<u8>, String> {
         let version = env!("CARGO_PKG_VERSION");
         let mut url = format!(
-            "https://github.com/GeorgeXie2333/usque-app/releases/download/v{version}/{filename}"
+            "https://github.com/kismetpro/Voidline/releases/download/v{version}/{filename}"
         );
         for step in 0..=1 {
             let reply = async {

@@ -39,10 +39,6 @@
 </p>
 
 <p align="center">
-  <a href="https://trendshift.io/repositories/203867?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-203867" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/203867" alt="kismetpro%2FVoidline | Trendshift" width="250" height="55"/></a>
-</p>
-
-<p align="center">
   <sub>独立したプロジェクトです。Cloudflare, Inc. との提携関係はなく、同社からの支援や推奨も受けていません。</sub>
 </p>
 
@@ -145,7 +141,7 @@ flowchart LR
 
 ## ダウンロード
 
-**v0.4.1** — WARP の出口地域の選択、都市別の Proton VPN サーバー検索、指定した国での VPN Gate サーバーの自動選択に対応しました。Windows ではアプリごとに直接接続を設定できます。旧版では新しい設定を読み込めないため、更新前にデータと認証情報をバックアップしてください。
+**v0.0.1** — WARP の出口地域の選択、都市別の Proton VPN サーバー検索、指定した国での VPN Gate サーバーの自動選択に対応しました。Windows ではアプリごとに直接接続を設定できます。旧版では新しい設定を読み込めないため、更新前にデータと認証情報をバックアップしてください。
 
 | プラットフォーム | 最低 OS 要件 | パッケージ |
 | --- | --- | --- |
@@ -168,12 +164,10 @@ Windows x64 には **x86-64-v2** 対応 CPU が必要で、ARM64 Windows には�
 - **更新** のダウンロードには確認が必要で、インストールには各プラットフォームのインストーラーを使用します。無人での自動インストールは行いません。
 - アップグレード、アンインストール、復旧、Android の開発者確認については[インストールと削除](docs/INSTALLATION.md)、正式な署名に使う証明書については[コード署名](docs/CODE_SIGNING.md)を参照してください。
 
-**[Voidline の iOS 版](https://github.com/huangyebiaoke/usque-ios)** は、コミュニティメンバーの @huangyebiaoke が独自にメンテナンスしています。インストール前に IPA ファイルにご自身で署名する必要があります。ビルドと署名の手順はリンク先のリポジトリをご覧ください。
-
 ## クイックスタート
 
 1. [検証済みの正式パッケージ](docs/INSTALLATION.md#verify-before-installing)をインストールし、Voidline を開きます。
-2. 初回起動の権限と利用規約の手順を完了し、個人向け WARP® アカウントを登録します。必要に応じて WARP ライセンスキーを入力するか、usque や他の Voidline アプリで作成した `config.json` をインポートします。セットアップが中断された場合は、再登録やインポートの前に保存済みの結果を確認してください。
+2. 初回起動の権限と利用規約の手順を完了し、個人向け WARP® アカウントを登録します。必要に応じて WARP ライセンスキーを入力するか、Voidline や他の互換アプリで作成した `config.json` をインポートします。セットアップが中断された場合は、再登録やインポートの前に保存済みの結果を確認してください。
 3. **プロキシ** を開きます。必要に応じて **このデバイスの通信** で **仮想ネットワークアダプター**（Android では **VPN**。macOS では初回設定または **設定** でバックグラウンドサービスを導入）をオンにし、**SOCKS5 プロキシ** / **HTTP プロキシ** は各セクション先頭のスイッチでオンにしてから、**ホーム** で接続します。
 
 Android のセットアップでは任意の通知許可のみを求めます。VPN 出力で接続するときに VPN の許可を求め、別の VPN が切断される場合があります。プロキシのみの接続では求めません。これらのスイッチは即座に反映されます。待ち受けアドレスやポートを編集した場合は、**変更を適用** が必要です。
@@ -185,7 +179,7 @@ Android のセットアップでは任意の通知許可のみを求めます。
 | HTTP プロキシ | 対応するアプリにローカル HTTP プロキシを提供します。CONNECT による HTTPS 接続も利用できます。 |
 | システムプロキシ（Windows/Linux、macOS はバックグラウンドサービス導入時） | Windows、GNOME/KDE/Cinnamon/DDE、または macOS（バックグラウンドサービス導入時）のプロキシ設定を Voidline の HTTP プロキシに向けます。HTTP の接続方式を有効にする必要があります。 |
 
-VPN/TUN（Windows、Linux、Android、およびバックグラウンドサービス導入後の macOS）、SOCKS5、HTTP は既定で有効、システムプロキシは無効です。有効な接続方式は 1 つの WARP 接続を共有し、同時に使用できます。すべて無効にしても WARP 接続は維持されますが、アプリの通信には使われません。認証情報はアカウントごとに保存し、一度に接続できるアカウントは 1 つです。ネットワーク設定はすべてのアカウントで共有します。
+VPN/TUN（Windows、Linux、Android、およびバックグラウンドサービス導入後の macOS）は既定で有効、SOCKS5 プロキシ、HTTP プロキシ、システムプロキシは既定で無効です。有効な接続方式は 1 つの WARP 接続を共有し、同時に使用できます。すべて無効にしても WARP 接続は維持されますが、アプリの通信には使われません。認証情報はアカウントごとに保存し、一度に接続できるアカウントは 1 つです。ネットワーク設定はすべてのアカウントで共有します。
 
 ## 機能の詳細
 
@@ -198,7 +192,8 @@ VPN/TUN（Windows、Linux、Android、およびバックグラウンドサービ
 ### シーンとアカウント
 
 - **[ローカルの接続シーン](docs/SCENARIOS.md)**は **設定 → プロファイル** に保存し、アカウント紐付け、チェーンプロキシ、エンドポイント、エンドポイントの IP 優先設定、転送方式を含みます。適用前に変更を確認でき、直前の切り替えも復元できます。仮想ネットワークアダプターとプロキシのスイッチ、ルーティング、DNS は全体設定を使います。シーンを保存しても現在の接続は変わらず、保存済みと適用済みを区別します。アカウントは **アカウント管理 → アカウント** で管理します。
-- **config.json のインポートとエクスポート：** 個人向け WARP® と試験的な Zero Trust のアカウントを、上流の [usque](https://github.com/Diniboy1123/usque) コマンドラインと同じ形式の `config.json` として入出力できます。インポートはアカウントの追加、または欠落・無効なログイン情報の修復に使い、動作中のログイン情報は置き換えません。個人向けインポートでは、ファイル内の非既定エンドポイントは共有エンドポイントを上書きせず、そのアカウントに紐付いた未選択のシーンとして保存します。Zero Trust インポートでは、ファイル内の登録エンドポイントをそのアカウントに適用します。エクスポートは確認後に行われ、認証情報は平文で書き出されます。詳細は[config.json のインポートとエクスポート](docs/CONFIG_IMPORT_EXPORT.md)を参照してください。
+
+- **config.json のインポートとエクスポート：** 個人向け WARP® と試験的な Zero Trust のアカウントを、標準形式の `config.json` として入出力できます。インポートはアカウントの追加、または欠落・無効なログイン情報の修復に使い、動作中のログイン情報は置き換えません。個人向けインポートでは、ファイル内の非既定エンドポイントは共有エンドポイントを上書きせず、そのアカウントに紐付いた未選択のシーンとして保存します。Zero Trust インポートでは、ファイル内の登録エンドポイントをそのアカウントに適用します。エクスポートは確認後に行われ、認証情報は平文で書き出されます。詳細は[config.json のインポートとエクスポート](docs/CONFIG_IMPORT_EXPORT.md)を参照してください。
 
 ### チェーンプロキシ
 
@@ -301,13 +296,10 @@ Zero Trust は初期状態で登録時のアドレスを使用します。高度
 
 ## 文書と開発
 
-セットアップや実用的な手順は [Wiki](https://github.com/kismetpro/Voidline/wiki/Home) から始めてください。[文書一覧](docs/README.md)にはすべての参考資料があります。技術文書の多くは英語です。
-
 | 知りたいこと | 参照先 |
 | --- | --- |
 | インストール、更新、削除、復旧 | [インストール](docs/INSTALLATION.md) |
 | ネイティブ Proton のゲスト／アカウント設定 | [Proton VPN ガイドと現在の制限](docs/PROTON_VPN.md) |
-| WARP 経由で Proton VPN に接続 | [WireGuard over MASQUE チュートリアル](https://github.com/kismetpro/Voidline/wiki/Proton-VPN-over-MASQUE) |
 | ローカル品質検査の意味 | [Network Doctor](docs/network-doctor.md) |
 | 変更を安全にビルド・テスト | [貢献ガイド](CONTRIBUTING.md) |
 | Codex または Claude Code で開発に参加する | [Voidline App 開発スキル](plugins/usque-app/README.md) |
@@ -318,23 +310,9 @@ Zero Trust は初期状態で登録時のアドレスを使用します。高度
 
 ## 上流プロジェクトとライセンス
 
-プロトコルの動作は [Diniboy1123/usque](https://github.com/Diniboy1123/usque) を参考にしています。このリポジトリは相互運用性テスト用に、そのクライアントのスナップショットを `oracle/go` に保存しています。Flutter UI と Rust エンジンは新たに実装したものです。上流の著作権表示は[上流ライセンス表示](UPSTREAM_LICENSE.md)に残しています。
-
 本プロジェクトのソースは [AGPL-3.0](LICENSE.md) ライセンスです。上流の Voidline コードは [MIT 表示](UPSTREAM_LICENSE.md)を保持します。サードパーティのコンポーネントはそれぞれのライセンスを維持します。任意の[チェーンプロキシ](docs/CHAIN_PROXY.md)は、MPL-2.0 の OpenVPN 3 Core と Apache-2.0 の Mbed TLS を組み込みます。対応するソース、レビュー済みのパッチ、ライセンス本文は `third_party` に含まれ、アプリの VPN Gate ページからライセンス表示を確認できます。WireGuard は BoringTun 0.7.1（BSD-3-Clause）、ローカル SVG アイコンは flutter_svg 2.5.1（MIT）を使用します。これらのライセンス表示もアプリのライセンス一覧に含まれています。
 
 独立実装の Proton SRP は Proton go-srp（MIT）を参照しています。[著作権表示とライセンス全文](apps/usque_gui/assets/licenses/proton-srp.txt)はソース、テストベクトル、アプリのライセンス一覧に保持されています。
-
-## Star History
-
-<p align="center">
-  <a href="https://star-history.com/#kismetpro/Voidline&Date">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=kismetpro/Voidline&type=Date&theme=dark">
-      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=kismetpro/Voidline&type=Date">
-      <img alt="Star History チャート" src="https://api.star-history.com/svg?repos=kismetpro/Voidline&type=Date">
-    </picture>
-  </a>
-</p>
 
 ---
 

@@ -100,6 +100,7 @@ async fn whole_profile_region_handoff_keeps_draft_and_uses_http3_for_admission()
         node: None,
         custom: None,
         direct: false,
+        helper_source: None,
     }));
     service.reconfigure_active_profile(target).await.unwrap();
     let stored = service.config_snapshot().await.active_profile().unwrap();
@@ -134,6 +135,7 @@ async fn protected_handoff_retires_the_previous_regions_sender() {
         node: None,
         custom: None,
         direct: false,
+        helper_source: None,
     }));
     target.apply_region_transport();
     let snapshot = service

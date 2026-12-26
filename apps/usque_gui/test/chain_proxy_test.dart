@@ -1433,6 +1433,8 @@ void main() {
               tester.getBottomLeft(find.text(app.strings.chain('source'))).dy,
           10,
         );
+        await tester.ensureVisible(picker);
+        await tester.pumpAndSettle();
         await tester.tap(picker);
         await tester.pumpAndSettle();
         final options = find.descendant(

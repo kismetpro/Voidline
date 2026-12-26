@@ -39,10 +39,6 @@
 </p>
 
 <p align="center">
-  <a href="https://trendshift.io/repositories/203867?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-203867" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/203867" alt="kismetpro%2FVoidline | Trendshift" width="250" height="55"/></a>
-</p>
-
-<p align="center">
   <sub>독립 프로젝트입니다. Cloudflare, Inc.와 제휴 관계가 없으며, 해당 회사의 후원이나 추천을 받지 않습니다.</sub>
 </p>
 
@@ -145,7 +141,7 @@ flowchart LR
 
 ## 다운로드
 
-**v0.4.1** — WARP 출구 지역을 선택하고 도시별로 Proton VPN 서버를 찾거나 VPN Gate에서 선택한 국가의 서버를 자동으로 찾을 수 있습니다. Windows에서는 앱별 직접 연결을 지원합니다. 이전 버전은 새 설정을 읽을 수 없으므로 업데이트 전에 데이터와 인증 정보를 백업하세요.
+**v0.0.1** — WARP 출구 지역을 선택하고 도시별로 Proton VPN 서버를 찾거나 VPN Gate에서 선택한 국가의 서버를 자동으로 찾을 수 있습니다. Windows에서는 앱별 직접 연결을 지원합니다. 이전 버전은 새 설정을 읽을 수 없으므로 업데이트 전에 데이터와 인증 정보를 백업하세요.
 
 | 플랫폼 | 최소 OS | 패키지 |
 | --- | --- | --- |
@@ -168,12 +164,10 @@ Windows x64에는 **x86-64-v2**를 지원하는 CPU가 필요하며, ARM64 Windo
 - **업데이트**는 다운로드 전에 확인이 필요하며, 플랫폼 설치 프로그램으로 설치합니다. 사용자 확인 없이 자동으로 설치하지 않습니다.
 - 업그레이드, 제거, 복구, Android 개발자 인증에 관한 설명은 [설치 및 제거](docs/INSTALLATION.md)를, 공식 서명에 사용하는 인증서 정보는 [코드 서명](docs/CODE_SIGNING.md)을 참고하세요.
 
-**[iOS용 Voidline](https://github.com/huangyebiaoke/usque-ios)**는 커뮤니티 구성원 @huangyebiaoke 님이 독립적으로 관리합니다. 설치하기 전에 IPA 파일에 직접 서명해야 합니다. 빌드 및 서명 방법은 해당 저장소를 참고하세요.
-
 ## 빠른 시작
 
 1. [검증된 공식 패키지](docs/INSTALLATION.md#verify-before-installing)를 설치하고 Voidline를 엽니다.
-2. 첫 실행의 권한 및 약관 단계를 완료한 뒤 개인용 WARP® 계정을 등록하거나(필요하면 WARP 라이선스 키 입력), usque 또는 다른 Voidline 앱이 만든 `config.json`을 가져옵니다. 설정이 중단되었다면 다시 등록하거나 가져오기 전에 저장된 결과를 확인하세요.
+2. 첫 실행의 권한 및 약관 단계를 완료한 뒤 개인용 WARP® 계정을 등록하거나(필요하면 WARP 라이선스 키 입력), Voidline 또는 다른 호환 앱이 만든 `config.json`을 가져옵니다. 설정이 중단되었다면 다시 등록하거나 가져오기 전에 저장된 결과를 확인하세요.
 3. **프록시**를 엽니다. 필요에 따라 **이 기기의 트래픽**에서 **가상 네트워크 어댑터**(Android는 **VPN**, macOS는 초기 설정이나 **설정**에서 백그라운드 서비스 설치 후)를 켜고, **SOCKS5 프록시**·**HTTP 프록시**는 각 섹션 맨 위의 스위치로 켠 다음 **홈**에서 연결합니다.
 
 Android 설정에서는 선택 사항인 알림 권한만 요청합니다. VPN 출력으로 연결할 때 VPN 권한을 요청하며 다른 VPN이 끊길 수 있습니다. 프록시 전용 연결은 요청하지 않습니다. 이 스위치들은 즉시 적용됩니다. 수신 대기 주소나 포트를 수정했다면 **변경 적용**이 필요합니다.
@@ -185,7 +179,7 @@ Android 설정에서는 선택 사항인 알림 권한만 요청합니다. VPN �
 | HTTP 프록시 | 지원하는 앱에 로컬 HTTP 프록시를 제공하며, CONNECT를 통한 HTTPS도 지원합니다. |
 | 시스템 프록시(Windows/Linux, macOS는 백그라운드 서비스 설치 시) | Windows, GNOME/KDE/Cinnamon/DDE 또는 macOS(백그라운드 서비스 설치 시) 프록시 설정을 Voidline의 HTTP 프록시로 지정합니다. HTTP 연결 방식이 켜져 있어야 합니다. |
 
-VPN/TUN(Windows, Linux, Android 및 백그라운드 서비스가 설치된 macOS), SOCKS5, HTTP는 기본적으로 켜져 있고, 시스템 프록시는 꺼져 있습니다. 켜진 출력들은 하나의 WARP 연결을 공유하며 동시에 사용할 수 있습니다. 모두 끄면 WARP 연결은 유지되지만 앱 트래픽은 이 연결을 사용하지 않습니다. 인증 정보는 계정별로 저장하며, 한 번에 하나의 계정만 연결할 수 있습니다. 네트워크 설정은 모든 계정이 공유합니다.
+VPN/TUN(Windows, Linux, Android 및 백그라운드 서비스가 설치된 macOS)은 기본적으로 켜져 있고, SOCKS5 프록시, HTTP 프록시, 시스템 프록시는 기본적으로 꺼져 있습니다. 켜진 출력들은 하나의 WARP 연결을 공유하며 동시에 사용할 수 있습니다. 모두 끄면 WARP 연결은 유지되지만 앱 트래픽은 이 연결을 사용하지 않습니다. 인증 정보는 계정별로 저장하며, 한 번에 하나의 계정만 연결할 수 있습니다. 네트워크 설정은 모든 계정이 공유합니다.
 
 ## 기능 상세
 
@@ -198,7 +192,8 @@ VPN/TUN(Windows, Linux, Android 및 백그라운드 서비스가 설치된 macOS
 ### 시나리오와 계정
 
 - **[로컬 연결 시나리오](docs/SCENARIOS.md)**는 **설정 → 프로필**에 저장되며 계정 연결, 체인 프록시, 엔드포인트, 엔드포인트 IP 선호 설정 및 전송 방식을 포함합니다. 적용 전에 변경 내용을 확인하고 최근 전환을 복원할 수 있습니다. 가상 네트워크 어댑터 및 프록시 스위치, 라우팅, DNS는 전역 설정을 사용합니다. 시나리오를 저장해도 현재 연결은 바뀌지 않으며 저장 상태와 적용 상태를 구분합니다. 계정은 **계정 관리 → 계정**에서 관리합니다.
-- **config.json 가져오기 및 내보내기:** 개인용 WARP®와 실험적 Zero Trust 계정을 업스트림 [usque](https://github.com/Diniboy1123/usque) 명령줄과 같은 형식의 `config.json`으로 가져오고 내보낼 수 있습니다. 가져오기는 계정을 추가하거나 누락되었거나 잘못된 로그인 정보를 복구할 때 쓰며, 정상 작동하는 로그인 정보는 바꾸지 않습니다. 개인용 가져오기에서는 파일의 비기본 엔드포인트로 공유 엔드포인트를 덮어쓰지 않고 해당 계정에 연결된 미선택 시나리오로 저장하며, Zero Trust 가져오기에서는 파일에 등록된 엔드포인트를 해당 계정에 적용합니다. 내보내기는 확인 후 진행되며 자격 증명이 평문으로 기록됩니다. 자세한 내용은 [config.json 가져오기 및 내보내기](docs/CONFIG_IMPORT_EXPORT.md)를 참고하세요.
+
+- **config.json 가져오기 및 내보내기:** 개인용 WARP®와 실험적 Zero Trust 계정을 표준 형식의 `config.json`으로 가져오고 내보낼 수 있습니다. 가져오기는 계정을 추가하거나 누락되었거나 잘못된 로그인 정보를 복구할 때 쓰며, 정상 작동하는 로그인 정보는 바꾸지 않습니다. 개인용 가져오기에서는 파일의 비기본 엔드포인트로 공유 엔드포인트를 덮어쓰지 않고 해당 계정에 연결된 미선택 시나리오로 저장하며, Zero Trust 가져오기에서는 파일에 등록된 엔드포인트를 해당 계정에 적용합니다. 내보내기는 확인 후 진행되며 자격 증명이 평문으로 기록됩니다. 자세한 내용은 [config.json 가져오기 및 내보내기](docs/CONFIG_IMPORT_EXPORT.md)를 참고하세요.
 
 ### 체인 프록시
 
@@ -301,13 +296,10 @@ Zero Trust는 처음에 등록된 주소를 사용합니다. 고급 네트워크
 
 ## 문서와 개발
 
-설정과 실용적인 사용 방법은 [Wiki](https://github.com/kismetpro/Voidline/wiki/Home)에서 시작하세요. 전체 참고 자료는 [문서 목록](docs/README.md)에 있으며, 기술 문서는 대부분 영어입니다.
-
 | 필요한 정보 | 읽을 문서 |
 | --- | --- |
 | 설치, 업데이트, 제거, 복구 | [설치](docs/INSTALLATION.md) |
 | 네이티브 Proton 게스트/계정 설정 | [Proton VPN 가이드와 현재 제한](docs/PROTON_VPN.md) |
-| WARP를 통해 Proton VPN에 연결 | [WireGuard over MASQUE 튜토리얼](https://github.com/kismetpro/Voidline/wiki/Proton-VPN-over-MASQUE) |
 | 로컬 품질 검사의 의미 | [Network Doctor](docs/network-doctor.md) |
 | 변경 사항의 안전한 빌드 및 테스트 | [기여 안내](CONTRIBUTING.md) |
 | Codex 또는 Claude Code로 개발에 참여하기 | [Voidline App 개발 스킬](plugins/usque-app/README.md) |
@@ -318,23 +310,9 @@ Zero Trust는 처음에 등록된 주소를 사용합니다. 고급 네트워크
 
 ## 업스트림과 라이선스
 
-프로토콜 동작은 [Diniboy1123/usque](https://github.com/Diniboy1123/usque)를 참고합니다. 이 저장소는 상호 운용성 테스트를 위해 해당 클라이언트의 스냅샷을 `oracle/go`에 보관합니다. Flutter UI와 Rust 엔진은 새로 구현한 코드입니다. 업스트림 저작권 표시는 [업스트림 라이선스 고지](UPSTREAM_LICENSE.md)에 유지합니다.
-
 프로젝트 소스는 [AGPL-3.0](LICENSE.md) 라이선스입니다. 업스트림 Voidline 코드는 [MIT 고지](UPSTREAM_LICENSE.md)를 유지합니다. 서드파티 구성 요소는 각자의 라이선스를 유지합니다. 선택적인 [체인 프록시](docs/CHAIN_PROXY.md)는 MPL-2.0의 OpenVPN 3 Core와 Apache-2.0의 Mbed TLS를 포함합니다. 해당 소스, 검토한 패치, 라이선스 전문은 `third_party`에 있으며, 앱의 VPN Gate 페이지에서 라이선스 고지를 확인할 수 있습니다. WireGuard는 BoringTun 0.7.1(BSD-3-Clause)을, 로컬 SVG 아이콘은 flutter_svg 2.5.1(MIT)을 사용합니다. 해당 고지는 앱의 라이선스 목록에도 포함되어 있습니다.
 
 독립 Proton SRP 구현은 Proton go-srp(MIT)를 참조합니다. [저작권 고지와 전체 라이선스](apps/usque_gui/assets/licenses/proton-srp.txt)는 소스, 테스트 벡터와 앱 라이선스 목록에 보존됩니다.
-
-## Star History
-
-<p align="center">
-  <a href="https://star-history.com/#kismetpro/Voidline&Date">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=kismetpro/Voidline&type=Date&theme=dark">
-      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=kismetpro/Voidline&type=Date">
-      <img alt="Star History 차트" src="https://api.star-history.com/svg?repos=kismetpro/Voidline&type=Date">
-    </picture>
-  </a>
-</p>
 
 ---
 

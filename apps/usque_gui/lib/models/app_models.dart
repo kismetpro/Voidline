@@ -1057,13 +1057,13 @@ class FrontendSettings {
 
   const FrontendSettings.windowsDefault()
     : tunnel = true,
-      socks5 = true,
-      http = true;
+      socks5 = false,
+      http = false;
 
   const FrontendSettings.androidDefault()
     : tunnel = true,
-      socks5 = true,
-      http = true;
+      socks5 = false,
+      http = false;
 
   final bool tunnel;
   final bool socks5;

@@ -11,8 +11,6 @@ overview is available in [English](../README.md),
 Release 的说明及标签下文档。历史验收记录只适用于其注明的提交，不代表当前版本
 已经通过相同测试。
 
-For setup and practical tutorials, start with the Wiki: [English](https://github.com/GeorgeXie2333/usque-app/wiki/Home) / [简体中文](https://github.com/GeorgeXie2333/usque-app/wiki/Home-zh-CN).
-
 设置步骤与实用教程见上述 Wiki 入口，中英文分别独立成页。
 
 ## Use Voidline / 使用指南
@@ -24,7 +22,7 @@ Continuous connection behavior and control compatibility: [English technical ref
 | [Installation and removal](INSTALLATION.md) | Package verification, upgrades, uninstall, recovery, and version applicability / 校验、升级、卸载、恢复与适用版本 |
 | [Profiles and scenes](SCENARIOS.md) | Save, bind, preview, use and restore local network scenes / 保存、绑定、预览、使用与恢复本机场景 |
 | [Endpoint subscriptions](ENDPOINT_SUBSCRIPTIONS.md) | Import HTTPS MASQUE endpoint lists per WARP tier and switch or probe endpoints quickly / 按 WARP 账号类型导入 HTTPS 端点订阅、快速切换与握手测速 |
-| [Import and export config.json](CONFIG_IMPORT_EXPORT.md) | Transfer an account between clients, choose P-256 or P-384 and review endpoint rules / 与上游 usque 互通账号文件，选择 P-256 或 P-384，了解端点规则和错误码 |
+| [Import and export config.json](CONFIG_IMPORT_EXPORT.md) | Transfer an account between clients, choose P-256 or P-384 and review endpoint rules / 在客户端之间导入导出账号文件，选择 P-256 或 P-384，了解端点规则和错误码 |
 | [Linux desktop](LINUX_DESKTOP.md) | Linux packages, keyring, service installation, recovery and validation limits / Linux 安装包、钥匙串、后台服务、恢复与验证范围 |
 | [Network Doctor](network-doctor.md) | Run checks, read results, and export a local report / 运行检查、理解结果与导出诊断 |
 | [Routing and Ads](ROUTING.md) | Configure DIRECT, REJECT, PROXY, exceptions and Ads / 配置分流动作、例外与广告拦截 |
@@ -35,7 +33,6 @@ Continuous connection behavior and control compatibility: [English technical ref
 | [WARP via WireGuard](WARP_WIREGUARD.md) | Generate/import WARP configurations and edit endpoints / 生成、导入 WARP 配置与编辑端点 |
 | [Chain proxy](CHAIN_PROXY.md) | OpenVPN, WireGuard, WARP via WireGuard, Proton VPN, VPN Gate, Tor, HTTP, SOCKS5: configure, select and apply / 导入、选用与应用 |
 | [Native Proton VPN](PROTON_VPN.md) | Guest/account setup, manual verification, renewal, and platform/protocol limits / 游客与账号准备、人工验证、续期及平台与协议边界 |
-| Proton VPN over MASQUE: [English](https://github.com/GeorgeXie2333/usque-app/wiki/Proton-VPN-over-MASQUE) / [简体中文](https://github.com/GeorgeXie2333/usque-app/wiki/Proton-VPN-over-MASQUE-zh-CN) | Download a WireGuard configuration, import, apply, verify the exit and troubleshoot / 下载 WireGuard 配置、导入、应用、验证出口与排障 |
 | [WARP exit region](WARP_EXIT_REGION.md) | Switch the exit country from Home, verify a Smart target region or choose a temporary helper / 在首页快速切换出口国家，Smart 核验目标出口地区，或手动指定辅助节点 |
 | [VPN Gate directory](VPN_GATE.md) | Manage the volunteer directory and favorites / 管理志愿服务器目录与收藏 |
 | [Experimental L4](L4_PROXY.md) | Enable TCP proxy mode and understand its traffic limits / 启用 TCP 代理模式及了解限制 |
@@ -49,7 +46,7 @@ Continuous connection behavior and control compatibility: [English technical ref
 | --- | --- |
 | [Cloud-first development workflow](DEV_WORKFLOW.md) | Lightweight local checks, GitHub Actions compile/debug, golden artifacts and Git workflow / 本地轻量检查、云端编译调试、截图产物与 Git 工作流 |
 | [Contributing](../CONTRIBUTING.md) | Toolchain setup and change-scoped checks / 工具链准备与检查矩阵 |
-| [Usque App developer skills](../plugins/usque-app/README.md) | Install the Codex or Claude Code plugin / 安装 Codex 或 Claude Code 开发插件 |
+| [Voidline developer skills](../plugins/usque-app/README.md) | Install the Codex or Claude Code plugin / 安装 Codex 或 Claude Code 开发插件 |
 | [Development-machine safety](../CONTRIBUTING.md#development-machines) | Workstation limits, isolation, and evidence requirements / 开发机安全边界与验证要求 |
 | [Implementation progress](IMPLEMENTATION.md) | Source-tree milestones, not proof of a test run / 源码实现进度，不等同于测试通过 |
 | [macOS TUN Agent](MACOS_TUN_AGENT.md) | Integrated root Agent/utun, recovery, service maintenance and release gate / 免订阅 Agent、TUN、恢复与分发验收门槛 |
@@ -178,22 +175,6 @@ records identify a baseline plus uncommitted work rather than a reproducible
 source snapshot; those limits are stated in the record. Keep the original test
 counts and `not_run` statuses. Record later runs separately with their exact
 candidate and environment.
-
-## Upstream references / 上游资料
-
-The [sanitized fixtures](../oracle/fixtures/README.md) explain the interoperability
-inputs. The [Go README](../oracle/go/README.md) and
-[research notes](../oracle/go/RESEARCH.md) belong to the frozen upstream client,
-not this GUI product; their CLI commands and platform claims do not define
-Voidline app behavior.
-
-Third-party source and license notices remain with their components. Local
-changes are recorded separately for
-[quiche](../third_party/quiche-0.30.2/USQUE-PATCH.md),
-[boring-sys](../third_party/boring-sys-4.22.0/USQUE-PATCH.md),
-[smoltcp integration](../third_party/ts_netstack_smoltcp-0.7.1/PATCHES.md), and
-[Wintun provenance](../third_party/wintun-0.14.1/SOURCE.md).
-Do not rewrite frozen upstream documents as product instructions.
 
 ---
 

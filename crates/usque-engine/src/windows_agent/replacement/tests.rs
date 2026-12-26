@@ -61,6 +61,7 @@ fn regional_handoff_preserves_warp_plan_and_requires_its_exact_guard() {
             node: None,
             custom: None,
             direct: false,
+            helper_source: None,
         }));
         profile.apply_region_transport();
         let mut request = request();
@@ -125,6 +126,7 @@ async fn manual_handoff_requests_physical_permissions_only_for_direct_access() {
             node: None,
             custom: custom.clone(),
             direct,
+            helper_source: None,
         }));
         profile.apply_region_transport();
         profile.validate().unwrap();

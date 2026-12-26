@@ -277,7 +277,7 @@ def notices(root: Path, env: dict[str, str]) -> str:
         "Usque's Cloudflare Tunnel connector is a modified build of cloudflared.\n"
         "It is a separate download and is not made or endorsed by Cloudflare.\n"
         f"Source: https://github.com/cloudflare/cloudflared/tree/{COMMIT}\n"
-        "Changes: https://github.com/GeorgeXie2333/usque-app/tree/main/companions/cloudflared\n\n"
+        "Changes: https://github.com/kismetpro/Voidline/tree/main/companions/cloudflared\n\n"
         f"It contains the Mozilla CA certificates from {INPUTS['roots.pem'][0]}\n"
         "under the Mozilla Public License 2.0, https://www.mozilla.org/MPL/2.0/."
     ]

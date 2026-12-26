@@ -1,7 +1,7 @@
 Usque's Cloudflare Tunnel connector is a modified build of cloudflared.
 It is a separate download and is not made or endorsed by Cloudflare.
 Source: https://github.com/cloudflare/cloudflared/tree/95a2e917c062e198555acd6c3f541636cbf0010a
-Changes: https://github.com/GeorgeXie2333/usque-app/tree/main/companions/cloudflared
+Changes: https://github.com/kismetpro/Voidline/tree/main/companions/cloudflared
 
 It contains the Mozilla CA certificates from https://curl.se/ca/cacert-2026-12-03.pem
 under the Mozilla Public License 2.0, https://www.mozilla.org/MPL/2.0/.

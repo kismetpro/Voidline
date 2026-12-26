@@ -39,14 +39,8 @@
 </p>
 
 <p align="center">
-  <a href="https://trendshift.io/repositories/203867?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-203867" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/203867" alt="kismetpro%2FVoidline | Trendshift" width="250" height="55"/></a>
-</p>
-
-<p align="center">
   <sub>An independent project. Not affiliated with, sponsored by, or endorsed by Cloudflare, Inc.</sub>
 </p>
-
-<p align="center"><sub>基于它更改，感谢</sub></p>
 
 <table>
   <tr>
@@ -147,7 +141,7 @@ flowchart LR
 
 ## Download
 
-**v0.4.1** — Choose a WARP exit region, browse Proton VPN servers by city, or let VPN Gate choose a server in your preferred country. Windows adds per-app routing. Back up your data and credentials before upgrading. Older versions cannot read the new settings.
+**v0.0.1** — Choose a WARP exit region, browse Proton VPN servers by city, or let VPN Gate choose a server in your preferred country. Windows adds per-app routing. Back up your data and credentials before upgrading. Older versions cannot read the new settings.
 
 | Platform | Minimum system | Package |
 | --- | --- | --- |
@@ -170,12 +164,10 @@ Windows x64 requires a CPU supporting **x86-64-v2**; ARM64 Windows uses the nati
 - **Updates** require confirmation before downloading and use the platform installer; there is no unattended installation.
 - [Installation and removal](docs/INSTALLATION.md) covers upgrades, uninstall, recovery and Android developer verification; [Code signing](docs/CODE_SIGNING.md) lists the official identities.
 
-**[Voidline for iOS](https://github.com/huangyebiaoke/usque-ios)** is a community port maintained independently by @huangyebiaoke. See that repository for build and signing instructions. You’ll need to sign the IPA yourself before installing it.
-
 ## Quick start
 
 1. Install a [verified official package](docs/INSTALLATION.md#verify-before-installing) and open Voidline.
-2. Complete the first-run permissions and terms steps, then register a Consumer WARP® account, optionally with a WARP License Key, or import a `config.json` made by usque or another Voidline app. If setup was interrupted, check the saved result before registering or importing again.
+2. Complete the first-run permissions and terms steps, then register a Consumer WARP® account, optionally with a WARP License Key, or import a `config.json` made by Voidline or another compatible WARP client. If setup was interrupted, check the saved result before registering or importing again.
 3. Open **Proxy**. Turn on **TUN** (or **VPN** on Android; on macOS, install the background service in setup or Settings first) under **Device traffic** as needed; turn on **SOCKS5 proxy** or **HTTP proxy** at the top of its section, then connect from **Home**.
 
 Android setup requests only optional notifications. VPN authorization is requested when connecting with VPN output and may disconnect another VPN; proxy-only connections do not request it. These switches take effect immediately; listener address and port edits require **Apply changes**.
@@ -187,7 +179,7 @@ Android setup requests only optional notifications. VPN authorization is request
 | HTTP proxy | Give compatible applications a local HTTP proxy, including HTTPS through CONNECT. |
 | System proxy (Windows/Linux; macOS with background service) | Point Windows, GNOME/KDE/Cinnamon/DDE or macOS (when the background service is installed) proxy settings at Voidline's HTTP proxy; HTTP output must be enabled. |
 
-VPN/TUN (on Windows, Linux, Android, and macOS once its background service is installed), SOCKS5 and HTTP are enabled by default; system proxy is off. Enabled outputs share one WARP connection and can run together. Turning off every output keeps the WARP connection open, but no app traffic uses it. Each account stores its own credentials; only one account connects at a time. Network settings are shared by all accounts.
+VPN/TUN (on Windows, Linux, Android, and macOS once its background service is installed) is enabled by default; SOCKS5, HTTP and the system proxy are off by default. Enabled outputs share one WARP connection and can run together. Turning off every output keeps the WARP connection open, but no app traffic uses it. Each account stores its own credentials; only one account connects at a time. Network settings are shared by all accounts.
 
 ## Features
 
@@ -200,7 +192,8 @@ VPN/TUN (on Windows, Linux, Android, and macOS once its background service is in
 ### Scenes and accounts
 
 - **[Local connection scenes](docs/SCENARIOS.md)** in **Settings → Profiles** save account binding, chain proxy, endpoints, endpoint IP preference and transport. Review changes before use and restore the latest switch; the TUN/VPN and proxy switches, routing and DNS stay global. Saving a scene does not change the running connection, and saved and applied states remain distinct. Accounts are under **Manage accounts → Accounts**.
-- **config.json import and export:** move Consumer WARP® and experimental Zero Trust accounts to and from the same `config.json` that the upstream [usque](https://github.com/Diniboy1123/usque) command line reads and writes. Import adds an account or repairs a missing or invalid one without replacing working login information: Consumer imports save non-default file endpoints as an unselected scene bound to that account instead of overwriting shared endpoints, while Zero Trust imports apply the account's registered endpoints. Export asks for confirmation first and writes credentials as plain text. See [config.json import and export](docs/CONFIG_IMPORT_EXPORT.md).
+
+- **config.json import and export:** move Consumer WARP® and experimental Zero Trust accounts to and from the same `config.json` that compatible WARP clients read and write. Import adds an account or repairs a missing or invalid one without replacing working login information: Consumer imports save non-default file endpoints as an unselected scene bound to that account instead of overwriting shared endpoints, while Zero Trust imports apply the account's registered endpoints. Export asks for confirmation first and writes credentials as plain text. See [config.json import and export](docs/CONFIG_IMPORT_EXPORT.md).
 
 ### Chain proxy
 
@@ -305,13 +298,10 @@ Congestion-control changes are saved for the next manual connection or retry, no
 
 ## Documentation and development
 
-Start with the [Wiki](https://github.com/kismetpro/Voidline/wiki/Home) for setup and practical tutorials. Use the [documentation index](docs/README.md) for the complete reference; most technical documents are in English.
-
 | Need | Read |
 | --- | --- |
 | Install, update, uninstall, or recover | [Installation](docs/INSTALLATION.md) |
 | Native Proton guest/account setup | [Proton VPN guide and current limits](docs/PROTON_VPN.md) |
-| Connect to Proton VPN through the WARP tunnel | [WireGuard over MASQUE tutorial](https://github.com/kismetpro/Voidline/wiki/Proton-VPN-over-MASQUE) |
 | Understand local quality checks | [Network Doctor](docs/network-doctor.md) |
 | Build and test changes safely | [Contributing](CONTRIBUTING.md) |
 | Use Codex or Claude Code on this repository | [Voidline App developer skills](plugins/usque-app/README.md) |
@@ -322,23 +312,9 @@ Use the pinned toolchains and change-scoped checks in the contribution guide. Co
 
 ## Upstream and license
 
-Protocol behavior follows [Diniboy1123/usque](https://github.com/Diniboy1123/usque). This repository keeps a snapshot of that client in `oracle/go` for interoperability tests. The Flutter UI and Rust engine are new code. Upstream copyright stays in the [upstream license notice](UPSTREAM_LICENSE.md).
-
 First-party source is [AGPL-3.0](LICENSE.md). Upstream Voidline code retains its [MIT notice](UPSTREAM_LICENSE.md). Third-party components keep their own licenses. The optional [chain proxy](docs/CHAIN_PROXY.md) embeds OpenVPN 3 Core under MPL-2.0 and Mbed TLS under Apache-2.0. Corresponding source, reviewed patches and license texts are included in `third_party`; the application exposes the notices from its VPN Gate page. WireGuard uses BoringTun 0.7.1 (BSD-3-Clause), and local SVG icons use flutter_svg 2.5.1 (MIT); their notices are in the app's license registry.
 
 The independent Proton SRP implementation references Proton go-srp (MIT); its [copyright and full license](apps/usque_gui/assets/licenses/proton-srp.txt) are retained in source, test vectors and the app license registry.
-
-## Star History
-
-<p align="center">
-  <a href="https://star-history.com/#kismetpro/Voidline&Date">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=kismetpro/Voidline&type=Date&theme=dark">
-      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=kismetpro/Voidline&type=Date">
-      <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=kismetpro/Voidline&type=Date">
-    </picture>
-  </a>
-</p>
 
 ---
 

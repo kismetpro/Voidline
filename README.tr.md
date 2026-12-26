@@ -39,10 +39,6 @@
 </p>
 
 <p align="center">
-  <a href="https://trendshift.io/repositories/203867?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-203867" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/203867" alt="kismetpro%2FVoidline | Trendshift" width="250" height="55"/></a>
-</p>
-
-<p align="center">
   <sub>Bağımsız bir projedir. Cloudflare, Inc. ile bağlantılı değildir, onun tarafından desteklenmez veya onaylanmaz.</sub>
 </p>
 
@@ -145,7 +141,7 @@ flowchart LR
 
 ## İndirme
 
-**v0.4.1** — WARP çıkış bölgesini seçin, Proton VPN sunucularını şehre göre inceleyin veya VPN Gate’in seçtiğiniz ülkede bir sunucu bulmasını sağlayın. Windows’ta uygulama bazında yönlendirme eklendi. Güncellemeden önce verilerinizi ve kimlik bilgilerinizi yedekleyin. Eski sürümler yeni ayarları okuyamaz.
+**v0.0.1** — WARP çıkış bölgesini seçin, Proton VPN sunucularını şehre göre inceleyin veya VPN Gate’in seçtiğiniz ülkede bir sunucu bulmasını sağlayın. Windows’ta uygulama bazında yönlendirme eklendi. Güncellemeden önce verilerinizi ve kimlik bilgilerinizi yedekleyin. Eski sürümler yeni ayarları okuyamaz.
 
 | Platform | Minimum sistem | Paket |
 | --- | --- | --- |
@@ -168,12 +164,10 @@ Windows x64, **x86-64-v2** destekleyen bir CPU gerektirir; ARM64 Windows yerel A
 - **Güncellemeler** indirmeden önce onay gerektirir ve platform yükleyicisini kullanır; katılımsız kurulum yoktur.
 - [Kurulum ve kaldırma](docs/INSTALLATION.md) yükseltmeleri, kaldırmayı, kurtarmayı ve Android geliştirici doğrulamasını kapsar; [Kod imzalama](docs/CODE_SIGNING.md) resmi kimlikleri listeler.
 
-**[iOS için Voidline](https://github.com/huangyebiaoke/usque-ios)** sürümünün bakımını topluluk üyesi @huangyebiaoke bağımsız olarak yürütür. Kurulumdan önce IPA dosyasını kendiniz imzalamanız gerekir. Derleme ve imzalama adımları için bağlantıdaki depoya bakın.
-
 ## Hızlı başlangıç
 
 1. [Doğrulanmış bir resmi paket](docs/INSTALLATION.md#verify-before-installing) kurun ve Voidline'yi açın.
-2. İlk çalıştırma izinlerini ve koşullar adımlarını tamamlayın, ardından isteğe bağlı olarak bir WARP Lisans Anahtarı ile bir Consumer WARP® hesabı kaydedin ya da usque veya başka bir Voidline uygulamasının oluşturduğu `config.json` dosyasını içe aktarın. Kurulum kesintiye uğradıysa, yeniden kaydetmeden veya içe aktarmadan önce kaydedilen sonucu kontrol edin.
+2. İlk çalıştırma izinlerini ve koşullar adımlarını tamamlayın, ardından isteğe bağlı olarak bir WARP Lisans Anahtarı ile bir Consumer WARP® hesabı kaydedin ya da Voidline veya başka bir uyumlu uygulamanın oluşturduğu `config.json` dosyasını içe aktarın. Kurulum kesintiye uğradıysa, yeniden kaydetmeden veya içe aktarmadan önce kaydedilen sonucu kontrol edin.
 3. **Proxy** sayfasını açın. Gerektiğinde **Cihaz trafiği** altında **Sanal ağ bağdaştırıcısı** (Android'de **VPN**; macOS'ta önce kurulumda veya **Ayarlar**'da arka plan servisini kurun) anahtarını ve kendi bölümünün üstündeki **SOCKS5 proxy** ya da **HTTP proxy** anahtarını açın, ardından **Ana sayfa** üzerinden bağlanın.
 
 Android kurulumu yalnızca isteğe bağlı bildirim izni ister. VPN yetkilendirmesi yalnızca VPN çıkışıyla bağlanırken istenir ve başka bir VPN'in bağlantısını kesebilir; yalnızca proxy bağlantıları bunu istemez. Bu anahtarlar hemen etkili olur; dinleyici adresi ve port düzenlemeleri **Değişiklikleri uygula** gerektirir.
@@ -185,7 +179,7 @@ Android kurulumu yalnızca isteğe bağlı bildirim izni ister. VPN yetkilendirm
 | HTTP proxy | CONNECT üzerinden HTTPS dahil olmak üzere uyumlu uygulamalara yerel bir HTTP proxy'si sağlar. |
 | Sistem proxy'si (Windows/Linux; arka plan servisi kurulu macOS) | Windows, GNOME/KDE/Cinnamon/DDE veya macOS (arka plan servisi kuruluysa) proxy ayarlarını Voidline'nin HTTP proxy'sine yönlendirir; HTTP çıkışı etkin olmalıdır. |
 
-VPN/TUN (Windows, Linux, Android ve arka plan servisi kurulduktan sonra macOS'ta), SOCKS5 ve HTTP varsayılan olarak etkindir; sistem proxy'si kapalıdır. Etkin çıkışlar tek bir WARP bağlantısını paylaşır ve birlikte çalışabilir. Tüm çıkışları kapatmak WARP bağlantısını açık tutar ancak hiçbir uygulama trafiği bunu kullanmaz. Her hesap kendi kimlik bilgilerini saklar; aynı anda yalnızca bir hesap bağlanır. Ağ ayarları tüm hesaplar tarafından paylaşılır.
+VPN/TUN (Windows, Linux, Android ve arka plan servisi kurulduktan sonra macOS'ta) varsayılan olarak etkindir; SOCKS5 proxy, HTTP proxy ve sistem proxy'si varsayılan olarak kapalıdır. Etkin çıkışlar tek bir WARP bağlantısını paylaşır ve birlikte çalışabilir. Tüm çıkışları kapatmak WARP bağlantısını açık tutar ancak hiçbir uygulama trafiği bunu kullanmaz. Her hesap kendi kimlik bilgilerini saklar; aynı anda yalnızca bir hesap bağlanır. Ağ ayarları tüm hesaplar tarafından paylaşılır.
 
 ## Özellikler
 
@@ -198,7 +192,8 @@ VPN/TUN (Windows, Linux, Android ve arka plan servisi kurulduktan sonra macOS'ta
 ### Senaryolar ve hesaplar
 
 - **Ayarlar → Profiller** içindeki **[Yerel bağlantı senaryoları](docs/SCENARIOS.md)** hesap bağlamayı, zincir proxy'yi, uç noktaları, uç nokta IP tercihini ve aktarımı kaydeder. Kullanmadan önce değişiklikleri inceleyin ve gerekirse son geçişi geri alın; TUN/VPN ve proxy anahtarları, yönlendirme ve DNS genel kalır. Bir senaryoyu kaydetmek çalışan bağlantıyı değiştirmez; kaydedilen ve uygulanan durumlar ayrı kalır. Hesaplar **Hesapları yönet → Hesaplar** altındadır.
-- **config.json içe ve dışa aktarma:** Consumer WARP® ve deneysel Zero Trust hesapları, upstream [usque](https://github.com/Diniboy1123/usque) komut satırının okuduğu ve yazdığı `config.json` biçimiyle içe ve dışa aktarılabilir. İçe aktarma yeni bir hesap ekler veya eksik ya da geçersiz giriş bilgilerini onarır; çalışan giriş bilgilerinin yerini hiçbir zaman almaz. Consumer içe aktarmalarında dosyadaki özel uç noktalar paylaşılan uç noktaların üzerine yazılmaz, hesaba bağlı seçili olmayan bir senaryo olarak kaydedilir; Zero Trust içe aktarmaları ise hesabın kayıtlı uç noktalarını uygular. Dışa aktarma onaydan sonra yapılır ve kimlik bilgileri düz metin olarak yazılır. Ayrıntılar için [config.json içe ve dışa aktarma](docs/CONFIG_IMPORT_EXPORT.md) belgesine bakın.
+
+- **config.json içe ve dışa aktarma:** Consumer WARP® ve deneysel Zero Trust hesapları, standart `config.json` biçimiyle içe ve dışa aktarılabilir. İçe aktarma yeni bir hesap ekler veya eksik ya da geçersiz giriş bilgilerini onarır; çalışan giriş bilgilerinin yerini hiçbir zaman almaz. Consumer içe aktarmalarında dosyadaki özel uç noktalar paylaşılan uç noktaların üzerine yazılmaz, hesaba bağlı seçili olmayan bir senaryo olarak kaydedilir; Zero Trust içe aktarmaları ise hesabın kayıtlı uç noktalarını uygular. Dışa aktarma onaydan sonra yapılır ve kimlik bilgileri düz metin olarak yazılır. Ayrıntılar için [config.json içe ve dışa aktarma](docs/CONFIG_IMPORT_EXPORT.md) belgesine bakın.
 
 ### Zincir proxy
 
@@ -300,13 +295,10 @@ Tıkanıklık kontrolü değişiklikleri mevcut oturuma veya otomatik yeniden ba
 
 ## Belgeler ve geliştirme
 
-Kurulum ve pratik eğitimler için [Wiki](https://github.com/kismetpro/Voidline/wiki/Home) ile başlayın. Tam referans için [belge dizinini](docs/README.md) kullanın; çoğu teknik belge İngilizcedir.
-
 | İhtiyaç | Okuyun |
 | --- | --- |
 | Kurulum, güncelleme, kaldırma veya kurtarma | [Kurulum](docs/INSTALLATION.md) |
 | Yerel Proton misafir/hesap kurulumu | [Proton VPN kılavuzu ve mevcut sınırlar](docs/PROTON_VPN.md) |
-| WARP tüneli üzerinden Proton VPN'e bağlanma | [MASQUE üzerinden WireGuard eğitimi](https://github.com/kismetpro/Voidline/wiki/Proton-VPN-over-MASQUE) |
 | Yerel kalite kontrollerini anlama | [Network Doctor](docs/network-doctor.md) |
 | Değişiklikleri güvenle derleme ve test etme | [Katkıda Bulunma](CONTRIBUTING.md) |
 | Codex veya Claude Code ile geliştirmeye katkıda bulunma | [Voidline App geliştirme becerileri](plugins/usque-app/README.md) |
@@ -317,23 +309,9 @@ Katkı kılavuzundaki sabitlenmiş araç sürümlerini ve değişiklik kapsamın
 
 ## Upstream ve lisans
 
-Protokol davranışı [Diniboy1123/usque](https://github.com/Diniboy1123/usque) projesini izler. Bu depo, birlikte çalışabilirlik testleri için o istemcinin bir anlık görüntüsünü `oracle/go` içinde tutar. Flutter arayüzü ve Rust motoru yeni koddur. Upstream telif hakkı [upstream lisans bildiriminde](UPSTREAM_LICENSE.md) korunur.
-
 Birinci taraf kaynak [AGPL-3.0](LICENSE.md) lisanslıdır. Üst kaynak Voidline kodu [MIT bildirimini](UPSTREAM_LICENSE.md) korur. Üçüncü taraf bileşenler kendi lisanslarını korur. İsteğe bağlı [zincir proxy](docs/CHAIN_PROXY.md), MPL-2.0 altında OpenVPN 3 Core ve Apache-2.0 altında Mbed TLS gömer. İlgili kaynak, incelenmiş yamalar ve lisans metinleri `third_party` içine dahildir; uygulama bildirimleri VPN Gate sayfasından gösterir. WireGuard BoringTun 0.7.1 (BSD-3-Clause), yerel SVG simgeler ise flutter_svg 2.5.1 (MIT) kullanır; bildirimleri uygulamanın lisans kaydındadır.
 
 Bağımsız Proton SRP uygulaması Proton go-srp'yi (MIT) referans alır; [telif hakkı ve tam lisansı](apps/usque_gui/assets/licenses/proton-srp.txt) kaynakta, test vektörlerinde ve uygulama lisans kaydında tutulur.
-
-## Star History
-
-<p align="center">
-  <a href="https://star-history.com/#kismetpro/Voidline&Date">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=kismetpro/Voidline&type=Date&theme=dark">
-      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=kismetpro/Voidline&type=Date">
-      <img alt="Star History Grafiği" src="https://api.star-history.com/svg?repos=kismetpro/Voidline&type=Date">
-    </picture>
-  </a>
-</p>
 
 ---
 

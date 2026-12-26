@@ -1038,16 +1038,16 @@ impl FrontendSettings {
     pub const fn windows_default() -> Self {
         Self {
             tunnel: true,
-            socks5: true,
-            http: true,
+            socks5: false,
+            http: false,
         }
     }
 
     pub const fn android_default() -> Self {
         Self {
             tunnel: true,
-            socks5: true,
-            http: true,
+            socks5: false,
+            http: false,
         }
     }
 
@@ -2126,29 +2126,31 @@ mod tests {
         assert_eq!(profile.mode, OperatingMode::Vpn);
         assert!(profile.frontends.tunnel);
         profile.frontends.tunnel = false;
+        profile.frontends.socks5 = true;
         profile.canonicalize_mode();
         assert_eq!(profile.mode, OperatingMode::Socks5);
         profile.frontends.socks5 = false;
+        profile.frontends.http = true;
         profile.canonicalize_mode();
         assert_eq!(profile.mode, OperatingMode::HttpProxy);
     }
 
     #[test]
-    fn platform_frontend_defaults_enable_all_outputs() {
+    fn platform_frontend_defaults_disable_local_proxies() {
         assert_eq!(
             FrontendSettings::windows_default(),
             FrontendSettings {
                 tunnel: true,
-                socks5: true,
-                http: true,
+                socks5: false,
+                http: false,
             }
         );
         assert_eq!(
             FrontendSettings::android_default(),
             FrontendSettings {
                 tunnel: true,
-                socks5: true,
-                http: true,
+                socks5: false,
+                http: false,
             }
         );
     }

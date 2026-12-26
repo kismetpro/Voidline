@@ -975,7 +975,7 @@ void main() {
       package: UpdatePackage(
         name: 'usque-v0.4.2-android-arm64-v8a.apk',
         downloadUrl:
-            'https://github.com/GeorgeXie2333/usque-app/releases/download/v0.4.2/usque-v0.4.2-android-arm64-v8a.apk',
+            'https://github.com/kismetpro/Voidline/releases/download/v0.4.2/usque-v0.4.2-android-arm64-v8a.apk',
         size: 1024,
         sha256:
             'a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5',
@@ -1014,21 +1014,21 @@ void main() {
       expect(profile.proxy.dnsIpv4, '1.1.1.1');
       expect(profile.proxy.dnsIpv6, '2606:4700:4700::1111');
       expect(profile.frontends.tunnel, isTrue);
-      expect(profile.frontends.socks5, isTrue);
-      expect(profile.frontends.http, isTrue);
+      expect(profile.frontends.socks5, isFalse);
+      expect(profile.frontends.http, isFalse);
       expect(profile.proxy.systemProxy, isFalse);
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }
   });
 
-  test('Android profile output defaults remain unchanged', () {
+  test('Android profile output defaults disable local proxies', () {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     try {
       final profile = UsqueProfile.defaultProfile();
       expect(profile.frontends.tunnel, isTrue);
-      expect(profile.frontends.socks5, isTrue);
-      expect(profile.frontends.http, isTrue);
+      expect(profile.frontends.socks5, isFalse);
+      expect(profile.frontends.http, isFalse);
       expect(profile.proxy.systemProxy, isFalse);
     } finally {
       debugDefaultTargetPlatformOverride = null;
@@ -4020,11 +4020,11 @@ void main() {
           available: true,
           version: 'v0.4.2',
           releaseUrl:
-              'https://github.com/GeorgeXie2333/usque-app/releases/tag/v0.4.2',
+              'https://github.com/kismetpro/Voidline/releases/tag/v0.4.2',
           package: UpdatePackage(
             name: 'usque-v0.4.2-windows-x64-v2.msi',
             downloadUrl:
-                'https://github.com/GeorgeXie2333/usque-app/releases/download/v0.4.2/usque-v0.4.2-windows-x64-v2.msi',
+                'https://github.com/kismetpro/Voidline/releases/download/v0.4.2/usque-v0.4.2-windows-x64-v2.msi',
             size: 20 * 1024 * 1024,
             sha256:
                 'a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5',
@@ -5169,8 +5169,8 @@ void main() {
 
       expect(find.text('Device traffic'), findsNothing);
       expect(controller.activeProfile.frontends.tunnel, isTrue);
-      expect(controller.activeProfile.frontends.socks5, isTrue);
-      expect(controller.activeProfile.frontends.http, isTrue);
+      expect(controller.activeProfile.frontends.socks5, isFalse);
+      expect(controller.activeProfile.frontends.http, isFalse);
       expect(controller.activeProfile.proxy.systemProxy, isFalse);
       expect(controller.activeProfile.autoConnect, isFalse);
 
@@ -5183,11 +5183,19 @@ void main() {
       expect(controller.activeProfile.frontends.tunnel, isFalse);
 
       await toggle('SOCKS5 proxy');
-      expect(controller.activeProfile.frontends.socks5, isFalse);
+      expect(controller.activeProfile.frontends.socks5, isTrue);
+
+      await toggle('System proxy');
+      await toggle('HTTP proxy');
+      expect(controller.activeProfile.frontends.http, isTrue);
 
       await toggle('System proxy');
       expect(controller.activeProfile.proxy.systemProxy, isTrue);
 
+      await toggle('TUN');
+      expect(controller.activeProfile.frontends.tunnel, isTrue);
+      await toggle('TUN');
+      await toggle('SOCKS5 proxy');
       await toggle('HTTP proxy');
       expect(controller.activeProfile.frontends.http, isFalse);
       expect(controller.activeProfile.proxy.systemProxy, isFalse);

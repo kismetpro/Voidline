@@ -125,6 +125,7 @@ Future<AppController> _controller(
   _DesktopQaEngine engine,
   Size size, {
   bool outputsEnabled = false,
+  bool http = false,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
@@ -139,7 +140,11 @@ Future<AppController> _controller(
     ..legacyProfilesImported = true
     ..storedProfiles = [
       profile.copyWith(
-        frontends: profile.frontends.copyWith(tunnel: outputsEnabled),
+        frontends: profile.frontends.copyWith(
+          tunnel: outputsEnabled,
+          socks5: outputsEnabled,
+          http: outputsEnabled || http,
+        ),
         proxy: profile.proxy.copyWith(systemProxy: outputsEnabled),
       ),
     ];
@@ -217,7 +222,12 @@ void main() {
     'macOS unavailable VPN stays disabled while system proxy remains available',
     (tester) async {
       final engine = _DesktopQaEngine();
-      final app = await _controller(tester, engine, const Size(1040, 760));
+      final app = await _controller(
+        tester,
+        engine,
+        const Size(1040, 760),
+        http: true,
+      );
       app.section = AppSection.home;
       await tester.pumpWidget(workflowHost(app));
       await tester.pumpAndSettle();

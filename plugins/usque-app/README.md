@@ -1,23 +1,23 @@
-# Usque App developer skills
+# Voidline developer skills
 
-The `usque-app` plugin provides four skills for contributors to `GeorgeXie2333/usque-app`.
+The plugin provides four skills for contributors to `kismetpro/Voidline`.
 Open the application checkout when using a skill. Repository paths in the instructions refer to that checkout.
 
 ## Install
 
-Register the marketplace from the `dev` branch, then install `usque-app@usque-app`.
+Register the marketplace from the `main` branch, then install `usque-app@usque-app`.
 
 ### Codex
 
 ```shell
-codex plugin marketplace add GeorgeXie2333/usque-app --ref dev
+codex plugin marketplace add kismetpro/Voidline --ref main
 codex plugin add usque-app@usque-app
 ```
 
 ### Claude Code
 
 ```shell
-claude plugin marketplace add 'GeorgeXie2333/usque-app#dev'
+claude plugin marketplace add 'kismetpro/Voidline#main'
 claude plugin install usque-app@usque-app
 ```
 

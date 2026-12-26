@@ -1,0 +1,507 @@
+name: Voidline signed release
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: voidline-release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  FLUTTER_COMMIT: 84fc5cbb223bc12f83d65b647ff8a56caf779ffd
+  FLUTTER_VERSION: 3.44.7
+  RELEASE_TAG: v0.0.1
+  WINDOWS_TIMESTAMP_URL: http://timestamp.digicert.com
+
+jobs:
+  android:
+    name: Signed Android APKs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify vendored native sources and notices
+        run: python tool/check_openvpn_sources.py
+
+      - name: Install Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Flutter from pinned commit
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/flutter"
+          git -C "$RUNNER_TEMP/flutter" init
+          git -C "$RUNNER_TEMP/flutter" remote add origin https://github.com/flutter/flutter.git
+          git -C "$RUNNER_TEMP/flutter" fetch --depth 1 origin \
+            "refs/tags/$FLUTTER_VERSION:refs/tags/$FLUTTER_VERSION"
+          git -C "$RUNNER_TEMP/flutter" checkout --detach "refs/tags/$FLUTTER_VERSION"
+          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = "$FLUTTER_COMMIT"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+
+      - name: Install pinned Rust and Android toolchains
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.97.1 --profile minimal
+          rustup default 1.97.1
+          rustup target add \
+            aarch64-linux-android \
+            armv7-linux-androideabi \
+            x86_64-linux-android
+          android_sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          test -n "$android_sdk"
+          sdkmanager="$android_sdk/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$sdkmanager"
+          "$sdkmanager" \
+            "platforms;android-36" \
+            "build-tools;36.0.0" \
+            "ndk;29.0.14206865" \
+            "cmake;3.22.1"
+
+      - name: Restore fixed Android signing identity
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.USQUE_ANDROID_KEYSTORE_BASE64 }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.USQUE_ANDROID_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.USQUE_ANDROID_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.USQUE_ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for value in \
+            "$SIGNING_KEYSTORE_BASE64" \
+            "$SIGNING_STORE_PASSWORD" \
+            "$SIGNING_KEY_ALIAS" \
+            "$SIGNING_KEY_PASSWORD"; do
+            test -n "$value" || {
+              echo "::error::Fixed Android signing secrets are missing."
+              exit 1
+            }
+          done
+          keystore="$RUNNER_TEMP/voidline-release.jks"
+          printf '%s' "$SIGNING_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          chmod 600 "$keystore"
+          echo "USQUE_ANDROID_KEYSTORE=$keystore" >> "$GITHUB_ENV"
+
+      - name: Resolve locked Flutter packages
+        working-directory: apps/usque_gui
+        run: flutter --suppress-analytics pub get --enforce-lockfile
+
+      - name: Build fixed-signed split and universal Release APKs
+        working-directory: apps/usque_gui
+        env:
+          USQUE_ANDROID_ABI: all
+          USQUE_ANDROID_STORE_PASSWORD: ${{ secrets.USQUE_ANDROID_STORE_PASSWORD }}
+          USQUE_ANDROID_KEY_ALIAS: ${{ secrets.USQUE_ANDROID_KEY_ALIAS }}
+          USQUE_ANDROID_KEY_PASSWORD: ${{ secrets.USQUE_ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          flutter --suppress-analytics build apk \
+            --release \
+            --split-per-abi \
+            --target-platform android-arm,android-arm64,android-x64 \
+            --no-pub
+          flutter --suppress-analytics build apk \
+            --release \
+            --target-platform android-arm,android-arm64,android-x64 \
+            --no-pub
+
+      - name: Verify APK architectures, signatures and release hygiene
+        env:
+          ANDROID_SIGNER_SHA256: ${{ vars.ANDROID_SIGNER_SHA256 }}
+        run: |
+          set -euo pipefail
+          test -n "$ANDROID_SIGNER_SHA256"
+          android_sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          test -n "$android_sdk"
+          apksigner="$android_sdk/build-tools/36.0.0/apksigner"
+          test -x "$apksigner"
+          source_dir=apps/usque_gui/build/app/outputs/flutter-apk
+          base_version_code="$(sed -nE 's/^version: [^+]+\+([0-9]+)\r?$/\1/p' apps/usque_gui/pubspec.yaml)"
+          [[ "$base_version_code" =~ ^[1-9][0-9]*$ ]]
+          declare -A abi_codes=(
+            [app-arm64-v8a-release.apk]=2
+            [app-armeabi-v7a-release.apk]=1
+            [app-x86_64-release.apk]=4
+            [app-release.apk]=0
+          )
+          declare -A expected_abis=(
+            [app-arm64-v8a-release.apk]="arm64-v8a"
+            [app-armeabi-v7a-release.apk]="armeabi-v7a"
+            [app-x86_64-release.apk]="x86_64"
+            [app-release.apk]="arm64-v8a armeabi-v7a x86_64"
+          )
+          expected="${ANDROID_SIGNER_SHA256,,}"
+          for name in "${!expected_abis[@]}"; do
+            apk="$source_dir/$name"
+            test -s "$apk"
+            read -r -a package_abis <<< "${expected_abis[$name]}"
+            python tool/verify_android_apk.py --apk "$apk" \
+              --abis "${package_abis[@]}" \
+              --version-code "$((base_version_code * 1000 + abi_codes[$name]))" \
+              --aapt2 "$android_sdk/build-tools/36.0.0/aapt2" \
+              --zipalign "$android_sdk/build-tools/36.0.0/zipalign"
+            output="$("$apksigner" verify --verbose --print-certs "$apk")"
+            actual="$(
+              sed -nE 's/^Signer #1 certificate SHA-256 digest: ([0-9a-fA-F]+)$/\1/p' \
+                <<<"$output" | head -n1 | tr '[:upper:]' '[:lower:]'
+            )"
+            test "$actual" = "$expected" || {
+              echo "Unexpected Android signer for $name." >&2
+              exit 1
+            }
+          done
+
+      - name: Preserve fixed-name Android APKs
+        run: |
+          set -euo pipefail
+          output="$RUNNER_TEMP/android-release"
+          mkdir -p "$output"
+          source_dir=apps/usque_gui/build/app/outputs/flutter-apk
+          cp "$source_dir/app-arm64-v8a-release.apk" \
+            "$output/usque-$RELEASE_TAG-android-arm64-v8a.apk"
+          cp "$source_dir/app-x86_64-release.apk" \
+            "$output/usque-$RELEASE_TAG-android-x86_64.apk"
+          cp "$source_dir/app-armeabi-v7a-release.apk" \
+            "$output/usque-$RELEASE_TAG-android-armeabi-v7a.apk"
+          cp "$source_dir/app-release.apk" \
+            "$output/usque-$RELEASE_TAG-android-universal.apk"
+
+      - name: Upload signed Android APKs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: voidline-release-android
+          path: ${{ runner.temp }}/android-release/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Remove Android signing material
+        if: ${{ always() }}
+        run: rm -f "$RUNNER_TEMP/voidline-release.jks"
+
+  windows:
+    name: Signed Windows installer (${{ matrix.variant }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 360
+    permissions:
+      contents: read
+      actions: read
+      attestations: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: x64-v2
+            runner: windows-2025
+            rust_target: x86_64-pc-windows-msvc
+            flutter_arch: x64
+            wintun_arch: amd64
+            pe_arch: x64
+          - variant: arm64
+            runner: windows-11-arm
+            rust_target: aarch64-pc-windows-msvc
+            flutter_arch: arm64
+            wintun_arch: arm64
+            pe_arch: arm64
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install pinned Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12.10"
+
+      - name: Install pinned .NET SDK
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 8.0.412
+
+      - name: Install Flutter from pinned commit
+        shell: pwsh
+        run: |
+          $flutter = Join-Path $env:RUNNER_TEMP "flutter"
+          git init $flutter
+          git -C $flutter remote add origin https://github.com/flutter/flutter.git
+          $tagRef = "refs/tags/$($env:FLUTTER_VERSION)"
+          $refspec = "$($tagRef):$($tagRef)"
+          git -C $flutter fetch --depth 1 origin $refspec
+          git -C $flutter checkout --detach $tagRef
+          if ((git -C $flutter rev-parse HEAD) -ne $env:FLUTTER_COMMIT) {
+            throw "Flutter checkout does not match FLUTTER_COMMIT."
+          }
+          (Join-Path $flutter "bin") | Out-File -FilePath $env:GITHUB_PATH -Append
+          "USQUE_FLUTTER_ROOT=$flutter" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Build locked Rust binaries
+        shell: pwsh
+        run: |
+          rustup toolchain install 1.97.1 --profile minimal
+          rustup default 1.97.1
+          rustup target add "${{ matrix.rust_target }}"
+          & ./tool/build_windows_rust_release.ps1 -Variant "${{ matrix.variant }}"
+
+      - name: Restore reviewed attested Flutter Windows engine
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python tool/flutter_windows_engine.py verify-framework "$env:USQUE_FLUTTER_ROOT"
+          if ($LASTEXITCODE -ne 0) { throw "Flutter framework and engine recipe differ." }
+          $engineDirectory = Join-Path $env:RUNNER_TEMP ("release-engine-" + [Guid]::NewGuid().ToString("N"))
+          python tool/flutter_windows_release_engine.py restore `
+            --architecture "${{ matrix.flutter_arch }}" --destination $engineDirectory --commit "$env:GITHUB_SHA"
+          if ($LASTEXITCODE -ne 0) { throw "Reviewed engine artifact or provenance verification failed." }
+          "USQUE_FLUTTER_ENGINE_ROOT=$engineDirectory" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Build Flutter Windows Release
+        working-directory: apps/usque_gui
+        shell: pwsh
+        run: |
+          $engineSource = Join-Path $env:USQUE_FLUTTER_ENGINE_ROOT "flutter/engine/src"
+          $engineRecipe = Get-Content ../../tool/flutter_windows_engine_manifest.json -Raw | ConvertFrom-Json
+          $localEngine = $engineRecipe.architectures."${{ matrix.flutter_arch }}"
+          $engineArguments = @("--local-engine-src-path=$engineSource", "--local-engine=$localEngine", "--local-engine-host=$localEngine")
+          flutter --suppress-analytics @engineArguments pub get --enforce-lockfile
+          if ($LASTEXITCODE -ne 0) { throw "Flutter dependency resolution failed." }
+          & "../../tool/prepare_windows_plugin_junctions.ps1" -FlutterProject "."
+          flutter --suppress-analytics @engineArguments build windows --release --no-pub
+          if ($LASTEXITCODE -ne 0) { throw "Flutter Windows build failed." }
+
+      - name: Assemble unsigned application payload
+        shell: pwsh
+        run: |
+          $releaseDirectory = (
+            Resolve-Path "apps/usque_gui/build/windows/${{ matrix.flutter_arch }}/runner/Release"
+          ).Path
+          python tool/flutter_windows_release_engine.py verify-staged `
+            --dll (Join-Path $releaseDirectory "flutter_windows.dll") --build-root "$env:USQUE_FLUTTER_ENGINE_ROOT" `
+            --architecture "${{ matrix.flutter_arch }}" --commit "$env:GITHUB_SHA"
+          if ($LASTEXITCODE -ne 0) { throw "Application does not contain the verified patched engine." }
+          $payload = Join-Path $env:RUNNER_TEMP "usque-payload-${{ matrix.variant }}"
+          Copy-Item $releaseDirectory $payload -Recurse
+          Copy-Item "target/${{ matrix.rust_target }}/release/usque-engine.exe" $payload
+          Copy-Item "target/${{ matrix.rust_target }}/release/usque-agent.exe" $payload
+          Copy-Item "target/${{ matrix.rust_target }}/release/usque-uninstall.exe" $payload
+          Copy-Item "target/${{ matrix.rust_target }}/release/usque-update.exe" $payload
+          Copy-Item "third_party/wintun-0.14.1/wintun/bin/${{ matrix.wintun_arch }}/wintun.dll" $payload
+          & ./tool/verify_pe_architecture.ps1 -Root $payload -Architecture "${{ matrix.pe_arch }}"
+          $payload | Out-File -FilePath (Join-Path $env:RUNNER_TEMP "payload-path.txt")
+
+      - name: Import fixed Windows signing identity
+        shell: pwsh
+        env:
+          WINDOWS_SIGNING_PFX_BASE64: ${{ secrets.WINDOWS_SIGNING_PFX_BASE64 }}
+          WINDOWS_SIGNING_PFX_PASSWORD: ${{ secrets.WINDOWS_SIGNING_PFX_PASSWORD }}
+          WINDOWS_SIGNER_SHA256: ${{ vars.WINDOWS_SIGNER_SHA256 }}
+        run: |
+          if (
+            [string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_PFX_BASE64) -or
+            [string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_PFX_PASSWORD) -or
+            [string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNER_SHA256)
+          ) {
+            throw "Fixed Windows signing secrets or signer fingerprint are missing."
+          }
+          $pfx = Join-Path $env:RUNNER_TEMP "voidline-signing.pfx"
+          [IO.File]::WriteAllBytes(
+            $pfx,
+            [Convert]::FromBase64String($env:WINDOWS_SIGNING_PFX_BASE64)
+          )
+          $password = ConvertTo-SecureString `
+            $env:WINDOWS_SIGNING_PFX_PASSWORD `
+            -AsPlainText `
+            -Force
+          $imported = @(
+            Import-PfxCertificate `
+              -FilePath $pfx `
+              -CertStoreLocation Cert:\CurrentUser\My `
+              -Password $password `
+              -Exportable:$false
+          )
+          $certificate = $imported |
+            Where-Object { $_.HasPrivateKey } |
+            Select-Object -First 1
+          if ($null -eq $certificate) {
+            throw "PFX does not contain one private code-signing identity."
+          }
+          "USQUE_CERT_THUMBPRINT=$($certificate.Thumbprint)" | Out-File $env:GITHUB_ENV -Append
+          $sha = [Security.Cryptography.SHA256]::Create()
+          try {
+            $rawFingerprint = (
+              $sha.ComputeHash($certificate.GetRawCertData()) |
+                ForEach-Object { $_.ToString("X2") }
+            ) -join ""
+          } finally {
+            $sha.Dispose()
+          }
+          if (
+            -not [StringComparer]::OrdinalIgnoreCase.Equals(
+              $rawFingerprint,
+              $env:WINDOWS_SIGNER_SHA256
+            )
+          ) {
+            throw "PFX signer does not match WINDOWS_SIGNER_SHA256."
+          }
+          $toolArch = if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") { "arm64" } else { "x64" }
+          $signTool = Get-ChildItem `
+            "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\$toolArch\signtool.exe" |
+            Sort-Object FullName -Descending |
+            Select-Object -First 1
+          if ($null -eq $signTool) { throw "SignTool was not found." }
+          "USQUE_SIGNTOOL=$($signTool.FullName)" | Out-File $env:GITHUB_ENV -Append
+          "WINDOWS_SIGNER_SHA256=$($env:WINDOWS_SIGNER_SHA256)" | Out-File $env:GITHUB_ENV -Append
+
+      - name: Sign and verify every project binary
+        shell: pwsh
+        run: |
+          $payload = Get-Content (Join-Path $env:RUNNER_TEMP "payload-path.txt")
+          $officialWintun = [IO.Path]::GetFullPath((Join-Path $payload "wintun.dll"))
+          $binaries = Get-ChildItem $payload -File -Recurse |
+            Where-Object { $_.Extension -in ".exe", ".dll" }
+          foreach ($binary in $binaries) {
+            if (
+              [StringComparer]::OrdinalIgnoreCase.Equals(
+                [IO.Path]::GetFullPath($binary.FullName),
+                $officialWintun
+              )
+            ) {
+              continue
+            }
+            & $env:USQUE_SIGNTOOL sign `
+              /sha1 $env:USQUE_CERT_THUMBPRINT `
+              /s My `
+              /fd SHA256 `
+              /tr $env:WINDOWS_TIMESTAMP_URL `
+              /td SHA256 `
+              $binary.FullName
+            if ($LASTEXITCODE -ne 0) { throw "Signing failed for $($binary.FullName)." }
+            & ./tool/verify_windows_authenticode.ps1 `
+              -Path $binary.FullName `
+              -SignerSha256 $env:WINDOWS_SIGNER_SHA256 `
+              -AllowPinnedUntrustedRoot | Out-Null
+          }
+
+      - name: Build, inspect, and ICE-validate MSI language set
+        shell: pwsh
+        run: |
+          $payload = Get-Content (Join-Path $env:RUNNER_TEMP "payload-path.txt")
+          $output = Join-Path $env:RUNNER_TEMP "windows-release"
+          $working = Join-Path $env:RUNNER_TEMP "windows-installer-${{ matrix.variant }}"
+          & ./tool/build_windows_installer_payload.ps1 `
+            -Variant "${{ matrix.variant }}" `
+            -AppDirectory $payload `
+            -OutputDirectory $output `
+            -WorkingDirectory $working `
+            -SignerSha256 $env:WINDOWS_SIGNER_SHA256 `
+            -Version $env:RELEASE_TAG `
+            -AllowPinnedUntrustedRoot
+
+      - name: Sign and verify update MSI
+        shell: pwsh
+        run: |
+          $msi = Join-Path $env:RUNNER_TEMP "windows-release/usque-$($env:RELEASE_TAG)-windows-${{ matrix.variant }}.msi"
+          if (-not (Test-Path -LiteralPath $msi -PathType Leaf)) { throw "MSI was not produced: $msi" }
+          & $env:USQUE_SIGNTOOL sign `
+            /sha1 $env:USQUE_CERT_THUMBPRINT /s My /fd SHA256 `
+            /tr $env:WINDOWS_TIMESTAMP_URL /td SHA256 $msi
+          if ($LASTEXITCODE -ne 0) { throw "MSI signing failed." }
+          & ./tool/verify_windows_authenticode.ps1 `
+            -Path $msi -SignerSha256 $env:WINDOWS_SIGNER_SHA256 -AllowPinnedUntrustedRoot | Out-Null
+
+      - name: Build and sign native setup interface
+        shell: pwsh
+        run: |
+          $directory = Join-Path $env:RUNNER_TEMP "windows-bootstrapper-${{ matrix.variant }}"
+          & ./tool/build_windows_bootstrapper.ps1 `
+            -Variant "${{ matrix.variant }}" `
+            -OutputDirectory $directory `
+            -Test
+          $bootstrapper = Join-Path $directory "usque-setup.exe"
+          & $env:USQUE_SIGNTOOL sign `
+            /sha1 $env:USQUE_CERT_THUMBPRINT /s My /fd SHA256 `
+            /tr $env:WINDOWS_TIMESTAMP_URL /td SHA256 $bootstrapper
+          if ($LASTEXITCODE -ne 0) { throw "Native setup interface signing failed." }
+          & ./tool/verify_windows_authenticode.ps1 `
+            -Path $bootstrapper -SignerSha256 $env:WINDOWS_SIGNER_SHA256 -AllowPinnedUntrustedRoot | Out-Null
+
+      - name: Build localized installer bundle
+        shell: pwsh
+        run: |
+          $msi = Join-Path $env:RUNNER_TEMP "windows-release/usque-$($env:RELEASE_TAG)-windows-${{ matrix.variant }}.msi"
+          $transforms = Join-Path $env:RUNNER_TEMP "windows-installer-${{ matrix.variant }}/transforms"
+          $unsignedDirectory = Join-Path $env:RUNNER_TEMP "windows-bundle-unsigned-${{ matrix.variant }}"
+          $unsignedBundle = Join-Path $unsignedDirectory "usque-$($env:RELEASE_TAG)-windows-${{ matrix.variant }}.exe"
+          & ./tool/build_windows_bundle.ps1 `
+            -Variant "${{ matrix.variant }}" `
+            -MsiPath $msi `
+            -BootstrapperPath (Join-Path $env:RUNNER_TEMP "windows-bootstrapper-${{ matrix.variant }}/usque-setup.exe") `
+            -TransformDirectory $transforms `
+            -OutputPath $unsignedBundle `
+            -SignerSha256 $env:WINDOWS_SIGNER_SHA256 `
+            -Version $env:RELEASE_TAG `
+            -AllowPinnedUntrustedRoot
+
+      - name: Sign Burn engine and final installer bundle
+        shell: pwsh
+        run: |
+          $unsignedBundle = Join-Path $env:RUNNER_TEMP "windows-bundle-unsigned-${{ matrix.variant }}/usque-$($env:RELEASE_TAG)-windows-${{ matrix.variant }}.exe"
+          $engine = Join-Path $env:RUNNER_TEMP "usque-burn-engine-${{ matrix.variant }}.exe"
+          $bundle = Join-Path $env:RUNNER_TEMP "windows-release/usque-$($env:RELEASE_TAG)-windows-${{ matrix.variant }}.exe"
+          dotnet tool run wix -- burn detach $unsignedBundle -engine $engine
+          if ($LASTEXITCODE -ne 0) { throw "Burn engine detach failed." }
+          & $env:USQUE_SIGNTOOL sign `
+            /sha1 $env:USQUE_CERT_THUMBPRINT /s My /fd SHA256 `
+            /tr $env:WINDOWS_TIMESTAMP_URL /td SHA256 $engine
+          if ($LASTEXITCODE -ne 0) { throw "Burn engine signing failed." }
+          & ./tool/verify_windows_authenticode.ps1 `
+            -Path $engine -SignerSha256 $env:WINDOWS_SIGNER_SHA256 -AllowPinnedUntrustedRoot | Out-Null
+          dotnet tool run wix -- burn reattach $unsignedBundle -engine $engine -out $bundle
+          if ($LASTEXITCODE -ne 0) { throw "Burn engine reattach failed." }
+          & $env:USQUE_SIGNTOOL sign `
+            /sha1 $env:USQUE_CERT_THUMBPRINT /s My /fd SHA256 `
+            /tr $env:WINDOWS_TIMESTAMP_URL /td SHA256 $bundle
+          if ($LASTEXITCODE -ne 0) { throw "Bundle signing failed." }
+          & ./tool/verify_windows_bundle.ps1 `
+            -BundlePath $bundle `
+            -Variant "${{ matrix.variant }}" `
+            -Version $env:RELEASE_TAG `
+            -SignerSha256 $env:WINDOWS_SIGNER_SHA256 `
+            -VerifyAuthenticode `
+            -AllowPinnedUntrustedRoot | Out-Null
+
+      - name: Upload signed Windows installer
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: voidline-release-windows-${{ matrix.variant }}
+          path: |
+            ${{ runner.temp }}/windows-release/*.msi
+            ${{ runner.temp }}/windows-release/*.exe
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Remove Windows signing identity
+        if: ${{ always() }}
+        shell: pwsh
+        run: |
+          try {
+            $thumbprint = $env:USQUE_CERT_THUMBPRINT
+            if (-not [string]::IsNullOrWhiteSpace($thumbprint)) {
+              $path = "Cert:\CurrentUser\My\$thumbprint"
+              if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -DeleteKey -Force }
+            }
+          } finally {
+            $pfx = Join-Path $env:RUNNER_TEMP "voidline-signing.pfx"
+            if (Test-Path -LiteralPath $pfx) { Remove-Item -LiteralPath $pfx -Force }
+          }

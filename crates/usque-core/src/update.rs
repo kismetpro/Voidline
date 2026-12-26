@@ -16,11 +16,9 @@ use reqwest::{
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-const RELEASES_ENDPOINT: &str =
-    "https://api.github.com/repos/GeorgeXie2333/usque-app/releases/latest";
-const RELEASE_URL_PREFIX: &str = "https://github.com/GeorgeXie2333/usque-app/releases/";
-const RELEASE_DOWNLOAD_PREFIX: &str =
-    "https://github.com/GeorgeXie2333/usque-app/releases/download/";
+const RELEASES_ENDPOINT: &str = "https://api.github.com/repos/kismetpro/Voidline/releases/latest";
+const RELEASE_URL_PREFIX: &str = "https://github.com/kismetpro/Voidline/releases/";
+const RELEASE_DOWNLOAD_PREFIX: &str = "https://github.com/kismetpro/Voidline/releases/download/";
 const MAX_RELEASE_RESPONSE_BYTES: u64 = 512 * 1024;
 const MAX_RELEASE_MANIFEST_BYTES: u64 = 64 * 1024;
 const MAX_UPDATE_PACKAGE_BYTES: u64 = 512 * 1024 * 1024;
@@ -144,7 +142,7 @@ impl UpdateChecker {
         headers.insert(
             USER_AGENT,
             HeaderValue::from_static(concat!(
-                "Usque/",
+                "Voidline/",
                 env!("CARGO_PKG_VERSION"),
                 " update-check"
             )),
@@ -772,7 +770,7 @@ mod tests {
         invalid.push(release_json("not-semver"));
         for url in [
             "https://attacker.invalid/release",
-            "https://github.com/GeorgeXie2333/usque-app/releases/tag/v9.0.0",
+            "https://github.com/kismetpro/Voidline/releases/tag/v9.0.0",
         ] {
             let mut release = release_json("v0.3.1");
             release["html_url"] = serde_json::json!(url);
