@@ -49,7 +49,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   void _find() {
     _searchFocus.requestFocus();
-    _search.selection = TextSelection(baseOffset: 0, extentOffset: _search.text.length);
+    _search.selection = TextSelection(
+      baseOffset: 0,
+      extentOffset: _search.text.length,
+    );
     final field = _searchFocus.context;
     if (field != null) Scrollable.ensureVisible(field);
   }
@@ -123,448 +126,465 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
 
     final groups = <Widget>[
-                group(strings.get('profiles'),
-                  [
-                    link(LinkRow(
-                      key: const ValueKey('settings-scenes'),
-                      icon: LucideIcons.layers3,
-                      title: strings.get('scenario_scenes'),
-                      subtitle: strings.get('profiles_subtitle'),
-                      onTap: () {
-                        controller.setProfilesTab(ProfilesTab.scenes);
-                        _open(
-                          context,
-                          ProfilesScreen(
-                            controller: controller,
-                            embedded: true,
-                          ),
-                        );
-                      },
-                    )),
-                    if (controller.endpointSubscriptions.supported)
-                      link(LinkRow(
-                        key: const ValueKey('settings-subscriptions'),
-                        icon: LucideIcons.listChecks,
-                        title: strings.get('sub_tab_label'),
-                        onTap: () {
-                          controller.setProfilesTab(ProfilesTab.subscriptions);
-                          _open(
-                            context,
-                            ProfilesScreen(
-                              controller: controller,
-                              embedded: true,
+      group(strings.get('profiles'), [
+        link(
+          LinkRow(
+            key: const ValueKey('settings-scenes'),
+            icon: LucideIcons.layers3,
+            title: strings.get('scenario_scenes'),
+            subtitle: strings.get('profiles_subtitle'),
+            onTap: () {
+              controller.setProfilesTab(ProfilesTab.scenes);
+              _open(
+                context,
+                ProfilesScreen(controller: controller, embedded: true),
+              );
+            },
+          ),
+        ),
+        if (controller.endpointSubscriptions.supported)
+          link(
+            LinkRow(
+              key: const ValueKey('settings-subscriptions'),
+              icon: LucideIcons.listChecks,
+              title: strings.get('sub_tab_label'),
+              onTap: () {
+                controller.setProfilesTab(ProfilesTab.subscriptions);
+                _open(
+                  context,
+                  ProfilesScreen(controller: controller, embedded: true),
+                );
+              },
+            ),
+          ),
+        link(
+          LinkRow(
+            key: const ValueKey('settings-accounts'),
+            icon: LucideIcons.users,
+            title: strings.get('profiles_manage_accounts'),
+            subtitle: strings.accountName(controller.activeProfile),
+            onTap: () => _open(context, AccountsPage(controller: controller)),
+          ),
+        ),
+      ]),
+      group(strings.get('connection_protection_group'), [
+        setting(
+          ['auto_connect'],
+          ContentSection(
+            padding: RowInsets.tile,
+            child: SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              secondary: const RowLeadingIcon(LucideIcons.zap),
+              title: Text(strings.get('auto_connect')),
+              value: controller.activeProfile.autoConnect,
+              onChanged: (value) => controller.updateNetwork(
+                controller.activeProfile.copyWith(autoConnect: value),
+                changedFields: const ['auto_connect'],
+              ),
+            ),
+          ),
+        ),
+        setting(
+          [
+            'kill_switch',
+            android ? 'kill_switch_help_android' : 'kill_switch_help',
+          ],
+          ContentSection(
+            padding: RowInsets.tile,
+            child: SwitchListTile(
+              key: const ValueKey('settings-kill-switch-row'),
+              contentPadding: EdgeInsets.zero,
+              secondary: const RowLeadingIcon(LucideIcons.shieldCheck),
+              title: Text(strings.get('kill_switch')),
+              subtitle: Text(
+                strings.get(
+                  android
+                      ? 'kill_switch_help_android'
+                      : defaultTargetPlatform == TargetPlatform.macOS &&
+                            !controller.tunnelOutputSupported
+                      ? 'macos_kill_switch_unavailable'
+                      : 'kill_switch_help',
+                ),
+              ),
+              value: controller.activeProfile.killSwitch,
+              onChanged: _savingKillSwitch || controller.networkShortcutsLocked
+                  ? null
+                  : _setKillSwitch,
+            ),
+          ),
+        ),
+        if (android)
+          link(
+            LinkRow(
+              icon: LucideIcons.shield,
+              title: strings.get('always_on_vpn'),
+              subtitle: strings.get('always_on_vpn_help'),
+              onTap: controller.openAlwaysOnVpnSettings,
+            ),
+          ),
+        if (controller.supportsMacosServiceMaintenance)
+          setting([
+            'macos_service_title',
+          ], MacosServiceSection(controller: controller)),
+        if (controller.supportsLinuxServiceMaintenance)
+          setting([
+            'linux_service_title',
+          ], LinuxServiceSection(controller: controller)),
+        link(
+          LinkRow(
+            icon: LucideIcons.slidersHorizontal,
+            title: strings.get('advanced'),
+            subtitle: strings.get('advanced_subtitle'),
+            onTap: () =>
+                _open(context, AdvancedSettingsScreen(controller: controller)),
+          ),
+        ),
+      ]),
+      group(strings.get('proxy_routing_group'), [
+        if (desktop && controller.supportsTunnelHosting)
+          link(
+            LinkRow(
+              icon: LucideIcons.cloud,
+              title: 'Cloudflare Tunnel',
+              subtitle: controller.activeTunnelHosts == 0
+                  ? strings.get('tunnelIntro')
+                  : '${strings.get('tunnelRunning')} · ${controller.activeTunnelHosts}',
+              onTap: () =>
+                  _open(context, TunnelHostsScreen(controller: controller)),
+            ),
+          ),
+        link(
+          LinkRow(
+            key: const ValueKey('settings-proxy'),
+            icon: LucideIcons.network,
+            title: strings.get('proxy'),
+            subtitle: strings.get('proxy_subtitle'),
+            onTap: () => _open(
+              context,
+              ProxyScreen(controller: controller, showBack: true),
+            ),
+          ),
+        ),
+        link(
+          LinkRow(
+            icon: LucideIcons.route,
+            title: strings.get('geo_direct'),
+            subtitle: _bypassSummary(controller),
+            onTap: () =>
+                _open(context, GeoDirectSettingsScreen(controller: controller)),
+          ),
+        ),
+        if (android || controller.supportsDesktopPerApp)
+          link(
+            LinkRow(
+              icon: LucideIcons.layers3,
+              title: strings.get('per_app_proxy'),
+              subtitle: !android
+                  ? strings.get('desktop_per_app_selection')
+                  : switch (controller.perAppProxy.mode) {
+                      PerAppMode.off => strings.get('per_app_proxy_off'),
+                      PerAppMode.include =>
+                        strings
+                            .get('per_app_proxy_on')
+                            .replaceAll(
+                              '{count}',
+                              '${controller.perAppProxy.packageNames.length}',
                             ),
-                          );
-                        },
-                      )),
-                    link(LinkRow(
-                      key: const ValueKey('settings-accounts'),
-                      icon: LucideIcons.users,
-                      title: strings.get('profiles_manage_accounts'),
-                      subtitle: strings.accountName(controller.activeProfile),
-                      onTap: () =>
-                          _open(context, AccountsPage(controller: controller)),
-                    )),
-                  ],
-                ),
-                group(strings.get('connection_protection_group'),
-                  [
-                    setting(['auto_connect'], ContentSection(
-                      padding: RowInsets.tile,
-                      child: SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        secondary: const RowLeadingIcon(LucideIcons.zap),
-                        title: Text(strings.get('auto_connect')),
-                        value: controller.activeProfile.autoConnect,
-                        onChanged: (value) => controller.updateNetwork(
-                          controller.activeProfile.copyWith(autoConnect: value),
-                          changedFields: const ['auto_connect'],
-                        ),
-                      ),
-                    )),
-                    setting(['kill_switch', android ? 'kill_switch_help_android' : 'kill_switch_help'], ContentSection(
-                      padding: RowInsets.tile,
-                      child: SwitchListTile(
-                        key: const ValueKey('settings-kill-switch-row'),
-                        contentPadding: EdgeInsets.zero,
-                        secondary: const RowLeadingIcon(
-                          LucideIcons.shieldCheck,
-                        ),
-                        title: Text(strings.get('kill_switch')),
-                        subtitle: Text(
-                          strings.get(
-                            android
-                                ? 'kill_switch_help_android'
-                                : defaultTargetPlatform ==
-                                          TargetPlatform.macOS &&
-                                      !controller.tunnelOutputSupported
-                                ? 'macos_kill_switch_unavailable'
-                                : 'kill_switch_help',
-                          ),
-                        ),
-                        value: controller.activeProfile.killSwitch,
-                        onChanged:
-                            _savingKillSwitch ||
-                                controller.networkShortcutsLocked
-                            ? null
-                            : _setKillSwitch,
-                      ),
-                    )),
-                    if (android)
-                      link(LinkRow(
-                        icon: LucideIcons.shield,
-                        title: strings.get('always_on_vpn'),
-                        subtitle: strings.get('always_on_vpn_help'),
-                        onTap: controller.openAlwaysOnVpnSettings,
-                      )),
-                    if (controller.supportsMacosServiceMaintenance)
-                      setting(['macos_service_title'], MacosServiceSection(controller: controller)),
-                    if (controller.supportsLinuxServiceMaintenance)
-                      setting(['linux_service_title'], LinuxServiceSection(controller: controller)),
-                    link(LinkRow(
-                      icon: LucideIcons.slidersHorizontal,
-                      title: strings.get('advanced'),
-                      subtitle: strings.get('advanced_subtitle'),
-                      onTap: () => _open(
-                        context,
-                        AdvancedSettingsScreen(controller: controller),
-                      ),
-                    )),
-                  ],
-                ),
-                group(strings.get('proxy_routing_group'),
-                  [
-                    if (desktop && controller.supportsTunnelHosting)
-                      link(LinkRow(
-                        icon: LucideIcons.cloud,
-                        title: 'Cloudflare Tunnel',
-                        subtitle: controller.activeTunnelHosts == 0
-                            ? strings.get('tunnelIntro')
-                            : '${strings.get('tunnelRunning')} · ${controller.activeTunnelHosts}',
-                        onTap: () => _open(
-                          context,
-                          TunnelHostsScreen(controller: controller),
-                        ),
-                      )),
-                    link(LinkRow(
-                      key: const ValueKey('settings-proxy'),
-                      icon: LucideIcons.network,
-                      title: strings.get('proxy'),
-                      subtitle: strings.get('proxy_subtitle'),
-                      onTap: () => _open(
-                        context,
-                        ProxyScreen(controller: controller, showBack: true),
-                      ),
-                    )),
-                    link(LinkRow(
-                      icon: LucideIcons.route,
-                      title: strings.get('geo_direct'),
-                      subtitle: _bypassSummary(controller),
-                      onTap: () => _open(
-                        context,
-                        GeoDirectSettingsScreen(controller: controller),
-                      ),
-                    )),
-                    if (android || controller.supportsDesktopPerApp)
-                      link(LinkRow(
-                        icon: LucideIcons.layers3,
-                        title: strings.get('per_app_proxy'),
-                        subtitle: !android
-                            ? strings.get('desktop_per_app_selection')
-                            : switch (controller.perAppProxy.mode) {
-                                PerAppMode.off => strings.get(
-                                  'per_app_proxy_off',
-                                ),
-                                PerAppMode.include =>
-                                  strings
-                                      .get('per_app_proxy_on')
-                                      .replaceAll(
-                                        '{count}',
-                                        '${controller.perAppProxy.packageNames.length}',
-                                      ),
-                                PerAppMode.exclude =>
-                                  strings
-                                      .get('per_app_bypass_on')
-                                      .replaceAll(
-                                        '{count}',
-                                        '${controller.perAppProxy.bypassPackageNames.length}',
-                                      ),
-                              },
-                        onTap: () => _open(
-                          context,
-                          PerAppProxyScreen(controller: controller),
-                        ),
-                      )),
-                  ],
-                ),
-                group(strings.get('tools_group'),
-                  [
-                    if (controller.engineCapabilities?.networkQuality ?? false)
-                      link(LinkRow(
-                        icon: LucideIcons.gauge,
-                        title: strings.get('network_quality'),
-                        subtitle: strings.get('nq_subtitle'),
-                        onTap: () => _open(
-                          context,
-                          NetworkQualityScreen(controller: controller),
-                        ),
-                      )),
-                    link(LinkRow(
-                      icon: LucideIcons.activity,
-                      title: strings.get('diagnostics'),
-                      subtitle: strings.get('diagnostics_subtitle'),
-                      onTap: () => _open(
-                        context,
-                        DiagnosticsScreen(controller: controller),
-                      ),
-                    )),
-                  ],
-                ),
-                group(strings.get('application_group'),
-                  [
-                    setting(['theme', 'theme_system', 'theme_light', 'theme_dark'], ContentSection(
-                      padding: RowInsets.row,
-                      child: _SettingRow(
-                        icon: LucideIcons.sunMoon,
-                        title: strings.get('theme'),
-                        control: _Picker<ThemePreference>(
-                          semanticLabel: strings.get('theme'),
-                          value: controller.themePreference,
-                          values: ThemePreference.values,
-                          onChanged: (value) =>
-                              _savePreference(controller.setTheme(value)),
-                          labelOf: (value) => strings.get(switch (value) {
-                            ThemePreference.system => 'theme_system',
-                            ThemePreference.light => 'theme_light',
-                            ThemePreference.dark => 'theme_dark',
-                          }),
-                        ),
-                      ),
-                    )),
-                    setting(['dynamic_color', 'dynamic_color_help'], ContentSection(
-                      padding: RowInsets.tile,
-                      child: SwitchListTile(
-                        key: const ValueKey('settings-dynamic-color-row'),
-                        contentPadding: EdgeInsets.zero,
-                        secondary: const RowLeadingIcon(LucideIcons.palette),
-                        title: Text(strings.get('dynamic_color')),
-                        subtitle: Text(strings.get('dynamic_color_help')),
-                        value: controller.dynamicColorEnabled,
-                        onChanged: controller.setDynamicColorEnabled,
-                      ),
-                    )),
-                    setting(['language'], ContentSection(
-                      padding: RowInsets.row,
-                      child: _SettingRow(
-                        icon: LucideIcons.languages,
-                        title: strings.get('language'),
-                        control: _Picker<LocalePreference>(
-                          semanticLabel: strings.get('language'),
-                          value: controller.localePreference,
-                          values: LocalePreference.pickerOrder,
-                          onChanged: (value) =>
-                              _savePreference(controller.setLocale(value)),
-                          labelOf: (value) =>
-                              strings.get(value.languageLabelKey),
-                        ),
-                      ),
-                    )),
-                    setting(['start_on_boot'], ContentSection(
-                      padding: RowInsets.tile,
-                      child: SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        secondary: const RowLeadingIcon(LucideIcons.power),
-                        title: Text(strings.get('start_on_boot')),
-                        subtitle: android
-                            ? Text(strings.get('start_on_boot_android'))
-                            : null,
-                        value: controller.startOnBoot,
-                        onChanged: controller.setStartOnBoot,
-                      ),
-                    )),
-                    if (android)
-                      setting(['hide_from_recents', 'hide_from_recents_help'], ContentSection(
-                        padding: RowInsets.tile,
-                        children: [
-                          SwitchListTile(
-                            key: const ValueKey('settings-hide-recents'),
-                            contentPadding: EdgeInsets.zero,
-                            secondary: const RowLeadingIcon(
-                              LucideIcons.layers3,
+                      PerAppMode.exclude =>
+                        strings
+                            .get('per_app_bypass_on')
+                            .replaceAll(
+                              '{count}',
+                              '${controller.perAppProxy.bypassPackageNames.length}',
                             ),
-                            title: Text(strings.get('hide_from_recents')),
-                            subtitle: Text(
-                              controller.recentsSettingsError
-                                  ? strings.get('hide_recents_failed')
-                                  : !controller.hideFromRecentsKnown
-                                  ? strings.get('hide_recents_loading')
-                                  : strings.get('hide_from_recents_help'),
-                            ),
-                            value: controller.hideFromRecents,
-                            onChanged: controller.canSetHideFromRecents
-                                ? controller.setHideFromRecents
-                                : null,
-                          ),
-                          if (controller.recentsSettingsError)
-                            Align(
-                              alignment: AlignmentDirectional.centerEnd,
-                              child: TextButton(
-                                key: const ValueKey('settings-recents-retry'),
-                                onPressed: controller.canRefreshRecents
-                                    ? controller.refreshHideFromRecents
-                                    : null,
-                                child: Text(strings.get('retry')),
-                              ),
-                            ),
-                        ],
-                      )),
-                    if (desktop)
-                      setting(['close_to_tray'], ContentSection(
-                        padding: RowInsets.tile,
-                        child: SwitchListTile(
-                          contentPadding: EdgeInsets.zero,
-                          secondary: const RowLeadingIcon(
-                            LucideIcons.panelTopClose,
-                          ),
-                          title: Text(strings.get('close_to_tray')),
-                          subtitle: controller.trayAvailable
-                              ? null
-                              : Text(strings.get('linux_tray_unavailable')),
-                          value: controller.closeToTray,
-                          onChanged: controller.trayAvailable
-                              ? controller.setCloseToTray
-                              : null,
-                        ),
-                      )),
-                    if (android)
-                      link(LinkRow(
-                        icon: LucideIcons.panelTop,
-                        title: strings.get('add_quick_settings_tile'),
-                        subtitle: strings.get('add_quick_settings_tile_help'),
-                        onTap: controller.requestAddQuickSettingsTile,
-                      )),
-                    setting(['check_updates', 'check_now', 'update_startup_description'], ContentSection(
-                      padding: RowInsets.tile.copyWith(bottom: 12),
-                      children: <Widget>[
-                        SwitchListTile(
-                          contentPadding: EdgeInsets.zero,
-                          secondary: const RowLeadingIcon(LucideIcons.bell),
-                          title: Text(strings.get('check_updates')),
-                          subtitle: Text(
-                            strings.get('update_startup_description'),
-                          ),
-                          value: controller.updateChecksEnabled,
-                          onChanged: (value) => _savePreference(
-                            controller.setUpdateChecks(value),
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        _UpdateActions(controller: controller),
-                      ],
-                    )),
-                    link(LinkRow(
-                      key: const ValueKey('settings-about'),
-                      icon: LucideIcons.info,
-                      title: MaterialLocalizations.of(
-                        context,
-                      ).aboutListTileTitle('Voidline'),
-                      onTap: () =>
-                          _open(context, AboutScreen(controller: controller)),
-                    )),
-                  ],
+                    },
+              onTap: () =>
+                  _open(context, PerAppProxyScreen(controller: controller)),
+            ),
+          ),
+      ]),
+      group(strings.get('tools_group'), [
+        if (controller.engineCapabilities?.networkQuality ?? false)
+          link(
+            LinkRow(
+              icon: LucideIcons.gauge,
+              title: strings.get('network_quality'),
+              subtitle: strings.get('nq_subtitle'),
+              onTap: () =>
+                  _open(context, NetworkQualityScreen(controller: controller)),
+            ),
+          ),
+        link(
+          LinkRow(
+            icon: LucideIcons.activity,
+            title: strings.get('diagnostics'),
+            subtitle: strings.get('diagnostics_subtitle'),
+            onTap: () =>
+                _open(context, DiagnosticsScreen(controller: controller)),
+          ),
+        ),
+      ]),
+      group(strings.get('application_group'), [
+        setting(
+          ['theme', 'theme_system', 'theme_light', 'theme_dark'],
+          ContentSection(
+            padding: RowInsets.row,
+            child: _SettingRow(
+              icon: LucideIcons.sunMoon,
+              title: strings.get('theme'),
+              control: _Picker<ThemePreference>(
+                semanticLabel: strings.get('theme'),
+                value: controller.themePreference,
+                values: ThemePreference.values,
+                onChanged: (value) =>
+                    _savePreference(controller.setTheme(value)),
+                labelOf: (value) => strings.get(switch (value) {
+                  ThemePreference.system => 'theme_system',
+                  ThemePreference.light => 'theme_light',
+                  ThemePreference.dark => 'theme_dark',
+                }),
+              ),
+            ),
+          ),
+        ),
+        setting(
+          ['dynamic_color', 'dynamic_color_help'],
+          ContentSection(
+            padding: RowInsets.tile,
+            child: SwitchListTile(
+              key: const ValueKey('settings-dynamic-color-row'),
+              contentPadding: EdgeInsets.zero,
+              secondary: const RowLeadingIcon(LucideIcons.palette),
+              title: Text(strings.get('dynamic_color')),
+              subtitle: Text(strings.get('dynamic_color_help')),
+              value: controller.dynamicColorEnabled,
+              onChanged: controller.setDynamicColorEnabled,
+            ),
+          ),
+        ),
+        setting(
+          ['language'],
+          ContentSection(
+            padding: RowInsets.row,
+            child: _SettingRow(
+              icon: LucideIcons.languages,
+              title: strings.get('language'),
+              control: _Picker<LocalePreference>(
+                semanticLabel: strings.get('language'),
+                value: controller.localePreference,
+                values: LocalePreference.pickerOrder,
+                onChanged: (value) =>
+                    _savePreference(controller.setLocale(value)),
+                labelOf: (value) => strings.get(value.languageLabelKey),
+              ),
+            ),
+          ),
+        ),
+        setting(
+          ['start_on_boot'],
+          ContentSection(
+            padding: RowInsets.tile,
+            child: SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              secondary: const RowLeadingIcon(LucideIcons.power),
+              title: Text(strings.get('start_on_boot')),
+              subtitle: android
+                  ? Text(strings.get('start_on_boot_android'))
+                  : null,
+              value: controller.startOnBoot,
+              onChanged: controller.setStartOnBoot,
+            ),
+          ),
+        ),
+        if (android)
+          setting(
+            ['hide_from_recents', 'hide_from_recents_help'],
+            ContentSection(
+              padding: RowInsets.tile,
+              children: [
+                SwitchListTile(
+                  key: const ValueKey('settings-hide-recents'),
+                  contentPadding: EdgeInsets.zero,
+                  secondary: const RowLeadingIcon(LucideIcons.layers3),
+                  title: Text(strings.get('hide_from_recents')),
+                  subtitle: Text(
+                    controller.recentsSettingsError
+                        ? strings.get('hide_recents_failed')
+                        : !controller.hideFromRecentsKnown
+                        ? strings.get('hide_recents_loading')
+                        : strings.get('hide_from_recents_help'),
+                  ),
+                  value: controller.hideFromRecents,
+                  onChanged: controller.canSetHideFromRecents
+                      ? controller.setHideFromRecents
+                      : null,
                 ),
+                if (controller.recentsSettingsError)
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: TextButton(
+                      key: const ValueKey('settings-recents-retry'),
+                      onPressed: controller.canRefreshRecents
+                          ? controller.refreshHideFromRecents
+                          : null,
+                      child: Text(strings.get('retry')),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        if (desktop)
+          setting(
+            ['close_to_tray'],
+            ContentSection(
+              padding: RowInsets.tile,
+              child: SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                secondary: const RowLeadingIcon(LucideIcons.panelTopClose),
+                title: Text(strings.get('close_to_tray')),
+                subtitle: controller.trayAvailable
+                    ? null
+                    : Text(strings.get('linux_tray_unavailable')),
+                value: controller.closeToTray,
+                onChanged: controller.trayAvailable
+                    ? controller.setCloseToTray
+                    : null,
+              ),
+            ),
+          ),
+        if (android)
+          link(
+            LinkRow(
+              icon: LucideIcons.panelTop,
+              title: strings.get('add_quick_settings_tile'),
+              subtitle: strings.get('add_quick_settings_tile_help'),
+              onTap: controller.requestAddQuickSettingsTile,
+            ),
+          ),
+        setting(
+          ['check_updates', 'check_now', 'update_startup_description'],
+          ContentSection(
+            padding: RowInsets.tile.copyWith(bottom: 12),
+            children: <Widget>[
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                secondary: const RowLeadingIcon(LucideIcons.bell),
+                title: Text(strings.get('check_updates')),
+                subtitle: Text(strings.get('update_startup_description')),
+                value: controller.updateChecksEnabled,
+                onChanged: (value) =>
+                    _savePreference(controller.setUpdateChecks(value)),
+              ),
+              const SizedBox(height: 6),
+              _UpdateActions(controller: controller),
+            ],
+          ),
+        ),
+        link(
+          LinkRow(
+            key: const ValueKey('settings-about'),
+            icon: LucideIcons.info,
+            title: MaterialLocalizations.of(
+              context,
+            ).aboutListTileTitle('Voidline'),
+            onTap: () => _open(context, AboutScreen(controller: controller)),
+          ),
+        ),
+      ]),
     ];
     return PageShortcut(
       activator: primaryDesktopShortcut(LogicalKeyboardKey.keyF),
       onInvoke: _find,
       child: PageFrame(
-      title: strings.get('settings'),
-      contentWidth: 880,
-      actions: [
-        SizedBox(
-          width: 360,
-          child: CallbackShortcuts(
-            bindings: {
-              const SingleActivator(LogicalKeyboardKey.escape): () {
-                if (_search.text.isNotEmpty) {
-                  _clear();
-                } else {
-                  _searchFocus.unfocus();
-                }
+        title: strings.get('settings'),
+        contentWidth: 880,
+        actions: [
+          SizedBox(
+            width: 360,
+            child: CallbackShortcuts(
+              bindings: {
+                const SingleActivator(LogicalKeyboardKey.escape): () {
+                  if (_search.text.isNotEmpty) {
+                    _clear();
+                  } else {
+                    _searchFocus.unfocus();
+                  }
+                },
               },
-            },
-            child: tvTextField(
-              key: const ValueKey('settings-search'),
-              controller: _search,
-              focusNode: _searchFocus,
-              textInputAction: TextInputAction.search,
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                hintText: strings.get('settings_search'),
-                prefixIcon: const Icon(LucideIcons.search, size: 20),
-                suffixIcon: _search.text.isEmpty ? null : IconButton(
-                  key: const ValueKey('settings-search-clear'),
-                  tooltip: strings.get('settings_clear_search'),
-                  icon: const Icon(LucideIcons.x, size: 18),
-                  onPressed: _clear,
-                ),
-                fillColor: Theme.of(context).colorScheme.sheet,
-              ),
-            ),
-          ),
-        ),
-      ],
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          BannerSlot(
-            child: controller.lastError == null
-                ? null
-                : WarningBanner(
-                    title: strings.get('error_generic'),
-                    message: controller.lastError!,
-                    danger: true,
-                    onDismiss: controller.clearError,
-                  ),
-          ),
-          BannerSlot(
-            child: controller.lastNotice == null
-                ? null
-                : WarningBanner(
-                    title: strings.get('notice'),
-                    message: controller.lastNotice!,
-                    onDismiss: controller.clearNotice,
-                  ),
-          ),
-          BannerSlot(child: _networkSettingsProblem(controller)),
-          if (query.isEmpty) ...[
-            _SettingsHero(controller: controller),
-            const SizedBox(height: VoidlineSpace.l),
-          ],
-          RowTileTheme(
-            key: const ValueKey('settings-groups'),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: groups,
-            ),
-          ),
-          if (!found)
-            Semantics(
-              liveRegion: true,
-              child: Panel(
-                child: ContentHeading(
-                  icon: LucideIcons.search,
-                  title: strings.get('settings_no_results'),
-                  trailing: TextButton(
-                    onPressed: _clear,
-                    child: Text(strings.get('settings_clear_search')),
-                  ),
+              child: tvTextField(
+                key: const ValueKey('settings-search'),
+                controller: _search,
+                focusNode: _searchFocus,
+                textInputAction: TextInputAction.search,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  hintText: strings.get('settings_search'),
+                  prefixIcon: const Icon(LucideIcons.search, size: 20),
+                  suffixIcon: _search.text.isEmpty
+                      ? null
+                      : IconButton(
+                          key: const ValueKey('settings-search-clear'),
+                          tooltip: strings.get('settings_clear_search'),
+                          icon: const Icon(LucideIcons.x, size: 18),
+                          onPressed: _clear,
+                        ),
+                  fillColor: Theme.of(context).colorScheme.sheet,
                 ),
               ),
             ),
+          ),
         ],
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            BannerSlot(
+              child: controller.lastError == null
+                  ? null
+                  : WarningBanner(
+                      title: strings.get('error_generic'),
+                      message: controller.lastError!,
+                      danger: true,
+                      onDismiss: controller.clearError,
+                    ),
+            ),
+            BannerSlot(
+              child: controller.lastNotice == null
+                  ? null
+                  : WarningBanner(
+                      title: strings.get('notice'),
+                      message: controller.lastNotice!,
+                      onDismiss: controller.clearNotice,
+                    ),
+            ),
+            BannerSlot(child: _networkSettingsProblem(controller)),
+            if (query.isEmpty) ...[
+              _SettingsHero(controller: controller),
+              const SizedBox(height: VoidlineSpace.l),
+            ],
+            RowTileTheme(
+              key: const ValueKey('settings-groups'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: groups,
+              ),
+            ),
+            if (!found)
+              Semantics(
+                liveRegion: true,
+                child: Panel(
+                  child: ContentHeading(
+                    icon: LucideIcons.search,
+                    title: strings.get('settings_no_results'),
+                    trailing: TextButton(
+                      onPressed: _clear,
+                      child: Text(strings.get('settings_clear_search')),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
-    ),
     );
   }
 }
@@ -1036,7 +1056,8 @@ class _SettingsHero extends StatelessWidget {
         ),
         chips: <Widget>[
           MetaChip(
-            label: "${strings.get('kill_switch')} · ${strings.get(view.killKey)}",
+            label:
+                "${strings.get('kill_switch')} · ${strings.get(view.killKey)}",
             icon: killIcon,
             tone: killTone,
           ),

@@ -543,7 +543,7 @@ class VoidlineTheme {
     titleMedium: TextStyle(
       fontFamily: VoidlineFonts.body,
       fontFamilyFallback: VoidlineFonts.fallback,
-      fontSize: 15,
+      fontSize: 14.5,
       fontWeight: FontWeight.w700,
       letterSpacing: -0.05,
       height: 1.3,
@@ -824,9 +824,7 @@ class VoidlineTheme {
       ),
       listTileTheme: ListTileThemeData(
         iconColor: scheme.onSurfaceVariant,
-        minLeadingWidth: 36,
-        horizontalTitleGap: 12,
-        titleTextStyle: text.titleMedium,
+        titleTextStyle: text.bodyLarge,
         subtitleTextStyle: text.bodySmall?.copyWith(
           color: scheme.onSurfaceVariant,
         ),

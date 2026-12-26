@@ -69,7 +69,12 @@ class PageFrame extends StatelessWidget {
         slivers: <Widget>[
           if (showHeading)
             SliverPadding(
-              padding: EdgeInsets.fromLTRB(gutter, gutter, gutter, 18),
+              padding: EdgeInsets.fromLTRB(
+                gutter,
+                MediaQuery.sizeOf(context).height < 480 ? VoidlineSpace.s : gutter,
+                gutter,
+                VoidlineSpace.m,
+              ),
               sliver: SliverToBoxAdapter(
                 child: Align(
                   alignment: Alignment.topCenter,
@@ -531,7 +536,10 @@ class ContentList extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final (index, child) in children.indexed)
-          KeyedSubtree(key: ValueKey<Object>(child.key ?? index), child: item(index, child)),
+          KeyedSubtree(
+            key: ValueKey<Object>(child.key ?? index),
+            child: item(index, child),
+          ),
       ],
     );
   }
@@ -581,7 +589,7 @@ class ContentGroup extends StatelessWidget {
                 header: true,
                 child: Text(
                   title,
-                  style: theme.textTheme.titleMedium?.copyWith(
+                  style: theme.textTheme.titleSmall?.copyWith(
                     color: theme.colorScheme.primary,
                   ),
                 ),

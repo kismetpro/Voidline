@@ -172,7 +172,6 @@ class HomeTrafficCard extends StatelessWidget {
     final totalTile = _InfoTile(
       key: ValueKey('$keyPrefix-total-traffic-tile'),
       icon: LucideIcons.arrowDownUp,
-      iconColor: theme.colorScheme.primary,
       label: strings.get('home_total_traffic'),
       value: FittedBox(
         alignment: AlignmentDirectional.centerStart,
@@ -187,7 +186,6 @@ class HomeTrafficCard extends StatelessWidget {
     final protocolTile = _InfoTile(
       key: ValueKey('$keyPrefix-protocol-tile'),
       icon: LucideIcons.network,
-      iconColor: theme.colorScheme.primary,
       label: strings.get('protocol'),
       value: FittedBox(
         alignment: AlignmentDirectional.centerStart,
@@ -202,7 +200,6 @@ class HomeTrafficCard extends StatelessWidget {
     final exitIpTile = _InfoTile(
       key: ValueKey('$keyPrefix-exit-ip-tile'),
       icon: LucideIcons.globe,
-      iconColor: theme.colorScheme.primary,
       label: strings.get('home_exit_ip'),
       value: exitIp.isEmpty
           ? Text('—', key: ValueKey('$keyPrefix-exit-ip'), style: infoStyle)
@@ -217,7 +214,6 @@ class HomeTrafficCard extends StatelessWidget {
     final durationTile = _InfoTile(
       key: ValueKey('$keyPrefix-duration-tile'),
       icon: LucideIcons.clock,
-      iconColor: theme.colorScheme.primary,
       label: strings.get('duration'),
       value: connected && since != null
           ? Semantics(

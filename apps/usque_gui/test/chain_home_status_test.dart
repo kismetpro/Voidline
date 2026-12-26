@@ -10,6 +10,7 @@ import 'package:usque/screens/home_screen.dart';
 import 'package:usque/state/app_controller.dart';
 import 'package:usque/ui/components.dart';
 import 'package:usque/ui/voidline_motion.dart';
+import 'package:usque/ui/voidline_theme.dart';
 import 'package:usque/widgets/connection_ring.dart';
 
 import 'app_test.dart' show FakeEngineClient;
@@ -237,10 +238,9 @@ void main() {
           final ring = find.byType(ConnectionRing);
           final powerSurface = find.descendant(
             of: ring,
-            matching: find.byWidgetPredicate(
-              (widget) => widget is Material && widget.shape is CircleBorder,
-            ),
+            matching: find.byKey(const ValueKey('power-surface')),
           );
+          final initialShape = tester.widget<Material>(powerSurface).shape;
           final scheme = Theme.of(tester.element(ring)).colorScheme;
           final animation = tester
               .widgetList<AnimatedBuilder>(
@@ -263,9 +263,10 @@ void main() {
           expect(animation.duration, VoidlineMotion.lock);
           expect(animation.isAnimating, isTrue);
           expect(animation.value, 0);
+          expect(tester.widget<Material>(powerSurface).shape, isNot(initialShape));
           expect(
             tester.widget<Material>(powerSurface).color,
-            scheme.primaryContainer,
+            scheme.sheet,
           );
           expect(tester.widget<ConnectionRing>(ring).phase, phase);
           expect(tester.widget<ConnectionRing>(ring).onPressed, isNotNull);
@@ -281,7 +282,7 @@ void main() {
           expect(animation.value, closingProgress);
           expect(
             tester.widget<Material>(powerSurface).color,
-            scheme.primaryContainer,
+            scheme.sheet,
           );
           expect(tester.widget<ConnectionRing>(ring).onPressed, isNotNull);
           await tester.pumpWidget(const SizedBox());

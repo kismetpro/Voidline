@@ -1494,6 +1494,8 @@ void main() {
                 app.strings.get('allow_lan'),
               );
               await tester.ensureVisible(allowLan);
+              await tester.pumpAndSettle();
+              expect(allowLan.hitTestable(), findsOneWidget);
               await tester.tap(allowLan);
               await tester.pumpAndSettle();
               expect(tester.takeException(), isNull);

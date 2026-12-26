@@ -459,7 +459,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
             },
             strings: strings,
           ),
-          const SizedBox(height: 30),
+          const SizedBox(height: VoidlineSpace.m),
           _OnboardingAnimatedSize(
             child: _StepTransition(
               step: _step,
@@ -784,7 +784,7 @@ class _PinnedFooterLayoutState extends State<_PinnedFooterLayout> {
                               widget.body,
                               Padding(
                                 padding: const EdgeInsets.only(
-                                  top: VoidlineSpace.l,
+                                  top: VoidlineSpace.s,
                                 ),
                                 child: note,
                               ),
@@ -1275,21 +1275,8 @@ class _StepHeading extends StatelessWidget {
         if (brand)
           const UsqueLogo(size: 48)
         else
-          // The tinted tile Home and Settings use for a lit feature.
-          ExcludeSemantics(
-            child: Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: theme.colorScheme.primary.withValues(
-                  alpha: VoidlineTokens.of(context).tint,
-                ),
-                borderRadius: BorderRadius.circular(VoidlineRadii.control),
-              ),
-              child: Icon(icon, color: theme.colorScheme.primary, size: 22),
-            ),
-          ),
-        const SizedBox(height: 20),
+          RowLeadingIcon(icon, size: 44, emphasized: true),
+        const SizedBox(height: VoidlineSpace.s),
         Text(title, style: theme.textTheme.headlineMedium),
         if (body case final body?) ...<Widget>[
           const SizedBox(height: 12),

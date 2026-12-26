@@ -268,6 +268,7 @@ class _PowerButtonState extends State<_PowerButton> {
             ),
           ),
           Material(
+            key: const ValueKey('power-surface'),
             color: enabled
                 ? background
                 : scheme.surfaceContainerHigh.withValues(alpha: 0.72),
