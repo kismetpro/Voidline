@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/connection_presentation.dart';
 import '../models/app_models.dart';
+import '../ui/connection_motif.dart';
 import '../ui/voidline_motion.dart';
 import '../ui/voidline_theme.dart';
 import 'tv_input_scope.dart';
@@ -137,6 +138,17 @@ class _ConnectionRingState extends State<ConnectionRing>
           alignment: Alignment.center,
           children: <Widget>[
             RepaintBoundary(
+              child: CustomPaint(
+                size: Size.square(widget.size),
+                painter: _DialSurface(
+                  color: _presentation.mode == RingMode.idle
+                      ? tokens.brand
+                      : accent,
+                  surface: Theme.of(context).colorScheme.sheet,
+                ),
+              ),
+            ),
+            RepaintBoundary(
               child: AnimatedBuilder(
                 animation: _controller,
                 builder: (context, _) => CustomPaint(
@@ -151,8 +163,10 @@ class _ConnectionRingState extends State<ConnectionRing>
               ),
             ),
             _PowerButton(
-              diameter: widget.size * (widget.compactControl ? 0.68 : 0.54),
-              contentScale: widget.compactControl ? 1 : widget.size / 232,
+              diameter: widget.size * .66,
+              contentScale: widget.compactControl
+                  ? 1
+                  : (widget.size / 210).clamp(.95, 1.25),
               label: widget.actionLabel,
               busy: widget.busy,
               engaged:
@@ -199,12 +213,15 @@ class _PowerButtonState extends State<_PowerButton> {
     final ColorScheme scheme = theme.colorScheme;
     final bool enabled = widget.onPressed != null;
     final tv = TvInputScope.enabled(context);
-    final Color background = widget.engaged
-        ? scheme.primaryContainer
-        : scheme.primary;
-    final Color foreground = widget.engaged
-        ? scheme.onPrimaryContainer
-        : scheme.onPrimary;
+    final background = widget.engaged ? scheme.sheet : scheme.primary;
+    final foreground = widget.engaged ? scheme.onSurface : scheme.onPrimary;
+    final radius =
+        widget.diameter *
+        (_pressed
+            ? .28
+            : widget.engaged
+            ? .36
+            : .5);
 
     // D-pad and keyboard focus gets a detached halo: an outline flush with a
     // primary fill would vanish, so a gap of page colour separates them. The
@@ -238,7 +255,9 @@ class _PowerButtonState extends State<_PowerButton> {
                 curve: VoidlineMotion.standard,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    shape: BoxShape.circle,
+                    borderRadius: BorderRadius.circular(
+                      radius + 5 * focusScale,
+                    ),
                     border: Border.all(
                       color: scheme.primary,
                       width: 3 * focusScale,
@@ -249,10 +268,14 @@ class _PowerButtonState extends State<_PowerButton> {
             ),
           ),
           Material(
+            key: const ValueKey('power-surface'),
             color: enabled
                 ? background
                 : scheme.surfaceContainerHigh.withValues(alpha: 0.72),
-            shape: const CircleBorder(),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(radius),
+            ),
+            animationDuration: VoidlineMotion.of(context, VoidlineMotion.fast),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               autofocus: enabled && tv,
@@ -267,7 +290,7 @@ class _PowerButtonState extends State<_PowerButton> {
                 dimension: widget.diameter,
                 child: Padding(
                   padding: EdgeInsets.symmetric(
-                    horizontal: widget.diameter * 0.14,
+                    horizontal: widget.diameter * 0.10,
                     vertical: widget.diameter * 0.2,
                   ),
                   child: FittedBox(
@@ -289,7 +312,7 @@ class _PowerButtonState extends State<_PowerButton> {
                             widget.engaged
                                 ? LucideIcons.powerOff
                                 : LucideIcons.power,
-                            size: 29 * widget.contentScale,
+                            size: 32 * widget.contentScale,
                             color: enabled ? foreground : theme.disabledColor,
                           ),
                         SizedBox(height: 6 * widget.contentScale),
@@ -319,6 +342,32 @@ class _PowerButtonState extends State<_PowerButton> {
   }
 }
 
+/// The silhouette stays on its own layer while the progress arc scans.
+class _DialSurface extends CustomPainter {
+  const _DialSurface({required this.color, required this.surface});
+  final Color color;
+  final Color surface;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    final radius = size.shortestSide / 2;
+    canvas.drawPath(
+      connectionMotif(center, radius),
+      Paint()..color = color.withValues(alpha: .16),
+    );
+    canvas.drawCircle(
+      center,
+      radius * .845,
+      Paint()..color = surface.withValues(alpha: .72),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_DialSurface oldDelegate) =>
+      color != oldDelegate.color || surface != oldDelegate.surface;
+}
+
 class _RingPainter extends CustomPainter {
   _RingPainter({
     required this.t,
@@ -334,33 +383,23 @@ class _RingPainter extends CustomPainter {
 
   static const double _tail = 0.26;
   static const double _faultGap = 0.26;
-  static const double _stroke = 6;
+  static const double _stroke = 4;
 
   @override
   void paint(Canvas canvas, Size size) {
     final Offset center = size.center(Offset.zero);
-    final double outer = size.shortestSide / 2 - 2;
-    final double radius = outer - 8;
+    final radius = size.shortestSide * .4225;
     final double closed = mode == RingMode.steady
         ? Curves.easeOutCubic.transform(t.clamp(0, 1).toDouble())
         : 1;
 
-    // A quiet tonal disc and one track ring replace the layered halo.
-    canvas.drawCircle(
-      center,
-      outer,
-      Paint()
-        ..color = accent.withValues(
-          alpha: mode == RingMode.idle ? 0.055 : 0.09,
-        ),
-    );
     canvas.drawCircle(
       center,
       radius,
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = _stroke
-        ..color = track.withValues(alpha: 0.5),
+        ..color = track.withValues(alpha: .64),
     );
 
     final rect = Rect.fromCircle(center: center, radius: radius);

@@ -3134,7 +3134,8 @@ void main() {
 
     expect(engine.provisioned, isTrue);
     expect(find.text('Home'), findsWidgets);
-    expect(find.text('Default'), findsOneWidget);
+    expect(find.text('Default'), findsNothing);
+    expect(find.byKey(const ValueKey('home-settings')), findsOneWidget);
   });
 
   testWidgets('typing a WARP license key enables Finish setup', (tester) async {
@@ -3604,7 +3605,13 @@ void main() {
     await tester.pumpWidget(UsqueBootstrap(engine: FakeEngineClient()));
     await tester.pumpAndSettle();
 
-    expect(find.byType(SafeArea), findsAtLeastNWidgets(2));
+    expect(
+      find.ancestor(
+        of: find.byKey(const ValueKey('home-settings')),
+        matching: find.byType(SafeArea),
+      ),
+      findsWidgets,
+    );
     expect(find.text('Voidline'), findsOneWidget);
     expect(
       find.byWidgetPredicate(
@@ -3616,7 +3623,7 @@ void main() {
   });
 
   testWidgets(
-    'mobile navigation has three destinations and arrow keys cycle them',
+    'mobile Home and Settings are connected without a navigation bar',
     (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(600, 900);
@@ -3638,44 +3645,13 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final barFinder = find.byType(NavigationBar);
-      expect(barFinder, findsOneWidget);
-      final bar = tester.widget<NavigationBar>(barFinder);
-      expect(bar.destinations, hasLength(3));
-      expect(
-        bar.destinations.cast<NavigationDestination>().map(
-          (destination) => destination.label,
-        ),
-        <String>['Home', 'Chain proxy', 'Settings'],
-      );
-
-      final homeLabel = find.descendant(
-        of: barFinder,
-        matching: find.text('Home'),
-      );
-      Focus.of(tester.element(homeLabel)).requestFocus();
-      await tester.pump();
-
-      Future<void> moveRight(AppSection expected) async {
-        await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowRight);
-        await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowRight);
-        await tester.pumpAndSettle();
-        expect(controller.section, expected);
-        expect(
-          Focus.of(tester.element(homeLabel)).hasFocus,
-          isTrue,
-          reason: 'the first visit to $expected must keep bar focus',
-        );
-        expect(
-          tester.takeException(),
-          isNull,
-          reason: 'after moving to ${expected.name}',
-        );
-      }
-
-      await moveRight(AppSection.proxy);
-      await moveRight(AppSection.settings);
-      await moveRight(AppSection.home);
+      expect(find.byType(NavigationBar), findsNothing);
+      await _openSettingsDestination(tester);
+      expect(controller.section, AppSection.settings);
+      await tester.tap(find.byKey(const ValueKey('section-home')));
+      await tester.pumpAndSettle();
+      expect(controller.section, AppSection.home);
+      expect(tester.takeException(), isNull);
     },
   );
 
@@ -3766,7 +3742,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
-      expect(find.byType(NavigationRail), findsOneWidget);
+      expect(find.byType(NavigationRail), findsNothing);
       expect(find.text('首页'), findsWidgets);
       final context = tester.element(find.byType(Scaffold).first);
       expect(Theme.of(context).brightness, Brightness.dark);
@@ -3777,140 +3753,28 @@ void main() {
     },
   );
 
-  testWidgets('Android TV D-pad moves through navigation rail destinations', (
-    tester,
-  ) async {
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(1280, 720);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    addTearDown(tester.view.resetPhysicalSize);
-    SharedPreferences.setMockInitialValues(<String, Object>{
-      'onboarding_complete': true,
-      'update_checks_enabled': false,
-    });
-    final controller = AppController(FakeEngineClient());
-    await controller.initialize();
-    addTearDown(controller.dispose);
-
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: VoidlineTheme.light(),
-        home: ShellScreen(controller: controller),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    final railFinder = find.byType(NavigationRail);
-    final rail = tester.widget<NavigationRail>(railFinder);
-    expect(rail.destinations, hasLength(3));
-    expect(
-      rail.destinations.map(
-        (destination) => (destination.label as Tooltip).message,
-      ),
-      <String>['Home', 'Chain proxy', 'Settings'],
-    );
-    final homeLabel = find.descendant(
-      of: railFinder,
-      matching: find.text('Home'),
-    );
-    expect(homeLabel, findsOneWidget);
-    Focus.of(tester.element(homeLabel)).requestFocus();
-    await tester.pump();
-
-    Future<void> moveDown(AppSection expected) async {
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowDown);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowDown);
+  for (final width in [800.0, 1280.0]) {
+    testWidgets('Home has the whole window at width $width', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = Size(width, 900);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      SharedPreferences.setMockInitialValues({'onboarding_complete': true});
+      await tester.pumpWidget(UsqueBootstrap(engine: FakeEngineClient()));
       await tester.pumpAndSettle();
-      expect(controller.section, expected);
+      expect(find.byType(NavigationRail), findsNothing);
+      expect(find.byType(NavigationBar), findsNothing);
+      expect(
+        tester.getSize(find.byKey(const ValueKey('shell-content'))).width,
+        width,
+      );
+      expect(
+        find.byKey(const ValueKey('home-settings')).hitTestable(),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
-    }
-
-    await moveDown(AppSection.proxy);
-    await moveDown(AppSection.settings);
-    await moveDown(AppSection.home);
-  });
-
-  testWidgets('extended rail aligns the brand with destinations', (
-    tester,
-  ) async {
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(1280, 900);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    addTearDown(tester.view.resetPhysicalSize);
-    SharedPreferences.setMockInitialValues(<String, Object>{
-      'onboarding_complete': true,
     });
-
-    await tester.pumpWidget(UsqueBootstrap(engine: FakeEngineClient()));
-    await tester.pumpAndSettle();
-
-    final Finder rail = find.byType(NavigationRail);
-    final railWidget = tester.widget<NavigationRail>(rail);
-    expect(railWidget.extended, isTrue);
-    final Finder brand = find.descendant(
-      of: rail,
-      matching: find.text('Voidline'),
-    );
-    final Finder brandIcon = find.byWidgetPredicate(
-      (widget) => widget is UsqueLogo && widget.size == 30,
-    );
-    final Finder homeIcon = find.descendant(
-      of: rail,
-      matching: find.byIcon(LucideIcons.house),
-    );
-    expect(brand, findsOneWidget);
-    expect(brandIcon, findsOneWidget);
-    expect(
-      tester.getCenter(brandIcon).dx,
-      closeTo(tester.getCenter(homeIcon).dx, 1),
-    );
-    // Theme is chosen in Settings only; the rail keeps navigation.
-    expect(
-      find.descendant(of: rail, matching: find.byType(IconButton)),
-      findsNothing,
-    );
-  });
-
-  testWidgets('compact rail hides the brand and holds only destinations', (
-    tester,
-  ) async {
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(900, 800);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    addTearDown(tester.view.resetPhysicalSize);
-    SharedPreferences.setMockInitialValues(<String, Object>{
-      'onboarding_complete': true,
-    });
-
-    await tester.pumpWidget(UsqueBootstrap(engine: FakeEngineClient()));
-    await tester.pumpAndSettle();
-
-    final Finder rail = find.byType(NavigationRail);
-    final railWidget = tester.widget<NavigationRail>(rail);
-    expect(railWidget.extended, isFalse);
-    expect(railWidget.labelType, NavigationRailLabelType.all);
-    final Finder brandIcon = find.byWidgetPredicate(
-      (widget) => widget is UsqueLogo && widget.size == 30,
-    );
-    expect(
-      find.descendant(of: rail, matching: find.text('Voidline')),
-      findsNothing,
-    );
-    expect(brandIcon, findsNothing);
-    expect(
-      find.descendant(of: rail, matching: find.byType(IconButton)),
-      findsNothing,
-    );
-    expect(
-      tester
-          .getCenter(
-            find.descendant(of: rail, matching: find.byIcon(LucideIcons.house)),
-          )
-          .dx,
-      closeTo(tester.getRect(rail).center.dx, 2),
-    );
-    expect(tester.takeException(), isNull);
-  });
+  }
 
   testWidgets('Android settings exposes boot, tile, and Always-on controls', (
     tester,
@@ -3927,12 +3791,7 @@ void main() {
 
       await tester.pumpWidget(UsqueBootstrap(engine: FakeEngineClient()));
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.descendant(
-          of: find.byType(NavigationBar),
-          matching: find.text('Settings'),
-        ),
-      );
+      await tester.tap(find.byKey(const ValueKey('home-settings')));
       await tester.pumpAndSettle();
 
       final themePicker = find.byWidgetPredicate(
@@ -3987,12 +3846,7 @@ void main() {
         isTrue,
         reason: 'a visible desktop remains interactive after startup',
       );
-      await tester.tap(
-        find.descendant(
-          of: find.byType(NavigationRail),
-          matching: find.text('Settings'),
-        ),
-      );
+      await tester.tap(find.byKey(const ValueKey('home-settings')));
       await tester.pumpAndSettle();
       expect(find.byType(SettingsScreen), findsOneWidget);
       expect(find.text('Per-app proxy'), findsNothing);
@@ -4181,13 +4035,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final navigation = size.width < 760
-          ? find.byType(NavigationBar)
-          : find.byType(NavigationRail);
-      await tester.tap(
-        find.descendant(of: navigation, matching: find.text('Settings')),
-      );
-      await tester.pumpAndSettle();
+      await _openSettingsDestination(tester);
       expect(controller.section, AppSection.settings);
 
       final diagnosticsCard = find.widgetWithText(ActionRow, 'Diagnostics');
@@ -4285,12 +4133,7 @@ void main() {
 
     await tester.pumpWidget(UsqueBootstrap(engine: FakeEngineClient()));
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(
-        of: find.byType(NavigationBar),
-        matching: find.text('Settings'),
-      ),
-    );
+    await tester.tap(find.byKey(const ValueKey('home-settings')));
     await tester.pumpAndSettle();
     // Clearing all data is an application action, kept in About.
     final about = find.byKey(const ValueKey('settings-about'));
@@ -4328,12 +4171,7 @@ void main() {
 
     await tester.pumpWidget(UsqueBootstrap(engine: engine));
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(
-        of: find.byType(NavigationBar),
-        matching: find.text('Settings'),
-      ),
-    );
+    await tester.tap(find.byKey(const ValueKey('home-settings')));
     await tester.pumpAndSettle();
     // Clearing all data is an application action, kept in About.
     final about = find.byKey(const ValueKey('settings-about'));
@@ -5143,12 +4981,7 @@ void main() {
 
       await tester.pumpWidget(UsqueBootstrap(engine: FakeEngineClient()));
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.descendant(
-          of: find.byType(NavigationRail),
-          matching: find.text('Settings'),
-        ),
-      );
+      await tester.tap(find.byKey(const ValueKey('home-settings')));
       await tester.pumpAndSettle();
 
       Future<void> toggle(String title) async {
@@ -5408,20 +5241,17 @@ void main() {
 }
 
 Future<void> _openSettingsDestination(WidgetTester tester) async {
-  final nav = find.byType(NavigationRail).evaluate().isNotEmpty
-      ? find.byType(NavigationRail)
-      : find.byType(NavigationBar);
-  await tester.tap(
-    find
-        .descendant(of: nav, matching: find.byIcon(LucideIcons.settings))
-        .hitTestable()
-        .first,
-  );
+  final settings = find.byKey(const ValueKey('home-settings'));
+  await tester.ensureVisible(settings);
+  await tester.pumpAndSettle();
+  await tester.tap(settings);
   await tester.pumpAndSettle();
 }
 
 Future<void> _openSettingsRowByKey(WidgetTester tester, String key) async {
-  await _openSettingsDestination(tester);
+  if (find.byType(SettingsScreen).evaluate().isEmpty) {
+    await _openSettingsDestination(tester);
+  }
   final row = find.byKey(ValueKey(key));
   await tester.ensureVisible(row);
   await tester.pumpAndSettle();

@@ -49,7 +49,7 @@ class TrafficChart extends StatelessWidget {
             downloadColor: downloadColor,
             uploadColor: uploadColor,
             guide: tokens.hairline,
-            background: theme.colorScheme.surfaceContainerLow,
+            background: theme.colorScheme.sheet,
             labelStyle: VoidlineTheme.readout(
               context,
               size: 11,

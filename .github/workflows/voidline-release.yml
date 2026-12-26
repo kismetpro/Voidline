@@ -2,6 +2,11 @@ name: Voidline signed release
 
 on:
   workflow_dispatch:
+    inputs:
+      stage_release:
+        description: Verify all packages and upload a draft release from main
+        type: boolean
+        default: false
 
 concurrency:
   group: voidline-release-${{ github.ref }}
@@ -15,8 +20,8 @@ env:
   CARGO_INCREMENTAL: "0"
   FLUTTER_COMMIT: 84fc5cbb223bc12f83d65b647ff8a56caf779ffd
   FLUTTER_VERSION: 3.44.7
-  RELEASE_TAG: v0.0.1
-  ANDROID_VERSION_CODE: "1"
+  RELEASE_TAG: v0.0.2
+  ANDROID_VERSION_CODE: "2"
   WINDOWS_TIMESTAMP_URL: http://timestamp.digicert.com
 
 jobs:
@@ -665,3 +670,62 @@ jobs:
           path: ${{ runner.temp }}/mac-dmg/voidline-${{ env.RELEASE_TAG }}-macos-${{ matrix.arch }}.dmg
           if-no-files-found: error
           retention-days: 14
+
+  stage:
+    name: Verify packages and stage the GitHub release
+    if: inputs.stage_release && github.ref == 'refs/heads/main'
+    needs: [android, windows, linux, macos]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check workspace, app, and workflow versions
+        run: |
+          python3 tool/release_contract.py verify-version --root . \
+            --tag "$RELEASE_TAG" --android-version-code "$ANDROID_VERSION_CODE"
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: voidline-release-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/candidate
+
+      - name: Verify signed Linux metadata and build the updater manifest
+        env:
+          WINDOWS_SIGNER_SHA256: ${{ vars.WINDOWS_SIGNER_SHA256 }}
+          ANDROID_SIGNER_SHA256: ${{ vars.ANDROID_SIGNER_SHA256 }}
+        run: |
+          set -euo pipefail
+          directory="$RUNNER_TEMP/candidate"
+          python3 tool/release_contract.py create-manifest \
+            --directory "$directory" --tag "$RELEASE_TAG" --commit "$GITHUB_SHA" \
+            --windows-signer-sha256 "$WINDOWS_SIGNER_SHA256" \
+            --android-signer-sha256 "$ANDROID_SIGNER_SHA256" \
+            --include-linux --include-macos --output "$directory/release-manifest.json"
+          python3 tool/release_contract.py verify-artifacts \
+            --directory "$directory" --manifest "$directory/release-manifest.json" \
+            --candidate-tag "$RELEASE_TAG" --candidate-commit "$GITHUB_SHA" --require-macos
+
+      - name: Upload a new draft and compare GitHub asset digests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$RELEASE_TAG" --jq 'length')" = 0
+          cd "$RUNNER_TEMP/candidate"
+          mapfile -t files < <(jq -r '.artifacts[].name' release-manifest.json)
+          files+=(voidline-"$RELEASE_TAG"-linux-{amd64,arm64}.manifest.json{,.sig} release-manifest.json)
+          test "${#files[@]}" = 21
+          sha256sum -- "${files[@]}" | sort > "$RUNNER_TEMP/expected.sha256"
+          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft \
+            --target "$GITHUB_SHA" --title "Voidline $RELEASE_TAG" --notes "" "${files[@]}"
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets \
+            --jq '.assets[] | [(.digest | sub("^sha256:"; "")), .name] | join("  ")' \
+            | sort > "$RUNNER_TEMP/uploaded.sha256"
+          diff -u "$RUNNER_TEMP/expected.sha256" "$RUNNER_TEMP/uploaded.sha256"

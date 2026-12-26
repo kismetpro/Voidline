@@ -133,8 +133,7 @@ class VpnGateFilters extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 16),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          // These constraints exclude the shell's rail; window width alone can
-          // leave the field squeezed when the extended navigation is visible.
+          // Size the fields against the editor's content column.
           if (constraints.maxWidth < 640 ||
               MediaQuery.textScalerOf(context).scale(14) > 21) {
             return Column(

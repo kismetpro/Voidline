@@ -54,7 +54,9 @@ class VoidlineFonts {
 class VoidlineRadii {
   const VoidlineRadii._();
 
+  static const double hero = 32;
   static const double card = 24;
+  static const double joined = 6;
   static const double control = 16;
   static const double chip = 12;
   static const double pill = 999;
@@ -257,6 +259,34 @@ class VoidlineTokens extends ThemeExtension<VoidlineTokens> {
     outbound: Color(0xFFFFB1CE),
     ringTrack: Color(0xFF434654),
     tint: 0.18,
+  );
+}
+
+/// Elevation is tonal. In light mode a pale canvas surrounds white sheets.
+/// Dark themes lift the sheets one level above the canvas instead.
+extension VoidlineSurfaces on ColorScheme {
+  Color get sheet =>
+      brightness == Brightness.dark ? surfaceContainer : surfaceContainerLowest;
+
+  Color get inset => brightness == Brightness.dark
+      ? surfaceContainerHigh
+      : surfaceContainerLow;
+
+  LinearGradient get heroGradient => LinearGradient(
+    begin: AlignmentDirectional.topStart,
+    end: AlignmentDirectional.bottomEnd,
+    colors: [
+      Color.lerp(
+        sheet,
+        primaryContainer,
+        brightness == Brightness.dark ? .56 : .90,
+      )!,
+      Color.lerp(
+        sheet,
+        secondaryContainer,
+        brightness == Brightness.dark ? .35 : .51,
+      )!,
+    ],
   );
 }
 
@@ -566,7 +596,7 @@ class VoidlineTheme {
     labelSmall: TextStyle(
       fontFamily: VoidlineFonts.body,
       fontFamilyFallback: VoidlineFonts.fallback,
-      fontSize: 10.5,
+      fontSize: 11,
       fontWeight: FontWeight.w700,
       letterSpacing: 0.8,
       height: 1.2,
@@ -590,11 +620,11 @@ class VoidlineTheme {
         canvasColor: tokens.canvas,
       ),
     );
-    final UnderlineInputBorder field = UnderlineInputBorder(
-      borderRadius: const BorderRadius.vertical(
-        top: Radius.circular(VoidlineRadii.chip),
+    final field = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(VoidlineRadii.control),
+      borderSide: BorderSide(
+        color: scheme.outlineVariant.withValues(alpha: .68),
       ),
-      borderSide: BorderSide(color: tokens.hairline),
     );
 
     return base.copyWith(
@@ -622,7 +652,7 @@ class VoidlineTheme {
         },
       ),
       cardTheme: CardThemeData(
-        color: scheme.surfaceContainerLow,
+        color: scheme.sheet,
         elevation: 0,
         margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
@@ -632,7 +662,7 @@ class VoidlineTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.55),
+        fillColor: scheme.inset,
         hintStyle: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
         labelStyle: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
         floatingLabelStyle: text.labelMedium?.copyWith(color: scheme.primary),
@@ -644,7 +674,7 @@ class VoidlineTheme {
         ),
         border: field,
         enabledBorder: field,
-        disabledBorder: field,
+        disabledBorder: field.copyWith(borderSide: BorderSide.none),
         focusedBorder: field.copyWith(
           borderSide: BorderSide(color: scheme.primary, width: 2),
         ),
@@ -694,9 +724,9 @@ class VoidlineTheme {
         style: SegmentedButton.styleFrom(
           textStyle: text.labelLarge,
           side: BorderSide(color: scheme.outlineVariant),
-          backgroundColor: scheme.surfaceContainerLow,
-          selectedBackgroundColor: scheme.secondaryContainer,
-          selectedForegroundColor: scheme.onSecondaryContainer,
+          backgroundColor: scheme.sheet,
+          selectedBackgroundColor: scheme.primaryContainer,
+          selectedForegroundColor: scheme.onPrimaryContainer,
           foregroundColor: scheme.onSurfaceVariant,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(VoidlineRadii.control),
@@ -707,23 +737,23 @@ class VoidlineTheme {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(VoidlineRadii.chip),
         ),
-        side: BorderSide(color: scheme.outlineVariant),
+        backgroundColor: scheme.inset,
+        selectedColor: scheme.primaryContainer,
+        secondarySelectedColor: scheme.primaryContainer,
+        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: .65)),
         labelStyle: text.labelMedium,
       ),
       navigationRailTheme: NavigationRailThemeData(
-        backgroundColor: scheme.surfaceContainerLow,
-        indicatorColor: scheme.primaryContainer,
+        backgroundColor: tokens.canvas,
+        indicatorColor: scheme.primary,
         indicatorShape: const StadiumBorder(),
-        selectedIconTheme: IconThemeData(
-          color: scheme.onPrimaryContainer,
-          size: 23,
-        ),
+        selectedIconTheme: IconThemeData(color: scheme.onPrimary, size: 23),
         unselectedIconTheme: IconThemeData(
           color: scheme.onSurfaceVariant,
           size: 23,
         ),
         selectedLabelTextStyle: text.labelLarge?.copyWith(
-          color: scheme.onSurface,
+          color: scheme.primary,
           fontWeight: FontWeight.w700,
         ),
         unselectedLabelTextStyle: text.labelLarge?.copyWith(
@@ -734,16 +764,16 @@ class VoidlineTheme {
       ),
       navigationBarTheme: NavigationBarThemeData(
         height: 66,
-        backgroundColor: scheme.surfaceContainerLow,
+        backgroundColor: scheme.sheet,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        indicatorColor: scheme.primaryContainer,
+        indicatorColor: scheme.primary,
         indicatorShape: const StadiumBorder(),
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         labelTextStyle: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
               ? text.labelMedium?.copyWith(
-                  color: scheme.onSurface,
+                  color: scheme.primary,
                   fontWeight: FontWeight.w800,
                 )
               : text.labelMedium?.copyWith(
@@ -755,19 +785,28 @@ class VoidlineTheme {
           (states) => IconThemeData(
             size: 23,
             color: states.contains(WidgetState.selected)
-                ? scheme.onPrimaryContainer
+                ? scheme.onPrimary
                 : scheme.onSurfaceVariant,
           ),
         ),
       ),
       switchTheme: SwitchThemeData(
-        thumbColor: WidgetStateProperty.resolveWith(
+        thumbIcon: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
+              ? Icon(Icons.check_rounded, size: 16, color: scheme.primary)
+              : null,
+        ),
+        thumbColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.disabled)
+              ? scheme.onSurface.withValues(alpha: .38)
+              : states.contains(WidgetState.selected)
               ? scheme.onPrimary
               : scheme.outline,
         ),
         trackColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected)
+          (states) => states.contains(WidgetState.disabled)
+              ? scheme.onSurface.withValues(alpha: .12)
+              : states.contains(WidgetState.selected)
               ? scheme.primary
               : scheme.surfaceContainerHighest,
         ),
@@ -794,7 +833,7 @@ class VoidlineTheme {
         ),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: scheme.surfaceContainerHigh,
+        backgroundColor: scheme.sheet,
         surfaceTintColor: Colors.transparent,
         elevation: 3,
         titleTextStyle: text.headlineSmall,
@@ -804,7 +843,7 @@ class VoidlineTheme {
         ),
       ),
       bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: scheme.surfaceContainerLow,
+        backgroundColor: scheme.sheet,
         surfaceTintColor: Colors.transparent,
         elevation: 2,
         showDragHandle: true,

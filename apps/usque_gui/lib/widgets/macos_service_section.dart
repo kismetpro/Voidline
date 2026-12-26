@@ -210,7 +210,10 @@ class _MacosServiceSectionState extends State<MacosServiceSection> {
     }
 
     final contents = Padding(
-      padding: RowInsets.row,
+      padding: const EdgeInsets.symmetric(
+        horizontal: RowInsets.horizontal,
+        vertical: 8,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,

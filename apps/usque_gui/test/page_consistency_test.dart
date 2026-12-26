@@ -179,10 +179,14 @@ void main() {
     ]) {
       app.selectSection(section);
       await tester.pumpAndSettle();
-      lefts.add(headingLeft(title));
+      lefts.add(
+        section == AppSection.settings
+            ? tester.getTopLeft(find.byKey(const ValueKey('section-home'))).dx
+            : headingLeft(title),
+      );
     }
     expect(lefts.toSet(), hasLength(1), reason: '$lefts');
-    // The Chain proxy root is intentionally unheaded; its tab label names it.
+    // The chain title belongs to the back row above the editor.
     app.selectSection(AppSection.proxy);
     await tester.pumpAndSettle();
     expect(

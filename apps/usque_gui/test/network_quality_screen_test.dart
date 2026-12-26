@@ -228,7 +228,7 @@ void main() {
           await tester.tap(qualityCard);
           await tester.pumpAndSettle();
           expect(find.byType(NetworkQualityScreen), findsOneWidget);
-          expect(navigation, size.width < 760 ? findsNothing : findsOneWidget);
+          expect(navigation, findsNothing);
           expect(app.section, AppSection.settings);
           expect(engine.modes, isEmpty);
           expect(tester.takeException(), isNull);
@@ -240,7 +240,7 @@ void main() {
           expect(find.byType(NetworkQualityScreen), findsNothing);
           expect(find.byType(SettingsScreen), findsOneWidget);
           expect(app.section, AppSection.settings);
-          expect(navigation, findsOneWidget);
+          expect(navigation, findsNothing);
           expect(
             tester.state<ScrollableState>(settingsScroll).position.pixels,
             closeTo(settingsOffset, 1),
@@ -554,7 +554,7 @@ void main() {
     LocalePreference.english,
     LocalePreference.simplifiedChinese,
   ]) {
-    testWidgets('three phone destinations at 200 percent ${locale.name}', (
+    testWidgets('phone Settings back action at 200 percent ${locale.name}', (
       tester,
     ) async {
       await tester.binding.setSurfaceSize(const Size(375, 900));
@@ -563,10 +563,10 @@ void main() {
         ..selectSection(AppSection.settings);
       await tester.pumpWidget(host(app, scale: 2, shell: true));
       await tester.pumpAndSettle();
-      expect(
-        tester.widget<NavigationBar>(find.byType(NavigationBar)).destinations,
-        hasLength(3),
-      );
+      expect(find.byType(NavigationBar), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('section-home')));
+      await tester.pumpAndSettle();
+      expect(app.section, AppSection.home);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
       app.dispose();
@@ -610,19 +610,8 @@ void main() {
       addTearDown(() => tester.binding.setSurfaceSize(null));
       final app = qualityApp(QualityEngineStub());
       await tester.pumpWidget(host(app, shell: true));
-      expect(
-        tester.widget<NavigationRail>(find.byType(NavigationRail)).destinations,
-        hasLength(3),
-      );
-      final proxyLabel = find.descendant(
-        of: find.byType(NavigationRail),
-        matching: find.text(app.strings.get('nav_proxy')),
-      );
-      await tester.tap(proxyLabel);
-      await tester.pumpAndSettle();
-      Focus.of(tester.element(proxyLabel)).requestFocus();
-      await tester.pump();
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      expect(find.byType(NavigationRail), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('home-settings')));
       await tester.pumpAndSettle();
       expect(app.section, AppSection.settings);
       final qualityCard = find.widgetWithText(
@@ -634,10 +623,7 @@ void main() {
       app.selectSection(AppSection.settings);
       await tester.pump();
       expect(app.availableSections, hasLength(3));
-      expect(
-        tester.widget<NavigationRail>(find.byType(NavigationRail)).destinations,
-        hasLength(3),
-      );
+      expect(find.byType(NavigationRail), findsNothing);
       expect(app.section, AppSection.settings);
       expect(qualityCard, findsNothing);
       app.engineCapabilities = const EngineCapabilities(networkQuality: true);
@@ -650,7 +636,7 @@ void main() {
     },
   );
 
-  testWidgets('rail departure closes Quality and the Doctor it opened', (
+  testWidgets('Back leaves Doctor, Quality and Settings in order', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(1280, 1000));
@@ -666,12 +652,13 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byType(DiagnosticsScreen), findsOneWidget);
-    await tester.tap(
-      find.descendant(
-        of: find.byType(NavigationRail),
-        matching: find.text(app.strings.get('nav_home')),
-      ),
-    );
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(NetworkQualityScreen), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(app.section, AppSection.settings);
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(app.section, AppSection.home);
     expect(find.byType(DiagnosticsScreen, skipOffstage: false), findsNothing);
@@ -716,57 +703,41 @@ void main() {
     app.dispose();
   });
 
-  testWidgets('short rail keeps keyboard selection visible and focused', (
-    tester,
-  ) async {
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    for (final height in <double>[375, 450]) {
-      await tester.binding.setSurfaceSize(Size(900, height));
-      final app = qualityApp(QualityEngineStub(), state: 'disconnected');
-      addTearDown(app.dispose);
-      await tester.pumpWidget(
-        host(app, shell: true, scale: 2, disableAnimations: false),
-      );
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-      final rail = find.byType(NavigationRail);
-      final homeLabel = find.byWidget(
-        tester.widget<NavigationRail>(rail).destinations.first.label,
-      );
-      Focus.of(tester.element(homeLabel)).requestFocus();
-      await tester.pump();
-      for (final (key, section) in <(LogicalKeyboardKey, AppSection)>[
-        (LogicalKeyboardKey.arrowUp, AppSection.settings),
-        (LogicalKeyboardKey.arrowDown, AppSection.home),
-        (LogicalKeyboardKey.arrowUp, AppSection.settings),
-      ]) {
-        await tester.sendKeyEvent(key);
+  testWidgets(
+    'short windows keep the Settings action reachable with a keyboard',
+    (tester) async {
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      for (final height in <double>[375, 450]) {
+        await tester.binding.setSurfaceSize(Size(900, height));
+        final app = qualityApp(QualityEngineStub(), state: 'disconnected');
+        addTearDown(app.dispose);
+        await tester.pumpWidget(
+          host(app, shell: true, scale: 2, disableAnimations: false),
+        );
         await tester.pumpAndSettle();
-        expect(app.section, section);
         expect(tester.takeException(), isNull);
-        final navigation = tester.widget<NavigationRail>(rail);
-        final selectedLabel = find.byWidget(
-          navigation.destinations[navigation.selectedIndex!].label,
-        );
-        expect(
-          selectedLabel.hitTestable(),
-          findsOneWidget,
-          reason: '${section.name} at height $height',
-        );
-        final destination = navigation.destinations[navigation.selectedIndex!];
-        expect(
-          find.byWidget(destination.selectedIcon).hitTestable(),
-          findsOneWidget,
-          reason: '${section.name} icon at height $height',
-        );
-        expect(
-          FocusManager.instance.primaryFocus,
-          same(Focus.of(tester.element(selectedLabel))),
-        );
+        for (final key in ['home-settings', 'section-home']) {
+          final button = find.byKey(ValueKey(key));
+          await tester.ensureVisible(button);
+          await tester.pumpAndSettle();
+          expect(button.hitTestable(), findsOneWidget);
+          final label = find
+              .descendant(of: button, matching: find.byType(Icon))
+              .first;
+          Focus.of(tester.element(label)).requestFocus();
+          await tester.pump();
+          await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+          await tester.pumpAndSettle();
+          expect(
+            app.section,
+            key == 'home-settings' ? AppSection.settings : AppSection.home,
+          );
+          expect(tester.takeException(), isNull);
+        }
+        await tester.pumpWidget(const SizedBox.shrink());
       }
-      await tester.pumpWidget(const SizedBox.shrink());
-    }
-  });
+    },
+  );
 
   for (final state in <String>[
     'disconnected',

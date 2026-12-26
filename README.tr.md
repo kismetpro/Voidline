@@ -141,7 +141,7 @@ flowchart LR
 
 ## İndirme
 
-**v0.0.1** — WARP çıkış bölgesini seçin, Proton VPN sunucularını şehre göre inceleyin veya VPN Gate’in seçtiğiniz ülkede bir sunucu bulmasını sağlayın. Windows’ta uygulama bazında yönlendirme eklendi. Güncellemeden önce verilerinizi ve kimlik bilgilerinizi yedekleyin. Eski sürümler yeni ayarları okuyamaz.
+**v0.0.2** — Ana ekrandan Ayarlar’ı açın veya aynı çıkış menüsünden WARP ile zincir proxy arasında geçiş yapın. Ayarlarda arayüz dilinde arama yapabilirsiniz. Bir sayfadan geri döndüğünüzde arama metni korunur.
 
 | Platform | Minimum sistem | Paket |
 | --- | --- | --- |

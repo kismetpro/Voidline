@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
@@ -101,215 +100,86 @@ Future<void> _loadPlatformFallbackFonts() async {
 }
 
 void main() {
-  testWidgets(
-    'three-item navigation labels fit every locale on phone and rail',
-    (tester) async {
-      // This file has its own test isolate, so registered fonts cannot alter
-      // typography in app_test.dart or other widget-test files.
-      await (FontLoader('Manrope')
-            ..addFont(rootBundle.load('assets/fonts/Manrope-Regular.ttf'))
-            ..addFont(rootBundle.load('assets/fonts/Manrope-Medium.ttf'))
-            ..addFont(rootBundle.load('assets/fonts/Manrope-SemiBold.ttf'))
-            ..addFont(rootBundle.load('assets/fonts/Manrope-Bold.ttf')))
-          .load();
-      await _loadPlatformFallbackFonts();
-      tester.view.devicePixelRatio = 1;
-      const safeInsets = FakeViewPadding(left: 12, right: 16, bottom: 24);
-      tester.view.viewPadding = safeInsets;
-      tester.view.padding = safeInsets;
-      addTearDown(tester.view.resetDevicePixelRatio);
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetPadding);
-      addTearDown(tester.view.resetViewPadding);
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      final preferences = LocalePreference.values
-          .where((preference) => preference != LocalePreference.system)
-          .toList(growable: false);
-      final controller = AppController(MethodChannelEngineClient());
-      addTearDown(controller.dispose);
+  testWidgets('the Home settings action remains reachable in every locale', (
+    tester,
+  ) async {
+    // This file has its own test isolate, so registered fonts cannot alter
+    // typography in app_test.dart or other widget-test files.
+    await (FontLoader('Manrope')
+          ..addFont(rootBundle.load('assets/fonts/Manrope-Regular.ttf'))
+          ..addFont(rootBundle.load('assets/fonts/Manrope-Medium.ttf'))
+          ..addFont(rootBundle.load('assets/fonts/Manrope-SemiBold.ttf'))
+          ..addFont(rootBundle.load('assets/fonts/Manrope-Bold.ttf')))
+        .load();
+    await _loadPlatformFallbackFonts();
+    tester.view.devicePixelRatio = 1;
+    const safeInsets = FakeViewPadding(left: 12, right: 16, bottom: 24);
+    tester.view.viewPadding = safeInsets;
+    tester.view.padding = safeInsets;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetPadding);
+    addTearDown(tester.view.resetViewPadding);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final preferences = LocalePreference.values
+        .where((preference) => preference != LocalePreference.system)
+        .toList(growable: false);
+    final controller = AppController(MethodChannelEngineClient());
+    addTearDown(controller.dispose);
 
-      Future<void> verifyMatrix(Size size, double textScaleFactor) async {
-        tester.view.physicalSize = size;
-        tester.platformDispatcher.textScaleFactorTestValue = textScaleFactor;
-        for (final preference in preferences) {
-          controller.localePreference = preference;
-          controller.section = AppSection.home;
-          final strings = AppStrings(preference);
-          final locale = Locale(strings.languageCode);
-          final labels = <String>[
-            strings.get('nav_home'),
-            strings.get('nav_proxy'),
-            strings.get('nav_settings'),
-          ];
-          await tester.pumpWidget(
-            MaterialApp(
-              key: ValueKey<String>(
-                'nav-${size.width}-$textScaleFactor-${preference.name}',
-              ),
-              theme: VoidlineTheme.light(),
-              locale: locale,
-              supportedLocales: <Locale>[locale],
-              localizationsDelegates: GlobalMaterialLocalizations.delegates,
-              home: ShellScreen(controller: controller),
+    Future<void> verifyMatrix(Size size, double textScaleFactor) async {
+      tester.view.physicalSize = size;
+      tester.platformDispatcher.textScaleFactorTestValue = textScaleFactor;
+      for (final preference in preferences) {
+        controller.localePreference = preference;
+        controller.section = AppSection.home;
+        final strings = AppStrings(preference);
+        final locale = Locale(strings.languageCode);
+        await tester.pumpWidget(
+          MaterialApp(
+            key: ValueKey<String>(
+              'nav-${size.width}-$textScaleFactor-${preference.name}',
             ),
-          );
-          await tester.pump();
-          await tester.pump(const Duration(milliseconds: 300));
+            theme: VoidlineTheme.light(),
+            locale: locale,
+            supportedLocales: <Locale>[locale],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            home: ShellScreen(controller: controller),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
 
-          expect(
-            tester.takeException(),
-            isNull,
-            reason: '${preference.name} at $size × $textScaleFactor',
-          );
-          final barFinder = find.byType(NavigationBar);
-          final bar = tester.widget<NavigationBar>(barFinder);
-          expect(bar.destinations, hasLength(3));
-          final context = tester.element(barFinder);
-          expect(
-            bar.labelBehavior ??
-                Theme.of(context).navigationBarTheme.labelBehavior,
-            NavigationDestinationLabelBehavior.alwaysShow,
-          );
-          final barRect = tester.getRect(barFinder);
-          expect(barRect.left, closeTo(safeInsets.left, 0.01));
-          expect(barRect.right, closeTo(size.width - safeInsets.right, 0.01));
-          expect(
-            barRect.bottom,
-            closeTo(size.height - safeInsets.bottom, 0.01),
-          );
-          expect(barRect.height, closeTo(66, 0.01));
-          final cellWidth = tester.getSize(barFinder).width / 3;
-
-          for (final label in labels) {
-            final labelFinder = find.descendant(
-              of: barFinder,
-              matching: find.text(label),
-            );
-            expect(labelFinder, findsOneWidget);
-            final paragraph = tester.renderObject<RenderParagraph>(labelFinder);
-            final boxes = paragraph.getBoxesForSelection(
-              TextSelection(baseOffset: 0, extentOffset: label.length),
-              boxHeightStyle: ui.BoxHeightStyle.max,
-            );
-            final lineTops = boxes.map((box) => box.top.round()).toSet();
-            final left = boxes
-                .map((box) => box.left)
-                .reduce((a, b) => a < b ? a : b);
-            final right = boxes
-                .map((box) => box.right)
-                .reduce((a, b) => a > b ? a : b);
-
-            expect(
-              paragraph.didExceedMaxLines,
-              isFalse,
-              reason:
-                  '${preference.name} "$label" was truncated at '
-                  '$textScaleFactor×',
-            );
-            expect(
-              lineTops,
-              hasLength(1),
-              reason:
-                  '${preference.name} "$label" wrapped at $textScaleFactor×',
-            );
-            expect(
-              right - left,
-              lessThanOrEqualTo(cellWidth),
-              reason:
-                  '${preference.name} "$label" exceeds the '
-                  '${cellWidth.toStringAsFixed(1)}dp navigation cell',
-            );
-          }
-          if (preference == LocalePreference.arabic ||
-              preference == LocalePreference.persian) {
-            expect(Directionality.of(context), TextDirection.rtl);
-          }
-        }
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: '${preference.name} at $size × $textScaleFactor',
+        );
+        final settings = find.byKey(const ValueKey('home-settings'));
+        expect(settings.hitTestable(), findsOneWidget);
+        expect(
+          find.descendant(
+            of: settings,
+            matching: find.text(strings.get('settings')),
+          ),
+          findsOneWidget,
+        );
+        expect(tester.getSize(settings).height, greaterThanOrEqualTo(48));
+        expect(find.byType(NavigationBar), findsNothing);
+        expect(find.byType(NavigationRail), findsNothing);
+        expect(
+          tester.getSize(find.byKey(const ValueKey('shell-content'))).width,
+          size.width - 28,
+        );
       }
+    }
 
-      Future<void> verifyCompactRail(Size size, double textScaleFactor) async {
-        tester.view.physicalSize = size;
-        tester.platformDispatcher.textScaleFactorTestValue = textScaleFactor;
-        for (final preference in preferences) {
-          controller.localePreference = preference;
-          controller.section = AppSection.home;
-          final strings = AppStrings(preference);
-          final locale = Locale(strings.languageCode);
-          final labels = <String>[
-            strings.get('nav_home'),
-            strings.get('nav_proxy'),
-            strings.get('nav_settings'),
-          ];
-          await tester.pumpWidget(
-            MaterialApp(
-              key: ValueKey<String>('rail-${preference.name}'),
-              theme: VoidlineTheme.light(),
-              locale: locale,
-              supportedLocales: <Locale>[locale],
-              localizationsDelegates: GlobalMaterialLocalizations.delegates,
-              home: ShellScreen(controller: controller),
-            ),
-          );
-          await tester.pump();
-          await tester.pump(const Duration(milliseconds: 300));
-
-          expect(
-            tester.takeException(),
-            isNull,
-            reason: '${preference.name} compact rail at $textScaleFactor×',
-          );
-          final railFinder = find.byType(NavigationRail);
-          final rail = tester.widget<NavigationRail>(railFinder);
-          expect(rail.extended, isFalse);
-          expect(rail.labelType, NavigationRailLabelType.all);
-          expect(rail.destinations, hasLength(3));
-          final availableWidth = tester.getSize(railFinder).width - 16;
-
-          for (final label in labels) {
-            final labelFinder = find.descendant(
-              of: railFinder,
-              matching: find.text(label),
-            );
-            expect(labelFinder, findsOneWidget);
-            final paragraph = tester.renderObject<RenderParagraph>(labelFinder);
-            final boxes = paragraph.getBoxesForSelection(
-              TextSelection(baseOffset: 0, extentOffset: label.length),
-              boxHeightStyle: ui.BoxHeightStyle.max,
-            );
-            final lineTops = boxes.map((box) => box.top.round()).toSet();
-            final left = boxes
-                .map((box) => box.left)
-                .reduce((a, b) => a < b ? a : b);
-            final right = boxes
-                .map((box) => box.right)
-                .reduce((a, b) => a > b ? a : b);
-
-            expect(
-              paragraph.didExceedMaxLines,
-              isFalse,
-              reason: '${preference.name} rail "$label" was truncated',
-            );
-            expect(
-              lineTops,
-              hasLength(1),
-              reason: '${preference.name} rail "$label" wrapped',
-            );
-            expect(
-              right - left,
-              lessThanOrEqualTo(availableWidth + 0.01),
-              reason: '${preference.name} rail "$label" exceeds the rail',
-            );
-          }
-        }
-      }
-
-      await verifyMatrix(const Size(320, 800), 1);
-      await verifyMatrix(const Size(360, 800), 1.3);
-      await verifyCompactRail(const Size(900, 800), 1.3);
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pump();
-    },
-  );
+    await verifyMatrix(const Size(320, 800), 1);
+    await verifyMatrix(const Size(360, 800), 1.3);
+    await verifyMatrix(const Size(900, 800), 1.3);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
 
   for (final preference in LocalePreference.values.where(
     (value) => value != LocalePreference.system,

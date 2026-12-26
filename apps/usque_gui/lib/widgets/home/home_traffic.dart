@@ -127,7 +127,7 @@ class HomeTrafficCard extends StatelessWidget {
           : snapshot.uploadBytesPerSecond;
       final style = VoidlineTheme.readout(
         context,
-        size: compact ? 19 : 20,
+        size: compact ? 20 : 22,
         color: rate == null ? muted : null,
       );
       if (rate == null) {
@@ -144,7 +144,7 @@ class HomeTrafficCard extends StatelessWidget {
 
     final valueStyle = VoidlineTheme.readout(
       context,
-      size: compact ? 19 : 20,
+      size: compact ? 16 : 18,
       color: connected ? null : muted,
     );
     final infoStyle = VoidlineTheme.readout(
@@ -158,6 +158,7 @@ class HomeTrafficCard extends StatelessWidget {
       icon: LucideIcons.arrowDown,
       iconColor: tokens.inbound,
       label: strings.get('download'),
+      highlight: true,
       value: rateValue(true),
     );
     final uploadTile = _InfoTile(
@@ -165,12 +166,12 @@ class HomeTrafficCard extends StatelessWidget {
       icon: LucideIcons.arrowUp,
       iconColor: tokens.outbound,
       label: strings.get('upload'),
+      highlight: true,
       value: rateValue(false),
     );
     final totalTile = _InfoTile(
       key: ValueKey('$keyPrefix-total-traffic-tile'),
       icon: LucideIcons.arrowDownUp,
-      iconColor: theme.colorScheme.primary,
       label: strings.get('home_total_traffic'),
       value: FittedBox(
         alignment: AlignmentDirectional.centerStart,
@@ -185,7 +186,6 @@ class HomeTrafficCard extends StatelessWidget {
     final protocolTile = _InfoTile(
       key: ValueKey('$keyPrefix-protocol-tile'),
       icon: LucideIcons.network,
-      iconColor: theme.colorScheme.primary,
       label: strings.get('protocol'),
       value: FittedBox(
         alignment: AlignmentDirectional.centerStart,
@@ -200,7 +200,6 @@ class HomeTrafficCard extends StatelessWidget {
     final exitIpTile = _InfoTile(
       key: ValueKey('$keyPrefix-exit-ip-tile'),
       icon: LucideIcons.globe,
-      iconColor: theme.colorScheme.primary,
       label: strings.get('home_exit_ip'),
       value: exitIp.isEmpty
           ? Text('—', key: ValueKey('$keyPrefix-exit-ip'), style: infoStyle)
@@ -215,7 +214,6 @@ class HomeTrafficCard extends StatelessWidget {
     final durationTile = _InfoTile(
       key: ValueKey('$keyPrefix-duration-tile'),
       icon: LucideIcons.clock,
-      iconColor: theme.colorScheme.primary,
       label: strings.get('duration'),
       value: connected && since != null
           ? Semantics(
@@ -392,6 +390,7 @@ class _InfoTile extends StatelessWidget {
     required this.label,
     required this.value,
     this.iconColor,
+    this.highlight = false,
     super.key,
   });
 
@@ -399,6 +398,7 @@ class _InfoTile extends StatelessWidget {
   final String label;
   final Widget value;
   final Color? iconColor;
+  final bool highlight;
 
   @override
   Widget build(BuildContext context) {
@@ -406,11 +406,11 @@ class _InfoTile extends StatelessWidget {
     final muted = theme.colorScheme.onSurfaceVariant;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHigh.withValues(alpha: 0.5),
+        color: highlight ? iconColor?.withValues(alpha: .09) : null,
         borderRadius: BorderRadius.circular(VoidlineRadii.control),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -418,7 +418,11 @@ class _InfoTile extends StatelessWidget {
             Row(
               children: <Widget>[
                 ExcludeSemantics(
-                  child: Icon(icon, size: 15, color: iconColor ?? muted),
+                  child: Icon(
+                    icon,
+                    size: 16,
+                    color: highlight ? iconColor : muted,
+                  ),
                 ),
                 const SizedBox(width: 6),
                 Flexible(
@@ -432,7 +436,14 @@ class _InfoTile extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 4),
-            value,
+            if (highlight)
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: value,
+              )
+            else
+              value,
           ],
         ),
       ),

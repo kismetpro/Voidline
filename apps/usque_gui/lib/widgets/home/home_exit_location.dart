@@ -344,7 +344,6 @@ class HomeExitLocation extends StatelessWidget {
   const HomeExitLocation({
     required this.controller,
     this.compact = false,
-    this.onOpenChainProxy,
     this.trailing,
     super.key,
   });
@@ -352,14 +351,10 @@ class HomeExitLocation extends StatelessWidget {
   final AppController controller;
   final bool compact;
 
-  /// Opens the chain editor from the exit picker.
-  final VoidCallback? onOpenChainProxy;
-
   /// Phone only: the session clock after the chip.
   final Widget? trailing;
 
-  void _open(BuildContext context) =>
-      showExitPicker(context, controller, onOpenChainProxy: onOpenChainProxy);
+  void _open(BuildContext context) => showExitPicker(context, controller);
 
   @override
   Widget build(BuildContext context) => ControllerSelector<bool>(
@@ -419,13 +414,13 @@ class _DesktopLocation extends StatelessWidget {
           child: Icon(LucideIcons.mapPin, size: 16, color: muted),
         ),
         const SizedBox(width: VoidlineSpace.xs),
-        Flexible(
+        Expanded(
           child: _ExitText(view: view, muted: view.muted),
         ),
         if (view.interactive) ...[
           const SizedBox(width: VoidlineSpace.xxs),
           ExcludeSemantics(
-            child: Icon(LucideIcons.chevronDown, size: 16, color: muted),
+            child: Icon(LucideIcons.slidersHorizontal, size: 16, color: muted),
           ),
         ],
       ],
@@ -458,13 +453,14 @@ class _DesktopLocation extends StatelessWidget {
     }
     return Tooltip(
       message: strings.get('exit_change'),
-      child: ActionRow(
-        key: const ValueKey('home-exit-location'),
-        onTap: onOpen,
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        minHeight: 32,
-        child: Align(
-          alignment: AlignmentDirectional.centerStart,
+      child: Material(
+        color: theme.colorScheme.sheet.withValues(alpha: .85),
+        borderRadius: BorderRadius.circular(VoidlineRadii.control),
+        child: ActionRow(
+          key: const ValueKey('home-exit-location'),
+          onTap: onOpen,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          minHeight: 48,
           child: content,
         ),
       ),
@@ -496,21 +492,25 @@ class _CompactLocation extends StatelessWidget {
     );
     if (view.interactive) {
       chip = Material(
-        color: theme.colorScheme.surfaceContainerHigh,
+        color: theme.colorScheme.sheet,
         shape: const StadiumBorder(),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onOpen,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 40),
+            constraints: const BoxConstraints(minHeight: 48),
             child: Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(12, 6, 10, 6),
+              padding: const EdgeInsetsDirectional.fromSTEB(18, 8, 16, 8),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (!view.showFlag) ...[
                     ExcludeSemantics(
-                      child: Icon(LucideIcons.mapPin, size: 16, color: muted),
+                      child: Icon(
+                        LucideIcons.waypoints,
+                        size: 18,
+                        color: muted,
+                      ),
                     ),
                     const SizedBox(width: VoidlineSpace.xs),
                   ],
@@ -518,7 +518,7 @@ class _CompactLocation extends StatelessWidget {
                   const SizedBox(width: VoidlineSpace.xxs),
                   ExcludeSemantics(
                     child: Icon(
-                      LucideIcons.chevronDown,
+                      LucideIcons.slidersHorizontal,
                       size: 16,
                       color: muted,
                     ),
@@ -530,9 +530,11 @@ class _CompactLocation extends StatelessWidget {
         ),
       );
     }
-    final location = view.connected
+    final location = view.interactive || view.connected
         ? Tooltip(
-            message: '${strings.get('home_exit_region')}: ${view.label}',
+            message: view.connected
+                ? '${strings.get('home_exit_region')}: ${view.label}'
+                : strings.get('exit_change'),
             child: chip,
           )
         : chip;

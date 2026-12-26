@@ -141,7 +141,7 @@ flowchart LR
 
 ## Download
 
-**v0.0.1** — Choose a WARP exit region, browse Proton VPN servers by city, or let VPN Gate choose a server in your preferred country. Windows adds per-app routing. Back up your data and credentials before upgrading. Older versions cannot read the new settings.
+**v0.0.2** — Open Settings from Home or use the exit picker to switch between WARP and a chain proxy. Search Settings in your language and keep your search when you return from a page.
 
 | Platform | Minimum system | Package |
 | --- | --- | --- |

@@ -186,8 +186,20 @@ EngineCapabilities _capabilities({bool region = true, bool chain = true}) =>
 
 Finder _key(String key) => find.byKey(ValueKey(key));
 
-Future<void> _tap(WidgetTester tester, String key) async {
+Future<void> _reveal(WidgetTester tester, String key) async {
+  if (_key(key).evaluate().isEmpty) {
+    await tester.dragUntilVisible(
+      _key(key),
+      find.byType(ListView).last,
+      const Offset(0, -140),
+    );
+  }
   await tester.ensureVisible(_key(key));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _tap(WidgetTester tester, String key) async {
+  await _reveal(tester, key);
   await tester.pumpAndSettle();
   await tester.tap(_key(key));
   await tester.pumpAndSettle();
@@ -257,6 +269,9 @@ void main() {
       expect(_key('exit-gate-JP'), findsNothing);
 
       await _tap(tester, 'exit-side-chain');
+      expect(app.activeProfile.chainEnabled, isFalse);
+      expect(_key('exit-configure-http_proxy'), findsNothing);
+      expect(_key('exit-configure-wireguard_custom'), findsOneWidget);
       // A country whose nodes all failed their test is not offered.
       expect(_key('exit-gate-DE'), findsNothing);
       await _tap(tester, 'exit-gate-JP');
@@ -271,6 +286,7 @@ void main() {
 
       // It opens where the exit in use is, listed first.
       await open();
+      await _reveal(tester, 'exit-gate-JP');
       expect(_tile(tester, 'exit-gate-JP').selected, isTrue);
       expect(
         tester.getTopLeft(_key('exit-gate-JP')).dy,
@@ -306,6 +322,7 @@ void main() {
     expect(engine.storedProfiles.first.vpnGate.enabled, isFalse);
     await open();
     expect(_tile(tester, 'exit-chain-wg').selected, isTrue);
+    await _reveal(tester, 'exit-gate-JP');
     expect(_tile(tester, 'exit-gate-JP').selected, isFalse);
     expect(app.activeProfile.chainSource, ChainSource.wireguardCustom);
   });
@@ -418,6 +435,7 @@ void main() {
       ),
     );
     await _tap(tester, 'exit-side-chain');
+    await _reveal(tester, 'exit-gate-node');
     expect(find.text('JP · 203.0.113.7'), findsOneWidget);
     await _tap(tester, 'exit-gate-node');
     await _tap(tester, 'region-confirm');
@@ -449,6 +467,7 @@ void main() {
         findsOneWidget,
       );
     }
+    await _reveal(tester, 'exit-gate-JP');
     expect(_tile(tester, 'exit-gate-JP').enabled, isTrue);
   });
 
@@ -532,8 +551,17 @@ void main() {
     await _tap(tester, 'exit-gate-download');
     expect(engine.refreshes, 1);
     expect(_key('exit-gate-JP'), findsOneWidget);
-    await _tap(tester, 'exit-chain-add');
-    expect(find.byType(ChainProxyScreen), findsOneWidget);
+    await _tap(tester, 'exit-configure-wireguard_custom');
+    final editor = tester.widget<ChainProxyScreen>(
+      find.byType(ChainProxyScreen),
+    );
+    expect(editor.initialSource, ChainSource.wireguardCustom);
+    expect(editor.rootTab, isTrue);
+    engine.library = const [_wireguard];
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(_key('exit-chain-wg'), findsOneWidget);
+    expect(app.activeProfile.chainEnabled, isFalse);
 
     engine.libraryError = {'reason': 'secure_storage_failed'};
     await open();
@@ -570,9 +598,29 @@ void main() {
     app.engineCapabilities = _capabilities(chain: false);
     await open();
     expect(_key('exit-region-JP'), findsOneWidget);
+    expect(_key('exit-side-chain'), findsNothing);
     app.engineCapabilities = _capabilities(region: false, chain: false);
     await open();
     expect(_key('exit-picker-side'), findsNothing);
+  });
+
+  testWidgets('the phone keyboard leaves countries reachable', (tester) async {
+    final (app, _) = await _open(tester, _Engine(), size: const Size(320, 568));
+    addTearDown(tester.view.resetViewInsets);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await tester.pumpAndSettle();
+    final option = _key('exit-region-JP');
+    await tester.dragUntilVisible(
+      option,
+      find.byType(ListView),
+      const Offset(0, -100),
+    );
+    await tester.ensureVisible(option);
+    await tester.pumpAndSettle();
+    expect(option.hitTestable(), findsOneWidget);
+    expect(tester.getBottomLeft(option).dy, lessThanOrEqualTo(268));
+    expect(app.activeProfile.regionEnabled, isFalse);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('nothing can be chosen while the connection changes', (
@@ -588,8 +636,9 @@ void main() {
     expect(_key('exit-picker-locked'), findsOneWidget);
     expect(_key('exit-picker-note'), findsNothing);
     final writes = engine.writes;
-    await tester.tap(_key('exit-gate-KR'), warnIfMissed: false);
     await tester.tap(_key('exit-chain-wg'), warnIfMissed: false);
+    await _reveal(tester, 'exit-gate-KR');
+    await tester.tap(_key('exit-gate-KR'));
     await tester.pumpAndSettle();
     expect(engine.writes, writes);
     expect(_tile(tester, 'exit-gate-JP').selected, isTrue);

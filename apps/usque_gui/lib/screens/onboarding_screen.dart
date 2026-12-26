@@ -11,6 +11,7 @@ import '../models/app_models.dart';
 import '../models/onboarding_models.dart';
 import '../state/app_controller.dart';
 import '../ui/components.dart';
+import '../ui/connection_motif.dart';
 import '../ui/voidline_motion.dart';
 import '../ui/voidline_theme.dart';
 import '../widgets/controller_selector.dart';
@@ -24,7 +25,6 @@ import '../widgets/stacking_action_bar.dart';
 import '../widgets/tv_text_input.dart';
 import '../widgets/usque_logo.dart';
 import '../widgets/zero_trust_enrollment_editor.dart';
-import 'shell_screen.dart';
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({
@@ -368,7 +368,6 @@ class _OnboardingScreenState extends State<OnboardingScreen>
             child: _BrandPane(
               strings: strings,
               width: paneWidth,
-              railWidth: ShellScreen.railExtent(constraints.maxWidth),
               progress: (_step + 1) / (_stepCount + 1),
               exit: _exit,
             ),
@@ -458,7 +457,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
             },
             strings: strings,
           ),
-          const SizedBox(height: 30),
+          const SizedBox(height: VoidlineSpace.m),
           _OnboardingAnimatedSize(
             child: _StepTransition(
               step: _step,
@@ -783,7 +782,7 @@ class _PinnedFooterLayoutState extends State<_PinnedFooterLayout> {
                               widget.body,
                               Padding(
                                 padding: const EdgeInsets.only(
-                                  top: VoidlineSpace.l,
+                                  top: VoidlineSpace.s,
                                 ),
                                 child: note,
                               ),
@@ -872,12 +871,11 @@ class _StepTransition extends StatelessWidget {
 /// Left half of the setup window: the mark, a ring that closes as setup
 /// advances, and the one disclaimer every user should read before they
 /// connect, with the trademark attribution under it. On completion the pane
-/// folds into the shell's rail and its mark lands on the rail's.
+/// folds away to reveal Home.
 class _BrandPane extends StatelessWidget {
   const _BrandPane({
     required this.strings,
     required this.width,
-    required this.railWidth,
     required this.progress,
     required this.exit,
   });
@@ -886,9 +884,6 @@ class _BrandPane extends StatelessWidget {
 
   /// Width at rest; the content keeps this width while the pane folds.
   final double width;
-
-  /// The shell rail this pane folds into.
-  final double railWidth;
 
   /// Share of setup reached, from 0 to 1.
   final double progress;
@@ -903,11 +898,6 @@ class _BrandPane extends StatelessWidget {
     final ThemeData theme = Theme.of(context);
     final VoidlineTokens tokens = VoidlineTokens.of(context);
     final bool dark = theme.brightness == Brightness.dark;
-    final bool rtl = Directionality.of(context) == TextDirection.rtl;
-    const Rect target = ShellScreen.railBrandLogo;
-    // Only the extended rail has a mark for this one to land on.
-    final bool landsOnRail = railWidth >= target.right;
-
     final Widget surface = LayoutBuilder(
       builder: (context, constraints) {
         // A short pane draws a smaller ring, which keeps it clear of the
@@ -1041,7 +1031,7 @@ class _BrandPane extends StatelessWidget {
       builder: (context, child) => SizedBox(
         width: lerpDouble(
           width,
-          railWidth,
+          0,
           SetupHandoffTiming.collapse.transform(exit.value),
         ),
         child: child,
@@ -1074,32 +1064,9 @@ class _BrandPane extends StatelessWidget {
           PositionedDirectional(
             start: _inset,
             top: _inset,
-            child: AnimatedBuilder(
+            child: _ExitFade(
               animation: exit,
-              builder: (context, child) {
-                final double travel = landsOnRail
-                    ? SetupHandoffTiming.collapse.transform(exit.value)
-                    : 0;
-                final double fade =
-                    (landsOnRail
-                            ? SetupHandoffTiming.mark
-                            : SetupHandoffTiming.pane)
-                        .transform(exit.value);
-                return Opacity(
-                  opacity: 1 - fade,
-                  child: Transform.translate(
-                    offset: Offset(
-                      (rtl ? -1 : 1) * (target.left - _inset) * travel,
-                      (target.top - _inset) * travel,
-                    ),
-                    child: Transform.scale(
-                      scale: lerpDouble(1, target.width / _logoSize, travel),
-                      alignment: AlignmentDirectional.topStart,
-                      child: child,
-                    ),
-                  ),
-                );
-              },
+              interval: SetupHandoffTiming.pane,
               child: const UsqueLogo(size: _logoSize),
             ),
           ),
@@ -1127,21 +1094,27 @@ class _BrandMotifPainter extends CustomPainter {
     final Offset center = size.center(Offset.zero);
     final double outer = size.shortestSide / 2;
 
-    canvas.drawCircle(
-      center,
-      outer,
+    final motif = connectionMotif(center, outer);
+    canvas.drawPath(motif, Paint()..color = accent.withValues(alpha: .09));
+    canvas.drawPath(
+      motif,
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1
-        ..color = track.withValues(alpha: 0.5),
+        ..color = accent.withValues(alpha: .18),
     );
     canvas.drawCircle(
       center,
-      outer * 0.72,
+      outer * .72,
+      Paint()..color = accent.withValues(alpha: .07),
+    );
+    canvas.drawCircle(
+      center,
+      outer * .54,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.4
-        ..color = accent.withValues(alpha: 0.28),
+        ..strokeWidth = 4
+        ..color = track.withValues(alpha: .15),
     );
     // Counter-clockwise from the top, so the arc grows across the side of
     // the ring that stays inside the pane.
@@ -1152,25 +1125,10 @@ class _BrandMotifPainter extends CustomPainter {
       false,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.4
+        ..strokeWidth = 4
         ..strokeCap = StrokeCap.round
-        ..color = accent.withValues(alpha: 0.5),
+        ..color = accent.withValues(alpha: .8),
     );
-
-    final Paint tick = Paint()
-      ..strokeWidth = 1.2
-      ..strokeCap = StrokeCap.round
-      ..color = track.withValues(alpha: 0.65);
-    for (int i = 0; i < 48; i += 1) {
-      final double angle = -math.pi / 2 + (i / 48) * 2 * math.pi;
-      final Offset direction = Offset(math.cos(angle), math.sin(angle));
-      final double length = i % 4 == 0 ? 11 : 6;
-      canvas.drawLine(
-        center + direction * (outer * 0.88 - length),
-        center + direction * (outer * 0.88),
-        tick,
-      );
-    }
   }
 
   @override
@@ -1215,12 +1173,12 @@ class _StepIndicator extends StatelessWidget {
                 child: AnimatedContainer(
                   duration: VoidlineMotion.of(context, VoidlineMotion.base),
                   curve: VoidlineMotion.emphasized,
-                  height: 3,
+                  height: 6,
                   margin: EdgeInsetsDirectional.only(
                     end: index == total - 1 ? 0 : 6,
                   ),
                   decoration: BoxDecoration(
-                    color: reached ? tokens.brand : tokens.hairlineStrong,
+                    color: reached ? tokens.brand : tokens.hairline,
                     borderRadius: BorderRadius.circular(3),
                   ),
                 ),
@@ -1283,21 +1241,8 @@ class _StepHeading extends StatelessWidget {
         if (brand)
           const UsqueLogo(size: 48)
         else
-          // The tinted tile Home and Settings use for a lit feature.
-          ExcludeSemantics(
-            child: Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: theme.colorScheme.primary.withValues(
-                  alpha: VoidlineTokens.of(context).tint,
-                ),
-                borderRadius: BorderRadius.circular(VoidlineRadii.control),
-              ),
-              child: Icon(icon, color: theme.colorScheme.primary, size: 22),
-            ),
-          ),
-        const SizedBox(height: 20),
+          RowLeadingIcon(icon, size: 44, emphasized: true),
+        const SizedBox(height: VoidlineSpace.s),
         Text(title, style: theme.textTheme.headlineMedium),
         if (body case final body?) ...<Widget>[
           const SizedBox(height: 12),

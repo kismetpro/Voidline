@@ -643,7 +643,7 @@ void main() {
   );
 
   testWidgets(
-    'home account and scene entries open their Settings pages while Ctrl+2 opens Chain proxy',
+    'Home opens Settings and scenes while Ctrl+2 opens Chain proxy',
     (tester) async {
       final engine = SceneEngine();
       final app = await pumpWorkflow(tester, engine, section: AppSection.home);
@@ -654,12 +654,9 @@ void main() {
       expect(app.section, AppSection.proxy);
       expect(find.byKey(const ValueKey('chain-proxy-root')), findsOneWidget);
       await primaryKey(tester, LogicalKeyboardKey.digit1);
-      await tester.tap(
-        find.descendant(
-          of: find.byKey(const ValueKey('home-active-account')),
-          matching: find.byType(Text),
-        ),
-      );
+      await tester.tap(find.byKey(const ValueKey('home-settings')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('settings-accounts')));
       await tester.pumpAndSettle();
       expect(app.section, AppSection.settings);
       expect(find.byType(AccountsPage), findsOneWidget);
@@ -721,7 +718,7 @@ void main() {
   );
 
   testWidgets(
-    'desktop rail departure keeps a scene draft until the discard choice',
+    'desktop shortcut navigation keeps a scene draft until the discard choice',
     (tester) async {
       final engine = SceneEngine();
       final app = await pumpWorkflow(
@@ -737,11 +734,7 @@ void main() {
       final name = find.byKey(const ValueKey('scenario-name'));
       await tester.enterText(name, 'Keep this draft');
       await tester.pumpAndSettle();
-      final home = find.descendant(
-        of: find.byType(NavigationRail),
-        matching: find.text(app.strings.get('nav_home')),
-      );
-      await tester.tap(home);
+      await primaryKey(tester, LogicalKeyboardKey.digit1);
       await tester.pumpAndSettle();
       expect(app.section, AppSection.profiles);
       expect(
@@ -754,7 +747,7 @@ void main() {
         tester.widget<TextFormField>(name).controller!.text,
         'Keep this draft',
       );
-      await tester.tap(home);
+      await primaryKey(tester, LogicalKeyboardKey.digit1);
       await tester.pumpAndSettle();
       await tester.tap(find.text(app.strings.get('discard_changes')));
       await tester.pumpAndSettle();
@@ -1418,7 +1411,7 @@ void main() {
       await tester.tap(find.text(app.strings.get('discard_changes')));
       await tester.pumpAndSettle();
       expect(find.byType(ScenarioEditorScreen), findsNothing);
-      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byType(NavigationBar), findsNothing);
       expect(engine.writes, 0);
       expect(engine.sceneCalls.where((r) => r['action'] == 'save'), isEmpty);
     },

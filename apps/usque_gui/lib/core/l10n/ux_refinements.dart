@@ -2,6 +2,9 @@
 /// Bypass, Network quality and onboarding.
 const kUxRefinementCatalogs = <String, Map<String, String>>{
   'en': {
+    'settings_search': 'Search settings',
+    'settings_no_results': 'No matching settings',
+    'settings_clear_search': 'Clear search',
     'app_session_unsupported':
         'This version of Windows or the Voidline Agent does not support app routing. You can still save lists and use the VPN.',
     'app_session_policy_check':
@@ -81,6 +84,9 @@ const kUxRefinementCatalogs = <String, Map<String, String>>{
     'nq_attention_hint': 'Run diagnostics to find the cause.',
   },
   'zh_CN': {
+    'settings_search': '搜索设置',
+    'settings_no_results': '没有匹配的设置',
+    'settings_clear_search': '清空搜索',
     'app_session_unsupported':
         '当前 Windows 或 Voidline Agent 版本不支持分应用代理。仍可保存名单并使用 VPN。',
     'app_session_policy_check':
@@ -141,6 +147,9 @@ const kUxRefinementCatalogs = <String, Map<String, String>>{
     'nq_attention_hint': '运行诊断以定位原因。',
   },
   'zh_TW': {
+    'settings_search': '搜尋設定',
+    'settings_no_results': '找不到相符的設定',
+    'settings_clear_search': '清除搜尋',
     'app_session_unsupported':
         '目前的 Windows 或 Voidline Agent 版本不支援個別應用程式代理。你仍可儲存清單並使用 VPN。',
     'app_session_policy_check':
@@ -201,6 +210,9 @@ const kUxRefinementCatalogs = <String, Map<String, String>>{
     'nq_attention_hint': '執行診斷以找出原因。',
   },
   'zh_HK': {
+    'settings_search': '搜尋設定',
+    'settings_no_results': '找不到符合的設定',
+    'settings_clear_search': '清除搜尋',
     'app_session_unsupported':
         '目前的 Windows 或 Voidline Agent 版本不支援按應用程式代理。你仍可儲存清單並使用 VPN。',
     'app_session_policy_check':
@@ -261,6 +273,9 @@ const kUxRefinementCatalogs = <String, Map<String, String>>{
     'nq_attention_hint': '執行診斷以找出原因。',
   },
   'ja': {
+    'settings_search': '設定を検索',
+    'settings_no_results': '該当する設定はありません',
+    'settings_clear_search': '検索をクリア',
     'app_session_unsupported':
         'この Windows または Voidline Agent のバージョンではアプリごとのプロキシを利用できません。リストの保存と VPN の利用は引き続き可能です。',
     'app_session_policy_check':
@@ -328,6 +343,9 @@ const kUxRefinementCatalogs = <String, Map<String, String>>{
     'nq_attention_hint': '診断を実行して原因を調べます。',
   },
   'ko': {
+    'settings_search': '설정 검색',
+    'settings_no_results': '일치하는 설정이 없습니다',
+    'settings_clear_search': '검색어 지우기',
     'app_session_unsupported':
         '현재 Windows 또는 Voidline Agent 버전은 앱별 프록시를 지원하지 않습니다. 목록 저장과 VPN 사용은 가능합니다.',
     'app_session_policy_check':
@@ -394,6 +412,9 @@ const kUxRefinementCatalogs = <String, Map<String, String>>{
     'nq_attention_hint': '진단을 실행해 원인을 찾으세요.',
   },
   'es': {
+    'settings_search': 'Buscar en ajustes',
+    'settings_no_results': 'No se encontraron ajustes',
+    'settings_clear_search': 'Borrar búsqueda',
     'app_session_unsupported':
         'Esta versión de Windows o del agente de Voidline no admite el enrutamiento por aplicación. Puedes guardar listas y usar la VPN.',
     'app_session_policy_check':
@@ -476,6 +497,9 @@ const kUxRefinementCatalogs = <String, Map<String, String>>{
     'nq_attention_hint': 'Ejecuta el diagnóstico para encontrar la causa.',
   },
   'pt': {
+    'settings_search': 'Buscar nas configurações',
+    'settings_no_results': 'Nenhuma configuração encontrada',
+    'settings_clear_search': 'Limpar busca',
     'app_session_unsupported':
         'Esta versão do Windows ou do Voidline Agent não oferece roteamento por aplicativo. Você ainda pode salvar listas e usar a VPN.',
     'app_session_policy_check':
@@ -557,6 +581,9 @@ const kUxRefinementCatalogs = <String, Map<String, String>>{
     'nq_attention_hint': 'Execute o diagnóstico para encontrar a causa.',
   },
   'fr': {
+    'settings_search': 'Rechercher un réglage',
+    'settings_no_results': 'Aucun réglage trouvé',
+    'settings_clear_search': 'Effacer la recherche',
     'app_session_unsupported':
         'Cette version de Windows ou de l’agent Voidline ne gère pas le routage par application. Vous pouvez toujours enregistrer des listes et utiliser le VPN.',
     'app_session_policy_check':
@@ -641,6 +668,9 @@ const kUxRefinementCatalogs = <String, Map<String, String>>{
     'nq_attention_hint': 'Lancez le diagnostic pour en trouver la cause.',
   },
   'de': {
+    'settings_search': 'Einstellungen suchen',
+    'settings_no_results': 'Keine passenden Einstellungen',
+    'settings_clear_search': 'Suche löschen',
     'app_session_unsupported':
         'Diese Version von Windows oder Voidline Agent unterstützt kein App-Routing. Listen lassen sich weiterhin speichern und das VPN bleibt nutzbar.',
     'app_session_policy_check':
@@ -724,6 +754,9 @@ const kUxRefinementCatalogs = <String, Map<String, String>>{
     'nq_attention_hint': 'Starte die Diagnose, um die Ursache zu finden.',
   },
   'nl': {
+    'settings_search': 'Instellingen zoeken',
+    'settings_no_results': 'Geen instellingen gevonden',
+    'settings_clear_search': 'Zoekopdracht wissen',
     'app_session_unsupported':
         'Deze versie van Windows of de Voidline-agent ondersteunt geen routering per app. Je kunt nog steeds lijsten opslaan en de VPN gebruiken.',
     'app_session_policy_check':
@@ -806,6 +839,9 @@ const kUxRefinementCatalogs = <String, Map<String, String>>{
     'nq_attention_hint': 'Voer de diagnose uit om de oorzaak te vinden.',
   },
   'it': {
+    'settings_search': 'Cerca nelle impostazioni',
+    'settings_no_results': 'Nessuna impostazione trovata',
+    'settings_clear_search': 'Cancella ricerca',
     'app_session_unsupported':
         'Questa versione di Windows o di Voidline Agent non supporta il routing per app. Puoi comunque salvare gli elenchi e usare la VPN.',
     'app_session_policy_check':
@@ -887,6 +923,9 @@ const kUxRefinementCatalogs = <String, Map<String, String>>{
     'nq_attention_hint': 'Esegui la diagnostica per trovare la causa.',
   },
   'ru': {
+    'settings_search': 'Поиск в настройках',
+    'settings_no_results': 'Настройки не найдены',
+    'settings_clear_search': 'Очистить поиск',
     'app_session_unsupported':
         'Текущая версия Windows или агента Voidline не поддерживает маршрутизацию по приложениям. Вы по-прежнему можете сохранять списки и пользоваться VPN.',
     'app_session_policy_check':
@@ -968,6 +1007,9 @@ const kUxRefinementCatalogs = <String, Map<String, String>>{
     'nq_attention_hint': 'Запустите диагностику, чтобы найти причину.',
   },
   'uk': {
+    'settings_search': 'Пошук у налаштуваннях',
+    'settings_no_results': 'Налаштувань не знайдено',
+    'settings_clear_search': 'Очистити пошук',
     'app_session_unsupported':
         'Ця версія Windows або агента Voidline не підтримує маршрутизацію за програмами. Ви можете зберігати списки й користуватися VPN.',
     'app_session_policy_check':
@@ -1049,6 +1091,9 @@ const kUxRefinementCatalogs = <String, Map<String, String>>{
     'nq_attention_hint': 'Запустіть діагностику, щоб знайти причину.',
   },
   'pl': {
+    'settings_search': 'Szukaj w ustawieniach',
+    'settings_no_results': 'Nie znaleziono ustawień',
+    'settings_clear_search': 'Wyczyść wyszukiwanie',
     'app_session_unsupported':
         'Ta wersja systemu Windows lub agenta Voidline nie obsługuje routingu dla aplikacji. Nadal możesz zapisywać listy i korzystać z VPN.',
     'app_session_policy_check':
@@ -1130,6 +1175,9 @@ const kUxRefinementCatalogs = <String, Map<String, String>>{
     'nq_attention_hint': 'Uruchom diagnostykę, aby znaleźć przyczynę.',
   },
   'fa': {
+    'settings_search': 'جستجو در تنظیمات',
+    'settings_no_results': 'تنظیمی یافت نشد',
+    'settings_clear_search': 'پاک کردن جستجو',
     'app_session_unsupported':
         'این نسخهٔ Windows یا عامل Voidline از مسیریابی برنامه‌ها پشتیبانی نمی‌کند. همچنان می‌توانید فهرست‌ها را ذخیره و از VPN استفاده کنید.',
     'app_session_policy_check':
@@ -1210,6 +1258,9 @@ const kUxRefinementCatalogs = <String, Map<String, String>>{
     'nq_attention_hint': 'برای یافتن علت، عیب‌یابی را اجرا کنید.',
   },
   'ar': {
+    'settings_search': 'البحث في الإعدادات',
+    'settings_no_results': 'لم يتم العثور على إعدادات مطابقة',
+    'settings_clear_search': 'مسح البحث',
     'app_session_unsupported':
         'لا يدعم هذا الإصدار من Windows أو وكيل Voidline التوجيه حسب التطبيق. لا يزال بإمكانك حفظ القوائم واستخدام VPN.',
     'app_session_policy_check':
@@ -1287,6 +1338,9 @@ const kUxRefinementCatalogs = <String, Map<String, String>>{
     'nq_attention_hint': 'شغّل التشخيص لمعرفة السبب.',
   },
   'id': {
+    'settings_search': 'Cari pengaturan',
+    'settings_no_results': 'Pengaturan tidak ditemukan',
+    'settings_clear_search': 'Hapus pencarian',
     'app_session_unsupported':
         'Versi Windows atau Agen Voidline ini tidak mendukung perutean per aplikasi. Anda tetap dapat menyimpan daftar dan menggunakan VPN.',
     'app_session_policy_check':
@@ -1369,6 +1423,9 @@ const kUxRefinementCatalogs = <String, Map<String, String>>{
     'nq_attention_hint': 'Jalankan diagnostik untuk menemukan penyebabnya.',
   },
   'vi': {
+    'settings_search': 'Tìm trong cài đặt',
+    'settings_no_results': 'Không tìm thấy cài đặt phù hợp',
+    'settings_clear_search': 'Xóa tìm kiếm',
     'app_session_unsupported':
         'Phiên bản Windows hoặc Voidline Agent này không hỗ trợ định tuyến theo ứng dụng. Bạn vẫn có thể lưu danh sách và sử dụng VPN.',
     'app_session_policy_check':
@@ -1449,6 +1506,9 @@ const kUxRefinementCatalogs = <String, Map<String, String>>{
     'nq_attention_hint': 'Chạy chẩn đoán để tìm nguyên nhân.',
   },
   'tr': {
+    'settings_search': 'Ayarlarda ara',
+    'settings_no_results': 'Eşleşen ayar bulunamadı',
+    'settings_clear_search': 'Aramayı temizle',
     'app_session_unsupported':
         'Bu Windows veya Voidline Agent sürümü uygulama bazında yönlendirmeyi desteklemiyor. Yine de listeleri kaydedebilir ve VPN kullanabilirsiniz.',
     'app_session_policy_check':
@@ -1529,6 +1589,9 @@ const kUxRefinementCatalogs = <String, Map<String, String>>{
     'nq_attention_hint': 'Nedeni bulmak için tanılamayı çalıştırın.',
   },
   'th': {
+    'settings_search': 'ค้นหาการตั้งค่า',
+    'settings_no_results': 'ไม่พบการตั้งค่าที่ตรงกัน',
+    'settings_clear_search': 'ล้างการค้นหา',
     'app_session_unsupported':
         'Windows หรือ Voidline Agent เวอร์ชันนี้ไม่รองรับการกำหนดเส้นทางแยกตามแอป คุณยังบันทึกรายการและใช้ VPN ได้',
     'app_session_policy_check':

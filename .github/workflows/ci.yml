@@ -576,12 +576,12 @@ jobs:
       - name: Test fail-closed artifact contract
         run: python -m unittest discover -s tool -p "test_*.py" -v
 
-      - name: Verify v0.0.1 release version contract
+      - name: Verify v0.0.2 release version contract
         run: |
           python tool/release_contract.py verify-version \
             --root . \
-            --tag v0.0.1 \
-            --android-version-code 1
+            --tag v0.0.2 \
+            --android-version-code 2
 
   windows-installer-authoring:
     name: MSI authoring (${{ matrix.arch }})

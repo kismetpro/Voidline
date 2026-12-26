@@ -3,8 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../ui/voidline_motion.dart';
 
 /// Phases of the first-run hand-off, as intervals of one [VoidlineMotion.lock]
-/// run. Setup closes its ring and clears away while its brand pane folds into
-/// the rail; Home then rises in behind it.
+/// run. Setup closes its ring and clears away while its brand pane folds away
+/// to reveal Home.
 abstract final class SetupHandoffTiming {
   /// Setup's form and step content.
   static const Interval form = Interval(0, 0.35, curve: VoidlineMotion.exit);
@@ -24,16 +24,15 @@ abstract final class SetupHandoffTiming {
     curve: VoidlineMotion.exit,
   );
 
-  /// The brand pane narrowing to the rail and its mark moving onto the rail's.
+  /// The brand pane narrows as Home appears.
   static const Interval collapse = Interval(
     0.15,
     0.65,
     curve: VoidlineMotion.emphasized,
   );
 
-  /// The narrowed pane, then its mark, giving way to the rail they cover.
+  /// The brand pane and logo fade together.
   static const Interval pane = Interval(0.55, 0.85, curve: VoidlineMotion.exit);
-  static const Interval mark = Interval(0.7, 0.95, curve: VoidlineMotion.exit);
 
   /// Home's content arriving.
   static const Interval entrance = Interval(

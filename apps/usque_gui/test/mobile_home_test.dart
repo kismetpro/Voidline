@@ -165,24 +165,16 @@ void main() {
   );
 
   testWidgets(
-    'desktop Home keeps full-width sections across the rail breakpoint',
+    'desktop Home keeps full-width sections as the window resizes',
     (tester) async {
       final fixture = _Fixture()..sample(1);
       await _show(tester, fixture, size: const Size(1100, 900));
-      for (final (width, extended) in [
-        (1100.0, false),
-        (1179.0, false),
-        (1180.0, true),
-        (1280.0, true),
-      ]) {
+      for (final width in [1100.0, 1179.0, 1180.0, 1280.0]) {
         tester.view.physicalSize = Size(width, 900);
         await tester.pumpAndSettle();
         final reason = 'width=$width';
-        expect(
-          tester.widget<NavigationRail>(find.byType(NavigationRail)).extended,
-          extended,
-          reason: reason,
-        );
+        expect(find.byType(NavigationRail), findsNothing);
+        expect(find.byKey(const ValueKey('home-settings')), findsOneWidget);
         final hero = tester.getRect(
           find.byKey(const ValueKey('home-desktop-hero')),
         );
@@ -387,9 +379,7 @@ void main() {
     expect(find.byType(StatusPill), findsNothing);
     final ring = tester.getRect(find.byType(ConnectionRing));
     expect(ring.center.dx, closeTo(375 / 2, 0.1));
-    final header = tester.getRect(
-      find.byKey(const ValueKey('home-account-chip')),
-    );
+    final header = tester.getRect(find.byKey(const ValueKey('home-settings')));
     expect(ring.top, greaterThan(header.bottom + 40));
     final info = tester.getRect(find.byKey(const ValueKey('home-traffic')));
     expect(info.top, greaterThan(ring.bottom));
@@ -449,8 +439,8 @@ void main() {
     expect(protocol.left, lessThan(exitIp.left));
     expect(find.text('Kill Switch'), findsNothing);
     expect(find.text('Connection details'), findsNothing);
-    // The account opens Accounts from the page heading.
-    expect(find.byKey(const ValueKey('home-account-chip')), findsOneWidget);
+    // The page heading opens Settings.
+    expect(find.byKey(const ValueKey('home-settings')), findsOneWidget);
     for (final key in ['home-network-quality', 'home-diagnostics']) {
       expect(find.byKey(ValueKey(key)), findsNothing);
     }
@@ -587,14 +577,8 @@ void main() {
       await tester.ensureVisible(total);
       await tester.pumpAndSettle();
       expect(total.hitTestable(), findsOneWidget);
-      expect(
-        tester.getRect(total).bottom,
-        lessThanOrEqualTo(tester.getTopLeft(find.byType(NavigationBar)).dy),
-      );
-      expect(
-        tester.getRect(find.byType(NavigationBar)).bottom,
-        closeTo(568 - 24, 0.1),
-      );
+      expect(tester.getRect(total).bottom, lessThanOrEqualTo(568 - 24));
+      expect(find.byType(NavigationBar), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );

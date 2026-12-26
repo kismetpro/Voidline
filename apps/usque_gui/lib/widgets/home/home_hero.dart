@@ -18,6 +18,7 @@ import 'home_details.dart';
 import 'home_endpoint_subscription.dart';
 import 'home_exit_location.dart';
 import 'home_scenario.dart';
+import 'home_settings_button.dart';
 
 typedef _HeroView = ({
   ConnectionPhase phase,
@@ -27,7 +28,6 @@ typedef _HeroView = ({
   String? errorCode,
   bool canDisconnectProtectedError,
   bool needsDisconnectCleanup,
-  String profileName,
   bool identityReady,
   bool chainEnabled,
   String chainStage,
@@ -46,7 +46,6 @@ _HeroView _heroView(AppController controller) => (
   errorCode: controller.snapshot.errorCode,
   canDisconnectProtectedError: controller.canDisconnectProtectedError,
   needsDisconnectCleanup: controller.needsDisconnectCleanup,
-  profileName: controller.homeAccountName,
   identityReady: controller
       .identityState(controller.activeProfileId)
       .canConnect,
@@ -71,7 +70,6 @@ class HomeConnectionHero extends StatelessWidget {
     required this.controller,
     required this.strings,
     this.compact = false,
-    this.onOpenChainProxy,
     this.ringSize,
     this.fill = false,
     this.banner,
@@ -82,9 +80,6 @@ class HomeConnectionHero extends StatelessWidget {
   final AppController controller;
   final AppStrings strings;
   final bool compact;
-
-  /// Opens the chain editor from the exit picker.
-  final VoidCallback? onOpenChainProxy;
 
   /// Desktop ring diameter beside the readouts; null stacks them.
   final double? ringSize;
@@ -143,14 +138,10 @@ class HomeConnectionHero extends StatelessWidget {
           : connection.actionKey,
     );
     final canAct = view.canAct;
-    // Connected and failed states use the theme accent instead of loud
-    // success/danger colours; idle keeps the quiet neutral track.
-    final accent = presentation.mode == RingMode.idle
-        ? presentation.indicatorColor(
-            VoidlineTokens.of(context),
-            theme.colorScheme,
-          )
-        : theme.colorScheme.primary;
+    final accent = presentation.indicatorColor(
+      VoidlineTokens.of(context),
+      theme.colorScheme,
+    );
     // After first-run setup the ring settles into place inside the arriving
     // page, picking up the ring that setup just closed.
     Widget ring(double size) => SetupEntranceTransition(
@@ -183,8 +174,8 @@ class HomeConnectionHero extends StatelessWidget {
       color: accent,
       centered: compact,
       style: compact
-          ? theme.textTheme.headlineSmall
-          : theme.textTheme.headlineMedium,
+          ? theme.textTheme.headlineMedium
+          : theme.textTheme.displaySmall,
     );
     final canDisconnectProtectedError =
         view.canDisconnectProtectedError && !pendingStart && !retryCleanup;
@@ -214,16 +205,12 @@ class HomeConnectionHero extends StatelessWidget {
               Center(child: ring(size)),
               const SizedBox(height: VoidlineSpace.m),
               headline,
-              const SizedBox(height: VoidlineSpace.xs - 2),
-              _CompactSessionLine(
-                controller: controller,
-                onOpenChainProxy: onOpenChainProxy,
-              ),
-              const SizedBox(height: VoidlineSpace.m),
+              const SizedBox(height: VoidlineSpace.s),
+              _CompactSessionLine(controller: controller),
               ?banner,
               if (retry != null) ...[
+                const SizedBox(height: VoidlineSpace.s),
                 Center(child: retry),
-                const SizedBox(height: VoidlineSpace.m),
               ],
             ],
           );
@@ -235,18 +222,20 @@ class HomeConnectionHero extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        _AccountEyebrow(
-          name: view.profileName,
-          strings: strings,
-          onOpen: controller.openAccounts,
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: VoidlineSpace.s,
+          runSpacing: VoidlineSpace.xs,
+          children: [
+            HomeSettingsButton(controller: controller),
+            _SessionClock(controller: controller),
+          ],
         ),
         const SizedBox(height: VoidlineSpace.xs),
         headline,
         const SizedBox(height: VoidlineSpace.s),
-        _DesktopSessionReadout(
-          controller: controller,
-          onOpenChainProxy: onOpenChainProxy,
-        ),
+        _DesktopSessionReadout(controller: controller),
         if (retry != null) ...[
           const SizedBox(height: VoidlineSpace.m),
           Align(alignment: AlignmentDirectional.centerStart, child: retry),
@@ -257,8 +246,11 @@ class HomeConnectionHero extends StatelessWidget {
     if (ringSize case final size?) {
       body = Row(
         children: [
-          ring(size),
-          const SizedBox(width: VoidlineSpace.xl),
+          SizedBox(
+            width: size * 1.24,
+            child: Center(child: ring(size)),
+          ),
+          const SizedBox(width: VoidlineSpace.l),
           Expanded(child: session),
         ],
       );
@@ -350,16 +342,7 @@ class _StatusHeadline extends StatelessWidget {
               curve: VoidlineMotion.standard,
               width: lampSize,
               height: lampSize,
-              decoration: BoxDecoration(
-                color: color,
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: color.withValues(alpha: 0.35),
-                    blurRadius: 8,
-                  ),
-                ],
-              ),
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
             ),
           ),
           const SizedBox(width: VoidlineSpace.s - 2),
@@ -382,61 +365,40 @@ class _StatusHeadline extends StatelessWidget {
   }
 }
 
-/// The active account above the status, named for assistive technology.
-class _AccountEyebrow extends StatelessWidget {
-  const _AccountEyebrow({
-    required this.name,
-    required this.strings,
-    required this.onOpen,
-  });
-
-  final VoidCallback onOpen;
-
-  final String name;
-  final AppStrings strings;
+class _SessionClock extends StatelessWidget {
+  const _SessionClock({required this.controller});
+  final AppController controller;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final muted = theme.colorScheme.onSurfaceVariant;
-    return Tooltip(
-      message: '${strings.get('active_profile')}: $name',
-      child: Semantics(
-        label: '${strings.get('active_profile')}: $name',
-        button: true,
-        excludeSemantics: true,
-        child: InkWell(
-          onTap: onOpen,
-          child: Row(
-            key: const ValueKey('home-active-account'),
-            children: [
-              Icon(LucideIcons.circleUserRound, size: 16, color: muted),
-              const SizedBox(width: VoidlineSpace.xs - 2),
-              Flexible(
-                child: Text(
-                  name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: muted,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
+  Widget build(BuildContext context) => ControllerSelector<DateTime?>(
+    controller: controller,
+    active: (app) => app.section == AppSection.home,
+    selector: (app) =>
+        app.snapshot.isConnected ? app.snapshot.connectedAt : null,
+    builder: (context, since) {
+      final theme = Theme.of(context);
+      return Wrap(
+        spacing: VoidlineSpace.xs,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(
+            controller.strings.get('duration'),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
-        ),
-      ),
-    );
-  }
+          LiveDuration(
+            since: since,
+            style: VoidlineTheme.readout(context, size: 16),
+          ),
+        ],
+      );
+    },
+  );
 }
 
 typedef _SessionView = ({
   String catalogId,
-  String? transport,
-  String? family,
-  DateTime? since,
-  bool connected,
   String killKey,
   bool alwaysOn,
   bool lockdown,
@@ -447,12 +409,6 @@ _SessionView _sessionView(AppController app) {
   final strings = app.strings;
   return (
     catalogId: strings.catalogId,
-    transport: snapshot.dataPlane == DataPlaneMode.l4Proxy
-        ? 'L4 / H3'
-        : snapshot.transport,
-    family: snapshot.addressFamily,
-    since: snapshot.connectedAt,
-    connected: snapshot.isConnected,
     killKey: killSwitchStatusKey(
       profile: app.activeProfile,
       snapshot: snapshot,
@@ -462,14 +418,10 @@ _SessionView _sessionView(AppController app) {
   );
 }
 
-/// Exit location, session metrics and protection under the desktop status.
+/// Exit selection, shortcuts and protection under the desktop status.
 class _DesktopSessionReadout extends StatelessWidget {
-  const _DesktopSessionReadout({
-    required this.controller,
-    this.onOpenChainProxy,
-  });
+  const _DesktopSessionReadout({required this.controller});
   final AppController controller;
-  final VoidCallback? onOpenChainProxy;
 
   @override
   Widget build(BuildContext context) => ControllerSelector<_SessionView>(
@@ -478,34 +430,12 @@ class _DesktopSessionReadout extends StatelessWidget {
     selector: _sessionView,
     builder: (context, view) {
       final strings = controller.strings;
-      final theme = Theme.of(context);
-      final muted = theme.colorScheme.onSurfaceVariant;
-      Widget metric(String label, Widget value) => Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: theme.textTheme.bodySmall?.copyWith(color: muted)),
-          const SizedBox(height: VoidlineSpace.xxs),
-          value,
-        ],
-      );
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          HomeExitLocation(
-            controller: controller,
-            onOpenChainProxy: onOpenChainProxy,
-          ),
-          const SizedBox(height: VoidlineSpace.l - 4),
-          metric(
-            strings.get('duration'),
-            LiveDuration(
-              since: view.since,
-              style: VoidlineTheme.readout(context, size: 15),
-            ),
-          ),
-          const SizedBox(height: VoidlineSpace.l - 4),
+          HomeExitLocation(controller: controller),
+          const SizedBox(height: VoidlineSpace.s),
           ScenarioHomeLink(controller: controller),
           EndpointSubscriptionHomeLink(controller: controller),
           HomeProtectionLine(
@@ -606,16 +536,12 @@ class HomeProtectionLine extends StatelessWidget {
   }
 }
 
-/// The exit and session clock under the phone status.
+/// Exit selection under the phone status.
 class _CompactSessionLine extends StatelessWidget {
-  const _CompactSessionLine({required this.controller, this.onOpenChainProxy});
+  const _CompactSessionLine({required this.controller});
   final AppController controller;
-  final VoidCallback? onOpenChainProxy;
 
   @override
-  Widget build(BuildContext context) => HomeExitLocation(
-    controller: controller,
-    compact: true,
-    onOpenChainProxy: onOpenChainProxy,
-  );
+  Widget build(BuildContext context) =>
+      HomeExitLocation(controller: controller, compact: true);
 }
