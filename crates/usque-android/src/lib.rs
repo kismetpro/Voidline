@@ -190,68 +190,72 @@ pub extern "system" fn Java_io_github_kismetpro_voidline_NativeEngine_nativeIsRe
     })
 }
 
+fn native_capabilities_json() -> String {
+    serde_json::json!({
+        "network_settings_application": engine_ready(),
+        "connection_scenarios": engine_ready(),
+        "account_metadata_mutations": engine_ready(),
+        "shared_proxy_auth_application": engine_ready(),
+        "l4_tcp": engine_ready(),
+        "l4_tun_tcp": engine_ready(),
+        "l4_dns_conversion": engine_ready(),
+        "vpn_gate_tcp": engine_ready(),
+        "vpn_gate_pool_favorites": engine_ready(),
+        "vpn_gate_epoch_requests": engine_ready(),
+        "vpn_gate_country": engine_ready(),
+        "chain_profile_import": engine_ready(),
+        "chain_tor": engine_ready(),
+        "warp_config_import": engine_ready(),
+        "p384_device_keys": engine_ready(),
+        "chain_openvpn_udp": engine_ready(),
+        "chain_wireguard": engine_ready() && cfg!(feature = "wireguard"),
+        "chain_warp_wireguard": engine_ready() && cfg!(feature = "wireguard"),
+        "proton_account_warp_fallback": engine_ready() && cfg!(feature = "wireguard"),
+        "proton_server_switching": engine_ready() && cfg!(feature = "wireguard"),
+        "chain_proton_vpn": engine_ready() && cfg!(feature = "wireguard"),
+        "continuous_connection": engine_ready(),
+        "chain_http_proxy": engine_ready(),
+        "chain_socks5_proxy": engine_ready(),
+        "chain_proxy_encrypted_dns": engine_ready(),
+        "custom_bypass": engine_ready(),
+        "automatic_endpoints": engine_ready(),
+        "endpoint_presets": engine_ready(),
+        "zero_trust_endpoint_editing": engine_ready(),
+        "zero_trust_private_network": engine_ready(),
+        "mesh_inbound": engine_ready(),
+        "exit_region": engine_ready(),
+        "endpoint_subscriptions": engine_ready(),
+        "endpoint_subscription_domain_endpoints": engine_ready(),
+        "endpoint_subscription_probe": engine_ready(),
+        "endpoint_subscription_connected_tun_probe": engine_ready(),
+        "routing_rules": engine_ready(),
+        "live_ads_rules": engine_ready(),
+        "chain_openvpn_multi_endpoint": engine_ready(),
+        "application_quic_blocking": engine_ready(),
+        "network_quality": engine_ready() && usque_transport::PRODUCTION_NETWORK_FEATURES.network_quality_metrics,
+        "encrypted_direct_dns": engine_ready() && usque_transport::ENCRYPTED_DIRECT_DNS_ENABLED,
+        "warp_ipv4_only": engine_ready(),
+        "encrypted_warp_dns": engine_ready() && usque_transport::ENCRYPTED_DIRECT_DNS_ENABLED,
+        "quic_migration": engine_ready() && usque_transport::PRODUCTION_NETWORK_FEATURES.quic_migration,
+        "automatic_pmtu": engine_ready() && usque_transport::PRODUCTION_NETWORK_FEATURES.automatic_pmtu,
+        "h3_congestion_control_algorithms": if engine_ready() { usque_core::CongestionControlAlgorithm::ALL.to_vec() } else { Vec::new() },
+        "tls_fingerprints": if engine_ready() { usque_core::TlsFingerprint::ALL.to_vec() } else { Vec::new() },
+        "max_masque_connections": if engine_ready() { usque_core::MAX_MASQUE_CONNECTIONS } else { 0 },
+        "max_routing_rules_per_kind": if engine_ready() { usque_core::config::MAX_ROUTING_RULES_PER_KIND } else { 0 },
+        "max_routing_target_bytes": if engine_ready() { usque_core::config::MAX_ROUTING_TARGET_BYTES } else { 0 },
+        "l4_masque_connections": engine_ready(),
+    })
+    .to_string()
+}
+
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_io_github_kismetpro_voidline_NativeEngine_nativeCapabilities<'local>(
     mut environment: EnvUnowned<'local>,
     _class: JClass<'local>,
 ) -> jstring {
     with_jni_env(&mut environment, |environment| {
-        let json = serde_json::json!({
-            "network_settings_application": engine_ready(),
-            "connection_scenarios": engine_ready(),
-            "account_metadata_mutations": engine_ready(),
-            "shared_proxy_auth_application": engine_ready(),
-            "l4_tcp": engine_ready(),
-            "l4_tun_tcp": engine_ready(),
-            "l4_dns_conversion": engine_ready(),
-            "vpn_gate_tcp": engine_ready(),
-            "vpn_gate_pool_favorites": engine_ready(),
-            "vpn_gate_epoch_requests": engine_ready(),
-            "vpn_gate_country": engine_ready(),
-            "chain_profile_import": engine_ready(),
-            "warp_config_import": engine_ready(),
-            "p384_device_keys": engine_ready(),
-            "chain_openvpn_udp": engine_ready(),
-            "chain_wireguard": engine_ready() && cfg!(feature = "wireguard"),
-            "chain_warp_wireguard": engine_ready() && cfg!(feature = "wireguard"),
-            "proton_account_warp_fallback": engine_ready() && cfg!(feature = "wireguard"),
-            "proton_server_switching": engine_ready() && cfg!(feature = "wireguard"),
-            "chain_proton_vpn": engine_ready() && cfg!(feature = "wireguard"),
-            "continuous_connection": engine_ready(),
-            "chain_http_proxy": engine_ready(),
-            "chain_socks5_proxy": engine_ready(),
-            "chain_proxy_encrypted_dns": engine_ready(),
-            "custom_bypass": engine_ready(),
-            "automatic_endpoints": engine_ready(),
-            "endpoint_presets": engine_ready(),
-            "zero_trust_endpoint_editing": engine_ready(),
-            "zero_trust_private_network": engine_ready(),
-            "mesh_inbound": engine_ready(),
-            "exit_region": engine_ready(),
-            "endpoint_subscriptions": engine_ready(),
-            "endpoint_subscription_domain_endpoints": engine_ready(),
-            "endpoint_subscription_probe": engine_ready(),
-            "endpoint_subscription_connected_tun_probe": engine_ready(),
-            "routing_rules": engine_ready(),
-            "live_ads_rules": engine_ready(),
-            "chain_openvpn_multi_endpoint": engine_ready(),
-            "application_quic_blocking": engine_ready(),
-            "network_quality": engine_ready() && usque_transport::PRODUCTION_NETWORK_FEATURES.network_quality_metrics,
-            "encrypted_direct_dns": engine_ready() && usque_transport::ENCRYPTED_DIRECT_DNS_ENABLED,
-            "warp_ipv4_only": engine_ready(),
-            "encrypted_warp_dns": engine_ready() && usque_transport::ENCRYPTED_DIRECT_DNS_ENABLED,
-            "quic_migration": engine_ready() && usque_transport::PRODUCTION_NETWORK_FEATURES.quic_migration,
-            "automatic_pmtu": engine_ready() && usque_transport::PRODUCTION_NETWORK_FEATURES.automatic_pmtu,
-            "h3_congestion_control_algorithms": if engine_ready() { usque_core::CongestionControlAlgorithm::ALL.to_vec() } else { Vec::new() },
-            "tls_fingerprints": if engine_ready() { usque_core::TlsFingerprint::ALL.to_vec() } else { Vec::new() },
-            "max_masque_connections": if engine_ready() { usque_core::MAX_MASQUE_CONNECTIONS } else { 0 },
-            "max_routing_rules_per_kind": if engine_ready() { usque_core::config::MAX_ROUTING_RULES_PER_KIND } else { 0 },
-            "max_routing_target_bytes": if engine_ready() { usque_core::config::MAX_ROUTING_TARGET_BYTES } else { 0 },
-            "l4_masque_connections": engine_ready(),
-        })
-        .to_string();
         environment
-            .new_string(json)
+            .new_string(native_capabilities_json())
             .map(JString::into_raw)
             .unwrap_or_default()
     })
@@ -4730,6 +4734,18 @@ fn jni_command_abandoned(cancelled: &AtomicBool) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn native_capability_document_advertises_chain_tor() {
+        let capabilities: serde_json::Value =
+            serde_json::from_str(&super::native_capabilities_json()).unwrap();
+        assert_eq!(
+            capabilities
+                .get("chain_tor")
+                .and_then(serde_json::Value::as_bool),
+            Some(super::engine_ready())
+        );
+    }
+
     #[test]
     fn panic_log_line_names_only_the_sanitized_location_and_thread() {
         let location = std::panic::Location::caller();

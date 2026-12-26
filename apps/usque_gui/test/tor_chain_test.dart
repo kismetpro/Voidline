@@ -1,14 +1,58 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:usque/models/app_models.dart';
 import 'package:usque/services/control_codec.dart';
 import 'package:usque/state/app_controller.dart';
 import 'package:usque/state/exit_region_sources.dart';
+import 'package:usque/widgets/chain_source_picker.dart';
 
 import 'chain_proxy_test.dart' show ChainEngine, hostChain;
 import 'congestion_control_test.dart' show codec, decodeProfile;
+import 'ui_workflow_test.dart' show workflowHost;
 
 void main() {
+  test('Android capability map exposes Tor exits to the Flutter UI', () {
+    final capabilities = EngineCapabilities.fromMap({'chain_tor': true});
+    expect(capabilities.chainTor, isTrue);
+    expect(ChainSourcePicker.available(capabilities, ChainSource.tor), isTrue);
+    expect(
+      ChainSourcePicker.available(const EngineCapabilities(), ChainSource.tor),
+      isFalse,
+    );
+  });
+
+  testWidgets('WARP region helper picker offers Tor once supported', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1280, 900);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final app = AppController(ChainEngine())
+      ..engineCapabilities = const EngineCapabilities(chainTor: true);
+    addTearDown(app.dispose);
+    ChainSource? chosen;
+    await tester.pumpWidget(
+      workflowHost(
+        app,
+        home: Scaffold(
+          body: ChainSourcePicker(
+            controller: app,
+            source: ChainSource.vpnGate,
+            regionHelper: true,
+            onChanged: (source) => chosen = source,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('chain-source-tor')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('chain-source-tor')));
+    await tester.tap(find.byKey(const ValueKey('chain-source-tor')));
+    await tester.pumpAndSettle();
+    expect(chosen, ChainSource.tor);
+  });
+
   test('Tor country and capability round-trip through appended fields', () {
     final profile = UsqueProfile.defaultProfile().copyWith(
       chainExit: const ChainExitSettings(

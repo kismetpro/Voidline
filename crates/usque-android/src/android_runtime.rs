@@ -224,6 +224,7 @@ fn spawn_runtime(
         {
             return START_INVALID_PROFILE;
         }
+        tls_identity.bind_smart_tor();
         #[cfg(feature = "wireguard")]
         if let Ok(cipher) = super::chain_exit::profile_cipher() {
             tls_identity.bind_smart_proton(&geo_cache_dir, cipher);

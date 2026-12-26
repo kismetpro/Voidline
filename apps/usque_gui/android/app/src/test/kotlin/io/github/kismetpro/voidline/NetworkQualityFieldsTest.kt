@@ -190,6 +190,15 @@ class NetworkQualityFieldsTest {
         assertFalse(exported.toString().contains("private"))
     }
 
+    @Test
+    fun torExitCapabilityRequiresExplicitNativeBoolean() {
+        val key = "chain_tor"
+        assertEquals(true, NetworkQualityFields.capabilities("{\"$key\":true}").getValue(key))
+        for (source in listOf(null, "{}", "{\"$key\":false}", "{\"$key\":\"true\"}", "invalid")) {
+            assertEquals(false, NetworkQualityFields.capabilities(source).getValue(key))
+        }
+    }
+
     @Test fun sharedCredentialCapabilityReachesTheFlutterBridge() {
         for (key in listOf("account_metadata_mutations", "shared_proxy_auth_application")) {
             assertEquals(true, NetworkQualityFields.capabilities("{\"$key\":true}")[key])

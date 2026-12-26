@@ -176,6 +176,7 @@ internal object NetworkQualityFields {
             "vpn_gate_epoch_requests",
             "vpn_gate_country",
             "chain_profile_import",
+            "chain_tor",
             "chain_openvpn_udp",
             "chain_wireguard",
             "chain_warp_wireguard",

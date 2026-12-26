@@ -30,7 +30,14 @@ class AndroidEngineMethodHandlerTest {
         assertEquals(8, capabilities["max_masque_connections"])
         assertEquals(4096, capabilities["max_routing_rules_per_kind"])
         assertEquals(384 * 1024, capabilities["max_routing_target_bytes"])
-        for (key in listOf("l4_masque_connections", "connection_scenarios", "network_settings_application")) {
+        val requiredCapabilities =
+            listOf(
+                "l4_masque_connections",
+                "connection_scenarios",
+                "network_settings_application",
+                "chain_tor",
+            )
+        for (key in requiredCapabilities) {
             assertEquals(true, capabilities[key])
         }
         assertFalse(capabilities.containsKey("future_capability"))
