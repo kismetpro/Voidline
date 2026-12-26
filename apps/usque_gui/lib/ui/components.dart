@@ -4,7 +4,6 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
-import 'package:material_expressive/components.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'voidline_motion.dart';
@@ -161,8 +160,14 @@ class PageFrame extends StatelessWidget {
                             Expanded(child: heading),
                             const SizedBox(width: 16),
                             ConstrainedBox(
-                              constraints: BoxConstraints(maxWidth: constraints.maxWidth * .55),
-                              child: Wrap(spacing: 8, runSpacing: 8, children: actions),
+                              constraints: BoxConstraints(
+                                maxWidth: constraints.maxWidth * .55,
+                              ),
+                              child: Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: actions,
+                              ),
                             ),
                           ],
                         );
@@ -418,7 +423,9 @@ class ContentHeading extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final heading = Row(
-      crossAxisAlignment: subtitle == null ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+      crossAxisAlignment: subtitle == null
+          ? CrossAxisAlignment.center
+          : CrossAxisAlignment.start,
       children: [
         if (icon != null) ...[
           RowLeadingIcon(icon!, size: 32),
@@ -480,30 +487,51 @@ class ContentHeading extends StatelessWidget {
 
 /// Joined Material 3 list items. Each row owns its ink and focus surface.
 class ContentList extends StatelessWidget {
-  const ContentList({required this.children, super.key});
+  const ContentList({required this.children, this.visibleRows, super.key});
   final List<Widget> children;
+
+  /// Keep filtered controls mounted, including any in-flight platform work.
+  final Set<int>? visibleRows;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     const outer = Radius.circular(VoidlineRadii.card);
     const inner = Radius.circular(VoidlineRadii.joined);
+    final shown = [
+      for (var i = 0; i < children.length; i++)
+        if (visibleRows?.contains(i) ?? true) i,
+    ];
+    Widget item(int index, Widget child) {
+      final first = shown.isNotEmpty && index == shown.first;
+      final last = shown.isNotEmpty && index == shown.last;
+      final row = Padding(
+        padding: EdgeInsets.only(top: first ? 0 : 2),
+        child: Material(
+          color: scheme.sheet,
+          borderRadius: BorderRadius.vertical(
+            top: first ? outer : inner,
+            bottom: last ? outer : inner,
+          ),
+          clipBehavior: Clip.antiAlias,
+          animationDuration: VoidlineMotion.of(context, VoidlineMotion.base),
+          child: child,
+        ),
+      );
+      return visibleRows == null
+          ? row
+          : Visibility(
+              visible: visibleRows!.contains(index),
+              maintainState: true,
+              child: row,
+            );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 2,
       children: [
         for (final (index, child) in children.indexed)
-          Material(
-            key: child.key == null ? null : ValueKey<Key>(child.key!),
-            color: scheme.sheet,
-            borderRadius: BorderRadius.vertical(
-              top: index == 0 ? outer : inner,
-              bottom: index == children.length - 1 ? outer : inner,
-            ),
-            clipBehavior: Clip.antiAlias,
-            animationDuration: VoidlineMotion.of(context, VoidlineMotion.base),
-            child: child,
-          ),
+          KeyedSubtree(key: ValueKey<Object>(child.key ?? index), child: item(index, child)),
       ],
     );
   }
@@ -529,9 +557,11 @@ class ContentGroup extends StatelessWidget {
     required this.title,
     required this.children,
     this.hint,
+    this.visibleRows,
     super.key,
   });
 
+  final Set<int>? visibleRows;
   final String title;
   final String? hint;
   final List<Widget> children;
@@ -561,7 +591,7 @@ class ContentGroup extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-        ContentList(children: children),
+        ContentList(children: children, visibleRows: visibleRows),
       ],
     );
   }
@@ -1824,9 +1854,7 @@ class RowLeadingIcon extends StatelessWidget {
         child: Icon(
           icon,
           size: size * 0.5,
-          color: emphasized
-              ? scheme.onPrimary
-              : scheme.primary,
+          color: emphasized ? scheme.onPrimary : scheme.primary,
         ),
       ),
     );
@@ -1835,7 +1863,7 @@ class RowLeadingIcon extends StatelessWidget {
 
 /// A tonal Material 3 Expressive hero surface used for page summaries.
 ///
-/// Built on [M3ECard] with an [ExpressiveIcon] plate, an emphasized title,
+/// Built on [M3ECard] with the shared icon plate, an emphasized title,
 /// optional supporting copy and quiet metadata chips.
 class ExpressiveHeroCard extends StatelessWidget {
   const ExpressiveHeroCard({
@@ -1869,16 +1897,10 @@ class ExpressiveHeroCard extends StatelessWidget {
       base,
       theme.brightness == Brightness.dark ? 0.34 : 0.52,
     )!;
-    final Color plate = Color.lerp(base, scheme.surface, 0.16)!;
     Widget heading({required bool showTrailing}) => Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: <Widget>[
-        ExpressiveIcon(
-          icon,
-          size: ExpressiveIconSize.medium,
-          backgroundColor: plate,
-          foregroundColor: scheme.onPrimaryContainer,
-        ),
+        RowLeadingIcon(icon, size: 44, emphasized: true),
         const SizedBox(width: 14),
         Expanded(
           child: Column(
@@ -1911,7 +1933,7 @@ class ExpressiveHeroCard extends StatelessWidget {
     return M3ECard(
       variant: M3ECardVariant.filled,
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
-      borderRadius: BorderRadius.circular(VoidlineRadii.card + 4),
+      borderRadius: BorderRadius.circular(VoidlineRadii.hero),
       color: fill,
       elevation: 0,
       onPressed: onTap,

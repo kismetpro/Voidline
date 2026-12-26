@@ -108,7 +108,11 @@ class SaveChangesBar extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           border: Border(
-            top: BorderSide(color: failed ? scheme.error : scheme.outlineVariant.withValues(alpha: .55)),
+            top: BorderSide(
+              color: failed
+                  ? scheme.error
+                  : scheme.outlineVariant.withValues(alpha: .55),
+            ),
           ),
         ),
         child: SafeArea(
@@ -162,7 +166,12 @@ class SaveChangesBar extends StatelessWidget {
                               dimension: 18,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : Icon(saved && !dirty ? LucideIcons.checkCheck : LucideIcons.check, size: 18),
+                          : Icon(
+                              saved && !dirty
+                                  ? LucideIcons.checkCheck
+                                  : LucideIcons.check,
+                              size: 18,
+                            ),
                       label: Text(
                         saving
                             ? savingLabel ?? strings.get('saving_changes')

@@ -265,9 +265,8 @@ class VoidlineTokens extends ThemeExtension<VoidlineTokens> {
 /// Elevation is tonal. In light mode a pale canvas surrounds white sheets.
 /// Dark themes lift the sheets one level above the canvas instead.
 extension VoidlineSurfaces on ColorScheme {
-  Color get sheet => brightness == Brightness.dark
-      ? surfaceContainer
-      : surfaceContainerLowest;
+  Color get sheet =>
+      brightness == Brightness.dark ? surfaceContainer : surfaceContainerLowest;
 
   Color get inset => brightness == Brightness.dark
       ? surfaceContainerHigh
@@ -277,8 +276,16 @@ extension VoidlineSurfaces on ColorScheme {
     begin: AlignmentDirectional.topStart,
     end: AlignmentDirectional.bottomEnd,
     colors: [
-      Color.lerp(sheet, primaryContainer, brightness == Brightness.dark ? .56 : .90)!,
-      Color.lerp(sheet, secondaryContainer, brightness == Brightness.dark ? .35 : .51)!,
+      Color.lerp(
+        sheet,
+        primaryContainer,
+        brightness == Brightness.dark ? .56 : .90,
+      )!,
+      Color.lerp(
+        sheet,
+        secondaryContainer,
+        brightness == Brightness.dark ? .35 : .51,
+      )!,
     ],
   );
 }
@@ -615,7 +622,9 @@ class VoidlineTheme {
     );
     final field = OutlineInputBorder(
       borderRadius: BorderRadius.circular(VoidlineRadii.control),
-      borderSide: BorderSide(color: scheme.outlineVariant.withValues(alpha: .68)),
+      borderSide: BorderSide(
+        color: scheme.outlineVariant.withValues(alpha: .68),
+      ),
     );
 
     return base.copyWith(
@@ -738,10 +747,7 @@ class VoidlineTheme {
         backgroundColor: tokens.canvas,
         indicatorColor: scheme.primary,
         indicatorShape: const StadiumBorder(),
-        selectedIconTheme: IconThemeData(
-          color: scheme.onPrimary,
-          size: 23,
-        ),
+        selectedIconTheme: IconThemeData(color: scheme.onPrimary, size: 23),
         unselectedIconTheme: IconThemeData(
           color: scheme.onSurfaceVariant,
           size: 23,

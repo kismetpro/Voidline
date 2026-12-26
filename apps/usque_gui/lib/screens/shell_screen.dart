@@ -672,9 +672,14 @@ class _ShellScreenState extends State<ShellScreen> {
               extended: extended,
               scrollable: true,
               backgroundColor: Theme.of(context).colorScheme.sheet,
-              indicatorColor: extended ? Theme.of(context).colorScheme.primaryContainer : null,
+              indicatorColor: extended
+                  ? Theme.of(context).colorScheme.primaryContainer
+                  : null,
               selectedIconTheme: extended
-                  ? IconThemeData(size: 23, color: Theme.of(context).colorScheme.onPrimaryContainer)
+                  ? IconThemeData(
+                      size: 23,
+                      color: Theme.of(context).colorScheme.onPrimaryContainer,
+                    )
                   : null,
               minWidth: _railMinWidth,
               minExtendedWidth: _railMinExtendedWidth,
@@ -754,7 +759,9 @@ class _ShellScreenState extends State<ShellScreen> {
                       VerticalDivider(
                         width: 1,
                         thickness: 1,
-                        color: VoidlineTokens.of(context).hairline.withValues(alpha: .42),
+                        color: VoidlineTokens.of(
+                          context,
+                        ).hairline.withValues(alpha: .42),
                       ),
                     ],
                     Expanded(

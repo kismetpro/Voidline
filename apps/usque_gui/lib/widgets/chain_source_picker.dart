@@ -209,7 +209,9 @@ class ChainSourcePicker extends StatelessWidget {
             ? theme.colorScheme.primary
             : theme.colorScheme.onSurfaceVariant;
         return ChoiceChip(
-          key: ValueKey(compact ? 'chain-source-picker' : 'chain-source-${option.wire}'),
+          key: ValueKey(
+            compact ? 'chain-source-picker' : 'chain-source-${option.wire}',
+          ),
           // The selection mark follows the name instead of covering the
           // source icon.
           showCheckmark: false,
@@ -249,7 +251,11 @@ class ChainSourcePicker extends StatelessWidget {
             ],
           ),
           selected: selected,
-          tooltip: compact ? strings.chain('source') : enabled ? null : strings.chain('unsupported'),
+          tooltip: compact
+              ? strings.chain('source')
+              : enabled
+              ? null
+              : strings.chain('unsupported'),
           onSelected: enabled
               ? (_) {
                   if (compact) {

@@ -141,7 +141,9 @@ class _ConnectionRingState extends State<ConnectionRing>
               child: CustomPaint(
                 size: Size.square(widget.size),
                 painter: _DialSurface(
-                  color: _presentation.mode == RingMode.idle ? tokens.brand : accent,
+                  color: _presentation.mode == RingMode.idle
+                      ? tokens.brand
+                      : accent,
                   surface: Theme.of(context).colorScheme.sheet,
                 ),
               ),
@@ -162,7 +164,9 @@ class _ConnectionRingState extends State<ConnectionRing>
             ),
             _PowerButton(
               diameter: widget.size * .66,
-              contentScale: widget.compactControl ? 1 : (widget.size / 210).clamp(.95, 1.25),
+              contentScale: widget.compactControl
+                  ? 1
+                  : (widget.size / 210).clamp(.95, 1.25),
               label: widget.actionLabel,
               busy: widget.busy,
               engaged:
@@ -211,7 +215,13 @@ class _PowerButtonState extends State<_PowerButton> {
     final tv = TvInputScope.enabled(context);
     final background = widget.engaged ? scheme.sheet : scheme.primary;
     final foreground = widget.engaged ? scheme.onSurface : scheme.onPrimary;
-    final radius = widget.diameter * (_pressed ? .28 : widget.engaged ? .36 : .5);
+    final radius =
+        widget.diameter *
+        (_pressed
+            ? .28
+            : widget.engaged
+            ? .36
+            : .5);
 
     // D-pad and keyboard focus gets a detached halo: an outline flush with a
     // primary fill would vanish, so a gap of page colour separates them. The
@@ -245,7 +255,9 @@ class _PowerButtonState extends State<_PowerButton> {
                 curve: VoidlineMotion.standard,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(radius + 5 * focusScale),
+                    borderRadius: BorderRadius.circular(
+                      radius + 5 * focusScale,
+                    ),
                     border: Border.all(
                       color: scheme.primary,
                       width: 3 * focusScale,
@@ -259,7 +271,9 @@ class _PowerButtonState extends State<_PowerButton> {
             color: enabled
                 ? background
                 : scheme.surfaceContainerHigh.withValues(alpha: 0.72),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(radius),
+            ),
             animationDuration: VoidlineMotion.of(context, VoidlineMotion.fast),
             clipBehavior: Clip.antiAlias,
             child: InkWell(

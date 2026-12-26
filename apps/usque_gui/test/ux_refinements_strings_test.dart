@@ -9,6 +9,9 @@ void main() {
   // Keys the status, routing, quality and onboarding refinements read through
   // AppStrings.get; a missing lookup would render the raw key.
   const keys = <String>[
+    'settings_search',
+    'settings_no_results',
+    'settings_clear_search',
     'ks_standby',
     'home_exit_unknown',
     'proxy_device_outputs',

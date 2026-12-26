@@ -422,7 +422,11 @@ class _InfoTile extends StatelessWidget {
             Row(
               children: <Widget>[
                 ExcludeSemantics(
-                  child: Icon(icon, size: 16, color: highlight ? iconColor : muted),
+                  child: Icon(
+                    icon,
+                    size: 16,
+                    color: highlight ? iconColor : muted,
+                  ),
                 ),
                 const SizedBox(width: 6),
                 Flexible(
@@ -437,7 +441,11 @@ class _InfoTile extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             if (highlight)
-              FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: value)
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: value,
+              )
             else
               value,
           ],

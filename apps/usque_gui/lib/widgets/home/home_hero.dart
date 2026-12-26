@@ -357,10 +357,7 @@ class _StatusHeadline extends StatelessWidget {
               curve: VoidlineMotion.standard,
               width: lampSize,
               height: lampSize,
-              decoration: BoxDecoration(
-                color: color,
-                shape: BoxShape.circle,
-              ),
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
             ),
           ),
           const SizedBox(width: VoidlineSpace.s - 2),
@@ -419,7 +416,11 @@ class _AccountEyebrow extends StatelessWidget {
                 key: const ValueKey('home-active-account'),
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(LucideIcons.circleUserRound, size: 18, color: theme.colorScheme.primary),
+                  Icon(
+                    LucideIcons.circleUserRound,
+                    size: 18,
+                    color: theme.colorScheme.primary,
+                  ),
                   const SizedBox(width: VoidlineSpace.xs),
                   Flexible(
                     child: Text(
@@ -449,16 +450,24 @@ class _SessionClock extends StatelessWidget {
   Widget build(BuildContext context) => ControllerSelector<DateTime?>(
     controller: controller,
     active: (app) => app.section == AppSection.home,
-    selector: (app) => app.snapshot.isConnected ? app.snapshot.connectedAt : null,
+    selector: (app) =>
+        app.snapshot.isConnected ? app.snapshot.connectedAt : null,
     builder: (context, since) {
       final theme = Theme.of(context);
       return Wrap(
         spacing: VoidlineSpace.xs,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Text(controller.strings.get('duration'),
-            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-          LiveDuration(since: since, style: VoidlineTheme.readout(context, size: 16)),
+          Text(
+            controller.strings.get('duration'),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          LiveDuration(
+            since: since,
+            style: VoidlineTheme.readout(context, size: 16),
+          ),
         ],
       );
     },

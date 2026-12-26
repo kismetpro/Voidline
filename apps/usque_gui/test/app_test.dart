@@ -3897,7 +3897,10 @@ void main() {
       findsNothing,
     );
     expect(brandIcon, findsOneWidget);
-    expect(tester.getCenter(brandIcon).dx, closeTo(tester.getRect(rail).center.dx, 2));
+    expect(
+      tester.getCenter(brandIcon).dx,
+      closeTo(tester.getRect(rail).center.dx, 2),
+    );
     expect(
       find.descendant(of: rail, matching: find.byType(IconButton)),
       findsNothing,
