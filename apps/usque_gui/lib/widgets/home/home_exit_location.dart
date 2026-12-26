@@ -344,7 +344,6 @@ class HomeExitLocation extends StatelessWidget {
   const HomeExitLocation({
     required this.controller,
     this.compact = false,
-    this.onOpenChainProxy,
     this.trailing,
     super.key,
   });
@@ -352,14 +351,12 @@ class HomeExitLocation extends StatelessWidget {
   final AppController controller;
   final bool compact;
 
-  /// Opens the chain editor from the exit picker.
-  final VoidCallback? onOpenChainProxy;
 
   /// Phone only: the session clock after the chip.
   final Widget? trailing;
 
   void _open(BuildContext context) =>
-      showExitPicker(context, controller, onOpenChainProxy: onOpenChainProxy);
+      showExitPicker(context, controller);
 
   @override
   Widget build(BuildContext context) => ControllerSelector<bool>(
@@ -416,7 +413,7 @@ class _DesktopLocation extends StatelessWidget {
     final line = Row(
       children: [
         ExcludeSemantics(
-          child: Icon(LucideIcons.mapPin, size: 16, color: muted),
+          child: Icon(LucideIcons.waypoints, size: 18, color: muted),
         ),
         const SizedBox(width: VoidlineSpace.xs),
         Expanded(
@@ -425,7 +422,7 @@ class _DesktopLocation extends StatelessWidget {
         if (view.interactive) ...[
           const SizedBox(width: VoidlineSpace.xxs),
           ExcludeSemantics(
-            child: Icon(LucideIcons.chevronDown, size: 16, color: muted),
+            child: Icon(LucideIcons.slidersHorizontal, size: 16, color: muted),
           ),
         ],
       ],
@@ -511,7 +508,7 @@ class _CompactLocation extends StatelessWidget {
                 children: [
                   if (!view.showFlag) ...[
                     ExcludeSemantics(
-                      child: Icon(LucideIcons.mapPin, size: 16, color: muted),
+                      child: Icon(LucideIcons.waypoints, size: 18, color: muted),
                     ),
                     const SizedBox(width: VoidlineSpace.xs),
                   ],
@@ -519,7 +516,7 @@ class _CompactLocation extends StatelessWidget {
                   const SizedBox(width: VoidlineSpace.xxs),
                   ExcludeSemantics(
                     child: Icon(
-                      LucideIcons.chevronDown,
+                      LucideIcons.slidersHorizontal,
                       size: 16,
                       color: muted,
                     ),
@@ -531,9 +528,9 @@ class _CompactLocation extends StatelessWidget {
         ),
       );
     }
-    final location = view.connected
+    final location = view.interactive || view.connected
         ? Tooltip(
-            message: '${strings.get('home_exit_region')}: ${view.label}',
+            message: view.interactive ? strings.get('exit_change') : '${strings.get('home_exit_region')}: ${view.label}',
             child: chip,
           )
         : chip;

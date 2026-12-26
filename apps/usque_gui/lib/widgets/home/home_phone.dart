@@ -11,9 +11,9 @@ import '../usque_logo.dart';
 import 'home_details.dart';
 import 'home_endpoint_subscription.dart';
 import 'home_scenario.dart';
+import 'home_settings_button.dart';
 
-/// Phone page heading: the brand and the active account, which opens
-/// Accounts.
+/// The brand and the settings shortcut share the phone heading.
 class HomePhoneHeader extends StatelessWidget {
   const HomePhoneHeader({required this.controller, super.key});
 
@@ -56,79 +56,12 @@ class HomePhoneHeader extends StatelessWidget {
             Expanded(
               child: Align(
                 alignment: AlignmentDirectional.centerEnd,
-                child: ControllerSelector<(String, String)>(
-                  controller: controller,
-                  active: (app) => app.section == AppSection.home,
-                  selector: (app) => (
-                    app.strings.accountName(app.activeProfile),
-                    app.strings.catalogId,
-                  ),
-                  builder: (context, view) =>
-                      _AccountChip(controller: controller, name: view.$1),
-                ),
+                child: HomeSettingsButton(controller: controller),
               ),
             ),
           ],
         );
       },
-    );
-  }
-}
-
-class _AccountChip extends StatelessWidget {
-  const _AccountChip({required this.controller, required this.name});
-
-  final AppController controller;
-  final String name;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final label = '${controller.strings.get('active_profile')}: $name';
-    return Tooltip(
-      message: label,
-      child: Semantics(
-        button: true,
-        label: label,
-        onTap: controller.openAccounts,
-        excludeSemantics: true,
-        child: Material(
-          key: const ValueKey('home-account-chip'),
-          color: theme.colorScheme.sheet,
-          shape: const StadiumBorder(),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: controller.openAccounts,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 48),
-              child: Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(10, 6, 14, 6),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      LucideIcons.circleUserRound,
-                      size: 18,
-                      color: theme.colorScheme.primary,
-                    ),
-                    const SizedBox(width: VoidlineSpace.xs - 2),
-                    Flexible(
-                      child: Text(
-                        name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

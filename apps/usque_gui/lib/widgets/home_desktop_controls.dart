@@ -19,13 +19,11 @@ import 'controller_selector.dart';
 class HomeDesktopControls extends StatefulWidget {
   const HomeDesktopControls({
     required this.controller,
-    this.onOpenChainProxy,
     this.fill = false,
     super.key,
   });
 
   final AppController controller;
-  final VoidCallback? onOpenChainProxy;
   final bool fill;
 
   @override

@@ -532,8 +532,15 @@ void main() {
     await _tap(tester, 'exit-gate-download');
     expect(engine.refreshes, 1);
     expect(_key('exit-gate-JP'), findsOneWidget);
-    await _tap(tester, 'exit-chain-add');
-    expect(find.byType(ChainProxyScreen), findsOneWidget);
+    await _tap(tester, 'exit-configure-wireguard_custom');
+    final editor = tester.widget<ChainProxyScreen>(find.byType(ChainProxyScreen));
+    expect(editor.initialSource, ChainSource.wireguardCustom);
+    expect(editor.rootTab, isTrue);
+    engine.library = const [_wireguard];
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(_key('exit-chain-wg'), findsOneWidget);
+    expect(app.activeProfile.chainEnabled, isFalse);
 
     engine.libraryError = {'reason': 'secure_storage_failed'};
     await open();
@@ -570,6 +577,7 @@ void main() {
     app.engineCapabilities = _capabilities(chain: false);
     await open();
     expect(_key('exit-region-JP'), findsOneWidget);
+    expect(_key('exit-side-chain'), findsNothing);
     app.engineCapabilities = _capabilities(region: false, chain: false);
     await open();
     expect(_key('exit-picker-side'), findsNothing);

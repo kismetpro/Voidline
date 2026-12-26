@@ -8,101 +8,22 @@ import 'package:material_ui/material_ui.dart';
 import '../core/chain_strings.dart';
 import '../models/app_models.dart';
 import '../state/app_controller.dart';
-import '../ui/voidline_theme.dart';
+import '../ui/voidline_motion.dart';
 import '../widgets/animated_index_stack.dart';
 import '../widgets/controller_selector.dart';
 import '../widgets/desktop_shortcuts.dart';
 import '../widgets/section_navigator.dart';
 import '../widgets/tv_input_scope.dart';
-import '../widgets/tv_shell_navigation.dart';
-import '../widgets/usque_logo.dart';
 import 'diagnostics_screen.dart';
 import 'home_screen.dart';
 import 'profiles_screen.dart';
 import 'proxy_section.dart';
 import 'settings_screen.dart';
 
-const double _railMinWidth = 78;
-const double _railMinExtendedWidth = 232;
-const double _railLogoSize = 30;
-
-/// The brand mark is centred in a compact-rail-wide column after the
-/// destination inset.
-const double _railLogoInset = 8 + (_railMinWidth - _railLogoSize) / 2;
-
-/// Padding above the brand row in the extended rail.
-const double _railBrandTop = 10;
-
-/// NavigationRail's spacer above [NavigationRail.leading] plus the brand
-/// row's own padding.
-const double _railLogoTop = 8 + _railBrandTop;
-
-/// Matches [NavigationRailDestination.padding] so the brand sits on the
-/// same vertical axis as the destination icons.
-const EdgeInsets _destinationPadding = EdgeInsets.symmetric(
-  vertical: 3,
-  horizontal: 8,
-);
-
-/// Keeps translated navigation names on one line in the fixed-size controls.
-TextStyle? _fitNavigationLabels(
-  BuildContext context,
-  List<String> labels,
-  TextStyle? style,
-  double width,
-) {
-  if (style == null) return null;
-  final scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3);
-  var widest = 0.0;
-  for (final label in labels) {
-    final painter = TextPainter(
-      text: TextSpan(text: label, style: style),
-      textDirection: Directionality.of(context),
-      textScaler: scaler,
-      locale: Localizations.maybeLocaleOf(context),
-      maxLines: 1,
-    )..layout();
-    if (painter.width > widest) widest = painter.width;
-    painter.dispose();
-  }
-  return widest <= width
-      ? style
-      : style.copyWith(
-          fontSize: (style.fontSize ?? 12) * width / widest * 0.98,
-        );
-}
-
 class ShellScreen extends StatefulWidget {
   const ShellScreen({required this.controller, super.key});
 
   final AppController controller;
-
-  /// Width at which the bottom bar gives way to the side rail.
-  static const double railBreakpoint = 760;
-
-  /// Width at which the rail can afford to show labels beside the icons.
-  /// The extended rail takes 249 px with its divider, so this leaves Home its
-  /// 860 px side-by-side width plus page gutters instead of stacking it.
-  static const double extendedBreakpoint = 1180;
-
-  /// Width of the side rail and its divider in a shell [width] wide, or zero
-  /// when the shell uses a bottom bar.
-  static double railExtent(double width) {
-    if (width < railBreakpoint) return 0;
-    return (width >= extendedBreakpoint
-            ? _railMinExtendedWidth + _destinationPadding.horizontal
-            : _railMinWidth) +
-        1;
-  }
-
-  /// The brand mark at the top of the extended rail, measured from the
-  /// shell's top-start corner, so first-run setup can hand its own mark over.
-  static const Rect railBrandLogo = Rect.fromLTWH(
-    _railLogoInset,
-    _railLogoTop,
-    _railLogoSize,
-    _railLogoSize,
-  );
 
   @override
   State<ShellScreen> createState() => _ShellScreenState();
@@ -110,7 +31,6 @@ class ShellScreen extends StatefulWidget {
 
 class _ShellScreenState extends State<ShellScreen> {
   AppController get controller => widget.controller;
-  final _proxySection = GlobalKey<ProxySectionState>();
   final _sectionNavigators = <AppSection, GlobalKey<SectionNavigatorState>>{
     AppSection.profiles: GlobalKey<SectionNavigatorState>(),
     AppSection.proxy: GlobalKey<SectionNavigatorState>(),
@@ -325,7 +245,7 @@ class _ShellScreenState extends State<ShellScreen> {
     }
   }
 
-  /// Cmd/Ctrl+1–3 select a section; Escape and Alt+Left leave a subpage.
+  /// Cmd/Ctrl+1–3 select a section. Escape and Alt+Left step back.
   bool _handleShortcut(KeyEvent event) {
     if (event is! KeyDownEvent || !mounted || !routeChainIsCurrent(context)) {
       return false;
@@ -363,18 +283,20 @@ class _ShellScreenState extends State<ShellScreen> {
             keyboard.isAltPressed &&
             !keyboard.isControlPressed &&
             !keyboard.isShiftPressed;
-    return back && _leaveSubpage();
+    return back && _goBack();
   }
 
-  /// Pops the current section's subpage through its unsaved-changes guard.
-  bool _leaveSubpage() {
+  bool _goBack() {
     final section = controller.section;
-    if (!_subpageOpen.contains(section)) return false;
-    final sectionNavigator = _sectionNavigators[section]?.currentState;
-    final navigator = sectionNavigator?.navigator;
-    // A popup on the section navigator handles Escape itself.
-    if (navigator == null || sectionNavigator!.popupOpen) return false;
-    unawaited(navigator.maybePop());
+    if (section == AppSection.home || _changingSection) return false;
+    final stack = _sectionNavigators[section]?.currentState;
+    // Escape belongs to an open dropdown or menu.
+    if (stack == null || stack.popupOpen) return false;
+    if (_subpageOpen.contains(section)) {
+      unawaited(stack.navigator?.maybePop());
+    } else {
+      unawaited(_selectSection(AppSection.home));
+    }
     return true;
   }
 
@@ -389,12 +311,6 @@ class _ShellScreenState extends State<ShellScreen> {
     });
   };
 
-  Future<void> _openChainProxy() async {
-    await _selectSection(AppSection.proxy);
-  }
-
-  /// Opens Diagnostics inside Settings, so desktop navigation stays visible
-  /// and Back returns to the Settings list, then starts a Standard run.
   Future<void> _openDiagnostics() async {
     if (_openingDiagnostics) return;
     _openingDiagnostics = true;
@@ -429,7 +345,7 @@ class _ShellScreenState extends State<ShellScreen> {
   }
 
   Future<bool> _selectSection(AppSection section) async {
-    // An explicit rail/keyboard action supersedes an unhandled launch request.
+    // Explicit navigation supersedes an unhandled launch request.
     controller.takeProfilesDestination();
     if (_changingSection) return false;
     _changingSection = true;
@@ -448,78 +364,38 @@ class _ShellScreenState extends State<ShellScreen> {
     }
   }
 
-  final _destinationKeys = <AppSection, GlobalKey<TooltipState>>{
-    for (final section in AppSection.values) section: GlobalKey<TooltipState>(),
-  };
-
-  static const _icons = <AppSection, IconData>{
-    AppSection.home: LucideIcons.house,
-    AppSection.profiles: LucideIcons.layers3,
-    AppSection.proxy: LucideIcons.waypoints,
-    AppSection.settings: LucideIcons.settings,
-  };
-
-  KeyEventResult _handleNavigationKey(
-    KeyEvent event, {
-    required bool vertical,
-  }) {
-    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
-      return KeyEventResult.ignored;
-    }
-    final previousKey = vertical
-        ? LogicalKeyboardKey.arrowUp
-        : LogicalKeyboardKey.arrowLeft;
-    final nextKey = vertical
-        ? LogicalKeyboardKey.arrowDown
-        : LogicalKeyboardKey.arrowRight;
-    final delta = switch (event.logicalKey) {
-      final key when key == previousKey => -1,
-      final key when key == nextKey => 1,
-      _ => 0,
-    };
-    if (delta == 0) {
-      return KeyEventResult.ignored;
-    }
-    final sections = controller.availableSections;
-    final next =
-        (sections.indexOf(controller.section) + delta + sections.length) %
-        sections.length;
-    final selected = sections[next];
-    final selectedController = controller;
-    final navigationFocus = FocusManager.instance.primaryFocus;
-    unawaited(
-      _selectSection(selected).then((changed) {
-        if (changed) {
-          // A section's first visit creates its Navigator, which can request
-          // focus. Keep arrow-key navigation in the bar or rail after mounting.
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (!mounted ||
-                controller != selectedController ||
-                controller.section != selected) {
-              return;
-            }
-            if (!vertical) {
-              if (navigationFocus?.context?.mounted ?? false) {
-                navigationFocus!.requestFocus();
-              }
-              return;
-            }
-            final destinationContext =
-                _destinationKeys[selected]?.currentContext;
-            if (destinationContext == null) return;
-            final destinationFocus = Focus.of(destinationContext);
-            destinationFocus.requestFocus();
-            // Selection alone does not reveal a scrollable rail destination.
-            unawaited(
-              Scrollable.ensureVisible(
-                destinationFocus.context ?? destinationContext,
-              ),
-            );
-          });
-        }
-      }),
+  Widget _root(AppSection section, Widget child) {
+    final strings = controller.strings;
+    return Column(
+      children: [
+        Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 880),
+            child: Row(
+              children: [
+                IconButton(
+                  key: const ValueKey('section-home'),
+                  tooltip: strings.get('home'),
+                  onPressed: _goBack,
+                  icon: const Icon(LucideIcons.arrowLeftDir),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    section == AppSection.proxy
+                        ? strings.chain('title')
+                        : strings.get('profiles'),
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        Expanded(child: child),
+      ],
     );
-    return KeyEventResult.handled;
   }
 
   @override
@@ -528,40 +404,20 @@ class _ShellScreenState extends State<ShellScreen> {
       controller: controller,
       selector: (controller) => controller.section,
       builder: (context, section) {
-        final sections = controller.availableSections;
-        final strings = controller.strings;
-        String labelOf(AppSection item) => switch (item) {
-          AppSection.home => strings.get('nav_home'),
-          AppSection.profiles => strings.get('nav_profiles'),
-          AppSection.proxy => strings.get('nav_proxy'),
-          AppSection.settings => strings.get('nav_settings'),
-        };
-        String fullLabelOf(AppSection item) => switch (item) {
-          AppSection.home => strings.get('home'),
-          AppSection.profiles => strings.get('profiles'),
-          AppSection.proxy => strings.chain('title'),
-          AppSection.settings => strings.get('settings'),
-        };
-        final labels = <String>[for (final item in sections) labelOf(item)];
-        final fullLabels = <String>[
-          for (final item in sections) fullLabelOf(item),
-        ];
         final pages = <Widget>[
           // Home subscribes per block, so it takes the controller directly.
           HomeScreen(
             key: const ValueKey<String>('home-page'),
             controller: controller,
-            onOpenChainProxy: () => unawaited(_openChainProxy()),
             onOpenDiagnostics: () => unawaited(_openDiagnostics()),
           ),
-          ProxySection(
-            key: _proxySection,
+          _root(AppSection.proxy, ProxySection(
             navigatorKey: _sectionNavigators[AppSection.proxy]!,
             controller: controller,
             active: section == AppSection.proxy,
             onSubpageChanged: _onSubpageChanged(AppSection.proxy),
             onInteractionChanged: _nativeActionAvailabilityChanged,
-          ),
+          )),
           SectionNavigator(
             key: _sectionNavigators[AppSection.settings],
             active: section == AppSection.settings,
@@ -627,7 +483,7 @@ class _ShellScreenState extends State<ShellScreen> {
                     profile: controller.activeProfile,
                   ),
                   builder: (context, _) =>
-                      SettingsScreen(controller: controller),
+                      SettingsScreen(controller: controller, onBack: _goBack),
                 ),
           ),
           SectionNavigator(
@@ -636,246 +492,48 @@ class _ShellScreenState extends State<ShellScreen> {
             rootName: '/profiles',
             onSubpageChanged: _onSubpageChanged(AppSection.profiles),
             onInteractionChanged: _nativeActionAvailabilityChanged,
-            builder: (context) => ProfilesScreen(
+            builder: (context) => _root(AppSection.profiles, ProfilesScreen(
               controller: controller,
               gateObservation: true,
               onOpenAccounts: controller.openAccounts,
-            ),
+            )),
           ),
         ];
-        final hiddenProfiles = section == AppSection.profiles;
-        final selected = hiddenProfiles
-            ? 3
-            : sections.indexOf(section).clamp(0, sections.length - 1);
-        final navSelected = hiddenProfiles ? 0 : selected;
-
-        return LayoutBuilder(
-          builder: (context, constraints) {
-            final useRail = constraints.maxWidth >= ShellScreen.railBreakpoint;
-            final extended =
-                constraints.maxWidth >= ShellScreen.extendedBreakpoint;
-            final railLabelStyle = _fitNavigationLabels(
-              context,
-              labels,
-              Theme.of(context).textTheme.labelLarge,
-              extended
-                  ? _railMinExtendedWidth - _railMinWidth - 12
-                  : _railMinWidth - 16,
-            );
-            final tv = TvInputScope.enabled(context);
-            Widget destinationIcon(int index) {
-              final icon = Icon(_icons[sections[index]]);
-              return tv ? TvRailIcon(icon) : icon;
+        final tv = TvInputScope.enabled(context);
+        final atRoot = !_subpageOpen.contains(section);
+        final scaffold = PopScope<Object?>(
+          canPop: section == AppSection.home || !atRoot,
+          onPopInvokedWithResult: (didPop, _) {
+            // Nested navigators handle their own pages, popups and edits.
+            if (!didPop && atRoot && section == controller.section) {
+              _goBack();
             }
-
-            Widget rail(ValueChanged<int> onSelected) => NavigationRail(
-              extended: extended,
-              scrollable: true,
-              backgroundColor: Theme.of(context).colorScheme.sheet,
-              indicatorColor: extended
-                  ? Theme.of(context).colorScheme.primaryContainer
-                  : null,
-              selectedIconTheme: extended
-                  ? IconThemeData(
-                      size: 23,
-                      color: Theme.of(context).colorScheme.onPrimaryContainer,
-                    )
-                  : null,
-              minWidth: _railMinWidth,
-              minExtendedWidth: _railMinExtendedWidth,
-              selectedIndex: navSelected,
-              onDestinationSelected: onSelected,
-              labelType: extended
-                  ? NavigationRailLabelType.none
-                  : NavigationRailLabelType.all,
-              leading: _RailLeading(extended: extended),
-              destinations: List<NavigationRailDestination>.generate(
-                labels.length,
-                (index) => NavigationRailDestination(
-                  icon: Tooltip(
-                    message: fullLabels[index],
-                    excludeFromSemantics: true,
-                    child: destinationIcon(index),
-                  ),
-                  selectedIcon: Tooltip(
-                    message: fullLabels[index],
-                    excludeFromSemantics: true,
-                    child: destinationIcon(index),
-                  ),
-                  label: Tooltip(
-                    key: _destinationKeys[sections[index]],
-                    message: fullLabels[index],
-                    excludeFromSemantics: true,
-                    child: Text(labels[index], style: railLabelStyle),
-                  ),
-                  padding: _destinationPadding,
-                ),
-              ),
-            );
-
-            if (tv) {
-              return Scaffold(
-                body: SafeArea(
-                  bottom: false,
-                  child: TvShellNavigation(
-                    selected: navSelected,
-                    count: sections.length,
-                    destination: (index) => Focus.of(
-                      _destinationKeys[sections[index]]!.currentContext!,
-                      createDependency: false,
-                    ),
-                    railBuilder: rail,
-                    onSelect: (index) => _selectSection(sections[index]),
-                    atRoot: () =>
-                        !_changingSection &&
-                        !_subpageOpen.contains(section) &&
-                        !(_sectionNavigators[section]
-                                ?.currentState
-                                ?.popupOpen ??
-                            false),
-                    child: AnimatedIndexStack(
-                      index: selected,
-                      duration: Duration.zero,
-                      children: pages,
-                    ),
-                  ),
-                ),
-              );
-            }
-            final scaffold = Scaffold(
-              body: SafeArea(
-                bottom: false,
-                child: Row(
-                  children: <Widget>[
-                    if (useRail) ...<Widget>[
-                      Focus(
-                        canRequestFocus: false,
-                        onKeyEvent: (_, event) =>
-                            _handleNavigationKey(event, vertical: true),
-                        child: rail(
-                          (index) => unawaited(_selectSection(sections[index])),
-                        ),
-                      ),
-                      VerticalDivider(
-                        width: 1,
-                        thickness: 1,
-                        color: VoidlineTokens.of(
-                          context,
-                        ).hairline.withValues(alpha: .42),
-                      ),
-                    ],
-                    Expanded(
-                      key: const ValueKey('shell-content'),
-                      child: AnimatedIndexStack(
-                        index: selected,
-                        children: pages,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              bottomNavigationBar: useRail || _subpageOpen.contains(section)
-                  ? null
-                  : SafeArea(
-                      top: false,
-                      child: Focus(
-                        canRequestFocus: false,
-                        onKeyEvent: (_, event) =>
-                            _handleNavigationKey(event, vertical: false),
-                        child: NavigationBar(
-                          labelTextStyle: WidgetStateProperty.resolveWith(
-                            (states) => _fitNavigationLabels(
-                              context,
-                              labels,
-                              Theme.of(context)
-                                  .navigationBarTheme
-                                  .labelTextStyle
-                                  ?.resolve(states),
-                              (constraints.maxWidth -
-                                          MediaQuery.paddingOf(
-                                            context,
-                                          ).horizontal) /
-                                      labels.length -
-                                  2,
-                            ),
-                          ),
-                          selectedIndex: navSelected,
-                          onDestinationSelected: (index) =>
-                              unawaited(_selectSection(sections[index])),
-                          destinations: List<NavigationDestination>.generate(
-                            labels.length,
-                            (index) => NavigationDestination(
-                              icon: Icon(_icons[sections[index]]),
-                              selectedIcon: Icon(_icons[sections[index]]),
-                              label: labels[index],
-                              tooltip: fullLabels[index],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-            );
-            if (!desktopShortcutsSupported) return scaffold;
-            return Listener(
-              behavior: HitTestBehavior.translucent,
-              onPointerDown: (event) {
-                if (event.buttons & kBackMouseButton != 0) _leaveSubpage();
-              },
-              child: scaffold,
-            );
           },
+          child: Scaffold(
+            body: SafeArea(
+              child: AnimatedIndexStack(
+                key: const ValueKey('shell-content'),
+                index: switch (section) {
+                  AppSection.home => 0,
+                  AppSection.proxy => 1,
+                  AppSection.settings => 2,
+                  AppSection.profiles => 3,
+                },
+                duration: tv ? Duration.zero : VoidlineMotion.gentle,
+                children: pages,
+              ),
+            ),
+          ),
+        );
+        if (!desktopShortcutsSupported) return scaffold;
+        return Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerDown: (event) {
+            if (event.buttons & kBackMouseButton != 0) _goBack();
+          },
+          child: scaffold,
         );
       },
-    );
-  }
-}
-
-/// Top of the rail: the brand aligned with destination icons when the rail is
-/// extended. A compact rail keeps the same mark without the wordmark.
-class _RailLeading extends StatelessWidget {
-  const _RailLeading({required this.extended});
-
-  final bool extended;
-
-  @override
-  Widget build(BuildContext context) {
-    if (!extended) {
-      return const SizedBox(
-        width: _railMinWidth,
-        height: 60,
-        child: Center(child: UsqueLogo(size: _railLogoSize)),
-      );
-    }
-
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        _destinationPadding.left,
-        _railBrandTop,
-        _destinationPadding.right,
-        18,
-      ),
-      child: SizedBox(
-        width: _railMinExtendedWidth,
-        child: Row(
-          children: <Widget>[
-            SizedBox(
-              width: _railMinWidth,
-              child: Center(child: const UsqueLogo(size: _railLogoSize)),
-            ),
-            Expanded(
-              child: Text(
-                'Voidline',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.4,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

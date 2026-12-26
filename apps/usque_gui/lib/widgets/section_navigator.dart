@@ -6,8 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'tv_input_scope.dart';
 import 'unsaved_changes_guard.dart';
 
-/// Keeps a shell section's subpages inside the shell, so desktop navigation
-/// stays visible and survives rail breakpoints.
+/// Each section keeps its own stack as the window resizes.
 ///
 /// Subpages use the ordinary [Navigator.of] API from the root page. Leaving the
 /// section goes through [SectionNavigatorState.closeSubpages], which asks every

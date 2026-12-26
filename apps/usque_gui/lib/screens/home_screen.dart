@@ -32,16 +32,12 @@ export '../widgets/home/home_details.dart' show killSwitchStatusKey;
 class HomeScreen extends StatelessWidget {
   const HomeScreen({
     required this.controller,
-    this.onOpenChainProxy,
     this.onOpenDiagnostics,
     super.key,
   });
 
   final AppController controller;
 
-  /// Opens the chain editor from the exit picker; the shell keeps it in the
-  /// Proxy section.
-  final VoidCallback? onOpenChainProxy;
 
   /// Opens Diagnostics with a Standard run; the shell keeps it in Settings.
   final VoidCallback? onOpenDiagnostics;
@@ -65,7 +61,6 @@ class HomeScreen extends StatelessWidget {
     final errorSlot = _ErrorSlot(
       controller: controller,
       strings: strings,
-      onOpenChainProxy: onOpenChainProxy,
       onOpenDiagnostics: diagnose,
     );
     if (compact) {
@@ -88,7 +83,6 @@ class HomeScreen extends StatelessWidget {
                   controller: controller,
                   strings: strings,
                   compact: true,
-                  onOpenChainProxy: onOpenChainProxy,
                   banner: errorSlot,
                 ),
               ),
@@ -111,7 +105,6 @@ class HomeScreen extends StatelessWidget {
       onInvoke: () => showExitPicker(
         context,
         controller,
-        onOpenChainProxy: onOpenChainProxy,
       ),
       child: PageFrame(
         title: strings.get('home'),
@@ -124,7 +117,6 @@ class HomeScreen extends StatelessWidget {
             controller: controller,
             strings: strings,
             header: [notice, errorSlot],
-            onOpenChainProxy: onOpenChainProxy,
           ),
         ),
       ),
@@ -148,13 +140,11 @@ class _DesktopHome extends StatelessWidget {
     required this.controller,
     required this.strings,
     required this.header,
-    this.onOpenChainProxy,
   });
 
   final AppController controller;
   final AppStrings strings;
   final List<Widget> header;
-  final VoidCallback? onOpenChainProxy;
 
   /// The traffic chart grows into spare window height up to this card height.
   static const double _maxTrafficExtent = 520;
@@ -180,7 +170,6 @@ class _DesktopHome extends StatelessWidget {
             child: HomeConnectionHero(
               controller: controller,
               strings: strings,
-              onOpenChainProxy: onOpenChainProxy,
               ringSize: ring,
             ),
           ),
@@ -190,7 +179,6 @@ class _DesktopHome extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
             child: HomeDesktopControls(
               controller: controller,
-              onOpenChainProxy: onOpenChainProxy,
             ),
           ),
           const SizedBox(height: _cardGap),
@@ -279,13 +267,11 @@ class _ErrorSlot extends StatelessWidget {
   const _ErrorSlot({
     required this.controller,
     required this.strings,
-    this.onOpenChainProxy,
     this.onOpenDiagnostics,
   });
 
   final AppController controller;
   final AppStrings strings;
-  final VoidCallback? onOpenChainProxy;
   final VoidCallback? onOpenDiagnostics;
 
   /// The chosen exit failed, not WARP itself, so another exit can help.
@@ -344,7 +330,6 @@ class _ErrorSlot extends StatelessWidget {
                     onPressed: () => showExitPicker(
                       context,
                       controller,
-                      onOpenChainProxy: onOpenChainProxy,
                     ),
                     icon: const Icon(LucideIcons.mapPin),
                     label: Text(strings.get('exit_change')),

@@ -25,7 +25,6 @@ import '../widgets/stacking_action_bar.dart';
 import '../widgets/tv_text_input.dart';
 import '../widgets/usque_logo.dart';
 import '../widgets/zero_trust_enrollment_editor.dart';
-import 'shell_screen.dart';
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({
@@ -369,7 +368,6 @@ class _OnboardingScreenState extends State<OnboardingScreen>
             child: _BrandPane(
               strings: strings,
               width: paneWidth,
-              railWidth: ShellScreen.railExtent(constraints.maxWidth),
               progress: (_step + 1) / (_stepCount + 1),
               exit: _exit,
             ),
@@ -873,12 +871,11 @@ class _StepTransition extends StatelessWidget {
 /// Left half of the setup window: the mark, a ring that closes as setup
 /// advances, and the one disclaimer every user should read before they
 /// connect, with the trademark attribution under it. On completion the pane
-/// folds into the shell's rail and its mark lands on the rail's.
+/// folds away to reveal Home.
 class _BrandPane extends StatelessWidget {
   const _BrandPane({
     required this.strings,
     required this.width,
-    required this.railWidth,
     required this.progress,
     required this.exit,
   });
@@ -887,9 +884,6 @@ class _BrandPane extends StatelessWidget {
 
   /// Width at rest; the content keeps this width while the pane folds.
   final double width;
-
-  /// The shell rail this pane folds into.
-  final double railWidth;
 
   /// Share of setup reached, from 0 to 1.
   final double progress;
@@ -904,11 +898,6 @@ class _BrandPane extends StatelessWidget {
     final ThemeData theme = Theme.of(context);
     final VoidlineTokens tokens = VoidlineTokens.of(context);
     final bool dark = theme.brightness == Brightness.dark;
-    final bool rtl = Directionality.of(context) == TextDirection.rtl;
-    const Rect target = ShellScreen.railBrandLogo;
-    // Only the extended rail has a mark for this one to land on.
-    final bool landsOnRail = railWidth >= target.right;
-
     final Widget surface = LayoutBuilder(
       builder: (context, constraints) {
         // A short pane draws a smaller ring, which keeps it clear of the
@@ -1042,7 +1031,7 @@ class _BrandPane extends StatelessWidget {
       builder: (context, child) => SizedBox(
         width: lerpDouble(
           width,
-          railWidth,
+          0,
           SetupHandoffTiming.collapse.transform(exit.value),
         ),
         child: child,
@@ -1075,32 +1064,9 @@ class _BrandPane extends StatelessWidget {
           PositionedDirectional(
             start: _inset,
             top: _inset,
-            child: AnimatedBuilder(
+            child: _ExitFade(
               animation: exit,
-              builder: (context, child) {
-                final double travel = landsOnRail
-                    ? SetupHandoffTiming.collapse.transform(exit.value)
-                    : 0;
-                final double fade =
-                    (landsOnRail
-                            ? SetupHandoffTiming.mark
-                            : SetupHandoffTiming.pane)
-                        .transform(exit.value);
-                return Opacity(
-                  opacity: 1 - fade,
-                  child: Transform.translate(
-                    offset: Offset(
-                      (rtl ? -1 : 1) * (target.left - _inset) * travel,
-                      (target.top - _inset) * travel,
-                    ),
-                    child: Transform.scale(
-                      scale: lerpDouble(1, target.width / _logoSize, travel),
-                      alignment: AlignmentDirectional.topStart,
-                      child: child,
-                    ),
-                  ),
-                );
-              },
+              interval: SetupHandoffTiming.pane,
               child: const UsqueLogo(size: _logoSize),
             ),
           ),

@@ -99,28 +99,8 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('the setup mark folds onto the extended rail mark', (
-    tester,
-  ) async {
+  testWidgets('the setup brand pane folds away completely', (tester) async {
     _useSize(tester, _desktop);
-    SharedPreferences.setMockInitialValues(<String, Object>{
-      'onboarding_complete': true,
-    });
-    await tester.pumpWidget(UsqueBootstrap(engine: FakeEngineClient()));
-    await tester.pumpAndSettle();
-    final rail = find.byType(NavigationRail);
-    final railLogo = find.descendant(
-      of: rail,
-      matching: find.byType(UsqueLogo),
-    );
-    expect(tester.getRect(railLogo), ShellScreen.railBrandLogo);
-    expect(
-      tester.getSize(rail).width + 1,
-      ShellScreen.railExtent(_desktop.width),
-    );
-    await tester.pumpWidget(const SizedBox.shrink());
-
-    SharedPreferences.setMockInitialValues(<String, Object>{});
     final app = AppController(FakeEngineClient());
     addTearDown(app.dispose);
     Future<Rect> setupLogoAt(double exit) async {
@@ -138,11 +118,8 @@ void main() {
     }
 
     expect(await setupLogoAt(0), const Rect.fromLTWH(48, 48, 72, 72));
-    // The fold ends at 65 % of the hand-off, before the mark fades.
-    final landed = await setupLogoAt(0.66);
-    expect(landed.left, moreOrLessEquals(ShellScreen.railBrandLogo.left));
-    expect(landed.top, moreOrLessEquals(ShellScreen.railBrandLogo.top));
-    expect(landed.width, moreOrLessEquals(ShellScreen.railBrandLogo.width));
+    await setupLogoAt(1);
+    expect(_setupLogo().hitTestable(), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
