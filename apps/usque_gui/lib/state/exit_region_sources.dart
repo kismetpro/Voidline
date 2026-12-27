@@ -224,7 +224,9 @@ class ExitRegionSources extends ChangeNotifier {
   /// Keep the native status ordering, with one configuration per exit IP.
   /// Paginate until we have the successor and a fallback, or wrap at the end.
   Future<List<VpnGateServer>> gateAlternatives(
-    String country, VpnGateServer? current, bool Function() isCurrent,
+    String country,
+    VpnGateServer? current,
+    bool Function() isCurrent,
   ) async {
     final seen = <String>{};
     final before = <VpnGateServer>[];
@@ -233,7 +235,11 @@ class ExitRegionSources extends ChangeNotifier {
     var offset = 0;
     final now = DateTime.now();
     while (!_closed && isCurrent()) {
-      final page = await app.listVpnGate(countryCode: country, offset: offset, limit: 100);
+      final page = await app.listVpnGate(
+        countryCode: country,
+        offset: offset,
+        limit: 100,
+      );
       if (page.refreshing || !isCurrent() || _closed) return const [];
       for (final node in page.servers) {
         if (node.countryCode != country || node.ip.isEmpty) continue;
@@ -243,9 +249,18 @@ class ExitRegionSources extends ChangeNotifier {
         }
         final pool = node.pool;
         final checked = pool?.checkedAt;
-        if (pool == null || !pool.inPool || pool.vpnStatus != VpnGateProbeStatus.verified ||
-            checked == null || checked.isAfter(now) || now.difference(checked) > const Duration(hours: 24) ||
-            node.unsupportedReason != null || node.id.isEmpty || node.configSha256.isEmpty || !seen.add(node.ip)) continue;
+        if (pool == null ||
+            !pool.inPool ||
+            pool.vpnStatus != VpnGateProbeStatus.verified ||
+            checked == null ||
+            checked.isAfter(now) ||
+            now.difference(checked) > const Duration(hours: 24) ||
+            node.unsupportedReason != null ||
+            node.id.isEmpty ||
+            node.configSha256.isEmpty ||
+            !seen.add(node.ip)) {
+          continue;
+        }
         (found ? after : before).add(node);
         if (after.length == 2) return after;
         if (current == null && before.length == 3) return before.sublist(1);

@@ -776,6 +776,7 @@ class UsqueVpnService : VpnService() {
         settingsToken: Long? = null,
         networkRecovery: Boolean = false,
         serviceRestart: Boolean = false,
+        restartCircuit: Boolean = false,
     ) {
         if (snapshotState.clearing) return
         val previousGeneration = connectionGeneration.get()
@@ -835,7 +836,7 @@ class UsqueVpnService : VpnService() {
         // session. A settings or reconfigure cold reconnect has already
         // published its target as the active profile and must still restart.
         if (
-            continuous && newSession && settingsToken == null && !networkRecovery &&
+            continuous && newSession && !restartCircuit && settingsToken == null && !networkRecovery &&
             nativeRuntimeActive.get() && activeProfileJson.get() == profileJson
         ) {
             NativeEngine.wakeRecovery()
@@ -1027,6 +1028,7 @@ class UsqueVpnService : VpnService() {
                     if (!retainControlConnection(request)) return@post
                     beginConnection(
                         JSONObject(profile).put("continuous", request.data.getBoolean("continuous", false)).toString(),
+                        restartCircuit = JSONObject(profile).optJSONObject("chain_exit")?.optString("source") == "tor",
                     )
                     replyWithSnapshot(request)
                 }

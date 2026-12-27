@@ -331,13 +331,15 @@ class _ExitPickerState extends State<_ExitPicker> {
             ),
           ],
           selected: {_side},
-          onSelectionChanged: _preparing ? null : (selection) {
-            setState(() {
-              _reset();
-              _side = selection.first;
-            });
-            _loadProton();
-          },
+          onSelectionChanged: _preparing
+              ? null
+              : (selection) {
+                  setState(() {
+                    _reset();
+                    _side = selection.first;
+                  });
+                  _loadProton();
+                },
         ),
     ];
 
@@ -401,8 +403,7 @@ class _ExitPickerState extends State<_ExitPicker> {
                   key: ValueKey('exit-picker-locked'),
                   size: 18,
                 ),
-              if (source != null && _supported(source))
-                ..._options(s, source),
+              if (source != null && _supported(source)) ..._options(s, source),
             ],
           ),
         ),
@@ -493,7 +494,9 @@ class _ExitPickerState extends State<_ExitPicker> {
     final session = controller.connectionIntent;
     final leases = ScenarioGateLeases.of(controller);
     ScenarioGateLease? prepared;
-    bool valid() => mounted && ModalRoute.isCurrentOf(context) == true &&
+    bool valid() =>
+        mounted &&
+        ModalRoute.isCurrentOf(context) == true &&
         controller.connectionIntent == session &&
         sameExitInputs(before, controller.activeProfile) &&
         !controller.networkShortcutsLocked;
@@ -514,11 +517,15 @@ class _ExitPickerState extends State<_ExitPicker> {
         prepared = await leases.ensure(gate, isCurrent: valid);
         if (!mounted || !valid()) return;
         if (prepared == null) continue;
-        final saved = await applyExitChoice(context, controller, ChainExit(
-          const ChainExitSettings(enabled: true, source: ChainSource.vpnGate),
-          gate: gate,
-          dataPlane: node.requiresUdp ? DataPlaneMode.connectIp : null,
-        ));
+        final saved = await applyExitChoice(
+          context,
+          controller,
+          ChainExit(
+            const ChainExitSettings(enabled: true, source: ChainSource.vpnGate),
+            gate: gate,
+            dataPlane: node.requiresUdp ? DataPlaneMode.connectIp : null,
+          ),
+        );
         if (saved && mounted && ModalRoute.isCurrentOf(context) == true) {
           Navigator.pop(context);
         }
@@ -640,24 +647,32 @@ class _ExitPickerState extends State<_ExitPicker> {
         if (_libraryFailed) Text(s.chain('secure_storage_failed')),
         if (items.isNotEmpty) _searchField(s),
         for (final item in items)
-          if (item.name.toLowerCase().contains(query) || item.host.toLowerCase().contains(query))
+          if (item.name.toLowerCase().contains(query) ||
+              item.host.toLowerCase().contains(query))
             ExitChoiceTile(
               key: ValueKey('exit-chain-${item.id}'),
               leading: ChainSourceIcon(source: source, size: 20),
               title: item.name,
-              subtitle: _eligible(item) ? null : s.chain('multi_endpoint_unavailable'),
+              subtitle: _eligible(item)
+                  ? null
+                  : s.chain('multi_endpoint_unavailable'),
               selected: active && current?.profileId == item.id,
-              onTap: _locked || !_eligible(item) ? null : () => _useProfile(item),
+              onTap: _locked || !_eligible(item)
+                  ? null
+                  : () => _useProfile(item),
             ),
       ];
     }
-    final nodes = [for (final item in items.where(_eligible)) ...?_servers[item.id]];
+    final nodes = [
+      for (final item in items.where(_eligible)) ...?_servers[item.id],
+    ];
     final groups = <String, Map<String, _Node>>{};
     for (final node in nodes) {
       final server = node.server;
       if (server.country.isEmpty || server.id.isEmpty) continue;
       final group = groups[server.country] ??= {};
-      if (node.profile.id == current?.profileId || !group.containsKey(server.id)) {
+      if (node.profile.id == current?.profileId ||
+          !group.containsKey(server.id)) {
         group[server.id] = node;
       }
     }
@@ -665,17 +680,19 @@ class _ExitPickerState extends State<_ExitPicker> {
       ChainSource.tor => {for (final code in kTorExitCountries) code: 1},
       ChainSource.vpnGate => _sources.gateCountries,
       ChainSource.protonVpn when _isWarp => _sources.protonCountries,
-      _ => {
-        for (final group in groups.entries)
-          group.key: group.value.length,
-      },
+      _ => {for (final group in groups.entries) group.key: group.value.length},
     };
     final live = app.snapshot.vpnGate.server;
     final saved = _sources.savedServer;
     final pinned = profile.vpnGate.hasSelection;
     final previous = pinned
-        ? [live, saved].nonNulls.where((node) => node.matches(profile.vpnGate)).firstOrNull
-        : live?.countryCode == profile.vpnGate.country ? live : null;
+        ? [
+            live,
+            saved,
+          ].nonNulls.where((node) => node.matches(profile.vpnGate)).firstOrNull
+        : live?.countryCode == profile.vpnGate.country
+        ? live
+        : null;
     final selected = _isWarp
         ? profile.regionEnabled &&
                   profile.exitRegion?.helperSource == _helper(source)
@@ -686,7 +703,9 @@ class _ExitPickerState extends State<_ExitPicker> {
         : tor
         ? current?.torCountry
         : gate
-        ? pinned ? previous?.countryCode : profile.vpnGate.country
+        ? pinned
+              ? previous?.countryCode
+              : profile.vpnGate.country
         : nodes
               .where(
                 (node) =>
@@ -694,7 +713,8 @@ class _ExitPickerState extends State<_ExitPicker> {
                     node.server.id == current?.protonServerId,
               )
               .firstOrNull
-              ?.server.country;
+              ?.server
+              .country;
     final ranked = ExitRegionSources.rankCountries(s, counts, query: query);
     final priority = [
       ?selected,
@@ -725,21 +745,30 @@ class _ExitPickerState extends State<_ExitPicker> {
     final empty = proton
         ? counts.isEmpty && !loading
         : !source.isManaged && items.isEmpty && _library != null;
-    final automatic = !_isWarp && (tor || gate && counts.isNotEmpty || proton && items.any(_eligible));
+    final automatic =
+        !_isWarp &&
+        (tor || gate && counts.isNotEmpty || proton && items.any(_eligible));
     final canChoose = !_locked && (!proton || !loading);
     VoidCallback? rotate;
     if (!_isWarp && selected != null && !_locked && !loading) {
       final status = app.snapshot.chainExit;
-      if (tor && app.snapshot.isConnected && status.currentProfile?.source == ChainSource.tor && status.candidateCount > 1) {
+      if (tor &&
+          app.snapshot.isConnected &&
+          status.currentProfile?.source == ChainSource.tor &&
+          status.candidateCount > 1) {
         rotate = () {
           Navigator.pop(context);
           unawaited(app.retry());
         };
-      } else if (gate && (counts[selected] ?? 0) > 1 && app.engineCapabilities?.vpnGateEpochRequests == true) {
+      } else if (gate &&
+          (counts[selected] ?? 0) > 1 &&
+          app.engineCapabilities?.vpnGateEpochRequests == true) {
         rotate = () => _rotateGate(selected, previous);
       } else if (proton && (counts[selected] ?? 0) > 1) {
         final inCountry = groups[selected]!.values.toList();
-        final index = inCountry.indexWhere((node) => node.server.id == current?.protonServerId);
+        final index = inCountry.indexWhere(
+          (node) => node.server.id == current?.protonServerId,
+        );
         if (index >= 0) {
           final next = inCountry[(index + 1) % inCountry.length];
           rotate = () => _useProfile(next.profile, server: next.server.id);
@@ -773,7 +802,8 @@ class _ExitPickerState extends State<_ExitPicker> {
         _pick(ChainExit.gate(VpnGateSettings(enabled: true, country: target)));
       } else {
         final candidates =
-            (country == null ? nodes : groups[country]?.values.toList()) ?? const <_Node>[];
+            (country == null ? nodes : groups[country]?.values.toList()) ??
+            const <_Node>[];
         if (candidates.isEmpty) {
           _useProfile(items.firstWhere(_eligible), server: '');
           return;
@@ -793,7 +823,14 @@ class _ExitPickerState extends State<_ExitPicker> {
         ),
       if (_preparing) const LinearProgressIndicator(),
       if (_nodeError case final error?) Text(s.get(error)),
-      _heading(s.get('gate_country'), trailing: gate ? _refresh(s) : proton && !empty ? _add(s) : null),
+      _heading(
+        s.get('gate_country'),
+        trailing: gate
+            ? _refresh(s)
+            : proton && !empty
+            ? _add(s)
+            : null,
+      ),
       if (!_locked) ..._configuration(s, source, empty),
       if (loading) const LinearProgressIndicator(),
       if (gate && !_sources.gateDownloaded && !_sources.refreshing)
@@ -819,8 +856,7 @@ class _ExitPickerState extends State<_ExitPicker> {
         ),
       if (gate && !loading && counts.isEmpty && _sources.gateDownloaded)
         Text(s.get('region_no_nodes')),
-      if (query.isNotEmpty && countries.isEmpty)
-        Text(s.get('gate_empty')),
+      if (query.isNotEmpty && countries.isEmpty) Text(s.get('gate_empty')),
       for (final code in countries)
         ExitChoiceTile(
           key: ValueKey(

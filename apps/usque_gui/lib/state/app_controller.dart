@@ -3589,9 +3589,16 @@ class AppController extends ChangeNotifier {
   }
 
   void _checkForUpdatesIfDue() {
-    if (!updateChecksEnabled || updateOperationActive || downloadedUpdatePath != null) return;
+    if (!updateChecksEnabled ||
+        updateOperationActive ||
+        downloadedUpdatePath != null) {
+      return;
+    }
     final last = _lastUpdateCheck;
-    if (last != null && DateTime.now().difference(last) < const Duration(hours: 8)) return;
+    if (last != null &&
+        DateTime.now().difference(last) < const Duration(hours: 8)) {
+      return;
+    }
     unawaited(_checkForUpdates(manual: false, silent: true));
   }
 

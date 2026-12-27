@@ -16,6 +16,7 @@ wireguard = ["dep:boringtun", "dep:reqwest"]
 arti-client = { version = "=0.49.0", default-features = false, features = ["tokio", "rustls", "compression", "geoip", "static-sqlite", "experimental-api"] }
 boring-sys = "=4.22.0"
 futures.workspace = true
+tor-geoip = { version = "=0.49.0", default-features = false }
 tor-rtcompat = { version = "=0.49.0", default-features = false, features = ["tokio", "rustls"] }
 brotli-decompressor.workspace = true
 foreign-types = "=0.5.0"

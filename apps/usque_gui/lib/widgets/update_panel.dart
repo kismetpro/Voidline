@@ -9,7 +9,11 @@ import 'external_link.dart';
 import 'usque_dialog.dart';
 
 class UpdatePanel extends StatelessWidget {
-  const UpdatePanel({required this.controller, this.inDialog = false, super.key});
+  const UpdatePanel({
+    required this.controller,
+    this.inDialog = false,
+    super.key,
+  });
 
   final bool inDialog;
 
@@ -48,21 +52,21 @@ class UpdatePanel extends StatelessWidget {
       alignment: WrapAlignment.end,
       children: <Widget>[
         if (!inDialog || !canDownload && !canInstall && !showProgress)
-        OutlinedButton.icon(
-          onPressed: controller.busy || controller.updateOperationActive
-              ? null
-              : () async {
-                  await controller.checkForUpdates();
-                  await WidgetsBinding.instance.endOfFrame;
-                  if (context.mounted &&
-                      controller.section == AppSection.settings &&
-                      ModalRoute.isCurrentOf(context) == true) {
-                    context.findRenderObject()?.showOnScreen();
-                  }
-                },
-          icon: const Icon(LucideIcons.refreshCw),
-          label: Text(strings.get('check_now')),
-        ),
+          OutlinedButton.icon(
+            onPressed: controller.busy || controller.updateOperationActive
+                ? null
+                : () async {
+                    await controller.checkForUpdates();
+                    await WidgetsBinding.instance.endOfFrame;
+                    if (context.mounted &&
+                        controller.section == AppSection.settings &&
+                        ModalRoute.isCurrentOf(context) == true) {
+                      context.findRenderObject()?.showOnScreen();
+                    }
+                  },
+            icon: const Icon(LucideIcons.refreshCw),
+            label: Text(strings.get('check_now')),
+          ),
         if (canDownload)
           FilledButton.icon(
             onPressed: controller.downloadUpdate,
@@ -175,62 +179,69 @@ class UpdatePanel extends StatelessWidget {
           ),
           const SizedBox(height: 12),
         ],
-        if (inDialog) actions else LayoutBuilder(
-          builder: (context, constraints) {
-            // The installed version sits in the switch's text column, so the
-            // update actions always read against what is running now.
-            final version = Padding(
-              padding: const EdgeInsetsDirectional.only(
-                start: RowInsets.textIndent,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    strings.get('app_version'),
-                    key: const ValueKey('settings-app-version'),
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      fontFeatures: VoidlineTheme.tabularFigures,
-                    ),
-                  ),
-                  if (controller.showCurrentVersion ||
-                      controller.updatePhase == UpdateOperationPhase.checking)
-                    Semantics(
-                      liveRegion: true,
-                      child: InlineStatus(
-                        label: strings.get(
-                          controller.showCurrentVersion
-                              ? 'already_latest'
-                              : 'update_checking',
-                        ),
-                        tone: controller.showCurrentVersion
-                            ? StatusTone.success
-                            : StatusTone.neutral,
-                        icon: controller.showCurrentVersion
-                            ? LucideIcons.circleCheck
-                            : LucideIcons.refreshCw,
+        if (inDialog)
+          actions
+        else
+          LayoutBuilder(
+            builder: (context, constraints) {
+              // The installed version sits in the switch's text column, so the
+              // update actions always read against what is running now.
+              final version = Padding(
+                padding: const EdgeInsetsDirectional.only(
+                  start: RowInsets.textIndent,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      strings.get('app_version'),
+                      key: const ValueKey('settings-app-version'),
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        fontFeatures: VoidlineTheme.tabularFigures,
                       ),
                     ),
-                ],
-              ),
-            );
-            if (constraints.maxWidth < 280 ||
-                MediaQuery.textScalerOf(context).scale(14) > 21) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[version, const SizedBox(height: 8), actions],
+                    if (controller.showCurrentVersion ||
+                        controller.updatePhase == UpdateOperationPhase.checking)
+                      Semantics(
+                        liveRegion: true,
+                        child: InlineStatus(
+                          label: strings.get(
+                            controller.showCurrentVersion
+                                ? 'already_latest'
+                                : 'update_checking',
+                          ),
+                          tone: controller.showCurrentVersion
+                              ? StatusTone.success
+                              : StatusTone.neutral,
+                          icon: controller.showCurrentVersion
+                              ? LucideIcons.circleCheck
+                              : LucideIcons.refreshCw,
+                        ),
+                      ),
+                  ],
+                ),
               );
-            }
-            return Row(
-              children: <Widget>[
-                Expanded(child: version),
-                const SizedBox(width: 16),
-                Expanded(child: actions),
-              ],
-            );
-          },
-        ),
+              if (constraints.maxWidth < 280 ||
+                  MediaQuery.textScalerOf(context).scale(14) > 21) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    version,
+                    const SizedBox(height: 8),
+                    actions,
+                  ],
+                );
+              }
+              return Row(
+                children: <Widget>[
+                  Expanded(child: version),
+                  const SizedBox(width: 16),
+                  Expanded(child: actions),
+                ],
+              );
+            },
+          ),
       ],
     );
   }

@@ -24,6 +24,7 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore, watch};
 use tokio::time::{Instant, timeout_at};
 use tokio_util::compat::{Compat, FuturesAsyncReadCompatExt, TokioAsyncReadCompatExt};
 use tokio_util::sync::CancellationToken;
+use tor_geoip::HasCountryCode;
 use tor_rtcompat::{
     CompoundRuntime, NetStreamListener, NetStreamProvider, PreferredRuntime, RuntimeSubstExt,
     StreamOps, TcpConnectOptions, TcpListenOptions,
@@ -68,6 +69,7 @@ pub(crate) enum TorError {
 
 pub(crate) struct TorSession {
     client: Box<dyn TorClientApi>,
+    country_exits: u32,
     prefs: StreamPrefs,
     cancellation: CancellationToken,
     _lock: StdMutex<Option<tokio::sync::OwnedMutexGuard<()>>>,
@@ -313,7 +315,20 @@ impl TorSession {
                 }
             },
         }
+        // Count usable exits from this client's current consensus. A country
+        // label alone says nothing about whether another circuit is possible.
+        let country_exits = country
+            .and_then(|code| {
+                let directory = client.dirmgr().ok()?.timely_netdir().ok()?;
+                let eligible = directory.relays().filter(|relay| {
+                    relay.country_code().is_some_and(|c| c.as_ref() == code)
+                        && relay.low_level_details().supports_exit_port_ipv4(443)
+                });
+                u32::try_from(eligible.count()).ok()
+            })
+            .unwrap_or(1);
         Ok(Arc::new(Self {
+            country_exits,
             client: Box::new(TorClientHandle(client)),
             prefs,
             cancellation: cancellation.child_token(),
@@ -457,6 +472,7 @@ impl TorExitDialer {
             TorError::Configuration => DialError::InvalidTarget,
             TorError::Bootstrap | TorError::Storage => DialError::Closed,
         })?;
+        status.send_modify(|s| s.candidate_count = session.country_exits);
         let limits = crate::l4::Limits::platform();
         let result = Arc::new(Self {
             network,

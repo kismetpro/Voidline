@@ -499,11 +499,6 @@ jobs:
           test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = "$FLUTTER_COMMIT"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
 
-      - name: Read relay API
-        run: |
-          cargo fetch --locked --target x86_64-unknown-linux-gnu
-          sed -n '2210,2256p;2976,2994p' ~/.cargo/registry/src/*/tor-netdir-0.49.0/src/lib.rs
-          grep -rnE 'trait HasCountryCode|fn country_code|fn exit_relay' ~/.cargo/registry/src/*/tor-*-0.49.0/src | head -25
       - name: Resolve packages
         working-directory: apps/usque_gui
         run: |
@@ -524,8 +519,6 @@ jobs:
         run: |
           cargo update
           cargo fetch --locked
-          sed -n '2210,2264p;2974,2996p' ~/.cargo/registry/src/*/tor-netdir-0.49.0/src/lib.rs
-          grep -rnE 'trait HasCountryCode|fn country_code|pub fn exit_relay|fn exit_relay|fn exit_node|pub fn .*exit.*relay' ~/.cargo/registry/src/*/tor-*-0.49.0/src | head -25
 
       - name: Check compatibility with current Flutter stable
         working-directory: apps/usque_gui

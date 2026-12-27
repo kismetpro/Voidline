@@ -66,7 +66,8 @@ class HomeSettingsButton extends StatelessWidget {
       width: 420,
       content: ListenableBuilder(
         listenable: controller,
-        builder: (context, _) => UpdatePanel(controller: controller, inDialog: true),
+        builder: (context, _) =>
+            UpdatePanel(controller: controller, inDialog: true),
       ),
       actions: [
         TextButton(

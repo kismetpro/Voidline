@@ -99,10 +99,14 @@ class _Engine extends WorkflowEngine
     savedServer: saved,
     servers: directory.skip(offset).take(limit).toList(),
     total: directory.length,
-    nodeProgress: nodeRequests.isEmpty ? const VpnGateNodeProgress() : VpnGateNodeProgress(
-      stage: 'complete', operationId: nodeRequests.last.operationId,
-      serverId: nodeRequests.last.serverId, configSha256: nodeRequests.last.configSha256,
-    ),
+    nodeProgress: nodeRequests.isEmpty
+        ? const VpnGateNodeProgress()
+        : VpnGateNodeProgress(
+            stage: 'complete',
+            operationId: nodeRequests.last.operationId,
+            serverId: nodeRequests.last.serverId,
+            configSha256: nodeRequests.last.configSha256,
+          ),
     refreshStage: 'complete',
   );
 
@@ -340,7 +344,9 @@ void main() {
     expect(app.activeProfile.chainExit?.profileId, 'proton');
   });
 
-  testWidgets('Proton rotation skips repeated server IDs and other countries', (tester) async {
+  testWidgets('Proton rotation skips repeated server IDs and other countries', (
+    tester,
+  ) async {
     final engine = _Engine();
     final (app, open) = await _open(tester, engine);
     await _tap(tester, 'exit-side-chain');
@@ -361,26 +367,47 @@ void main() {
     expect(app.activeProfile.chainExit!.protonServerId, initial);
   });
 
-  testWidgets('VPN Gate changes the IP and excludes stale or foreign relays', (tester) async {
-    VpnGateServer node(String id, String ip, String code, {int age = 0}) => VpnGateServer(
-      id: id, hostname: id, ip: ip, countryCode: code, configSha256: 'hash-$id',
-      pool: VpnGatePoolMetadata(vpnStatus: VpnGateProbeStatus.verified,
-        checkedAt: DateTime.now().subtract(Duration(hours: age))),
-    );
+  testWidgets('VPN Gate changes the IP and excludes stale or foreign relays', (
+    tester,
+  ) async {
+    VpnGateServer node(String id, String ip, String code, {int age = 0}) =>
+        VpnGateServer(
+          id: id,
+          hostname: id,
+          ip: ip,
+          countryCode: code,
+          configSha256: 'hash-$id',
+          pool: VpnGatePoolMetadata(
+            vpnStatus: VpnGateProbeStatus.verified,
+            checkedAt: DateTime.now().subtract(Duration(hours: age)),
+          ),
+        );
     final active = node('a', '192.0.2.1', 'JP');
-    final engine = _Engine()..directory = [
-      active, node('b', active.ip, 'JP'), node('c', '192.0.2.2', 'US'),
-      node('d', '192.0.2.3', 'JP', age: 26), node('e', '192.0.2.4', 'JP'),
-    ];
-    final (app, _) = await _open(tester, engine, profile: _gateCountry,
-      snapshot: EngineSnapshot(vpnGate: VpnGateStatus(stage: 'connected', server: active)));
+    final engine = _Engine()
+      ..directory = [
+        active,
+        node('b', active.ip, 'JP'),
+        node('c', '192.0.2.2', 'US'),
+        node('d', '192.0.2.3', 'JP', age: 26),
+        node('e', '192.0.2.4', 'JP'),
+      ];
+    final (app, _) = await _open(
+      tester,
+      engine,
+      profile: _gateCountry,
+      snapshot: EngineSnapshot(
+        vpnGate: VpnGateStatus(stage: 'connected', server: active),
+      ),
+    );
     await _tap(tester, 'exit-change-node');
     expect(app.activeProfile.vpnGate.serverId, 'e');
     expect(engine.nodeRequests.first.action, 'prepare');
     expect(engine.nodeRequests.last.action, 'release');
   });
 
-  testWidgets('custom choices use the configuration name and endpoint', (tester) async {
+  testWidgets('custom choices use the configuration name and endpoint', (
+    tester,
+  ) async {
     final (app, _) = await _open(tester, _Engine());
     await _tap(tester, 'exit-side-chain');
     await _tap(tester, 'exit-source-wireguard_custom');
