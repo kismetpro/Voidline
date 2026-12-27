@@ -1616,12 +1616,11 @@ class WarningBanner extends StatelessWidget {
                         ],
                         Text(
                           message,
-                          style: (compact
-                                  ? theme.textTheme.bodySmall
-                                  : theme.textTheme.bodyMedium)
-                              ?.copyWith(
-                            color: messageColor,
-                          ),
+                          style:
+                              (compact
+                                      ? theme.textTheme.bodySmall
+                                      : theme.textTheme.bodyMedium)
+                                  ?.copyWith(color: messageColor),
                         ),
                       ],
                     ),
