@@ -183,7 +183,10 @@ def verify_manifest(text: str, expected_version_code: int) -> None:
     if applications != 1 or len(values) != 1 or values[0] not in ("true", "(type 0x12)0xffffffff"):
         raise ValueError("Release application must set extractNativeLibs=true exactly once")
     if manifests != 1 or version_codes != [expected_version_code]:
-        raise ValueError(f"APK manifest must set versionCode={expected_version_code} exactly once")
+        raise ValueError(
+            f"APK manifest must set versionCode={expected_version_code} exactly once, "
+            f"found {version_codes} in {manifests} manifest(s)"
+        )
 
 
 def verify(

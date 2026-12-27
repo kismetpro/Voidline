@@ -1,4 +1,4 @@
-import com.android.build.gradle.api.ApkVariantOutput
+import com.android.build.api.variant.FilterConfiguration
 
 plugins {
     id("com.android.application")
@@ -95,25 +95,25 @@ android {
     }
 }
 
-val abiCodes = mapOf("armeabi-v7a" to 1, "arm64-v8a" to 2, "x86_64" to 4)
-android.applicationVariants.configureEach {
-    // Keep every APK from a release ahead of every APK from the previous
-    // release. F-Droid sorts recipes by versionCode before copying the last
-    // three ABI recipes for an update; ABI-first codes mix release groups.
-    val releaseVersionCode = Math.multiplyExact(versionCode, 1000)
-    outputs.forEach { output ->
-        val abi = output.filters.find { it.filterType == "ABI" }?.identifier
-        val abiCode =
-            if (abi == null) {
-                0 // Universal APKs must advance on the same scale as split APKs.
-            } else {
-                abiCodes[abi] ?: throw GradleException("Unsupported APK ABI: $abi")
-            }
-        (output as ApkVariantOutput).versionCodeOverride = Math.addExact(releaseVersionCode, abiCode)
-    }
-}
-
 androidComponents {
+    // Run after Flutter's ABI-first onVariants callback. F-Droid needs every
+    // APK of a release to sort ahead of every APK of the previous release.
+    onVariants { variant ->
+        val releaseVersionCode = Math.multiplyExact(flutter.versionCode, 1000)
+        variant.outputs.forEach { output ->
+            val abi = output.filters.find { it.filterType == FilterConfiguration.FilterType.ABI }?.identifier
+            val abiCode =
+                when (abi) {
+                    null -> 0 // Universal APK
+                    "armeabi-v7a" -> 1
+                    "arm64-v8a" -> 2
+                    "x86_64" -> 4
+                    else -> throw GradleException("Unsupported APK ABI: $abi")
+                }
+            output.versionCode.set(Math.addExact(releaseVersionCode, abiCode))
+        }
+    }
+
     onVariants(selector().withBuildType("release")) { variant ->
         // Direct APK downloads prioritize compressed size. Android extracts
         // these libraries at install time; retain identical library contents.
