@@ -507,36 +507,21 @@ jobs:
       - name: Resolve Rust dependencies
         run: |
           cargo update
-          for crate in crypto-bigint@0.5.5 rsa paste bincode chrono humantime; do
-            cargo tree -i "$crate" --depth 3 --locked | head -40 || true
+          for file in ~/.cargo/registry/src/*/tor-netdir-0.49.0/src ~/.cargo/registry/src/*/tor-dirmgr-0.49.0/src; do
+            grep -rnE 'pub fn (country|is_exit|ipv4_policy|supports_exit|is_bad_exit|is_flagged_exit|addrs|is_usable)|fn timely_netdir|pub trait DirProvider' "$file" | head -45
           done
-          python - <<'PY'
-          import json, pathlib, re, tomllib, urllib.request, concurrent.futures
-          locked = tomllib.loads(pathlib.Path('Cargo.lock').read_text())['package']
-          crates = set(tomllib.loads(pathlib.Path('Cargo.toml').read_text())['workspace']['dependencies'])
-          crates.update(['arti-client','tor-rtcompat','tor-llcrypto','ssh-key-fork-arti','boring-sys','typed-index-collections','serde_with'])
-          def report(name):
-              prefix = (str(len(name)) + '/' + (name[0] + '/' if len(name) == 3 else '')) if len(name) < 4 else name[:2] + '/' + name[2:4] + '/'
-              try:
-                  records = urllib.request.urlopen('https://index.crates.io/'+prefix+name, timeout=12).read().splitlines()
-                  latest = next(v for v in map(json.loads,reversed(records)) if not v['yanked'] and '-' not in v['vers'])
-                  versions = [x['version'] for x in locked if x['name']==name]
-                  if latest['vers'] not in versions or name.startswith(('tor-', 'arti-','ssh-')):
-                      print('STABLE',name,versions,latest['vers'],latest.get('rust_version'))
-              except Exception as exc:
-                  print('unavailable',name,exc)
-          with concurrent.futures.ThreadPoolExecutor(6) as pool:
-              list(pool.map(report,sorted(crates)))
-          PY
-          for path in com/android/tools/build/gradle androidx/activity/activity androidx/webkit/webkit; do
-            echo "$path"
-            curl -fsSL "https://dl.google.com/dl/android/maven2/$path/maven-metadata.xml" | grep -E '<version>[0-9.]+</version>' | tail -2
+          grep -n -A14 'pub fn exit_country' ~/.cargo/registry/src/*/arti-client-0.49.0/src/client.rs
+          grep -nE 'geoip|experimental-api' ~/.cargo/registry/src/*/tor-netdir-0.49.0/Cargo.toml
+          cargo info reqwest@0.13.5 --verbose | head -65
+          for lib in material_ui material_3_expressive; do
+            curl -fsSL "https://pub.dev/api/packages/$lib" | jq '.latest.pubspec | {environment,dependencies}'
           done
-          for lib in arti-client tor-netdir tor-circmgr tor-geoip; do
-            grep -nE 'pub fn (dirmgr|netdir|exit_country|exit_relay|country_code|relays|is_exit|isolated_client|new_isolation|country|exit_policy|relay|dir_provider|in_same_country|tor_netdir|netdir_provider|geoip|exit_)' ~/.cargo/registry/src/*/"$lib"-0.49.0/src/*.rs | head -25 || true
+          for arch in aarch64-linux-android x86_64-unknown-linux-gnu; do
+            for crate in crypto-bigint@0.5.5 rsa paste bincode chrono humantime; do
+              echo "TREE $arch $crate"
+              CARGO_TERM_COLOR=never cargo tree --target "$arch" -e normal,build -i "$crate" --depth 1 --locked | head -28
+            done
           done
-          grep -n -B6 'pub fn dirmgr' ~/.cargo/registry/src/*/arti-client-0.49.0/src/client.rs || true
-          grep -n 'experimental\|expose\|netdir\|unstable' ~/.cargo/registry/src/*/arti-client-0.49.0/Cargo.toml | head -40
 
       - name: Upload Cargo.lock
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
