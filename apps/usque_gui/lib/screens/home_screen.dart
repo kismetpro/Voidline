@@ -88,7 +88,7 @@ class HomeScreen extends StatelessWidget {
                 child: HomeConnectionHero(
                   controller: controller,
                   strings: strings,
-                  compact: defaultTargetPlatform == TargetPlatform.android,
+                  compact: true,
                   banner: errorSlot,
                 ),
               ),
@@ -361,7 +361,7 @@ class _ErrorSlot extends StatelessWidget {
                   title: view.failed ? null : strings.get('error_generic'),
                   message: view.error!,
                   danger: true,
-                  compact: true,
+                  compact: defaultTargetPlatform == TargetPlatform.android,
                   onDismiss: controller.clearError,
                   // A failed connection gets a next step beyond Retry; other
                   // operations sharing this slot report their own outcome.
