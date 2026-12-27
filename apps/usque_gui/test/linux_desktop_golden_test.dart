@@ -994,6 +994,18 @@ void main() {
             await _settle(tester, fixture);
             expect(engine.maintenanceCalls, 0);
             expect(find.byType(WindowTitleBar), findsNothing);
+            // Settings may have several groups ahead of the system service.
+            // Frame that group before testing its controls and capturing it.
+            if (fixture.scene == _Scene.serviceInstall ||
+                fixture.scene == _Scene.serviceRepair ||
+                fixture.scene == _Scene.serviceMismatch ||
+                fixture.scene == _Scene.serviceCancelled) {
+              await Scrollable.ensureVisible(
+                tester.element(find.byType(LinuxServiceSection)),
+                alignment: 0.5,
+              );
+              await _settle(tester, fixture);
+            }
             switch (fixture.scene) {
               case _Scene.homeIdle:
               case _Scene.homeConnected:
