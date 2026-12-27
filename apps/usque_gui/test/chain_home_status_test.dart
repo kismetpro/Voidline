@@ -266,7 +266,10 @@ void main() {
             tester.widget<Material>(powerSurface).shape,
             isNot(initialShape),
           );
-          expect(tester.widget<Material>(powerSurface).color, scheme.primaryContainer);
+          expect(
+            tester.widget<Material>(powerSurface).color,
+            scheme.primaryContainer,
+          );
           expect(tester.widget<ConnectionRing>(ring).phase, phase);
           expect(tester.widget<ConnectionRing>(ring).onPressed, isNotNull);
 
@@ -279,7 +282,10 @@ void main() {
           app.selectSection(AppSection.home);
           await tester.pump();
           expect(animation.value, closingProgress);
-          expect(tester.widget<Material>(powerSurface).color, scheme.primaryContainer);
+          expect(
+            tester.widget<Material>(powerSurface).color,
+            scheme.primaryContainer,
+          );
           expect(tester.widget<ConnectionRing>(ring).onPressed, isNotNull);
           await tester.pumpWidget(const SizedBox());
         },

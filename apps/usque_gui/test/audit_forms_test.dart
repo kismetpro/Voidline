@@ -532,29 +532,30 @@ void main() {
   });
 
   for (final android in [false, true]) {
-    testWidgets('Kill Switch defaults off with a compact row (android: $android)', (
-      tester,
-    ) async {
-      debugDefaultTargetPlatformOverride = android
-          ? TargetPlatform.android
-          : TargetPlatform.windows;
-      try {
-        final app = appFor(FormEngine());
-        await tester.pumpWidget(
-          workflowHost(app, home: SettingsScreen(controller: app)),
-        );
-        await tester.pumpAndSettle();
+    testWidgets(
+      'Kill Switch defaults off with a compact row (android: $android)',
+      (tester) async {
+        debugDefaultTargetPlatformOverride = android
+            ? TargetPlatform.android
+            : TargetPlatform.windows;
+        try {
+          final app = appFor(FormEngine());
+          await tester.pumpWidget(
+            workflowHost(app, home: SettingsScreen(controller: app)),
+          );
+          await tester.pumpAndSettle();
 
-        final help = find.textContaining(
-          'Block traffic while connecting, reconnecting or on failure.',
-          skipOffstage: false,
-        );
-        expect(help, findsNothing);
-        final row = find.byKey(const ValueKey('settings-kill-switch-row'));
-        expect(tester.widget<SwitchListTile>(row).value, isFalse);
-      } finally {
-        debugDefaultTargetPlatformOverride = null;
-      }
-    });
+          final help = find.textContaining(
+            'Block traffic while connecting, reconnecting or on failure.',
+            skipOffstage: false,
+          );
+          expect(help, findsNothing);
+          final row = find.byKey(const ValueKey('settings-kill-switch-row'));
+          expect(tester.widget<SwitchListTile>(row).value, isFalse);
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
+      },
+    );
   }
 }
