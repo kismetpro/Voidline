@@ -200,15 +200,6 @@ Future<void> _tap(WidgetTester tester, String key) async {
   await tester.pumpAndSettle();
 }
 
-String? _modeHint(WidgetTester tester) => tester
-    .widget<Text>(
-      find.descendant(
-        of: _key('region-mode-hint'),
-        matching: find.byType(Text),
-      ),
-    )
-    .data;
-
 /// The tag beside the exit on Home.
 String? _badge(WidgetTester tester) {
   final text = find.descendant(
@@ -571,15 +562,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(_key('region-explainer'), findsNothing);
 
-      expect(_modeHint(tester), app.strings.get('region_mode_smart_hint'));
       expect(_key('region-country'), findsOneWidget);
       expect(_key('region-node'), findsNothing);
       await _tap(tester, 'region-manual');
-      expect(_modeHint(tester), app.strings.get('region_mode_manual_hint'));
       expect(_key('region-country'), findsNothing);
       expect(_key('region-node'), findsOneWidget);
       await _tap(tester, 'region-off');
-      expect(_modeHint(tester), app.strings.get('region_default_hint'));
       expect(_key('region-country'), findsNothing);
       expect(_key('region-node'), findsNothing);
       expect(_key('region-apply'), findsOneWidget);
@@ -748,7 +736,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(_key('region-direct'), findsOneWidget);
       expect(_key('region-country'), findsNothing);
-      expect(find.text(app.strings.get('region_socks')), findsOneWidget);
+      expect(find.text(app.strings.get('region_socks')), findsNothing);
       await _tap(tester, 'region-auto');
       expect(_key('region-direct'), findsNothing);
       expect(_key('region-apply'), findsOneWidget);
@@ -950,9 +938,7 @@ void main() {
       await _tap(tester, 'region-gate-setup');
       expect(engine.polls, 3);
       expect(_key('region-auto'), findsOneWidget);
-      expect(_modeHint(tester), app.strings.get('region_default_hint'));
       await _tap(tester, 'region-auto');
-      expect(_modeHint(tester), app.strings.get('region_mode_smart_hint'));
       await _tap(tester, 'region-country');
       expect(engine.refreshes, 1);
       expect(_key('region-country-US'), findsOneWidget);

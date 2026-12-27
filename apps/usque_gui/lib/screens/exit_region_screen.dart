@@ -662,17 +662,6 @@ class _ExitRegionScreenState extends State<ExitRegionScreen> {
                     ),
                   ),
                 ),
-                Padding(
-                  padding: RowInsets.row,
-                  child: HintText(
-                    s.get(switch (_mode) {
-                      _Mode.off => 'region_default_hint',
-                      _Mode.smart => 'region_mode_smart_hint',
-                      _Mode.manual => 'region_mode_manual_hint',
-                    }),
-                    key: const ValueKey('region-mode-hint'),
-                  ),
-                ),
                 if (_mode == _Mode.smart) ...[
                   LinkRow(
                     key: const ValueKey('region-country'),
@@ -695,11 +684,6 @@ class _ExitRegionScreenState extends State<ExitRegionScreen> {
                     valueKey: const ValueKey('region-helper-source-value'),
                     onTap: _busy ? null : _chooseHelperSource,
                   ),
-                  if (_helperSource == null)
-                    Padding(
-                      padding: RowInsets.row,
-                      child: HintText(s.get('region_automatic')),
-                    ),
                 ],
                 if (_mode == _Mode.manual) ...[
                   LinkRow(
@@ -721,11 +705,6 @@ class _ExitRegionScreenState extends State<ExitRegionScreen> {
                         : null,
                     onTap: _busy ? null : _chooseHelper,
                   ),
-                  if (source == ChainSource.socks5Proxy)
-                    Padding(
-                      padding: RowInsets.row,
-                      child: HintText(s.get('region_socks')),
-                    ),
                   if (source != null &&
                       source != ChainSource.protonVpn &&
                       source != ChainSource.tor)
@@ -736,7 +715,6 @@ class _ExitRegionScreenState extends State<ExitRegionScreen> {
                           key: const ValueKey('region-direct'),
                           contentPadding: EdgeInsets.zero,
                           title: Text(s.get('region_direct')),
-                          subtitle: Text(s.get('region_direct_warning')),
                           value: _direct,
                           onChanged: _busy
                               ? null
