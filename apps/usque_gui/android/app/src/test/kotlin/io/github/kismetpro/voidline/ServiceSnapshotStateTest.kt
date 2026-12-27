@@ -298,6 +298,22 @@ class ServiceSnapshotStateTest {
     }
 
     @Test
+    fun disconnectDuringStartupWaitsForNativeCleanupBeforeAdvertisingIdle() {
+        val snapshot = state()
+        for (phase in listOf("preparing", "connectingH3", "connected", "reconnecting")) {
+            snapshot.phase = phase
+            snapshot.killSwitchEnabled = true
+            snapshot.activeFrontends = listOf("vpn")
+            snapshot.beginDisconnect(null)
+            assertEquals("disconnecting", snapshot.phase)
+            assertFalse(snapshot.killSwitchEnabled)
+            assertTrue(snapshot.activeFrontends.isEmpty())
+            snapshot.resetForDisconnect()
+            assertEquals("disconnected", snapshot.phase)
+        }
+    }
+
+    @Test
     fun failedGateDisconnectClearsProtectionAndLiveDataButPreservesTheError() {
         for (stage in listOf("connecting_server", "negotiating", "configuring_network", "connected")) {
             val snapshot = state()

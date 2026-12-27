@@ -302,7 +302,8 @@ fn replacement_helper_keeps_the_refreshed_pin_and_never_retries_policy_failures(
         &key.public_spki_der().unwrap(),
         "172.16.0.2".parse().unwrap(),
         "2001:db8::2".parse().unwrap(),
-    ).unwrap();
+    )
+    .unwrap();
     let mut dial = DialIdentity::new(&Profile::default(), &identity);
     dial.refreshed = true;
     let current = dial.current.clone();

@@ -289,6 +289,14 @@ internal class ServiceSnapshotState {
         killSwitchEnabled = false
     }
 
+    fun beginDisconnect(reason: ConnectionFailure?) {
+        if (reason == null) {
+            reset("disconnecting")
+        } else {
+            resetForDisconnect(reason)
+        }
+    }
+
     fun resetForDisconnect(reason: ConnectionFailure? = null) {
         reset(if (reason == null) "disconnected" else "error")
         warning = reason?.message?.take(512)

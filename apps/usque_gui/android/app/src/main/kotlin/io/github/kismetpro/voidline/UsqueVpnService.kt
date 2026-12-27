@@ -2218,8 +2218,7 @@ class UsqueVpnService : VpnService() {
         val descriptor = tunnel.getAndSet(null)
         closeQuietly(descriptor)
         // Keep the session transitional until the worker has released all FDs.
-        snapshotState.resetForDisconnect(failure)
-        if (failure == null) snapshotState.phase = "disconnecting"
+        snapshotState.beginDisconnect(failure)
         submitNativeStop(stopTicket) { confirmed ->
             mainHandler.post {
                 if (isCurrent(generation)) {
@@ -2231,6 +2230,7 @@ class UsqueVpnService : VpnService() {
                                 ConnectionFailure("DISCONNECT_CLEANUP_FAILED", "Recovery cleanup needs a retry."),
                             )
                         }
+                        notifyTileStateChanged()
                         if (stopService) stopStartedSelf()
                     }
                     broadcastSnapshot()

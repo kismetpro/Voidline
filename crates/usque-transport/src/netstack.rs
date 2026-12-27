@@ -1434,15 +1434,20 @@ impl DialIdentity {
                 return Err(TransportError::TunnelClosed);
             }
             let result = Box::pin(connect_with_policy(
-                profile, &self.current, protector.clone(), telemetry,
-            )).await;
+                profile,
+                &self.current,
+                protector.clone(),
+                telemetry,
+            ))
+            .await;
             match result {
                 Ok((tunnel, family)) => {
                     return Ok((tunnel, family, self.current.clone(), self.refreshed));
                 }
                 Err(TransportError::EndpointPinMismatch) if !self.refreshed => {
                     let refresher = pin_refresher.ok_or(TransportError::EndpointPinMismatch)?;
-                    let next = refresh_pin(profile, refresher, protector.clone(), telemetry).await?;
+                    let next =
+                        refresh_pin(profile, refresher, protector.clone(), telemetry).await?;
                     self.current = Arc::new(checked_refresh(profile, &self.current, next)?);
                     self.refreshed = true;
                     telemetry.begin_pin_retry();
@@ -1466,9 +1471,12 @@ impl DialIdentity {
 
     fn retry_helper(&mut self, error: &TransportError) -> bool {
         use crate::exit_region::RegionError;
-        if self.retried_helper || !matches!(error,
-            TransportError::ExitRegion(RegionError::HelperUnavailable | RegionError::Timeout)
-        ) {
+        if self.retried_helper
+            || !matches!(
+                error,
+                TransportError::ExitRegion(RegionError::HelperUnavailable | RegionError::Timeout)
+            )
+        {
             return false;
         }
         self.retried_helper = true;
@@ -1641,9 +1649,13 @@ async fn connect_with_policy(
             result = Box::pin(connect_single_with_policy(&member_profile, identity, protector.clone(), &child)) => result,
         }
     };
+    // Dynamic DNS batches replace one another's socket authorizations.
+    let dynamic =
+        profile.endpoint.subscription_id.is_some() || profile.endpoint.preset_region.is_some();
+    let parallelism = if dynamic { 1 } else { 2 };
     while members.len() < usize::from(count) {
         let remaining = usize::from(count) - members.len();
-        let batch = (0..remaining.min(2)).map(|_| open_member());
+        let batch = (0..remaining.min(parallelism)).map(|_| open_member());
         let mut failure = None;
         for result in futures::future::join_all(batch).await {
             match result {
@@ -2864,12 +2876,8 @@ async fn regional_dial(
         let scoped = telemetry
             .clone()
             .with_startup_cancellation(cancel.child_token());
-        let mut dial = Box::pin(enrollment.connect(
-            profile,
-            protector.clone(),
-            pin_refresher,
-            &scoped,
-        ));
+        let mut dial =
+            Box::pin(enrollment.connect(profile, protector.clone(), pin_refresher, &scoped));
         let result = loop {
             tokio::select! {
                 biased;
