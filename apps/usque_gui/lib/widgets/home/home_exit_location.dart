@@ -492,7 +492,7 @@ class _CompactLocation extends StatelessWidget {
     if (view.interactive) {
       chip = Material(
         color: theme.colorScheme.secondaryContainer,
-        shape: RoundedRectangleBorder(borderRadius:BorderRadius.circular(20)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onOpen,
@@ -506,7 +506,9 @@ class _CompactLocation extends StatelessWidget {
                   if (!view.showFlag) ...[
                     ExcludeSemantics(
                       child: Icon(
-                        view.mode == ExitMode.chain ? LucideIcons.link : LucideIcons.globe,
+                        view.mode == ExitMode.chain
+                            ? LucideIcons.link
+                            : LucideIcons.globe,
                         size: 18,
                         color: muted,
                       ),

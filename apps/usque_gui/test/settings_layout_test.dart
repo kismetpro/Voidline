@@ -342,8 +342,14 @@ void main() {
       section: AppSection.settings,
     );
     final settings = find.byType(SettingsScreen);
-    for(final key in ['appearance_group','application_group','updates']){
-      expect(find.descendant(of:settings, matching:find.text(app.strings.get(key))),findsOneWidget);
+    for (final key in ['appearance_group', 'application_group', 'updates']) {
+      expect(
+        find.descendant(
+          of: settings,
+          matching: find.text(app.strings.get(key)),
+        ),
+        findsOneWidget,
+      );
     }
     final version = find.byKey(const ValueKey('settings-app-version'));
     await tester.ensureVisible(version);

@@ -144,12 +144,18 @@ class _ConnectionRingState extends State<ConnectionRing>
                 duration: VoidlineMotion.of(context, VoidlineMotion.lock),
                 child: TweenAnimationBuilder<Color?>(
                   duration: VoidlineMotion.of(context, VoidlineMotion.gentle),
-                  tween: ColorTween(end:_presentation.mode == RingMode.idle ? tokens.brand : accent),
+                  tween: ColorTween(
+                    end: _presentation.mode == RingMode.idle
+                        ? tokens.brand
+                        : accent,
+                  ),
                   builder: (context, color, _) => CustomPaint(
                     size: Size.square(widget.size),
                     painter: _DialSurface(
                       color: color ?? accent,
-                      surface: Theme.of(context).colorScheme.surfaceContainerLowest,
+                      surface: Theme.of(
+                        context,
+                      ).colorScheme.surfaceContainerLowest,
                     ),
                   ),
                 ),
@@ -220,8 +226,12 @@ class _PowerButtonState extends State<_PowerButton> {
     final ColorScheme scheme = theme.colorScheme;
     final bool enabled = widget.onPressed != null;
     final tv = TvInputScope.enabled(context);
-    final background = widget.engaged ? scheme.primaryContainer : scheme.primary;
-    final foreground = widget.engaged ? scheme.onPrimaryContainer : scheme.onPrimary;
+    final background = widget.engaged
+        ? scheme.primaryContainer
+        : scheme.primary;
+    final foreground = widget.engaged
+        ? scheme.onPrimaryContainer
+        : scheme.onPrimary;
     final radius =
         widget.diameter *
         (_pressed
@@ -244,7 +254,10 @@ class _PowerButtonState extends State<_PowerButton> {
           : _hovered
           ? 1.015
           : 1,
-      duration: VoidlineMotion.of(context, _pressed ? VoidlineMotion.fast : VoidlineMotion.gentle),
+      duration: VoidlineMotion.of(
+        context,
+        _pressed ? VoidlineMotion.fast : VoidlineMotion.gentle,
+      ),
       curve: _pressed ? Curves.easeOutCubic : Curves.easeOutBack,
       child: Stack(
         clipBehavior: Clip.none,
@@ -277,7 +290,7 @@ class _PowerButtonState extends State<_PowerButton> {
           Material(
             key: const ValueKey('power-surface'),
             elevation: enabled && !_pressed ? 3 : 0,
-            shadowColor: background.withValues(alpha:.5),
+            shadowColor: background.withValues(alpha: .5),
             color: enabled
                 ? background
                 : scheme.surfaceContainerHigh.withValues(alpha: 0.72),
@@ -318,12 +331,17 @@ class _PowerButtonState extends State<_PowerButton> {
                           )
                         else
                           AnimatedSwitcher(
-                            duration: VoidlineMotion.of(context, VoidlineMotion.gentle),
+                            duration: VoidlineMotion.of(
+                              context,
+                              VoidlineMotion.gentle,
+                            ),
                             switchInCurve: Curves.easeOutBack,
-                            transitionBuilder: (child, animation) => ScaleTransition(
-                              scale: animation, child: child),
+                            transitionBuilder: (child, animation) =>
+                                ScaleTransition(scale: animation, child: child),
                             child: Icon(
-                              widget.engaged ? LucideIcons.powerOff : LucideIcons.power,
+                              widget.engaged
+                                  ? LucideIcons.powerOff
+                                  : LucideIcons.power,
                               key: ValueKey(widget.engaged),
                               size: 38 * widget.contentScale,
                               color: enabled ? foreground : theme.disabledColor,
@@ -368,11 +386,16 @@ class _DialSurface extends CustomPainter {
     final radius = size.shortestSide / 2;
     canvas.drawPath(
       connectionMotif(center, radius),
-      Paint()..shader = LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [color.withValues(alpha:.38), color.withValues(alpha:.10),color.withValues(alpha:.26)],
-      ).createShader(Offset.zero & size),
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            color.withValues(alpha: .38),
+            color.withValues(alpha: .10),
+            color.withValues(alpha: .26),
+          ],
+        ).createShader(Offset.zero & size),
     );
     canvas.drawCircle(
       center,
@@ -428,9 +451,14 @@ class _RingPainter extends CustomPainter {
     switch (mode) {
       case RingMode.idle:
         // Four rounded arcs follow the power key without implying progress.
-        for(var i=0; i<4; i++){
-          canvas.drawArc(rect, math.pi/2 * i + .075, math.pi/2 - .15, false,
-            lit..color=accent.withValues(alpha:.38));
+        for (var i = 0; i < 4; i++) {
+          canvas.drawArc(
+            rect,
+            math.pi / 2 * i + .075,
+            math.pi / 2 - .15,
+            false,
+            lit..color = accent.withValues(alpha: .38),
+          );
         }
         return;
       case RingMode.scan:

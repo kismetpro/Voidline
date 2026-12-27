@@ -78,7 +78,7 @@ class HomeScreen extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(16, 20, 16, 18),
                 radius: 36,
                 gradient: RadialGradient(
-                  center: const Alignment(0,-.36),
+                  center: const Alignment(0, -.36),
                   radius: .86,
                   colors: [
                     Theme.of(context).colorScheme.primaryContainer,

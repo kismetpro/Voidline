@@ -95,26 +95,35 @@ Future<void> _key(
 }
 
 void main() {
-  testWidgets('Android Back returns from Settings during entry and after a subpage', (tester) async {
-    final app = await _profiles(tester,SceneEngine(),section:AppSection.home, size:const Size(390,844));
-    await tester.tap(find.byKey(const ValueKey('home-settings')));
-    await tester.pump();
-    expect(app.section, AppSection.settings);
-    expect(await tester.binding.handlePopRoute(), isTrue);
-    await tester.pumpAndSettle();
-    expect(app.section, AppSection.home);
-    await tester.tap(find.byKey(const ValueKey('home-settings')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('settings-accounts')));
-    await tester.pumpAndSettle();
-    expect(find.byType(AccountsPage), findsOneWidget);
-    expect(await tester.binding.handlePopRoute(), isTrue);
-    await tester.pumpAndSettle();
-    expect(app.section,AppSection.settings);
-    expect(await tester.binding.handlePopRoute(), isTrue);
-    await tester.pumpAndSettle();
-    expect(app.section,AppSection.home);
-  },variant:TargetPlatformVariant.only(TargetPlatform.android));
+  testWidgets(
+    'Android Back returns from Settings during entry and after a subpage',
+    (tester) async {
+      final app = await _profiles(
+        tester,
+        SceneEngine(),
+        section: AppSection.home,
+        size: const Size(390, 844),
+      );
+      await tester.tap(find.byKey(const ValueKey('home-settings')));
+      await tester.pump();
+      expect(app.section, AppSection.settings);
+      expect(await tester.binding.handlePopRoute(), isTrue);
+      await tester.pumpAndSettle();
+      expect(app.section, AppSection.home);
+      await tester.tap(find.byKey(const ValueKey('home-settings')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('settings-accounts')));
+      await tester.pumpAndSettle();
+      expect(find.byType(AccountsPage), findsOneWidget);
+      expect(await tester.binding.handlePopRoute(), isTrue);
+      await tester.pumpAndSettle();
+      expect(app.section, AppSection.settings);
+      expect(await tester.binding.handlePopRoute(), isTrue);
+      await tester.pumpAndSettle();
+      expect(app.section, AppSection.home);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
 
   testWidgets(
     'Settings opens scenes and accounts inside its navigation stack',

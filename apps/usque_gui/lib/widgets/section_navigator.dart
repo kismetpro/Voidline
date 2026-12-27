@@ -163,8 +163,12 @@ class SectionNavigatorState extends State<SectionNavigator> {
         child: child,
       );
     }
-    // The shell owns Back across the lazy section transition.
-    return child;
+    // Only the shell's pop entry should tell Android whether Back leaves
+    // the app. A nested stack reaching its first page must not override it.
+    return NotificationListener<NavigationNotification>(
+      onNotification: (_) => true,
+      child: child,
+    );
   }
 }
 

@@ -2377,7 +2377,7 @@ void main() {
       0x03,
       0x90,
       0x01,
-      0x01,
+      0x04,
       0x98,
       0x01,
       0x01,
@@ -4621,7 +4621,7 @@ void main() {
   });
 
   test('kill switch status key follows profile flag and live state', () {
-    final tunnelOn = UsqueProfile.defaultProfile().copyWith(killSwitch:true);
+    final tunnelOn = UsqueProfile.defaultProfile().copyWith(killSwitch: true);
     final tunnelOff = tunnelOn.copyWith(
       frontends: tunnelOn.frontends.copyWith(tunnel: false),
     );

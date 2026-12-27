@@ -174,7 +174,10 @@ class HomeConnectionHero extends StatelessWidget {
       color: accent,
       centered: compact,
       style: compact
-          ? theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700,letterSpacing:-.6)
+          ? theme.textTheme.headlineMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+              letterSpacing: -.6,
+            )
           : theme.textTheme.displaySmall,
     );
     final canDisconnectProtectedError =

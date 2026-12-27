@@ -1322,7 +1322,7 @@ void main() {
           );
           expect(find.textContaining('United States'), findsNothing);
           final direct = app.strings.get('region_direct_warp');
-          expect(find.text(direct),findsNothing);
+          expect(find.text(direct), findsNothing);
 
           // The session is up before its country is known, and names the one
           // it was opened for.
@@ -1341,7 +1341,7 @@ void main() {
           );
           expect(inLocation('Japan'), findsOneWidget);
           expect(_badge(tester), 'WARP');
-          expect(find.text(direct),findsNothing);
+          expect(find.text(direct), findsNothing);
 
           // A GeoIP match alone cannot verify the requested exit, but the
           // tag only says whose exit it is.

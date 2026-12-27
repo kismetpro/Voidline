@@ -143,7 +143,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             key: const ValueKey('settings-scenes'),
             icon: LucideIcons.layers3,
             title: strings.get('scenario_scenes'),
-            
+
             onTap: () {
               controller.setProfilesTab(ProfilesTab.scenes);
               _open(
@@ -198,9 +198,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
               contentPadding: EdgeInsets.zero,
               secondary: const RowLeadingIcon(LucideIcons.shieldCheck),
               title: Text(strings.get('kill_switch')),
-              subtitle: defaultTargetPlatform == TargetPlatform.macOS &&
-                            !controller.tunnelOutputSupported
-                      ? Text(strings.get('macos_kill_switch_unavailable')) : null,
+              subtitle:
+                  defaultTargetPlatform == TargetPlatform.macOS &&
+                      !controller.tunnelOutputSupported
+                  ? Text(strings.get('macos_kill_switch_unavailable'))
+                  : null,
               value: controller.activeProfile.killSwitch,
               onChanged: _savingKillSwitch || controller.networkShortcutsLocked
                   ? null
@@ -213,7 +215,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             LinkRow(
               icon: LucideIcons.shield,
               title: strings.get('always_on_vpn'),
-              
+
               onTap: controller.openAlwaysOnVpnSettings,
             ),
           ),
@@ -221,7 +223,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           LinkRow(
             icon: LucideIcons.slidersHorizontal,
             title: strings.get('advanced'),
-            
+
             onTap: () =>
                 _open(context, AdvancedSettingsScreen(controller: controller)),
           ),
@@ -245,7 +247,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             key: const ValueKey('settings-proxy'),
             icon: LucideIcons.network,
             title: strings.get('proxy'),
-            
+
             onTap: () => _open(
               context,
               ProxyScreen(controller: controller, showBack: true),
@@ -296,7 +298,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             LinkRow(
               icon: LucideIcons.gauge,
               title: strings.get('network_quality'),
-              
+
               onTap: () =>
                   _open(context, NetworkQualityScreen(controller: controller)),
             ),
@@ -305,7 +307,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           LinkRow(
             icon: LucideIcons.activity,
             title: strings.get('diagnostics'),
-            
+
             onTap: () =>
                 _open(context, DiagnosticsScreen(controller: controller)),
           ),
@@ -343,7 +345,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               contentPadding: EdgeInsets.zero,
               secondary: const RowLeadingIcon(LucideIcons.palette),
               title: Text(strings.get('dynamic_color')),
-              
+
               value: controller.dynamicColorEnabled,
               onChanged: controller.setDynamicColorEnabled,
             ),
@@ -403,10 +405,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   secondary: const RowLeadingIcon(LucideIcons.layers3),
                   title: Text(strings.get('hide_from_recents')),
                   subtitle: controller.recentsSettingsError
-                        ? Text(strings.get('hide_recents_failed'))
-                        : !controller.hideFromRecentsKnown
-                        ? Text(strings.get('hide_recents_loading'))
-                        : null,
+                      ? Text(strings.get('hide_recents_failed'))
+                      : !controller.hideFromRecentsKnown
+                      ? Text(strings.get('hide_recents_loading'))
+                      : null,
                   value: controller.hideFromRecents,
                   onChanged: controller.canSetHideFromRecents
                       ? controller.setHideFromRecents
@@ -450,7 +452,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             LinkRow(
               icon: LucideIcons.panelTop,
               title: strings.get('add_quick_settings_tile'),
-              
+
               onTap: controller.requestAddQuickSettingsTile,
             ),
           ),
@@ -465,7 +467,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 contentPadding: EdgeInsets.zero,
                 secondary: const RowLeadingIcon(LucideIcons.bell),
                 title: Text(strings.get('check_updates')),
-                
+
                 value: controller.updateChecksEnabled,
                 onChanged: (value) =>
                     _savePreference(controller.setUpdateChecks(value)),
@@ -547,7 +549,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                   filled: true,
                   fillColor: Theme.of(context).colorScheme.surfaceContainerHigh,
-                  border: OutlineInputBorder(borderSide:BorderSide.none, borderRadius:BorderRadius.circular(28)),
+                  border: OutlineInputBorder(
+                    borderSide: BorderSide.none,
+                    borderRadius: BorderRadius.circular(28),
+                  ),
                 ),
               ),
             ),
