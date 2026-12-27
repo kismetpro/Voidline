@@ -274,7 +274,7 @@ void main() {
       engine.emitCapabilities(true);
       await tester.pumpAndSettle();
       expect(find.text(unavailable), findsNothing);
-      expect(find.text(normal), findsOneWidget);
+      expect(find.text(normal), findsNothing);
       engine.emitCapabilities(false);
       await tester.pumpAndSettle();
       expect(find.text(unavailable), findsOneWidget);

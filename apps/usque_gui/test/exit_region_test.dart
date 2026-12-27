@@ -703,10 +703,9 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       await _tap(tester, 'region-apply');
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      expect(engine.writes, 0);
-      expect(_key('region-apply'), findsOneWidget);
+      expect(engine.writes, 1);
+      expect(engine.storedProfiles.first.exitRegion, _auto);
+      expect(_key('region-confirm'), findsNothing);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
     },

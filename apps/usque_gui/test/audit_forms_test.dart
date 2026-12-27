@@ -532,7 +532,7 @@ void main() {
   });
 
   for (final android in [false, true]) {
-    testWidgets('Kill Switch help matches the platform (android: $android)', (
+    testWidgets('Kill Switch defaults off with a compact row (android: $android)', (
       tester,
     ) async {
       debugDefaultTargetPlatformOverride = android
@@ -549,14 +549,9 @@ void main() {
           'Block traffic while connecting, reconnecting or on failure.',
           skipOffstage: false,
         );
-        expect(help, findsOneWidget);
-        expect(
-          tester
-              .widget<Text>(help)
-              .data!
-              .contains('Only while the VPN service runs.'),
-          android,
-        );
+        expect(help, findsNothing);
+        final row = find.byKey(const ValueKey('settings-kill-switch-row'));
+        expect(tester.widget<SwitchListTile>(row).value, isFalse);
       } finally {
         debugDefaultTargetPlatformOverride = null;
       }

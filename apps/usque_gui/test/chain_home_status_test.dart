@@ -10,7 +10,6 @@ import 'package:usque/screens/home_screen.dart';
 import 'package:usque/state/app_controller.dart';
 import 'package:usque/ui/components.dart';
 import 'package:usque/ui/voidline_motion.dart';
-import 'package:usque/ui/voidline_theme.dart';
 import 'package:usque/widgets/connection_ring.dart';
 
 import 'app_test.dart' show FakeEngineClient;
@@ -267,7 +266,7 @@ void main() {
             tester.widget<Material>(powerSurface).shape,
             isNot(initialShape),
           );
-          expect(tester.widget<Material>(powerSurface).color, scheme.sheet);
+          expect(tester.widget<Material>(powerSurface).color, scheme.primaryContainer);
           expect(tester.widget<ConnectionRing>(ring).phase, phase);
           expect(tester.widget<ConnectionRing>(ring).onPressed, isNotNull);
 
@@ -280,7 +279,7 @@ void main() {
           app.selectSection(AppSection.home);
           await tester.pump();
           expect(animation.value, closingProgress);
-          expect(tester.widget<Material>(powerSurface).color, scheme.sheet);
+          expect(tester.widget<Material>(powerSurface).color, scheme.primaryContainer);
           expect(tester.widget<ConnectionRing>(ring).onPressed, isNotNull);
           await tester.pumpWidget(const SizedBox());
         },

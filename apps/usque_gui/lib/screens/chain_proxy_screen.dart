@@ -757,16 +757,19 @@ class _CustomChainEditorState extends State<_CustomChainEditor> {
   }
 
   Future<void> _importFilesOrText(bool file) async {
+    String? readError;
     final input = file
         ? await _pickChainFile(
             context,
             _app,
             widget.source,
-            onError: (message) => setState(() => _libraryError = message),
+            onError: (message) => readError = message,
           )
         : (text: '', defaultName: null, fromFile: false);
     if (!mounted) return;
-    if (input == null) {
+    if (readError != null) {
+      setState(() => _libraryError = readError);
+    } else if (input == null) {
       await _load();
     } else {
       await _openImport(input);

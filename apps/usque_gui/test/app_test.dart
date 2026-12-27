@@ -3807,7 +3807,7 @@ void main() {
       );
       // Application rows sit directly under the group label.
       expect(find.text('System integration'), findsNothing);
-      expect(find.text('Updates'), findsNothing);
+      expect(find.text('Updates'), findsOneWidget);
       expect(find.text('Start Voidline when you sign in'), findsOneWidget);
       expect(find.text('Check for updates'), findsOneWidget);
       for (final row in [

@@ -6,10 +6,6 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
     inputs:
-      rust_only:
-        description: Run Rust checks and tests without platform builds
-        type: boolean
-        default: false
       cloud_build:
         description: Compile the Rust workspace and Linux debug preview on Ubuntu
         type: boolean
@@ -56,7 +52,7 @@ env:
 jobs:
   policy:
     name: Policy, Python, and workflow lint
-    if: &run-dev ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.event_name != 'workflow_dispatch' || (!inputs.rust_only && !inputs.update_goldens && !inputs.format_dart && !inputs.update_pub_lock && !inputs.analyze_dart && !inputs.test_dart && !inputs.update_android_lock)) }}
+    if: &run-dev ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.event_name != 'workflow_dispatch' || (!inputs.update_goldens && !inputs.format_dart && !inputs.update_pub_lock && !inputs.analyze_dart && !inputs.test_dart && !inputs.update_android_lock)) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -107,7 +103,7 @@ jobs:
 
   rust:
     name: Rust format, lint, and tests
-    if: github.event_name == 'pull_request' && !github.event.pull_request.draft || github.event_name == 'workflow_dispatch' && (inputs.rust_only || (!inputs.update_goldens && !inputs.format_dart && !inputs.update_pub_lock && !inputs.analyze_dart && !inputs.test_dart && !inputs.update_android_lock))
+    if: *run-dev
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -129,12 +125,10 @@ jobs:
             --check third_party/boring-sys-4.22.0/build/main.rs
 
       - name: Lint
-        if: ${{ !cancelled() }}
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
       - name: Test
-        if: ${{ !cancelled() }}
-        run: cargo test --workspace --all-targets --locked --no-fail-fast
+        run: cargo test --workspace --all-targets --locked
 
   flutter:
     name: Flutter analysis, widgets, Linux goldens, and preview build

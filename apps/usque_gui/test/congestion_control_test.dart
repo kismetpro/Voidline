@@ -338,7 +338,7 @@ void main() {
       expect(
         await app.saveNetwork(
           app.activeProfile.copyWith(
-            congestionControl: CongestionControlAlgorithm.bbr3,
+            congestionControl: CongestionControlAlgorithm.reno,
             sni: 'changed.example',
           ),
         ),
