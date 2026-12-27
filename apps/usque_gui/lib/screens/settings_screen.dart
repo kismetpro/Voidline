@@ -117,7 +117,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         visible: visible.isNotEmpty,
         maintainState: true,
         child: Padding(
-          padding: EdgeInsets.only(top: gap ? VoidlineSpace.l : 0),
+          padding: EdgeInsets.only(top: gap ? VoidlineSpace.m : 0),
           child: ContentGroup(
             title: title,
             visibleRows: visible,
@@ -131,10 +131,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
       group(strings.get('profiles'), [
         link(
           LinkRow(
+            key: const ValueKey('settings-accounts'),
+            icon: LucideIcons.users,
+            title: strings.get('profiles_manage_accounts'),
+            subtitle: strings.accountName(controller.activeProfile),
+            onTap: () => _open(context, AccountsPage(controller: controller)),
+          ),
+        ),
+        link(
+          LinkRow(
             key: const ValueKey('settings-scenes'),
             icon: LucideIcons.layers3,
             title: strings.get('scenario_scenes'),
-            subtitle: strings.get('profiles_subtitle'),
+            
             onTap: () {
               controller.setProfilesTab(ProfilesTab.scenes);
               _open(
@@ -159,15 +168,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
               },
             ),
           ),
-        link(
-          LinkRow(
-            key: const ValueKey('settings-accounts'),
-            icon: LucideIcons.users,
-            title: strings.get('profiles_manage_accounts'),
-            subtitle: strings.accountName(controller.activeProfile),
-            onTap: () => _open(context, AccountsPage(controller: controller)),
-          ),
-        ),
       ]),
       group(strings.get('connection_protection_group'), [
         setting(
@@ -198,16 +198,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               contentPadding: EdgeInsets.zero,
               secondary: const RowLeadingIcon(LucideIcons.shieldCheck),
               title: Text(strings.get('kill_switch')),
-              subtitle: Text(
-                strings.get(
-                  android
-                      ? 'kill_switch_help_android'
-                      : defaultTargetPlatform == TargetPlatform.macOS &&
+              subtitle: defaultTargetPlatform == TargetPlatform.macOS &&
                             !controller.tunnelOutputSupported
-                      ? 'macos_kill_switch_unavailable'
-                      : 'kill_switch_help',
-                ),
-              ),
+                      ? Text(strings.get('macos_kill_switch_unavailable')) : null,
               value: controller.activeProfile.killSwitch,
               onChanged: _savingKillSwitch || controller.networkShortcutsLocked
                   ? null
@@ -220,23 +213,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
             LinkRow(
               icon: LucideIcons.shield,
               title: strings.get('always_on_vpn'),
-              subtitle: strings.get('always_on_vpn_help'),
+              
               onTap: controller.openAlwaysOnVpnSettings,
             ),
           ),
-        if (controller.supportsMacosServiceMaintenance)
-          setting([
-            'macos_service_title',
-          ], MacosServiceSection(controller: controller)),
-        if (controller.supportsLinuxServiceMaintenance)
-          setting([
-            'linux_service_title',
-          ], LinuxServiceSection(controller: controller)),
         link(
           LinkRow(
             icon: LucideIcons.slidersHorizontal,
             title: strings.get('advanced'),
-            subtitle: strings.get('advanced_subtitle'),
+            
             onTap: () =>
                 _open(context, AdvancedSettingsScreen(controller: controller)),
           ),
@@ -260,7 +245,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             key: const ValueKey('settings-proxy'),
             icon: LucideIcons.network,
             title: strings.get('proxy'),
-            subtitle: strings.get('proxy_subtitle'),
+            
             onTap: () => _open(
               context,
               ProxyScreen(controller: controller, showBack: true),
@@ -311,7 +296,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             LinkRow(
               icon: LucideIcons.gauge,
               title: strings.get('network_quality'),
-              subtitle: strings.get('nq_subtitle'),
+              
               onTap: () =>
                   _open(context, NetworkQualityScreen(controller: controller)),
             ),
@@ -320,13 +305,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
           LinkRow(
             icon: LucideIcons.activity,
             title: strings.get('diagnostics'),
-            subtitle: strings.get('diagnostics_subtitle'),
+            
             onTap: () =>
                 _open(context, DiagnosticsScreen(controller: controller)),
           ),
         ),
       ]),
-      group(strings.get('application_group'), [
+      group(strings.get('appearance_group'), [
         setting(
           ['theme', 'theme_system', 'theme_light', 'theme_dark'],
           ContentSection(
@@ -358,7 +343,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               contentPadding: EdgeInsets.zero,
               secondary: const RowLeadingIcon(LucideIcons.palette),
               title: Text(strings.get('dynamic_color')),
-              subtitle: Text(strings.get('dynamic_color_help')),
+              
               value: controller.dynamicColorEnabled,
               onChanged: controller.setDynamicColorEnabled,
             ),
@@ -382,6 +367,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
         ),
+      ]),
+      group(strings.get('application_group'), [
+        if (controller.supportsMacosServiceMaintenance)
+          setting([
+            'macos_service_title',
+          ], MacosServiceSection(controller: controller)),
+        if (controller.supportsLinuxServiceMaintenance)
+          setting([
+            'linux_service_title',
+          ], LinuxServiceSection(controller: controller)),
         setting(
           ['start_on_boot'],
           ContentSection(
@@ -390,9 +385,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               contentPadding: EdgeInsets.zero,
               secondary: const RowLeadingIcon(LucideIcons.power),
               title: Text(strings.get('start_on_boot')),
-              subtitle: android
-                  ? Text(strings.get('start_on_boot_android'))
-                  : null,
+
               value: controller.startOnBoot,
               onChanged: controller.setStartOnBoot,
             ),
@@ -409,13 +402,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   contentPadding: EdgeInsets.zero,
                   secondary: const RowLeadingIcon(LucideIcons.layers3),
                   title: Text(strings.get('hide_from_recents')),
-                  subtitle: Text(
-                    controller.recentsSettingsError
-                        ? strings.get('hide_recents_failed')
+                  subtitle: controller.recentsSettingsError
+                        ? Text(strings.get('hide_recents_failed'))
                         : !controller.hideFromRecentsKnown
-                        ? strings.get('hide_recents_loading')
-                        : strings.get('hide_from_recents_help'),
-                  ),
+                        ? Text(strings.get('hide_recents_loading'))
+                        : null,
                   value: controller.hideFromRecents,
                   onChanged: controller.canSetHideFromRecents
                       ? controller.setHideFromRecents
@@ -459,10 +450,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
             LinkRow(
               icon: LucideIcons.panelTop,
               title: strings.get('add_quick_settings_tile'),
-              subtitle: strings.get('add_quick_settings_tile_help'),
+              
               onTap: controller.requestAddQuickSettingsTile,
             ),
           ),
+      ]),
+      group(strings.get('updates'), [
         setting(
           ['check_updates', 'check_now', 'update_startup_description'],
           ContentSection(
@@ -472,7 +465,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 contentPadding: EdgeInsets.zero,
                 secondary: const RowLeadingIcon(LucideIcons.bell),
                 title: Text(strings.get('check_updates')),
-                subtitle: Text(strings.get('update_startup_description')),
+                
                 value: controller.updateChecksEnabled,
                 onChanged: (value) =>
                     _savePreference(controller.setUpdateChecks(value)),
@@ -524,7 +517,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         contentWidth: 880,
         actions: [
           SizedBox(
-            width: 360,
+            width: 400,
             child: CallbackShortcuts(
               bindings: {
                 const SingleActivator(LogicalKeyboardKey.escape): () {
@@ -552,7 +545,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           icon: const Icon(LucideIcons.x, size: 18),
                           onPressed: _clear,
                         ),
-                  fillColor: Theme.of(context).colorScheme.sheet,
+                  filled: true,
+                  fillColor: Theme.of(context).colorScheme.surfaceContainerHigh,
+                  border: OutlineInputBorder(borderSide:BorderSide.none, borderRadius:BorderRadius.circular(28)),
                 ),
               ),
             ),

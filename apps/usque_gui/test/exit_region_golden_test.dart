@@ -512,7 +512,9 @@ void main() {
                 find.byKey(const ValueKey('home-exit-location')),
               );
               await tester.pumpAndSettle();
-              await tester.tap(find.byKey(const ValueKey('exit-source-vpn_gate')));
+              await tester.tap(
+                find.byKey(const ValueKey('exit-source-vpn_gate')),
+              );
               await tester.pumpAndSettle();
               expect(
                 find.byKey(const ValueKey('exit-region-US')),
@@ -560,7 +562,9 @@ void main() {
                 find.byKey(const ValueKey('home-exit-location')),
               );
               await tester.pumpAndSettle();
-              await tester.tap(find.byKey(const ValueKey('exit-source-vpn_gate')));
+              await tester.tap(
+                find.byKey(const ValueKey('exit-source-vpn_gate')),
+              );
               await tester.pumpAndSettle();
               expect(
                 find.byKey(const ValueKey('exit-picker-search')),

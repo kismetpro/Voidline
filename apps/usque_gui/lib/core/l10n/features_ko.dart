@@ -59,6 +59,7 @@ const Map<String, String> kUiWorkflowKo = <String, String>{
   'home_outputs_retry': '다음 연결에서 사용할 VPN 및 프록시',
   'connection_protection_group': '연결 및 보호',
   'proxy_routing_group': '프록시 및 라우팅',
+  'appearance_group': '모양 및 언어',
   'application_group': '앱',
   'tools_group': '도구',
   'reset_draft_hint': '기본값이 이 양식에 로드됩니다. 적용해야 반영됩니다.',

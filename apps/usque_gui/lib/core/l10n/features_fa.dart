@@ -62,6 +62,7 @@ const Map<String, String> kUiWorkflowFa = <String, String>{
   'home_outputs_retry': 'VPN و پروکسی‌های اتصال بعدی',
   'connection_protection_group': 'اتصال و حفاظت',
   'proxy_routing_group': 'پروکسی و مسیریابی',
+  'appearance_group': 'ظاهر و زبان',
   'application_group': 'برنامه',
   'tools_group': 'ابزارها',
   'reset_draft_hint':

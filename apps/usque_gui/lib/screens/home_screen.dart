@@ -75,9 +75,16 @@ class HomeScreen extends StatelessWidget {
               notice,
               Panel(
                 key: const ValueKey('home-phone-hero'),
-                padding: const EdgeInsets.fromLTRB(16, 24, 16, 20),
-                radius: VoidlineRadii.hero,
-                gradient: Theme.of(context).colorScheme.heroGradient,
+                padding: const EdgeInsets.fromLTRB(16, 20, 16, 18),
+                radius: 36,
+                gradient: RadialGradient(
+                  center: const Alignment(0,-.36),
+                  radius: .86,
+                  colors: [
+                    Theme.of(context).colorScheme.primaryContainer,
+                    Theme.of(context).colorScheme.surfaceContainerLow,
+                  ],
+                ),
                 child: HomeConnectionHero(
                   controller: controller,
                   strings: strings,

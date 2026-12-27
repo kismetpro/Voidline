@@ -1008,7 +1008,7 @@ void main() {
       expect(profile.mtu, 1280);
       expect(profile.proxy.socksPort, 1080);
       expect(profile.proxy.httpPort, 8080);
-      expect(profile.killSwitch, isTrue);
+      expect(profile.killSwitch, isFalse);
       expect(profile.proxy.exposesLan, isFalse);
       expect(profile.proxy.dnsMode, ProxyDnsMode.remote);
       expect(profile.proxy.dnsIpv4, '1.1.1.1');
@@ -4621,7 +4621,7 @@ void main() {
   });
 
   test('kill switch status key follows profile flag and live state', () {
-    final tunnelOn = UsqueProfile.defaultProfile();
+    final tunnelOn = UsqueProfile.defaultProfile().copyWith(killSwitch:true);
     final tunnelOff = tunnelOn.copyWith(
       frontends: tunnelOn.frontends.copyWith(tunnel: false),
     );

@@ -497,8 +497,12 @@ class _ShellScreenState extends State<ShellScreen> {
         final scaffold = PopScope<void>(
           canPop: section == AppSection.home,
           onPopInvokedWithResult: (didPop, _) {
-            if (didPop || _changingSection || section != controller.section ||
-                section == AppSection.home) return;
+            if (didPop ||
+                _changingSection ||
+                section != controller.section ||
+                section == AppSection.home) {
+              return;
+            }
             final stack = _sectionNavigators[section]?.currentState;
             if (stack == null) {
               _returnHome();
@@ -507,20 +511,21 @@ class _ShellScreenState extends State<ShellScreen> {
             }
           },
           child: Scaffold(
-          body: SafeArea(
-            child: AnimatedIndexStack(
-              key: const ValueKey('shell-content'),
-              index: switch (section) {
-                AppSection.home => 0,
-                AppSection.proxy => 1,
-                AppSection.settings => 2,
-                AppSection.profiles => 3,
-              },
-              duration: tv ? Duration.zero : VoidlineMotion.gentle,
-              children: pages,
+            body: SafeArea(
+              child: AnimatedIndexStack(
+                key: const ValueKey('shell-content'),
+                index: switch (section) {
+                  AppSection.home => 0,
+                  AppSection.proxy => 1,
+                  AppSection.settings => 2,
+                  AppSection.profiles => 3,
+                },
+                duration: tv ? Duration.zero : VoidlineMotion.gentle,
+                children: pages,
+              ),
             ),
           ),
-        ));
+        );
         if (!desktopShortcutsSupported) return scaffold;
         return Listener(
           behavior: HitTestBehavior.translucent,

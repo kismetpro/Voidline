@@ -62,6 +62,7 @@ void main() {
     (tester) async {
       final engine = _PrivateEngine();
       final profile = UsqueProfile.defaultProfile().copyWith(
+        killSwitch: true,
         endpointSelection: EndpointSelection.custom,
         endpointIpv4: '162.159.197.2',
         endpointIpv6: '2606:4700:102::2',

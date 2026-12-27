@@ -1329,8 +1329,14 @@ void main() {
       final use = find.byKey(const ValueKey('scenario-use-scene-a'));
       await tester.tap(use);
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('region-explainer-details')), findsNothing);
-      if (find.byKey(const ValueKey('scenario-confirm-use')).evaluate().isNotEmpty) {
+      expect(
+        find.byKey(const ValueKey('region-explainer-details')),
+        findsNothing,
+      );
+      if (find
+          .byKey(const ValueKey('scenario-confirm-use'))
+          .evaluate()
+          .isNotEmpty) {
         await tester.tap(find.byKey(const ValueKey('scenario-confirm-use')));
         await tester.pumpAndSettle();
       }

@@ -65,6 +65,7 @@ const Map<String, String> kUiWorkflowId = <String, String>{
   'home_outputs_retry': 'VPN dan proksi untuk koneksi berikutnya',
   'connection_protection_group': 'Koneksi & perlindungan',
   'proxy_routing_group': 'Proksi & perutean',
+  'appearance_group': 'Tampilan dan bahasa',
   'application_group': 'Aplikasi',
   'tools_group': 'Alat',
   'reset_draft_hint':

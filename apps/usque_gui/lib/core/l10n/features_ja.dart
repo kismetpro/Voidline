@@ -59,6 +59,7 @@ const Map<String, String> kUiWorkflowJa = <String, String>{
   'home_outputs_retry': '次回接続で使う VPN とプロキシ',
   'connection_protection_group': '接続と保護',
   'proxy_routing_group': 'プロキシとルーティング',
+  'appearance_group': '外観と言語',
   'application_group': 'アプリ',
   'tools_group': 'ツール',
   'reset_draft_hint': '既定値がこのフォームに読み込まれます。適用すると反映されます。',

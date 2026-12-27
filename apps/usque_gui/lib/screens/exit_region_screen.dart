@@ -559,12 +559,7 @@ class _ExitRegionScreenState extends State<ExitRegionScreen> {
         contentWidth: 720,
         child: _sources.loading
             ? const LinearProgressIndicator()
-            : PanelStack(
-                spacing: 28,
-                children: [
-                  _sourceGroup(setup: true),
-                ],
-              ),
+            : PanelStack(spacing: 28, children: [_sourceGroup(setup: true)]),
       );
     }
     final source = _custom?.source;

@@ -138,13 +138,20 @@ class _ConnectionRingState extends State<ConnectionRing>
           alignment: Alignment.center,
           children: <Widget>[
             RepaintBoundary(
-              child: CustomPaint(
-                size: Size.square(widget.size),
-                painter: _DialSurface(
-                  color: _presentation.mode == RingMode.idle
-                      ? tokens.brand
-                      : accent,
-                  surface: Theme.of(context).colorScheme.sheet,
+              child: AnimatedRotation(
+                turns: _presentation.engaged ? 1 / 8 : 0,
+                curve: Curves.easeOutBack,
+                duration: VoidlineMotion.of(context, VoidlineMotion.lock),
+                child: TweenAnimationBuilder<Color?>(
+                  duration: VoidlineMotion.of(context, VoidlineMotion.gentle),
+                  tween: ColorTween(end:_presentation.mode == RingMode.idle ? tokens.brand : accent),
+                  builder: (context, color, _) => CustomPaint(
+                    size: Size.square(widget.size),
+                    painter: _DialSurface(
+                      color: color ?? accent,
+                      surface: Theme.of(context).colorScheme.surfaceContainerLowest,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -163,7 +170,7 @@ class _ConnectionRingState extends State<ConnectionRing>
               ),
             ),
             _PowerButton(
-              diameter: widget.size * .66,
+              diameter: widget.size * .69,
               contentScale: widget.compactControl
                   ? 1
                   : (widget.size / 210).clamp(.95, 1.25),
@@ -213,14 +220,14 @@ class _PowerButtonState extends State<_PowerButton> {
     final ColorScheme scheme = theme.colorScheme;
     final bool enabled = widget.onPressed != null;
     final tv = TvInputScope.enabled(context);
-    final background = widget.engaged ? scheme.sheet : scheme.primary;
-    final foreground = widget.engaged ? scheme.onSurface : scheme.onPrimary;
+    final background = widget.engaged ? scheme.primaryContainer : scheme.primary;
+    final foreground = widget.engaged ? scheme.onPrimaryContainer : scheme.onPrimary;
     final radius =
         widget.diameter *
         (_pressed
-            ? .28
+            ? .24
             : widget.engaged
-            ? .36
+            ? .32
             : .5);
 
     // D-pad and keyboard focus gets a detached halo: an outline flush with a
@@ -231,14 +238,14 @@ class _PowerButtonState extends State<_PowerButton> {
 
     return AnimatedScale(
       scale: _pressed
-          ? 0.96
+          ? 0.92
           : focused && !tv
           ? 1.04
           : _hovered
           ? 1.015
           : 1,
-      duration: VoidlineMotion.of(context, VoidlineMotion.fast),
-      curve: VoidlineMotion.standard,
+      duration: VoidlineMotion.of(context, _pressed ? VoidlineMotion.fast : VoidlineMotion.gentle),
+      curve: _pressed ? Curves.easeOutCubic : Curves.easeOutBack,
       child: Stack(
         clipBehavior: Clip.none,
         children: <Widget>[
@@ -269,6 +276,8 @@ class _PowerButtonState extends State<_PowerButton> {
           ),
           Material(
             key: const ValueKey('power-surface'),
+            elevation: enabled && !_pressed ? 3 : 0,
+            shadowColor: background.withValues(alpha:.5),
             color: enabled
                 ? background
                 : scheme.surfaceContainerHigh.withValues(alpha: 0.72),
@@ -308,12 +317,17 @@ class _PowerButtonState extends State<_PowerButton> {
                             ),
                           )
                         else
-                          Icon(
-                            widget.engaged
-                                ? LucideIcons.powerOff
-                                : LucideIcons.power,
-                            size: 32 * widget.contentScale,
-                            color: enabled ? foreground : theme.disabledColor,
+                          AnimatedSwitcher(
+                            duration: VoidlineMotion.of(context, VoidlineMotion.gentle),
+                            switchInCurve: Curves.easeOutBack,
+                            transitionBuilder: (child, animation) => ScaleTransition(
+                              scale: animation, child: child),
+                            child: Icon(
+                              widget.engaged ? LucideIcons.powerOff : LucideIcons.power,
+                              key: ValueKey(widget.engaged),
+                              size: 38 * widget.contentScale,
+                              color: enabled ? foreground : theme.disabledColor,
+                            ),
                           ),
                         SizedBox(height: 6 * widget.contentScale),
                         Text(
@@ -354,7 +368,11 @@ class _DialSurface extends CustomPainter {
     final radius = size.shortestSide / 2;
     canvas.drawPath(
       connectionMotif(center, radius),
-      Paint()..color = color.withValues(alpha: .16),
+      Paint()..shader = LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [color.withValues(alpha:.38), color.withValues(alpha:.10),color.withValues(alpha:.26)],
+      ).createShader(Offset.zero & size),
     );
     canvas.drawCircle(
       center,
@@ -383,7 +401,7 @@ class _RingPainter extends CustomPainter {
 
   static const double _tail = 0.26;
   static const double _faultGap = 0.26;
-  static const double _stroke = 4;
+  static const double _stroke = 5;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -409,6 +427,11 @@ class _RingPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round;
     switch (mode) {
       case RingMode.idle:
+        // Four rounded arcs follow the power key without implying progress.
+        for(var i=0; i<4; i++){
+          canvas.drawArc(rect, math.pi/2 * i + .075, math.pi/2 - .15, false,
+            lit..color=accent.withValues(alpha:.38));
+        }
         return;
       case RingMode.scan:
         final double head = -math.pi / 2 + t * 2 * math.pi;

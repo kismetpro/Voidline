@@ -45,7 +45,7 @@ class HomePhoneHeader extends StatelessWidget {
                         'Voidline',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.headlineSmall,
+                        style: theme.textTheme.headlineSmall?.copyWith(fontWeight:FontWeight.w800,letterSpacing:-.7),
                       ),
                     ),
                   ],

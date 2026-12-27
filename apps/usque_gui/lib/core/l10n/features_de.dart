@@ -67,6 +67,7 @@ const Map<String, String> kUiWorkflowDe = <String, String>{
   'home_outputs_retry': 'VPN und Proxys für die nächste Verbindung',
   'connection_protection_group': 'Verbindung & Schutz',
   'proxy_routing_group': 'Proxy & Routing',
+  'appearance_group': 'Design und Sprache',
   'application_group': 'Anwendung',
   'tools_group': 'Werkzeuge',
   'reset_draft_hint':

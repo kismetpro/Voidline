@@ -128,7 +128,6 @@ class ExitLocationView {
             : reported != null || measured != null
             ? 'WARP'
             : null,
-        detail: regional ? s.get('region_direct_warp') : null,
       );
     }
 
@@ -420,7 +419,7 @@ class _DesktopLocation extends StatelessWidget {
         if (view.interactive) ...[
           const SizedBox(width: VoidlineSpace.xxs),
           ExcludeSemantics(
-            child: Icon(LucideIcons.slidersHorizontal, size: 16, color: muted),
+            child: Icon(LucideIcons.chevronDown, size: 16, color: muted),
           ),
         ],
       ],
@@ -492,8 +491,8 @@ class _CompactLocation extends StatelessWidget {
     );
     if (view.interactive) {
       chip = Material(
-        color: theme.colorScheme.sheet,
-        shape: const StadiumBorder(),
+        color: theme.colorScheme.secondaryContainer,
+        shape: RoundedRectangleBorder(borderRadius:BorderRadius.circular(20)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onOpen,
@@ -507,7 +506,7 @@ class _CompactLocation extends StatelessWidget {
                   if (!view.showFlag) ...[
                     ExcludeSemantics(
                       child: Icon(
-                        LucideIcons.waypoints,
+                        view.mode == ExitMode.chain ? LucideIcons.link : LucideIcons.globe,
                         size: 18,
                         color: muted,
                       ),
@@ -518,7 +517,7 @@ class _CompactLocation extends StatelessWidget {
                   const SizedBox(width: VoidlineSpace.xxs),
                   ExcludeSemantics(
                     child: Icon(
-                      LucideIcons.slidersHorizontal,
+                      LucideIcons.chevronDown,
                       size: 16,
                       color: muted,
                     ),

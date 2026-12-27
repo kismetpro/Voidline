@@ -136,7 +136,7 @@ void main() {
     tester,
   ) async {
     final app = await screen(tester);
-    expect(tester.widget<TextFormField>(field()).controller!.text, '1');
+    expect(tester.widget<TextFormField>(field()).controller!.text, '3');
     for (final invalid in ['0', '9', '100', '']) {
       await tester.enterText(field(), invalid);
       await tester.pumpAndSettle();

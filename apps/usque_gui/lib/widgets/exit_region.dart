@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/app_strings.dart';
@@ -7,6 +8,7 @@ import '../models/app_models.dart';
 import '../state/app_controller.dart';
 import '../state/exit_choice.dart';
 import 'common.dart';
+
 String regionLabel(AppStrings strings, ExitRegionSettings? region) {
   if (region == null || !region.enabled) return strings.get('off');
   if (region.automatic) return strings.countryName(region.country);

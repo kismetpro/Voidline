@@ -61,6 +61,7 @@ const Map<String, String> kUiWorkflowAr = <String, String>{
   'home_outputs_retry': 'VPN والوكلاء المستخدمون في الاتصال التالي',
   'connection_protection_group': 'الاتصال والحماية',
   'proxy_routing_group': 'الوكيل والتوجيه',
+  'appearance_group': 'المظهر واللغة',
   'application_group': 'التطبيق',
   'tools_group': 'الأدوات',
   'reset_draft_hint':

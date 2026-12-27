@@ -174,7 +174,7 @@ class HomeConnectionHero extends StatelessWidget {
       color: accent,
       centered: compact,
       style: compact
-          ? theme.textTheme.headlineMedium
+          ? theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700,letterSpacing:-.6)
           : theme.textTheme.displaySmall,
     );
     final canDisconnectProtectedError =
@@ -198,7 +198,7 @@ class HomeConnectionHero extends StatelessWidget {
       return LayoutBuilder(
         key: const ValueKey('mobile-connection-section'),
         builder: (context, constraints) {
-          final size = (constraints.maxWidth * 0.54).clamp(180.0, 228.0);
+          final size = (constraints.maxWidth * 0.61).clamp(180.0, 238.0);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

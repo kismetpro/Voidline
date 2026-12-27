@@ -59,6 +59,7 @@ const Map<String, String> kUiWorkflowZhTw = <String, String>{
   'home_outputs_retry': '下次連線使用的 VPN 和代理',
   'connection_protection_group': '連線與防護',
   'proxy_routing_group': '代理與路由',
+  'appearance_group': '外觀與語言',
   'application_group': '應用程式',
   'tools_group': '工具',
   'reset_draft_hint': '預設值會填入此表單，按「套用變更」後才會生效。',

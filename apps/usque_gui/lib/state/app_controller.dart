@@ -571,6 +571,7 @@ class AppController extends ChangeNotifier {
       _preferences?.getBool('exit_region_setup_complete') ?? false;
 
   static const _recentRegionsKey = 'exit_region_recent';
+
   /// Smart countries whose WARP exit was verified, newest first. Local UI
   /// history only: cleared with app data and never exported.
   List<String> get recentRegions =>
@@ -578,7 +579,8 @@ class AppController extends ChangeNotifier {
 
   // User-assigned country tags stay local. Endpoint hostnames are never
   // sent to an external geolocation service.
-  String? chainCountry(String id) => _preferences?.getString('chain_country_$id');
+  String? chainCountry(String id) =>
+      _preferences?.getString('chain_country_$id');
   Future<bool> setChainCountry(String id, String? code) => _writePreference(
     (preferences) => code == null
         ? preferences.remove('chain_country_$id')

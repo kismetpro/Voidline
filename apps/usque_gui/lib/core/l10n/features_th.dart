@@ -59,6 +59,7 @@ const Map<String, String> kUiWorkflowTh = <String, String>{
   'home_outputs_retry': 'VPN และพร็อกซีสำหรับการเชื่อมต่อครั้งถัดไป',
   'connection_protection_group': 'การเชื่อมต่อและการป้องกัน',
   'proxy_routing_group': 'พร็อกซีและการกำหนดเส้นทาง',
+  'appearance_group': 'รูปลักษณ์และภาษา',
   'application_group': 'แอป',
   'tools_group': 'เครื่องมือ',
   'reset_draft_hint':

@@ -277,6 +277,8 @@ class HomeTrafficCard extends StatelessWidget {
     final largeText = MediaQuery.textScalerOf(context).scale(14) > 21;
     return Panel(
       key: const ValueKey('home-traffic'),
+      radius: compact ? 30 : VoidlineRadii.card,
+      color:theme.colorScheme.surfaceContainerLow,
       padding: const EdgeInsets.all(VoidlineSpace.m),
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -406,8 +408,8 @@ class _InfoTile extends StatelessWidget {
     final muted = theme.colorScheme.onSurfaceVariant;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: highlight ? iconColor?.withValues(alpha: .09) : null,
-        borderRadius: BorderRadius.circular(VoidlineRadii.control),
+        color: highlight ? iconColor?.withValues(alpha: .14) : theme.colorScheme.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(highlight ? 20 : 14),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),

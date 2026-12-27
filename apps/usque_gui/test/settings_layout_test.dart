@@ -196,21 +196,21 @@ void main() {
     await tester.pumpAndSettle();
     final toggle = tester.widget<SwitchListTile>(row).onChanged!;
     await tester.tap(row);
-    toggle(false);
+    toggle(true);
     await tester.pump();
     expect(engine.writes, 1);
     expect(tester.widget<SwitchListTile>(row).onChanged, isNull);
-    expect(tester.widget<SwitchListTile>(row).value, isTrue);
+    expect(tester.widget<SwitchListTile>(row).value, isFalse);
     expect(find.byType(AdvancedSettingsScreen), findsNothing);
     engine.pendingWrite!.complete();
     await tester.pumpAndSettle();
-    expect(app.activeProfile.killSwitch, isFalse);
-    expect(tester.widget<SwitchListTile>(row).value, isFalse);
+    expect(app.activeProfile.killSwitch, isTrue);
+    expect(tester.widget<SwitchListTile>(row).value, isTrue);
     expect(tester.widget<SwitchListTile>(row).onChanged, isNotNull);
     expect(app.networkSettings.state!.deferredFields, ['kill_switch']);
     await tester.tap(row);
     await tester.pumpAndSettle();
-    expect(app.activeProfile.killSwitch, isTrue);
+    expect(app.activeProfile.killSwitch, isFalse);
     expect(engine.writes, 2);
 
     await tester.tap(find.widgetWithText(LinkRow, app.strings.get('advanced')));
@@ -254,8 +254,8 @@ void main() {
     await tester.tap(row);
     await tester.pumpAndSettle();
     expect(engine.writes, 1);
-    expect(app.activeProfile.killSwitch, isTrue);
-    expect(tester.widget<SwitchListTile>(row).value, isTrue);
+    expect(app.activeProfile.killSwitch, isFalse);
+    expect(tester.widget<SwitchListTile>(row).value, isFalse);
     expect(find.text(app.strings.get('settings_save_failed')), findsOneWidget);
   });
 
@@ -342,17 +342,8 @@ void main() {
       section: AppSection.settings,
     );
     final settings = find.byType(SettingsScreen);
-    // The former subheadings are gone from the Application group.
-    for (final text in [
-      'Appearance',
-      'System integration',
-      app.strings.get('updates'),
-    ]) {
-      expect(
-        find.descendant(of: settings, matching: find.text(text)),
-        findsNothing,
-        reason: text,
-      );
+    for(final key in ['appearance_group','application_group','updates']){
+      expect(find.descendant(of:settings, matching:find.text(app.strings.get(key))),findsOneWidget);
     }
     final version = find.byKey(const ValueKey('settings-app-version'));
     await tester.ensureVisible(version);

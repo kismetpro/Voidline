@@ -208,7 +208,9 @@ void main() {
         transport: h2 ? 'h2' : 'h3',
         sessionCongestionControl: CongestionControlAlgorithm.cubic,
       );
-    app.sharedNetwork = app.sharedNetwork.copyWith(congestionControl:CongestionControlAlgorithm.cubic);
+    app.sharedNetwork = app.sharedNetwork.copyWith(
+      congestionControl: CongestionControlAlgorithm.cubic,
+    );
     if (h2) {
       app.sharedNetwork = app.sharedNetwork.copyWith(
         transport: TransportPolicy.http2,

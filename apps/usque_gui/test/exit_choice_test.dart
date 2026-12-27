@@ -226,9 +226,7 @@ void main() {
     );
   });
 
-  testWidgets('chain choices apply without a confirmation', (
-    tester,
-  ) async {
+  testWidgets('chain choices apply without a confirmation', (tester) async {
     SharedPreferences.setMockInitialValues({'update_checks_enabled': false});
     final engine = WorkflowEngine();
     final app = await pumpWorkflow(tester, engine);
@@ -280,7 +278,7 @@ void main() {
     expect(await apply(const DefaultExit()), isTrue);
 
     expect(await apply(socks(app)), isTrue);
-    expect(notice,findsNothing);
+    expect(notice, findsNothing);
     expect(app.activeProfile.chainEnabled, isTrue);
 
     expect(await apply(const DefaultExit()), isTrue);
