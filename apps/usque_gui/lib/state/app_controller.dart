@@ -571,44 +571,19 @@ class AppController extends ChangeNotifier {
       _preferences?.getBool('exit_region_setup_complete') ?? false;
 
   static const _recentRegionsKey = 'exit_region_recent';
-  // Older builds also set exit_region_notice_seen after a manual selection.
-  // That flag cannot confirm that the Smart disclosure was presented.
-  static const _regionNoticeKey = 'exit_region_smart_notice_seen';
-
   /// Smart countries whose WARP exit was verified, newest first. Local UI
   /// history only: cleared with app data and never exported.
   List<String> get recentRegions =>
       _preferences?.getStringList(_recentRegionsKey) ?? const <String>[];
 
-  /// The one-time explanation that Smart may contact several helper sources.
-  bool get regionNoticeSeen => _preferences?.getBool(_regionNoticeKey) ?? false;
-
-  Future<void> acknowledgeRegionNotice() async {
-    if (regionNoticeSeen) return;
-    try {
-      await _writePreference(
-        (preferences) => preferences.setBool(_regionNoticeKey, true),
-      );
-    } on Object {
-      // Explaining again next time is harmless.
-    }
-  }
-
-  static const _chainNoticeKey = 'exit_chain_notice_seen';
-
-  /// The one-time explanation of what a chain node's operator can see.
-  bool get chainNoticeSeen => _preferences?.getBool(_chainNoticeKey) ?? false;
-
-  Future<void> acknowledgeChainNotice() async {
-    if (chainNoticeSeen) return;
-    try {
-      await _writePreference(
-        (preferences) => preferences.setBool(_chainNoticeKey, true),
-      );
-    } on Object {
-      // Explaining again next time is harmless.
-    }
-  }
+  // User-assigned country tags stay local. Endpoint hostnames are never
+  // sent to an external geolocation service.
+  String? chainCountry(String id) => _preferences?.getString('chain_country_$id');
+  Future<bool> setChainCountry(String id, String? code) => _writePreference(
+    (preferences) => code == null
+        ? preferences.remove('chain_country_$id')
+        : preferences.setString('chain_country_$id', code),
+  );
 
   static const _chainChoicesKey = 'exit_chain_choices';
 

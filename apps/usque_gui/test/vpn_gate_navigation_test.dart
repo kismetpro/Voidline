@@ -82,7 +82,7 @@ void main() {
           expect(find.byType(ProxySection, skipOffstage: false), findsNothing);
           await tester.tap(find.byKey(const ValueKey('home-exit-location')));
           await tester.pumpAndSettle();
-          final entry = find.byKey(const ValueKey('exit-chain-manage'));
+          final entry = find.byKey(const ValueKey('exit-source-vpn_gate'));
           expect(entry, findsOneWidget);
           await tester.ensureVisible(entry);
           await tester.pumpAndSettle();
@@ -102,19 +102,13 @@ void main() {
             await tester.tap(entry);
           }
           await tester.pumpAndSettle();
-          expect(find.byType(VpnGateChainEditor), findsOneWidget);
+          expect(find.byType(VpnGateChainEditor), findsNothing);
           expect(app.section, AppSection.home);
           expect(app.activeProfile.vpnGate, settings);
           expect(app.snapshot, snapshot);
           expect(engine.saves, 0);
           expect(find.byType(NavigationRail), findsNothing);
           expect(find.byType(NavigationBar), findsNothing);
-          await tester.binding.handlePopRoute();
-          await tester.pumpAndSettle();
-          expect(
-            find.byKey(const ValueKey('exit-chain-manage')),
-            findsOneWidget,
-          );
           await tester.binding.handlePopRoute();
           await tester.pumpAndSettle();
           expect(find.byKey(const ValueKey('home-settings')), findsOneWidget);

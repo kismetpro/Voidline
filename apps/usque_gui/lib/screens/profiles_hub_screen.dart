@@ -19,7 +19,6 @@ import '../widgets/desktop_shortcuts.dart';
 import '../widgets/endpoint_subscription_dialog.dart';
 import '../widgets/endpoint_subscriptions_view.dart';
 import '../widgets/exit_region.dart';
-import '../widgets/exit_region_explainer.dart';
 import '../widgets/profiles_status.dart';
 import '../widgets/proton_vpn_panel.dart' show loadCachedProtonServers;
 import '../widgets/usque_dialog.dart';
@@ -1372,33 +1371,11 @@ Future<bool> _previewAndUseScenario(
   if (preview == null || !context.mounted || !canPresent()) return false;
   final region = scenarioMap(preview.targetSettings['exit_region']);
   final enablingRegion = region['enabled'] == true;
-  final appliedRegion = scenarioMap(preview.appliedSettings?['exit_region']);
-  final previousRegion = appliedRegion['enabled'] == true
-      ? ExitRegionSettings.fromMap(appliedRegion)
-      : app.activeProfile.exitRegion;
-  final leavingRegion = !enablingRegion && previousRegion?.enabled == true;
   if (enablingRegion && app.engineCapabilities?.exitRegion != true) {
     app.scenarios.previewUnavailable();
     return false;
   }
-  // Editing a scene does not activate it. Explain the sources when the
-  // user reviews the actual selection, including restore and quick use.
-  final explainSmart =
-      enablingRegion &&
-      needsSmartRegionNotice(app, ExitRegionSettings.fromMap(region));
-  final targetSettings = preview.targetSettings;
-  final targetChain = switch (targetSettings['chain_exit']) {
-    final Map<Object?, Object?> chain => ChainExitSettings.fromMap(chain),
-    _ => ChainExitSettings(
-      enabled: scenarioMap(targetSettings['vpn_gate'])['enabled'] == true,
-      source: ChainSource.vpnGate,
-    ),
-  };
-  final explainChain = needsChainNotice(app, app.activeProfile, targetChain);
   if (direct &&
-      !enablingRegion &&
-      !explainChain &&
-      !leavingRegion &&
       preview.applyKind == 'select' &&
       !preview.accountChanged &&
       !preview.killSwitchOutputRemoved &&
@@ -1517,44 +1494,6 @@ Future<bool> _previewAndUseScenario(
               tone: impact.tone,
               message: strings.get(impact.key),
             ),
-            if (enablingRegion || leavingRegion) ...[
-              const SizedBox(height: 12),
-              WarningBanner(
-                title: strings.get('region_title'),
-                message: leavingRegion
-                    ? '${regionLabel(strings, previousRegion)} → ${strings.get('off')}'
-                    : [
-                        if (app.activeProfile.chainEnabled)
-                          replaceChainHint(strings),
-                        regionRuntimeHint(
-                          strings,
-                          app.activeProfile.copyWith(
-                            transport:
-                                switch (preview.targetSettings['transport']) {
-                                  'http2' => TransportPolicy.http2,
-                                  'http3' => TransportPolicy.http3,
-                                  _ => TransportPolicy.automatic,
-                                },
-                          ),
-                        ),
-                        if (region['direct'] == true)
-                          strings.get('region_direct_warning'),
-                      ].join('\n'),
-              ),
-            ],
-            // The first country exit explains, as everywhere else, that the
-            // session stays on WARP and what the temporary servers do.
-            if (explainSmart) ...[
-              const SizedBox(height: 12),
-              RegionExplainer(strings: strings, collapsible: false),
-            ],
-            if (explainChain) ...[
-              const SizedBox(height: 12),
-              HintText(
-                strings.get('exit_chain_notice'),
-                key: const ValueKey('scenario-chain-notice'),
-              ),
-            ],
             if (preview.killSwitchOutputRemoved) ...[
               const SizedBox(height: 12),
               WarningBanner(
@@ -1654,8 +1593,6 @@ Future<bool> _previewAndUseScenario(
     ),
   );
   if (confirmed != true) return false;
-  if (explainSmart) unawaited(app.acknowledgeRegionNotice());
-  if (explainChain) unawaited(app.acknowledgeChainNotice());
   return app.scenarios.activate(preview);
 }
 

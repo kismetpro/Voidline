@@ -9,7 +9,6 @@ import 'package:usque/models/app_models.dart';
 import 'package:usque/services/control_codec.dart';
 import 'package:usque/state/app_controller.dart';
 import 'package:usque/state/exit_choice.dart';
-import 'package:usque/ui/voidline_theme.dart';
 import 'package:usque/widgets/exit_region.dart';
 
 import 'congestion_control_test.dart' show decodeProfile;
@@ -227,62 +226,7 @@ void main() {
     );
   });
 
-  for (final (size, sheet) in const [
-    (Size(390, 844), true),
-    (Size(320, 480), true),
-    (Size(1280, 900), false),
-  ]) {
-    testWidgets('the first country exit is explained in full at $size', (
-      tester,
-    ) async {
-      final s = AppStrings(LocalePreference.english);
-      tester.view
-        ..devicePixelRatio = 1
-        ..physicalSize = size;
-      addTearDown(tester.view.reset);
-      late BuildContext page;
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: VoidlineTheme.light(),
-          home: Builder(
-            builder: (context) {
-              page = context;
-              return const Scaffold();
-            },
-          ),
-        ),
-      );
-      Future<bool> ask() => confirmExitChange(page, s, '', explainSmart: true);
-      final confirm = find.byKey(const ValueKey('region-confirm'));
-
-      final accepted = ask();
-      await tester.pumpAndSettle();
-      expect(find.byType(BottomSheet), sheet ? findsOneWidget : findsNothing);
-      expect(
-        find.byKey(const ValueKey('region-explainer-details')),
-        findsOneWidget,
-      );
-      // Both answers stay in reach while a small screen scrolls the text.
-      await tester.scrollUntilVisible(
-        find.text(s.get('region_privacy')),
-        80,
-        scrollable: find.byType(Scrollable).last,
-      );
-      expect(tester.getRect(confirm).bottom, lessThanOrEqualTo(size.height));
-      await tester.tap(confirm);
-      await tester.pumpAndSettle();
-      expect(await accepted, isTrue);
-
-      final cancelled = ask();
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(s.get('cancel')));
-      await tester.pumpAndSettle();
-      expect(await cancelled, isFalse);
-      expect(tester.takeException(), isNull);
-    });
-  }
-
-  testWidgets('the first chain exit explains the node operator once', (
+  testWidgets('chain choices apply without a confirmation', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({'update_checks_enabled': false});
@@ -335,17 +279,9 @@ void main() {
     );
     expect(await apply(const DefaultExit()), isTrue);
 
-    expect(await apply(socks(app)), isFalse);
-    await tester.tap(find.text(app.strings.get('cancel')));
-    await tester.pumpAndSettle();
-    expect(app.activeProfile.chainEnabled, isFalse);
-    expect(app.chainNoticeSeen, isFalse);
-
-    expect(await apply(socks(app)), isFalse);
-    await tester.tap(find.byKey(const ValueKey('region-confirm')));
-    await tester.pumpAndSettle();
+    expect(await apply(socks(app)), isTrue);
+    expect(notice,findsNothing);
     expect(app.activeProfile.chainEnabled, isTrue);
-    expect(app.chainNoticeSeen, isTrue);
 
     expect(await apply(const DefaultExit()), isTrue);
     expect(await apply(socks(app)), isTrue);

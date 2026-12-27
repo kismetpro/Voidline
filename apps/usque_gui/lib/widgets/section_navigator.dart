@@ -163,13 +163,8 @@ class SectionNavigatorState extends State<SectionNavigator> {
         child: child,
       );
     }
-    return PopScope<void>(
-      canPop: !widget.active,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) unawaited(back());
-      },
-      child: child,
-    );
+    // The shell owns Back across the lazy section transition.
+    return child;
   }
 }
 

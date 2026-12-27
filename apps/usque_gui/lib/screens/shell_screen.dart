@@ -492,7 +492,21 @@ class _ShellScreenState extends State<ShellScreen> {
           ),
         ];
         final tv = TvInputScope.enabled(context);
-        final scaffold = Scaffold(
+        // Keep one pop entry on the shell, even before a lazy navigator
+        // mounts. Popups and subpages belong to the current section first.
+        final scaffold = PopScope<void>(
+          canPop: section == AppSection.home,
+          onPopInvokedWithResult: (didPop, _) {
+            if (didPop || _changingSection || section != controller.section ||
+                section == AppSection.home) return;
+            final stack = _sectionNavigators[section]?.currentState;
+            if (stack == null) {
+              _returnHome();
+            } else {
+              unawaited(stack.back());
+            }
+          },
+          child: Scaffold(
           body: SafeArea(
             child: AnimatedIndexStack(
               key: const ValueKey('shell-content'),
@@ -506,7 +520,7 @@ class _ShellScreenState extends State<ShellScreen> {
               children: pages,
             ),
           ),
-        );
+        ));
         if (!desktopShortcutsSupported) return scaffold;
         return Listener(
           behavior: HitTestBehavior.translucent,

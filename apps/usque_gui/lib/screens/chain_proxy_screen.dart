@@ -19,7 +19,6 @@ import '../widgets/chain_current_connection.dart';
 import '../widgets/chain_editor_layout.dart';
 import '../widgets/chain_source_picker.dart';
 import '../widgets/chain_status_tray.dart';
-import '../widgets/exit_region.dart';
 import '../widgets/proton_vpn_panel.dart';
 import '../widgets/save_changes_bar.dart';
 import '../widgets/tv_text_input.dart';
@@ -758,53 +757,16 @@ class _CustomChainEditorState extends State<_CustomChainEditor> {
   }
 
   Future<void> _importFilesOrText(bool file) async {
-    if (!file) {
-      await _openImport((text: '', defaultName: null, fromFile: false));
-      return;
+    final input = file
+        ? await _pickChainFile(context, _app, widget.source,
+            onError: (message) => setState(() => _libraryError = message))
+        : (text: '', defaultName: null, fromFile: false);
+    if (!mounted) return;
+    if (input == null) {
+      await _load();
+    } else {
+      await _openImport(input);
     }
-    final String? text;
-    final String defaultName;
-    try {
-      final files = await _app.pickChainConfigurations();
-      if (!mounted || files.isEmpty) return;
-      if (files.length > 1) {
-        setState(() => _libraryError = null);
-        await showDialog<void>(
-          context: context,
-          barrierDismissible: false,
-          builder: (_) => _BatchImportDialog(
-            controller: _app,
-            source: widget.source,
-            files: files,
-          ),
-        );
-        if (mounted) await _load();
-        return;
-      }
-      final picked = files.single;
-      if (picked.errorCode case final code?) {
-        throw EngineException(code, 'Configuration file could not be read.');
-      }
-      text = picked.configuration;
-      defaultName = _chainFileDefaultName(picked.name);
-    } catch (error) {
-      if (mounted) {
-        final key = switch (error) {
-          EngineException(code: 'CHAIN_FILE_UNAVAILABLE') => 'file_unavailable',
-          EngineException(code: 'CHAIN_FILE_TOO_LARGE') =>
-            'invalid_size_or_encoding',
-          EngineException(code: 'CHAIN_FILE_ENCODING_INVALID') =>
-            'file_encoding_invalid',
-          EngineException(code: 'CHAIN_FILE_BUSY') => 'file_busy',
-          EngineException(code: 'CHAIN_FILE_COUNT_LIMIT') => 'file_count_limit',
-          _ => 'file_read_failed',
-        };
-        setState(() => _libraryError = _app.strings.chain(key));
-      }
-      return;
-    }
-    if (text == null || !mounted) return;
-    await _openImport((text: text, defaultName: defaultName, fromFile: true));
   }
 
   /// Confirms the draft to its scene. Only the scene editor has a save step.
@@ -849,14 +811,6 @@ class _CustomChainEditorState extends State<_CustomChainEditor> {
       target,
       dataPlane: switchMode ? DataPlaneMode.connectIp : null,
     );
-    if (!await confirmExitChoice(context, _app, latest, choice) ||
-        !mounted ||
-        _app.connectionIntent != intent ||
-        !sameExitInputs(_app.activeProfile, latest)) {
-      if (mounted) setState(() => _saving = false);
-      return;
-    }
-    acknowledgeExitChoice(_app, latest, choice);
     final change = exitChange(latest, choice);
     final saved = await _app.saveNetwork(
       change.profile,
@@ -2288,3 +2242,84 @@ String? _chainSourceMismatch(ChainSource source, String text) {
     _ => null,
   };
 }
+
+/// Use the same import forms and validation inside the exit sheet.
+Future<ChainProfileSummary?> importExitProfile(
+    BuildContext context, AppController app, ChainSource source, {bool file = false}) async {
+  if (source.isProxy) {
+    final result = await showDialog<_ImportOutcome>(
+      context: context,
+      builder: (_) => _ProxyDialog(controller: app, source: source, regionHelper: false),
+    );
+    return result?.select == true ? result?.saved : null;
+  }
+  var input = file ? await _pickChainFile(context, app, source,
+    onError: (message) => ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(content: Text(message)),
+    )) : (text: '', defaultName: null as String?, fromFile: false);
+  while (input != null && context.mounted) {
+    final data = input;
+    final result = await showDialog<_ImportOutcome>(
+      context: context,
+      builder: (_) => _ImportDialog(
+        controller: app,
+        source: source,
+        configuration: data.fromFile ? data.text : null,
+        initialText: data.fromFile ? null : data.text,
+        defaultName: data.defaultName,
+      ),
+    );
+    if (result?.switchTo == null) return result?.select == true ? result?.saved : null;
+    source = result!.switchTo!;
+    input = result.carried;
+  }
+  return null;
+}
+
+Future<_CarriedImport?> _pickChainFile(
+  BuildContext context, AppController app, ChainSource source, {
+  required ValueChanged<String> onError,
+}) async {
+    final String? text;
+    final String defaultName;
+    try {
+      final files = await app.pickChainConfigurations();
+      if (!context.mounted || files.isEmpty) return null;
+      if (files.length > 1) {
+        await showDialog<void>(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => _BatchImportDialog(
+            controller: _app,
+            source: source,
+            files: files,
+          ),
+        );
+        return null;
+      }
+      final picked = files.single;
+      if (picked.errorCode case final code?) {
+        throw EngineException(code, 'Configuration file could not be read.');
+      }
+      text = picked.configuration;
+      defaultName = _chainFileDefaultName(picked.name);
+    } catch (error) {
+      if (context.mounted) {
+        final key = switch (error) {
+          EngineException(code: 'CHAIN_FILE_UNAVAILABLE') => 'file_unavailable',
+          EngineException(code: 'CHAIN_FILE_TOO_LARGE') =>
+            'invalid_size_or_encoding',
+          EngineException(code: 'CHAIN_FILE_ENCODING_INVALID') =>
+            'file_encoding_invalid',
+          EngineException(code: 'CHAIN_FILE_BUSY') => 'file_busy',
+          EngineException(code: 'CHAIN_FILE_COUNT_LIMIT') => 'file_count_limit',
+          _ => 'file_read_failed',
+        };
+        onError(app.strings.chain(key));
+      }
+      return null;
+    }
+    if (text == null || !context.mounted) return null;
+    return (text: text, defaultName: defaultName, fromFile: true);
+  }
+

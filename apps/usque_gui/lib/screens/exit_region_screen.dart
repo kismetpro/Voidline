@@ -15,7 +15,6 @@ import '../state/scenario_gate_leases.dart';
 import '../widgets/common.dart';
 import '../widgets/country_flag.dart';
 import '../widgets/exit_region.dart';
-import '../widgets/exit_region_explainer.dart';
 import '../widgets/home/home_exit_location.dart';
 import '../widgets/proton_vpn_panel.dart';
 import '../widgets/save_changes_bar.dart';
@@ -487,10 +486,6 @@ class _ExitRegionScreenState extends State<ExitRegionScreen> {
     final choice = region != null && region.enabled
         ? RegionExit(region)
         : const DefaultExit();
-    if (!await confirmExitChoice(context, app, _base, choice, scene: _scene)) {
-      return;
-    }
-    if (!mounted || _busy || _value != region || _validation != null) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -538,7 +533,6 @@ class _ExitRegionScreenState extends State<ExitRegionScreen> {
           unawaited(ScenarioGateLeases.of(app).release(previous));
         }
       }
-      acknowledgeExitChoice(app, _base, choice);
       final saved = await app.saveNetwork(next, changedFields: change.fields);
       if (!mounted) return;
       if (!saved) {
@@ -561,7 +555,6 @@ class _ExitRegionScreenState extends State<ExitRegionScreen> {
     if (_saved == null && !_sources.setupComplete) {
       return SubPage(
         title: s.get('region_title'),
-        subtitle: s.get('region_entry_hint'),
         backLabel: s.get('back'),
         contentWidth: 720,
         child: _sources.loading
@@ -569,9 +562,6 @@ class _ExitRegionScreenState extends State<ExitRegionScreen> {
             : PanelStack(
                 spacing: 28,
                 children: [
-                  // Sources come first, so say what they are for before any
-                  // is downloaded or signed in.
-                  RegionExplainer(strings: s, initiallyExpanded: true),
                   _sourceGroup(setup: true),
                 ],
               ),
@@ -604,7 +594,6 @@ class _ExitRegionScreenState extends State<ExitRegionScreen> {
         contentWidth: 880,
         title: s.get('region_title'),
         backLabel: s.get('back'),
-        subtitle: s.get('region_entry_hint'),
         bottomBar: _dirty
             ? SaveChangesBar(
                 strings: s,
@@ -625,11 +614,6 @@ class _ExitRegionScreenState extends State<ExitRegionScreen> {
           spacing: 28,
           children: [
             ?_status(s),
-            RegionExplainer(
-              strings: s,
-              // Explain before the first region; stay out of the way after.
-              initiallyExpanded: _saved?.enabled != true,
-            ),
             ContentGroup(
               title: s.get('region_mode'),
               children: [
@@ -768,13 +752,6 @@ class _ExitRegionScreenState extends State<ExitRegionScreen> {
                 ],
               ],
             ),
-            // Only differences from the saved transport need explaining.
-            if (_enabled && regionTransportChanges(s, _base).isNotEmpty) ...[
-              HintText(
-                regionRuntimeHint(s, _base),
-                key: const ValueKey('region-transport-hint'),
-              ),
-            ],
             _sourceGroup(setup: false),
           ],
         ),

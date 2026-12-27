@@ -512,8 +512,10 @@ void main() {
                 find.byKey(const ValueKey('home-exit-location')),
               );
               await tester.pumpAndSettle();
+              await tester.tap(find.byKey(const ValueKey('exit-source-vpn_gate')));
+              await tester.pumpAndSettle();
               expect(
-                find.byKey(const ValueKey('exit-recent-US')),
+                find.byKey(const ValueKey('exit-region-US')),
                 findsOneWidget,
               );
             }
@@ -526,17 +528,17 @@ void main() {
               await tester.pumpAndSettle();
               // The picker opens on the side in use.
               expect(
-                find.byKey(const ValueKey('exit-chain-wireguard')),
+                find.byKey(const ValueKey('exit-source-wireguard_custom')),
                 findsOneWidget,
               );
             }
             if (fixture.scene.proton) {
               await tester.tap(
-                find.byKey(const ValueKey('exit-proton-servers-proton')),
+                find.byKey(const ValueKey('exit-source-proton_vpn')),
               );
               await tester.pumpAndSettle();
               expect(
-                find.byKey(const ValueKey('exit-proton-server-jp2')),
+                find.byKey(const ValueKey('exit-chain-country-JP')),
                 findsOneWidget,
               );
             }
@@ -549,7 +551,7 @@ void main() {
               await tester.pumpAndSettle();
               expect(find.byType(BottomSheet), findsOneWidget);
               expect(
-                find.byKey(const ValueKey('exit-picker-note')),
+                find.byKey(const ValueKey('exit-source-vpn_gate')),
                 findsOneWidget,
               );
             }
@@ -558,10 +560,10 @@ void main() {
                 find.byKey(const ValueKey('home-exit-location')),
               );
               await tester.pumpAndSettle();
-              await tester.tap(find.byKey(const ValueKey('exit-region-US')));
+              await tester.tap(find.byKey(const ValueKey('exit-source-vpn_gate')));
               await tester.pumpAndSettle();
               expect(
-                find.byKey(const ValueKey('region-explainer-details')),
+                find.byKey(const ValueKey('exit-picker-search')),
                 findsOneWidget,
               );
             }

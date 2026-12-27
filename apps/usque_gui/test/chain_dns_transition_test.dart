@@ -399,15 +399,6 @@ void main() {
           await tester.pumpAndSettle();
         }
         await tester.pumpAndSettle();
-        if (entry == 'default') {
-          // One tap back to the default exit names the DNS change.
-          expect(
-            find.textContaining(app.strings.get('proxy_dns_remote')),
-            findsOneWidget,
-          );
-          await tester.tap(find.byKey(const ValueKey('region-confirm')));
-          await tester.pumpAndSettle();
-        }
         expect(find.byType(AlertDialog), findsNothing);
         expect(engine.edits, hasLength(1));
         expect(engine.edits.single.$2, [

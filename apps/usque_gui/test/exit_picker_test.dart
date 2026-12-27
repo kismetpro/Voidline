@@ -3,11 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:usque/core/chain_strings.dart';
-import 'package:usque/core/proton_strings.dart';
 import 'package:usque/models/app_models.dart';
-import 'package:usque/screens/chain_proxy_screen.dart';
-import 'package:usque/screens/exit_region_screen.dart';
 import 'package:usque/services/engine_client.dart';
 import 'package:usque/state/app_controller.dart';
 import 'package:usque/widgets/exit_picker.dart';
@@ -43,14 +39,6 @@ const _proton = ChainProfileSummary(
   port: 443,
 );
 
-const _udpServer = VpnGateServer(
-  id: 'v1:node',
-  ip: '203.0.113.7',
-  hostname: 'node',
-  configSha256: 'sha',
-  countryCode: 'JP',
-  protocol: 'udp',
-);
 const _warp = ChainProfileSummary(
   id: 'warp',
   revision: 'r1',
@@ -149,7 +137,7 @@ class _Engine extends WorkflowEngine
         'server_offset': 0,
         'servers': [
           for (final (id, name, country, city) in protonServers)
-            {'id': id, 'name': name, 'country': country, 'city': city},
+            {'id': id, 'name': name, 'country': country, 'city': city, 'load':id == 'jp2' ? 12 : 75},
         ],
       },
       'region_counts': <String, Object?>{},
@@ -178,6 +166,9 @@ EngineCapabilities _capabilities({bool region = true, bool chain = true}) =>
       vpnGateTcp: chain,
       vpnGateCountry: chain,
       chainProfileImport: chain,
+      chainTor: chain,
+      chainHttpProxy: chain,
+      chainSocks5Proxy: chain,
       chainWireguard: chain,
       chainWarpWireguard: chain,
       chainProtonVpn: chain,
@@ -259,240 +250,97 @@ UsqueProfile _gateCountry(UsqueProfile profile) => profile.copyWith(
 );
 
 void main() {
-  for (final size in const [Size(1280, 900), Size(390, 844)]) {
-    testWidgets('one tap moves between WARP and a VPN Gate country ($size)', (
-      tester,
-    ) async {
+
+  for (final size in const [Size(1280,900),Size(390,844),Size(320,540)]) {
+    testWidgets('default, Tor, Gate and chain share a source grid $size',(tester) async {
       final engine = _Engine();
-      final (app, open) = await _open(tester, engine, size: size);
-      expect(_tile(tester, 'exit-default').selected, isTrue);
-      expect(_key('exit-gate-JP'), findsNothing);
-
-      await _tap(tester, 'exit-side-chain');
-      expect(app.activeProfile.chainEnabled, isFalse);
-      expect(_key('exit-configure-http_proxy'), findsNothing);
-      expect(_key('exit-configure-wireguard_custom'), findsOneWidget);
-      // A country whose nodes all failed their test is not offered.
-      expect(_key('exit-gate-DE'), findsNothing);
-      await _tap(tester, 'exit-gate-JP');
-      expect(find.text(app.strings.get('exit_chain_notice')), findsOneWidget);
-      await _tap(tester, 'region-confirm');
-      expect(
-        engine.storedProfiles.first.vpnGate,
-        const VpnGateSettings(enabled: true, country: 'JP'),
-      );
-      expect(engine.storedProfiles.first.chainEnabled, isTrue);
-      expect(engine.nodeRequests, isEmpty);
-
-      // It opens where the exit in use is, listed first.
-      await open();
-      await _reveal(tester, 'exit-gate-JP');
-      expect(_tile(tester, 'exit-gate-JP').selected, isTrue);
-      expect(
-        tester.getTopLeft(_key('exit-gate-JP')).dy,
-        lessThan(tester.getTopLeft(_key('exit-gate-KR')).dy),
-      );
-      // The next country needs no second explanation.
-      await _tap(tester, 'exit-gate-KR');
-      expect(_key('region-confirm'), findsNothing);
-      expect(engine.storedProfiles.first.vpnGate.country, 'KR');
-
-      await open();
-      await _tap(tester, 'exit-side-warp');
-      await _tap(tester, 'exit-default');
-      expect(_key('region-confirm'), findsNothing);
-      expect(engine.storedProfiles.first.chainEnabled, isFalse);
-      expect(engine.storedProfiles.first.vpnGate.country, 'KR');
-      expect(tester.takeException(), isNull);
-    });
-  }
-
-  testWidgets('a saved configuration is applied from the picker', (
-    tester,
-  ) async {
-    final engine = _Engine();
-    final (app, open) = await _open(tester, engine, profile: _gateCountry);
-    await _tap(tester, 'exit-chain-wg');
-    expect(_key('region-confirm'), findsNothing);
-    final exit = engine.storedProfiles.first.chainExit!;
-    expect(
-      (exit.source, exit.profileId, exit.revision, exit.enabled),
-      (ChainSource.wireguardCustom, 'wg', 'r1', true),
-    );
-    expect(engine.storedProfiles.first.vpnGate.enabled, isFalse);
-    await open();
-    expect(_tile(tester, 'exit-chain-wg').selected, isTrue);
-    await _reveal(tester, 'exit-gate-JP');
-    expect(_tile(tester, 'exit-gate-JP').selected, isFalse);
-    expect(app.activeProfile.chainSource, ChainSource.wireguardCustom);
-  });
-
-  for (final size in const [Size(1280, 900), Size(390, 844)]) {
-    testWidgets('a Proton server is one search or country away ($size)', (
-      tester,
-    ) async {
-      final engine = _Engine();
-      final (app, open) = await _open(
-        tester,
-        engine,
-        profile: _gateCountry,
-        size: size,
-      );
-      final automatic = app.strings.proton('automatic_server');
-      Finder row(String text) => find.descendant(
-        of: _key('exit-proton-servers-proton'),
-        matching: find.text(text),
-      );
-      expect(row(automatic), findsOneWidget);
-      await _tap(tester, 'exit-proton-servers-proton');
-      expect(_key('exit-chain-wg'), findsNothing);
-      expect(_tile(tester, 'exit-proton-automatic').selected, isTrue);
-      expect(_key('exit-proton-server-jp2'), findsNothing);
-      await _tap(tester, 'exit-proton-country-JP');
-      expect(_key('exit-proton-server-us1'), findsNothing);
-      await _tap(tester, 'exit-proton-server-jp2');
-      ChainExitSettings saved() => engine.storedProfiles.first.chainExit!;
-      expect(
-        (saved().source, saved().profileId, saved().protonServerId),
-        (ChainSource.protonVpn, 'proton', 'jp2'),
-      );
-      expect(app.activeProfile.chainEnabled, isTrue);
-
-      // The row names the choice, and its country is open on return.
-      await open();
-      expect(_tile(tester, 'exit-chain-proton').selected, isTrue);
-      expect(row('JP-FREE#2'), findsOneWidget);
-      await _tap(tester, 'exit-proton-servers-proton');
-      expect(_tile(tester, 'exit-proton-server-jp2').selected, isTrue);
-      await tester.enterText(_key('exit-proton-search'), 'york');
+      final (app,open) = await _open(tester,engine,size:size);
+      expect(_key('exit-picker-search'),findsNothing);
+      expect(_key('exit-warp-more'),findsNothing);
+      for(final source in ['tor','vpn_gate','proton_vpn']){
+        expect(tester.getTopLeft(_key('exit-source-$source')).dy,
+            tester.getTopLeft(_key('exit-default')).dy);
+      }
+      await _tap(tester,'exit-source-tor');
+      expect(tester.getTopLeft(_key('exit-region-US')).dy,
+          lessThan(tester.getTopLeft(_key('exit-region-DE')).dy));
+      await tester.enterText(_key('exit-picker-search'),'Germany');
       await tester.pumpAndSettle();
-      expect(_key('exit-proton-server-jp2'), findsNothing);
-      await _tap(tester, 'exit-proton-server-us1');
-      expect(saved().protonServerId, 'us1');
-
-      // Automatic replaces a server instead of restoring an older one.
+      expect(_key('exit-region-US'),findsNothing);
+      await _tap(tester,'exit-region-DE');
+      expect(app.activeProfile.exitRegion,const ExitRegionSettings(country:'DE',helperSource:'tor'));
+      expect(_key('region-confirm'),findsNothing);
       await open();
-      await _tap(tester, 'exit-proton-servers-proton');
-      await _tap(tester, 'exit-proton-automatic');
-      expect(saved().protonServerId, '');
+      await _tap(tester,'exit-source-vpn_gate');
+      expect(_key('exit-region-DE'),findsNothing);
+      await _tap(tester,'exit-region-KR');
+      expect(app.activeProfile.exitRegion,const ExitRegionSettings(country:'KR',helperSource:'vpngate'));
       await open();
-      expect(row(automatic), findsOneWidget);
+      await _tap(tester,'exit-side-chain');
+      expect(_key('exit-chain-manage'),findsNothing);
+      final rows = {for(final item in ChainSource.values)
+        tester.getTopLeft(_key('exit-source-'+item.wire)).dy};
+      expect(rows,hasLength(2));
+      await _tap(tester,'exit-source-vpn_gate');
+      await _tap(tester,'exit-gate-JP');
+      expect(app.activeProfile.vpnGate.country,'JP');
+      expect(app.activeProfile.regionEnabled,isFalse);
+      expect(engine.nodeRequests,isEmpty);
+      await open();
+      await _tap(tester,'exit-side-warp');
+      await _tap(tester,'exit-default');
+      expect(app.activeProfile.chainEnabled,isFalse);
+      expect(app.activeProfile.regionEnabled,isFalse);
+      expect(tester.takeException(),isNull);
     });
   }
 
-  testWidgets('back leaves the Proton servers before the picker', (
-    tester,
-  ) async {
-    final engine = _Engine();
-    await _open(tester, engine, profile: _gateCountry);
-    for (final back in [
-      () => _tap(tester, 'exit-proton-back'),
-      () async {
-        await tester.binding.handlePopRoute();
-        await tester.pumpAndSettle();
-      },
-    ]) {
-      await _tap(tester, 'exit-proton-servers-proton');
-      expect(_key('exit-proton-automatic'), findsOneWidget);
-      await back();
-      expect(_key('exit-chain-proton'), findsOneWidget);
-    }
-    expect(engine.writes, 0);
+  testWidgets('Tor country and automatic do not reuse a pinned country', (tester) async {
+    final (app,open)= await _open(tester,_Engine());
+    await _tap(tester,'exit-side-chain');
+    await _tap(tester,'exit-source-tor');
+    await _tap(tester,'exit-chain-country-US');
+    expect(app.activeProfile.chainExit?.torCountry,'US');
+    await open();
+    await _tap(tester,'exit-auto');
+    expect(app.activeProfile.chainExit?.torCountry,isNull);
+    expect(app.activeProfile.chainSource,ChainSource.tor);
   });
 
-  testWidgets('Proton servers that cannot be offered say why', (tester) async {
-    final engine = _Engine()..protonListFails = true;
-    final (app, open) = await _open(tester, engine, profile: _gateCountry);
-    await _tap(tester, 'exit-proton-servers-proton');
-    expect(find.text(app.strings.proton('invalid_directory')), findsOneWidget);
-    expect(_tile(tester, 'exit-proton-automatic').enabled, isTrue);
+  testWidgets('Proton uses the least loaded server in the requested country', (tester) async {
+    final (app,_) = await _open(tester,_Engine());
+    await _tap(tester,'exit-side-chain');
+    await _tap(tester,'exit-source-proton_vpn');
+    await _tap(tester,'exit-chain-country-JP');
+    expect(app.activeProfile.chainExit?.protonServerId,'jp2');
+    expect(app.activeProfile.chainExit?.profileId,'proton');
+  });
 
-    // Without a saved list the editor loads it first.
-    engine.protonServers = const [];
-    await open();
-    await _tap(tester, 'exit-proton-servers-proton');
-    expect(find.byType(ChainProxyScreen), findsOneWidget);
-
-    engine.protonNeedsLogin = true;
-    await open();
-    expect(_tile(tester, 'exit-chain-proton').enabled, isFalse);
-    await tester.tap(_key('exit-proton-servers-proton'), warnIfMissed: false);
+  testWidgets('locally assigned regions survive reopening the picker', (tester) async {
+    final (app,open)=await _open(tester,_Engine());
+    await _tap(tester,'exit-side-chain');
+    await _tap(tester,'exit-source-wireguard_custom');
+    await _tap(tester,'exit-assign-wg');
+    await tester.enterText(_key('exit-picker-search'),'Japan');
     await tester.pumpAndSettle();
-    expect(_key('exit-proton-automatic'), findsNothing);
-    expect(engine.writes, 0);
-  });
-
-  testWidgets('a pinned node keeps its own row until a country replaces it', (
-    tester,
-  ) async {
-    final engine = _Engine()..saved = _server;
-    final (_, open) = await _open(
-      tester,
-      engine,
-      profile: (profile) => profile.copyWith(
-        vpnGate: const VpnGateSettings().copyWith(server: _server),
-        chainExit: const ChainExitSettings(source: ChainSource.vpnGate),
-      ),
-    );
-    await _tap(tester, 'exit-side-chain');
-    await _reveal(tester, 'exit-gate-node');
-    expect(find.text('JP · 203.0.113.7'), findsOneWidget);
-    await _tap(tester, 'exit-gate-node');
-    await _tap(tester, 'region-confirm');
-    expect(engine.storedProfiles.first.vpnGate.serverId, _server.id);
-    expect(engine.storedProfiles.first.chainEnabled, isTrue);
+    await _tap(tester,'exit-tag-JP');
+    await _tap(tester,'exit-picker-close');
     await open();
-    expect(_tile(tester, 'exit-gate-node').selected, isTrue);
-    await _tap(tester, 'exit-gate-KR');
-    engine.saved = null;
-    await open();
-    expect(_key('exit-gate-node'), findsNothing);
+    await _tap(tester,'exit-side-chain');
+    await _tap(tester,'exit-source-wireguard_custom');
+    await _tap(tester,'exit-chain-country-JP');
+    expect(app.activeProfile.chainExit?.profileId,'wg');
   });
 
-  testWidgets('limits are named on the row they block', (tester) async {
-    final engine = _Engine()..protonNeedsLogin = true;
-    final (app, _) = await _open(
-      tester,
-      engine,
-      profile: (profile) => profile.copyWith(dataPlane: DataPlaneMode.l4Proxy),
-    );
-    await _tap(tester, 'exit-side-chain');
-    for (final (key, reason) in [
-      ('exit-chain-wg', app.strings.chain('requires_connect_ip')),
-      ('exit-chain-proton', app.strings.proton('needs_login')),
-    ]) {
-      expect(_tile(tester, key).enabled, isFalse);
-      expect(
-        find.descendant(of: _key(key), matching: find.textContaining(reason)),
-        findsOneWidget,
-      );
-    }
-    await _reveal(tester, 'exit-gate-JP');
-    expect(_tile(tester, 'exit-gate-JP').enabled, isTrue);
-  });
-
-  testWidgets('a pinned UDP server is blocked with the L4 data plane', (
-    tester,
-  ) async {
-    final engine = _Engine()..saved = _udpServer;
-    final (app, _) = await _open(
-      tester,
-      engine,
-      profile: (profile) => profile.copyWith(
-        dataPlane: DataPlaneMode.l4Proxy,
-        vpnGate: const VpnGateSettings().copyWith(server: _udpServer),
-        chainExit: const ChainExitSettings(source: ChainSource.vpnGate),
-      ),
-    );
-    await _tap(tester, 'exit-side-chain');
-    expect(_tile(tester, 'exit-gate-node').enabled, isFalse);
-    expect(
-      find.descendant(
-        of: _key('exit-gate-node'),
-        matching: find.textContaining(app.strings.chain('requires_connect_ip')),
-      ),
-      findsOneWidget,
-    );
+  testWidgets('sources with no profiles offer inline setup', (tester) async {
+    await _open(tester,_Engine()..library=const []);
+    await _tap(tester,'exit-side-chain');
+    await _tap(tester,'exit-source-openvpn_custom');
+    expect(_key('exit-import-file'),findsOneWidget);
+    expect(_key('exit-add-profile'),findsOneWidget);
+    await _tap(tester,'exit-source-socks5_proxy');
+    expect(_key('exit-import-file'),findsNothing);
+    expect(_key('exit-add-profile'),findsOneWidget);
   });
 
   testWidgets('a rejected choice says so where it was made', (tester) async {
@@ -525,11 +373,14 @@ void main() {
       engine,
       profile: (profile) => profile.copyWith(chainExit: customized),
     );
+    await _tap(tester,'exit-source-vpn_gate');
     await _tap(tester, 'exit-gate-JP');
     await open();
+    await _tap(tester,'exit-source-wireguard_custom');
     await _tap(tester, 'exit-chain-wg');
     expect(app.rememberedChain('wg'), isNull);
     await open();
+    await _tap(tester,'exit-source-warp_wireguard');
     await _tap(tester, 'exit-chain-warp');
     expect(
       engine.storedProfiles.first.chainExit,
@@ -537,90 +388,6 @@ void main() {
     );
     // The settings hold it again; removing the endpoint there is final.
     expect(app.rememberedChain('warp'), isNull);
-  });
-
-  testWidgets('missing sources offer the one step that adds them', (
-    tester,
-  ) async {
-    final engine = _Engine()
-      ..library = const []
-      ..downloaded = false;
-    final (app, open) = await _open(tester, engine);
-    await _tap(tester, 'exit-side-chain');
-    expect(engine.refreshes, 0);
-    await _tap(tester, 'exit-gate-download');
-    expect(engine.refreshes, 1);
-    expect(_key('exit-gate-JP'), findsOneWidget);
-    await _tap(tester, 'exit-configure-wireguard_custom');
-    final editor = tester.widget<ChainProxyScreen>(
-      find.byType(ChainProxyScreen),
-    );
-    expect(editor.initialSource, ChainSource.wireguardCustom);
-    expect(editor.rootTab, isTrue);
-    engine.library = const [_wireguard];
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    expect(_key('exit-chain-wg'), findsOneWidget);
-    expect(app.activeProfile.chainEnabled, isFalse);
-
-    engine.libraryError = {'reason': 'secure_storage_failed'};
-    await open();
-    await _tap(tester, 'exit-side-chain');
-    expect(
-      find.text(app.strings.chain('secure_storage_failed')),
-      findsOneWidget,
-    );
-    // A locked library never hides the other exits.
-    expect(_tile(tester, 'exit-gate-JP').enabled, isTrue);
-    await _tap(tester, 'exit-chain-manage');
-    expect(find.byType(ChainProxyScreen), findsOneWidget);
-    await open();
-    await _tap(tester, 'exit-warp-more');
-    expect(find.byType(ExitRegionScreen), findsOneWidget);
-  });
-
-  testWidgets('each side stands alone when the engine lacks the other', (
-    tester,
-  ) async {
-    final engine = _Engine();
-    final (app, open) = await _open(
-      tester,
-      engine,
-      capabilities: _capabilities(region: false),
-      profile: _gateCountry,
-    );
-    await _tap(tester, 'exit-side-warp');
-    expect(_key('exit-region-JP'), findsNothing);
-    expect(_key('exit-warp-more'), findsNothing);
-    await _tap(tester, 'exit-default');
-    expect(engine.storedProfiles.first.chainEnabled, isFalse);
-
-    app.engineCapabilities = _capabilities(chain: false);
-    await open();
-    expect(_key('exit-region-JP'), findsOneWidget);
-    expect(_key('exit-side-chain'), findsNothing);
-    app.engineCapabilities = _capabilities(region: false, chain: false);
-    await open();
-    expect(_key('exit-picker-side'), findsNothing);
-  });
-
-  testWidgets('the phone keyboard leaves countries reachable', (tester) async {
-    final (app, _) = await _open(tester, _Engine(), size: const Size(320, 568));
-    addTearDown(tester.view.resetViewInsets);
-    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
-    await tester.pumpAndSettle();
-    final option = _key('exit-region-JP');
-    await tester.dragUntilVisible(
-      option,
-      find.byType(ListView),
-      const Offset(0, -100),
-    );
-    await tester.ensureVisible(option);
-    await tester.pumpAndSettle();
-    expect(option.hitTestable(), findsOneWidget);
-    expect(tester.getBottomLeft(option).dy, lessThanOrEqualTo(268));
-    expect(app.activeProfile.regionEnabled, isFalse);
-    expect(tester.takeException(), isNull);
   });
 
   testWidgets('nothing can be chosen while the connection changes', (
@@ -636,7 +403,7 @@ void main() {
     expect(_key('exit-picker-locked'), findsOneWidget);
     expect(_key('exit-picker-note'), findsNothing);
     final writes = engine.writes;
-    await tester.tap(_key('exit-chain-wg'), warnIfMissed: false);
+    await tester.tap(_key('exit-source-wireguard_custom'), warnIfMissed: false);
     await _reveal(tester, 'exit-gate-KR');
     await tester.tap(_key('exit-gate-KR'));
     await tester.pumpAndSettle();

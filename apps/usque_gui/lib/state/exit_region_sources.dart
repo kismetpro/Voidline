@@ -44,6 +44,7 @@ class ExitRegionSources extends ChangeNotifier {
 
   /// Recently tested VPN Gate nodes per country.
   Map<String, int> get gateCountries => _gate;
+  Map<String, int> get protonCountries => _proton;
 
   bool get _torEnabled => app.engineCapabilities?.chainTor == true;
   bool get ready => _gate.isNotEmpty || _proton.isNotEmpty || _torEnabled;
