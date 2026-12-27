@@ -106,7 +106,9 @@ class UsqueVpnService : VpnService() {
             Thread(task, "usque-android-status").apply { isDaemon = true }
         }
     private val connectionGeneration = AtomicLong()
+
     @Volatile private var startingGeneration = -1L
+
     private val generationOwner =
         GenerationOwnerDispatcher(
             isCurrent = ::isCurrent,
