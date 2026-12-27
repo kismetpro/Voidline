@@ -111,9 +111,9 @@ void main() {
           ..addFont(rootBundle.load('assets/fonts/Manrope-Bold.ttf')))
         .load();
     await _loadPlatformFallbackFonts();
-    await (FontLoader('SpaceGrotesk')
-          ..addFont(rootBundle.load('assets/fonts/SpaceGrotesk-Medium.ttf')))
-        .load();
+    await (FontLoader(
+      'SpaceGrotesk',
+    )..addFont(rootBundle.load('assets/fonts/SpaceGrotesk-Medium.ttf'))).load();
   });
 
   testWidgets('the Home settings action remains reachable in every locale', (

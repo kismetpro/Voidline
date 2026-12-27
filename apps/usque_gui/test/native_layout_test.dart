@@ -24,34 +24,32 @@ Widget _host(Widget child, {bool dark = false}) => MaterialApp(
 );
 
 void main() {
-  testWidgets(
-    'Windows home opens Settings from the connection panel',
-    (tester) async {
-      tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(1280, 900);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      addTearDown(tester.view.resetPhysicalSize);
-      final app = AppController(WorkflowEngine())
-        ..localePreference = LocalePreference.simplifiedChinese;
-      addTearDown(app.dispose);
-      await tester.pumpWidget(workflowHost(app));
-      await tester.pumpAndSettle();
-      expect(
-        find.descendant(of: find.byType(HomeScreen), matching: find.text('首页')),
-        findsNothing,
-      );
-      expect(find.byType(NavigationRail), findsNothing);
-      expect(tester.getTopLeft(find.byType(Panel).first).dy, 32);
-      await tester.tap(find.byKey(const ValueKey('home-settings')));
-      await tester.pumpAndSettle();
-      expect(
-        find.descendant(of: find.byType(PageFrame), matching: find.text('设置')),
-        findsOneWidget,
-      );
-      await tester.pumpWidget(const SizedBox.shrink());
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.windows),
-  );
+  testWidgets('Windows home opens Settings from the connection panel', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1280, 900);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final app = AppController(WorkflowEngine())
+      ..localePreference = LocalePreference.simplifiedChinese;
+    addTearDown(app.dispose);
+    await tester.pumpWidget(workflowHost(app));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: find.byType(HomeScreen), matching: find.text('首页')),
+      findsNothing,
+    );
+    expect(find.byType(NavigationRail), findsNothing);
+    expect(tester.getTopLeft(find.byType(Panel).first).dy, 32);
+    await tester.tap(find.byKey(const ValueKey('home-settings')));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: find.byType(PageFrame), matching: find.text('设置')),
+      findsOneWidget,
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets(
     'Home omits quality and diagnostics in every phase and Settings opens both',

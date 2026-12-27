@@ -84,27 +84,25 @@ void main() {
     variant: TargetPlatformVariant.only(TargetPlatform.windows),
   );
 
-  testWidgets(
-    'a narrow Windows window stacks the desktop sections',
-    (tester) async {
-      for (final width in const [520.0, 600.0, 759.0]) {
-        await _home(tester, Size(width, 900));
-        for (final key in [
-          'home-tun-switch',
-          'home-system-proxy-switch',
-          'home-exit-location',
-        ]) {
-          expect(find.byKey(ValueKey(key)), findsOneWidget, reason: key);
-        }
-        expect(
-          find.byKey(const ValueKey('mobile-connection-section')),
-          findsNothing,
-        );
-        expect(tester.takeException(), isNull);
+  testWidgets('a narrow Windows window stacks the desktop sections', (
+    tester,
+  ) async {
+    for (final width in const [520.0, 600.0, 759.0]) {
+      await _home(tester, Size(width, 900));
+      for (final key in [
+        'home-tun-switch',
+        'home-system-proxy-switch',
+        'home-exit-location',
+      ]) {
+        expect(find.byKey(ValueKey(key)), findsOneWidget, reason: key);
       }
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.windows),
-  );
+      expect(
+        find.byKey(const ValueKey('mobile-connection-section')),
+        findsNothing,
+      );
+      expect(tester.takeException(), isNull);
+    }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('narrow Android keeps the phone layout', (tester) async {
     await _home(tester, const Size(390, 900));

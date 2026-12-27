@@ -165,174 +165,156 @@ void main() {
     variant: TargetPlatformVariant.only(TargetPlatform.macOS),
   );
 
-  testWidgets(
-    'Quit drains queued account saves before requesting cleanup',
-    (tester) async {
-      final engine = _QueuedWritesEngine();
-      final app = AppController(engine);
-      await app.initialize();
-      addTearDown(app.dispose);
-      app.renameProfile(app.activeProfileId, 'first');
-      app.renameProfile(app.activeProfileId, 'second');
-      final quitting = app.disconnectForExit();
-      await tester.pump();
-      expect(engine.renames, hasLength(1));
-      engine.renames.first.complete();
-      await tester.pump();
-      expect(engine.renames, hasLength(2));
-      engine.renames.last.complete();
-      await tester.pump();
-      expect(engine.attempts, hasLength(1));
-      engine.attempts.single.complete(
-        const EngineSnapshot(phase: ConnectionPhase.disconnected),
-      );
-      await quitting;
-      expect(engine.operations, [
-        'rename:first',
-        'rename:second',
-        'disconnect',
-      ]);
-      expect(engine.storedProfiles.single.name, 'second');
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
-  );
+  testWidgets('Quit drains queued account saves before requesting cleanup', (
+    tester,
+  ) async {
+    final engine = _QueuedWritesEngine();
+    final app = AppController(engine);
+    await app.initialize();
+    addTearDown(app.dispose);
+    app.renameProfile(app.activeProfileId, 'first');
+    app.renameProfile(app.activeProfileId, 'second');
+    final quitting = app.disconnectForExit();
+    await tester.pump();
+    expect(engine.renames, hasLength(1));
+    engine.renames.first.complete();
+    await tester.pump();
+    expect(engine.renames, hasLength(2));
+    engine.renames.last.complete();
+    await tester.pump();
+    expect(engine.attempts, hasLength(1));
+    engine.attempts.single.complete(
+      const EngineSnapshot(phase: ConnectionPhase.disconnected),
+    );
+    await quitting;
+    expect(engine.operations, ['rename:first', 'rename:second', 'disconnect']);
+    expect(engine.storedProfiles.single.name, 'second');
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
-  testWidgets(
-    'Quit drains proxy credentials queued behind an account save',
-    (tester) async {
-      final engine = _QueuedWritesEngine();
-      final app = AppController(engine);
-      await app.initialize();
-      addTearDown(app.dispose);
-      app.renameProfile(app.activeProfileId, 'Before Quit');
-      final credentials = app.updateProxyAuth(
-        username: 'test',
-        password: 'test',
-      );
-      final quitting = app.disconnectForExit();
-      await tester.pump();
-      expect(engine.operations, ['rename:Before Quit']);
-      expect(engine.attempts, isEmpty);
-      engine.renames.single.complete();
-      await tester.pump();
-      expect(await credentials, isTrue);
-      expect(engine.operations, [
-        'rename:Before Quit',
-        'proxy-auth',
-        'disconnect',
-      ]);
-      engine.attempts.single.complete(
-        const EngineSnapshot(phase: ConnectionPhase.disconnected),
-      );
-      await quitting;
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
-  );
+  testWidgets('Quit drains proxy credentials queued behind an account save', (
+    tester,
+  ) async {
+    final engine = _QueuedWritesEngine();
+    final app = AppController(engine);
+    await app.initialize();
+    addTearDown(app.dispose);
+    app.renameProfile(app.activeProfileId, 'Before Quit');
+    final credentials = app.updateProxyAuth(username: 'test', password: 'test');
+    final quitting = app.disconnectForExit();
+    await tester.pump();
+    expect(engine.operations, ['rename:Before Quit']);
+    expect(engine.attempts, isEmpty);
+    engine.renames.single.complete();
+    await tester.pump();
+    expect(await credentials, isTrue);
+    expect(engine.operations, [
+      'rename:Before Quit',
+      'proxy-auth',
+      'disconnect',
+    ]);
+    engine.attempts.single.complete(
+      const EngineSnapshot(phase: ConnectionPhase.disconnected),
+    );
+    await quitting;
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
-  testWidgets(
-    'Quit fences Save from an already-open account rename dialog',
-    (tester) async {
-      final engine = _QueuedWritesEngine();
-      final app = AppController(engine);
-      await app.initialize();
-      final bridge = PlatformShellBridge(app);
-      addTearDown(() {
-        bridge.dispose();
-        app.dispose();
-      });
-      final originalName = app.activeProfile.name;
-      await tester.pumpWidget(
-        workflowHost(
-          app,
-          home: Scaffold(body: AccountsScreen(controller: app)),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find.byKey(ValueKey('profile-menu-${app.activeProfileId}')),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Rename account'));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField), 'Late rename');
+  testWidgets('Quit fences Save from an already-open account rename dialog', (
+    tester,
+  ) async {
+    final engine = _QueuedWritesEngine();
+    final app = AppController(engine);
+    await app.initialize();
+    final bridge = PlatformShellBridge(app);
+    addTearDown(() {
+      bridge.dispose();
+      app.dispose();
+    });
+    final originalName = app.activeProfile.name;
+    await tester.pumpWidget(
+      workflowHost(
+        app,
+        home: Scaffold(body: AccountsScreen(controller: app)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(ValueKey('profile-menu-${app.activeProfileId}')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rename account'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Late rename');
 
-      var quitCompleted = false;
-      final quitting = _requestQuit(tester).then((value) {
-        quitCompleted = true;
-        return value;
-      });
-      await tester.pump();
-      expect(engine.attempts, hasLength(1));
-      await tester.tap(find.text('Save'));
-      await tester.pumpAndSettle();
-      engine.attempts.single.complete(
-        const EngineSnapshot(phase: ConnectionPhase.disconnected),
+    var quitCompleted = false;
+    final quitting = _requestQuit(tester).then((value) {
+      quitCompleted = true;
+      return value;
+    });
+    await tester.pump();
+    expect(engine.attempts, hasLength(1));
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    engine.attempts.single.complete(
+      const EngineSnapshot(phase: ConnectionPhase.disconnected),
+    );
+    await tester.pump();
+    try {
+      expect(
+        quitCompleted && engine.renames.any((save) => !save.isCompleted),
+        isFalse,
+        reason: 'Native Quit must not acknowledge an outstanding Save.',
       );
-      await tester.pump();
-      try {
-        expect(
-          quitCompleted && engine.renames.any((save) => !save.isCompleted),
-          isFalse,
-          reason: 'Native Quit must not acknowledge an outstanding Save.',
-        );
-        expect(engine.renames, isEmpty);
-        expect(app.activeProfile.name, originalName);
-        expect(await quitting, {'cleanup_complete': true});
-      } finally {
-        for (final save in engine.renames) {
-          if (!save.isCompleted) save.complete();
-        }
-        await app.flushProfileWrites();
+      expect(engine.renames, isEmpty);
+      expect(app.activeProfile.name, originalName);
+      expect(await quitting, {'cleanup_complete': true});
+    } finally {
+      for (final save in engine.renames) {
+        if (!save.isCompleted) save.complete();
       }
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
-  );
-
-  testWidgets(
-    'failed Quit restores Save in the already-open account dialog',
-    (tester) async {
-      final engine = _CleanupEngine();
-      final app = AppController(engine);
-      await app.initialize();
-      addTearDown(app.dispose);
-      await tester.pumpWidget(
-        workflowHost(
-          app,
-          home: Scaffold(body: AccountsScreen(controller: app)),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find.byKey(ValueKey('profile-menu-${app.activeProfileId}')),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Rename account'));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField), 'Keep my edit');
-      final quitting = app.disconnectForExit();
-      final denied = expectLater(quitting, throwsA(isA<EngineException>()));
-      await tester.pump();
-      final saveButton = find.widgetWithText(FilledButton, 'Save');
-      expect(tester.widget<FilledButton>(saveButton).onPressed, isNull);
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await tester.pump();
-      expect(find.byType(TextField), findsOneWidget);
-      engine.attempts.single.completeError(
-        const EngineException(
-          'DISCONNECT_CLEANUP_FAILED',
-          'Permission denied.',
-        ),
-      );
-      await denied;
-      await tester.pump();
-      expect(tester.widget<FilledButton>(saveButton).onPressed, isNotNull);
-      await tester.tap(saveButton);
-      await tester.pumpAndSettle();
       await app.flushProfileWrites();
-      expect(engine.storedProfiles.single.name, 'Keep my edit');
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
-  );
+    }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets('failed Quit restores Save in the already-open account dialog', (
+    tester,
+  ) async {
+    final engine = _CleanupEngine();
+    final app = AppController(engine);
+    await app.initialize();
+    addTearDown(app.dispose);
+    await tester.pumpWidget(
+      workflowHost(
+        app,
+        home: Scaffold(body: AccountsScreen(controller: app)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(ValueKey('profile-menu-${app.activeProfileId}')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rename account'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Keep my edit');
+    final quitting = app.disconnectForExit();
+    final denied = expectLater(quitting, throwsA(isA<EngineException>()));
+    await tester.pump();
+    final saveButton = find.widgetWithText(FilledButton, 'Save');
+    expect(tester.widget<FilledButton>(saveButton).onPressed, isNull);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(find.byType(TextField), findsOneWidget);
+    engine.attempts.single.completeError(
+      const EngineException('DISCONNECT_CLEANUP_FAILED', 'Permission denied.'),
+    );
+    await denied;
+    await tester.pump();
+    expect(tester.widget<FilledButton>(saveButton).onPressed, isNotNull);
+    await tester.tap(saveButton);
+    await tester.pumpAndSettle();
+    await app.flushProfileWrites();
+    expect(engine.storedProfiles.single.name, 'Keep my edit');
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
   testWidgets(
     'Quit rejects direct account network and scene writes during cleanup',

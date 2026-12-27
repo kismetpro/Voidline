@@ -248,101 +248,96 @@ void main() {
     (size: const Size(812, 375), dark: false, scale: 2.0, zh: false),
     (size: const Size(1280, 720), dark: true, scale: 2.0, zh: true),
   ]) {
-    testWidgets(
-      'L4 hint follows selected draft and wraps: $scenario',
-      (tester) async {
-        tester.view.physicalSize = scenario.size;
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
-        final controller = AppController(FakeEngineClient())
-          ..localePreference = scenario.zh
-              ? LocalePreference.simplifiedChinese
-              : LocalePreference.english
-          ..engineCapabilities = const EngineCapabilities(
-            tlsFingerprints: TlsFingerprint.values,
-            automaticEndpoints: true,
-            l4Tcp: true,
-            l4TunTcp: true,
-            l4DnsConversion: true,
-          );
-        addTearDown(controller.dispose);
-        await tester.pumpWidget(
-          workflowHost(
-            controller,
-            dark: scenario.dark,
-            scale: scenario.scale,
-            reducedMotion: scenario.scale > 1,
-            home: AdvancedSettingsScreen(controller: controller),
-          ),
+    testWidgets('L4 hint follows selected draft and wraps: $scenario', (
+      tester,
+    ) async {
+      tester.view.physicalSize = scenario.size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final controller = AppController(FakeEngineClient())
+        ..localePreference = scenario.zh
+            ? LocalePreference.simplifiedChinese
+            : LocalePreference.english
+        ..engineCapabilities = const EngineCapabilities(
+          tlsFingerprints: TlsFingerprint.values,
+          automaticEndpoints: true,
+          l4Tcp: true,
+          l4TunTcp: true,
+          l4DnsConversion: true,
         );
-        await tester.pumpAndSettle();
-        await tester.scrollUntilVisible(
-          find.byType(SegmentedButton<String>),
-          200,
-          scrollable: find.byType(Scrollable).first,
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        workflowHost(
+          controller,
+          dark: scenario.dark,
+          scale: scenario.scale,
+          reducedMotion: scenario.scale > 1,
+          home: AdvancedSettingsScreen(controller: controller),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.byType(SegmentedButton<String>),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      final hint = find.byKey(const ValueKey('l4-transport-hint'));
+      expect(hint, findsNothing);
+      const labels = {
+        'automatic': 'automatic',
+        'http3': 'http3',
+        'http2': 'http2',
+        'l4': 'l4_mode',
+      };
+      for (final mode in [
+        'http3',
+        'http2',
+        'automatic',
+        'l4',
+        'automatic',
+        'l4',
+        'http2',
+      ]) {
+        final segment = find.descendant(
+          of: find.byType(SegmentedButton<String>),
+          matching: find.text(controller.strings.get(labels[mode]!)),
         );
+        await tester.ensureVisible(segment);
         await tester.pumpAndSettle();
-        final hint = find.byKey(const ValueKey('l4-transport-hint'));
-        expect(hint, findsNothing);
-        const labels = {
-          'automatic': 'automatic',
-          'http3': 'http3',
-          'http2': 'http2',
-          'l4': 'l4_mode',
-        };
-        for (final mode in [
-          'http3',
-          'http2',
-          'automatic',
-          'l4',
-          'automatic',
-          'l4',
-          'http2',
-        ]) {
-          final segment = find.descendant(
-            of: find.byType(SegmentedButton<String>),
-            matching: find.text(controller.strings.get(labels[mode]!)),
-          );
-          await tester.ensureVisible(segment);
-          await tester.pumpAndSettle();
-          await tester.tap(segment);
+        await tester.tap(segment);
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<SegmentedButton<String>>(
+                find.byType(SegmentedButton<String>),
+              )
+              .selected,
+          {mode},
+        );
+        expect(
+          find.text(controller.strings.get('l4_explanation')),
+          findsNothing,
+        );
+        expect(hint, mode == 'l4' ? findsOneWidget : findsNothing);
+        if (mode == 'l4') {
+          await tester.ensureVisible(hint);
           await tester.pumpAndSettle();
           expect(
-            tester
-                .widget<SegmentedButton<String>>(
-                  find.byType(SegmentedButton<String>),
-                )
-                .selected,
-            {mode},
+            tester.getSemantics(hint).getSemanticsData().label,
+            controller.strings.get('l4_transport_hint'),
           );
-          expect(
-            find.text(controller.strings.get('l4_explanation')),
-            findsNothing,
-          );
-          expect(hint, mode == 'l4' ? findsOneWidget : findsNothing);
-          if (mode == 'l4') {
-            await tester.ensureVisible(hint);
-            await tester.pumpAndSettle();
-            expect(
-              tester.getSemantics(hint).getSemanticsData().label,
-              controller.strings.get('l4_transport_hint'),
-            );
-            expect(
-              tester.widget<Semantics>(hint).properties.liveRegion,
-              isTrue,
-            );
-            final rect = tester.getRect(hint);
-            expect(rect.left, greaterThanOrEqualTo(0));
-            expect(rect.right, lessThanOrEqualTo(scenario.size.width));
-          }
-          // Selection is only a draft until Save; the helper never changes settings.
-          expect(controller.sharedNetwork.dataPlane, DataPlaneMode.connectIp);
-          expect(tester.takeException(), isNull);
+          expect(tester.widget<Semantics>(hint).properties.liveRegion, isTrue);
+          final rect = tester.getRect(hint);
+          expect(rect.left, greaterThanOrEqualTo(0));
+          expect(rect.right, lessThanOrEqualTo(scenario.size.width));
         }
-      },
-      semanticsEnabled: true,
-    );
+        // Selection is only a draft until Save; the helper never changes settings.
+        expect(controller.sharedNetwork.dataPlane, DataPlaneMode.connectIp);
+        expect(tester.takeException(), isNull);
+      }
+    }, semanticsEnabled: true);
   }
 
   testWidgets(
@@ -379,54 +374,50 @@ void main() {
   );
 
   for (final platform in [TargetPlatform.windows, TargetPlatform.android]) {
-    testWidgets(
-      'L4 helper follows keyboard and D-pad selection on $platform',
-      (tester) async {
-        tester.view.physicalSize = const Size(420, 900);
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
-        final controller = AppController(FakeEngineClient())
-          ..engineCapabilities = const EngineCapabilities(
-            tlsFingerprints: TlsFingerprint.values,
-            automaticEndpoints: true,
-            l4Tcp: true,
-            l4TunTcp: true,
-            l4DnsConversion: true,
-          );
-        addTearDown(controller.dispose);
-        await tester.pumpWidget(
-          workflowHost(
-            controller,
-            home: AdvancedSettingsScreen(controller: controller),
-          ),
+    testWidgets('L4 helper follows keyboard and D-pad selection on $platform', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(420, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final controller = AppController(FakeEngineClient())
+        ..engineCapabilities = const EngineCapabilities(
+          tlsFingerprints: TlsFingerprint.values,
+          automaticEndpoints: true,
+          l4Tcp: true,
+          l4TunTcp: true,
+          l4DnsConversion: true,
         );
-        await tester.pumpAndSettle();
-        final selector = find.byType(SegmentedButton<String>);
-        final l4 = find.descendant(
-          of: selector,
-          matching: find.text(controller.strings.get('l4_mode')),
-        );
-        await tester.ensureVisible(l4);
-        await tester.pumpAndSettle();
-        Focus.of(tester.element(l4)).requestFocus();
-        await tester.pump();
-        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-        await tester.pumpAndSettle();
-        expect(tester.widget<SegmentedButton<String>>(selector).selected, {
-          'l4',
-        });
-        expect(find.byKey(const ValueKey('l4-transport-hint')), findsOneWidget);
-        await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
-        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-        await tester.pumpAndSettle();
-        expect(tester.widget<SegmentedButton<String>>(selector).selected, {
-          'http2',
-        });
-        expect(find.byKey(const ValueKey('l4-transport-hint')), findsNothing);
-        expect(tester.takeException(), isNull);
-      },
-      variant: TargetPlatformVariant.only(platform),
-    );
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        workflowHost(
+          controller,
+          home: AdvancedSettingsScreen(controller: controller),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final selector = find.byType(SegmentedButton<String>);
+      final l4 = find.descendant(
+        of: selector,
+        matching: find.text(controller.strings.get('l4_mode')),
+      );
+      await tester.ensureVisible(l4);
+      await tester.pumpAndSettle();
+      Focus.of(tester.element(l4)).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(tester.widget<SegmentedButton<String>>(selector).selected, {'l4'});
+      expect(find.byKey(const ValueKey('l4-transport-hint')), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(tester.widget<SegmentedButton<String>>(selector).selected, {
+        'http2',
+      });
+      expect(find.byKey(const ValueKey('l4-transport-hint')), findsNothing);
+      expect(tester.takeException(), isNull);
+    }, variant: TargetPlatformVariant.only(platform));
   }
 }

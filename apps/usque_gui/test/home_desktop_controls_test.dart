@@ -112,122 +112,113 @@ Future<AppController> _app(
 Finder _toggle(String kind) => find.byKey(ValueKey('home-$kind-switch'));
 
 void main() {
-  testWidgets(
-    'TUN saves only its field and waits for confirmation',
-    (tester) async {
-      final engine = _ControlsEngine();
-      final original = UsqueProfile.defaultProfile().copyWith(
-        mtu: 1400,
-        endpointPort: 8443,
-        proxy: const ProxySettings(httpPort: 9090, systemProxy: true),
-      );
-      final app = await _app(tester, engine, profile: original);
-      // The compact switcher no longer uses a scrolling list surface.
-      expect(find.byType(ContentList), findsNothing);
-      expect(tester.getSize(_toggle('tun')).height, greaterThan(0));
-      engine.saveBarrier = Completer();
-      await tester.tap(_toggle('tun'));
-      await tester.pump();
-      expect(engine.edits, hasLength(1));
-      expect(engine.edits.single.$2, ['frontends.tunnel']);
-      expect(engine.edits.single.$1.frontends.tunnel, isFalse);
-      expect(engine.edits.single.$1.mtu, 1400);
-      expect(engine.edits.single.$1.endpointPort, 8443);
-      expect(engine.edits.single.$1.proxy.httpPort, 9090);
-      expect(engine.edits.single.$1.proxy.systemProxy, isTrue);
-      expect(tester.widget<Switch>(_toggle('tun')).value, isTrue);
-      expect(tester.widget<Switch>(_toggle('tun')).onChanged, isNull);
-      expect(tester.widget<Switch>(_toggle('system-proxy')).onChanged, isNull);
-      engine.saveBarrier!.complete();
-      await tester.pumpAndSettle();
-      expect(app.activeProfile.frontends.tunnel, isFalse);
-      expect(tester.widget<Switch>(_toggle('tun')).value, isFalse);
-      expect(engine.calls, isNot(contains('connect')));
-      expect(engine.calls, isNot(contains('retry')));
-      expect(engine.calls, isNot(contains('disconnect')));
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.windows),
-  );
+  testWidgets('TUN saves only its field and waits for confirmation', (
+    tester,
+  ) async {
+    final engine = _ControlsEngine();
+    final original = UsqueProfile.defaultProfile().copyWith(
+      mtu: 1400,
+      endpointPort: 8443,
+      proxy: const ProxySettings(httpPort: 9090, systemProxy: true),
+    );
+    final app = await _app(tester, engine, profile: original);
+    // The compact switcher no longer uses a scrolling list surface.
+    expect(find.byType(ContentList), findsNothing);
+    expect(tester.getSize(_toggle('tun')).height, greaterThan(0));
+    engine.saveBarrier = Completer();
+    await tester.tap(_toggle('tun'));
+    await tester.pump();
+    expect(engine.edits, hasLength(1));
+    expect(engine.edits.single.$2, ['frontends.tunnel']);
+    expect(engine.edits.single.$1.frontends.tunnel, isFalse);
+    expect(engine.edits.single.$1.mtu, 1400);
+    expect(engine.edits.single.$1.endpointPort, 8443);
+    expect(engine.edits.single.$1.proxy.httpPort, 9090);
+    expect(engine.edits.single.$1.proxy.systemProxy, isTrue);
+    expect(tester.widget<Switch>(_toggle('tun')).value, isTrue);
+    expect(tester.widget<Switch>(_toggle('tun')).onChanged, isNull);
+    expect(tester.widget<Switch>(_toggle('system-proxy')).onChanged, isNull);
+    engine.saveBarrier!.complete();
+    await tester.pumpAndSettle();
+    expect(app.activeProfile.frontends.tunnel, isFalse);
+    expect(tester.widget<Switch>(_toggle('tun')).value, isFalse);
+    expect(engine.calls, isNot(contains('connect')));
+    expect(engine.calls, isNot(contains('retry')));
+    expect(engine.calls, isNot(contains('disconnect')));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
-  testWidgets(
-    'system proxy preserves listeners and requires HTTP',
-    (tester) async {
-      final engine = _ControlsEngine();
-      final defaults = UsqueProfile.defaultProfile();
-      final profile = defaults.copyWith(
-        frontends: defaults.frontends.copyWith(http: true, socks5: true),
-        proxy: const ProxySettings(httpPort: 9090, socksPort: 1180),
-      );
-      final app = await _app(tester, engine, profile: profile);
-      expect(find.text(app.strings.get('home_tun_hint')), findsOneWidget);
-      expect(
-        find.text(app.strings.get('home_system_proxy_hint')),
-        findsOneWidget,
-      );
-      await tester.tap(_toggle('system-proxy'));
-      await tester.pumpAndSettle();
-      expect(engine.edits.single.$2, ['proxy.system_proxy']);
-      expect(app.activeProfile.proxy.systemProxy, isTrue);
-      expect(app.activeProfile.proxy.httpPort, 9090);
-      expect(app.activeProfile.proxy.socksPort, 1180);
-      await tester.pumpWidget(const SizedBox());
+  testWidgets('system proxy preserves listeners and requires HTTP', (
+    tester,
+  ) async {
+    final engine = _ControlsEngine();
+    final defaults = UsqueProfile.defaultProfile();
+    final profile = defaults.copyWith(
+      frontends: defaults.frontends.copyWith(http: true, socks5: true),
+      proxy: const ProxySettings(httpPort: 9090, socksPort: 1180),
+    );
+    final app = await _app(tester, engine, profile: profile);
+    expect(find.text(app.strings.get('home_tun_hint')), findsOneWidget);
+    expect(
+      find.text(app.strings.get('home_system_proxy_hint')),
+      findsOneWidget,
+    );
+    await tester.tap(_toggle('system-proxy'));
+    await tester.pumpAndSettle();
+    expect(engine.edits.single.$2, ['proxy.system_proxy']);
+    expect(app.activeProfile.proxy.systemProxy, isTrue);
+    expect(app.activeProfile.proxy.httpPort, 9090);
+    expect(app.activeProfile.proxy.socksPort, 1180);
+    await tester.pumpWidget(const SizedBox());
 
-      final blockedEngine = _ControlsEngine();
-      final blocked = await _app(
-        tester,
-        blockedEngine,
-        profile: profile.copyWith(
-          frontends: profile.frontends.copyWith(http: false),
-        ),
-      );
-      expect(tester.widget<Switch>(_toggle('system-proxy')).onChanged, isNull);
-      expect(blockedEngine.edits, isEmpty);
-      expect(
-        find.text(blocked.strings.get('home_system_proxy_hint')),
-        findsNothing,
-      );
-      for (final key in ['home_tun_hint', 'home_system_proxy_requires_http']) {
-        final hint = find.text(blocked.strings.get(key));
-        expect(hint, findsOneWidget);
-        final element = hint.evaluate().single;
-        expect(element.findAncestorWidgetOfExactType<ActionRow>(), isNull);
-        expect(element.findAncestorWidgetOfExactType<TextButton>(), isNull);
-      }
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.windows),
-  );
+    final blockedEngine = _ControlsEngine();
+    final blocked = await _app(
+      tester,
+      blockedEngine,
+      profile: profile.copyWith(
+        frontends: profile.frontends.copyWith(http: false),
+      ),
+    );
+    expect(tester.widget<Switch>(_toggle('system-proxy')).onChanged, isNull);
+    expect(blockedEngine.edits, isEmpty);
+    expect(
+      find.text(blocked.strings.get('home_system_proxy_hint')),
+      findsNothing,
+    );
+    for (final key in ['home_tun_hint', 'home_system_proxy_requires_http']) {
+      final hint = find.text(blocked.strings.get(key));
+      expect(hint, findsOneWidget);
+      final element = hint.evaluate().single;
+      expect(element.findAncestorWidgetOfExactType<ActionRow>(), isNull);
+      expect(element.findAncestorWidgetOfExactType<TextButton>(), isNull);
+    }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
-  testWidgets(
-    'save rejection retains switch; application failure is visible',
-    (tester) async {
-      final engine = _ControlsEngine();
-      final app = await _app(tester, engine);
-      engine.saveFailure = const EngineException(
-        'NETWORK_SETTINGS_SAVE_FAILED',
-        'failed',
-      );
-      await tester.tap(_toggle('tun'));
-      await tester.pumpAndSettle();
-      expect(app.activeProfile.frontends.tunnel, isTrue);
-      expect(tester.widget<Switch>(_toggle('tun')).value, isTrue);
-      expect(
-        find.text(app.strings.get('settings_save_failed')),
-        findsOneWidget,
-      );
-      engine.saveFailure = null;
-      engine.applyStatus = NetworkSettingsApplyStatus.failed;
-      await tester.tap(_toggle('tun'));
-      await tester.pumpAndSettle();
-      expect(app.activeProfile.frontends.tunnel, isFalse);
-      expect(find.text(app.strings.get('settings_failed')), findsOneWidget);
-      expect(
-        find.byKey(const ValueKey('home-controls-reconnect')),
-        findsOneWidget,
-      );
-      expect(find.text(app.strings.get('settings_applied')), findsNothing);
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.windows),
-  );
+  testWidgets('save rejection retains switch; application failure is visible', (
+    tester,
+  ) async {
+    final engine = _ControlsEngine();
+    final app = await _app(tester, engine);
+    engine.saveFailure = const EngineException(
+      'NETWORK_SETTINGS_SAVE_FAILED',
+      'failed',
+    );
+    await tester.tap(_toggle('tun'));
+    await tester.pumpAndSettle();
+    expect(app.activeProfile.frontends.tunnel, isTrue);
+    expect(tester.widget<Switch>(_toggle('tun')).value, isTrue);
+    expect(find.text(app.strings.get('settings_save_failed')), findsOneWidget);
+    engine.saveFailure = null;
+    engine.applyStatus = NetworkSettingsApplyStatus.failed;
+    await tester.tap(_toggle('tun'));
+    await tester.pumpAndSettle();
+    expect(app.activeProfile.frontends.tunnel, isFalse);
+    expect(find.text(app.strings.get('settings_failed')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('home-controls-reconnect')),
+      findsOneWidget,
+    );
+    expect(find.text(app.strings.get('settings_applied')), findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   for (final phase in [
     ConnectionPhase.connected,

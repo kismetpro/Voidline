@@ -257,132 +257,127 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   for (final size in const [Size(1280, 900), Size(390, 844)]) {
-    testWidgets(
-      'the row describes every chain state (${size.width})',
-      (tester) async {
-        final engine = _Engine();
-        final app = await _home(tester, engine, size: size);
+    testWidgets('the row describes every chain state (${size.width})', (
+      tester,
+    ) async {
+      final engine = _Engine();
+      final app = await _home(tester, engine, size: size);
 
-        // Nothing about a chain is looked up for another exit.
-        await _show(tester, app, _default);
-        expect(_label(tester), 'Default exit');
-        // The engine reports a country code; the row names it.
-        app.localePreference = LocalePreference.simplifiedChinese;
-        await _show(
-          tester,
-          app,
-          _default,
-          const EngineSnapshot(
-            phase: ConnectionPhase.connected,
-            exit: ExitInfo(countryCode: 'SG', ipv4: '198.51.100.4'),
+      // Nothing about a chain is looked up for another exit.
+      await _show(tester, app, _default);
+      expect(_label(tester), 'Default exit');
+      // The engine reports a country code; the row names it.
+      app.localePreference = LocalePreference.simplifiedChinese;
+      await _show(
+        tester,
+        app,
+        _default,
+        const EngineSnapshot(
+          phase: ConnectionPhase.connected,
+          exit: ExitInfo(countryCode: 'SG', ipv4: '198.51.100.4'),
+        ),
+      );
+      expect(_label(tester), '新加坡');
+      expect(_flag(tester), 'SG');
+      expect(_text(tester, 'home-exit-badge'), 'WARP');
+      app.localePreference = LocalePreference.english;
+      expect((engine.directoryReads, engine.libraryReads), (0, 0));
+
+      await _show(tester, app, _country);
+      expect(_label(tester), 'Japan');
+      expect(_flag(tester), 'JP');
+      expect(_text(tester, 'home-exit-badge'), 'VPN Gate');
+      expect(_text(tester, 'home-exit-detail'), isNull);
+      expect(engine.directoryReads, 0);
+
+      await _show(tester, app, _pinned);
+      expect(_label(tester), 'Japan');
+      expect(_text(tester, 'home-exit-detail'), '203.0.113.7');
+
+      await _show(tester, app, _config);
+      expect(_label(tester), 'Office');
+      expect(_flag(tester), isNull);
+      expect(_text(tester, 'home-exit-badge'), 'WireGuard');
+
+      await _show(
+        tester,
+        app,
+        _country,
+        _gate(
+          ConnectionPhase.connectingH3,
+          'negotiating',
+          attempt: 2,
+          candidates: 8,
+        ),
+      );
+      expect(_label(tester), 'Japan');
+      expect(_text(tester, 'home-exit-badge'), 'VPN Gate');
+      expect(_text(tester, 'home-exit-detail'), 'Server 2 of 8');
+
+      // The measured country wins over the one the directory lists.
+      await _show(
+        tester,
+        app,
+        _country,
+        _gate(
+          ConnectionPhase.connected,
+          'connected',
+          exit: const ExitInfo(
+            country: 'Singapore',
+            countryCode: 'SG',
+            ipv4: '198.51.100.4',
           ),
-        );
-        expect(_label(tester), '新加坡');
-        expect(_flag(tester), 'SG');
-        expect(_text(tester, 'home-exit-badge'), 'WARP');
-        app.localePreference = LocalePreference.english;
-        expect((engine.directoryReads, engine.libraryReads), (0, 0));
+        ),
+      );
+      expect(_label(tester), 'Singapore');
+      expect(_flag(tester), 'SG');
+      expect(_text(tester, 'home-exit-detail'), '198.51.100.4');
 
-        await _show(tester, app, _country);
-        expect(_label(tester), 'Japan');
-        expect(_flag(tester), 'JP');
-        expect(_text(tester, 'home-exit-badge'), 'VPN Gate');
-        expect(_text(tester, 'home-exit-detail'), isNull);
-        expect(engine.directoryReads, 0);
+      await _show(
+        tester,
+        app,
+        _country,
+        _gate(ConnectionPhase.connected, 'connected'),
+      );
+      expect(_label(tester), 'Japan');
+      expect(
+        _text(tester, 'home-exit-detail'),
+        app.strings.get('exit_unconfirmed'),
+      );
 
-        await _show(tester, app, _pinned);
-        expect(_label(tester), 'Japan');
-        expect(_text(tester, 'home-exit-detail'), '203.0.113.7');
-
-        await _show(tester, app, _config);
-        expect(_label(tester), 'Office');
-        expect(_flag(tester), isNull);
-        expect(_text(tester, 'home-exit-badge'), 'WireGuard');
-
-        await _show(
-          tester,
-          app,
-          _country,
-          _gate(
-            ConnectionPhase.connectingH3,
-            'negotiating',
-            attempt: 2,
-            candidates: 8,
-          ),
-        );
-        expect(_label(tester), 'Japan');
-        expect(_text(tester, 'home-exit-badge'), 'VPN Gate');
-        expect(_text(tester, 'home-exit-detail'), 'Server 2 of 8');
-
-        // The measured country wins over the one the directory lists.
-        await _show(
-          tester,
-          app,
-          _country,
-          _gate(
-            ConnectionPhase.connected,
-            'connected',
-            exit: const ExitInfo(
-              country: 'Singapore',
-              countryCode: 'SG',
-              ipv4: '198.51.100.4',
-            ),
-          ),
-        );
-        expect(_label(tester), 'Singapore');
-        expect(_flag(tester), 'SG');
-        expect(_text(tester, 'home-exit-detail'), '198.51.100.4');
-
-        await _show(
-          tester,
-          app,
-          _country,
-          _gate(ConnectionPhase.connected, 'connected'),
-        );
-        expect(_label(tester), 'Japan');
-        expect(
-          _text(tester, 'home-exit-detail'),
-          app.strings.get('exit_unconfirmed'),
-        );
-
-        const live = ChainExitStatus(
-          stage: 'connected',
-          currentProfile: _wireguard,
-        );
-        await _show(
-          tester,
-          app,
-          _config,
-          const EngineSnapshot(
-            phase: ConnectionPhase.connected,
-            exit: ExitInfo(countryCode: 'NL', ipv4: '198.51.100.4'),
-            chainExit: live,
-          ),
-        );
-        expect(_label(tester), 'Netherlands');
-        expect(_text(tester, 'home-exit-badge'), 'WireGuard');
-        expect(_text(tester, 'home-exit-detail'), 'Office · 198.51.100.4');
-        await _show(
-          tester,
-          app,
-          _config,
-          const EngineSnapshot(
-            phase: ConnectionPhase.connected,
-            chainExit: live,
-          ),
-        );
-        expect(_label(tester), 'Office');
-        expect(_flag(tester), isNull);
-        expect(
-          _text(tester, 'home-exit-detail'),
-          app.strings.get('exit_unconfirmed'),
-        );
-        expect(find.byType(Switch), findsNWidgets(size.width < 760 ? 0 : 2));
-        expect(tester.takeException(), isNull);
-        await tester.pumpWidget(const SizedBox.shrink());
-      },
-      variant: _platform(size),
-    );
+      const live = ChainExitStatus(
+        stage: 'connected',
+        currentProfile: _wireguard,
+      );
+      await _show(
+        tester,
+        app,
+        _config,
+        const EngineSnapshot(
+          phase: ConnectionPhase.connected,
+          exit: ExitInfo(countryCode: 'NL', ipv4: '198.51.100.4'),
+          chainExit: live,
+        ),
+      );
+      expect(_label(tester), 'Netherlands');
+      expect(_text(tester, 'home-exit-badge'), 'WireGuard');
+      expect(_text(tester, 'home-exit-detail'), 'Office · 198.51.100.4');
+      await _show(
+        tester,
+        app,
+        _config,
+        const EngineSnapshot(phase: ConnectionPhase.connected, chainExit: live),
+      );
+      expect(_label(tester), 'Office');
+      expect(_flag(tester), isNull);
+      expect(
+        _text(tester, 'home-exit-detail'),
+        app.strings.get('exit_unconfirmed'),
+      );
+      expect(find.byType(Switch), findsNWidgets(size.width < 760 ? 0 : 2));
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }, variant: _platform(size));
 
     testWidgets(
       'a Proton account is shown by the place of its server (${size.width})',
@@ -459,29 +454,27 @@ void main() {
       variant: _platform(size),
     );
 
-    testWidgets(
-      'a new choice replaces the exit that failed (${size.width})',
-      (tester) async {
-        final app = await _home(tester, _Engine(), size: size);
-        final failed = _gate(
-          ConnectionPhase.error,
-          'error',
-          failure: 'timeout',
-          source: 'proxy_node',
-        );
-        await _show(tester, app, _country, failed);
-        expect(_label(tester), 'Japan');
-        // The snapshot still names the Japanese node that failed.
-        await _show(tester, app, (p) => _country(p, 'KR'), failed);
-        expect(_label(tester), 'South Korea');
-        expect(_flag(tester), 'KR');
-        await _show(tester, app, _config, failed);
-        expect(_label(tester), 'Office');
-        expect(_text(tester, 'home-exit-badge'), 'WireGuard');
-        await tester.pumpWidget(const SizedBox.shrink());
-      },
-      variant: _platform(size),
-    );
+    testWidgets('a new choice replaces the exit that failed (${size.width})', (
+      tester,
+    ) async {
+      final app = await _home(tester, _Engine(), size: size);
+      final failed = _gate(
+        ConnectionPhase.error,
+        'error',
+        failure: 'timeout',
+        source: 'proxy_node',
+      );
+      await _show(tester, app, _country, failed);
+      expect(_label(tester), 'Japan');
+      // The snapshot still names the Japanese node that failed.
+      await _show(tester, app, (p) => _country(p, 'KR'), failed);
+      expect(_label(tester), 'South Korea');
+      expect(_flag(tester), 'KR');
+      await _show(tester, app, _config, failed);
+      expect(_label(tester), 'Office');
+      expect(_text(tester, 'home-exit-badge'), 'WireGuard');
+      await tester.pumpWidget(const SizedBox.shrink());
+    }, variant: _platform(size));
   }
 
   testWidgets('only a failure of the exit offers another one', (tester) async {
@@ -578,29 +571,25 @@ void main() {
     }
   });
 
-  testWidgets(
-    'the keyboard opens the picker from the row',
-    (tester) async {
-      final app = await _home(tester, _Engine());
-      await _show(tester, app, _country);
-      Focus.of(
-        tester.element(
-          find
-              .descendant(
-                of: find.byType(HomeExitLocation),
-                matching: find.byType(CountryFlag),
-              )
-              .first,
-        ),
-      ).requestFocus();
-      await tester.pump();
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      await tester.pumpAndSettle();
-      expect(_key('exit-picker-side'), findsOneWidget);
-      await tester.pumpWidget(const SizedBox.shrink());
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.windows),
-  );
+  testWidgets('the keyboard opens the picker from the row', (tester) async {
+    final app = await _home(tester, _Engine());
+    await _show(tester, app, _country);
+    Focus.of(
+      tester.element(
+        find
+            .descendant(
+              of: find.byType(HomeExitLocation),
+              matching: find.byType(CountryFlag),
+            )
+            .first,
+      ),
+    ).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(_key('exit-picker-side'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 }
 
 TargetPlatformVariant _platform(Size size) => TargetPlatformVariant.only(

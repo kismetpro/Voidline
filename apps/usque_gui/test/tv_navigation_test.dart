@@ -58,66 +58,59 @@ void main() {
     variant: TargetPlatformVariant.only(TargetPlatform.android),
   );
 
-  testWidgets(
-    'TV scene and nested account dialog retain independent drafts',
-    (tester) async {
-      final engine = SceneEngine();
-      final app = await pumpWorkflow(
-        tester,
-        engine,
-        section: AppSection.profiles,
-      );
-      app.engineCapabilities = await engine.getCapabilities();
-      await app.scenarios.refresh();
-      final input = TvInputController(isTv: true);
-      addTearDown(input.dispose);
-      await tester.pumpWidget(
-        TvInputHost(controller: input, child: workflowHost(app)),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('scenario-create')));
-      await tester.pumpAndSettle();
-      final scene = find.byKey(const ValueKey('scenario-name'));
-      await tester.tap(scene);
-      await tester.pumpAndSettle();
-      tester.testTextInput.enterText('TV scene draft');
-      await tester.pumpAndSettle();
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      expect(find.byType(ScenarioEditorScreen), findsOneWidget);
-      expect(find.byType(UsqueDialog), findsNothing);
-      await tester.tap(
-        find.byKey(const ValueKey('scenario-account-management')),
-      );
-      await tester.pumpAndSettle();
-      final add = find.text(app.strings.get('new_profile'));
-      await tester.ensureVisible(add);
-      await tester.tap(add);
-      await tester.pumpAndSettle();
-      final name = fieldWithLabel(app.strings.get('profile_name'));
-      expect(tester.testTextInput.isVisible, isFalse);
-      await tester.tap(name);
-      await tester.pumpAndSettle();
-      tester.testTextInput.enterText('TV account draft');
-      await tester.pumpAndSettle();
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      expect(find.byType(UsqueDialog), findsOneWidget);
-      expect(
-        tester.widget<TextField>(name).controller!.text,
-        'TV account draft',
-      );
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      expect(find.byType(UsqueDialog), findsNothing);
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      expect(
-        tester.widget<TextFormField>(scene).controller!.text,
-        'TV scene draft',
-      );
-      await tester.pumpWidget(const SizedBox.shrink());
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.android),
-  );
+  testWidgets('TV scene and nested account dialog retain independent drafts', (
+    tester,
+  ) async {
+    final engine = SceneEngine();
+    final app = await pumpWorkflow(
+      tester,
+      engine,
+      section: AppSection.profiles,
+    );
+    app.engineCapabilities = await engine.getCapabilities();
+    await app.scenarios.refresh();
+    final input = TvInputController(isTv: true);
+    addTearDown(input.dispose);
+    await tester.pumpWidget(
+      TvInputHost(controller: input, child: workflowHost(app)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('scenario-create')));
+    await tester.pumpAndSettle();
+    final scene = find.byKey(const ValueKey('scenario-name'));
+    await tester.tap(scene);
+    await tester.pumpAndSettle();
+    tester.testTextInput.enterText('TV scene draft');
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(ScenarioEditorScreen), findsOneWidget);
+    expect(find.byType(UsqueDialog), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('scenario-account-management')));
+    await tester.pumpAndSettle();
+    final add = find.text(app.strings.get('new_profile'));
+    await tester.ensureVisible(add);
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    final name = fieldWithLabel(app.strings.get('profile_name'));
+    expect(tester.testTextInput.isVisible, isFalse);
+    await tester.tap(name);
+    await tester.pumpAndSettle();
+    tester.testTextInput.enterText('TV account draft');
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(UsqueDialog), findsOneWidget);
+    expect(tester.widget<TextField>(name).controller!.text, 'TV account draft');
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(UsqueDialog), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextFormField>(scene).controller!.text,
+      'TV scene draft',
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 }

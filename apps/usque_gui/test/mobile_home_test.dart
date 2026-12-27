@@ -164,31 +164,29 @@ void main() {
     variant: TargetPlatformVariant.only(TargetPlatform.windows),
   );
 
-  testWidgets(
-    'desktop Home keeps full-width sections as the window resizes',
-    (tester) async {
-      final fixture = _Fixture()..sample(1);
-      await _show(tester, fixture, size: const Size(1100, 900));
-      for (final width in [1100.0, 1179.0, 1180.0, 1280.0]) {
-        tester.view.physicalSize = Size(width, 900);
-        await tester.pumpAndSettle();
-        final reason = 'width=$width';
-        expect(find.byType(NavigationRail), findsNothing);
-        expect(find.byKey(const ValueKey('home-settings')), findsOneWidget);
-        final hero = tester.getRect(
-          find.byKey(const ValueKey('home-desktop-hero')),
-        );
-        final controls = tester.getRect(
-          find.byKey(const ValueKey('home-desktop-controls')),
-        );
-        expect(controls.top, greaterThan(hero.bottom), reason: reason);
-        expect(controls.left, closeTo(hero.left, 0.5), reason: reason);
-        expect(controls.right, closeTo(hero.right, 0.5), reason: reason);
-      }
-      expect(tester.takeException(), isNull);
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.windows),
-  );
+  testWidgets('desktop Home keeps full-width sections as the window resizes', (
+    tester,
+  ) async {
+    final fixture = _Fixture()..sample(1);
+    await _show(tester, fixture, size: const Size(1100, 900));
+    for (final width in [1100.0, 1179.0, 1180.0, 1280.0]) {
+      tester.view.physicalSize = Size(width, 900);
+      await tester.pumpAndSettle();
+      final reason = 'width=$width';
+      expect(find.byType(NavigationRail), findsNothing);
+      expect(find.byKey(const ValueKey('home-settings')), findsOneWidget);
+      final hero = tester.getRect(
+        find.byKey(const ValueKey('home-desktop-hero')),
+      );
+      final controls = tester.getRect(
+        find.byKey(const ValueKey('home-desktop-controls')),
+      );
+      expect(controls.top, greaterThan(hero.bottom), reason: reason);
+      expect(controls.left, closeTo(hero.left, 0.5), reason: reason);
+      expect(controls.right, closeTo(hero.right, 0.5), reason: reason);
+    }
+    expect(tester.takeException(), isNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets(
     'desktop traffic card takes the spare page height down to its minimum',

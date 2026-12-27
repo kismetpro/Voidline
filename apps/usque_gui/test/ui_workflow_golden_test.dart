@@ -608,128 +608,126 @@ void main() {
     }
   }, tags: 'golden');
 
-  testWidgets(
-    'Chain proxy VPN Gate selection and favorites on desktop and phone',
-    (tester) async {
-      addTearDown(tester.view.resetDevicePixelRatio);
-      addTearDown(tester.view.resetPhysicalSize);
-      tester.view.devicePixelRatio = 1;
-      for (final phone in [false, true]) {
-        tester.view.physicalSize = phone
-            ? const Size(390, 844)
-            : const Size(1080, 920);
-        final engine = GateEngine()..fetchedAt = DateTime(2026, 9, 12, 8);
-        final app = AppController(engine)
-          ..engineCapabilities = const EngineCapabilities(
-            automaticEndpoints: true,
-            vpnGateTcp: true,
-            vpnGatePoolFavorites: true,
-          )
-          ..localePreference = phone
-              ? LocalePreference.simplifiedChinese
-              : LocalePreference.english
-          ..sharedNetwork = UsqueProfile.defaultProfile().copyWith(
-            chainExit: const ChainExitSettings(source: ChainSource.vpnGate),
-          );
-        final boundary = GlobalKey();
-        try {
-          await tester.pumpWidget(
-            RepaintBoundary(
-              key: boundary,
-              child: workflowHost(
-                app,
-                dark: phone,
-                home: ChainProxyScreen(
-                  controller: app,
-                  now: () => DateTime(2020, 1, 3, 14),
-                ),
+  testWidgets('Chain proxy VPN Gate selection and favorites on desktop and phone', (
+    tester,
+  ) async {
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    tester.view.devicePixelRatio = 1;
+    for (final phone in [false, true]) {
+      tester.view.physicalSize = phone
+          ? const Size(390, 844)
+          : const Size(1080, 920);
+      final engine = GateEngine()..fetchedAt = DateTime(2026, 9, 12, 8);
+      final app = AppController(engine)
+        ..engineCapabilities = const EngineCapabilities(
+          automaticEndpoints: true,
+          vpnGateTcp: true,
+          vpnGatePoolFavorites: true,
+        )
+        ..localePreference = phone
+            ? LocalePreference.simplifiedChinese
+            : LocalePreference.english
+        ..sharedNetwork = UsqueProfile.defaultProfile().copyWith(
+          chainExit: const ChainExitSettings(source: ChainSource.vpnGate),
+        );
+      final boundary = GlobalKey();
+      try {
+        await tester.pumpWidget(
+          RepaintBoundary(
+            key: boundary,
+            child: workflowHost(
+              app,
+              dark: phone,
+              home: ChainProxyScreen(
+                controller: app,
+                now: () => DateTime(2020, 1, 3, 14),
               ),
             ),
-          );
-          await tester.pump(const Duration(seconds: 2));
-          await tester.pumpAndSettle();
-          expect(find.byType(ChainProxyScreen), findsOneWidget);
-          expect(find.text(app.strings.chain('title')), findsOneWidget);
-          expect(
-            tester
-                .widget<ChainSourcePicker>(find.byType(ChainSourcePicker))
-                .source,
-            ChainSource.vpnGate,
-          );
-          final toggle = find.byKey(const ValueKey('vpn-gate-toggle'));
-          final node = find.byKey(const ValueKey('vpn-gate-node-v1:node'));
-          // The live page saves at once: selecting a node enables Gate and
-          // turning the switch off keeps the saved selection for next time.
-          await showGateControl(tester, node);
-          await tester.tap(node);
-          await tester.pumpAndSettle();
-          await showGateControl(tester, toggle);
-          await tester.tap(toggle);
-          await tester.pumpAndSettle();
-          expect(tester.takeException(), isNull);
-          await showGateControl(
-            tester,
-            find.text(app.strings.chain('title')),
-            delta: -200,
-          );
-          await tester.pumpAndSettle();
-          await tester.runAsync(
-            () => precacheImage(
-              const AssetImage('assets/flags/w80/jp.png'),
-              tester.element(find.byType(VpnGateChainEditor)),
-            ),
-          );
-          await tester.pumpAndSettle();
-          await expectLater(
-            find.byKey(boundary),
-            matchesGoldenFile(
-              'goldens/chain_vpngate_${phone ? 'phone_dark' : 'desktop_light'}.png',
-            ),
-          );
-          engine.favorites[server.id] = VpnGateServer(
-            id: server.id,
-            ip: server.ip,
-            hostname: server.hostname,
+          ),
+        );
+        await tester.pump(const Duration(seconds: 2));
+        await tester.pumpAndSettle();
+        expect(find.byType(ChainProxyScreen), findsOneWidget);
+        expect(find.text(app.strings.chain('title')), findsOneWidget);
+        expect(
+          tester
+              .widget<ChainSourcePicker>(find.byType(ChainSourcePicker))
+              .source,
+          ChainSource.vpnGate,
+        );
+        final toggle = find.byKey(const ValueKey('vpn-gate-toggle'));
+        final node = find.byKey(const ValueKey('vpn-gate-node-v1:node'));
+        // The live page saves at once: selecting a node enables Gate and
+        // turning the switch off keeps the saved selection for next time.
+        await showGateControl(tester, node);
+        await tester.tap(node);
+        await tester.pumpAndSettle();
+        await showGateControl(tester, toggle);
+        await tester.tap(toggle);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        await showGateControl(
+          tester,
+          find.text(app.strings.chain('title')),
+          delta: -200,
+        );
+        await tester.pumpAndSettle();
+        await tester.runAsync(
+          () => precacheImage(
+            const AssetImage('assets/flags/w80/jp.png'),
+            tester.element(find.byType(VpnGateChainEditor)),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await expectLater(
+          find.byKey(boundary),
+          matchesGoldenFile(
+            'goldens/chain_vpngate_${phone ? 'phone_dark' : 'desktop_light'}.png',
+          ),
+        );
+        engine.favorites[server.id] = VpnGateServer(
+          id: server.id,
+          ip: server.ip,
+          hostname: server.hostname,
+          configSha256: 'saved-configuration',
+          countryCode: 'JP',
+          countryName: 'Japan',
+          protocol: 'tcp',
+          favorite: VpnGateFavoriteMetadata(
             configSha256: 'saved-configuration',
-            countryCode: 'JP',
-            countryName: 'Japan',
-            protocol: 'tcp',
-            favorite: VpnGateFavoriteMetadata(
-              configSha256: 'saved-configuration',
-              savedAt: DateTime(2020),
-              latestConfigSha256: 'new-configuration',
-            ),
-            pool: VpnGatePoolMetadata(
-              firstSeenAt: DateTime.utc(2020),
-              lastSeenAt: DateTime.utc(2020, 1, 2),
-              checkedAt: DateTime.utc(2020, 1, 2),
-              vpnStatus: VpnGateProbeStatus.verified,
-              inPool: false,
-            ),
-          );
-          final favoritesTab = find.byKey(const ValueKey('vpn-gate-favorites'));
-          await showGateControl(tester, favoritesTab);
-          await tester.tap(favoritesTab);
-          await tester.pumpAndSettle();
-          await showGateControl(
-            tester,
-            find.byKey(const ValueKey('vpn-gate-update-v1:node')),
-          );
-          await tester.pumpAndSettle();
-          await expectLater(
-            find.byKey(boundary),
-            matchesGoldenFile(
-              'goldens/chain_vpngate_favorites_${phone ? 'phone_dark' : 'desktop_light'}.png',
-            ),
-          );
-          await tester.pumpWidget(const SizedBox.shrink());
-        } finally {
-          app.dispose();
-        }
+            savedAt: DateTime(2020),
+            latestConfigSha256: 'new-configuration',
+          ),
+          pool: VpnGatePoolMetadata(
+            firstSeenAt: DateTime.utc(2020),
+            lastSeenAt: DateTime.utc(2020, 1, 2),
+            checkedAt: DateTime.utc(2020, 1, 2),
+            vpnStatus: VpnGateProbeStatus.verified,
+            inPool: false,
+          ),
+        );
+        final favoritesTab = find.byKey(const ValueKey('vpn-gate-favorites'));
+        await showGateControl(tester, favoritesTab);
+        await tester.tap(favoritesTab);
+        await tester.pumpAndSettle();
+        await showGateControl(
+          tester,
+          find.byKey(const ValueKey('vpn-gate-update-v1:node')),
+        );
+        await tester.pumpAndSettle();
+        await expectLater(
+          find.byKey(boundary),
+          matchesGoldenFile(
+            'goldens/chain_vpngate_favorites_${phone ? 'phone_dark' : 'desktop_light'}.png',
+          ),
+        );
+        await tester.pumpWidget(const SizedBox.shrink());
+      } finally {
+        app.dispose();
       }
-    },
-    tags: 'golden',
-  );
+    }
+  }, tags: 'golden');
 
   testWidgets('VPN Gate observation summaries and details', (tester) async {
     tester.view.devicePixelRatio = 1;

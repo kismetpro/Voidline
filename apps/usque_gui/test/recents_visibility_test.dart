@@ -111,16 +111,14 @@ void main() {
   );
 
   for (final platform in [TargetPlatform.windows, TargetPlatform.linux]) {
-    testWidgets(
-      'desktop does not offer recent task hiding: ${platform.name}',
-      (tester) async {
-        final engine = RecentsEngine();
-        await _settings(tester, engine);
-        expect(find.byKey(_row), findsNothing);
-        expect(engine.visibilityWrites, 0);
-      },
-      variant: TargetPlatformVariant.only(platform),
-    );
+    testWidgets('desktop does not offer recent task hiding: ${platform.name}', (
+      tester,
+    ) async {
+      final engine = RecentsEngine();
+      await _settings(tester, engine);
+      expect(find.byKey(_row), findsNothing);
+      expect(engine.visibilityWrites, 0);
+    }, variant: TargetPlatformVariant.only(platform));
   }
 
   testWidgets(
@@ -219,32 +217,30 @@ void main() {
     variant: TargetPlatformVariant.only(TargetPlatform.android),
   );
 
-  testWidgets(
-    'failed write reads back native state and exposes a retry',
-    (tester) async {
-      final engine = RecentsEngine()..failWrite = true;
-      final app = await _settings(tester, engine);
-      await app.setHideFromRecents(true);
-      await tester.pumpAndSettle();
-      expect(app.hideFromRecents, isFalse);
-      expect(app.hideFromRecentsKnown, isTrue);
-      expect(app.recentsSettingsError, isTrue);
-      expect(app.lastError, app.strings.get('hide_recents_failed'));
-      engine.failRead = true;
-      await app.setHideFromRecents(true);
-      await tester.pumpAndSettle();
-      expect(app.hideFromRecentsKnown, isFalse);
-      expect(tester.widget<SwitchListTile>(find.byKey(_row)).onChanged, isNull);
-      engine
-        ..failRead = false
-        ..failWrite = false;
-      await app.refreshHideFromRecents();
-      await app.setHideFromRecents(true);
-      expect(app.hideFromRecents, isTrue);
-      expect(app.recentsSettingsError, isFalse);
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.android),
-  );
+  testWidgets('failed write reads back native state and exposes a retry', (
+    tester,
+  ) async {
+    final engine = RecentsEngine()..failWrite = true;
+    final app = await _settings(tester, engine);
+    await app.setHideFromRecents(true);
+    await tester.pumpAndSettle();
+    expect(app.hideFromRecents, isFalse);
+    expect(app.hideFromRecentsKnown, isTrue);
+    expect(app.recentsSettingsError, isTrue);
+    expect(app.lastError, app.strings.get('hide_recents_failed'));
+    engine.failRead = true;
+    await app.setHideFromRecents(true);
+    await tester.pumpAndSettle();
+    expect(app.hideFromRecentsKnown, isFalse);
+    expect(tester.widget<SwitchListTile>(find.byKey(_row)).onChanged, isNull);
+    engine
+      ..failRead = false
+      ..failWrite = false;
+    await app.refreshHideFromRecents();
+    await app.setHideFromRecents(true);
+    expect(app.hideFromRecents, isTrue);
+    expect(app.recentsSettingsError, isFalse);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets(
     'clear waits for pending visibility write and cannot be overwritten by its reply',
@@ -286,26 +282,24 @@ void main() {
     variant: TargetPlatformVariant.only(TargetPlatform.android),
   );
 
-  testWidgets(
-    'failed clear reconciles a write completed during reset',
-    (tester) async {
-      final engine = RecentsEngine()
-        ..clearAllDataError = const FormatException('private path')
-        ..pendingVisibilityWrite = Completer<void>();
-      final app = await _settings(tester, engine);
-      final write = app.setHideFromRecents(true);
-      final clear = app.clearAllData();
-      await tester.pump();
-      engine.pendingVisibilityWrite!.complete();
-      await write;
-      expect(await clear, isFalse);
-      expect(engine.hidden, isTrue);
-      expect(app.hideFromRecentsKnown, isTrue);
-      expect(app.hideFromRecents, isTrue);
-      expect(app.lastError, isNotNull);
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.android),
-  );
+  testWidgets('failed clear reconciles a write completed during reset', (
+    tester,
+  ) async {
+    final engine = RecentsEngine()
+      ..clearAllDataError = const FormatException('private path')
+      ..pendingVisibilityWrite = Completer<void>();
+    final app = await _settings(tester, engine);
+    final write = app.setHideFromRecents(true);
+    final clear = app.clearAllData();
+    await tester.pump();
+    engine.pendingVisibilityWrite!.complete();
+    await write;
+    expect(await clear, isFalse);
+    expect(engine.hidden, isTrue);
+    expect(app.hideFromRecentsKnown, isTrue);
+    expect(app.hideFromRecents, isTrue);
+    expect(app.lastError, isNotNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   for (final locale in [LocalePreference.english, LocalePreference.persian]) {
     testWidgets(

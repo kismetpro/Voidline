@@ -58,35 +58,33 @@ class _PagedGateEngine extends GateEngine {
 }
 
 void main() {
-  testWidgets(
-    'Android builds only nearby nodes from a full directory page',
-    (tester) async {
-      final engine = GateEngine()
-        ..nodes = List.generate(50, (i) => observationServer(id: 'node-$i'));
-      await host(tester, engine, size: const Size(390, 844));
+  testWidgets('Android builds only nearby nodes from a full directory page', (
+    tester,
+  ) async {
+    final engine = GateEngine()
+      ..nodes = List.generate(50, (i) => observationServer(id: 'node-$i'));
+    await host(tester, engine, size: const Size(390, 844));
 
-      expect(
-        find.byType(VpnGateServerRow, skipOffstage: false).evaluate().length,
-        lessThan(10),
-      );
-      expect(find.byKey(const ValueKey('vpn-gate-node-node-49')), findsNothing);
-      await tester.scrollUntilVisible(
-        find.byKey(const ValueKey('vpn-gate-node-node-49')),
-        600,
-        scrollable: find.byType(Scrollable).first,
-        maxScrolls: 60,
-      );
-      await tester.pumpAndSettle();
-      expect(
-        find.byType(VpnGateServerRow, skipOffstage: false).evaluate().length,
-        lessThan(10),
-      );
-      expect(find.byKey(const ValueKey('vpn-gate-node-node-0')), findsNothing);
-      expect(tester.takeException(), isNull);
-      await tester.pumpWidget(const SizedBox());
-    },
-    variant: TargetPlatformVariant({TargetPlatform.android}),
-  );
+    expect(
+      find.byType(VpnGateServerRow, skipOffstage: false).evaluate().length,
+      lessThan(10),
+    );
+    expect(find.byKey(const ValueKey('vpn-gate-node-node-49')), findsNothing);
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('vpn-gate-node-node-49')),
+      600,
+      scrollable: find.byType(Scrollable).first,
+      maxScrolls: 60,
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.byType(VpnGateServerRow, skipOffstage: false).evaluate().length,
+      lessThan(10),
+    );
+    expect(find.byKey(const ValueKey('vpn-gate-node-node-0')), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  }, variant: TargetPlatformVariant({TargetPlatform.android}));
 
   testWidgets('unrelated controller notifications do not rebuild node rows', (
     tester,

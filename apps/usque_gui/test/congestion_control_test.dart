@@ -292,37 +292,35 @@ void main() {
     );
   }
 
-  testWidgets(
-    'connecting draft can be discarded with Android back',
-    (tester) async {
-      final engine = CongestionSaveEngine();
-      final app = await screen(
-        tester,
-        engine,
-        phase: ConnectionPhase.connectingH3,
-        pushed: true,
-        size: const Size(375, 812),
-      );
-      final selector = find.byKey(const ValueKey('congestion-control'));
-      await tester.ensureVisible(selector);
-      await tester.pumpAndSettle();
-      await tester.tap(selector);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('BBRv3').last);
-      await tester.pumpAndSettle();
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Discard changes'));
-      await tester.pumpAndSettle();
-      expect(find.byType(AdvancedSettingsScreen), findsNothing);
-      expect(
-        app.sharedNetwork.congestionControl,
-        CongestionControlAlgorithm.cubic,
-      );
-      expect(engine.reconfigurations, 0);
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.android),
-  );
+  testWidgets('connecting draft can be discarded with Android back', (
+    tester,
+  ) async {
+    final engine = CongestionSaveEngine();
+    final app = await screen(
+      tester,
+      engine,
+      phase: ConnectionPhase.connectingH3,
+      pushed: true,
+      size: const Size(375, 812),
+    );
+    final selector = find.byKey(const ValueKey('congestion-control'));
+    await tester.ensureVisible(selector);
+    await tester.pumpAndSettle();
+    await tester.tap(selector);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('BBRv3').last);
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Discard changes'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AdvancedSettingsScreen), findsNothing);
+    expect(
+      app.sharedNetwork.congestionControl,
+      CongestionControlAlgorithm.cubic,
+    );
+    expect(engine.reconfigurations, 0);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   test(
     'mixed algorithm and runtime edits use the unified save command',
@@ -387,40 +385,38 @@ void main() {
   }
 
   for (final platform in [TargetPlatform.windows, TargetPlatform.android]) {
-    testWidgets(
-      'selector supports keyboard activation on $platform',
-      (tester) async {
-        await screen(tester, FakeEngineClient());
-        final selector = find.byKey(const ValueKey('congestion-control'));
-        await tester.ensureVisible(selector);
-        await tester.pumpAndSettle();
-        final focus = tester
-            .widget<TextField>(
-              find
-                  .descendant(of: selector, matching: find.byType(TextField))
-                  .first,
+    testWidgets('selector supports keyboard activation on $platform', (
+      tester,
+    ) async {
+      await screen(tester, FakeEngineClient());
+      final selector = find.byKey(const ValueKey('congestion-control'));
+      await tester.ensureVisible(selector);
+      await tester.pumpAndSettle();
+      final focus = tester
+          .widget<TextField>(
+            find
+                .descendant(of: selector, matching: find.byType(TextField))
+                .first,
+          )
+          .focusNode!;
+      focus.requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<VoidlineDropdownFormField<CongestionControlAlgorithm>>(
+              selector,
             )
-            .focusNode!;
-        focus.requestFocus();
-        await tester.pump();
-        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-        await tester.pumpAndSettle();
-        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-        await tester.pumpAndSettle();
-        expect(
-          tester
-              .widget<VoidlineDropdownFormField<CongestionControlAlgorithm>>(
-                selector,
-              )
-              .initialValue,
-          CongestionControlAlgorithm.bbr,
-        );
-        expect(tester.getSize(selector).height, greaterThanOrEqualTo(48));
-        expect(tester.takeException(), isNull);
-      },
-      variant: TargetPlatformVariant.only(platform),
-    );
+            .initialValue,
+        CongestionControlAlgorithm.bbr,
+      );
+      expect(tester.getSize(selector).height, greaterThanOrEqualTo(48));
+      expect(tester.takeException(), isNull);
+    }, variant: TargetPlatformVariant.only(platform));
   }
 
   testWidgets(

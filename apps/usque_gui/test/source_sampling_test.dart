@@ -53,53 +53,51 @@ class _SourceEvents extends EventEngineClient {
 
 void main() {
   for (final platform in [TargetPlatform.android, TargetPlatform.windows]) {
-    testWidgets(
-      'buffered source frames reach Home on $platform',
-      (tester) async {
-        SharedPreferences.setMockInitialValues({});
-        var now = _base;
-        final engine = _SourceEvents();
-        final quality = NetworkQualityController(
-          engine,
-          now: () => now,
-          autoTick: false,
-        );
-        final app = AppController(engine, qualityController: quality);
-        addTearDown(app.dispose);
-        await app.initialize();
-        await tester.pump();
-        final points = <NetworkQualitySample>[];
-        for (var i = 0; i < 80; i++) {
-          points.add(_point(i + 1, i * 1000));
-          if (i % 5 == 2) continue;
-          now = _base.add(Duration(milliseconds: i * 1000 + 510));
-          final batch = _batch(points);
-          if (platform == TargetPlatform.windows) {
-            engine.emitNetworkQuality(batch);
-          }
-          engine.emitSnapshot(_state(batch));
-          await tester.pump();
+    testWidgets('buffered source frames reach Home on $platform', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      var now = _base;
+      final engine = _SourceEvents();
+      final quality = NetworkQualityController(
+        engine,
+        now: () => now,
+        autoTick: false,
+      );
+      final app = AppController(engine, qualityController: quality);
+      addTearDown(app.dispose);
+      await app.initialize();
+      await tester.pump();
+      final points = <NetworkQualitySample>[];
+      for (var i = 0; i < 80; i++) {
+        points.add(_point(i + 1, i * 1000));
+        if (i % 5 == 2) continue;
+        now = _base.add(Duration(milliseconds: i * 1000 + 510));
+        final batch = _batch(points);
+        if (platform == TargetPlatform.windows) {
+          engine.emitNetworkQuality(batch);
         }
-        expect(
-          quality.trace((p) => p.downloadBytesPerSecond),
-          everyElement(2000),
-        );
-        tester.view.devicePixelRatio = 1;
-        tester.view.physicalSize = platform == TargetPlatform.windows
-            ? const Size(1280, 900)
-            : const Size(375, 812);
-        addTearDown(tester.view.resetDevicePixelRatio);
-        addTearDown(tester.view.resetPhysicalSize);
-        await tester.pumpWidget(workflowHost(app));
-        await tester.pumpAndSettle();
-        final chart = tester.widget<TrafficChart>(find.byType(TrafficChart));
-        expect(chart.download, everyElement(2000));
-        expect(chart.upload, everyElement(1000));
-        expect(tester.takeException(), isNull);
-        await tester.pumpWidget(const SizedBox.shrink());
-      },
-      variant: TargetPlatformVariant.only(platform),
-    );
+        engine.emitSnapshot(_state(batch));
+        await tester.pump();
+      }
+      expect(
+        quality.trace((p) => p.downloadBytesPerSecond),
+        everyElement(2000),
+      );
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = platform == TargetPlatform.windows
+          ? const Size(1280, 900)
+          : const Size(375, 812);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      await tester.pumpWidget(workflowHost(app));
+      await tester.pumpAndSettle();
+      final chart = tester.widget<TrafficChart>(find.byType(TrafficChart));
+      expect(chart.download, everyElement(2000));
+      expect(chart.upload, everyElement(1000));
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }, variant: TargetPlatformVariant.only(platform));
   }
 
   test(

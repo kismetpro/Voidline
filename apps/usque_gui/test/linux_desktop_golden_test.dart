@@ -830,587 +830,562 @@ void _expectInViewport(WidgetTester tester, Finder finder, Size size) {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final supportedHost = Platform.isLinux && Abi.current() == Abi.linuxX64;
-  group(
-    'Linux desktop exact goldens',
-    () {
-      setUpAll(loadLinuxGoldenFonts);
-      setUp(() {
-        SharedPreferences.setMockInitialValues(<String, Object>{});
-      });
+  group('Linux desktop exact goldens', () {
+    setUpAll(loadLinuxGoldenFonts);
+    setUp(() {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+    });
 
-      for (final fixture in _fixtures) {
-        testWidgets(
-          fixture.name,
-          (tester) async {
-            tester.view.devicePixelRatio = 1;
-            tester.view.physicalSize = fixture.size;
-            addTearDown(tester.view.resetDevicePixelRatio);
-            addTearDown(tester.view.resetPhysicalSize);
-            final engine = _LinuxGoldenEngine();
-            var now = DateTime.utc(2026, 9, 2, 12);
-            final app = AppController(
+    for (final fixture in _fixtures) {
+      testWidgets(
+        fixture.name,
+        (tester) async {
+          tester.view.devicePixelRatio = 1;
+          tester.view.physicalSize = fixture.size;
+          addTearDown(tester.view.resetDevicePixelRatio);
+          addTearDown(tester.view.resetPhysicalSize);
+          final engine = _LinuxGoldenEngine();
+          var now = DateTime.utc(2026, 9, 2, 12);
+          final app = AppController(
+            engine,
+            qualityController: NetworkQualityController(
               engine,
-              qualityController: NetworkQualityController(
-                engine,
-                now: () => now,
-                autoTick: false,
-              ),
-              adsClock: () => now,
-            );
-            addTearDown(app.dispose);
-            _configure(app, engine, fixture);
-            final connected =
-                fixture.scene == _Scene.homeConnected ||
-                fixture.scene == _Scene.homeDetails;
-            final qualityState = switch (fixture.scene) {
-              _Scene.qualityGood => 'h3',
-              _Scene.qualityDegraded ||
-              _Scene.qualityDegradedPhone => 'degraded',
-              _ => null,
-            };
-            if (qualityState != null) {
-              for (var second = 0; second < 60; second++) {
-                now = DateTime.utc(
-                  2026,
-                  9,
-                  2,
-                  12,
-                ).add(Duration(seconds: second));
-                app.snapshot = EngineSnapshot(
-                  phase: ConnectionPhase.connected,
-                  transport: 'HTTP/3',
-                  addressFamily: 'IPv4',
-                  downloadedBytes: second * 750000,
-                  uploadedBytes: second * 210000,
-                  networkQuality: qualityFixture(
-                    now,
-                    state: qualityState,
-                    rtt: 32 + (second % 11) * 3,
-                  ),
-                );
-              }
-            }
-            if (connected) {
-              var downloaded = 0;
-              var uploaded = 0;
-              for (var second = 0; second < 60; second++) {
-                now = DateTime.utc(
-                  2026,
-                  9,
-                  2,
-                  12,
-                ).add(Duration(seconds: second));
-                final down = (128 + second * 17 % 240) * 1024;
-                final up = (20 + second * 7 % 48) * 1024;
-                downloaded += down;
-                uploaded += up;
-                app.snapshot = EngineSnapshot(
-                  phase: ConnectionPhase.connected,
-                  transport: 'HTTP/3',
-                  addressFamily: 'IPv4',
-                  killSwitchState: 'active',
-                  downloadBytesPerSecond: down,
-                  uploadBytesPerSecond: up,
-                  downloadedBytes: downloaded,
-                  uploadedBytes: uploaded,
-                  networkQuality: qualityFixture(now),
-                  frontends: const [
-                    FrontendRuntimeStatus(
-                      kind: FrontendKind.tunnel,
-                      phase: FrontendPhase.active,
-                    ),
-                    FrontendRuntimeStatus(
-                      kind: FrontendKind.socks5,
-                      phase: FrontendPhase.active,
-                      listeners: ['127.0.0.1:1080', '[::1]:1080'],
-                    ),
-                    FrontendRuntimeStatus(
-                      kind: FrontendKind.http,
-                      phase: FrontendPhase.active,
-                      listeners: ['127.0.0.1:8080', '[::1]:8080'],
-                    ),
-                  ],
-                  exit: const ExitInfo(
-                    country: 'Singapore',
-                    countryCode: 'SG',
-                    ipv4: '198.51.100.10',
-                    ipv6: '2001:db8::10',
-                  ),
-                );
-              }
-            }
-            final boundary = GlobalKey();
-            await tester.pumpWidget(
-              RepaintBoundary(key: boundary, child: _host(app, fixture)),
-            );
-            final settingsRow = switch (fixture.scene) {
-              _Scene.proxy ||
-              _Scene.proxyPhone => const ValueKey('settings-proxy'),
-              _Scene.profiles => const ValueKey('settings-scenes'),
-              _ => null,
-            };
-            if (settingsRow != null) {
-              final row = find.byKey(settingsRow);
-              await tester.ensureVisible(row);
-              await tester.pumpAndSettle();
-              await tester.tap(row);
-              await tester.pumpAndSettle();
-            }
-            await tester.runAsync(() async {
-              final context = tester.element(find.byType(MaterialApp));
-              await precacheImage(
-                AssetImage(
-                  UsqueLogo.assetFor(
-                    fixture.dark ? Brightness.dark : Brightness.light,
-                  ),
+              now: () => now,
+              autoTick: false,
+            ),
+            adsClock: () => now,
+          );
+          addTearDown(app.dispose);
+          _configure(app, engine, fixture);
+          final connected =
+              fixture.scene == _Scene.homeConnected ||
+              fixture.scene == _Scene.homeDetails;
+          final qualityState = switch (fixture.scene) {
+            _Scene.qualityGood => 'h3',
+            _Scene.qualityDegraded || _Scene.qualityDegradedPhone => 'degraded',
+            _ => null,
+          };
+          if (qualityState != null) {
+            for (var second = 0; second < 60; second++) {
+              now = DateTime.utc(2026, 9, 2, 12).add(Duration(seconds: second));
+              app.snapshot = EngineSnapshot(
+                phase: ConnectionPhase.connected,
+                transport: 'HTTP/3',
+                addressFamily: 'IPv4',
+                downloadedBytes: second * 750000,
+                uploadedBytes: second * 210000,
+                networkQuality: qualityFixture(
+                  now,
+                  state: qualityState,
+                  rtt: 32 + (second % 11) * 3,
                 ),
+              );
+            }
+          }
+          if (connected) {
+            var downloaded = 0;
+            var uploaded = 0;
+            for (var second = 0; second < 60; second++) {
+              now = DateTime.utc(2026, 9, 2, 12).add(Duration(seconds: second));
+              final down = (128 + second * 17 % 240) * 1024;
+              final up = (20 + second * 7 % 48) * 1024;
+              downloaded += down;
+              uploaded += up;
+              app.snapshot = EngineSnapshot(
+                phase: ConnectionPhase.connected,
+                transport: 'HTTP/3',
+                addressFamily: 'IPv4',
+                killSwitchState: 'active',
+                downloadBytesPerSecond: down,
+                uploadBytesPerSecond: up,
+                downloadedBytes: downloaded,
+                uploadedBytes: uploaded,
+                networkQuality: qualityFixture(now),
+                frontends: const [
+                  FrontendRuntimeStatus(
+                    kind: FrontendKind.tunnel,
+                    phase: FrontendPhase.active,
+                  ),
+                  FrontendRuntimeStatus(
+                    kind: FrontendKind.socks5,
+                    phase: FrontendPhase.active,
+                    listeners: ['127.0.0.1:1080', '[::1]:1080'],
+                  ),
+                  FrontendRuntimeStatus(
+                    kind: FrontendKind.http,
+                    phase: FrontendPhase.active,
+                    listeners: ['127.0.0.1:8080', '[::1]:8080'],
+                  ),
+                ],
+                exit: const ExitInfo(
+                  country: 'Singapore',
+                  countryCode: 'SG',
+                  ipv4: '198.51.100.10',
+                  ipv6: '2001:db8::10',
+                ),
+              );
+            }
+          }
+          final boundary = GlobalKey();
+          await tester.pumpWidget(
+            RepaintBoundary(key: boundary, child: _host(app, fixture)),
+          );
+          final settingsRow = switch (fixture.scene) {
+            _Scene.proxy ||
+            _Scene.proxyPhone => const ValueKey('settings-proxy'),
+            _Scene.profiles => const ValueKey('settings-scenes'),
+            _ => null,
+          };
+          if (settingsRow != null) {
+            final row = find.byKey(settingsRow);
+            await tester.ensureVisible(row);
+            await tester.pumpAndSettle();
+            await tester.tap(row);
+            await tester.pumpAndSettle();
+          }
+          await tester.runAsync(() async {
+            final context = tester.element(find.byType(MaterialApp));
+            await precacheImage(
+              AssetImage(
+                UsqueLogo.assetFor(
+                  fixture.dark ? Brightness.dark : Brightness.light,
+                ),
+              ),
+              context,
+            );
+            if (connected) {
+              await precacheImage(
+                const AssetImage('assets/flags/w80/sg.png'),
                 context,
               );
-              if (connected) {
-                await precacheImage(
-                  const AssetImage('assets/flags/w80/sg.png'),
-                  context,
-                );
-              }
-              if (fixture.scene == _Scene.protonNodes) {
-                await Future.wait([
-                  for (final code in ['ca', 'jp', 'nl', 'us'])
-                    precacheImage(
-                      AssetImage('assets/flags/w80/$code.png'),
-                      context,
-                    ),
-                ]);
-              }
-              if (fixture.scene == _Scene.routing) {
-                await Future.wait([
-                  for (final code in kCountryFlagCodes)
-                    precacheImage(
-                      AssetImage('assets/flags/w80/$code.png'),
-                      context,
-                    ),
-                ]);
-              }
-            });
+            }
+            if (fixture.scene == _Scene.protonNodes) {
+              await Future.wait([
+                for (final code in ['ca', 'jp', 'nl', 'us'])
+                  precacheImage(
+                    AssetImage('assets/flags/w80/$code.png'),
+                    context,
+                  ),
+              ]);
+            }
+            if (fixture.scene == _Scene.routing) {
+              await Future.wait([
+                for (final code in kCountryFlagCodes)
+                  precacheImage(
+                    AssetImage('assets/flags/w80/$code.png'),
+                    context,
+                  ),
+              ]);
+            }
+          });
+          await _settle(tester, fixture);
+          expect(engine.maintenanceCalls, 0);
+          expect(find.byType(WindowTitleBar), findsNothing);
+          // Settings may have several groups ahead of the system service.
+          // Frame that group before testing its controls and capturing it.
+          if (fixture.scene == _Scene.serviceInstall ||
+              fixture.scene == _Scene.serviceRepair ||
+              fixture.scene == _Scene.serviceMismatch ||
+              fixture.scene == _Scene.serviceCancelled) {
+            await Scrollable.ensureVisible(
+              tester.element(find.byType(LinuxServiceSection)),
+              alignment: 0.5,
+            );
             await _settle(tester, fixture);
-            expect(engine.maintenanceCalls, 0);
-            expect(find.byType(WindowTitleBar), findsNothing);
-            // Settings may have several groups ahead of the system service.
-            // Frame that group before testing its controls and capturing it.
-            if (fixture.scene == _Scene.serviceInstall ||
-                fixture.scene == _Scene.serviceRepair ||
-                fixture.scene == _Scene.serviceMismatch ||
-                fixture.scene == _Scene.serviceCancelled) {
+          }
+          switch (fixture.scene) {
+            case _Scene.homeIdle:
+            case _Scene.homeConnected:
+            case _Scene.homeDetails:
+            case _Scene.homeError:
+            case _Scene.homeLargeText:
+              for (final key in [
+                'home-tun-switch',
+                'home-system-proxy-switch',
+                'home-exit-location',
+              ]) {
+                expect(find.byKey(ValueKey(key)), findsOneWidget);
+              }
+            default:
+              break;
+          }
+          switch (fixture.scene) {
+            case _Scene.homeDetails:
+              final info = find.byKey(const ValueKey('home-traffic'));
+              await tester.ensureVisible(info);
+              await tester.pumpAndSettle();
+              expect(
+                find.widgetWithText(SelectableText, '198.51.100.10'),
+                findsOneWidget,
+              );
+              expect(find.text('Connection details'), findsNothing);
+            case _Scene.serviceInstall:
+            case _Scene.onboardingPermissions:
+              expect(find.byType(LinuxServiceSection), findsOneWidget);
+              expect(
+                find.text(app.strings.get('linux_service_install')),
+                findsOneWidget,
+              );
+            case _Scene.serviceRepair:
+              expect(
+                find.text(app.strings.get('linux_service_repair')),
+                findsOneWidget,
+              );
+            case _Scene.serviceMismatch:
+              expect(
+                find.text(app.strings.get('linux_service_reinstall')),
+                findsOneWidget,
+              );
+              expect(
+                find.byKey(const ValueKey('linux-service-maintain')),
+                findsNothing,
+              );
+            case _Scene.serviceCancelled:
+              final action = find.byKey(
+                const ValueKey('linux-service-maintain'),
+              );
+              await tester.tap(action);
+              await tester.pumpAndSettle();
+              expect(engine.maintenanceCalls, 1);
+              expect(
+                tester.widget<OutlinedButton>(action).onPressed,
+                isNotNull,
+              );
+            case _Scene.trayUnavailable:
+              final closeToTray = find.widgetWithText(
+                SwitchListTile,
+                app.strings.get('close_to_tray'),
+              );
               await Scrollable.ensureVisible(
-                tester.element(find.byType(LinuxServiceSection)),
+                tester.element(closeToTray),
                 alignment: 0.5,
               );
-              await _settle(tester, fixture);
-            }
-            switch (fixture.scene) {
-              case _Scene.homeIdle:
-              case _Scene.homeConnected:
-              case _Scene.homeDetails:
-              case _Scene.homeError:
-              case _Scene.homeLargeText:
-                for (final key in [
-                  'home-tun-switch',
-                  'home-system-proxy-switch',
-                  'home-exit-location',
-                ]) {
-                  expect(find.byKey(ValueKey(key)), findsOneWidget);
-                }
-              default:
-                break;
-            }
-            switch (fixture.scene) {
-              case _Scene.homeDetails:
-                final info = find.byKey(const ValueKey('home-traffic'));
-                await tester.ensureVisible(info);
-                await tester.pumpAndSettle();
-                expect(
-                  find.widgetWithText(SelectableText, '198.51.100.10'),
-                  findsOneWidget,
-                );
-                expect(find.text('Connection details'), findsNothing);
-              case _Scene.serviceInstall:
-              case _Scene.onboardingPermissions:
-                expect(find.byType(LinuxServiceSection), findsOneWidget);
-                expect(
-                  find.text(app.strings.get('linux_service_install')),
-                  findsOneWidget,
-                );
-              case _Scene.serviceRepair:
-                expect(
-                  find.text(app.strings.get('linux_service_repair')),
-                  findsOneWidget,
-                );
-              case _Scene.serviceMismatch:
-                expect(
-                  find.text(app.strings.get('linux_service_reinstall')),
-                  findsOneWidget,
-                );
-                expect(
-                  find.byKey(const ValueKey('linux-service-maintain')),
-                  findsNothing,
-                );
-              case _Scene.serviceCancelled:
-                final action = find.byKey(
-                  const ValueKey('linux-service-maintain'),
-                );
-                await tester.tap(action);
-                await tester.pumpAndSettle();
-                expect(engine.maintenanceCalls, 1);
-                expect(
-                  tester.widget<OutlinedButton>(action).onPressed,
-                  isNotNull,
-                );
-              case _Scene.trayUnavailable:
-                final closeToTray = find.widgetWithText(
-                  SwitchListTile,
-                  app.strings.get('close_to_tray'),
-                );
-                await Scrollable.ensureVisible(
-                  tester.element(closeToTray),
-                  alignment: 0.5,
-                );
-                expect(
-                  tester.widget<SwitchListTile>(closeToTray).value,
-                  isFalse,
-                );
-                expect(
-                  tester.widget<SwitchListTile>(closeToTray).onChanged,
-                  isNull,
-                );
-              case _Scene.onboardingKeyringCancelled:
-                expect(
-                  find.text(app.strings.get('linux_keyring_unavailable')),
-                  findsOneWidget,
-                );
-                expect(
-                  tester
-                      .widget<FilledButton>(
-                        find.widgetWithText(
-                          FilledButton,
-                          app.strings.get('finish_setup'),
-                        ),
-                      )
-                      .onPressed,
-                  isNotNull,
-                );
-              case _Scene.routing:
-                expect(
-                  tester
-                      .widget<SwitchListTile>(
-                        find.byKey(const ValueKey('routing-ads')),
-                      )
-                      .value,
-                  isTrue,
-                );
-                for (final target in [
-                  'example.com',
-                  'ads.example.com',
-                  '192.0.2.7/32',
-                ]) {
-                  _expectInViewport(tester, find.text(target), fixture.size);
-                }
-              case _Scene.chain:
-                expect(
-                  tester
-                      .widget<ChainSourcePicker>(find.byType(ChainSourcePicker))
-                      .source,
-                  ChainSource.wireguardCustom,
-                );
-                expect(
-                  tester
-                      .widget<SwitchListTile>(
-                        find.byKey(const ValueKey('chain-proxy-toggle')),
-                      )
-                      .value,
-                  isTrue,
-                );
-                expect(find.text('Office WireGuard'), findsWidgets);
-                _expectInViewport(
-                  tester,
-                  find.byKey(const ValueKey('chain-profile-office-wireguard')),
-                  fixture.size,
-                );
-              case _Scene.protonVerification:
-              case _Scene.protonNodes:
-              case _Scene.protonProfile:
-                expect(find.byType(ProtonVpnPanel), findsOneWidget);
-                expect(
-                  find.text(app.strings.chain('import_file')),
-                  findsNothing,
-                );
-                if (fixture.scene == _Scene.protonNodes) {
-                  final city = find.byKey(
-                    const ValueKey('proton-city-NL-Amsterdam'),
-                  );
-                  await tester.ensureVisible(city);
-                  await tester.tap(city);
-                  await tester.pumpAndSettle();
-                }
-                final target = switch (fixture.scene) {
-                  _Scene.protonVerification => find.text(
-                    app.strings.proton('verify'),
-                  ),
-                  _Scene.protonNodes => find.text('NL-FREE#2'),
-                  _ => find.byKey(
-                    const ValueKey('proton-account-menu-fixture-proton'),
-                  ),
-                };
-                if (fixture.scene != _Scene.protonNodes) {
-                  await tester.ensureVisible(target);
-                  await tester.pumpAndSettle();
-                }
-                _expectInViewport(tester, target, fixture.size);
-              case _Scene.diagnosticsCompleted:
-              case _Scene.diagnosticsCompletedPhone:
-                // Problems open with their explanation; passing categories
-                // fold, and the conclusion leads to the failure.
-                expect(find.byType(DiagnosticFindingCard), findsNWidgets(2));
-                expect(
-                  find.byKey(
-                    const ValueKey('diag-conclusion-transport.h3_connect'),
-                  ),
-                  findsOneWidget,
-                );
-              case _Scene.onboardingZeroTrustRtl:
-                final method = find.text(app.strings.get('zero_trust_title'));
-                await tester.ensureVisible(method);
-                await tester.tap(method);
-                await tester.pumpAndSettle();
-                expect(
-                  Directionality.of(
-                    tester.element(find.byType(OnboardingScreen)),
-                  ),
-                  TextDirection.rtl,
-                );
-              default:
-                break;
-            }
-            FocusManager.instance.primaryFocus?.unfocus();
-            await _settle(tester, fixture);
-            if ({
-              _Scene.serviceInstall,
-              _Scene.serviceRepair,
-              _Scene.serviceMismatch,
-              _Scene.serviceCancelled,
-              _Scene.onboardingPermissions,
-            }.contains(fixture.scene)) {
-              _expectInViewport(
-                tester,
-                find.byType(LinuxServiceSection),
-                fixture.size,
+              expect(tester.widget<SwitchListTile>(closeToTray).value, isFalse);
+              expect(
+                tester.widget<SwitchListTile>(closeToTray).onChanged,
+                isNull,
               );
-            }
-            if (fixture.scene == _Scene.trayUnavailable) {
-              _expectInViewport(
-                tester,
-                find.widgetWithText(
-                  SwitchListTile,
-                  app.strings.get('close_to_tray'),
-                ),
-                fixture.size,
-              );
-            }
-            if (fixture.scene == _Scene.onboardingKeyringCancelled) {
-              _expectInViewport(
-                tester,
+            case _Scene.onboardingKeyringCancelled:
+              expect(
                 find.text(app.strings.get('linux_keyring_unavailable')),
+                findsOneWidget,
+              );
+              expect(
+                tester
+                    .widget<FilledButton>(
+                      find.widgetWithText(
+                        FilledButton,
+                        app.strings.get('finish_setup'),
+                      ),
+                    )
+                    .onPressed,
+                isNotNull,
+              );
+            case _Scene.routing:
+              expect(
+                tester
+                    .widget<SwitchListTile>(
+                      find.byKey(const ValueKey('routing-ads')),
+                    )
+                    .value,
+                isTrue,
+              );
+              for (final target in [
+                'example.com',
+                'ads.example.com',
+                '192.0.2.7/32',
+              ]) {
+                _expectInViewport(tester, find.text(target), fixture.size);
+              }
+            case _Scene.chain:
+              expect(
+                tester
+                    .widget<ChainSourcePicker>(find.byType(ChainSourcePicker))
+                    .source,
+                ChainSource.wireguardCustom,
+              );
+              expect(
+                tester
+                    .widget<SwitchListTile>(
+                      find.byKey(const ValueKey('chain-proxy-toggle')),
+                    )
+                    .value,
+                isTrue,
+              );
+              expect(find.text('Office WireGuard'), findsWidgets);
+              _expectInViewport(
+                tester,
+                find.byKey(const ValueKey('chain-profile-office-wireguard')),
                 fixture.size,
               );
-            }
-            expect(tester.takeException(), isNull);
-            expect(find.byType(ErrorWidget), findsNothing);
-            await expectLater(
-              find.byKey(boundary),
-              matchesGoldenFile('goldens/linux/${fixture.name}.png'),
-            );
-            await tester.pumpWidget(const SizedBox.shrink());
-            // An active session polls the engine until it is no longer
-            // observed; stop it before the test checks for pending timers.
-            app.diagnostics.setObservationVisible(false);
-          },
-          variant: const TargetPlatformVariant({TargetPlatform.linux}),
-          tags: const ['golden', 'linux-golden'],
-        );
-      }
-    },
-    skip: supportedHost ? false : 'Linux amd64 rasterization baseline only.',
-  );
-  group(
-    'Linux Profiles scenes',
-    () {
-      setUpAll(loadLinuxGoldenFonts);
-      for (final fixture in [
-        (
-          name: 'profiles_scenes_desktop_en_light',
-          size: const Size(1280, 900),
-          locale: LocalePreference.english,
-          scale: 1.0,
-          editor: false,
-          accounts: false,
-        ),
-        (
-          name: 'profiles_scenes_narrow_zh_light',
-          size: const Size(390, 844),
-          locale: LocalePreference.simplifiedChinese,
-          scale: 1.0,
-          editor: false,
-          accounts: false,
-        ),
-        (
-          name: 'profiles_scenes_rtl_large',
-          size: const Size(1280, 1000),
-          locale: LocalePreference.persian,
-          scale: 2.0,
-          editor: false,
-          accounts: false,
-        ),
-        (
-          name: 'profiles_accounts_desktop_en_light',
-          size: const Size(1280, 900),
-          locale: LocalePreference.english,
-          scale: 1.0,
-          editor: false,
-          accounts: true,
-        ),
-        (
-          name: 'profiles_accounts_narrow_zh_large',
-          size: const Size(390, 844),
-          locale: LocalePreference.simplifiedChinese,
-          scale: 2.0,
-          editor: false,
-          accounts: true,
-        ),
-        (
-          name: 'profiles_accounts_rtl_large',
-          size: const Size(1280, 1000),
-          locale: LocalePreference.persian,
-          scale: 2.0,
-          editor: false,
-          accounts: true,
-        ),
-        (
-          name: 'profiles_scene_editor_zh_light',
-          size: const Size(390, 844),
-          locale: LocalePreference.simplifiedChinese,
-          scale: 1.0,
-          editor: true,
-          accounts: false,
-        ),
-        (
-          name: 'profiles_scene_accounts_phone_large',
-          size: const Size(390, 844),
-          locale: LocalePreference.simplifiedChinese,
-          scale: 2.0,
-          editor: true,
-          accounts: true,
-        ),
-        (
-          name: 'profiles_scene_accounts_rtl_large',
-          size: const Size(1280, 1000),
-          locale: LocalePreference.persian,
-          scale: 2.0,
-          editor: true,
-          accounts: true,
-        ),
-      ]) {
-        testWidgets(
-          fixture.name,
-          (tester) async {
-            final engine = SceneEngine()..selected = 'scene-a';
-            final app = await pumpWorkflow(
-              tester,
-              engine,
-              section: AppSection.settings,
-              size: fixture.size,
-            );
-            app.localePreference = fixture.locale;
-            app.engineCapabilities = await engine.getCapabilities();
-            if (fixture.accounts) seedGoldenAccounts(engine, app);
-            await app.scenarios.refresh();
-            await tester.pumpWidget(workflowHost(app, scale: fixture.scale));
-            await tester.pumpAndSettle();
-            final scenesRow = find.byKey(const ValueKey('settings-scenes'));
-            await tester.ensureVisible(scenesRow);
-            await tester.pumpAndSettle();
-            await tester.tap(scenesRow);
-            await tester.pumpAndSettle();
-            if (fixture.editor) {
-              await tester.tap(find.byKey(const ValueKey('scenario-create')));
-              await tester.pumpAndSettle();
-            }
-            if (fixture.accounts) {
-              final account = find.byKey(
-                ValueKey(
-                  fixture.editor
-                      ? 'scenario-account-management'
-                      : 'profiles-manage-accounts',
+            case _Scene.protonVerification:
+            case _Scene.protonNodes:
+            case _Scene.protonProfile:
+              expect(find.byType(ProtonVpnPanel), findsOneWidget);
+              expect(find.text(app.strings.chain('import_file')), findsNothing);
+              if (fixture.scene == _Scene.protonNodes) {
+                final city = find.byKey(
+                  const ValueKey('proton-city-NL-Amsterdam'),
+                );
+                await tester.ensureVisible(city);
+                await tester.tap(city);
+                await tester.pumpAndSettle();
+              }
+              final target = switch (fixture.scene) {
+                _Scene.protonVerification => find.text(
+                  app.strings.proton('verify'),
                 ),
+                _Scene.protonNodes => find.text('NL-FREE#2'),
+                _ => find.byKey(
+                  const ValueKey('proton-account-menu-fixture-proton'),
+                ),
+              };
+              if (fixture.scene != _Scene.protonNodes) {
+                await tester.ensureVisible(target);
+                await tester.pumpAndSettle();
+              }
+              _expectInViewport(tester, target, fixture.size);
+            case _Scene.diagnosticsCompleted:
+            case _Scene.diagnosticsCompletedPhone:
+              // Problems open with their explanation; passing categories
+              // fold, and the conclusion leads to the failure.
+              expect(find.byType(DiagnosticFindingCard), findsNWidgets(2));
+              expect(
+                find.byKey(
+                  const ValueKey('diag-conclusion-transport.h3_connect'),
+                ),
+                findsOneWidget,
               );
-              await tester.ensureVisible(account);
-              await tester.tap(account);
+            case _Scene.onboardingZeroTrustRtl:
+              final method = find.text(app.strings.get('zero_trust_title'));
+              await tester.ensureVisible(method);
+              await tester.tap(method);
               await tester.pumpAndSettle();
-            }
-            expect(tester.takeException(), isNull);
-            expect(find.byType(ErrorWidget), findsNothing);
-            await settleWorkflowTimers(tester);
-            await expectLater(
-              find.byType(MaterialApp),
-              matchesGoldenFile('goldens/linux/${fixture.name}.png'),
-            );
-          },
-          variant: const TargetPlatformVariant({TargetPlatform.linux}),
-          tags: const ['golden', 'linux-golden'],
-        );
-      }
-      // A drifted selection with a running session and differing rows.
-      for (final fixture in [
-        (
-          name: 'profiles_scenes_modified_desktop_en_light',
-          size: const Size(1280, 900),
-          locale: LocalePreference.english,
-        ),
-        (
-          name: 'profiles_scenes_modified_narrow_zh_light',
-          size: const Size(390, 844),
-          locale: LocalePreference.simplifiedChinese,
-        ),
-      ]) {
-        testWidgets(
-          fixture.name,
-          (tester) async {
-            final engine = richSceneEngine();
-            final app = await pumpWorkflow(
+              expect(
+                Directionality.of(
+                  tester.element(find.byType(OnboardingScreen)),
+                ),
+                TextDirection.rtl,
+              );
+            default:
+              break;
+          }
+          FocusManager.instance.primaryFocus?.unfocus();
+          await _settle(tester, fixture);
+          if ({
+            _Scene.serviceInstall,
+            _Scene.serviceRepair,
+            _Scene.serviceMismatch,
+            _Scene.serviceCancelled,
+            _Scene.onboardingPermissions,
+          }.contains(fixture.scene)) {
+            _expectInViewport(
               tester,
-              engine,
-              section: AppSection.settings,
-              size: fixture.size,
+              find.byType(LinuxServiceSection),
+              fixture.size,
             );
-            app.localePreference = fixture.locale;
-            await confirmRichScenes(engine, app);
-            await tester.pumpWidget(workflowHost(app));
-            await tester.pumpAndSettle();
-            final scenesRow = find.byKey(const ValueKey('settings-scenes'));
-            await tester.ensureVisible(scenesRow);
-            await tester.pumpAndSettle();
-            await tester.tap(scenesRow);
-            await tester.pumpAndSettle();
-            expect(tester.takeException(), isNull);
-            expect(find.byType(ErrorWidget), findsNothing);
-            await settleWorkflowTimers(tester);
-            await expectLater(
-              find.byType(MaterialApp),
-              matchesGoldenFile('goldens/linux/${fixture.name}.png'),
+          }
+          if (fixture.scene == _Scene.trayUnavailable) {
+            _expectInViewport(
+              tester,
+              find.widgetWithText(
+                SwitchListTile,
+                app.strings.get('close_to_tray'),
+              ),
+              fixture.size,
             );
-          },
-          variant: const TargetPlatformVariant({TargetPlatform.linux}),
-          tags: const ['golden', 'linux-golden'],
-        );
-      }
-    },
-    skip: supportedHost ? false : 'Linux amd64 rasterization baseline only.',
-  );
+          }
+          if (fixture.scene == _Scene.onboardingKeyringCancelled) {
+            _expectInViewport(
+              tester,
+              find.text(app.strings.get('linux_keyring_unavailable')),
+              fixture.size,
+            );
+          }
+          expect(tester.takeException(), isNull);
+          expect(find.byType(ErrorWidget), findsNothing);
+          await expectLater(
+            find.byKey(boundary),
+            matchesGoldenFile('goldens/linux/${fixture.name}.png'),
+          );
+          await tester.pumpWidget(const SizedBox.shrink());
+          // An active session polls the engine until it is no longer
+          // observed; stop it before the test checks for pending timers.
+          app.diagnostics.setObservationVisible(false);
+        },
+        variant: const TargetPlatformVariant({TargetPlatform.linux}),
+        tags: const ['golden', 'linux-golden'],
+      );
+    }
+  }, skip: supportedHost ? false : 'Linux amd64 rasterization baseline only.');
+  group('Linux Profiles scenes', () {
+    setUpAll(loadLinuxGoldenFonts);
+    for (final fixture in [
+      (
+        name: 'profiles_scenes_desktop_en_light',
+        size: const Size(1280, 900),
+        locale: LocalePreference.english,
+        scale: 1.0,
+        editor: false,
+        accounts: false,
+      ),
+      (
+        name: 'profiles_scenes_narrow_zh_light',
+        size: const Size(390, 844),
+        locale: LocalePreference.simplifiedChinese,
+        scale: 1.0,
+        editor: false,
+        accounts: false,
+      ),
+      (
+        name: 'profiles_scenes_rtl_large',
+        size: const Size(1280, 1000),
+        locale: LocalePreference.persian,
+        scale: 2.0,
+        editor: false,
+        accounts: false,
+      ),
+      (
+        name: 'profiles_accounts_desktop_en_light',
+        size: const Size(1280, 900),
+        locale: LocalePreference.english,
+        scale: 1.0,
+        editor: false,
+        accounts: true,
+      ),
+      (
+        name: 'profiles_accounts_narrow_zh_large',
+        size: const Size(390, 844),
+        locale: LocalePreference.simplifiedChinese,
+        scale: 2.0,
+        editor: false,
+        accounts: true,
+      ),
+      (
+        name: 'profiles_accounts_rtl_large',
+        size: const Size(1280, 1000),
+        locale: LocalePreference.persian,
+        scale: 2.0,
+        editor: false,
+        accounts: true,
+      ),
+      (
+        name: 'profiles_scene_editor_zh_light',
+        size: const Size(390, 844),
+        locale: LocalePreference.simplifiedChinese,
+        scale: 1.0,
+        editor: true,
+        accounts: false,
+      ),
+      (
+        name: 'profiles_scene_accounts_phone_large',
+        size: const Size(390, 844),
+        locale: LocalePreference.simplifiedChinese,
+        scale: 2.0,
+        editor: true,
+        accounts: true,
+      ),
+      (
+        name: 'profiles_scene_accounts_rtl_large',
+        size: const Size(1280, 1000),
+        locale: LocalePreference.persian,
+        scale: 2.0,
+        editor: true,
+        accounts: true,
+      ),
+    ]) {
+      testWidgets(
+        fixture.name,
+        (tester) async {
+          final engine = SceneEngine()..selected = 'scene-a';
+          final app = await pumpWorkflow(
+            tester,
+            engine,
+            section: AppSection.settings,
+            size: fixture.size,
+          );
+          app.localePreference = fixture.locale;
+          app.engineCapabilities = await engine.getCapabilities();
+          if (fixture.accounts) seedGoldenAccounts(engine, app);
+          await app.scenarios.refresh();
+          await tester.pumpWidget(workflowHost(app, scale: fixture.scale));
+          await tester.pumpAndSettle();
+          final scenesRow = find.byKey(const ValueKey('settings-scenes'));
+          await tester.ensureVisible(scenesRow);
+          await tester.pumpAndSettle();
+          await tester.tap(scenesRow);
+          await tester.pumpAndSettle();
+          if (fixture.editor) {
+            await tester.tap(find.byKey(const ValueKey('scenario-create')));
+            await tester.pumpAndSettle();
+          }
+          if (fixture.accounts) {
+            final account = find.byKey(
+              ValueKey(
+                fixture.editor
+                    ? 'scenario-account-management'
+                    : 'profiles-manage-accounts',
+              ),
+            );
+            await tester.ensureVisible(account);
+            await tester.tap(account);
+            await tester.pumpAndSettle();
+          }
+          expect(tester.takeException(), isNull);
+          expect(find.byType(ErrorWidget), findsNothing);
+          await settleWorkflowTimers(tester);
+          await expectLater(
+            find.byType(MaterialApp),
+            matchesGoldenFile('goldens/linux/${fixture.name}.png'),
+          );
+        },
+        variant: const TargetPlatformVariant({TargetPlatform.linux}),
+        tags: const ['golden', 'linux-golden'],
+      );
+    }
+    // A drifted selection with a running session and differing rows.
+    for (final fixture in [
+      (
+        name: 'profiles_scenes_modified_desktop_en_light',
+        size: const Size(1280, 900),
+        locale: LocalePreference.english,
+      ),
+      (
+        name: 'profiles_scenes_modified_narrow_zh_light',
+        size: const Size(390, 844),
+        locale: LocalePreference.simplifiedChinese,
+      ),
+    ]) {
+      testWidgets(
+        fixture.name,
+        (tester) async {
+          final engine = richSceneEngine();
+          final app = await pumpWorkflow(
+            tester,
+            engine,
+            section: AppSection.settings,
+            size: fixture.size,
+          );
+          app.localePreference = fixture.locale;
+          await confirmRichScenes(engine, app);
+          await tester.pumpWidget(workflowHost(app));
+          await tester.pumpAndSettle();
+          final scenesRow = find.byKey(const ValueKey('settings-scenes'));
+          await tester.ensureVisible(scenesRow);
+          await tester.pumpAndSettle();
+          await tester.tap(scenesRow);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(find.byType(ErrorWidget), findsNothing);
+          await settleWorkflowTimers(tester);
+          await expectLater(
+            find.byType(MaterialApp),
+            matchesGoldenFile('goldens/linux/${fixture.name}.png'),
+          );
+        },
+        variant: const TargetPlatformVariant({TargetPlatform.linux}),
+        tags: const ['golden', 'linux-golden'],
+      );
+    }
+  }, skip: supportedHost ? false : 'Linux amd64 rasterization baseline only.');
 }

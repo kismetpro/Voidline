@@ -570,91 +570,86 @@ Future<void> _acceptProtonTerms(WidgetTester tester) async {
 }
 
 void main() {
-  _protonWidgetTest(
-    'guest consent is explicit and resets after dismissal',
-    (tester) async {
-      final engine = ProtonEngine();
-      final app = await hostChain(tester, engine);
-      final tv = TvInputController(isTv: true);
-      final links = <Uri>[];
-      addTearDown(tv.dispose);
-      await tester.pumpWidget(
-        TvInputScope(
-          controller: tv,
-          child: workflowHost(
-            app,
-            home: Scaffold(
-              body: SingleChildScrollView(
-                child: ProtonVpnPanel(
-                  controller: app,
-                  onChanged: () {},
-                  externalLinkLauncher: (uri) async {
-                    links.add(uri);
-                    return false;
-                  },
-                ),
+  _protonWidgetTest('guest consent is explicit and resets after dismissal', (
+    tester,
+  ) async {
+    final engine = ProtonEngine();
+    final app = await hostChain(tester, engine);
+    final tv = TvInputController(isTv: true);
+    final links = <Uri>[];
+    addTearDown(tv.dispose);
+    await tester.pumpWidget(
+      TvInputScope(
+        controller: tv,
+        child: workflowHost(
+          app,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: ProtonVpnPanel(
+                controller: app,
+                onChanged: () {},
+                externalLinkLauncher: (uri) async {
+                  links.add(uri);
+                  return false;
+                },
               ),
             ),
           ),
         ),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Continue as guest'));
-      await tester.pumpAndSettle();
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue as guest'));
+    await tester.pumpAndSettle();
+    expect(find.text(app.strings.proton('guest_explanation')), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+    expect(_action(tester, 'Agree and continue'), isNull);
+    for (final key in ['terms', 'privacy_policy', 'vpn_privacy']) {
       expect(
-        find.text(app.strings.proton('guest_explanation')),
+        find.widgetWithText(ActionRow, app.strings.proton(key)),
         findsOneWidget,
       );
-      expect(find.byType(TextField), findsNothing);
-      expect(_action(tester, 'Agree and continue'), isNull);
-      for (final key in ['terms', 'privacy_policy', 'vpn_privacy']) {
-        expect(
-          find.widgetWithText(ActionRow, app.strings.proton(key)),
-          findsOneWidget,
-        );
-        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-        await tester.pumpAndSettle();
-        expect(
-          Focus.of(tester.element(find.text(app.strings.proton(key)))).hasFocus,
-          isTrue,
-        );
-      }
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pumpAndSettle();
-      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      expect(
+        Focus.of(tester.element(find.text(app.strings.proton(key)))).hasFocus,
+        isTrue,
+      );
+    }
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+    expect(_action(tester, 'Agree and continue'), isNotNull);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue as guest'));
+    await tester.pumpAndSettle();
+    expect(_action(tester, 'Agree and continue'), isNull);
+    // The test host has no browser. Each document must remain accessible
+    // by its address without changing consent or starting registration.
+    for (final (key, address) in const [
+      ('terms', 'https://proton.me/legal/terms'),
+      ('privacy_policy', 'https://proton.me/legal/privacy'),
+      ('vpn_privacy', 'https://protonvpn.com/privacy-policy'),
+    ]) {
+      await tester.tap(find.text(app.strings.proton(key)));
       await tester.pumpAndSettle();
-      expect(_action(tester, 'Agree and continue'), isNotNull);
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Continue as guest'));
-      await tester.pumpAndSettle();
+      expect(links.last, Uri.parse(address));
+      expect(
+        tester.widget<SelectableText>(find.byType(SelectableText)).data,
+        address,
+      );
       expect(_action(tester, 'Agree and continue'), isNull);
-      // The test host has no browser. Each document must remain accessible
-      // by its address without changing consent or starting registration.
-      for (final (key, address) in const [
-        ('terms', 'https://proton.me/legal/terms'),
-        ('privacy_policy', 'https://proton.me/legal/privacy'),
-        ('vpn_privacy', 'https://protonvpn.com/privacy-policy'),
-      ]) {
-        await tester.tap(find.text(app.strings.proton(key)));
-        await tester.pumpAndSettle();
-        expect(links.last, Uri.parse(address));
-        expect(
-          tester.widget<SelectableText>(find.byType(SelectableText)).data,
-          address,
-        );
-        expect(_action(tester, 'Agree and continue'), isNull);
-      }
-      await _tapKey(tester, 'proton-consent');
-      await _tapKey(tester, 'proton-consent');
-      expect(_action(tester, 'Agree and continue'), isNull);
-      await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
-      await tester.pumpAndSettle();
-      expect(engine.requests.where((r) => r['action'] != 'get'), isEmpty);
-      expect(engine.inputs, isEmpty);
-    },
-    platform: TargetPlatform.android,
-  );
+    }
+    await _tapKey(tester, 'proton-consent');
+    await _tapKey(tester, 'proton-consent');
+    expect(_action(tester, 'Agree and continue'), isNull);
+    await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+    await tester.pumpAndSettle();
+    expect(engine.requests.where((r) => r['action'] != 'get'), isEmpty);
+    expect(engine.inputs, isEmpty);
+  }, platform: TargetPlatform.android);
 
   _protonWidgetTest(
     'signing in again requires fresh consent for the saved profile',
@@ -2871,35 +2866,33 @@ void main() {
     'api_transport_failed',
     'api_tls_failed',
   ]) {
-    _protonWidgetTest(
-      '$failure points to the current network and VPN',
-      (tester) async {
-        final engine = ProtonEngine()
-          ..job = {
-            'id': 'failed-job',
-            'state': 'failed',
-            'phase': 'directory',
-            'failure': failure,
-          };
-        final app = await hostChain(tester, engine);
-        await tester.pumpWidget(
-          workflowHost(
-            app,
-            home: Scaffold(
-              body: SingleChildScrollView(
-                child: ProtonVpnPanel(controller: app, onChanged: () {}),
-              ),
+    _protonWidgetTest('$failure points to the current network and VPN', (
+      tester,
+    ) async {
+      final engine = ProtonEngine()
+        ..job = {
+          'id': 'failed-job',
+          'state': 'failed',
+          'phase': 'directory',
+          'failure': failure,
+        };
+      final app = await hostChain(tester, engine);
+      await tester.pumpWidget(
+        workflowHost(
+          app,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: ProtonVpnPanel(controller: app, onChanged: () {}),
             ),
           ),
-        );
-        await tester.pumpAndSettle();
-        expect(find.text(app.strings.proton('network')), findsOneWidget);
-        expect(find.text('Failed step: Load servers'), findsOneWidget);
-        expect(find.textContaining('Check your WARP account'), findsNothing);
-        await tester.pumpWidget(const SizedBox.shrink());
-      },
-      platform: TargetPlatform.android,
-    );
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(app.strings.proton('network')), findsOneWidget);
+      expect(find.text('Failed step: Load servers'), findsOneWidget);
+      expect(find.textContaining('Check your WARP account'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }, platform: TargetPlatform.android);
   }
 
   _protonWidgetTest(

@@ -708,55 +708,51 @@ void main() {
     variant: TargetPlatformVariant.only(TargetPlatform.macOS),
   );
 
-  testWidgets(
-    'active connection disables service mutations',
-    (tester) async {
-      final engine = ServiceEngine()
-        ..state = const MacosServiceState(
-          installed: true,
-          compatible: true,
-          canMaintain: true,
-          recoveryPending: true,
-          protectionRetained: true,
-        );
-      final app = AppController(engine)
-        ..snapshot = const EngineSnapshot(phase: ConnectionPhase.connected);
-      addTearDown(app.dispose);
-      await tester.pumpWidget(
-        workflowHost(
-          app,
-          home: Scaffold(body: MacosServiceSection(controller: app)),
-        ),
+  testWidgets('active connection disables service mutations', (tester) async {
+    final engine = ServiceEngine()
+      ..state = const MacosServiceState(
+        installed: true,
+        compatible: true,
+        canMaintain: true,
+        recoveryPending: true,
+        protectionRetained: true,
       );
-      await tester.pumpAndSettle();
-      expect(
-        tester
-            .widget<OutlinedButton>(
-              find.byKey(const ValueKey('macos-service-install')),
-            )
-            .onPressed,
-        isNull,
-      );
-      expect(
-        tester
-            .widget<FilledButton>(
-              find.byKey(const ValueKey('macos-service-recover')),
-            )
-            .onPressed,
-        isNull,
-      );
-      expect(
-        tester
-            .widget<PopupMenuButton<MacosServiceAction>>(
-              find.byKey(const ValueKey('macos-service-more')),
-            )
-            .enabled,
-        isFalse,
-      );
-      expect(engine.actions, isEmpty);
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
-  );
+    final app = AppController(engine)
+      ..snapshot = const EngineSnapshot(phase: ConnectionPhase.connected);
+    addTearDown(app.dispose);
+    await tester.pumpWidget(
+      workflowHost(
+        app,
+        home: Scaffold(body: MacosServiceSection(controller: app)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<OutlinedButton>(
+            find.byKey(const ValueKey('macos-service-install')),
+          )
+          .onPressed,
+      isNull,
+    );
+    expect(
+      tester
+          .widget<FilledButton>(
+            find.byKey(const ValueKey('macos-service-recover')),
+          )
+          .onPressed,
+      isNull,
+    );
+    expect(
+      tester
+          .widget<PopupMenuButton<MacosServiceAction>>(
+            find.byKey(const ValueKey('macos-service-more')),
+          )
+          .enabled,
+      isFalse,
+    );
+    expect(engine.actions, isEmpty);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
   testWidgets(
     'TUN test package shows the actual preflight result before production acceptance',

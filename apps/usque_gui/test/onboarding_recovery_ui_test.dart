@@ -387,184 +387,168 @@ void main() {
     variant: TargetPlatformVariant.only(TargetPlatform.windows),
   );
 
-  testWidgets(
-    'an interrupted registration requires its explicit confirmation',
-    (tester) async {
-      final engine = FakeEngineClient()
-        ..initialSetupState = const InitialIdentityState(
-          profileId: UsqueProfile.defaultProfileId,
-          phase: InitialIdentityPhase.interrupted,
-        );
-      final app = AppController(engine)
-        ..localePreference = LocalePreference.english
-        ..onboardingStep = 3
-        ..onboardingTermsAccepted = true
-        ..onboardingPhase = OnboardingPhase.interrupted;
-      addTearDown(app.dispose);
-      await tester.pumpWidget(
-        workflowHost(app, home: OnboardingScreen(controller: app)),
+  testWidgets('an interrupted registration requires its explicit confirmation', (
+    tester,
+  ) async {
+    final engine = FakeEngineClient()
+      ..initialSetupState = const InitialIdentityState(
+        profileId: UsqueProfile.defaultProfileId,
+        phase: InitialIdentityPhase.interrupted,
       );
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Cloudflare Zero Trust'));
-      await tester.tap(find.text('Cloudflare Zero Trust'));
-      await tester.pumpAndSettle();
-      final team = find.widgetWithText(TextField, 'Organization team name');
-      await tester.ensureVisible(team);
-      await tester.enterText(team, 'example-team');
-      final callback = find.widgetWithText(TextField, 'Login return link');
-      await tester.ensureVisible(callback);
-      await tester.enterText(
-        callback,
-        'com.cloudflare.warp://example-team.cloudflareaccess.com/auth?token=test',
-      );
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await tester.pumpAndSettle();
-      expect(engine.provisioned, isFalse);
-      final retry = find.widgetWithText(
-        TextButton,
+    final app = AppController(engine)
+      ..localePreference = LocalePreference.english
+      ..onboardingStep = 3
+      ..onboardingTermsAccepted = true
+      ..onboardingPhase = OnboardingPhase.interrupted;
+    addTearDown(app.dispose);
+    await tester.pumpWidget(
+      workflowHost(app, home: OnboardingScreen(controller: app)),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Cloudflare Zero Trust'));
+    await tester.tap(find.text('Cloudflare Zero Trust'));
+    await tester.pumpAndSettle();
+    final team = find.widgetWithText(TextField, 'Organization team name');
+    await tester.ensureVisible(team);
+    await tester.enterText(team, 'example-team');
+    final callback = find.widgetWithText(TextField, 'Login return link');
+    await tester.ensureVisible(callback);
+    await tester.enterText(
+      callback,
+      'com.cloudflare.warp://example-team.cloudflareaccess.com/auth?token=test',
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(engine.provisioned, isFalse);
+    final retry = find.widgetWithText(
+      TextButton,
+      app.strings.get('onboarding_retry_registration'),
+    );
+    await tester.ensureVisible(retry);
+    await tester.tap(retry);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+    await tester.pumpAndSettle();
+    expect(engine.provisioned, isFalse);
+    await tester.tap(retry);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithText(
+        FilledButton,
         app.strings.get('onboarding_retry_registration'),
-      );
-      await tester.ensureVisible(retry);
-      await tester.tap(retry);
-      await tester.pumpAndSettle();
-      expect(find.byType(AlertDialog), findsOneWidget);
-      await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
-      await tester.pumpAndSettle();
-      expect(engine.provisioned, isFalse);
-      await tester.tap(retry);
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find.widgetWithText(
-          FilledButton,
-          app.strings.get('onboarding_retry_registration'),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(engine.calls.where((call) => call == 'provision'), hasLength(1));
-      expect(
-        engine.lastProvisioningMethod,
-        IdentityProvisioningMethod.zeroTrust,
-      );
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(engine.calls.where((call) => call == 'provision'), hasLength(1));
+    expect(engine.lastProvisioningMethod, IdentityProvisioningMethod.zeroTrust);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+  testWidgets('rapid identity back and forward keeps one enrollment editor', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1280, 1000);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final app = AppController(FakeEngineClient())
+      ..localePreference = LocalePreference.english;
+    addTearDown(app.dispose);
+    await tester.pumpWidget(
+      workflowHost(
+        app,
+        reducedMotion: false,
+        home: OnboardingScreen(controller: app),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _identityStep(tester);
+    await tester.tap(find.text('Cloudflare Zero Trust'));
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 3; i++) {
+      await tester.ensureVisible(find.widgetWithText(OutlinedButton, 'Back'));
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Back'));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.ensureVisible(find.widgetWithText(FilledButton, 'Continue'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Continue'));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byType(ZeroTrustEnrollmentEditor), findsOneWidget);
       expect(tester.takeException(), isNull);
-      await tester.pumpWidget(const SizedBox.shrink());
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.windows),
-  );
-  testWidgets(
-    'rapid identity back and forward keeps one enrollment editor',
-    (tester) async {
-      tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(1280, 1000);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      addTearDown(tester.view.resetPhysicalSize);
-      final app = AppController(FakeEngineClient())
-        ..localePreference = LocalePreference.english;
-      addTearDown(app.dispose);
-      await tester.pumpWidget(
-        workflowHost(
-          app,
-          reducedMotion: false,
-          home: OnboardingScreen(controller: app),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await _identityStep(tester);
-      await tester.tap(find.text('Cloudflare Zero Trust'));
-      await tester.pumpAndSettle();
-      for (var i = 0; i < 3; i++) {
-        await tester.ensureVisible(find.widgetWithText(OutlinedButton, 'Back'));
-        await tester.tap(find.widgetWithText(OutlinedButton, 'Back'));
-        await tester.pump(const Duration(milliseconds: 100));
-        await tester.ensureVisible(
-          find.widgetWithText(FilledButton, 'Continue'),
-        );
-        await tester.tap(find.widgetWithText(FilledButton, 'Continue'));
-        await tester.pump(const Duration(milliseconds: 100));
-        expect(find.byType(ZeroTrustEnrollmentEditor), findsOneWidget);
-        expect(tester.takeException(), isNull);
-      }
-      await tester.pumpAndSettle();
-      await tester.pumpWidget(const SizedBox.shrink());
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.windows),
-  );
+    }
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox.shrink());
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
-  testWidgets(
-    'all setup forms fit a wide short viewport at 200 percent',
-    (tester) async {
-      tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(900, 375);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      addTearDown(tester.view.resetPhysicalSize);
-      final app = AppController(FakeEngineClient())
-        ..localePreference = LocalePreference.english;
-      addTearDown(app.dispose);
-      await tester.pumpWidget(
-        workflowHost(app, scale: 2, home: OnboardingScreen(controller: app)),
-      );
+  testWidgets('all setup forms fit a wide short viewport at 200 percent', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(900, 375);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final app = AppController(FakeEngineClient())
+      ..localePreference = LocalePreference.english;
+    addTearDown(app.dispose);
+    await tester.pumpWidget(
+      workflowHost(app, scale: 2, home: OnboardingScreen(controller: app)),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await _identityStep(tester);
+    for (final method in ['Use a WARP License Key', 'Cloudflare Zero Trust']) {
+      await tester.ensureVisible(find.text(method));
+      await tester.tap(find.text(method));
       await tester.pumpAndSettle();
+      final finish = find.widgetWithText(FilledButton, 'Finish setup');
+      await tester.ensureVisible(finish);
+      await tester.pumpAndSettle();
+      expect(finish.hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
-      await _identityStep(tester);
-      for (final method in [
-        'Use a WARP License Key',
-        'Cloudflare Zero Trust',
-      ]) {
-        await tester.ensureVisible(find.text(method));
-        await tester.tap(find.text(method));
-        await tester.pumpAndSettle();
-        final finish = find.widgetWithText(FilledButton, 'Finish setup');
-        await tester.ensureVisible(finish);
-        await tester.pumpAndSettle();
-        expect(finish.hitTestable(), findsOneWidget);
-        expect(tester.takeException(), isNull);
-      }
-      await tester.pumpWidget(const SizedBox.shrink());
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.windows),
-  );
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
-  testWidgets(
-    'terms open the three provider-specific official policies',
-    (tester) async {
-      final opened = <Uri>[];
-      final app = AppController(FakeEngineClient())
-        ..localePreference = LocalePreference.english;
-      addTearDown(app.dispose);
-      await tester.pumpWidget(
-        workflowHost(
-          app,
-          home: OnboardingScreen(
-            controller: app,
-            externalLinkLauncher: (uri) async {
-              opened.add(uri);
-              return true;
-            },
-          ),
+  testWidgets('terms open the three provider-specific official policies', (
+    tester,
+  ) async {
+    final opened = <Uri>[];
+    final app = AppController(FakeEngineClient())
+      ..localePreference = LocalePreference.english;
+    addTearDown(app.dispose);
+    await tester.pumpWidget(
+      workflowHost(
+        app,
+        home: OnboardingScreen(
+          controller: app,
+          externalLinkLauncher: (uri) async {
+            opened.add(uri);
+            return true;
+          },
         ),
-      );
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _continue(tester);
+    await _continue(tester);
+    for (final key in [
+      'onboarding_application_terms',
+      'onboarding_personal_privacy',
+      'onboarding_zero_trust_privacy',
+    ]) {
+      final link = find.byKey(ValueKey<String>('onboarding-$key'));
+      await tester.ensureVisible(link);
+      await tester.tap(link);
       await tester.pumpAndSettle();
-      await _continue(tester);
-      await _continue(tester);
-      for (final key in [
-        'onboarding_application_terms',
-        'onboarding_personal_privacy',
-        'onboarding_zero_trust_privacy',
-      ]) {
-        final link = find.byKey(ValueKey<String>('onboarding-$key'));
-        await tester.ensureVisible(link);
-        await tester.tap(link);
-        await tester.pumpAndSettle();
-      }
-      expect(opened.map((uri) => uri.toString()), [
-        'https://www.cloudflare.com/application/terms/',
-        'https://www.cloudflare.com/application/privacypolicy/',
-        'https://www.cloudflare.com/privacypolicy/',
-      ]);
-      expect(tester.takeException(), isNull);
-      await tester.pumpWidget(const SizedBox.shrink());
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.windows),
-  );
+    }
+    expect(opened.map((uri) => uri.toString()), [
+      'https://www.cloudflare.com/application/terms/',
+      'https://www.cloudflare.com/application/privacypolicy/',
+      'https://www.cloudflare.com/privacypolicy/',
+    ]);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets(
     'automatic callback failure stays visible and permits manual input',

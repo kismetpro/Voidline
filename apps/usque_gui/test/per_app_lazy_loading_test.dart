@@ -138,56 +138,54 @@ void main() {
     variant: android,
   );
 
-  testWidgets(
-    'D-pad traverses lazy rows and search preserves the selection',
-    (tester) async {
-      final engine = _Icons();
-      await _open(tester, engine);
-      final visible = engine.installedApps
-          .where((app) => !app.isSystem && app.hasInternet)
-          .toList();
-      expect(visible, hasLength(240));
-      final first = find.text(visible.first.label);
-      await tester.ensureVisible(first);
+  testWidgets('D-pad traverses lazy rows and search preserves the selection', (
+    tester,
+  ) async {
+    final engine = _Icons();
+    await _open(tester, engine);
+    final visible = engine.installedApps
+        .where((app) => !app.isSystem && app.hasInternet)
+        .toList();
+    expect(visible, hasLength(240));
+    final first = find.text(visible.first.label);
+    await tester.ensureVisible(first);
+    await tester.pumpAndSettle();
+    Focus.of(tester.element(first)).requestFocus();
+    await tester.pumpAndSettle();
+    for (final app in visible.take(26)) {
+      final focused = FocusManager.instance.primaryFocus!.context!;
+      final tile = focused.findAncestorWidgetOfExactType<CheckboxListTile>();
+      expect(tile?.key, ValueKey(app.packageName));
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pumpAndSettle();
-      Focus.of(tester.element(first)).requestFocus();
-      await tester.pumpAndSettle();
-      for (final app in visible.take(26)) {
-        final focused = FocusManager.instance.primaryFocus!.context!;
-        final tile = focused.findAncestorWidgetOfExactType<CheckboxListTile>();
-        expect(tile?.key, ValueKey(app.packageName));
-        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-        await tester.pumpAndSettle();
-      }
-      expect(
-        find.byType(CheckboxListTile, skipOffstage: false).evaluate().length,
-        lessThan(40),
-      );
-      expect(
-        engine.requests,
-        everyElement(isIn(visible.map((app) => app.packageName))),
-      );
-      await tester.sendKeyEvent(LogicalKeyboardKey.space);
-      await tester.pumpAndSettle();
-      tester
-          .state<ScrollableState>(find.byType(Scrollable).first)
-          .position
-          .jumpTo(0);
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byType(EditableText), 'Demo 479');
-      await tester.pumpAndSettle();
-      expect(
-        tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
-        isFalse,
-      );
-      await tester.ensureVisible(find.text('Save'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Save'));
-      await tester.pumpAndSettle();
-      expect(engine.storedPerAppProxy.packageNames, [visible[26].packageName]);
-    },
-    variant: android,
-  );
+    }
+    expect(
+      find.byType(CheckboxListTile, skipOffstage: false).evaluate().length,
+      lessThan(40),
+    );
+    expect(
+      engine.requests,
+      everyElement(isIn(visible.map((app) => app.packageName))),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pumpAndSettle();
+    tester
+        .state<ScrollableState>(find.byType(Scrollable).first)
+        .position
+        .jumpTo(0);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(EditableText), 'Demo 479');
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
+      isFalse,
+    );
+    await tester.ensureVisible(find.text('Save'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(engine.storedPerAppProxy.packageNames, [visible[26].packageName]);
+  }, variant: android);
 
   testWidgets(
     'scrolling bounds image entries and leaving preserves unrelated images',

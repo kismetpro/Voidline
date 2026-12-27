@@ -222,61 +222,57 @@ void main() {
     );
   }
 
-  testWidgets(
-    'opening a dialog revokes the old page input session',
-    (tester) async {
-      final platform = FakeTvPlatform();
-      await host(
-        tester,
-        Builder(
-          builder: (context) => Column(
-            children: [
-              tvTextField(autofocus: true),
-              TextButton(
-                onPressed: () => showDialog<void>(
-                  context: context,
-                  builder: (_) =>
-                      const AlertDialog(content: Text('Other dialog')),
-                ),
-                child: const Text('Dialog'),
+  testWidgets('opening a dialog revokes the old page input session', (
+    tester,
+  ) async {
+    final platform = FakeTvPlatform();
+    await host(
+      tester,
+      Builder(
+        builder: (context) => Column(
+          children: [
+            tvTextField(autofocus: true),
+            TextButton(
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (_) =>
+                    const AlertDialog(content: Text('Other dialog')),
               ),
-            ],
-          ),
+              child: const Text('Dialog'),
+            ),
+          ],
         ),
-        controller: TvInputController(isTv: true, platform: platform),
-      );
-      await tester.sendKeyEvent(LogicalKeyboardKey.select);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Dialog'));
-      await tester.pumpAndSettle();
-      expect(platform.ended, contains(platform.begun.single));
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      expect(find.text('Other dialog'), findsNothing);
-      expect(tester.testTextInput.isVisible, isFalse);
-      await tester.pumpWidget(const SizedBox.shrink());
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.android),
-  );
+      ),
+      controller: TvInputController(isTv: true, platform: platform),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dialog'));
+    await tester.pumpAndSettle();
+    expect(platform.ended, contains(platform.begun.single));
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Other dialog'), findsNothing);
+    expect(tester.testTextInput.isVisible, isFalse);
+    await tester.pumpWidget(const SizedBox.shrink());
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
-  testWidgets(
-    'cancelled pending activation cannot reopen a disposed editor',
-    (tester) async {
-      final platform = FakeTvPlatform()..pending = Completer<void>();
-      final input = TvInputController(isTv: true, platform: platform);
-      await host(tester, tvTextField(autofocus: true), controller: input);
-      await tester.sendKeyEvent(LogicalKeyboardKey.select);
-      await tester.pump();
-      expect(tester.testTextInput.isVisible, isFalse);
-      await tester.pumpWidget(const SizedBox.shrink());
-      platform.pending!.complete();
-      await tester.pumpAndSettle();
-      expect(tester.testTextInput.isVisible, isFalse);
-      expect(platform.ended, contains(platform.begun.single));
-      expect(tester.takeException(), isNull);
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.android),
-  );
+  testWidgets('cancelled pending activation cannot reopen a disposed editor', (
+    tester,
+  ) async {
+    final platform = FakeTvPlatform()..pending = Completer<void>();
+    final input = TvInputController(isTv: true, platform: platform);
+    await host(tester, tvTextField(autofocus: true), controller: input);
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pump();
+    expect(tester.testTextInput.isVisible, isFalse);
+    await tester.pumpWidget(const SizedBox.shrink());
+    platform.pending!.complete();
+    await tester.pumpAndSettle();
+    expect(tester.testTextInput.isVisible, isFalse);
+    expect(platform.ended, contains(platform.begun.single));
+    expect(tester.takeException(), isNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets(
     'accessibility activation edits without exposing password contents',
@@ -325,25 +321,23 @@ void main() {
     TargetPlatform.windows,
     TargetPlatform.linux,
   ]) {
-    testWidgets(
-      'ordinary $target field keeps immediate editing',
-      (tester) async {
-        await host(
-          tester,
-          tvTextField(),
-          controller: TvInputController(isTv: false),
-        );
-        await tester.tap(find.byType(TextField));
-        await tester.pumpAndSettle();
-        expect(tester.testTextInput.isVisible, isTrue);
-        expect(
-          tester.widget<TextField>(find.byType(TextField)).readOnly,
-          isFalse,
-        );
-        await tester.pumpWidget(const SizedBox.shrink());
-      },
-      variant: TargetPlatformVariant.only(target),
-    );
+    testWidgets('ordinary $target field keeps immediate editing', (
+      tester,
+    ) async {
+      await host(
+        tester,
+        tvTextField(),
+        controller: TvInputController(isTv: false),
+      );
+      await tester.tap(find.byType(TextField));
+      await tester.pumpAndSettle();
+      expect(tester.testTextInput.isVisible, isTrue);
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).readOnly,
+        isFalse,
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+    }, variant: TargetPlatformVariant.only(target));
   }
 
   testWidgets(
