@@ -507,12 +507,13 @@ jobs:
       - name: Resolve Rust dependencies
         run: |
           cargo update
+          cargo fetch --locked
           for file in ~/.cargo/registry/src/*/tor-netdir-0.49.0/src ~/.cargo/registry/src/*/tor-dirmgr-0.49.0/src; do
             grep -rnE 'pub fn (country|is_exit|ipv4_policy|supports_exit|is_bad_exit|is_flagged_exit|addrs|is_usable)|fn timely_netdir|pub trait DirProvider' "$file" | head -45
           done
           grep -n -A14 'pub fn exit_country' ~/.cargo/registry/src/*/arti-client-0.49.0/src/client.rs
           grep -nE 'geoip|experimental-api' ~/.cargo/registry/src/*/tor-netdir-0.49.0/Cargo.toml
-          cargo info reqwest@0.13.5 --verbose | head -65
+          cargo info reqwest@0.13.5 --verbose | sed -n '1,65p'
           for lib in material_ui material_3_expressive; do
             curl -fsSL "https://pub.dev/api/packages/$lib" | jq '.latest.pubspec | {environment,dependencies}'
           done
@@ -564,6 +565,9 @@ jobs:
       - name: Resolve locked packages
         working-directory: apps/usque_gui
         run: flutter --suppress-analytics pub get --enforce-lockfile
+
+      - name: Format Rust
+        run: cargo fmt --all
 
       - name: Format Dart
         working-directory: apps/usque_gui
