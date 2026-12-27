@@ -3186,6 +3186,21 @@ impl AndroidSocketRoutePolicy {
 }
 
 impl AndroidSocketProtector {
+    #[cfg(target_os = "android")]
+    fn start_is_current(&self) -> bool {
+        self.java_vm
+            .attach_current_thread(|env| -> jni::errors::Result<_> {
+                env.call_method(
+                    &self.service,
+                    jni_str!("isNativeStartCurrent"),
+                    jni_sig!("()Z"),
+                    &[],
+                )
+                .and_then(|value| value.z())
+            })
+            .unwrap_or(false)
+    }
+
     fn refresh_recovery_network(&self) {
         let Some(sender) = self.physical_watch.get() else {
             return;
@@ -4404,20 +4419,17 @@ fn stop_engine() {
 
 fn stop_engine_confirmed() -> bool {
     endpoint_subscriptions::signal_cancel();
+    vpngate::signal_cancel();
+    // Runtime cleanup must run even if an independent catalogue refresh
+    // cannot be joined. It owns the native duplicate of the VPN interface.
+    #[cfg(target_os = "android")]
+    let stopped = android_runtime::stop();
+    #[cfg(not(target_os = "android"))]
+    let stopped = true;
     // Cancelled downloads return promptly; join them so none outlives the
     // stopped session (their commits are epoch-checked regardless).
     endpoint_subscriptions::join_in_flight_downloads();
-    if !vpngate::cancel_refresh() {
-        return false;
-    }
-    #[cfg(target_os = "android")]
-    {
-        android_runtime::stop()
-    }
-    #[cfg(not(target_os = "android"))]
-    {
-        true
-    }
+    vpngate::cancel_refresh() && stopped
 }
 
 fn cancel_engine() {

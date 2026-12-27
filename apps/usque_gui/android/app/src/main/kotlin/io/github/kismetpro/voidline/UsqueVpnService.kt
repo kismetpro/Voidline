@@ -28,7 +28,6 @@ import java.net.InetAddress
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
-import java.util.concurrent.Future
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -88,6 +87,13 @@ class UsqueVpnService : VpnService() {
         internal const val TILE_VPN_PROTECTION_RETAINED = "tile_vpn_protection_retained"
         internal const val TILE_PROTECTION_ACTIVE_ERROR = "TILE_PROTECTION_ACTIVE"
         private const val MAX_PROFILE_BYTES = LargeIpcPayload.MAX_PROFILE_BYTES
+
+        // JNI owns one runtime per process. Queue its entire lifecycle in intent
+        // order, including the final stop of a destroyed service instance.
+        private val sessions =
+            Executors.newSingleThreadExecutor { task ->
+                Thread(task, "voidline-vpn-session").apply { isDaemon = true }
+            }
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -95,15 +101,12 @@ class UsqueVpnService : VpnService() {
         Executors.newSingleThreadExecutor { task ->
             Thread(task, "usque-android-engine").apply { isDaemon = true }
         }
-    private val stopExecutor =
-        Executors.newSingleThreadExecutor { task ->
-            Thread(task, "usque-android-stop").apply { isDaemon = true }
-        }
     private val statusExecutor =
         Executors.newSingleThreadScheduledExecutor { task ->
             Thread(task, "usque-android-status").apply { isDaemon = true }
         }
     private val connectionGeneration = AtomicLong()
+    @Volatile private var startingGeneration = -1L
     private val generationOwner =
         GenerationOwnerDispatcher(
             isCurrent = ::isCurrent,
@@ -661,9 +664,14 @@ class UsqueVpnService : VpnService() {
     }
 
     override fun onRevoke() {
-        recordLog(AndroidLogStore.Event.VPN_PERMISSION_REVOKED, phase = snapshotState.phase)
-        disconnect(stopService = true)
-        super.onRevoke()
+        // Revocation can come from Binder while Builder.establish is in flight.
+        // The main handler also owns publication and release of the Java FD.
+        mainHandler.post {
+            if (!destroyed) {
+                recordLog(AndroidLogStore.Event.VPN_PERMISSION_REVOKED, phase = snapshotState.phase)
+                disconnect(stopService = true)
+            }
+        }
     }
 
     private fun stopStartedSelf() {
@@ -726,7 +734,6 @@ class UsqueVpnService : VpnService() {
         // and probes; no new subscription work may start on this service.
         subscriptionExecutor.shutdownNow()
         statusExecutor.shutdownNow()
-        stopExecutor.shutdown()
         networkMonitor.unregister(getSystemService(ConnectivityManager::class.java))
         super.onDestroy()
     }
@@ -959,10 +966,13 @@ class UsqueVpnService : VpnService() {
             } else {
                 null
             }
-        val stopped = submitNativeStop(beginNativeStop(previousLogContext))
-        engineExecutor.execute {
+        // Interrupt a synchronous start immediately, then join it on the same
+        // queue before a replacement can establish or attach a new TUN.
+        NativeEngine.cancel()
+        val ticket = beginNativeStop(previousLogContext)
+        sessions.execute {
             try {
-                check(stopped.get(35, TimeUnit.SECONDS)) { "Native stop is unconfirmed" }
+                check(stopNativeRuntime(ticket)) { "Native stop is unconfirmed" }
                 if (!isCurrent(generation)) return@execute
                 mainHandler.post {
                     if (isCurrent(generation) && activeProfileJson.get() == profileJson &&
@@ -982,12 +992,15 @@ class UsqueVpnService : VpnService() {
                 // Only a fresh user intent may reselect a Proton node. Network
                 // recovery and settings restarts retain the process-local pin.
                 if (newSession) NativeEngine.resetExitSelection()
+                startingGeneration = generation
                 startConnection(generation, profileJson, networkRecovery, recovering)
             } catch (error: Exception) {
                 fail(
                     generation,
                     "The previous tunnel could not be stopped safely (${error.javaClass.simpleName}).",
                 )
+            } finally {
+                startingGeneration = -1L
             }
         }
     }
@@ -2202,13 +2215,14 @@ class UsqueVpnService : VpnService() {
         NativeEngine.cancel()
         val descriptor = tunnel.getAndSet(null)
         closeQuietly(descriptor)
-        // Joining the native Tokio thread is cleanup, not part of the user
-        // visible disconnect. Java's TUN handle and the cancellation gate are
-        // closed; native duplicate-FD and worker completion are tracked below.
+        // Keep the session transitional until the worker has released all FDs.
+        snapshotState.resetForDisconnect(failure)
+        if (failure == null) snapshotState.phase = "disconnecting"
         submitNativeStop(stopTicket) { confirmed ->
             mainHandler.post {
-                if (connectionGeneration.get() == generation) {
+                if (isCurrent(generation)) {
                     if (confirmed) {
+                        snapshotState.resetForDisconnect(failure)
                         if (revoked && !recoveryPreferences.finishStop()) {
                             recoveryCleanupPending.set(true)
                             snapshotState.resetForDisconnect(
@@ -2231,7 +2245,6 @@ class UsqueVpnService : VpnService() {
                 }
             }
         }
-        snapshotState.resetForDisconnect(failure)
         notifyTileStateChanged()
         recordLog(
             AndroidLogStore.Event.CONNECTION_STOPPED,
@@ -2382,17 +2395,9 @@ class UsqueVpnService : VpnService() {
     private fun submitNativeStop(
         ticket: Long = beginNativeStop(),
         completed: (Boolean) -> Unit = {},
-    ): Future<Boolean> =
-        try {
-            stopExecutor.submit<Boolean> {
-                val confirmed = stopNativeRuntime(ticket)
-                completed(confirmed)
-                confirmed
-            }
-        } catch (error: java.util.concurrent.RejectedExecutionException) {
-            nativeStops.complete(ticket, false)
-            throw error
-        }
+    ) {
+        sessions.execute { completed(stopNativeRuntime(ticket)) }
+    }
 
     private fun handleUnderlyingNetworkChanged(
         selectedNetwork: Network?,
@@ -3547,6 +3552,10 @@ class UsqueVpnService : VpnService() {
     }
 
     private fun isCurrent(generation: Long): Boolean = !destroyed && connectionGeneration.get() == generation
+
+    // Rust checks this under the same lock that publishes and cancels ENGINE.
+    @Keep
+    fun isNativeStartCurrent(): Boolean = isCurrent(startingGeneration)
 
     @Keep
     fun getUnderlyingNetworkHandle(): Long = networkMonitor.underlyingNetwork()?.networkHandle ?: 0L

@@ -174,22 +174,6 @@ fn spawn_runtime(
             Instant::now() + usque_core::endpoint_connection_budget(&profile)
         })));
     clear_last_start_error();
-    let engine = ENGINE.get_or_init(|| Mutex::new(None));
-    let mut slot = match engine.lock() {
-        Ok(slot) => slot,
-        Err(_) => return START_PLATFORM_FAILURE,
-    };
-    if slot.is_some() {
-        return START_ALREADY_RUNNING;
-    }
-    let timeline_generation = super::connection_timeline::begin();
-    let tun = match tun_file_descriptor {
-        Some(fd) => match duplicate_tun(fd) {
-            Ok(tun) => Some(tun),
-            Err(code) => return code,
-        },
-        None => None,
-    };
     let mut tls_identity = match MasqueTlsIdentity::from_warp_identity(&identity) {
         Ok(identity) => identity,
         Err(_) => return START_TRANSPORT_FAILURE,
@@ -238,7 +222,7 @@ fn spawn_runtime(
             return START_INVALID_PROFILE;
         };
         // The provisional blocking TUN must never carry final packets.
-        if tun.is_some() {
+        if tun_file_descriptor.is_some() {
             return START_INVALID_PROFILE;
         }
         Some(selected)
@@ -246,6 +230,24 @@ fn spawn_runtime(
         None
     };
 
+    // Keep disk and credential reads outside the cancellation lock. Once we
+    // own it, either the intent was withdrawn (the Java FD may be closed), or
+    // cancel() will see the published worker before Java closes its FD.
+    let engine = ENGINE.get_or_init(|| Mutex::new(None));
+    let Ok(mut slot) = engine.lock() else {
+        return START_PLATFORM_FAILURE;
+    };
+    if slot.is_some() {
+        return START_ALREADY_RUNNING;
+    }
+    if !protector.start_is_current() {
+        return super::START_NOT_READY;
+    }
+    let tun = match tun_file_descriptor.map(duplicate_tun).transpose() {
+        Ok(tun) => tun,
+        Err(code) => return code,
+    };
+    let timeline_generation = super::connection_timeline::begin();
     // JNI captured an earlier generation before taking ENGINE's lock. Re-read
     // the authoritative atomic Java generation before any worker can bind;
     // notifications after this point wait for this same lock and see the handle.
@@ -401,7 +403,7 @@ pub(super) fn stop() -> bool {
         return true;
     };
     let owner = {
-        let Ok(slot) = engine.try_lock() else {
+        let Ok(slot) = engine.lock() else {
             return false;
         };
         let Some(handle) = slot.as_ref() else {
@@ -423,7 +425,7 @@ pub(super) fn stop() -> bool {
     if let Some(thread) = joining.take() {
         let _ = thread.join();
     }
-    let Ok(mut slot) = engine.try_lock() else {
+    let Ok(mut slot) = engine.lock() else {
         return false;
     };
     if slot
@@ -503,16 +505,18 @@ pub(super) fn reconfigure(profile: Profile) -> i32 {
 }
 
 pub(super) fn attach_tun(tun_file_descriptor: i32, profile: Profile) -> i32 {
-    if tun_file_descriptor < 0 {
-        return START_TUN_FAILURE;
-    }
-    // SAFETY: tun_file_descriptor is the VpnService TUN FD passed from Java.
-    let duplicated = unsafe { libc::dup(tun_file_descriptor) };
-    if duplicated < 0 {
-        return START_TUN_FAILURE;
-    }
-    // SAFETY: duplicated is a freshly owned FD from dup.
-    let tun = unsafe { OwnedFd::from_raw_fd(duplicated) };
+    let tun = {
+        let Some(slot) = ENGINE.get().and_then(|engine| engine.lock().ok()) else {
+            return RECONFIGURE_NOT_RUNNING;
+        };
+        if slot.as_ref().is_none_or(|h| h.cancellation.is_cancelled()) {
+            return RECONFIGURE_NOT_RUNNING;
+        }
+        match duplicate_tun(tun_file_descriptor) {
+            Ok(tun) => tun,
+            Err(code) => return code,
+        }
+    };
     send_command(|reply, cancelled| RuntimeCommand::AttachTun {
         tun,
         profile,
@@ -695,6 +699,9 @@ async fn run(
         let started_tunnel = tokio::select! {
             biased;
             _ = cancellation.cancelled() => {
+                // Release the interface and any pending attachment before
+                // waiting for asynchronous helper shutdown.
+                drop((tun, commands));
                 if let Ok(mut runtime) = startup.await { runtime.shutdown().await; }
                 startup_telemetry.phase_cancelled_startup();
                 super::connection_timeline::publish_for(timeline_generation, startup_telemetry.snapshot(), None, true);
@@ -1181,7 +1188,7 @@ async fn run_session(
     drop(tun_io.take());
     // Release the native dup before awaiting backend cleanup. Java retains its
     // own FD for fail-closed recovery unless the user explicitly disconnected.
-    drop(tun.take());
+    drop((tun.take(), commands));
     tunnel.shutdown().await;
     super::connection_timeline::publish_for(
         timeline_generation,
