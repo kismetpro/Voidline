@@ -15,7 +15,9 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  material_ui: 1.14.0
+  # Windows installers use the lock for the attested engine. Other builds
+  # resolve the newer Flutter SDK from the primary pubspec.lock.
+  material_ui: ^1.2.0
   animations: ^3.0.0
 
 dev_dependencies:

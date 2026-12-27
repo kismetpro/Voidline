@@ -31,8 +31,8 @@ env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
   CMAKE_GENERATOR: Ninja
-  FLUTTER_COMMIT: 84fc5cbb223bc12f83d65b647ff8a56caf779ffd
-  FLUTTER_VERSION: 3.44.7
+  FLUTTER_COMMIT: fd84ba6db81a704a5cc59ea539c3ecc244c930b3
+  FLUTTER_VERSION: 3.50.4
 
 jobs:
   macos-tun-e2e:
@@ -106,6 +106,10 @@ jobs:
     uses: ./.github/workflows/linux.yml
 
   windows:
+    env:
+      # The patched Windows engine and its framework must be upgraded together.
+      FLUTTER_COMMIT: 84fc5cbb223bc12f83d65b647ff8a56caf779ffd
+      FLUTTER_VERSION: 3.44.7
     name: Windows ${{ matrix.label }} compile
     if: ${{ !inputs.macos_utun && !inputs.macos_tun_e2e && !inputs.macos_live_warp && !inputs.android_per_app_e2e && (github.event_name != 'pull_request' || !github.event.pull_request.draft) }}
     runs-on: ${{ matrix.runner }}
@@ -326,6 +330,7 @@ jobs:
           $engineRecipe = Get-Content ../../tool/flutter_windows_engine_manifest.json -Raw | ConvertFrom-Json
           $localEngine = $engineRecipe.architectures."${{ matrix.flutter_arch }}"
           $engineArguments = @("--local-engine-src-path=$engineSource", "--local-engine=$localEngine", "--local-engine-host=$localEngine")
+          Copy-Item windows/pubspec.lock pubspec.lock -Force
           flutter --suppress-analytics @engineArguments pub get --enforce-lockfile
           if ($LASTEXITCODE -ne 0) { throw "Flutter dependency resolution failed." }
           & ../../tool/prepare_windows_plugin_junctions.ps1 -FlutterProject .

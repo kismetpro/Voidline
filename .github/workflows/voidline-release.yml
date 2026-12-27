@@ -26,8 +26,8 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
-  FLUTTER_COMMIT: 84fc5cbb223bc12f83d65b647ff8a56caf779ffd
-  FLUTTER_VERSION: 3.44.7
+  FLUTTER_COMMIT: fd84ba6db81a704a5cc59ea539c3ecc244c930b3
+  FLUTTER_VERSION: 3.50.4
   RELEASE_TAG: v0.0.2
   ANDROID_VERSION_CODE: "2"
   WINDOWS_TIMESTAMP_URL: http://timestamp.digicert.com
@@ -203,6 +203,10 @@ jobs:
         run: rm -f "$RUNNER_TEMP/voidline-release.jks"
 
   windows:
+    env:
+      # The patched Windows engine and its framework must be upgraded together.
+      FLUTTER_COMMIT: 84fc5cbb223bc12f83d65b647ff8a56caf779ffd
+      FLUTTER_VERSION: 3.44.7
     if: ${{ !inputs.android_only && !inputs.android_linux }}
     name: Signed Windows installer (${{ matrix.variant }})
     runs-on: ${{ matrix.runner }}
@@ -289,6 +293,7 @@ jobs:
           $engineRecipe = Get-Content ../../tool/flutter_windows_engine_manifest.json -Raw | ConvertFrom-Json
           $localEngine = $engineRecipe.architectures."${{ matrix.flutter_arch }}"
           $engineArguments = @("--local-engine-src-path=$engineSource", "--local-engine=$localEngine", "--local-engine-host=$localEngine")
+          Copy-Item windows/pubspec.lock pubspec.lock -Force
           flutter --suppress-analytics @engineArguments pub get --enforce-lockfile
           if ($LASTEXITCODE -ne 0) { throw "Flutter dependency resolution failed." }
           & "../../tool/prepare_windows_plugin_junctions.ps1" -FlutterProject "."

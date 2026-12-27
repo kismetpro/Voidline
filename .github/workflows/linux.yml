@@ -14,8 +14,8 @@ permissions:
   contents: read
 
 env:
-  FLUTTER_COMMIT: 84fc5cbb223bc12f83d65b647ff8a56caf779ffd
-  FLUTTER_VERSION: 3.44.7
+  FLUTTER_COMMIT: fd84ba6db81a704a5cc59ea539c3ecc244c930b3
+  FLUTTER_VERSION: 3.50.4
   CMAKE_GENERATOR: Ninja
 
 jobs:

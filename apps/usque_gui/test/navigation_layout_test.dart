@@ -100,11 +100,10 @@ Future<void> _loadPlatformFallbackFonts() async {
 }
 
 void main() {
-  testWidgets('the Home settings action remains reachable in every locale', (
-    tester,
-  ) async {
-    // This file has its own test isolate, so registered fonts cannot alter
-    // typography in app_test.dart or other widget-test files.
+  TestWidgetsFlutterBinding.ensureInitialized();
+  // Register once before Flutter creates the first render tree. Loading
+  // fonts in a widget test schedules a relayout on its outgoing tree.
+  setUpAll(() async {
     await (FontLoader('Manrope')
           ..addFont(rootBundle.load('assets/fonts/Manrope-Regular.ttf'))
           ..addFont(rootBundle.load('assets/fonts/Manrope-Medium.ttf'))
@@ -112,6 +111,14 @@ void main() {
           ..addFont(rootBundle.load('assets/fonts/Manrope-Bold.ttf')))
         .load();
     await _loadPlatformFallbackFonts();
+    await (FontLoader('SpaceGrotesk')
+          ..addFont(rootBundle.load('assets/fonts/SpaceGrotesk-Medium.ttf')))
+        .load();
+  });
+
+  testWidgets('the Home settings action remains reachable in every locale', (
+    tester,
+  ) async {
     tester.view.devicePixelRatio = 1;
     const safeInsets = FakeViewPadding(left: 12, right: 16, bottom: 24);
     tester.view.viewPadding = safeInsets;
@@ -187,13 +194,6 @@ void main() {
     testWidgets(
       '${preference.name} copy fits phone settings and recovery at 200 percent',
       (tester) async {
-        await _loadPlatformFallbackFonts();
-        for (final family in ['Manrope', 'SpaceGrotesk']) {
-          final weight = family == 'Manrope' ? 'Regular' : 'Medium';
-          await (FontLoader(family)
-                ..addFont(rootBundle.load('assets/fonts/$family-$weight.ttf')))
-              .load();
-        }
         tester.view.devicePixelRatio = 1;
         tester.view.physicalSize = const Size(375, 900);
         tester.platformDispatcher.textScaleFactorTestValue = 2;
