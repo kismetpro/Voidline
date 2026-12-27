@@ -120,6 +120,7 @@ mod tests {
 
     fn table(ip: IpAddr, enabled: bool) -> PacketMuxTable {
         let profile = Profile {
+            kill_switch: true,
             mesh_inbound: enabled,
             ..Default::default()
         };

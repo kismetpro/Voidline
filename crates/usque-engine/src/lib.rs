@@ -11923,17 +11923,17 @@ mod tests {
             .unwrap();
         let before = service.test_harness_counts().await;
         let mut next = profile.clone();
-        next.congestion_control = Algorithm::Bbr3;
+        next.congestion_control = Algorithm::Reno;
         let result = service
             .reconfigure_active_profile(next.clone())
             .await
             .unwrap();
         assert_eq!(service.test_harness_counts().await, before);
-        assert_eq!(result.profile.unwrap().congestion_control, 4);
-        assert_eq!(result.snapshot.unwrap().session_congestion_control, 1);
+        assert_eq!(result.profile.unwrap().congestion_control, 2);
+        assert_eq!(result.snapshot.unwrap().session_congestion_control, 4);
         assert_eq!(
             service.config_snapshot().await.network.congestion_control,
-            Algorithm::Bbr3
+            Algorithm::Reno
         );
         next.proxy.socks5_listeners[0].set_port(1081);
         service.reconfigure_active_profile(next).await.unwrap();
@@ -11942,7 +11942,7 @@ mod tests {
             .await
             .applied_profile
             .unwrap();
-        assert_eq!(confirmed.congestion_control, 1);
+        assert_eq!(confirmed.congestion_control, 4);
         assert_eq!(
             confirmed.proxy.unwrap().socks5_listeners[0],
             "127.0.0.1:1081"
@@ -11954,16 +11954,16 @@ mod tests {
                 .await
                 .snapshot()
                 .session_congestion_control,
-            Some(Algorithm::Cubic)
+            Some(Algorithm::Bbr3)
         );
         assert_eq!(
             *service.session_congestion_control.lock().await,
-            Some((profile.id, Algorithm::Cubic))
+            Some((profile.id, Algorithm::Bbr3))
         );
         service.reconfigure_active_profile(profile).await.unwrap();
         assert_eq!(
             service.config_snapshot().await.network.congestion_control,
-            Algorithm::Cubic
+            Algorithm::Bbr3
         );
     }
 
@@ -11985,7 +11985,7 @@ mod tests {
             .install_test_session(profile.clone(), false, 3)
             .await
             .unwrap();
-        profile.congestion_control = Algorithm::Bbr3;
+        profile.congestion_control = Algorithm::Bbr;
         service
             .reconfigure_active_profile(profile.clone())
             .await
@@ -11997,7 +11997,7 @@ mod tests {
                 .await
                 .snapshot()
                 .session_congestion_control,
-            Some(Algorithm::Cubic)
+            Some(Algorithm::Bbr3)
         );
         assert!(matches!(
             service.retry().await,
@@ -12005,7 +12005,7 @@ mod tests {
         ));
         assert_eq!(
             *service.session_congestion_control.lock().await,
-            Some((profile.id, Algorithm::Bbr3))
+            Some((profile.id, Algorithm::Bbr))
         );
         service.disconnect().await.unwrap();
         assert!(service.session_congestion_control.lock().await.is_none());

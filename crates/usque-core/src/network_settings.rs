@@ -710,6 +710,7 @@ mod tests {
     #[test]
     fn mesh_is_account_bound_explicit_and_replaces_the_session_in_both_directions() {
         let mut config = AppConfig::default();
+        config.network.kill_switch = true;
         let id = config.active_profile_id.unwrap();
         let mut change = patch(&config, &["mesh_inbound"]);
         assert!(!change.values.mesh_inbound);
@@ -762,6 +763,7 @@ mod tests {
     #[test]
     fn private_network_stays_with_its_account_and_requires_reconnect() {
         let mut config = AppConfig::default();
+        config.network.kill_switch = true;
         let id = config.active_profile_id.unwrap();
         let mut edit = patch(&config, &["private_network"]);
         edit.values.private_network = "10.0.0.0/8\nhome.arpa 10.0.0.53"

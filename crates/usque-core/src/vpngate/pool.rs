@@ -417,9 +417,25 @@ pub(super) fn select_region_nodes(
     // the same verified pool. Never use favorite or legacy-only entries.
     let advertised =
         |s: &ServerSummary| s.pool.as_ref().is_some_and(|m| m.present_in_latest_source);
+    // Treat small probe differences as noise. Within the same 50 ms
+    // band prefer more advertised capacity per session. Missing probe
+    // timings still sort after every measured HTTPS result.
+    let latency_band = |s: &ServerSummary| {
+        s.pool
+            .as_ref()
+            .and_then(|m| m.vpn_https_ms)
+            .map_or(u64::MAX, |ms| ms / 50)
+    };
+    let capacity = |s: &ServerSummary| {
+        s.speed_bps
+            .zip(s.num_vpn_sessions)
+            .map(|(bps, sessions)| bps / sessions.saturating_add(1))
+    };
     servers.sort_by(|a, b| {
         advertised(b)
             .cmp(&advertised(a))
+            .then_with(|| latency_band(a).cmp(&latency_band(b)))
+            .then_with(|| capacity(b).cmp(&capacity(a)))
             .then_with(|| ListSort::Latency.compare(a, b))
     });
     let mut seen = HashSet::new();

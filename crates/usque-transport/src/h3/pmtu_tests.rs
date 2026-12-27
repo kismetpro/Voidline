@@ -920,7 +920,10 @@ fn candidate_response_does_not_consume_active_path_pmtu_probe() {
 fn promoted_path_discovers_new_limit_without_restoring_unverified_ceiling() {
     const OLD_LIMIT: usize = 1350;
     const NEW_LIMIT: usize = 1360;
-    let mut pair = Pair::new(|_, server| server.discover_pmtu(false));
+    let mut pair = Pair::new(|client, server| {
+        client.set_cc_algorithm(quiche::CongestionControlAlgorithm::CUBIC);
+        server.discover_pmtu(false);
+    });
     for _ in 0..2000 {
         pair.client.stream_send(0, &[0x63; 64], false).unwrap();
         pair.round(OLD_LIMIT);
@@ -1096,6 +1099,7 @@ fn cubic_quantum_can_hold_family_buffer_before_and_after_discovery() {
     for ceiling in [IPV4_MAX_UDP_PAYLOAD, IPV6_MAX_UDP_PAYLOAD] {
         let mut pair = Pair::new(|client, server| {
             for config in [client, server] {
+                config.set_cc_algorithm(quiche::CongestionControlAlgorithm::CUBIC);
                 config.set_max_recv_udp_payload_size(ceiling);
                 config.set_max_send_udp_payload_size(ceiling);
             }

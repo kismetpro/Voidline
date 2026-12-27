@@ -2306,6 +2306,7 @@ pub(crate) mod tests {
         let client = Ipv4Addr::new(100, 96, 0, 2);
         channel.set_ips([client.into()]).await.unwrap();
         let profile = usque_core::Profile {
+            kill_switch: true,
             private_network: "home.arpa 10.20.0.53".to_owned().try_into().unwrap(),
             ..Default::default()
         };
@@ -3323,6 +3324,7 @@ pub(crate) mod tests {
             ("10.1.2.4", usque_core::RoutingAction::Reject),
         ]);
         profile.allow_lan = true;
+        profile.kill_switch = true;
         profile.private_network = "10.1.0.0/16\nexample.cn 10.1.0.53\nlab.example.cn 10.1.0.54"
             .to_owned()
             .try_into()

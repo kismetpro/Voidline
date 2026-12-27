@@ -546,6 +546,7 @@ async fn serves_before_its_exit_is_known(route: Route, ipv6: bool) {
             custom: Some(prepared.summary.as_ref().unwrap().selection()),
             helper_source: None,
         }));
+        profile.masque_connections = 1;
         profile.ip_policy = usque_core::IpPolicy::Ipv4Only;
         profile.endpoint.selection = usque_core::EndpointSelection::Custom;
         profile.endpoint.ipv4 = Ipv4Addr::LOCALHOST;

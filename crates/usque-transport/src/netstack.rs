@@ -1422,13 +1422,9 @@ async fn connect_initial_with_refresh(
             let Some(pin_refresher) = pin_refresher else {
                 return Err(TransportError::EndpointPinMismatch);
             };
-            let mut refreshed =
+            let refreshed =
                 refresh_pin(profile, pin_refresher, Arc::clone(&protector), telemetry).await?;
-            ensure_assignments_unchanged(identity.as_ref(), &refreshed)?;
-            ensure_endpoint_pool_unchanged(profile, identity.as_ref(), &refreshed)?;
-            // The authenticated account response contains no routing intent.
-            // Reuse the exact helper scope and country checks on the one retry.
-            refreshed.region.clone_from(&identity.region);
+            let refreshed = checked_refresh(profile, &identity, refreshed)?;
             let refreshed = Arc::new(refreshed);
             telemetry.begin_pin_retry();
             match connect_with_policy(profile, refreshed.as_ref(), protector, telemetry).await {
@@ -1508,6 +1504,19 @@ pub(crate) async fn refresh_pin(
             Err(error)
         }
     }
+}
+
+pub(crate) fn checked_refresh(
+    profile: &Profile,
+    current: &MasqueTlsIdentity,
+    mut refreshed: MasqueTlsIdentity,
+) -> Result<MasqueTlsIdentity, TransportError> {
+    ensure_assignments_unchanged(current, &refreshed)?;
+    ensure_endpoint_pool_unchanged(profile, current, &refreshed)?;
+    // Only the account supplies new pins. Keep the original helper scope
+    // and country verification state for the one permitted retry.
+    refreshed.region.clone_from(&current.region);
+    Ok(refreshed)
 }
 
 fn ensure_endpoint_pool_unchanged(
@@ -2776,10 +2785,13 @@ async fn regional_dial(
     identity: &Arc<MasqueTlsIdentity>,
     pin_refresher: Option<&Arc<dyn EndpointPinRefresher>>,
     protector: &Arc<dyn SocketProtector>,
-    io: &mut PacketIo,
-    cancel: &CancellationToken,
-    telemetry: &ConnectionTelemetry,
+    context: RefreshRetryContext<'_>,
 ) -> Option<Result<(MasqueTunnel, AddressFamily, Arc<MasqueTlsIdentity>, bool), TransportError>> {
+    let RefreshRetryContext {
+        packet_io: io,
+        cancellation: cancel,
+        telemetry,
+    } = context;
     let mut settle = false;
     loop {
         if !reconnect::wait_for_region_network(
@@ -2879,9 +2891,11 @@ async fn run_initial_transport_supervisor(
                 &context.identity,
                 context.pin_refresher.as_ref(),
                 &context.protector,
-                &mut packet_io,
-                &context.cancellation,
-                &context.telemetry,
+                RefreshRetryContext {
+                    packet_io: &mut packet_io,
+                    cancellation: &context.cancellation,
+                    telemetry: &context.telemetry,
+                },
             )
             .await
         } else {
@@ -3246,9 +3260,11 @@ async fn run_transport_supervisor(
                             &identity,
                             refresher,
                             &protector,
-                            &mut packet_io,
-                            &cancellation,
-                            &telemetry,
+                            RefreshRetryContext {
+                                packet_io: &mut packet_io,
+                                cancellation: &cancellation,
+                                telemetry: &telemetry,
+                            },
                         )
                         .await
                         .map(|result| {

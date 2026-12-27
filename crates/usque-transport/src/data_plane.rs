@@ -3247,6 +3247,7 @@ mod tests {
         )
         .unwrap();
         let profile = Profile {
+            kill_switch: true,
             mesh_inbound: true,
             ..Profile::default()
         };

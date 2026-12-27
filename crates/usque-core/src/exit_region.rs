@@ -166,7 +166,9 @@ impl Profile {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{ReconfigureClass, SharedNetworkSettings, TransportPolicy, scenarios::ScenarioSettings};
+    use crate::{
+        ReconfigureClass, SharedNetworkSettings, TransportPolicy, scenarios::ScenarioSettings,
+    };
     use uuid::Uuid;
 
     fn automatic() -> ExitRegionSettings {

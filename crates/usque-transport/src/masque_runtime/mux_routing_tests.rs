@@ -160,6 +160,7 @@ async fn mesh_server_syn_reaches_tun_and_syn_ack_returns_on_the_same_port() {
         "100.96.0.0/12",
         usque_core::RoutingAction::Direct,
     )]);
+    profile.kill_switch = true;
     profile.mesh_inbound = true;
     let geo = Arc::new(
         GeoDirectPolicy::disabled()

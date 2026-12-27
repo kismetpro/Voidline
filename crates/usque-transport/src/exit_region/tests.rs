@@ -390,3 +390,56 @@ async fn helpers_that_led_elsewhere_use_up_the_round_and_end_it() {
     }
     assert!(!telemetry.region_progress().unwrap().searching);
 }
+
+#[test]
+fn refreshed_pin_keeps_the_tor_route_and_underlay_settings() {
+    let mut profile = Profile {
+        exit_region: Some(Box::new(ExitRegionSettings {
+            country: "DE".into(),
+            enabled: true,
+            direct: false,
+            node: None,
+            custom: None,
+            helper_source: Some(usque_core::exit_region::RegionHelperSource::Tor),
+        })),
+        ..Default::default()
+    };
+    profile.apply_region_transport();
+    let local = usque_core::MasqueKeyPair::generate();
+    let mut identity = fixture_identity(&local, &usque_core::MasqueKeyPair::generate());
+    identity
+        .bind_exit_region(&profile, Path::new("unused"), None)
+        .unwrap();
+    identity.bind_smart_tor();
+    let next = fixture_identity(&local, &usque_core::MasqueKeyPair::generate());
+    let mut changed = next.clone();
+    changed.assigned_ipv4 = Ipv4Addr::LOCALHOST;
+    assert!(matches!(
+        crate::netstack::checked_refresh(&profile, &identity, changed),
+        Err(TransportError::EndpointAssignmentChanged)
+    ));
+    let refreshed = crate::netstack::checked_refresh(&profile, &identity, next).unwrap();
+    assert!(Arc::ptr_eq(
+        refreshed.region.as_ref().unwrap(),
+        identity.region.as_ref().unwrap()
+    ));
+    for policy in [TransportPolicy::Auto, TransportPolicy::Http2] {
+        profile.transport = policy;
+        profile.apply_region_transport();
+        let attempt = Attempt {
+            profile: &profile,
+            identity: &refreshed,
+            protector: crate::socket::noop_socket_protector(),
+            telemetry: &ConnectionTelemetry::default(),
+            generation: None,
+            cancel: CancellationToken::new(),
+            deadline: Instant::now() + Duration::from_secs(15),
+            source: "tor",
+        };
+        let private = attempt.private_profile();
+        assert_eq!(private.transport, policy);
+        assert_eq!(private.masque_connections, 3);
+        assert_eq!(private.congestion_control, profile.congestion_control);
+        assert!(private.active_region().is_none());
+    }
+}
