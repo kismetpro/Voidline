@@ -213,6 +213,14 @@ pub fn endpoint_underlay_budget(profile: &Profile) -> Duration {
 
 pub fn endpoint_connection_budget(profile: &Profile) -> Duration {
     let underlay = endpoint_underlay_budget(profile);
+    if profile.active_region().is_some() {
+        // Initial search, authenticated refresh, and up to two searches with
+        // the resulting key. The regional clock includes the private carrier.
+        let search = crate::exit_region::ROUND_LIMIT * 3
+            + AUTOMATIC_PIN_REFRESH_TIMEOUT
+            + Duration::from_secs(15);
+        return underlay.max(search);
+    }
     if profile.endpoint.selection == EndpointSelection::Automatic && profile.chain_enabled() {
         underlay + Duration::from_secs(180)
     } else {

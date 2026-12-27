@@ -1399,40 +1399,80 @@ async fn connect_initial_with_refresh(
     protector: Arc<dyn SocketProtector>,
     pin_refresher: Option<&Arc<dyn EndpointPinRefresher>>,
     telemetry: &ConnectionTelemetry,
-) -> Result<(MasqueTunnel, AddressFamily, Arc<MasqueTlsIdentity>, bool), TransportError> {
-    if telemetry.startup_is_cancelled() {
-        return Err(TransportError::TunnelClosed);
+) -> Result<InitialConnection, TransportError> {
+    DialIdentity::new(profile, &identity)
+        .connect(profile, protector, pin_refresher, telemetry)
+        .await
+}
+
+// Socket generations may change during a regional search. A completed
+// authenticated refresh belongs to the whole search, not to one socket.
+struct DialIdentity {
+    current: Arc<MasqueTlsIdentity>,
+    refreshed: bool,
+    retried_helper: bool,
+}
+
+impl DialIdentity {
+    fn new(profile: &Profile, identity: &MasqueTlsIdentity) -> Self {
+        Self {
+            current: Arc::new(identity.clone().with_fingerprint(profile.tls_fingerprint)),
+            refreshed: false,
+            retried_helper: false,
+        }
     }
-    let identity = Arc::new(
-        identity
-            .as_ref()
-            .clone()
-            .with_fingerprint(profile.tls_fingerprint),
-    );
-    match connect_with_policy(
-        profile,
-        identity.as_ref(),
-        Arc::clone(&protector),
-        telemetry,
-    )
-    .await
-    {
-        Ok((tunnel, family)) => Ok((tunnel, family, identity, false)),
-        Err(TransportError::EndpointPinMismatch) => {
-            let Some(pin_refresher) = pin_refresher else {
-                return Err(TransportError::EndpointPinMismatch);
-            };
-            let refreshed =
-                refresh_pin(profile, pin_refresher, Arc::clone(&protector), telemetry).await?;
-            let refreshed = checked_refresh(profile, &identity, refreshed)?;
-            let refreshed = Arc::new(refreshed);
-            telemetry.begin_pin_retry();
-            match connect_with_policy(profile, refreshed.as_ref(), protector, telemetry).await {
-                Ok((tunnel, family)) => Ok((tunnel, family, refreshed, true)),
-                Err(error) => Err(error.pin_retry_failed(telemetry, configured_carrier(profile))),
+
+    async fn connect(
+        &mut self,
+        profile: &Profile,
+        protector: Arc<dyn SocketProtector>,
+        pin_refresher: Option<&Arc<dyn EndpointPinRefresher>>,
+        telemetry: &ConnectionTelemetry,
+    ) -> Result<InitialConnection, TransportError> {
+        loop {
+            if telemetry.startup_is_cancelled() {
+                return Err(TransportError::TunnelClosed);
+            }
+            let result = Box::pin(connect_with_policy(
+                profile, &self.current, protector.clone(), telemetry,
+            )).await;
+            match result {
+                Ok((tunnel, family)) => {
+                    return Ok((tunnel, family, self.current.clone(), self.refreshed));
+                }
+                Err(TransportError::EndpointPinMismatch) if !self.refreshed => {
+                    let refresher = pin_refresher.ok_or(TransportError::EndpointPinMismatch)?;
+                    let next = refresh_pin(profile, refresher, protector.clone(), telemetry).await?;
+                    self.current = Arc::new(checked_refresh(profile, &self.current, next)?);
+                    self.refreshed = true;
+                    telemetry.begin_pin_retry();
+                }
+                Err(error) if self.refreshed => {
+                    if !self.retry_helper(&error) {
+                        return Err(error.pin_retry_failed(telemetry, configured_carrier(profile)));
+                    }
+                    // The previous helper was joined by connect_round. Give a
+                    // replacement path time to settle before opening a new one.
+                    tokio::select! {
+                        biased;
+                        _ = telemetry.startup_cancelled() => return Err(TransportError::TunnelClosed),
+                        _ = sleep(usque_core::recovery::TRANSPORT_RACE_DELAY) => {}
+                    }
+                }
+                Err(error) => return Err(error),
             }
         }
-        Err(error) => Err(error),
+    }
+
+    fn retry_helper(&mut self, error: &TransportError) -> bool {
+        use crate::exit_region::RegionError;
+        if self.retried_helper || !matches!(error,
+            TransportError::ExitRegion(RegionError::HelperUnavailable | RegionError::Timeout)
+        ) {
+            return false;
+        }
+        self.retried_helper = true;
+        true
     }
 }
 
@@ -1448,7 +1488,9 @@ pub(crate) async fn refresh_pin(
     );
     let refresh = refresher.refresh(protector);
     let operation = async {
-        if profile.endpoint.selection == usque_core::EndpointSelection::Automatic {
+        if profile.endpoint.selection == usque_core::EndpointSelection::Automatic
+            || profile.active_region().is_some()
+        {
             timeout(
                 usque_core::endpoints::AUTOMATIC_PIN_REFRESH_TIMEOUT,
                 refresh,
@@ -1586,24 +1628,36 @@ async fn connect_with_policy(
     };
     let mut members = Vec::with_capacity(usize::from(count));
     members.push(first);
-    for _ in 1..count {
+    // Keep the first carrier's transport. Bring up at most two additional
+    // members at once so their independent handshake delays overlap.
+    let open_member = || async {
         let child = ConnectionTelemetry::with_features(
             crate::CONNECTION_TIMELINE_CAPACITY,
             telemetry.network_quality().features(),
         );
-        let result = tokio::select! {
+        tokio::select! {
             biased;
             _ = telemetry.startup_cancelled() => Err(TransportError::TunnelClosed),
             result = Box::pin(connect_single_with_policy(&member_profile, identity, protector.clone(), &child)) => result,
-        };
-        match result {
-            Ok((tunnel, _)) => members.push(tunnel),
-            Err(error) => {
-                for member in members {
-                    crate::endpoint_race::RaceConnection::shutdown(member).await;
+        }
+    };
+    while members.len() < usize::from(count) {
+        let remaining = usize::from(count) - members.len();
+        let batch = (0..remaining.min(2)).map(|_| open_member());
+        let mut failure = None;
+        for result in futures::future::join_all(batch).await {
+            match result {
+                Ok((tunnel, _)) => members.push(tunnel),
+                Err(error) => {
+                    failure.get_or_insert(error);
                 }
-                return Err(error);
             }
+        }
+        if let Some(error) = failure {
+            for member in members {
+                crate::endpoint_race::RaceConnection::shutdown(member).await;
+            }
+            return Err(error);
         }
     }
     Ok((
@@ -2793,6 +2847,7 @@ async fn regional_dial(
         telemetry,
     } = context;
     let mut settle = false;
+    let mut enrollment = DialIdentity::new(profile, identity);
     loop {
         if !reconnect::wait_for_region_network(
             protector.as_ref(),
@@ -2809,9 +2864,8 @@ async fn regional_dial(
         let scoped = telemetry
             .clone()
             .with_startup_cancellation(cancel.child_token());
-        let mut dial = Box::pin(connect_initial_with_refresh(
+        let mut dial = Box::pin(enrollment.connect(
             profile,
-            identity.clone(),
             protector.clone(),
             pin_refresher,
             &scoped,

@@ -294,6 +294,33 @@ async fn regional_wait_stops_on_disconnect_and_does_not_require_an_observer() {
 }
 
 #[test]
+fn replacement_helper_keeps_the_refreshed_pin_and_never_retries_policy_failures() {
+    use crate::exit_region::RegionError;
+    let key = usque_core::MasqueKeyPair::generate();
+    let identity = MasqueTlsIdentity::new(
+        key.private_sec1_der().unwrap(),
+        &key.public_spki_der().unwrap(),
+        "172.16.0.2".parse().unwrap(),
+        "2001:db8::2".parse().unwrap(),
+    ).unwrap();
+    let mut dial = DialIdentity::new(&Profile::default(), &identity);
+    dial.refreshed = true;
+    let current = dial.current.clone();
+    for error in [
+        TransportError::EndpointPinMismatch,
+        TransportError::InvalidIdentity,
+        TransportError::UnderlyingNetworkChanged,
+        RegionError::Cleanup.into(),
+        RegionError::WrongCountry.into(),
+    ] {
+        assert!(!dial.retry_helper(&error));
+    }
+    assert!(dial.retry_helper(&RegionError::HelperUnavailable.into()));
+    assert!(!dial.retry_helper(&RegionError::Timeout.into()));
+    assert!(Arc::ptr_eq(&current, &dial.current));
+}
+
+#[test]
 fn superseded_region_attempt_cannot_hide_security_or_cleanup_failures() {
     use crate::exit_region::RegionError;
     assert!(region_interrupted(
