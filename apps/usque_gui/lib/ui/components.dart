@@ -1545,6 +1545,7 @@ class WarningBanner extends StatelessWidget {
     this.onDismiss,
     this.danger = false,
     this.action,
+    this.compact = false,
     super.key,
   });
 
@@ -1553,6 +1554,7 @@ class WarningBanner extends StatelessWidget {
   final VoidCallback? onDismiss;
   final bool danger;
   final Widget? action;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -1580,7 +1582,9 @@ class WarningBanner extends StatelessWidget {
           borderRadius: BorderRadius.circular(VoidlineRadii.card - 4),
         ),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 10, 14),
+          padding: compact
+              ? const EdgeInsets.fromLTRB(12, 10, 8, 10)
+              : const EdgeInsets.fromLTRB(16, 14, 10, 14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
@@ -1592,10 +1596,10 @@ class WarningBanner extends StatelessWidget {
                     child: Icon(
                       danger ? LucideIcons.circleX : LucideIcons.triangleAlert,
                       color: titleColor,
-                      size: 20,
+                      size: compact ? 18 : 20,
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  SizedBox(width: compact ? 8 : 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1612,7 +1616,10 @@ class WarningBanner extends StatelessWidget {
                         ],
                         Text(
                           message,
-                          style: theme.textTheme.bodyMedium?.copyWith(
+                          style: (compact
+                                  ? theme.textTheme.bodySmall
+                                  : theme.textTheme.bodyMedium)
+                              ?.copyWith(
                             color: messageColor,
                           ),
                         ),
@@ -1626,7 +1633,7 @@ class WarningBanner extends StatelessWidget {
                         context,
                       ).closeButtonTooltip,
                       onPressed: onDismiss,
-                      iconSize: 18,
+                      iconSize: compact ? 16 : 18,
                       visualDensity: VisualDensity.compact,
                       color: titleColor,
                       icon: const Icon(LucideIcons.x),
@@ -1635,9 +1642,9 @@ class WarningBanner extends StatelessWidget {
                 ],
               ),
               if (action case final action?) ...<Widget>[
-                const SizedBox(height: 8),
+                SizedBox(height: compact ? 4 : 8),
                 Padding(
-                  padding: const EdgeInsetsDirectional.only(start: 32),
+                  padding: EdgeInsetsDirectional.only(start: compact ? 26 : 32),
                   child: Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: action,

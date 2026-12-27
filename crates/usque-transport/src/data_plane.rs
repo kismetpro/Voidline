@@ -1797,11 +1797,14 @@ fn validate_private_policy(
     identity: &MasqueTlsIdentity,
     policy: &GeoDirectPolicy,
 ) -> Result<(), TransportError> {
+    // The regional runtime keeps the user's carrier and MASQUE connection
+    // count for its private helper underlay. The target carrier is narrowed to
+    // one H3 connection in `exit_region::Attempt::dial_target`, after the
+    // helper has been admitted and the path can migrate. Requiring H3 here
+    // rejects valid regional settings before any helper is tried.
     if profile.active_region().is_some()
         && (profile.chain_enabled()
-            || profile.transport != usque_core::TransportPolicy::Http3
             || profile.data_plane != DataPlaneMode::ConnectIp
-            || profile.masque_connections != 1
             || identity.region.is_none())
     {
         return Err(crate::RegionError::MissingHelper.into());
@@ -3263,6 +3266,36 @@ mod tests {
             validate_private_policy(&profile, &identity, &GeoDirectPolicy::disabled()).is_err()
         );
         assert!(validate_private_policy(&Profile::default(), &identity, &policy).is_err());
+    }
+
+    #[test]
+    fn regional_runtime_keeps_saved_carrier_settings_for_the_helper_underlay() {
+        let key = usque_core::MasqueKeyPair::generate();
+        let mut identity = MasqueTlsIdentity::new(
+            key.private_sec1_der().unwrap(),
+            &key.public_spki_der().unwrap(),
+            "100.96.1.1".parse().unwrap(),
+            "2606:4700:cf1:1000::1".parse().unwrap(),
+        )
+        .unwrap();
+        let profile = Profile {
+            transport: usque_core::TransportPolicy::Http2,
+            masque_connections: 3,
+            exit_region: Some(Box::new(usque_core::exit_region::ExitRegionSettings {
+                enabled: true,
+                country: "JP".into(),
+                helper_source: None,
+                node: None,
+                custom: None,
+                direct: false,
+            })),
+            ..Profile::default()
+        };
+        identity
+            .bind_exit_region(&profile, std::path::Path::new("unused"), None)
+            .unwrap();
+        let policy = GeoDirectPolicy::disabled();
+        assert!(validate_private_policy(&profile, &identity, &policy).is_ok());
     }
 
     #[tokio::test]
