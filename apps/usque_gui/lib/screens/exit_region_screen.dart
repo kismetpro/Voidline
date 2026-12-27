@@ -312,7 +312,6 @@ class _ExitRegionScreenState extends State<ExitRegionScreen> {
   Future<void> _chooseHelper() async {
     final initial = _base.copyWith(
       dataPlane: DataPlaneMode.connectIp,
-      transport: TransportPolicy.http3,
       clearExitRegion: true,
       vpnGate: _gate ?? VpnGateSettings(enabled: _custom == null),
       chainExit:

@@ -109,6 +109,7 @@ async fn the_first_of_three_migrations_wins_and_the_others_release_their_sockets
             PathKind::Helper(Box::new(prepared))
         };
         let mut profile = Profile {
+            masque_connections: 1,
             exit_region: Some(Box::new(ExitRegionSettings {
                 country: "US".into(),
                 enabled: true,

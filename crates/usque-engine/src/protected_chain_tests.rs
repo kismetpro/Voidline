@@ -89,7 +89,7 @@ async fn stopped_token(service: &ControlService) -> CancellationToken {
 }
 
 #[tokio::test]
-async fn whole_profile_region_handoff_keeps_draft_and_uses_http3_for_admission() {
+async fn whole_profile_region_handoff_keeps_underlay_preferences() {
     let (_dir, service, mut target) = fixture(ChainSource::Socks5Proxy, true, true, true).await;
     target.disable_chain();
     target.transport = usque_core::TransportPolicy::Http2;
@@ -108,8 +108,8 @@ async fn whole_profile_region_handoff_keeps_draft_and_uses_http3_for_admission()
     assert_eq!(stored.masque_connections, 4);
     let active = service.data_plane.lock().await;
     let applied = &active.as_ref().unwrap().profile;
-    assert_eq!(applied.transport, usque_core::TransportPolicy::Http3);
-    assert_eq!(applied.masque_connections, 1);
+    assert_eq!(applied.transport, stored.transport);
+    assert_eq!(applied.masque_connections, stored.masque_connections);
     assert_eq!(applied.active_region(), stored.active_region());
 }
 

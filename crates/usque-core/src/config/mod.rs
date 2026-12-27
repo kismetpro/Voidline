@@ -48,7 +48,7 @@ pub const CURRENT_SCHEMA_VERSION: u32 = 31;
 pub const MAX_MASQUE_CONNECTIONS: u8 = 8;
 
 pub const fn default_masque_connections() -> u8 {
-    1
+    3
 }
 /// Vault namespace for device-wide proxy-listener secrets. Never a profile id.
 pub const SHARED_NETWORK_SECRET_ID: Uuid =
@@ -729,7 +729,7 @@ impl Default for Profile {
             allow_lan: true,
             disable_quic: false,
             split_exclusions: Vec::new(),
-            kill_switch: true,
+            kill_switch: false,
             auto_connect: false,
             proxy: ProxySettings::default(),
             geo_direct_countries: Vec::new(),
@@ -2114,7 +2114,8 @@ mod tests {
         assert_eq!(profile.mode, OperatingMode::Vpn);
         assert_eq!(profile.frontends, FrontendSettings::platform_default());
         assert_eq!(profile.transport, TransportPolicy::Auto);
-        assert!(profile.kill_switch);
+        assert!(!profile.kill_switch);
+        assert_eq!(profile.congestion_control, CongestionControlAlgorithm::Bbr3);
         assert!(!profile.proxy.system_proxy);
         assert_eq!(profile.proxy.dns_servers, profile.dns_servers);
         assert!(!profile.proxy.exposes_lan(OperatingMode::Socks5));

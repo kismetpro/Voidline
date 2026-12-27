@@ -1249,7 +1249,7 @@ class ProxySettings {
 }
 
 class UsqueProfile {
-  static const defaultMasqueConnections = 1;
+  static const defaultMasqueConnections = 3;
   static const maxMasqueConnections = 8;
 
   const UsqueProfile({
@@ -1258,7 +1258,7 @@ class UsqueProfile {
     this.mode = OperatingMode.vpn,
     this.transport = TransportPolicy.automatic,
     this.dataPlane = DataPlaneMode.connectIp,
-    this.congestionControl = CongestionControlAlgorithm.cubic,
+    this.congestionControl = CongestionControlAlgorithm.bbr3,
     this.privateNetwork = '',
     this.meshInbound = false,
     this.masqueConnections = defaultMasqueConnections,
@@ -1275,7 +1275,7 @@ class UsqueProfile {
     this.dnsIpv4 = defaultDnsIpv4,
     this.dnsIpv6 = defaultDnsIpv6,
     this.dnsMode = DnsMode.tunnel,
-    this.killSwitch = true,
+    this.killSwitch = false,
     this.allowLan = true,
     this.disableQuic = false,
     this.warpIpv4Only = false,
@@ -1374,7 +1374,7 @@ class UsqueProfile {
 
   UsqueProfile resetAdvancedDefaults() {
     return copyWith(
-      congestionControl: CongestionControlAlgorithm.cubic,
+      congestionControl: CongestionControlAlgorithm.bbr3,
       masqueConnections: defaultMasqueConnections,
       meshInbound: false,
       tlsFingerprint: TlsFingerprint.chrome155,
@@ -1607,7 +1607,7 @@ class UsqueProfile {
               CongestionControlAlgorithm.values,
               _string(map, 'congestion_control'),
             )
-          : CongestionControlAlgorithm.cubic,
+          : CongestionControlAlgorithm.bbr3,
       tlsFingerprint: map.containsKey('tls_fingerprint')
           ? TlsFingerprint.fromWire(map['tls_fingerprint']) ??
                 (throw const FormatException('Invalid tls_fingerprint'))

@@ -1379,7 +1379,7 @@ UsqueProfile _decodeProfile(_ProtoReader reader) {
       case 18:
         final value = reader.varint(field);
         congestionControl = value == 0
-            ? CongestionControlAlgorithm.cubic
+            ? defaults.congestionControl
             : _decodeCongestionControl(value);
       case 28:
         privateNetwork = reader.string(field);

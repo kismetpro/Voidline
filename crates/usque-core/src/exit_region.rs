@@ -1,7 +1,7 @@
 //! A region applies to WARP, independently of the saved long-lived chain.
 //! Only references belong here. No credentials, observations, or resolved peers.
 use crate::{
-    ConfigError, DataPlaneMode, Profile, ProxyDnsMode, TransportPolicy,
+    ConfigError, DataPlaneMode, Profile, ProxyDnsMode,
     chain_exit::{ChainExitSettings, ChainSource},
     vpngate::{Selection, VpnGateSettings},
 };
@@ -137,9 +137,9 @@ impl Profile {
     /// Called only on the ephemeral runtime copy. Never persist this projection.
     pub fn apply_region_transport(&mut self) {
         if self.active_region().is_some() {
-            self.transport = TransportPolicy::Http3;
+            // The private WARP underlay still needs the user's carrier and
+            // connection count. Only the migrating target requires single H3.
             self.data_plane = DataPlaneMode::ConnectIp;
-            self.masque_connections = 1;
             if self.proxy.dns_mode == ProxyDnsMode::EdgeResolved {
                 self.proxy.dns_mode = ProxyDnsMode::Remote;
             }
@@ -166,7 +166,7 @@ impl Profile {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{ReconfigureClass, SharedNetworkSettings, scenarios::ScenarioSettings};
+    use crate::{ReconfigureClass, SharedNetworkSettings, TransportPolicy, scenarios::ScenarioSettings};
     use uuid::Uuid;
 
     fn automatic() -> ExitRegionSettings {
@@ -215,8 +215,8 @@ mod tests {
         let restored: SharedNetworkSettings = serde_json::from_str(&json).unwrap();
         assert_eq!(restored, saved);
         profile.apply_region_transport();
-        assert_eq!(profile.transport, TransportPolicy::Http3);
-        assert_eq!(profile.masque_connections, 1);
+        assert_eq!(profile.transport, TransportPolicy::Http2);
+        assert_eq!(profile.masque_connections, 4);
         assert_eq!(saved.transport, TransportPolicy::Http2);
         assert_eq!(saved.masque_connections, 4);
         assert!(!profile.chain_enabled());
@@ -228,7 +228,7 @@ mod tests {
     }
 
     #[test]
-    fn effective_h3_settings_preserve_account_and_restore_l4_edge_dns() {
+    fn effective_region_settings_preserve_account_and_restore_l4_edge_dns() {
         let mut persisted = SharedNetworkSettings {
             data_plane: DataPlaneMode::L4Proxy,
             transport: TransportPolicy::Auto,
@@ -252,9 +252,9 @@ mod tests {
         assert!(effective.mesh_inbound);
         assert_eq!(effective.private_network, original.private_network);
         assert_eq!(effective.data_plane, DataPlaneMode::ConnectIp);
-        assert_eq!(effective.transport, TransportPolicy::Http3);
+        assert_eq!(effective.transport, TransportPolicy::Auto);
         assert_eq!(effective.proxy.dns_mode, ProxyDnsMode::Remote);
-        assert_eq!(effective.masque_connections, 1);
+        assert_eq!(effective.masque_connections, 4);
         assert_eq!(persisted.hydrate(&account), original);
 
         persisted.exit_region.as_mut().unwrap().enabled = false;
@@ -291,8 +291,8 @@ mod tests {
         let enable = plan(&plain, &saved);
         assert_eq!(enable.class, ReconfigureClass::ColdReconnect);
         let active = enable.target.unwrap();
-        assert_eq!(active.transport, TransportPolicy::Http3);
-        assert_eq!(active.masque_connections, 1);
+        assert_eq!(active.transport, TransportPolicy::Auto);
+        assert_eq!(active.masque_connections, 4);
         assert_eq!(active.proxy.dns_mode, ProxyDnsMode::Remote);
         assert_eq!(active.data_plane, DataPlaneMode::ConnectIp);
         assert_eq!(active.frontends, plain.frontends);

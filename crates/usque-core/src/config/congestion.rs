@@ -4,11 +4,11 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq, Hash)]
 #[serde(rename_all = "snake_case")]
 pub enum CongestionControlAlgorithm {
-    #[default]
     Cubic,
     Reno,
     /// quiche's BBRv2 implementation, matching its `bbr` name.
     Bbr,
+    #[default]
     Bbr3,
 }
 

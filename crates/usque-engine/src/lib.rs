@@ -7115,7 +7115,7 @@ mod masque_connections_tests {
         }
         let mut legacy = profile_to_proto(&Profile::default());
         legacy.masque_connections = None;
-        assert_eq!(profile_from_proto(legacy).unwrap().masque_connections, 1);
+        assert_eq!(profile_from_proto(legacy).unwrap().masque_connections, 3);
         for count in [0, 9, 256, u32::MAX] {
             let mut invalid = profile_to_proto(&Profile::default());
             invalid.masque_connections = Some(count);
@@ -11719,7 +11719,7 @@ mod tests {
             profile_from_proto(legacy.clone())
                 .unwrap()
                 .congestion_control,
-            usque_core::CongestionControlAlgorithm::Cubic
+            usque_core::CongestionControlAlgorithm::Bbr3
         );
         legacy.congestion_control = 99;
         assert!(profile_from_proto(legacy).is_err());

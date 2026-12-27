@@ -3,6 +3,10 @@ name: Voidline signed release
 on:
   workflow_dispatch:
     inputs:
+      android_only:
+        description: Build and verify only signed Android APKs
+        type: boolean
+        default: false
       stage_release:
         description: Verify all packages and upload a draft release from main
         type: boolean
@@ -195,6 +199,7 @@ jobs:
         run: rm -f "$RUNNER_TEMP/voidline-release.jks"
 
   windows:
+    if: ${{ !inputs.android_only }}
     name: Signed Windows installer (${{ matrix.variant }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 360
@@ -513,6 +518,7 @@ jobs:
           }
 
   linux:
+    if: ${{ !inputs.android_only }}
     name: Signed Linux packages (${{ matrix.architecture }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 240
@@ -616,6 +622,7 @@ jobs:
           retention-days: 14
 
   macos:
+    if: ${{ !inputs.android_only }}
     name: Signed macOS image (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120

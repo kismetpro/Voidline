@@ -1418,14 +1418,17 @@ async fn connect_initial_with_refresh(
     .await
     {
         Ok((tunnel, family)) => Ok((tunnel, family, identity, false)),
-        Err(TransportError::EndpointPinMismatch) if profile.active_region().is_none() => {
+        Err(TransportError::EndpointPinMismatch) => {
             let Some(pin_refresher) = pin_refresher else {
                 return Err(TransportError::EndpointPinMismatch);
             };
-            let refreshed =
+            let mut refreshed =
                 refresh_pin(profile, pin_refresher, Arc::clone(&protector), telemetry).await?;
             ensure_assignments_unchanged(identity.as_ref(), &refreshed)?;
             ensure_endpoint_pool_unchanged(profile, identity.as_ref(), &refreshed)?;
+            // The authenticated account response contains no routing intent.
+            // Reuse the exact helper scope and country checks on the one retry.
+            refreshed.region.clone_from(&identity.region);
             let refreshed = Arc::new(refreshed);
             telemetry.begin_pin_retry();
             match connect_with_policy(profile, refreshed.as_ref(), protector, telemetry).await {
@@ -2770,12 +2773,13 @@ fn region_failure_message(error: &TransportError, failure: &TransportFailure) ->
 // can supersede it. Always finish the old helper's cleanup before redialing.
 async fn regional_dial(
     profile: &Profile,
-    identity: &MasqueTlsIdentity,
+    identity: &Arc<MasqueTlsIdentity>,
+    pin_refresher: Option<&Arc<dyn EndpointPinRefresher>>,
     protector: &Arc<dyn SocketProtector>,
     io: &mut PacketIo,
     cancel: &CancellationToken,
     telemetry: &ConnectionTelemetry,
-) -> Option<Result<(MasqueTunnel, AddressFamily), TransportError>> {
+) -> Option<Result<(MasqueTunnel, AddressFamily, Arc<MasqueTlsIdentity>, bool), TransportError>> {
     let mut settle = false;
     loop {
         if !reconnect::wait_for_region_network(
@@ -2793,7 +2797,13 @@ async fn regional_dial(
         let scoped = telemetry
             .clone()
             .with_startup_cancellation(cancel.child_token());
-        let mut dial = crate::exit_region::connect(profile, identity, protector.clone(), &scoped);
+        let mut dial = Box::pin(connect_initial_with_refresh(
+            profile,
+            identity.clone(),
+            protector.clone(),
+            pin_refresher,
+            &scoped,
+        ));
         let result = loop {
             tokio::select! {
                 biased;
@@ -2804,7 +2814,7 @@ async fn regional_dial(
         };
         let Some(result) = result else {
             scoped.cancel_startup();
-            if let Ok((tunnel, _)) = dial.await {
+            if let Ok((tunnel, ..)) = dial.await {
                 crate::endpoint_race::RaceConnection::shutdown(tunnel).await;
             }
             return None;
@@ -2816,7 +2826,7 @@ async fn regional_dial(
         {
             return Some(result);
         }
-        if let Ok((tunnel, _)) = result {
+        if let Ok((tunnel, ..)) = result {
             crate::endpoint_race::RaceConnection::shutdown(tunnel).await;
         }
         settle = true;
@@ -2864,23 +2874,16 @@ async fn run_initial_transport_supervisor(
             .send_replace(RuntimeHealth::Connecting { requested, attempt });
         context.telemetry.reset_attempt();
         let result = if context.profile.active_region().is_some() {
-            let identity = Arc::new(
-                context
-                    .identity
-                    .as_ref()
-                    .clone()
-                    .with_fingerprint(context.profile.tls_fingerprint),
-            );
             regional_dial(
                 &context.profile,
-                &identity,
+                &context.identity,
+                context.pin_refresher.as_ref(),
                 &context.protector,
                 &mut packet_io,
                 &context.cancellation,
                 &context.telemetry,
             )
             .await
-            .map(|result| result.map(|(t, f)| (t, f, identity, false)))
         } else {
             let dial = connect_initial_with_refresh(
                 &context.profile,
@@ -3237,15 +3240,24 @@ async fn run_transport_supervisor(
 
                     let reconnect_profile = profile.clone();
                     let result = if profile.active_region().is_some() {
+                        let refresher = pin_refresher.as_ref().filter(|_| !pin_refresh_attempted);
                         regional_dial(
                             &profile,
                             &identity,
+                            refresher,
                             &protector,
                             &mut packet_io,
                             &cancellation,
                             &telemetry,
                         )
                         .await
+                        .map(|result| {
+                            result.map(|(tunnel, family, current, refreshed)| {
+                                identity = current;
+                                pin_refresh_attempted |= refreshed;
+                                (tunnel, family)
+                            })
+                        })
                     } else {
                         reconnect_schedule
                             .connect(

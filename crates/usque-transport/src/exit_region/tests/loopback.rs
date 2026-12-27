@@ -461,6 +461,7 @@ async fn ipv6_h3_underlay_carries_target_h3_and_stops_before_admission() {
             custom: None,
             helper_source: None,
         })),
+        masque_connections: 1,
         ip_policy: usque_core::IpPolicy::Ipv4Only,
         ..Default::default()
     };

@@ -404,8 +404,6 @@ async fn connect_round(
         } = intent.as_ref();
         if profile.active_region() != Some(settings)
             || profile.chain_enabled()
-            || profile.transport != TransportPolicy::Http3
-            || profile.masque_connections != 1
             || profile.data_plane != DataPlaneMode::ConnectIp
         {
             return Err(RegionError::MissingHelper.into());
@@ -825,8 +823,13 @@ impl Attempt<'_> {
             .telemetry
             .clone()
             .with_startup_cancellation(self.cancel.clone());
+        // Only this socket changes paths after admission. H2 cannot
+        // migrate, and a second socket would miss the verified handover.
+        let mut target = self.profile.clone();
+        target.transport = TransportPolicy::Http3;
+        target.masque_connections = 1;
         let mut dial = Box::pin(crate::netstack::connect_single_with_policy(
-            self.profile,
+            &target,
             &identity,
             self.protector.clone(),
             &telemetry,

@@ -23,12 +23,12 @@ void main() {
         decodeProfile(codec.encodeProfile(profile)).masqueConnections,
         count,
       );
-      expect(profile.resetAdvancedDefaults().masqueConnections, 1);
+      expect(profile.resetAdvancedDefaults().masqueConnections, 3);
     }
     final legacy = UsqueProfile.defaultProfile().toMap()
       ..remove('masque_connections');
-    expect(UsqueProfile.fromMap(legacy).masqueConnections, 1);
-    expect(decodeProfile(Uint8List(0)).masqueConnections, 1);
+    expect(UsqueProfile.fromMap(legacy).masqueConnections, 3);
+    expect(decodeProfile(Uint8List(0)).masqueConnections, 3);
     for (final value in [0, 9, -1, 1.5, '2', null]) {
       expect(
         () => UsqueProfile.fromMap({...legacy, 'masque_connections': value}),
@@ -143,7 +143,7 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Apply changes'));
       await tester.pumpAndSettle();
       expect(find.text('1–8'), findsOneWidget);
-      expect(app.sharedNetwork.masqueConnections, 1);
+      expect(app.sharedNetwork.masqueConnections, 3);
     }
     for (final count in [2, 7, 8]) {
       await tester.enterText(field(), '$count');
@@ -163,7 +163,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Apply changes'));
     await tester.pumpAndSettle();
     expect(find.text('1–6'), findsOneWidget);
-    expect(app.sharedNetwork.masqueConnections, 1);
+    expect(app.sharedNetwork.masqueConnections, 3);
     await tester.enterText(field(), '6');
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Apply changes'));
