@@ -492,7 +492,9 @@ jobs:
 
       - name: Resolve packages
         working-directory: apps/usque_gui
-        run: flutter --suppress-analytics pub get
+        run: |
+          flutter --suppress-analytics pub upgrade
+          flutter --suppress-analytics pub outdated
 
       - name: Upload pubspec.lock
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -501,6 +503,27 @@ jobs:
           path: apps/usque_gui/pubspec.lock
           if-no-files-found: error
           retention-days: 7
+
+      - name: Resolve Rust dependencies
+        run: |
+          cargo update
+          cargo tree --depth 1 --workspace --locked | sort -u
+
+      - name: Upload Cargo.lock
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cargo-lock
+          path: Cargo.lock
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Scan shipping dependencies
+        run: |
+          curl -fsSL https://github.com/google/osv-scanner/releases/download/v2.3.8/osv-scanner_linux_amd64 -o "$RUNNER_TEMP/osv-scanner"
+          echo "bc98e15319ed0d515e3f9235287ba53cdc5535d576d24fd573978ecfe9ab92dc  $RUNNER_TEMP/osv-scanner" | sha256sum -c -
+          chmod 0755 "$RUNNER_TEMP/osv-scanner"
+          python tool/export_gradle_runtime_sbom.py apps/usque_gui/android/app/gradle.lockfile "$RUNNER_TEMP/android-release-runtime.cdx.json"
+          "$RUNNER_TEMP/osv-scanner" scan -L Cargo.lock -L apps/usque_gui/pubspec.lock -L "$RUNNER_TEMP/android-release-runtime.cdx.json"
 
   format-dart:
     name: Upload dart format patch
