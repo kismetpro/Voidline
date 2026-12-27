@@ -104,7 +104,7 @@ androidComponents {
             val abi = output.filters.find { it.filterType == FilterConfiguration.FilterType.ABI }?.identifier
             val abiCode =
                 when (abi) {
-                    null -> 0 // Universal APK
+                    null -> 0
                     "armeabi-v7a" -> 1
                     "arm64-v8a" -> 2
                     "x86_64" -> 4
