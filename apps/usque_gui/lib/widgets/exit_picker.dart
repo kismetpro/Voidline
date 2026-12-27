@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart';
 import '../core/app_strings.dart';
 import '../core/chain_strings.dart';
 import '../core/country_strings.dart';
-import '../core/iso_countries.dart';
 import '../core/proton_strings.dart';
 import '../core/tor_countries.dart';
 import '../core/warp_strings.dart';
@@ -15,6 +14,7 @@ import '../screens/chain_proxy_screen.dart';
 import '../state/app_controller.dart';
 import '../state/exit_choice.dart';
 import '../state/exit_region_sources.dart';
+import '../state/scenario_gate_leases.dart';
 import '../ui/voidline_motion.dart';
 import 'chain_source_icon.dart';
 import 'chain_source_picker.dart';
@@ -120,7 +120,8 @@ class _ExitPickerState extends State<_ExitPicker> {
   final _servers = <String, List<_Node>?>{};
   final _loading = <String>{};
   final _warpPanel = GlobalKey<WarpWireguardPanelState>();
-  ChainProfileSummary? _tagging;
+  bool _preparing = false;
+  String? _nodeError;
   bool _setup = false;
   bool _importing = false;
   bool get _regionSupported => app.engineCapabilities?.exitRegion == true;
@@ -128,7 +129,7 @@ class _ExitPickerState extends State<_ExitPicker> {
       ChainSourcePicker.available(app.engineCapabilities, source);
   bool get _isWarp => _side == _Side.warp || !_chainSources.any(_available);
   ChainSource? get _source => _isWarp ? _warp : _chain;
-  bool get _locked => app.networkShortcutsLocked || _importing;
+  bool get _locked => app.networkShortcutsLocked || _importing || _preparing;
   bool _supported(ChainSource? source) {
     if (source == null) return true;
     if (!_isWarp) return _available(source);
@@ -247,7 +248,7 @@ class _ExitPickerState extends State<_ExitPicker> {
   void _reset() {
     _search.clear();
     _setup = false;
-    _tagging = null;
+    _nodeError = null;
     FocusScope.of(context).unfocus();
   }
 
@@ -276,7 +277,7 @@ class _ExitPickerState extends State<_ExitPicker> {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: app,
     builder: (context, _) => PopScope<ExitChoice>(
-      canPop: _tagging == null && !_setup,
+      canPop: !_setup,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) setState(_reset);
       },
@@ -330,7 +331,7 @@ class _ExitPickerState extends State<_ExitPicker> {
             ),
           ],
           selected: {_side},
-          onSelectionChanged: (selection) {
+          onSelectionChanged: _preparing ? null : (selection) {
             setState(() {
               _reset();
               _side = selection.first;
@@ -348,7 +349,7 @@ class _ExitPickerState extends State<_ExitPicker> {
         if (!compact) ...header,
         Expanded(
           child: ListView(
-            key: ValueKey((_side, source, _tagging?.id)),
+            key: ValueKey((_side, source)),
             padding: const EdgeInsets.only(bottom: 12),
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             children: [
@@ -401,10 +402,7 @@ class _ExitPickerState extends State<_ExitPicker> {
                   size: 18,
                 ),
               if (source != null && _supported(source))
-                if (_tagging case final profile?)
-                  ..._tags(s, profile)
-                else
-                  ..._options(s, source),
+                ..._options(s, source),
             ],
           ),
         ),
@@ -487,47 +485,52 @@ class _ExitPickerState extends State<_ExitPicker> {
     ),
   );
 
-  List<Widget> _tags(AppStrings s, ChainProfileSummary item) {
-    final countries = ExitRegionSources.rankCountries(s, {
-      for (final country in kIsoCountries) country.code: 1,
-    }, query: _search.text);
-    Future<void> assign(String? code) async {
-      var saved = false;
-      try {
-        saved = await app.setChainCountry(item.id, code);
-      } on Object {
-        saved = false;
+  /// Prepare the replacement while the picker still owns the request. A
+  /// back gesture, a different session or a settings edit retires it.
+  Future<void> _rotateGate(String country, VpnGateServer? previous) async {
+    final controller = app;
+    final before = controller.activeProfile;
+    final session = controller.connectionIntent;
+    final leases = ScenarioGateLeases.of(controller);
+    ScenarioGateLease? prepared;
+    bool valid() => mounted && ModalRoute.isCurrentOf(context) == true &&
+        controller.connectionIntent == session &&
+        sameExitInputs(before, controller.activeProfile) &&
+        !controller.networkShortcutsLocked;
+    setState(() {
+      _nodeError = null;
+      _preparing = true;
+    });
+    try {
+      final choices = await _sources.gateAlternatives(country, previous, valid);
+      if (!valid()) return;
+      if (choices.isEmpty) {
+        _nodeError = 'exit_gate_no_nodes';
+        return;
       }
-      if (!mounted || _tagging != item) return;
-      if (saved) {
-        setState(_reset);
-      } else {
-        ScaffoldMessenger.maybeOf(
-          context,
-        )?.showSnackBar(SnackBar(content: Text(s.get('settings_save_failed'))));
+      // A volunteer relay can disappear between directory and preparation.
+      for (final node in choices.take(2)) {
+        final gate = before.vpnGate.copyWith(server: node, enabled: true);
+        prepared = await leases.ensure(gate, isCurrent: valid);
+        if (!mounted || !valid()) return;
+        if (prepared == null) continue;
+        final saved = await applyExitChoice(context, controller, ChainExit(
+          const ChainExitSettings(enabled: true, source: ChainSource.vpnGate),
+          gate: gate,
+          dataPlane: node.requiresUdp ? DataPlaneMode.connectIp : null,
+        ));
+        if (saved && mounted && ModalRoute.isCurrentOf(context) == true) {
+          Navigator.pop(context);
+        }
+        return;
       }
+      _nodeError = 'gate_prepare_error';
+    } on Object {
+      _nodeError = 'gate_prepare_error';
+    } finally {
+      await leases.release(prepared);
+      if (mounted) setState(() => _preparing = false);
     }
-
-    final selected = app.chainCountry(item.id);
-    return [
-      _heading(
-        item.name,
-        trailing: IconButton(
-          icon: const Icon(LucideIcons.x),
-          tooltip: s.get('close'),
-          onPressed: () => setState(_reset),
-        ),
-      ),
-      _searchField(s),
-      for (final code in [if (_search.text.isEmpty) null, ...countries])
-        ExitChoiceTile(
-          key: ValueKey('exit-tag-$code'),
-          leading: CountryFlag(countryCode: code),
-          title: s.countryName(code),
-          selected: code == selected,
-          onTap: _locked ? null : () => assign(code),
-        ),
-    ];
   }
 
   Future<void> _import(ChainSource source, {bool file = false}) async {
@@ -623,21 +626,40 @@ class _ExitPickerState extends State<_ExitPicker> {
       for (final item in _library ?? const <ChainProfileSummary>[])
         if (item.source == source) item,
     ];
-    final nodes = [
-      for (final item in items.where(_eligible))
-        if (source == ChainSource.protonVpn)
-          ...?_servers[item.id]
-        else
-          _Node(item, countryTag: app.chainCountry(item.id)),
-    ];
+    final query = _search.text.trim().toLowerCase();
+    final current = profile.chainExit;
+    final proton = source == ChainSource.protonVpn;
     final tor = source == ChainSource.tor;
     final gate = source == ChainSource.vpnGate;
-    final proton = source == ChainSource.protonVpn;
-    final groups = <String, List<_Node>>{};
+    if (!tor && !gate && !proton) {
+      final empty = items.isEmpty && _library != null;
+      return [
+        _heading(s.chain('profiles'), trailing: empty ? null : _add(s)),
+        if (!_locked) ..._configuration(s, source, empty),
+        if (_library == null) const LinearProgressIndicator(),
+        if (_libraryFailed) Text(s.chain('secure_storage_failed')),
+        if (items.isNotEmpty) _searchField(s),
+        for (final item in items)
+          if (item.name.toLowerCase().contains(query) || item.host.toLowerCase().contains(query))
+            ExitChoiceTile(
+              key: ValueKey('exit-chain-${item.id}'),
+              leading: ChainSourceIcon(source: source, size: 20),
+              title: item.name,
+              subtitle: _eligible(item) ? null : s.chain('multi_endpoint_unavailable'),
+              selected: active && current?.profileId == item.id,
+              onTap: _locked || !_eligible(item) ? null : () => _useProfile(item),
+            ),
+      ];
+    }
+    final nodes = [for (final item in items.where(_eligible)) ...?_servers[item.id]];
+    final groups = <String, Map<String, _Node>>{};
     for (final node in nodes) {
-      final code = node.country;
-      if (code == null) continue;
-      (groups[code] ??= []).add(node);
+      final server = node.server;
+      if (server.country.isEmpty || server.id.isEmpty) continue;
+      final group = groups[server.country] ??= {};
+      if (node.profile.id == current?.profileId || !group.containsKey(server.id)) {
+        group[server.id] = node;
+      }
     }
     final counts = switch (source) {
       ChainSource.tor => {for (final code in kTorExitCountries) code: 1},
@@ -645,13 +667,15 @@ class _ExitPickerState extends State<_ExitPicker> {
       ChainSource.protonVpn when _isWarp => _sources.protonCountries,
       _ => {
         for (final group in groups.entries)
-          group.key: group.value
-              .map((n) => n.server?.id ?? n.profile.id)
-              .toSet()
-              .length,
+          group.key: group.value.length,
       },
     };
-    final current = profile.chainExit;
+    final live = app.snapshot.vpnGate.server;
+    final saved = _sources.savedServer;
+    final pinned = profile.vpnGate.hasSelection;
+    final previous = pinned
+        ? [live, saved].nonNulls.where((node) => node.matches(profile.vpnGate)).firstOrNull
+        : live?.countryCode == profile.vpnGate.country ? live : null;
     final selected = _isWarp
         ? profile.regionEnabled &&
                   profile.exitRegion?.helperSource == _helper(source)
@@ -662,16 +686,15 @@ class _ExitPickerState extends State<_ExitPicker> {
         : tor
         ? current?.torCountry
         : gate
-        ? profile.vpnGate.country
+        ? pinned ? previous?.countryCode : profile.vpnGate.country
         : nodes
               .where(
                 (node) =>
                     node.profile.id == current?.profileId &&
-                    node.server?.id == current?.protonServerId,
+                    node.server.id == current?.protonServerId,
               )
               .firstOrNull
-              ?.country;
-    final query = _search.text.trim().toLowerCase();
+              ?.server.country;
     final ranked = ExitRegionSources.rankCountries(s, counts, query: query);
     final priority = [
       ?selected,
@@ -702,12 +725,27 @@ class _ExitPickerState extends State<_ExitPicker> {
     final empty = proton
         ? counts.isEmpty && !loading
         : !source.isManaged && items.isEmpty && _library != null;
-    final automatic =
-        !_isWarp &&
-        (tor ||
-            gate && counts.isNotEmpty ||
-            !source.isManaged && items.any(_eligible));
-    final canChoose = !_locked && (tor || !loading || !proton);
+    final automatic = !_isWarp && (tor || gate && counts.isNotEmpty || proton && items.any(_eligible));
+    final canChoose = !_locked && (!proton || !loading);
+    VoidCallback? rotate;
+    if (!_isWarp && selected != null && !_locked && !loading) {
+      final status = app.snapshot.chainExit;
+      if (tor && app.snapshot.isConnected && status.currentProfile?.source == ChainSource.tor && status.candidateCount > 1) {
+        rotate = () {
+          Navigator.pop(context);
+          unawaited(app.retry());
+        };
+      } else if (gate && (counts[selected] ?? 0) > 1 && app.engineCapabilities?.vpnGateEpochRequests == true) {
+        rotate = () => _rotateGate(selected, previous);
+      } else if (proton && (counts[selected] ?? 0) > 1) {
+        final inCountry = groups[selected]!.values.toList();
+        final index = inCountry.indexWhere((node) => node.server.id == current?.protonServerId);
+        if (index >= 0) {
+          final next = inCountry[(index + 1) % inCountry.length];
+          rotate = () => _useProfile(next.profile, server: next.server.id);
+        }
+      }
+    }
 
     void choose(String? country) {
       if (_isWarp) {
@@ -735,32 +773,27 @@ class _ExitPickerState extends State<_ExitPicker> {
         _pick(ChainExit.gate(VpnGateSettings(enabled: true, country: target)));
       } else {
         final candidates =
-            (country == null ? nodes : groups[country]) ?? const <_Node>[];
+            (country == null ? nodes : groups[country]?.values.toList()) ?? const <_Node>[];
         if (candidates.isEmpty) {
-          _useProfile(items.firstWhere(_eligible), server: proton ? '' : null);
+          _useProfile(items.firstWhere(_eligible), server: '');
           return;
         }
         final node = _chooseNode(candidates, app);
-        _useProfile(node.profile, server: node.server?.id);
+        _useProfile(node.profile, server: node.server.id);
       }
     }
 
     return [
-      _heading(
-        s.get('gate_country'),
-        trailing: gate
-            ? _refresh(s)
-            : source.isManaged || empty
-            ? null
-            : IconButton(
-                key: const ValueKey('exit-setup'),
-                tooltip: s.get('exit_add_profile'),
-                onPressed: _locked
-                    ? null
-                    : () => setState(() => _setup = !_setup),
-                icon: Icon(_setup ? LucideIcons.x : LucideIcons.plus, size: 20),
-              ),
-      ),
+      if (!_isWarp)
+        OutlinedButton.icon(
+          key: const ValueKey('exit-change-node'),
+          onPressed: rotate,
+          icon: const Icon(LucideIcons.shuffle, size: 18),
+          label: Text(s.get('switch_node')),
+        ),
+      if (_preparing) const LinearProgressIndicator(),
+      if (_nodeError case final error?) Text(s.get(error)),
+      _heading(s.get('gate_country'), trailing: gate ? _refresh(s) : proton && !empty ? _add(s) : null),
       if (!_locked) ..._configuration(s, source, empty),
       if (loading) const LinearProgressIndicator(),
       if (gate && !_sources.gateDownloaded && !_sources.refreshing)
@@ -775,7 +808,7 @@ class _ExitPickerState extends State<_ExitPicker> {
         Text(s.proton('failed')),
       if (!source.isManaged && _libraryFailed)
         Text(s.chain('secure_storage_failed')),
-      if (counts.isNotEmpty || items.isNotEmpty && !proton) _searchField(s),
+      if (counts.isNotEmpty) _searchField(s),
       if (automatic && query.isEmpty)
         ExitChoiceTile(
           key: const ValueKey('exit-auto'),
@@ -786,7 +819,7 @@ class _ExitPickerState extends State<_ExitPicker> {
         ),
       if (gate && !loading && counts.isEmpty && _sources.gateDownloaded)
         Text(s.get('region_no_nodes')),
-      if (query.isNotEmpty && countries.isEmpty && (source.isManaged || proton))
+      if (query.isNotEmpty && countries.isEmpty)
         Text(s.get('gate_empty')),
       for (final code in countries)
         ExitChoiceTile(
@@ -803,47 +836,15 @@ class _ExitPickerState extends State<_ExitPicker> {
           selected: code == selected,
           onTap: canChoose ? () => choose(code) : null,
         ),
-      if (!source.isManaged && !proton && items.isNotEmpty) ...[
-        _heading(s.chain('profiles')),
-        for (final item in items)
-          if (query.isEmpty ||
-              item.name.toLowerCase().contains(query) ||
-              (app.chainCountry(item.id)?.toLowerCase().contains(query) ??
-                  false))
-            Row(
-              children: [
-                Expanded(
-                  child: ExitChoiceTile(
-                    key: ValueKey('exit-chain-${item.id}'),
-                    leading: CountryFlag(
-                      countryCode: app.chainCountry(item.id),
-                    ),
-                    title: item.name,
-                    selected: active && current?.profileId == item.id,
-                    subtitle: _eligible(item)
-                        ? null
-                        : s.chain('multi_endpoint_unavailable'),
-                    onTap: _locked || !_eligible(item)
-                        ? null
-                        : () => _useProfile(item),
-                  ),
-                ),
-                IconButton(
-                  key: ValueKey('exit-assign-${item.id}'),
-                  tooltip: s.get('gate_country'),
-                  icon: const Icon(LucideIcons.mapPin, size: 19),
-                  onPressed: _locked
-                      ? null
-                      : () => setState(() {
-                          _reset();
-                          _tagging = item;
-                        }),
-                ),
-              ],
-            ),
-      ],
     ];
   }
+
+  Widget _add(AppStrings s) => IconButton(
+    key: const ValueKey('exit-setup'),
+    tooltip: s.get('exit_add_profile'),
+    onPressed: _locked ? null : () => setState(() => _setup = !_setup),
+    icon: Icon(_setup ? LucideIcons.x : LucideIcons.plus, size: 20),
+  );
 
   String? _helper(ChainSource source) => switch (source) {
     ChainSource.tor => 'tor',
@@ -854,12 +855,10 @@ class _ExitPickerState extends State<_ExitPicker> {
 }
 
 class _Node {
-  const _Node(this.profile, {this.server, this.load, this.countryTag});
+  const _Node(this.profile, {required this.server, this.load});
   final ChainProfileSummary profile;
-  final ProtonServer? server;
+  final ProtonServer server;
   final int? load;
-  final String? countryTag;
-  String? get country => server?.country ?? countryTag;
 }
 
 // Penalize a failed route first. Use the lightest known load, then a
@@ -870,19 +869,19 @@ _Node _chooseNode(List<_Node> nodes, AppController app) {
   int score(_Node node) {
     final current =
         chain?.profileId == node.profile.id &&
-        chain?.protonServerId == node.server?.id;
+        chain?.protonServerId == node.server.id;
     final failed =
         current &&
         (app.snapshot.chainExit.stage == 'error' ||
             app.snapshot.phase == ConnectionPhase.error);
     final healthy =
         current && app.snapshot.isConnected && chain?.enabled == true;
-    final load = node.server == null ? 0 : node.load ?? 101;
+    final load = node.load ?? 101;
     return (failed ? 1000000 : 0) +
         load.clamp(0, 200).toInt() * 100 -
         (healthy ? 300 : 0) -
         node.profile.candidates.length.clamp(0, 8).toInt() * 10 +
-        Object.hash(node.server?.id ?? node.profile.id, window) % 10;
+        Object.hash(node.server.id, window) % 10;
   }
 
   return nodes.reduce((a, b) => score(a) <= score(b) ? a : b);

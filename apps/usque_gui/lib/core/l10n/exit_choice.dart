@@ -2,6 +2,7 @@
 // identifiers match the other catalogs.
 const kExitChoiceCatalogs = <String, Map<String, String>>{
   'en': {
+    'switch_node': 'Switch node',
     'exit_chain_notice':
         "The selected node relays your traffic. Its operator can see the addresses you visit and any unencrypted content.",
     'exit_switch_connected': "Choosing reconnects right away.",
@@ -16,6 +17,7 @@ const kExitChoiceCatalogs = <String, Map<String, String>>{
         "No VPN Gate node is available in this country. Choose another country or exit.",
   },
   'zh_CN': {
+    'switch_node': '更换节点',
     'exit_chain_notice': "流量将由所选节点转发，节点运营者可以看到你访问的地址和未加密的内容。",
     'exit_switch_connected': "选择后会立即重新连接。",
     'exit_nodes_count': "{n} 个节点",
@@ -27,6 +29,7 @@ const kExitChoiceCatalogs = <String, Map<String, String>>{
     'exit_gate_no_nodes': "该国家暂无可用的 VPN Gate 节点，请选择其他国家或出口。",
   },
   'zh_TW': {
+    'switch_node': '更換節點',
     'exit_chain_notice': "流量將由所選節點轉送，節點營運者可以看到你造訪的位址和未加密的內容。",
     'exit_switch_connected': "選擇後會立即重新連線。",
     'exit_nodes_count': "{n} 個節點",
@@ -38,6 +41,7 @@ const kExitChoiceCatalogs = <String, Map<String, String>>{
     'exit_gate_no_nodes': "此國家目前沒有可用的 VPN Gate 節點，請選擇其他國家或出口。",
   },
   'zh_HK': {
+    'switch_node': '更換節點',
     'exit_chain_notice': "流量將由所選節點轉發，節點營運者可以看到你瀏覽的地址和未加密的內容。",
     'exit_switch_connected': "選擇後會立即重新連線。",
     'exit_nodes_count': "{n} 個節點",
@@ -49,6 +53,7 @@ const kExitChoiceCatalogs = <String, Map<String, String>>{
     'exit_gate_no_nodes': "此國家暫時沒有可用的 VPN Gate 節點，請選擇其他國家或出口。",
   },
   'ja': {
+    'switch_node': 'ノードを切り替え',
     'exit_chain_notice':
         "通信は選択したノードを経由します。ノードの運営者は、アクセス先のアドレスと暗号化されていない内容を見ることができます。",
     'exit_switch_connected': "選択するとすぐに再接続します。",
@@ -61,6 +66,7 @@ const kExitChoiceCatalogs = <String, Map<String, String>>{
     'exit_gate_no_nodes': "この国で利用できる VPN Gate ノードがありません。別の国または出口を選択してください。",
   },
   'ko': {
+    'switch_node': '노드 전환',
     'exit_chain_notice':
         "선택한 노드가 트래픽을 중계합니다. 노드 운영자는 접속하는 주소와 암호화되지 않은 내용을 볼 수 있습니다.",
     'exit_switch_connected': "선택하면 바로 다시 연결합니다.",
@@ -75,6 +81,7 @@ const kExitChoiceCatalogs = <String, Map<String, String>>{
         "이 국가에서 사용할 수 있는 VPN Gate 노드가 없습니다. 다른 국가나 출구를 선택하세요.",
   },
   'es': {
+    'switch_node': 'Cambiar de nodo',
     'exit_chain_notice':
         "El nodo elegido retransmite tu tráfico. Su operador puede ver las direcciones que visitas y el contenido sin cifrar.",
     'exit_switch_connected': "Al elegir, se vuelve a conectar de inmediato.",
@@ -89,6 +96,7 @@ const kExitChoiceCatalogs = <String, Map<String, String>>{
         "No hay nodos de VPN Gate disponibles en este país. Elige otro país u otra salida.",
   },
   'pt': {
+    'switch_node': 'Trocar de nó',
     'exit_chain_notice':
         "O nó escolhido retransmite seu tráfego. O operador dele pode ver os endereços que você acessa e o conteúdo não criptografado.",
     'exit_switch_connected': "Ao escolher, a reconexão é imediata.",
@@ -103,6 +111,7 @@ const kExitChoiceCatalogs = <String, Map<String, String>>{
         "Nenhum nó do VPN Gate está disponível neste país. Escolha outro país ou outra saída.",
   },
   'fr': {
+    'switch_node': 'Changer de nœud',
     'exit_chain_notice':
         "Le nœud choisi relaie votre trafic. Son opérateur peut voir les adresses que vous consultez et le contenu non chiffré.",
     'exit_switch_connected': "Le choix entraîne une reconnexion immédiate.",
@@ -117,6 +126,7 @@ const kExitChoiceCatalogs = <String, Map<String, String>>{
         "Aucun nœud VPN Gate n’est disponible dans ce pays. Choisissez un autre pays ou une autre sortie.",
   },
   'nl': {
+    'switch_node': 'Van knooppunt wisselen',
     'exit_chain_notice':
         "Het gekozen knooppunt stuurt je verkeer door. De beheerder kan zien welke adressen je bezoekt en welke inhoud niet versleuteld is.",
     'exit_switch_connected': "Na je keuze wordt direct opnieuw verbonden.",
@@ -131,6 +141,7 @@ const kExitChoiceCatalogs = <String, Map<String, String>>{
         "Er is geen VPN Gate-knooppunt beschikbaar in dit land. Kies een ander land of een andere uitgang.",
   },
   'tr': {
+    'switch_node': 'Düğüm değiştir',
     'exit_chain_notice':
         "Trafiğiniz seçilen düğüm üzerinden iletilir. Düğümü işleten, ziyaret ettiğiniz adresleri ve şifrelenmemiş içeriği görebilir.",
     'exit_switch_connected': "Seçim yapınca hemen yeniden bağlanılır.",
@@ -145,6 +156,7 @@ const kExitChoiceCatalogs = <String, Map<String, String>>{
         "Bu ülkede kullanılabilir VPN Gate düğümü yok. Başka bir ülke veya çıkış seçin.",
   },
   'ru': {
+    'switch_node': 'Сменить узел',
     'exit_chain_notice':
         "Трафик передаётся через выбранный узел. Его владелец видит адреса, которые вы посещаете, и незашифрованные данные.",
     'exit_switch_connected': "После выбора сразу выполняется переподключение.",
@@ -159,6 +171,7 @@ const kExitChoiceCatalogs = <String, Map<String, String>>{
         "В этой стране нет доступных узлов VPN Gate. Выберите другую страну или другой выход.",
   },
   'de': {
+    'switch_node': 'Knoten wechseln',
     'exit_chain_notice':
         "Der gewählte Knoten leitet deinen Datenverkehr weiter. Sein Betreiber kann die besuchten Adressen und unverschlüsselte Inhalte sehen.",
     'exit_switch_connected': "Nach der Auswahl wird sofort neu verbunden.",
@@ -173,6 +186,7 @@ const kExitChoiceCatalogs = <String, Map<String, String>>{
         "In diesem Land ist kein VPN-Gate-Knoten verfügbar. Wähle ein anderes Land oder einen anderen Ausgang.",
   },
   'fa': {
+    'switch_node': 'تغییر گره',
     'exit_chain_notice':
         "گره انتخاب‌شده ترافیک شما را عبور می‌دهد. گرداننده آن می‌تواند نشانی‌هایی را که باز می‌کنید و محتوای رمزنگاری‌نشده را ببیند.",
     'exit_switch_connected': "با انتخاب، بی‌درنگ دوباره متصل می‌شود.",
@@ -187,6 +201,7 @@ const kExitChoiceCatalogs = <String, Map<String, String>>{
         "هیچ گره VPN Gate در این کشور در دسترس نیست. کشور یا خروجی دیگری انتخاب کنید.",
   },
   'ar': {
+    'switch_node': 'تبديل العقدة',
     'exit_chain_notice':
         "تمر بياناتك عبر العقدة المختارة. يستطيع مشغلها رؤية العناوين التي تزورها وأي محتوى غير مشفر.",
     'exit_switch_connected': "يُعاد الاتصال فور الاختيار.",
@@ -201,6 +216,7 @@ const kExitChoiceCatalogs = <String, Map<String, String>>{
         "لا توجد عقدة VPN Gate متاحة في هذا البلد. اختر بلدًا أو مخرجًا آخر.",
   },
   'id': {
+    'switch_node': 'Ganti simpul',
     'exit_chain_notice':
         "Simpul yang dipilih meneruskan lalu lintas Anda. Operatornya dapat melihat alamat yang Anda kunjungi dan konten yang tidak terenkripsi.",
     'exit_switch_connected':
@@ -216,6 +232,7 @@ const kExitChoiceCatalogs = <String, Map<String, String>>{
         'Tidak ada simpul VPN Gate yang tersedia di negara ini. Pilih negara atau pintu keluar lain.',
   },
   'it': {
+    'switch_node': 'Cambia nodo',
     'exit_chain_notice':
         "Il nodo scelto inoltra il tuo traffico. Il gestore può vedere gli indirizzi che visiti e i contenuti non cifrati.",
     'exit_switch_connected': "La scelta avvia subito la riconnessione.",
@@ -230,6 +247,7 @@ const kExitChoiceCatalogs = <String, Map<String, String>>{
         "Nessun nodo VPN Gate disponibile in questo Paese. Scegli un altro Paese o un'altra uscita.",
   },
   'pl': {
+    'switch_node': 'Zmień węzeł',
     'exit_chain_notice':
         "Wybrany węzeł przekazuje Twój ruch. Jego operator widzi odwiedzane adresy i niezaszyfrowaną treść.",
     'exit_switch_connected':
@@ -245,6 +263,7 @@ const kExitChoiceCatalogs = <String, Map<String, String>>{
         "W tym kraju nie ma dostępnego węzła VPN Gate. Wybierz inny kraj lub wyjście.",
   },
   'th': {
+    'switch_node': 'เปลี่ยนโหนด',
     'exit_chain_notice':
         "โหนดที่เลือกจะส่งต่อทราฟฟิกของคุณ ผู้ดูแลโหนดมองเห็นที่อยู่ที่คุณเข้าชมและเนื้อหาที่ไม่ได้เข้ารหัส",
     'exit_switch_connected': "เมื่อเลือกแล้วจะเชื่อมต่อใหม่ทันที",
@@ -259,6 +278,7 @@ const kExitChoiceCatalogs = <String, Map<String, String>>{
         'ไม่มีโหนด VPN Gate ที่ใช้ได้ในประเทศนี้ เลือกประเทศหรือทางออกอื่น',
   },
   'uk': {
+    'switch_node': 'Змінити вузол',
     'exit_chain_notice':
         "Трафік передається через вибраний вузол. Його власник бачить адреси, які ви відвідуєте, і незашифровані дані.",
     'exit_switch_connected': "Після вибору одразу виконується перепідключення.",
@@ -273,6 +293,7 @@ const kExitChoiceCatalogs = <String, Map<String, String>>{
         "У цій країні немає доступних вузлів VPN Gate. Виберіть іншу країну або інший вихід.",
   },
   'vi': {
+    'switch_node': 'Đổi nút',
     'exit_chain_notice':
         "Nút đã chọn chuyển tiếp lưu lượng của bạn. Người vận hành nút có thể thấy các địa chỉ bạn truy cập và nội dung không được mã hóa.",
     'exit_switch_connected': "Chọn xong sẽ kết nối lại ngay.",

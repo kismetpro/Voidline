@@ -34,6 +34,7 @@ import 'package:usque/ui/voidline_theme.dart';
 import 'package:usque/widgets/clear_data_panel.dart';
 import 'package:usque/widgets/connection_ring.dart';
 import 'package:usque/widgets/controller_selector.dart';
+import 'package:usque/widgets/home/home_settings_button.dart';
 import 'package:usque/widgets/profile_identity_dialog.dart';
 import 'package:usque/widgets/usque_logo.dart';
 
@@ -3853,6 +3854,34 @@ void main() {
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }
+  });
+
+  testWidgets('automatic check opens an actionable update on a narrow home header', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final pending = Completer<UpdateCheckResult>();
+    final engine = FakeEngineClient()..pendingUpdateCheck = pending;
+    final app = AppController(engine);
+    await app.initialize();
+    addTearDown(app.dispose);
+    await tester.pumpWidget(MaterialApp(theme: VoidlineTheme.light(), home: Scaffold(
+      body: SizedBox(width: 160, child: HomeSettingsButton(controller: app)),
+    )));
+    final badge = find.byKey(const ValueKey('home-update'));
+    expect(badge, findsNothing);
+    pending.complete(const UpdateCheckResult(available: true, version: 'v1.0.0', package: UpdatePackage(
+      name: 'voidline-v1.0.0-linux-amd64.rpm', platform: 'linux', variant: 'amd64', size: 1024,
+      sha256: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      downloadUrl: 'https://github.com/kismetpro/Voidline/releases/download/v1.0.0/voidline-v1.0.0-linux-amd64.rpm',
+    )));
+    await tester.pumpAndSettle();
+    await tester.tap(badge);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('v1.0.0'), findsOneWidget);
+    expect(find.text(app.strings.get('download')), findsOneWidget);
+    expect(app.section, AppSection.home);
+    await tester.tap(find.text(app.strings.get('close')));
+    await tester.pumpAndSettle();
+    expect(badge, findsOneWidget);
   });
 
   testWidgets(

@@ -1,6 +1,7 @@
 // Fixed update error messages; never interpolate backend diagnostics.
 const kUpdateCheckCatalogs = <String, Map<String, String>>{
   'en': {
+    'update_badge': 'Update available',
     'update_check_failed':
         "Update check failed. Try again; if it persists, download the latest version from the official GitHub Releases page.",
     'update_check_network':
@@ -15,6 +16,7 @@ const kUpdateCheckCatalogs = <String, Map<String, String>>{
         "GitHub returned invalid update information. The update check was stopped. Try again later or open the official Releases page.",
   },
   'zh_CN': {
+    'update_badge': '有新更新',
     'update_check_failed': "检查更新失败。请重试；若仍失败，请前往 GitHub 官方发布页下载最新版本。",
     'update_check_network': "无法连接 GitHub 检查更新，或请求已超时。请检查网络后重试。",
     'update_check_rate_limited': "GitHub 暂时限制了更新请求，请稍后重试。",
@@ -23,6 +25,7 @@ const kUpdateCheckCatalogs = <String, Map<String, String>>{
     'update_check_invalid_response': "GitHub 返回的更新信息无效，已停止检查。请稍后重试或打开官方发布页。",
   },
   'zh_TW': {
+    'update_badge': '有可用更新',
     'update_check_failed': "檢查更新失敗。請重試；若仍失敗，請前往 GitHub 官方發佈頁下載最新版本。",
     'update_check_network': "無法連線至 GitHub 檢查更新，或請求已逾時。請檢查網路後重試。",
     'update_check_rate_limited': "GitHub 暫時限制了更新請求，請稍後重試。",
@@ -31,6 +34,7 @@ const kUpdateCheckCatalogs = <String, Map<String, String>>{
     'update_check_invalid_response': "GitHub 傳回的更新資訊無效，已停止檢查。請稍後重試或開啟官方發佈頁。",
   },
   'zh_HK': {
+    'update_badge': '有可用更新',
     'update_check_failed': "檢查更新失敗。請重試；若仍失敗，請前往 GitHub 官方發佈頁下載最新版本。",
     'update_check_network': "無法連線至 GitHub 檢查更新，或請求已逾時。請檢查網絡後重試。",
     'update_check_rate_limited': "GitHub 暫時限制了更新請求，請稍後重試。",
@@ -39,6 +43,7 @@ const kUpdateCheckCatalogs = <String, Map<String, String>>{
     'update_check_invalid_response': "GitHub 傳回的更新資訊無效，已停止檢查。請稍後重試或開啟官方發佈頁。",
   },
   'ja': {
+    'update_badge': '更新があります',
     'update_check_failed':
         "更新の確認に失敗しました。再試行し、解決しない場合は GitHub の公式リリースページから最新版をダウンロードしてください。",
     'update_check_network':
@@ -52,6 +57,7 @@ const kUpdateCheckCatalogs = <String, Map<String, String>>{
         "GitHub の更新情報が無効なため、確認を停止しました。後で再試行するか、公式リリースページを開いてください。",
   },
   'ko': {
+    'update_badge': '새 업데이트',
     'update_check_failed':
         "업데이트 확인에 실패했습니다. 다시 시도하고, 계속 실패하면 GitHub 공식 릴리스 페이지에서 최신 버전을 다운로드하세요.",
     'update_check_network':
@@ -66,6 +72,7 @@ const kUpdateCheckCatalogs = <String, Map<String, String>>{
         "GitHub에서 잘못된 업데이트 정보를 반환하여 확인을 중단했습니다. 나중에 다시 시도하거나 공식 릴리스 페이지를 여세요.",
   },
   'es': {
+    'update_badge': 'Nueva versión',
     'update_check_failed':
         "No se pudo buscar actualizaciones. Reinténtalo; si el problema persiste, descarga la última versión desde la página oficial de versiones de GitHub.",
     'update_check_network':
@@ -80,6 +87,7 @@ const kUpdateCheckCatalogs = <String, Map<String, String>>{
         "GitHub devolvió información de actualización no válida. Se detuvo la comprobación. Inténtalo más tarde o abre la página oficial de versiones.",
   },
   'pt': {
+    'update_badge': 'Nova versão',
     'update_check_failed':
         "Falha ao procurar atualizações. Tente novamente; se persistir, baixe a versão mais recente na página oficial de versões do GitHub.",
     'update_check_network':
@@ -94,6 +102,7 @@ const kUpdateCheckCatalogs = <String, Map<String, String>>{
         "O GitHub retornou informações de atualização inválidas. A verificação foi interrompida. Tente mais tarde ou abra a página oficial de versões.",
   },
   'fr': {
+    'update_badge': 'Nouvelle version',
     'update_check_failed':
         "La recherche de mises à jour a échoué. Réessayez ; si le problème persiste, téléchargez la dernière version depuis la page officielle des versions GitHub.",
     'update_check_network':
@@ -108,6 +117,7 @@ const kUpdateCheckCatalogs = <String, Map<String, String>>{
         "GitHub a renvoyé des informations de mise à jour non valides. La vérification a été arrêtée. Réessayez plus tard ou ouvrez la page officielle des versions.",
   },
   'nl': {
+    'update_badge': 'Update beschikbaar',
     'update_check_failed':
         "Controleren op updates is mislukt. Probeer het opnieuw; download bij aanhoudende problemen de nieuwste versie via de officiële GitHub-releasepagina.",
     'update_check_network':
@@ -122,6 +132,7 @@ const kUpdateCheckCatalogs = <String, Map<String, String>>{
         "GitHub heeft ongeldige updategegevens teruggestuurd. De controle is gestopt. Probeer het later opnieuw of open de officiële releasepagina.",
   },
   'ru': {
+    'update_badge': 'Доступно обновление',
     'update_check_failed':
         "Не удалось проверить обновления. Повторите попытку; если ошибка сохраняется, скачайте последнюю версию с официальной страницы релизов GitHub.",
     'update_check_network':
@@ -136,6 +147,7 @@ const kUpdateCheckCatalogs = <String, Map<String, String>>{
         "GitHub вернул некорректные данные обновления. Проверка остановлена. Повторите попытку позже или откройте официальную страницу релизов.",
   },
   'tr': {
+    'update_badge': 'Yeni sürüm',
     'update_check_failed':
         "Güncelleme denetimi başarısız oldu. Tekrar deneyin; sorun sürerse en son sürümü resmî GitHub sürümler sayfasından indirin.",
     'update_check_network':
@@ -150,6 +162,7 @@ const kUpdateCheckCatalogs = <String, Map<String, String>>{
         "GitHub geçersiz güncelleme bilgileri döndürdü. Denetim durduruldu. Daha sonra tekrar deneyin veya resmî sürümler sayfasını açın.",
   },
   'fa': {
+    'update_badge': 'به‌روزرسانی موجود است',
     'update_check_failed':
         "بررسی به‌روزرسانی ناموفق بود. دوباره تلاش کنید؛ اگر مشکل ادامه داشت، آخرین نسخه را از صفحهٔ رسمی انتشارها در GitHub دریافت کنید.",
     'update_check_network':
@@ -164,6 +177,7 @@ const kUpdateCheckCatalogs = <String, Map<String, String>>{
         "GitHub اطلاعات به‌روزرسانی نامعتبر برگرداند. بررسی متوقف شد. بعداً تلاش کنید یا صفحهٔ رسمی انتشارها را باز کنید.",
   },
   'ar': {
+    'update_badge': 'تحديث متاح',
     'update_check_failed':
         "فشل البحث عن تحديثات. أعد المحاولة؛ وإذا استمرت المشكلة، نزّل أحدث إصدار من صفحة الإصدارات الرسمية على GitHub.",
     'update_check_network':
@@ -178,6 +192,7 @@ const kUpdateCheckCatalogs = <String, Map<String, String>>{
         "أعاد GitHub معلومات تحديث غير صالحة، فتوقف التحقق. أعد المحاولة لاحقًا أو افتح صفحة الإصدارات الرسمية.",
   },
   'de': {
+    'update_badge': 'Update verfügbar',
     'update_check_failed':
         "Die Updateprüfung ist fehlgeschlagen. Versuche es erneut; lade bei anhaltenden Problemen die neueste Version von der offiziellen GitHub-Releaseseite herunter.",
     'update_check_network':
@@ -192,6 +207,7 @@ const kUpdateCheckCatalogs = <String, Map<String, String>>{
         "GitHub hat ungültige Updateinformationen geliefert. Die Prüfung wurde gestoppt. Versuche es später erneut oder öffne die offizielle Releaseseite.",
   },
   'id': {
+    'update_badge': 'Pembaruan tersedia',
     'update_check_failed':
         "Pemeriksaan pembaruan gagal. Coba lagi; jika tetap gagal, unduh versi terbaru dari halaman rilis resmi GitHub.",
     'update_check_network':
@@ -206,6 +222,7 @@ const kUpdateCheckCatalogs = <String, Map<String, String>>{
         "GitHub mengembalikan informasi pembaruan yang tidak valid. Pemeriksaan dihentikan. Coba lagi nanti atau buka halaman rilis resmi.",
   },
   'it': {
+    'update_badge': 'Aggiornamento disponibile',
     'update_check_failed':
         "Ricerca aggiornamenti non riuscita. Riprova; se il problema persiste, scarica la versione più recente dalla pagina ufficiale delle versioni GitHub.",
     'update_check_network':
@@ -220,6 +237,7 @@ const kUpdateCheckCatalogs = <String, Map<String, String>>{
         "GitHub ha restituito informazioni di aggiornamento non valide. Il controllo è stato interrotto. Riprova più tardi o apri la pagina ufficiale delle versioni.",
   },
   'pl': {
+    'update_badge': 'Dostępna aktualizacja',
     'update_check_failed':
         "Sprawdzanie aktualizacji nie powiodło się. Spróbuj ponownie; jeśli problem się powtarza, pobierz najnowszą wersję z oficjalnej strony wydań GitHub.",
     'update_check_network':
@@ -234,6 +252,7 @@ const kUpdateCheckCatalogs = <String, Map<String, String>>{
         "GitHub zwrócił nieprawidłowe informacje o aktualizacji. Sprawdzanie zatrzymano. Spróbuj później lub otwórz oficjalną stronę wydań.",
   },
   'uk': {
+    'update_badge': 'Доступне оновлення',
     'update_check_failed':
         "Не вдалося перевірити оновлення. Спробуйте ще раз; якщо проблема зберігається, завантажте останню версію з офіційної сторінки релізів GitHub.",
     'update_check_network':
@@ -248,6 +267,7 @@ const kUpdateCheckCatalogs = <String, Map<String, String>>{
         "GitHub повернув некоректну інформацію про оновлення. Перевірку зупинено. Спробуйте пізніше або відкрийте офіційну сторінку релізів.",
   },
   'vi': {
+    'update_badge': 'Có bản cập nhật',
     'update_check_failed':
         "Không thể kiểm tra bản cập nhật. Hãy thử lại; nếu vẫn lỗi, tải phiên bản mới nhất từ trang phát hành chính thức trên GitHub.",
     'update_check_network':
@@ -262,6 +282,7 @@ const kUpdateCheckCatalogs = <String, Map<String, String>>{
         "GitHub trả về thông tin cập nhật không hợp lệ. Đã dừng kiểm tra. Thử lại sau hoặc mở trang phát hành chính thức.",
   },
   'th': {
+    'update_badge': 'มีอัปเดตใหม่',
     'update_check_failed':
         "ตรวจสอบการอัปเดตไม่สำเร็จ โปรดลองอีกครั้ง หากยังไม่ได้ ให้ดาวน์โหลดรุ่นล่าสุดจากหน้าเผยแพร่อย่างเป็นทางการบน GitHub",
     'update_check_network':

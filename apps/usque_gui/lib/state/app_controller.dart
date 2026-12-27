@@ -577,16 +577,6 @@ class AppController extends ChangeNotifier {
   List<String> get recentRegions =>
       _preferences?.getStringList(_recentRegionsKey) ?? const <String>[];
 
-  // User-assigned country tags stay local. Endpoint hostnames are never
-  // sent to an external geolocation service.
-  String? chainCountry(String id) =>
-      _preferences?.getString('chain_country_$id');
-  Future<bool> setChainCountry(String id, String? code) => _writePreference(
-    (preferences) => code == null
-        ? preferences.remove('chain_country_$id')
-        : preferences.setString('chain_country_$id', code),
-  );
-
   static const _chainChoicesKey = 'exit_chain_choices';
 
   /// The endpoint and Proton server a configuration had when another chain
@@ -689,7 +679,7 @@ class AppController extends ChangeNotifier {
   int _snapshotReconnectAttempt = 0;
   int _snapshotSubscriptionGeneration = 0;
   bool _snapshotStreamEstablished = false;
-  bool _startupUpdateCheckStarted = false;
+  DateTime? _lastUpdateCheck;
   bool _disposed = false;
   int _connectionIntent = 0;
   int? _lostObservationIntent;
@@ -1574,10 +1564,7 @@ class AppController extends ChangeNotifier {
     final bootstrap = _finishBootstrap();
     unawaited(diagnostics.restore(silent: true));
     unawaited(_updateDownloader.cleanupStale());
-    if (updateChecksEnabled && !_startupUpdateCheckStarted) {
-      _startupUpdateCheckStarted = true;
-      unawaited(_checkForUpdates(manual: false, silent: true));
-    }
+    _checkForUpdatesIfDue();
     // Rendering can proceed after the deadline; a late bootstrap still checks
     // the user's current intent before it may auto-connect.
     await bootstrap.timeout(const Duration(seconds: 12), onTimeout: () {});
@@ -3527,7 +3514,7 @@ class AppController extends ChangeNotifier {
           _profileLoadError = null;
           _initialStatusLoaded = false;
           _startupAutoConnectChecked = false;
-          _startupUpdateCheckStarted = false;
+          _lastUpdateCheck = null;
           try {
             await _updateDownloader.discard(downloadedUpdatePath);
           } on Object catch (error) {
@@ -3601,11 +3588,19 @@ class AppController extends ChangeNotifier {
     return success;
   }
 
+  void _checkForUpdatesIfDue() {
+    if (!updateChecksEnabled || updateOperationActive || downloadedUpdatePath != null) return;
+    final last = _lastUpdateCheck;
+    if (last != null && DateTime.now().difference(last) < const Duration(hours: 8)) return;
+    unawaited(_checkForUpdates(manual: false, silent: true));
+  }
+
   Future<void> _checkForUpdates({
     required bool manual,
     required bool silent,
   }) async {
     if (updateOperationActive || _clearing) return;
+    _lastUpdateCheck = DateTime.now();
     final generation = ++_updateOperationGeneration;
     updatePhase = UpdateOperationPhase.checking;
     _manualCheckCompleted = false;
@@ -4709,6 +4704,7 @@ class AppController extends ChangeNotifier {
     quality.setObservationVisible(visible && _observationVisible);
     diagnostics.setObservationVisible(visible && _observationVisible);
     if (visible && initialized) {
+      _checkForUpdatesIfDue();
       // Retire a pre-hide status reply. The request owner retries after that
       // reply settles, so visibility never adds concurrent control requests.
       _observationGeneration++;

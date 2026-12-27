@@ -57,6 +57,7 @@ class _Engine extends WorkflowEngine
     ('jp2', 'JP-FREE#2', 'JP', 'Osaka'),
   ];
   VpnGateServer? saved;
+  List<VpnGateServer> directory = const [];
   int refreshes = 0;
   final nodeRequests = <VpnGateNodeRequest>[];
   String? rejection;
@@ -96,6 +97,12 @@ class _Engine extends WorkflowEngine
     ],
     fetchedAt: downloaded ? DateTime.now() : null,
     savedServer: saved,
+    servers: directory.skip(offset).take(limit).toList(),
+    total: directory.length,
+    nodeProgress: nodeRequests.isEmpty ? const VpnGateNodeProgress() : VpnGateNodeProgress(
+      stage: 'complete', operationId: nodeRequests.last.operationId,
+      serverId: nodeRequests.last.serverId, configSha256: nodeRequests.last.configSha256,
+    ),
     refreshStage: 'complete',
   );
 
@@ -163,6 +170,8 @@ EngineCapabilities _capabilities({bool region = true, bool chain = true}) =>
       exitRegion: region,
       vpnGateTcp: chain,
       vpnGateCountry: chain,
+      vpnGateEpochRequests: chain,
+      vpnGatePoolFavorites: chain,
       chainProfileImport: chain,
       chainTor: chain,
       chainHttpProxy: chain,
@@ -331,21 +340,56 @@ void main() {
     expect(app.activeProfile.chainExit?.profileId, 'proton');
   });
 
-  testWidgets('locally assigned regions survive reopening the picker', (
-    tester,
-  ) async {
-    final (app, open) = await _open(tester, _Engine());
+  testWidgets('Proton rotation skips repeated server IDs and other countries', (tester) async {
+    final engine = _Engine();
+    final (app, open) = await _open(tester, engine);
     await _tap(tester, 'exit-side-chain');
-    await _tap(tester, 'exit-source-wireguard_custom');
-    await _tap(tester, 'exit-assign-wg');
-    await tester.enterText(_key('exit-picker-search'), 'Japan');
-    await tester.pumpAndSettle();
-    await _tap(tester, 'exit-tag-JP');
-    await _tap(tester, 'exit-picker-close');
+    await _tap(tester, 'exit-source-proton_vpn');
+    final change = _key('exit-change-node');
+    expect(tester.widget<OutlinedButton>(change).onPressed, isNull);
+    await _tap(tester, 'exit-chain-country-US');
     await open();
+    expect(tester.widget<OutlinedButton>(change).onPressed, isNull);
+    await _tap(tester, 'exit-chain-country-JP');
+    final initial = app.activeProfile.chainExit!.protonServerId;
+    await open();
+    await _tap(tester, 'exit-change-node');
+    expect(app.activeProfile.chainExit!.protonServerId, 'jp1');
+    expect(app.activeProfile.chainExit!.protonServerId, isNot(initial));
+    await open();
+    await _tap(tester, 'exit-change-node');
+    expect(app.activeProfile.chainExit!.protonServerId, initial);
+  });
+
+  testWidgets('VPN Gate changes the IP and excludes stale or foreign relays', (tester) async {
+    VpnGateServer node(String id, String ip, String code, {int age = 0}) => VpnGateServer(
+      id: id, hostname: id, ip: ip, countryCode: code, configSha256: 'hash-$id',
+      pool: VpnGatePoolMetadata(vpnStatus: VpnGateProbeStatus.verified,
+        checkedAt: DateTime.now().subtract(Duration(hours: age))),
+    );
+    final active = node('a', '192.0.2.1', 'JP');
+    final engine = _Engine()..directory = [
+      active, node('b', active.ip, 'JP'), node('c', '192.0.2.2', 'US'),
+      node('d', '192.0.2.3', 'JP', age: 26), node('e', '192.0.2.4', 'JP'),
+    ];
+    final (app, _) = await _open(tester, engine, profile: _gateCountry,
+      snapshot: EngineSnapshot(vpnGate: VpnGateStatus(stage: 'connected', server: active)));
+    await _tap(tester, 'exit-change-node');
+    expect(app.activeProfile.vpnGate.serverId, 'e');
+    expect(engine.nodeRequests.first.action, 'prepare');
+    expect(engine.nodeRequests.last.action, 'release');
+  });
+
+  testWidgets('custom choices use the configuration name and endpoint', (tester) async {
+    final (app, _) = await _open(tester, _Engine());
     await _tap(tester, 'exit-side-chain');
     await _tap(tester, 'exit-source-wireguard_custom');
-    await _tap(tester, 'exit-chain-country-JP');
+    expect(find.text(app.strings.get('gate_country')), findsNothing);
+    expect(_key('exit-change-node'), findsNothing);
+    expect(_key('exit-assign-wg'), findsNothing);
+    await tester.enterText(_key('exit-picker-search'), '192.0.2');
+    await tester.pumpAndSettle();
+    await _tap(tester, 'exit-chain-wg');
     expect(app.activeProfile.chainExit?.profileId, 'wg');
   });
 
