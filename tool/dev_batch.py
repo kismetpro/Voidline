@@ -74,6 +74,7 @@ def job_details(repository: str, run: dict) -> list[dict]:
 def collect(commits: list[str]) -> dict:
     repository = os.environ["GITHUB_REPOSITORY"]
     branch = os.environ["BRANCH"]
+    base = os.environ.get("BASE", "unknown")
     source = os.environ["SOURCE"]
     current = int(os.environ["GITHUB_RUN_ID"])
     if source not in commits:
@@ -111,6 +112,7 @@ def collect(commits: list[str]) -> dict:
     return {
         "repository": repository,
         "branch": branch,
+        "base": base,
         "source": source,
         "tested": os.environ["GITHUB_SHA"],
         "commits": commits,
@@ -140,11 +142,32 @@ def render(report: dict, root: str) -> str:
                 continue
             for step in job["failed_steps"] or ["No failed step recorded"]:
                 key = (run["workflow"], job["name"], step)
-                failures[key].append(f"[{sha[:10]}]({url}/job/{job['id']})")
+                failures[key].append(
+                    {
+                        "sha": sha,
+                        "url": f"{url}/job/{job['id']}",
+                    }
+                )
+
+    failure_groups = []
+    order = {commit: index for index, commit in enumerate(report["commits"])}
+    for key, occurrences in failures.items():
+        occurrences.sort(key=lambda item: order.get(item["sha"], len(order)))
+        failure_groups.append(
+            {
+                "workflow": key[0],
+                "job": key[1],
+                "step": key[2],
+                "first_sha": occurrences[0]["sha"],
+                "last_sha": occurrences[-1]["sha"],
+                "count": len(occurrences),
+                "occurrences": occurrences,
+            }
+        )
 
     lines = [
         "## Batch history",
-        f"Source `{report['source']}` · Tested `{report['tested']}`",
+        f"Base `{report['base']}` · Source `{report['source']}` · Tested `{report['tested']}`",
         "",
         "Snapshot of this run before report upload",
         "",
@@ -156,15 +179,27 @@ def render(report: dict, root: str) -> str:
         "",
     ]
     if failures:
-        lines.extend(["| Workflow / job / step | Job links |", "| --- | --- |"])
-        for key, links in failures.items():
-            lines.append(f"| {' / '.join(map(label, key))} | {', '.join(links)} |")
+        lines.extend(
+            [
+                "| Workflow / job / step | First seen | Occurrences | Job links |",
+                "| --- | --- | ---: | --- |",
+            ]
+        )
+        for group in failure_groups:
+            links = ", ".join(
+                f"[{item['sha'][:10]}]({item['url']})" for item in group["occurrences"]
+            )
+            lines.append(
+                f"| {' / '.join(map(label, (group['workflow'], group['job'], group['step'])))} "
+                f"| `{group['first_sha'][:10]}` | {group['count']} | {links} |"
+            )
     else:
         lines.append("No failed steps in the available job metadata.")
     lines.extend(["", "### Runs", "", "| Commit | Checks and artifacts |", "| --- | --- |"])
     for sha in report["commits"]:
         checks = " · ".join(by_commit[sha]) or "No matching run found"
         lines.append(f"| [{sha[:10]}]({root}/commit/{sha}) | {checks} |")
+    report["failure_groups"] = failure_groups
     return "\n".join(lines) + "\n"
 
 

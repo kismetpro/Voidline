@@ -13,6 +13,7 @@ LAST = "b" * 40
 ENV = {
     "GITHUB_REPOSITORY": REPO,
     "BRANCH": BRANCH,
+    "BASE": "main-base",
     "SOURCE": LAST,
     "GITHUB_SHA": "c" * 40,
     "GITHUB_RUN_ID": "11",
@@ -72,9 +73,13 @@ class BatchHistoryTests(unittest.TestCase):
         self.assertEqual(report["runs"][-1]["attempt"], 2)
         self.assertEqual(report["tested"], ENV["GITHUB_SHA"])
         self.assertEqual(report["source"], LAST)
+        self.assertEqual(report["base"], "main-base")
         self.assertEqual(report["current_jobs"]["android"], "skipped")
         markdown = dev_batch.render(report, "https://github.com/example/project")
         self.assertEqual(markdown.count("Test widgets"), 1)
+        self.assertIn("| First seen | Occurrences | Job links |", markdown)
+        self.assertEqual(report["failure_groups"][0]["first_sha"], FIRST)
+        self.assertEqual(report["failure_groups"][0]["count"], 2)
         self.assertNotIn("Flutter | widgets", markdown)
         self.assertLess(markdown.index("/runs/9/job/123"), markdown.index("/runs/11/job/123"))
 
@@ -83,6 +88,7 @@ class BatchHistoryTests(unittest.TestCase):
             report = dev_batch.collect([FIRST])
         self.assertEqual(len(report["warnings"]), 2)
         self.assertEqual(report["commits"], [FIRST, LAST])
+        self.assertEqual(report["base"], "main-base")
         self.assertEqual(report["current_jobs"]["flutter"], "failure")
         markdown = dev_batch.render(report, "https://github.com/example/project")
         self.assertIn("No matching run found", markdown)
