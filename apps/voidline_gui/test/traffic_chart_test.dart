@@ -64,18 +64,22 @@ void main() {
         of: find.byType(TrafficChart),
         matching: find.byType(CustomPaint),
       );
-      final hasSamples = [...download, ...upload].any(
-        (sample) => sample != null,
-      );
-      final hasAdjacentSamples = (download.length > 1 &&
+      final hasSamples = [
+        ...download,
+        ...upload,
+      ].any((sample) => sample != null);
+      final hasAdjacentSamples =
+          (download.length > 1 &&
               download.asMap().keys.any(
-                (index) => index > 0 &&
+                (index) =>
+                    index > 0 &&
                     download[index] != null &&
                     download[index - 1] != null,
               )) ||
           (upload.length > 1 &&
               upload.asMap().keys.any(
-                (index) => index > 0 &&
+                (index) =>
+                    index > 0 &&
                     upload[index] != null &&
                     upload[index - 1] != null,
               ));

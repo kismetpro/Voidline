@@ -199,10 +199,7 @@ class _TrafficChartPainter extends CustomPainter {
         final value = sample(values, i);
         if (value == null) continue;
         final normalized = (value / scale).clamp(0.0, 1.0).toDouble();
-        points[i] = Offset(
-          xAt(i),
-          bottom - normalized * (bottom - top),
-        );
+        points[i] = Offset(xAt(i), bottom - normalized * (bottom - top));
       }
       return points;
     }
@@ -277,11 +274,7 @@ class _TrafficChartPainter extends CustomPainter {
       final points = pointsFor(values);
       final focus = points[selected];
       if (focus == null) return;
-      canvas.drawCircle(
-        focus,
-        5,
-        Paint()..color = selectionBackground,
-      );
+      canvas.drawCircle(focus, 5, Paint()..color = selectionBackground);
       canvas.drawCircle(focus, 3.25, Paint()..color = color);
     }
 
