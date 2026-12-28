@@ -35,4 +35,4 @@ Voidline پروژه‌ای مستقل است؛ به Cloudflare, Inc. وابست�
 
 برای اتصال باید یک حساب رایگان مصرف‌کنندهٔ WARP ثبت کنید (در صورت تمایل با کلید مجوز WARP) یا فایل config.json ساخته‌شده با usque یا برنامهٔ دیگری از Voidline را وارد کنید. بسته‌های رسمی فقط در GitHub Releases منتشر می‌شوند.
 
-کد منبع خود Voidline با مجوز AGPL-3.0 است؛ اجزای شخص ثالث مجوزهای خود را نگه می‌دارند (OpenVPN 3 Core با MPL-2.0، Mbed TLS با Apache-2.0، BoringTun با BSD-3-Clause).
+کد منبع خود Voidline با مجوز MIT است؛ اجزای شخص ثالث مجوزهای خود را نگه می‌دارند (OpenVPN 3 Core با MPL-2.0، Mbed TLS با Apache-2.0، BoringTun با BSD-3-Clause).

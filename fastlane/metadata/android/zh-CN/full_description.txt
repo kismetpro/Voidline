@@ -35,4 +35,4 @@ Voidline 为独立项目，与 Cloudflare, Inc. 无隶属、赞助或背书关�
 
 连接前需注册免费的个人版 WARP 账号（也可填写 WARP 许可证密钥），或导入上游 usque 及其他 Voidline 应用生成的 config.json。正式安装包仅通过 GitHub Releases 发布。
 
-Voidline 第一方源代码采用 AGPL-3.0 许可，第三方组件保留各自许可（OpenVPN 3 Core MPL-2.0、Mbed TLS Apache-2.0、BoringTun BSD-3-Clause）。
+Voidline 第一方源代码采用 MIT 许可，第三方组件保留各自许可（OpenVPN 3 Core MPL-2.0、Mbed TLS Apache-2.0、BoringTun BSD-3-Clause）。

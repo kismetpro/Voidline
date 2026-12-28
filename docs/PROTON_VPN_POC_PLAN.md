@@ -91,7 +91,7 @@ PoC 阶段无需安装该文档列出的完整 GUI/Android 工具链。
 - [官方 go-srp](https://github.com/ProtonMail/go-srp)
 
 许可必须按实际依赖和源码逐项审查。Android/Core 所读文件采用 GPLv3 系列许可，
-本项目声明 AGPL-3.0；不得把参考协议等同于可以无条件复制源码。
+本项目采用 MIT 许可证；参考协议不代表可以无条件复制上游源码。
 `go-srp` 仓库标示 MIT，可作为兼容性参考；本计划不要求引入 Go 运行时。
 
 ## 4. PoC 形态与隐私边界

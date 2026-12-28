@@ -1,10 +1,9 @@
 # Upstream license
 
 Voidline is based on [Usque](https://github.com/GeorgeXie2333/usque-app).
-The original Usque code is distributed under the MIT License. The original
-copyright and permission notice are retained below as required by that
-license. New modifications and the combined Voidline work are distributed
-under the [GNU Affero General Public License v3.0](LICENSE.md).
+Both the original Usque code and Voidline's modifications are distributed
+under the [MIT License](LICENSE.md). The original copyright and permission
+notices are retained below.
 
 Third-party components keep their own licenses.
 

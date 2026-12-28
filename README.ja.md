@@ -35,7 +35,7 @@
 <p align="center">
   <a href="https://github.com/kismetpro/Voidline/releases"><img alt="累計ダウンロード数" src="https://img.shields.io/github/downloads/kismetpro/Voidline/total?color=0056D2"></a>
   <img alt="対応プラットフォーム：Windows、macOS、Linux、Android" src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android-555555">
-  <a href="LICENSE.md"><img alt="AGPL-3.0 ライセンス" src="https://img.shields.io/badge/license-AGPL--3.0-0056D2.svg"></a>
+  <a href="LICENSE.md"><img alt="MIT ライセンス" src="https://img.shields.io/badge/license-MIT-0056D2.svg"></a>
 </p>
 
 <p align="center">
@@ -310,7 +310,7 @@ Zero Trust は初期状態で登録時のアドレスを使用します。高度
 
 ## 上流プロジェクトとライセンス
 
-本プロジェクトのソースは [AGPL-3.0](LICENSE.md) ライセンスです。上流の Voidline コードは [MIT 表示](UPSTREAM_LICENSE.md)を保持します。サードパーティのコンポーネントはそれぞれのライセンスを維持します。任意の[チェーンプロキシ](docs/CHAIN_PROXY.md)は、MPL-2.0 の OpenVPN 3 Core と Apache-2.0 の Mbed TLS を組み込みます。対応するソース、レビュー済みのパッチ、ライセンス本文は `third_party` に含まれ、アプリの VPN Gate ページからライセンス表示を確認できます。WireGuard は BoringTun 0.7.1（BSD-3-Clause）、ローカル SVG アイコンは flutter_svg 2.5.1（MIT）を使用します。これらのライセンス表示もアプリのライセンス一覧に含まれています。
+本プロジェクトのソースは [MIT](LICENSE.md) ライセンスです。上流の Usque コードは [MIT 表示](UPSTREAM_LICENSE.md)を保持します。サードパーティのコンポーネントはそれぞれのライセンスを維持します。任意の[チェーンプロキシ](docs/CHAIN_PROXY.md)は、MPL-2.0 の OpenVPN 3 Core と Apache-2.0 の Mbed TLS を組み込みます。対応するソース、レビュー済みのパッチ、ライセンス本文は `third_party` に含まれ、アプリの VPN Gate ページからライセンス表示を確認できます。WireGuard は BoringTun 0.7.1（BSD-3-Clause）、ローカル SVG アイコンは flutter_svg 2.5.1（MIT）を使用します。これらのライセンス表示もアプリのライセンス一覧に含まれています。
 
 独立実装の Proton SRP は Proton go-srp（MIT）を参照しています。[著作権表示とライセンス全文](apps/usque_gui/assets/licenses/proton-srp.txt)はソース、テストベクトル、アプリのライセンス一覧に保持されています。
 

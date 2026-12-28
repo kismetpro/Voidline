@@ -35,7 +35,7 @@
 <p align="center">
   <a href="https://github.com/kismetpro/Voidline/releases"><img alt="Toplam indirme" src="https://img.shields.io/github/downloads/kismetpro/Voidline/total?color=0056D2"></a>
   <img alt="Platformlar: Windows, macOS, Linux, Android" src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android-555555">
-  <a href="LICENSE.md"><img alt="AGPL-3.0 Lisansı" src="https://img.shields.io/badge/license-AGPL--3.0-0056D2.svg"></a>
+  <a href="LICENSE.md"><img alt="MIT Lisansı" src="https://img.shields.io/badge/license-MIT-0056D2.svg"></a>
 </p>
 
 <p align="center">
@@ -309,7 +309,7 @@ Katkı kılavuzundaki sabitlenmiş araç sürümlerini ve değişiklik kapsamın
 
 ## Upstream ve lisans
 
-Birinci taraf kaynak [AGPL-3.0](LICENSE.md) lisanslıdır. Üst kaynak Voidline kodu [MIT bildirimini](UPSTREAM_LICENSE.md) korur. Üçüncü taraf bileşenler kendi lisanslarını korur. İsteğe bağlı [zincir proxy](docs/CHAIN_PROXY.md), MPL-2.0 altında OpenVPN 3 Core ve Apache-2.0 altında Mbed TLS gömer. İlgili kaynak, incelenmiş yamalar ve lisans metinleri `third_party` içine dahildir; uygulama bildirimleri VPN Gate sayfasından gösterir. WireGuard BoringTun 0.7.1 (BSD-3-Clause), yerel SVG simgeler ise flutter_svg 2.5.1 (MIT) kullanır; bildirimleri uygulamanın lisans kaydındadır.
+Birinci taraf kaynak [MIT](LICENSE.md) lisanslıdır. Üst kaynak Usque kodu [MIT bildirimini](UPSTREAM_LICENSE.md) korur. Üçüncü taraf bileşenler kendi lisanslarını korur. İsteğe bağlı [zincir proxy](docs/CHAIN_PROXY.md), MPL-2.0 altında OpenVPN 3 Core ve Apache-2.0 altında Mbed TLS gömer. İlgili kaynak, incelenmiş yamalar ve lisans metinleri `third_party` içine dahildir; uygulama bildirimleri VPN Gate sayfasından gösterir. WireGuard BoringTun 0.7.1 (BSD-3-Clause), yerel SVG simgeler ise flutter_svg 2.5.1 (MIT) kullanır; bildirimleri uygulamanın lisans kaydındadır.
 
 Bağımsız Proton SRP uygulaması Proton go-srp'yi (MIT) referans alır; [telif hakkı ve tam lisansı](apps/usque_gui/assets/licenses/proton-srp.txt) kaynakta, test vektörlerinde ve uygulama lisans kaydında tutulur.
 

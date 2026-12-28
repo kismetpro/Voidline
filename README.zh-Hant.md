@@ -35,7 +35,7 @@
 <p align="center">
   <a href="https://github.com/kismetpro/Voidline/releases"><img alt="總下載量" src="https://img.shields.io/github/downloads/kismetpro/Voidline/total?color=0056D2"></a>
   <img alt="平台：Windows、macOS、Linux、Android" src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android-555555">
-  <a href="LICENSE.md"><img alt="AGPL-3.0 授權" src="https://img.shields.io/badge/license-AGPL--3.0-0056D2.svg"></a>
+  <a href="LICENSE.md"><img alt="MIT 授權" src="https://img.shields.io/badge/license-MIT-0056D2.svg"></a>
 </p>
 
 <p align="center">
@@ -311,7 +311,7 @@ Zero Trust 端點初始使用註冊位址。在進階網路設定中選擇 **編
 
 ## 上游與授權
 
-第一方原始碼採用 [AGPL-3.0](LICENSE.md)，上游 Voidline 程式碼保留其 [MIT 聲明](UPSTREAM_LICENSE.md)。第三方元件保留各自授權條款。可選的[鏈式代理](docs/CHAIN_PROXY.md)內嵌 OpenVPN 3 Core（MPL-2.0）和 Mbed TLS（Apache-2.0）。對應原始碼、修補程式和授權文字儲存在 `third_party`；應用程式中的 VPN Gate 頁面可查看原生相依元件的授權聲明。WireGuard 使用 BoringTun 0.7.1（BSD-3-Clause），本機 SVG 圖示使用 flutter_svg 2.5.1（MIT）；相應聲明已納入應用程式授權條款清單。
+本專案原始碼採用 [MIT 授權條款](LICENSE.md)，上游 Usque 程式碼保留其 [MIT 聲明](UPSTREAM_LICENSE.md)。第三方元件保留各自授權條款。可選的[鏈式代理](docs/CHAIN_PROXY.md)內嵌 OpenVPN 3 Core（MPL-2.0）和 Mbed TLS（Apache-2.0）。對應原始碼、修補程式和授權文字儲存在 `third_party`；應用程式中的 VPN Gate 頁面可查看原生相依元件的授權聲明。WireGuard 使用 BoringTun 0.7.1（BSD-3-Clause），本機 SVG 圖示使用 flutter_svg 2.5.1（MIT）；相應聲明已納入應用程式授權條款清單。
 
 獨立 Proton SRP 實作參考 Proton go-srp（MIT）；其[版權聲明與完整授權](apps/usque_gui/assets/licenses/proton-srp.txt)保留在原始碼、測試向量及應用程式授權條款清單中。
 

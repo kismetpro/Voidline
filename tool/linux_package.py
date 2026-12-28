@@ -743,7 +743,7 @@ def build_rpm(root: Path, output: Path, version: str, architecture: str, tempora
 Version: {distribution_version(version)}
 Release: 1
 Summary: Desktop client compatible with Cloudflare WARP
-License: AGPL-3.0-only
+License: MIT
 URL: https://github.com/kismetpro/Voidline
 BuildArch: {rpm_arch}
 Requires: gtk3, libsecret, mesa-libGL, systemd, polkit, nftables, iproute, python3, desktop-file-utils

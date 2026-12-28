@@ -35,7 +35,7 @@
 <p align="center">
   <a href="https://github.com/kismetpro/Voidline/releases"><img alt="Всего загрузок" src="https://img.shields.io/github/downloads/kismetpro/Voidline/total?color=0056D2"></a>
   <img alt="Платформы: Windows, macOS, Linux, Android" src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android-555555">
-  <a href="LICENSE.md"><img alt="Лицензия AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-0056D2.svg"></a>
+  <a href="LICENSE.md"><img alt="Лицензия MIT" src="https://img.shields.io/badge/license-MIT-0056D2.svg"></a>
 </p>
 
 <p align="center">
@@ -311,7 +311,7 @@ Zero Trust изначально использует зарегистриров�
 
 ## Апстрим и лицензия
 
-Собственный исходный код распространяется по лицензии [AGPL-3.0](LICENSE.md). Код Voidline из апстрима сохраняет [уведомление MIT](UPSTREAM_LICENSE.md). Сторонние компоненты сохраняют свои лицензии. Необязательный [цепной прокси](docs/CHAIN_PROXY.md) включает OpenVPN 3 Core на условиях MPL-2.0 и Mbed TLS на условиях Apache-2.0. Соответствующие исходники, проверенные исправления и тексты лицензий лежат в `third_party`; приложение показывает эти уведомления на странице VPN Gate. WireGuard использует BoringTun 0.7.1 (BSD-3-Clause), а локальные значки SVG — flutter_svg 2.5.1 (MIT); уведомления о них есть в реестре лицензий приложения.
+Собственный исходный код распространяется по лицензии [MIT](LICENSE.md). Код Usque из апстрима сохраняет [уведомление MIT](UPSTREAM_LICENSE.md). Сторонние компоненты сохраняют свои лицензии. Необязательный [цепной прокси](docs/CHAIN_PROXY.md) включает OpenVPN 3 Core на условиях MPL-2.0 и Mbed TLS на условиях Apache-2.0. Соответствующие исходники, проверенные исправления и тексты лицензий лежат в `third_party`; приложение показывает эти уведомления на странице VPN Gate. WireGuard использует BoringTun 0.7.1 (BSD-3-Clause), а локальные значки SVG — flutter_svg 2.5.1 (MIT); уведомления о них есть в реестре лицензий приложения.
 
 Независимая реализация Proton SRP использует Proton go-srp (MIT) как эталон. [Уведомление об авторских правах и полный текст лицензии](apps/usque_gui/assets/licenses/proton-srp.txt) сохранены в исходниках, тестовых векторах и реестре лицензий приложения.
 

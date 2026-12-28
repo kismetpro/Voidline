@@ -19,7 +19,7 @@ Python 实验；当前 Rust/Flutter 产品实现另见本文末尾的原生实�
 行为，没有移植其 Kotlin 实现或捆绑官方 SDK。go-srp 的 MIT 声明与适用的
 来源说明保留在 PoC SRP 文件和测试向量旁。独立 Python 实现所依赖 wheel 的
 版本、哈希、许可和体积见
-[依赖记录](../tool/proton_poc/DEPENDENCIES.md)。AGPL-3.0 项目许可不会覆盖上游许可。
+[依赖记录](../tool/proton_poc/DEPENDENCIES.md)。本项目的 MIT 许可证不会覆盖上游许可。
 这三个固定版本是分别审查的源码快照，不声称 Android 构建实际链接了所列
 Core 或 go-srp 提交。
 

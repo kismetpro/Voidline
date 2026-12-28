@@ -35,4 +35,4 @@ Voidline は独立したプロジェクトで、Cloudflare, Inc. との提携関
 
 接続には無料の個人向け WARP アカウントの登録（任意で WARP ライセンスキー）、または上流 usque や他の Voidline アプリで作成した config.json のインポートが必要です。正式なパッケージは GitHub Releases のみで配布されます。
 
-Voidline 自体のソースコードは AGPL-3.0 ライセンスです。サードパーティコンポーネントは各自のライセンスを維持します（OpenVPN 3 Core MPL-2.0、Mbed TLS Apache-2.0、BoringTun BSD-3-Clause）。
+Voidline 自体のソースコードは MIT ライセンスです。サードパーティコンポーネントは各自のライセンスを維持します（OpenVPN 3 Core MPL-2.0、Mbed TLS Apache-2.0、BoringTun BSD-3-Clause）。

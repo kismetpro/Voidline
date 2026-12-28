@@ -35,4 +35,4 @@ Voidline is an independent project. It is not affiliated with, sponsored by, or 
 
 Connecting requires registering a free Consumer WARP account (optionally with a WARP License Key) or importing a config.json created by upstream usque or another Voidline app. Official packages are published on GitHub Releases.
 
-First-party source is AGPL-3.0 licensed. Third-party components keep their own licenses (OpenVPN 3 Core MPL-2.0, Mbed TLS Apache-2.0, BoringTun BSD-3-Clause).
+Voidline’s own code is released under the MIT License. Third-party components keep their own licenses (OpenVPN 3 Core MPL-2.0, Mbed TLS Apache-2.0, BoringTun BSD-3-Clause).

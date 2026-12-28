@@ -35,7 +35,7 @@
 <p align="center">
   <a href="https://github.com/kismetpro/Voidline/releases"><img alt="مجموع دانلودها" src="https://img.shields.io/github/downloads/kismetpro/Voidline/total?color=0056D2"></a>
   <img alt="سکوها: Windows، macOS، Linux، Android" src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android-555555">
-  <a href="LICENSE.md"><img alt="مجوز AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-0056D2.svg"></a>
+  <a href="LICENSE.md"><img alt="مجوز MIT" src="https://img.shields.io/badge/license-MIT-0056D2.svg"></a>
 </p>
 
 <p align="center">
@@ -311,7 +311,7 @@ Zero Trust ابتدا از نشانی‌های ثبت‌شده استفاده م
 
 ## پروژهٔ بالادستی (Upstream) و مجوز
 
-کد خود پروژه تحت مجوز [AGPL-3.0](LICENSE.md) است. کد Voidline بالادستی [اعلان MIT](UPSTREAM_LICENSE.md) خود را حفظ می‌کند. اجزای شخص ثالث مجوز خودشان را حفظ می‌کنند. [پروکسی زنجیره‌ای](docs/CHAIN_PROXY.md) اختیاری، OpenVPN 3 Core را تحت MPL-2.0 و Mbed TLS را تحت Apache-2.0 در خود دارد. منبع متناظر، وصله‌های بازبینی‌شده و متن مجوزها در `third_party` هستند؛ برنامه این اعلامیه‌ها را در صفحهٔ VPN Gate نشان می‌دهد. WireGuard از BoringTun 0.7.1 (BSD-3-Clause) استفاده می‌کند و آیکون‌های SVG محلی از flutter_svg 2.5.1 (MIT)؛ اعلامیه‌های آن‌ها در فهرست مجوزهای برنامه است.
+کد خود پروژه تحت مجوز [MIT](LICENSE.md) است. کد Usque بالادستی [اعلان MIT](UPSTREAM_LICENSE.md) خود را حفظ می‌کند. اجزای شخص ثالث مجوز خودشان را حفظ می‌کنند. [پروکسی زنجیره‌ای](docs/CHAIN_PROXY.md) اختیاری، OpenVPN 3 Core را تحت MPL-2.0 و Mbed TLS را تحت Apache-2.0 در خود دارد. منبع متناظر، وصله‌های بازبینی‌شده و متن مجوزها در `third_party` هستند؛ برنامه این اعلامیه‌ها را در صفحهٔ VPN Gate نشان می‌دهد. WireGuard از BoringTun 0.7.1 (BSD-3-Clause) استفاده می‌کند و آیکون‌های SVG محلی از flutter_svg 2.5.1 (MIT)؛ اعلامیه‌های آن‌ها در فهرست مجوزهای برنامه است.
 
 پیاده‌سازی مستقل Proton SRP از Proton go-srp با مجوز MIT به‌عنوان مرجع استفاده می‌کند. [اعلان حق نشر و متن کامل مجوز](apps/usque_gui/assets/licenses/proton-srp.txt) در منبع، بردارهای آزمون و فهرست مجوزهای برنامه حفظ شده‌اند.
 
