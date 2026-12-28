@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -112,6 +113,29 @@ class _StartupOrderEngine extends _LockedStartupEngine {
   }
 }
 
+// GTK starts unmapped and shows the foreground window after Flutter's first
+// frame. Model both sides of that handoff while the keyring is still locked.
+Future<void> _launchForeground(
+  WidgetTester tester,
+  _LockedStartupEngine engine,
+) async {
+  const channel = MethodChannel('io.github.kismetpro.voidline/engine');
+  final messenger = tester.binding.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(channel, (call) async {
+    if (call.method == 'getWindowVisibility') return false;
+    return null;
+  });
+  addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+  await tester.pumpWidget(UsqueBootstrap(engine: engine));
+  await messenger.handlePlatformMessage(
+    channel.name,
+    const StandardMethodCodec().encodeMethodCall(
+      const MethodCall('windowVisibilityChanged', true),
+    ),
+    null,
+  );
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() {
@@ -199,7 +223,7 @@ void main() {
     final preferences = _RetryablePreferences();
     SharedPreferencesStorePlatform.instance = preferences;
     final engine = _LockedStartupEngine();
-    await tester.pumpWidget(UsqueBootstrap(engine: engine));
+    await _launchForeground(tester, engine);
     for (var i = 0; i < 8; i++) {
       await tester.pump(const Duration(milliseconds: 16));
     }
@@ -224,7 +248,7 @@ void main() {
     tester,
   ) async {
     final engine = _LockedStartupEngine();
-    await tester.pumpWidget(UsqueBootstrap(engine: engine));
+    await _launchForeground(tester, engine);
     // Deliberately never resolve the vault during these frames.
     for (var i = 0; i < 8; i++) {
       await tester.pump(const Duration(milliseconds: 16));
