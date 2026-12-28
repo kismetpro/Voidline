@@ -1199,8 +1199,10 @@ impl ControlService {
         #[cfg(target_os = "macos")]
         self.macos_detaching.store(false, Ordering::Release);
         self.retire_continuous_startup().await;
-        let jobs = self.cancel_warp_jobs().await;
-        self.cancel_gate_refresh().await;
+        // These jobs own separate resources. Start both cancellation paths
+        // together so a slow catalogue refresh does not extend WARP/Proton
+        // teardown linearly.
+        let (jobs, ()) = tokio::join!(self.cancel_warp_jobs(), self.cancel_gate_refresh());
         let provider = voidline_core::proton_vpn::lifecycle_lease(&self.profile_dir)
             .map_err(ControlServiceError::configuration);
         self.settings_intent.fetch_add(1, Ordering::SeqCst);
@@ -3797,8 +3799,7 @@ impl ControlService {
         // A scene worker holds both lifecycle and provider ownership until its
         // cancelled runtime has finished; acquiring the provider lease in RPC
         // dispatch would reject this safety operation before cancellation.
-        let jobs = self.cancel_warp_jobs().await;
-        self.cancel_gate_refresh().await;
+        let (jobs, ()) = tokio::join!(self.cancel_warp_jobs(), self.cancel_gate_refresh());
         let _mutation = self.mutation_lock.lock().await;
         let provider = voidline_core::proton_vpn::lifecycle_lease(&self.profile_dir)
             .map_err(ControlServiceError::configuration);
