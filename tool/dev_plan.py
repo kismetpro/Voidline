@@ -21,7 +21,9 @@ def full_plan() -> dict:
     }
 
 
-def change_plan(paths: list[str] | None, *, pull_request: bool = False) -> dict:
+def change_plan(
+    paths: list[str] | None, *, pull_request: bool = False, batch: bool = False
+) -> dict:
     rust = flutter = android = paths is None
     for path in paths or []:
         if path.startswith(("apps/voidline_gui/android/", "tool/build_android_")):
@@ -40,6 +42,15 @@ def change_plan(paths: list[str] | None, *, pull_request: bool = False) -> dict:
             rust = flutter = android = True
     if pull_request:
         return {**full_plan(), "android": "host" if android else "none"}
+    if batch:
+        return {
+            "policy": True,
+            "rust": ["clippy", "test", "build"] if rust else [],
+            "flutter": ["analyze", *WIDGETS, "linux-golden", "preview"] if flutter else [],
+            "windows": flutter
+            and any(path.startswith("apps/voidline_gui/windows/") for path in paths or []),
+            "android": "arm64-v8a" if android else "none",
+        }
     return {
         "policy": True,
         "rust": ["clippy"] if rust else [],
@@ -51,7 +62,7 @@ def change_plan(paths: list[str] | None, *, pull_request: bool = False) -> dict:
 def manual_plan(inputs: dict) -> dict:
     rust = inputs.get("rust", "none")
     android = inputs.get("android", "none")
-    if rust not in ("none", "check", "clippy", "test", "build"):
+    if rust not in ("none", "check", "clippy", "test", "build", "format"):
         raise ValueError("Choose a supported Rust task")
     if android not in ("none", "host", *ABIS):
         raise ValueError("Choose a supported Android task")
@@ -75,13 +86,17 @@ def manual_plan(inputs: dict) -> dict:
         flutter.append("analyze")
     if inputs.get("test_dart"):
         flutter.extend(["focused"] if focus else WIDGETS)
+    plan = {"rust": rust_tasks, "flutter": flutter, "android": android}
+    if inputs.get("tooling"):
+        return {**plan, "policy": True}
     if not rust_tasks and not flutter and android == "none" and not any(map(inputs.get, ARTIFACTS)):
         return full_plan()
-    return {"rust": rust_tasks, "flutter": flutter, "android": android}
+    return plan
 
 
 def main() -> None:
     event = os.environ["GITHUB_EVENT_NAME"]
+    batch = event == "push" and os.environ.get("GITHUB_REF", "").startswith("refs/heads/batch/")
     inputs = json.loads(os.environ.get("DEV_INPUTS") or "{}") or {}
     if event == "workflow_dispatch":
         plan = manual_plan(inputs)
@@ -92,9 +107,14 @@ def main() -> None:
             if changes.exists()
             else None
         )
-        plan = change_plan(paths, pull_request=event == "pull_request")
+        plan = change_plan(paths, pull_request=event == "pull_request", batch=batch)
     plan.update({key: True for key in ARTIFACTS if inputs.get(key)})
+    android = plan.get("android", "none")
+    tasks = [] if android == "none" else [android]
+    if batch and tasks:
+        tasks.append("host")
     with Path(os.environ["GITHUB_OUTPUT"]).open("a") as output:
+        print(f"android_tasks={json.dumps(tasks)}", file=output)
         for name, value in plan.items():
             print(f"{name}={value if isinstance(value, str) else json.dumps(value)}", file=output)
     with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a") as summary:
@@ -102,6 +122,8 @@ def main() -> None:
         for name, value in plan.items():
             if value and value != "none":
                 label = ", ".join(value) if isinstance(value, list) else value
+                if name == "android":
+                    label = ", ".join(tasks)
                 print(f"- {name}: {label}", file=summary)
 
 

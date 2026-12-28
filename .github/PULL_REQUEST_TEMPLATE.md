@@ -10,7 +10,11 @@
 
 ## Validation
 
-<!-- List exact commands and environments. Check only completed items; annotate inapplicable items with N/A. Record missing checks below. Do not claim unsafe host tests. -->
+<!-- Link the Actions runs on the latest revision. Distinguish the source SHA from the PR merge SHA. Mark only completed checks and use N/A for inapplicable items. -->
+
+- Source commit and Actions runs
+- Passed checks
+- Failed, cancelled, skipped or pending checks
 
 - [ ] Relevant format, lint, and unit tests pass.
 - [ ] Protocol or parser changes include malformed-input/interoperability coverage.

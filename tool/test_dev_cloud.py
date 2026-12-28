@@ -14,6 +14,48 @@ WORKFLOWS = ROOT / ".github/workflows"
 
 
 class CloudTaskTests(unittest.TestCase):
+    def test_batch_builds_and_tests_only_the_changed_components(self):
+        docs = dev_plan.change_plan(["docs/guide.md"], batch=True)
+        self.assertTrue(docs["policy"])
+        self.assertEqual((docs["rust"], docs["flutter"], docs["android"]), ([], [], "none"))
+        ui = dev_plan.change_plan(["apps/voidline_gui/lib/app.dart"], batch=True)
+        self.assertEqual(ui["flutter"], dev_plan.full_plan()["flutter"])
+        self.assertFalse(ui["windows"])
+        self.assertEqual(ui["rust"], [])
+        windows = dev_plan.change_plan(["apps/voidline_gui/windows/runner/main.cpp"], batch=True)
+        self.assertTrue(windows["windows"])
+        rust = dev_plan.change_plan(["crates/voidline-engine/src/lib.rs"], batch=True)
+        self.assertEqual(rust["rust"], ["clippy", "test", "build"])
+        self.assertEqual(rust["flutter"], [])
+        both = dev_plan.change_plan(None, batch=True)
+        self.assertEqual(both["rust"], rust["rust"])
+        self.assertEqual(both["flutter"], ui["flutter"])
+        self.assertEqual(both["android"], "arm64-v8a")
+
+    def test_android_batch_fans_out_but_ready_pr_keeps_its_host_gate(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "changed-paths").write_bytes(b"apps/voidline_gui/android/app/main.kt\0")
+            for event, expected in (
+                ("push", ["arm64-v8a", "host"]),
+                ("pull_request", ["host"]),
+                ("workflow_dispatch", ["arm64-v8a"]),
+            ):
+                output = root / event
+                env = {
+                    "GITHUB_REF": "refs/heads/batch/mobile",
+                    "GITHUB_EVENT_NAME": event,
+                    "GITHUB_OUTPUT": str(output),
+                    "GITHUB_STEP_SUMMARY": str(root / "summary"),
+                    "RUNNER_TEMP": directory,
+                    "DEV_INPUTS": '{"android":"arm64-v8a"}',
+                }
+                with patch.dict(os.environ, env):
+                    dev_plan.main()
+                values = dict(line.split("=", 1) for line in output.read_text().splitlines())
+                self.assertEqual(json.loads(values["android_tasks"]), expected)
+                self.assertEqual(values["android"], expected[0])
+
     def test_fast_pushes_do_not_require_unrelated_toolchains(self):
         for path, rust, flutter, android in (
             ("docs/guide.md", False, False, "none"),
@@ -78,12 +120,23 @@ class CloudTaskTests(unittest.TestCase):
             with self.subTest(inputs=inputs), self.assertRaises(ValueError):
                 dev_plan.manual_plan(inputs)
 
+    def test_cloud_tooling_and_formatting_are_independent(self):
+        self.assertEqual(
+            dev_plan.manual_plan({"tooling": True}),
+            {"policy": True, "rust": [], "flutter": [], "android": "none"},
+        )
+        self.assertEqual(dev_plan.manual_plan({"rust": "format"})["rust"], ["format"])
+        plan = dev_plan.manual_plan({"tooling": True, "rust": "format", "format_dart": True})
+        self.assertTrue(plan["policy"])
+        self.assertEqual(plan["rust"], ["format"])
+
     def test_github_outputs_support_deleted_files_and_embedded_newlines(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "changed-paths").write_bytes(b"crates/old\0apps/voidline_gui/bad\nname.dart\0")
             env = {
                 "GITHUB_EVENT_NAME": "push",
+                "GITHUB_REF": "refs/heads/feat/example",
                 "GITHUB_OUTPUT": str(root / "output"),
                 "GITHUB_STEP_SUMMARY": str(root / "summary"),
                 "RUNNER_TEMP": directory,
@@ -99,6 +152,22 @@ class CloudTaskTests(unittest.TestCase):
 
 
 class CloudWorkflowTests(unittest.TestCase):
+    def test_batch_regression_is_limited_to_ready_same_repo_batches(self):
+        workflow = (WORKFLOWS / "batch.yml").read_text()
+        self.assertIn("  pull_request:", workflow)
+        self.assertIn("!github.event.pull_request.draft", workflow)
+        same_repo = "github.event.pull_request.head.repo.full_name == github.repository"
+        self.assertIn(same_repo, workflow)
+        self.assertIn("startsWith(github.head_ref, 'batch/')", workflow)
+        self.assertIn("uses: ./.github/workflows/ci.yml", workflow)
+        self.assertIn("uses: ./.github/workflows/build.yml", workflow)
+        self.assertIn("platform: [android, windows]", workflow)
+        self.assertIn("fail-fast: false", workflow)
+        self.assertIn('test "$CI_RESULT" = success', workflow)
+        self.assertIn('test "$BUILD_RESULT" = success', workflow)
+        self.assertNotIn("release.yml", workflow)
+        self.assertNotIn("secrets: inherit", workflow)
+
     def test_widget_shards_cover_every_index_and_ci_gates_linux(self):
         shards = list(range(len(dev_plan.WIDGETS)))
         self.assertEqual(dev_plan.WIDGETS, [f"test-{index}" for index in shards])
@@ -112,7 +181,8 @@ class CloudWorkflowTests(unittest.TestCase):
         self.assertIn('"$FLUTTER_LINUX"', gate)
 
     def test_debug_workflows_have_no_release_credentials_or_write_permissions(self):
-        for filename in ("dev.yml", "build.yml", "android-e2e.yml"):
+        files = ("dev.yml", "build.yml", "android-e2e.yml", "batch.yml", "batch-history.yml")
+        for filename in files:
             workflow = (WORKFLOWS / filename).read_text()
             self.assertNotIn("secrets.", workflow)
             self.assertNotIn(": write", workflow)

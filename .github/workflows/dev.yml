@@ -1,5 +1,5 @@
 name: Dev
-run-name: Dev · ${{ github.head_ref || github.ref_name }} · ${{ inputs.focus || github.event_name }}
+run-name: Dev · ${{ github.head_ref || github.ref_name }} · ${{ inputs.focus || github.event_name }} · ${{ github.event.pull_request.head.sha || github.sha }}
 
 on:
   push:
@@ -12,8 +12,12 @@ on:
       rust:
         description: Rust only (leave all inputs at defaults for the full Dev suite)
         type: choice
-        options: [none, check, clippy, test, build]
+        options: [none, check, clippy, test, build, format]
         default: none
+      tooling:
+        description: Run repository, Python, and workflow checks
+        type: boolean
+        default: false
       android:
         description: Android host checks or single-ABI debug APK
         type: choice
@@ -53,7 +57,8 @@ on:
         default: false
 
 concurrency:
-  group: dev-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}-${{ inputs.rust }}-${{ inputs.android }}-${{ inputs.cloud_build }}-${{ inputs.analyze_dart }}-${{ inputs.test_dart }}-${{ inputs.focus }}-${{ inputs.update_goldens }}-${{ inputs.format_dart }}-${{ inputs.update_pub_lock }}-${{ inputs.update_android_lock }}
+  # Each batch push keeps its own jobs and artifacts while newer work starts.
+  group: dev-${{ github.event_name }}-${{ github.event_name == 'push' && startsWith(github.ref, 'refs/heads/batch/') && github.run_id || github.event.pull_request.number || github.ref }}-${{ inputs.tooling }}-${{ inputs.rust }}-${{ inputs.android }}-${{ inputs.cloud_build }}-${{ inputs.analyze_dart }}-${{ inputs.test_dart }}-${{ inputs.focus }}-${{ inputs.update_goldens }}-${{ inputs.format_dart }}-${{ inputs.update_pub_lock }}-${{ inputs.update_android_lock }}
   cancel-in-progress: true
 
 permissions:
@@ -82,6 +87,7 @@ jobs:
       flutter: ${{ steps.tasks.outputs.flutter }}
       windows: ${{ steps.tasks.outputs.windows }}
       android: ${{ steps.tasks.outputs.android }}
+      android_tasks: ${{ steps.tasks.outputs.android_tasks }}
     steps:
       - name: Prefer the full PR suite over duplicate push checks
         id: pr
@@ -101,13 +107,16 @@ jobs:
           persist-credentials: false
           fetch-depth: 2
       - name: Identify changed paths, including deletions and both sides of renames
-        if: github.event_name != 'workflow_dispatch' && steps.pr.outputs.active != 'true'
+        if: steps.pr.outputs.active != 'true' && (github.event_name != 'workflow_dispatch' || inputs.tooling)
         env:
           BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           base="$BEFORE"
-          if [[ "$base" =~ ^0+$ ]]; then base="refs/heads/$DEFAULT_BRANCH"; fi
+          if [[ -z "$base" || "$base" =~ ^0+$ ]]; then
+            base="refs/heads/$DEFAULT_BRANCH"
+            if [[ "$GITHUB_REF" == "$base" ]]; then base=HEAD^; fi
+          fi
           if ! git cat-file -e "$base^{commit}" 2>/dev/null; then
             if ! git fetch --no-tags --depth=1 origin "$base"; then
               echo '::warning::Unknown base; running all applicable checks.'
@@ -116,6 +125,12 @@ jobs:
             base=FETCH_HEAD
           fi
           git diff --no-renames --name-only -z "$base" HEAD > "$RUNNER_TEMP/changed-paths"
+          git diff --check "$base" HEAD
+      - name: Validate committed Python, JSON and YAML changes
+        if: steps.pr.outputs.active != 'true' && (github.event_name != 'workflow_dispatch' || inputs.tooling)
+        run: |
+          python3 -m pip install --only-binary=:all: "PyYAML==6.0.3"
+          python3 tool/dev_changes.py "$RUNNER_TEMP/changed-paths"
       - name: Select jobs
         id: tasks
         if: steps.pr.outputs.active != 'true'
@@ -141,7 +156,7 @@ jobs:
 
       - name: Install and verify Ruff 0.16.0
         run: |
-          python -m pip install "ruff==0.16.0"
+          python -m pip install "ruff==0.16.0" "PyYAML==6.0.3"
           test "$(ruff --version)" = "ruff 0.16.0"
 
       - name: Ruff lint and format check
@@ -184,6 +199,25 @@ jobs:
       - uses: ./.github/actions/setup-rust
         with:
           scope: workspace-${{ matrix.task }}
+          cache: ${{ matrix.task != 'format' }}
+      - name: Format Rust for review
+        if: matrix.task == 'format'
+        run: |
+          cargo fmt --all
+          git diff --binary -- '*.rs' > "$RUNNER_TEMP/rust-format.patch"
+          if [[ -s "$RUNNER_TEMP/rust-format.patch" ]]; then
+            echo "PATCH=$RUNNER_TEMP/rust-format.patch" >> "$GITHUB_ENV"
+          else
+            echo "Formatting already clean." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Upload Rust formatting patch
+        if: matrix.task == 'format' && env.PATCH != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rust-format-patch
+          path: ${{ env.PATCH }}
+          if-no-files-found: error
+          retention-days: 7
       - name: Fast type check
         if: matrix.task == 'check'
         run: cargo check --workspace --all-targets --locked
@@ -288,7 +322,7 @@ jobs:
         timeout-minutes: 3
         run: xvfb-run -a -s '-screen 0 1600x1000x24' dbus-run-session -- bash tool/ci_preview.sh
       - name: Archive the runnable preview
-        if: matrix.task == 'preview' && inputs.cloud_build
+        if: matrix.task == 'preview' && (inputs.cloud_build || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/batch/')))
         run: tar -C apps/voidline_gui/build/linux/x64/debug -czf "$RUNNER_TEMP/preview/preview.tar.gz" bundle
       - name: Upload the screenshot and preview diagnostics
         if: ${{ !cancelled() && matrix.task == 'preview' }}
@@ -328,13 +362,17 @@ jobs:
           retention-days: 7
 
   android:
-    name: Android · ${{ needs.plan.outputs.android }}
+    name: Android · ${{ matrix.task }}
     needs: plan
-    if: needs.plan.outputs.android != '' && needs.plan.outputs.android != 'none'
+    if: needs.plan.outputs.android_tasks != '' && needs.plan.outputs.android_tasks != '[]'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        task: ${{ fromJSON(needs.plan.outputs.android_tasks) }}
     env:
-      ANDROID_TASK: ${{ needs.plan.outputs.android }}
+      ANDROID_TASK: ${{ matrix.task }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -386,10 +424,54 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: android-reports
+          name: android-reports-${{ matrix.task }}
           path: apps/voidline_gui/build/app/reports/
           if-no-files-found: ignore
           retention-days: 3
+
+  gate:
+    name: ${{ github.event_name == 'pull_request' && 'Dev / gate' || 'Dev / PR only' }}
+    if: always() && github.event_name == 'pull_request' && !github.event.pull_request.draft
+    needs: [plan, policy, rust, flutter, windows-goldens, android]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require the full PR suite and the selected Android checks
+        env:
+          PLAN: ${{ needs.plan.result }}
+          POLICY: ${{ needs.policy.result }}
+          RUST: ${{ needs.rust.result }}
+          FLUTTER: ${{ needs.flutter.result }}
+          WINDOWS: ${{ needs.windows-goldens.result }}
+          ANDROID_TASK: ${{ needs.plan.outputs.android }}
+          ANDROID: ${{ needs.android.result }}
+          SOURCE: ${{ github.event.pull_request.head.sha }}
+        run: |
+          echo "PR head \`$SOURCE\`, tested merge \`$GITHUB_SHA\`" >> "$GITHUB_STEP_SUMMARY"
+          for job in PLAN POLICY RUST FLUTTER WINDOWS; do
+            echo "$job ${!job}"
+            test "${!job}" = success || exit 1
+          done
+          case "$ANDROID_TASK/$ANDROID" in
+            host/success|none/skipped) ;;
+            *) echo "Unexpected Android result $ANDROID_TASK/$ANDROID"; exit 1 ;;
+          esac
+
+  batch-report:
+    needs: [plan, policy, rust, flutter, windows-goldens, android, gate]
+    if: >-
+      always() && !cancelled() && !github.event.deleted &&
+      ((github.event_name == 'push' && startsWith(github.ref, 'refs/heads/batch/') &&
+        (needs.plan.result != 'success' || needs.plan.outputs.policy == 'true')) ||
+       (github.event_name == 'pull_request' && !github.event.pull_request.draft &&
+        github.event.pull_request.head.repo.full_name == github.repository) ||
+       (github.event_name == 'workflow_dispatch' && inputs.tooling))
+    permissions:
+      actions: read
+      contents: read
+    uses: ./.github/workflows/batch-history.yml
+    with:
+      jobs: ${{ toJSON(needs) }}
 
   update-goldens:
     name: Upload refreshed ${{ matrix.platform }} golden images
