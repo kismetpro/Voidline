@@ -20,6 +20,7 @@ use ipnet::IpNet;
 use thiserror::Error;
 use tokio::sync::{Mutex, RwLock, watch};
 use tokio_util::task::AbortOnDropHandle;
+use uuid::Uuid;
 use voidline_core::{
     AddressFamily, AppConfig, ConfigError, ConnectionError, ConnectionPhase, ConnectionSnapshot,
     ConnectionWarning, ConsumerEntitlement, ConsumerRegistrationClient,
@@ -44,7 +45,6 @@ use voidline_transport::{
     ProxyPerformanceSnapshot, ProxyRuntime, RuntimeHealth, RuntimePath, TransportError,
     refresh_endpoint_pin_over_protected_socket,
 };
-use uuid::Uuid;
 use zeroize::Zeroizing;
 
 #[cfg(all(test, windows))]
@@ -707,7 +707,8 @@ impl ControlService {
         )
         .with_legacy_directory(legacy_directory);
         let retained = voidline_core::scenarios::retained_vpn_gate_selections(&config);
-        let _ = voidline_core::vpngate::CatalogueStore::new(&cache_dir).recover_references(&retained);
+        let _ =
+            voidline_core::vpngate::CatalogueStore::new(&cache_dir).recover_references(&retained);
         let (geo_progress_tx, _) = tokio::sync::broadcast::channel(16);
         let (probe_progress_tx, _) = tokio::sync::broadcast::channel(32);
         let (network_quality_tx, _) = watch::channel(network_quality::disconnected_snapshot());
@@ -1388,8 +1389,8 @@ impl ControlService {
                     }
                 };
                 #[cfg(target_os = "macos")]
-                let connect =
-                    voidline_platform::macos_keychain::INTERACTIVE.scope(!request.background, connect);
+                let connect = voidline_platform::macos_keychain::INTERACTIVE
+                    .scope(!request.background, connect);
                 let snapshot = connect.await?;
                 Ok(control_response::Payload::Status(Box::new(
                     self.snapshot_with_quality_to_proto(&snapshot),
@@ -5567,7 +5568,8 @@ impl ControlService {
         self.update_config(move |latest| {
             // Field-scoped saves intentionally do not wait for mutation_lock.
             // Recheck against the actual transaction, after all awaited work.
-            if !routing_present && latest.network.routing != voidline_core::RoutingSettings::default()
+            if !routing_present
+                && latest.network.routing != voidline_core::RoutingSettings::default()
             {
                 return Err(ControlServiceError::configuration(
                     ConfigError::RoutingUpgradeRequired,
@@ -6935,13 +6937,12 @@ fn profile_from_proto(source: v1::Profile) -> Result<Profile, ControlServiceErro
                 None
             } else {
                 Some(
-                    voidline_core::EndpointPresetRegion::parse(&endpoint.preset_region).ok_or_else(
-                        || {
+                    voidline_core::EndpointPresetRegion::parse(&endpoint.preset_region)
+                        .ok_or_else(|| {
                             ControlServiceError::InvalidRequest(
                                 "unknown endpoint preset region".to_owned(),
                             )
-                        },
-                    )?,
+                        })?,
                 )
             },
             subscription_id: if endpoint.subscription_id.is_empty() {
@@ -7205,7 +7206,9 @@ pub(crate) fn profile_to_proto(profile: &Profile) -> v1::Profile {
             port: u32::from(profile.endpoint.port),
             sni: profile.endpoint.sni.clone(),
             selection: match profile.endpoint.selection {
-                voidline_core::EndpointSelection::Automatic => v1::EndpointSelection::Automatic as i32,
+                voidline_core::EndpointSelection::Automatic => {
+                    v1::EndpointSelection::Automatic as i32
+                }
                 voidline_core::EndpointSelection::Custom => v1::EndpointSelection::Custom as i32,
             },
         }),
@@ -8018,7 +8021,8 @@ mod tests {
                 TransportError::TunnelClosed.failure(Some(voidline_core::Transport::Http3), None),
             ),
             h2: Box::new(
-                TransportError::InvalidIdentity.failure(Some(voidline_core::Transport::Http2), None),
+                TransportError::InvalidIdentity
+                    .failure(Some(voidline_core::Transport::Http2), None),
             ),
         });
         let response = error.as_structured_error();
@@ -9949,7 +9953,10 @@ mod tests {
             warp_ipv4_only: true,
             ..Default::default()
         };
-        assert_eq!(&voidline_ipc::encode_frame(&wire).unwrap()[4..], &[0xf8, 1, 1]);
+        assert_eq!(
+            &voidline_ipc::encode_frame(&wire).unwrap()[4..],
+            &[0xf8, 1, 1]
+        );
         let capabilities = v1::Capabilities {
             warp_ipv4_only: true,
             ..Default::default()
@@ -12094,8 +12101,9 @@ mod tests {
                 )),
             ))
             .await;
-        if voidline_core::reconfigure::platform_class(voidline_core::ReconfigureClass::HotTunnelAttach)
-            == voidline_core::ReconfigureClass::ColdReconnect
+        if voidline_core::reconfigure::platform_class(
+            voidline_core::ReconfigureClass::HotTunnelAttach,
+        ) == voidline_core::ReconfigureClass::ColdReconnect
         {
             // This fixture has no identity for a fresh MASQUE connection.
             assert_eq!(detach_response.error.unwrap().code, "MISSING_CREDENTIAL");

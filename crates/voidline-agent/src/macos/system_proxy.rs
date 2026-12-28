@@ -5,9 +5,9 @@ use super::{
     transaction::Owner,
 };
 use std::{io, net::SocketAddr};
+use uuid::Uuid;
 use voidline_ipc::agent_v1::{MacosFailure as Failure, MacosProxyListener};
 use voidline_platform::macos_proxy::{Backend, Error, Journal, NativeBackend};
-use uuid::Uuid;
 
 pub(super) const PATH: &str = "/Library/Application Support/Voidline/Agent/system-proxy.json";
 #[derive(Clone, serde::Serialize, serde::Deserialize)]

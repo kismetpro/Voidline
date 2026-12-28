@@ -353,7 +353,10 @@ mod tests {
         }
         fs::write(directory.path().join(RECOVERY_LOG_NAME), lines).unwrap();
         let (status, events) = read_history(&journal);
-        assert_eq!(status, voidline_ipc::agent_v1::RecoveryHistoryStatus::Partial);
+        assert_eq!(
+            status,
+            voidline_ipc::agent_v1::RecoveryHistoryStatus::Partial
+        );
         assert_eq!(events.len(), 32);
         assert_eq!(events[0].journal_generation, 9);
         assert!(

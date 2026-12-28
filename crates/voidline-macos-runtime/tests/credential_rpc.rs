@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex};
+use uuid::Uuid;
 use voidline_core::{EndpointPin, IdentityProvider, MasqueKeyPair, WarpIdentity};
 use voidline_macos_runtime::{SessionKey, credential_rpc::*, credentials::CredentialBroker};
-use uuid::Uuid;
 
 fn identity(token: &str) -> WarpIdentity {
     let key = MasqueKeyPair::generate();

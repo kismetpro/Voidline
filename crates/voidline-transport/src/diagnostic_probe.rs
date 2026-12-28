@@ -1071,8 +1071,8 @@ mod tests {
         assert!(resolved_missing.endpoints.is_empty());
 
         // Single-stack numeric IPv4 never adds dormant manual IPv6.
-        profile.subscription_endpoint =
-            Some(voidline_core::endpoint_subscriptions::SubscriptionEndpoint {
+        profile.subscription_endpoint = Some(
+            voidline_core::endpoint_subscriptions::SubscriptionEndpoint {
                 id: "v4:162.159.193.10:2408".into(),
                 host: voidline_core::endpoint_subscriptions::SubscriptionEndpointHost::Ipv4(
                     "162.159.193.10".parse().unwrap(),
@@ -1080,7 +1080,8 @@ mod tests {
                 port: Some(2408),
                 note: String::new(),
                 pinned: false,
-            });
+            },
+        );
         assert_eq!(
             h3_probe_endpoints(&profile),
             vec!["162.159.193.10:2408".parse::<SocketAddr>().unwrap()]

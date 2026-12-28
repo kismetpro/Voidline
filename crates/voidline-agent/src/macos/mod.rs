@@ -24,7 +24,8 @@ pub const STATE_DIRECTORY: &str = "/Library/Application Support/Voidline/Agent";
 pub const SOCKET_PATH: &str = "/Library/PrivilegedHelperTools/com.voidline.agent/control.sock";
 pub const ENGINE_PATH: &str = "/Library/PrivilegedHelperTools/com.voidline.agent/voidline-engine";
 pub const JOURNAL_PATH: &str = "/Library/Application Support/Voidline/Agent/network.json";
-pub const INSTALL_RECORD_PATH: &str = "/Library/PrivilegedHelperTools/com.voidline.agent/install.json";
+pub const INSTALL_RECORD_PATH: &str =
+    "/Library/PrivilegedHelperTools/com.voidline.agent/install.json";
 pub const RESOURCE_PATH: &str = "/Library/Application Support/Voidline/Agent/resources.json";
 pub const MACOS_PROTOCOL_VERSION: u32 = 1;
 // Approved for v0.4.0+ after external acceptance on both arm64 and x86_64.

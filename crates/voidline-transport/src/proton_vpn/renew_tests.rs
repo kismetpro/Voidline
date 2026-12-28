@@ -18,11 +18,11 @@ use std::{
         atomic::{AtomicU64, Ordering},
     },
 };
+use uuid::Uuid;
 use voidline_core::{
     chain_exit::{Endpoint, ImportError},
     proton_vpn::{Node, SelectedNode, SessionSecrets},
 };
-use uuid::Uuid;
 use zeroize::Zeroize;
 
 struct ReachableProbe;

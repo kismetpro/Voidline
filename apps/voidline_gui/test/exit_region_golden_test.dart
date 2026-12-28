@@ -381,7 +381,8 @@ void main() {
           addTearDown(tester.view.resetDevicePixelRatio);
           addTearDown(tester.view.resetPhysicalSize);
           const region = ExitRegionSettings(country: 'JP');
-          VoidlineProfile configured(VoidlineProfile profile) => fixture.scene.chain
+          VoidlineProfile configured(VoidlineProfile profile) =>
+              fixture.scene.chain
               ? profile.copyWith(
                   vpnGate: const VpnGateSettings(enabled: true, country: 'JP'),
                   chainExit: const ChainExitSettings(

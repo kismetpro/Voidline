@@ -2,11 +2,11 @@
 //! draft. Neither storage nor an old operation ID can start forwarding.
 
 use super::*;
-#[cfg(any(windows, test))]
-use voidline_platform::app_ingress::{MAX_IMAGE_PATH_BYTES, MAX_IMAGES};
 use v1::{
     PerAppRuntimePhase as Phase, PerAppRuntimeStatus as Status, SetPerAppRuntimeRequest as Request,
 };
+#[cfg(any(windows, test))]
+use voidline_platform::app_ingress::{MAX_IMAGE_PATH_BYTES, MAX_IMAGES};
 
 #[cfg(any(windows, test))]
 pub(crate) struct ReviewedApps {

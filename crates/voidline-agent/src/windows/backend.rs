@@ -4,8 +4,8 @@ use std::{
 };
 
 use async_trait::async_trait;
-use voidline_ipc::agent_v1::AgentCapabilities;
 use uuid::Uuid;
+use voidline_ipc::agent_v1::AgentCapabilities;
 use windows_sys::Win32::System::Threading::GetProcessId;
 
 use crate::{
@@ -717,7 +717,7 @@ fn resume_packet_session_sync(
     };
     if (journal_adapter_name != &adapter_name(plan)
         && journal_adapter_name != &crate::journal::ManagedDevice::name(*adapter_guid))
-        || !valid_recovery_adapter_name(journal_adapter_name)
+        || !crate::journal::ManagedDevice::valid_name(journal_adapter_name)
     {
         return Err(backend_error(
             "journal Wintun adapter does not match the active Profile",
@@ -983,7 +983,7 @@ fn restore_sync(
             adapter_guid,
             ..
         } => {
-            if !valid_recovery_adapter_name(adapter_name) {
+            if !crate::journal::ManagedDevice::valid_name(adapter_name) {
                 return Err(backend_error("journal Wintun adapter name is invalid"));
             }
             let adapter = {
@@ -1144,14 +1144,7 @@ fn wintun_backend_error(error: wintun::WintunError) -> BackendError {
 }
 
 fn adapter_name(plan: &ValidatedTunnelPlan) -> String {
-    let compact = plan.profile_id.simple().to_string();
-    format!("Voidline-{}", &compact[..12])
-}
-
-fn valid_recovery_adapter_name(value: &str) -> bool {
-    value.len() == 18
-        && value.starts_with("Voidline-")
-        && value[6..].bytes().all(|byte| byte.is_ascii_hexdigit())
+    crate::journal::ManagedDevice::name(plan.profile_id)
 }
 
 fn lock_resources(

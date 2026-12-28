@@ -14,7 +14,9 @@ fn lan(ip: IpAddr) -> bool {
 }
 
 fn unicast(ip: IpAddr) -> bool {
-    ip.to_canonical() == ip && (public(ip) || lan(ip)) && !voidline_core::config::is_mesh_device_ip(ip)
+    ip.to_canonical() == ip
+        && (public(ip) || lan(ip))
+        && !voidline_core::config::is_mesh_device_ip(ip)
 }
 
 fn names_possible(p: &RegionHelperPolicy) -> bool {
@@ -155,8 +157,8 @@ mod tests {
     #[test]
     fn smart_preset_grant_requires_a_known_host_and_a_public_ipv6_udp_batch() {
         let mut wire = super::super::tests::valid_plan();
-        let host =
-            voidline_core::EndpointPresetRegion::Us.hostname(voidline_core::EndpointPresetTier::Free);
+        let host = voidline_core::EndpointPresetRegion::Us
+            .hostname(voidline_core::EndpointPresetTier::Free);
         wire.region_helper = Some(RegionHelperPolicy {
             smart_preset: Some(voidline_ipc::agent_v1::PresetEndpointPolicy {
                 hostname: host.into(),

@@ -26,6 +26,7 @@ use tokio::{
     time::{sleep, timeout},
 };
 use tokio_util::sync::CancellationToken;
+use uuid::Uuid;
 use voidline_core::{
     Profile, REGISTRATION_API_HOST, REGISTRATION_API_PORT, TransportFailure, TransportFailureCode,
     TransportStage,
@@ -55,7 +56,6 @@ use voidline_transport::{
     SocketHandle, SocketProtector, TrafficSnapshot, TransportError, TunPacketIo,
     resolve_physical_host,
 };
-use uuid::Uuid;
 use windows_sys::Win32::{
     Foundation::{
         CloseHandle, ERROR_ACCESS_DENIED, ERROR_FILE_NOT_FOUND, ERROR_PIPE_BUSY,
@@ -414,7 +414,8 @@ impl SocketProtector for WindowsVpnSocketProtector {
         if self.preset_hostname.as_deref() != Some(host) {
             return Err("preset hostname does not match the active policy".to_owned());
         }
-        voidline_transport::resolve_endpoint_preset_aaaa(self, host, port, expected_generation).await
+        voidline_transport::resolve_endpoint_preset_aaaa(self, host, port, expected_generation)
+            .await
     }
 
     async fn resolve_endpoint_hostname(
@@ -726,7 +727,8 @@ impl WindowsVpnSocketProtector {
         };
         self.verify_generation(expected_generation, agent_generation)?;
         if local.is_some_and(|endpoint| {
-            voidline_platform::tunnel::bound_endpoint(socket.value() as usize).ok() != Some(endpoint)
+            voidline_platform::tunnel::bound_endpoint(socket.value() as usize).ok()
+                != Some(endpoint)
         }) {
             return Err(STALE_GENERATION_REASON.into());
         }
@@ -2451,7 +2453,9 @@ impl WindowsVpnRuntime {
             let network = tunnel.network_parameters();
             let mut final_profile = profile.clone();
             final_profile.mtu = network.mtu;
-            if profile.dns_mode == voidline_core::DnsMode::Tunnel || profile.custom_chain().is_some() {
+            if profile.dns_mode == voidline_core::DnsMode::Tunnel
+                || profile.custom_chain().is_some()
+            {
                 final_profile.dns_servers = network.dns_servers;
             }
             // Use the immutable bootstrap policy recorded for this operation.
@@ -8290,7 +8294,10 @@ mod tests {
 
     #[test]
     fn encrypted_warp_dns_uses_internal_addresses_without_bypass_rules() {
-        for mode in [voidline_core::WarpDnsMode::Doh, voidline_core::WarpDnsMode::Dot] {
+        for mode in [
+            voidline_core::WarpDnsMode::Doh,
+            voidline_core::WarpDnsMode::Dot,
+        ] {
             let mut profile = Profile {
                 dns_mode: voidline_core::DnsMode::LocalConfigured,
                 warp_dns: voidline_core::WarpDnsSettings {

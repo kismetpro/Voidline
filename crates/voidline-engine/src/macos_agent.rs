@@ -13,6 +13,7 @@ use std::{
     sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
+use uuid::Uuid;
 use voidline_ipc::{
     agent_v1::{
         self as p, agent_request, agent_response, macos_agent_request::Operation,
@@ -20,7 +21,6 @@ use voidline_ipc::{
     },
     darwin_fd, decode_frame, encode_frame,
 };
-use uuid::Uuid;
 
 pub const SOCKET_PATH: &str = "/Library/PrivilegedHelperTools/com.voidline.agent/control.sock";
 pub const ENGINE_PATH: &str = "/Library/PrivilegedHelperTools/com.voidline.agent/voidline-engine";

@@ -13,6 +13,7 @@ use std::{
 };
 use subtle::ConstantTimeEq;
 use tokio_util::sync::CancellationToken;
+use uuid::Uuid;
 use voidline_core::{
     chain_exit::{ChainSource, ImportError, ValidatedProfile, store::ProfileCipher},
     proton_vpn::{
@@ -21,7 +22,6 @@ use voidline_core::{
     },
     vpngate::PreparedProfile,
 };
-use uuid::Uuid;
 use zeroize::Zeroizing;
 
 pub struct Output {
@@ -547,7 +547,9 @@ pub(super) fn attach_checked(
         || record.node.endpoint != summary.endpoint
         || !eligible(&record)
     {
-        return Err(voidline_core::proton_vpn::error("reauthentication_required"));
+        return Err(voidline_core::proton_vpn::error(
+            "reauthentication_required",
+        ));
     }
     let keys = KeyMaterial::from_seed(
         record

@@ -2187,7 +2187,9 @@ internal class VpnControlClient(
                 true
             }
 
-            VoidlineVpnService.MSG_SAVE_SETTINGS, VoidlineVpnService.MSG_GET_SETTINGS, VoidlineVpnService.MSG_SCENARIOS -> {
+            VoidlineVpnService.MSG_SAVE_SETTINGS,
+            VoidlineVpnService.MSG_GET_SETTINGS,
+            VoidlineVpnService.MSG_SCENARIOS -> {
                 deliverSettingsReply(arg1, data.getString("network_settings"), data.getString("settings_error"))
                 true
             }

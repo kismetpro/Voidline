@@ -1,4 +1,4 @@
-module github.com/kismetpro/Voidline/oracle/go
+module github.com/Diniboy1123/usque
 
 go 1.26.3
 

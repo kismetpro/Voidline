@@ -27,9 +27,9 @@ use std::{
 };
 use tokio::sync::{Mutex, RwLock, RwLockWriteGuard, watch};
 use tokio_util::{sync::CancellationToken, task::AbortOnDropHandle};
+use uuid::Uuid;
 use voidline_ipc::v1;
 use voidline_platform::SecretRecord;
-use uuid::Uuid;
 use zeroize::Zeroizing;
 
 use crate::{

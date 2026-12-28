@@ -15,11 +15,11 @@
 //! Failures are stable codes. A code never echoes any part of the input.
 
 use serde::Serialize;
+use uuid::Uuid;
 use voidline_core::{
     AppConfig, ConsumerEntitlement, CredentialCheck, IdentityProvider, UpstreamConfigImport,
     UpstreamEndpoints, UpstreamExportError, WarpIdentity, normalize_zero_trust_team,
 };
-use uuid::Uuid;
 use zeroize::Zeroizing;
 
 /// Output buffers are sized so a typical file never reallocates, which would
@@ -206,7 +206,8 @@ mod tests {
         let endpoint = voidline_core::MasqueKeyPair::generate();
         WarpIdentity::from_secure_records(
             device,
-            voidline_core::EndpointPin::from_spki_der(&endpoint.public_spki_der().unwrap()).unwrap(),
+            voidline_core::EndpointPin::from_spki_der(&endpoint.public_spki_der().unwrap())
+                .unwrap(),
             "device-android".to_owned(),
             "bearer-android".to_owned(),
             None,

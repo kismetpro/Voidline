@@ -4,13 +4,13 @@ use crate::protocol::SessionKey;
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use std::{fmt, sync::Arc};
+use uuid::Uuid;
 use voidline_core::{
     WarpIdentity,
     chain_exit::{ChainProfileSummary, ImportSecrets, ValidatedProfile},
     proton_vpn::{LeasePersistence, Record, TunnelCredentials},
     vpngate::{PreparedProfile, ServerSummary},
 };
-use uuid::Uuid;
 use zeroize::Zeroizing;
 
 #[derive(Clone, Serialize, Deserialize)]

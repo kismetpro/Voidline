@@ -445,9 +445,9 @@ class LinuxPackageTests(unittest.TestCase):
         self.assertIn("StateDirectory=voidline", unit)
         self.assertIn("systemctl enable --now voidline-agent.service", linux_package.POSTINSTALL)
         for hook in linux_package.rpm_scriptlets("0.0.2", "amd64", "0" * 64).values():
-            self.assertNotIn("/etc/voidline/", hook)
-            self.assertNotIn("/usr/lib/voidline/", hook)
-            self.assertNotIn("voidline-agent.service", hook)
+            self.assertNotIn("/etc/usque/", hook)
+            self.assertNotIn("/usr/lib/usque/", hook)
+            self.assertNotIn("usque-agent.service", hook)
             self.assertNotIn("setcap", hook)
 
     @unittest.skipUnless(sys.platform == "linux", "Linux scriptlet fixture")
@@ -611,7 +611,9 @@ class LinuxPackageTests(unittest.TestCase):
                 tempfile.TemporaryDirectory() as directory,
             ):
                 root = Path(directory) / "root"
-                linux_package.write(root / "usr/lib/voidline/voidline-engine", "inert engine\n", 0o755)
+                linux_package.write(
+                    root / "usr/lib/voidline/voidline-engine", "inert engine\n", 0o755
+                )
                 archive = Path(directory) / "fixture.deb"
                 with patch.object(linux_package, "inspect_bundle"):
                     linux_package.build_deb(root, archive, "1.2.3", architecture)

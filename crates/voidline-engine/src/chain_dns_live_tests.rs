@@ -237,7 +237,9 @@ async fn sample_https(network: &voidline_transport::InternalNetwork) -> bool {
 #[ignore = "explicit VOIDLINE_LIVE_CONFIG and VOIDLINE_LIVE_WIREGUARD; loopback SOCKS only, never TUN"]
 async fn live_wireguard_dns_through_loopback_socks_without_tun() {
     let _ = tracing_subscriber::fmt()
-        .with_env_filter("voidline_transport::vpngate=info,voidline_transport::internal_network=debug")
+        .with_env_filter(
+            "voidline_transport::vpngate=info,voidline_transport::internal_network=debug",
+        )
         .with_ansi(false)
         .with_writer(std::io::stderr)
         .try_init();

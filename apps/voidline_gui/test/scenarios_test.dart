@@ -1114,7 +1114,9 @@ void main() {
       await controller.save(
         name: 'Work',
         boundAccountId: null,
-        settings: ScenarioSettings.fromProfile(VoidlineProfile.defaultProfile()),
+        settings: ScenarioSettings.fromProfile(
+          VoidlineProfile.defaultProfile(),
+        ),
       ),
       isNull,
     );
@@ -1203,7 +1205,9 @@ void main() {
       final result = await c.save(
         name: 'New',
         boundAccountId: null,
-        settings: ScenarioSettings.fromProfile(VoidlineProfile.defaultProfile()),
+        settings: ScenarioSettings.fromProfile(
+          VoidlineProfile.defaultProfile(),
+        ),
       );
       expect(result, isNull);
       expect(c.unconfirmed, true);
@@ -1645,7 +1649,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text(app.strings.get('delete')).last);
     await tester.pumpAndSettle();
-    expect(tester.widget<VoidlineDialog>(find.byType(VoidlineDialog)).danger, isTrue);
+    expect(
+      tester.widget<VoidlineDialog>(find.byType(VoidlineDialog)).danger,
+      isTrue,
+    );
     expect(engine.sceneCalls.where((r) => r['action'] == 'delete'), isEmpty);
   });
 

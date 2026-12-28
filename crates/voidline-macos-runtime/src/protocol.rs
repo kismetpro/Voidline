@@ -2,8 +2,8 @@
 use crate::credentials::SessionCredentials;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
-use voidline_core::Profile;
 use uuid::Uuid;
+use voidline_core::Profile;
 
 pub const PROTOCOL_VERSION: u32 = 1;
 pub const MAX_CONTROL_BYTES: usize = 2 * 1024 * 1024;

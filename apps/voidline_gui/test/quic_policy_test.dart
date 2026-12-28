@@ -70,7 +70,9 @@ void main() {
       expect(next.resetAdvancedDefaults().disableQuic, isFalse);
       expect(next.geoDirectCountries, previous.geoDirectCountries);
       expect(
-        VoidlineProfile.fromMap(next.toMap()..remove('disable_quic')).disableQuic,
+        VoidlineProfile.fromMap(
+          next.toMap()..remove('disable_quic'),
+        ).disableQuic,
         isFalse,
       );
       expect(decodeProfile(codec.encodeProfile(previous)).disableQuic, isFalse);

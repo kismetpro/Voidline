@@ -10,7 +10,10 @@ pub struct PolicyEvaluator {
     policy: Arc<GeoDirectPolicy>,
 }
 impl SessionConfiguration {
-    pub fn snapshot(profile: voidline_core::Profile, geo_cache_dir: PathBuf) -> Result<Self, String> {
+    pub fn snapshot(
+        profile: voidline_core::Profile,
+        geo_cache_dir: PathBuf,
+    ) -> Result<Self, String> {
         let mut value = Self {
             profile,
             geo_cache_dir,

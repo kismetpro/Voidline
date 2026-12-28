@@ -8,9 +8,9 @@ use std::{
 use ipnet::IpNet;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
+use uuid::Uuid;
 use voidline_core::{AutomaticEndpointPolicy, EndpointPool};
 use voidline_ipc::agent_v1;
-use uuid::Uuid;
 
 pub const MAX_DNS_SERVERS: usize = 8;
 pub const MAX_SPLIT_EXCLUSIONS: usize = 128;
@@ -173,7 +173,9 @@ impl HostnameEndpointPolicy {
         let mut ipv6_count = 0usize;
         for candidate in candidates {
             if candidate.port() != self.port
-                || !voidline_core::endpoint_subscriptions::is_usable_public_endpoint_ip(candidate.ip())
+                || !voidline_core::endpoint_subscriptions::is_usable_public_endpoint_ip(
+                    candidate.ip(),
+                )
             {
                 return Err(PlanError::HostnameEndpointPolicy);
             }

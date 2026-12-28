@@ -267,7 +267,8 @@ async fn real_quic_rejection_allows_tls_http2_through_http_and_tcp_only_socks_ex
             let summary = parsed
                 .summary("Memory exit", uuid::Uuid::new_v4(), uuid::Uuid::new_v4())
                 .unwrap();
-            let prepared = voidline_core::vpngate::PreparedProfile::imported(summary, parsed, secrets);
+            let prepared =
+                voidline_core::vpngate::PreparedProfile::imported(summary, parsed, secrets);
             let network =
                 crate::InternalNetwork::for_streams(peer.clone(), health.clone(), cancel.clone());
             let proxy = ProxyDialer::start(

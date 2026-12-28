@@ -7,8 +7,8 @@ use tokio::sync::watch;
 use tokio::task::JoinHandle;
 use tokio::time::{Instant, MissedTickBehavior, interval_at};
 use tokio_util::sync::CancellationToken;
-use voidline_core::{AddressFamily, Transport};
 use uuid::Uuid;
+use voidline_core::{AddressFamily, Transport};
 
 use crate::queue_metrics::{ALL_QUEUE_KINDS, QueueKind, QueueMetrics, QueueMetricsSnapshot};
 

@@ -1034,7 +1034,10 @@ mod tests {
             (operation.method.as_str(), operation.organization.as_deref()),
             ("register", None)
         );
-        assert_eq!(operation.phase, voidline_core::InitialIdentityPhase::Completed);
+        assert_eq!(
+            operation.phase,
+            voidline_core::InitialIdentityPhase::Completed
+        );
         assert_eq!(
             config.network, before_network,
             "first run only adds a scene"

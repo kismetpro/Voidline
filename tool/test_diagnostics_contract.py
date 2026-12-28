@@ -17,7 +17,9 @@ class DiagnosticsContractTests(unittest.TestCase):
             self.assertEqual(generator.OUTPUTS[language].read_text(encoding="utf-8"), contents)
 
     def test_failure_catalog_and_wire_events_are_covered(self):
-        failure = (generator.ROOT / "crates/voidline-core/src/failure.rs").read_text(encoding="utf-8")
+        failure = (generator.ROOT / "crates/voidline-core/src/failure.rs").read_text(
+            encoding="utf-8"
+        )
         codes = set(re.findall(r'Self::\w+ => "([A-Z_0-9]+)"', failure))
         self.assertEqual(set(self.contract["failure_codes"]), codes)
         proto = (generator.ROOT / "proto/voidline/v1/control.proto").read_text(encoding="utf-8")

@@ -10,13 +10,13 @@ use tokio_util::{
     sync::CancellationToken,
     task::{AbortOnDropHandle, TaskTracker},
 };
+use uuid::Uuid;
 use voidline_core::{Profile, chain_exit::store::ProfileCipher};
 use voidline_ipc::agent_v1;
 use voidline_transport::{
     DataPlaneRuntime, EndpointPinRefresher, GeoDirectPolicy, MasqueTlsIdentity, RuntimeHealth,
     SocketProtector, TransportError, TunPacketIo,
 };
-use uuid::Uuid;
 
 pub(crate) fn map_error(error: io::Error) -> ControlServiceError {
     let detail = crate::linux_agent::failure_detail(&error);

@@ -8,7 +8,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:voidline/core/proton_strings.dart';
 import 'package:voidline/models/app_models.dart';
 import 'package:voidline/screens/chain_proxy_screen.dart';
-import 'package:voidline/screens/profiles_hub_screen.dart' show scenarioExitNames;
+import 'package:voidline/screens/profiles_hub_screen.dart'
+    show scenarioExitNames;
 import 'package:voidline/services/control_codec.dart';
 import 'package:voidline/services/engine_client.dart';
 import 'package:voidline/state/app_controller.dart';

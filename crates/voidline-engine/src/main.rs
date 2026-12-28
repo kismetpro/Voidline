@@ -114,7 +114,10 @@ async fn run(
             .preferences_directory
             .as_deref()
             .ok_or("--preferences-directory is required with --purge-user-data")?;
-        voidline_engine::windows_purge::purge_current_user_data(&config_path, preferences_directory)?;
+        voidline_engine::windows_purge::purge_current_user_data(
+            &config_path,
+            preferences_directory,
+        )?;
         return Ok(());
     }
 
@@ -135,7 +138,8 @@ async fn run(
     // Bootstrap diagnostics before reading user configuration. Validate-only
     // stays side-effect free, and invalid configuration still has a local cause.
     let store = ControlService::desktop_store(store)?;
-    let log_writer = voidline_engine::logging::LogWriterFactory::open(store.auxiliary_config_path())?;
+    let log_writer =
+        voidline_engine::logging::LogWriterFactory::open(store.auxiliary_config_path())?;
     *log_shutdown = Some(LogShutdownGuard(log_writer.clone()));
     let (filter, filter_handle) = tracing_subscriber::reload::Layer::new(
         EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
@@ -185,7 +189,9 @@ async fn run(
     let linux_server = {
         let socket = match arguments.socket {
             Some(socket) => socket,
-            None => voidline_platform::linux_paths::LinuxPaths::from_environment()?.control_socket(),
+            None => {
+                voidline_platform::linux_paths::LinuxPaths::from_environment()?.control_socket()
+            }
         };
         voidline_engine::linux_ipc::LinuxIpcServer::bind(socket).await?
     };
@@ -201,7 +207,8 @@ async fn run(
     };
     let service = ControlService::open(store)?;
     #[cfg(target_os = "macos")]
-    if let Ok(provider) = voidline_engine::macos_runtime::BundledProviderControl::from_current_bundle()
+    if let Ok(provider) =
+        voidline_engine::macos_runtime::BundledProviderControl::from_current_bundle()
     {
         service
             .set_macos_provider_control(Arc::new(provider))

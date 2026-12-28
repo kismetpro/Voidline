@@ -57,7 +57,8 @@ fn bind_interface(socket: &Socket, ipv4: bool, index: u32) -> io::Result<()> {
 }
 impl PhysicalSocket {
     pub(super) fn constrain_lan(&self, remote: SocketAddr) -> io::Result<()> {
-        let path = voidline_platform::tunnel::lan_path(&voidline_platform::tunnel::links()?, remote)?;
+        let path =
+            voidline_platform::tunnel::lan_path(&voidline_platform::tunnel::links()?, remote)?;
         voidline_platform::tunnel::pin_lan(&self.socket, path, true)
     }
 

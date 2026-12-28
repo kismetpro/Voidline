@@ -866,7 +866,9 @@ void main() {
           await Future.wait([
             precacheImage(
               AssetImage(
-                VoidlineLogo.assetFor(dark ? Brightness.dark : Brightness.light),
+                VoidlineLogo.assetFor(
+                  dark ? Brightness.dark : Brightness.light,
+                ),
               ),
               context,
             ),
@@ -1994,7 +1996,9 @@ void main() {
           await tester.runAsync(
             () => precacheImage(
               AssetImage(
-                VoidlineLogo.assetFor(phone ? Brightness.light : Brightness.dark),
+                VoidlineLogo.assetFor(
+                  phone ? Brightness.light : Brightness.dark,
+                ),
               ),
               tester.element(find.byType(MaterialApp)),
             ),

@@ -3,6 +3,7 @@ use std::sync::{Mutex, OnceLock};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use uuid::Uuid;
 use voidline_core::{
     ConnectionPhase, Profile, ReconfigureClass,
     network_settings::{
@@ -10,7 +11,6 @@ use voidline_core::{
     },
     storage::{ConfigStore, StoreError},
 };
-use uuid::Uuid;
 
 use crate::{AndroidProfile, android_profile_fields, android_profile_to_core};
 
@@ -1117,7 +1117,9 @@ mod tests {
         assert!(receipts.contains(&json!(first)));
         assert!(receipts.contains(&json!(second)));
         assert!(!receipts.contains(&json!(rejected)));
-        assert!(receipts.len() <= voidline_core::network_settings::PERSISTED_OPERATION_HISTORY_LIMIT);
+        assert!(
+            receipts.len() <= voidline_core::network_settings::PERSISTED_OPERATION_HISTORY_LIMIT
+        );
     }
 
     #[test]

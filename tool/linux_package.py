@@ -801,7 +801,9 @@ def build(args: argparse.Namespace) -> None:
     args.output = args.output.resolve()
     dependencies = args.output / "build-tools"
     dependencies.mkdir(exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="voidline-linux-package-", dir=args.output) as directory:
+    with tempfile.TemporaryDirectory(
+        prefix="voidline-linux-package-", dir=args.output
+    ) as directory:
         temporary = Path(directory)
         root = temporary / "root"
         payload = root / "usr/lib/voidline"

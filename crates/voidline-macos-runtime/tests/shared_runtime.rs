@@ -4,6 +4,7 @@ use std::sync::{
     atomic::{AtomicUsize, Ordering},
 };
 use tokio_util::sync::CancellationToken;
+use uuid::Uuid;
 use voidline_core::{
     chain_exit::{
         ChainSource, ImportSecrets, ProxyAuthMode, ProxyDnsTransport, ProxyExitConfiguration,
@@ -25,7 +26,6 @@ use voidline_macos_runtime::{
     *,
 };
 use voidline_transport::{GeoDirectPolicy, GeoRoute};
-use uuid::Uuid;
 
 fn identity() -> WarpIdentity {
     let key = MasqueKeyPair::generate();

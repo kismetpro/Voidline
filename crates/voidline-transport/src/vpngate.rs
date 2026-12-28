@@ -957,8 +957,9 @@ impl Actor {
             .borrow()
             .current_profile
             .as_ref()
-            .is_some_and(|profile| profile.source == voidline_core::chain_exit::ChainSource::ProtonVpn)
-        {
+            .is_some_and(|profile| {
+                profile.source == voidline_core::chain_exit::ChainSource::ProtonVpn
+            }) {
             result.map_err(crate::proton_vpn::renew::scoped)
         } else {
             result
@@ -1339,7 +1340,8 @@ impl Actor {
                             // Native can change generation before its Dial event
                             // reaches this actor. The next TCP retransmit resumes.
                             Err(
-                                voidline_openvpn::Error::Closed | voidline_openvpn::Error::InvalidPacket,
+                                voidline_openvpn::Error::Closed
+                                | voidline_openvpn::Error::InvalidPacket,
                             ) => continue,
                             Err(error) => return Err(error),
                         }

@@ -11,7 +11,9 @@ use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, DuplexStream
 use tokio::sync::watch;
 use tokio::time::{Duration, Instant, timeout};
 use tokio_util::task::AbortOnDropHandle;
-use voidline_core::chain_exit::{ChainSource, ImportSecrets, ProxyAuthMode, ProxyExitConfiguration};
+use voidline_core::chain_exit::{
+    ChainSource, ImportSecrets, ProxyAuthMode, ProxyExitConfiguration,
+};
 use voidline_core::{AddressFamily, DataPlaneMode, DirectDnsMode, DirectDnsSettings, Transport};
 
 struct MemoryStream(DuplexStream);

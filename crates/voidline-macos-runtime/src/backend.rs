@@ -523,9 +523,10 @@ impl EndpointPinRefresher for BrokerPinRefresher {
             let current = self.identity.lock().await;
             duplicate_identity(&current)?
         };
-        let refresh =
-            voidline_transport::refresh_endpoint_pin_over_protected_socket(&identity, None, protector)
-                .await?;
+        let refresh = voidline_transport::refresh_endpoint_pin_over_protected_socket(
+            &identity, None, protector,
+        )
+        .await?;
         self.commit(refresh).await
     }
 }

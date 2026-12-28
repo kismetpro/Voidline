@@ -229,7 +229,9 @@ pub extern "system" fn Java_io_github_kismetpro_voidline_NativeEngine_nativeProt
                         .new_global_ref(vpn_service)
                         .map_err(|_| "PROTON_UNAVAILABLE")?,
                 })
-                    as Arc<dyn voidline_transport::proton_vpn::AccountWarpProvider>)
+                    as Arc<
+                        dyn voidline_transport::proton_vpn::AccountWarpProvider,
+                    >)
             } else {
                 None
             };
@@ -282,7 +284,8 @@ impl voidline_transport::proton_vpn::AccountWarpProvider for AccountNetworkProvi
     async fn context(
         &self,
         cancel: &tokio_util::sync::CancellationToken,
-    ) -> Result<voidline_transport::warp_wireguard::Context, voidline_core::chain_exit::ImportError> {
+    ) -> Result<voidline_transport::warp_wireguard::Context, voidline_core::chain_exit::ImportError>
+    {
         use voidline_core::proton_vpn::error;
         if cancel.is_cancelled() {
             return Err(error("cancelled"));

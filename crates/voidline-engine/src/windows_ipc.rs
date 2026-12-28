@@ -291,12 +291,12 @@ mod tests {
         io::{AsyncReadExt, AsyncWriteExt},
         net::windows::named_pipe::ClientOptions,
     };
+    use uuid::Uuid;
     use voidline_core::storage::ConfigStore;
     use voidline_ipc::{
         decode_frame, encode_frame,
         v1::{ControlRequest, ControlResponse, GetStatusRequest, control_request},
     };
-    use uuid::Uuid;
 
     use super::*;
 

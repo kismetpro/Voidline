@@ -125,7 +125,9 @@ impl MasqueTlsIdentity {
         voidline_core::EndpointPool::from_entitlement(self.entitlement)
     }
 
-    pub fn endpoint_preset_tier(&self) -> Result<voidline_core::EndpointPresetTier, TransportError> {
+    pub fn endpoint_preset_tier(
+        &self,
+    ) -> Result<voidline_core::EndpointPresetTier, TransportError> {
         crate::endpoint_preset::tier(self)
     }
 
@@ -151,9 +153,10 @@ impl MasqueTlsIdentity {
     ) -> Result<Self, TransportError> {
         // Validate before retaining material so malformed vault records fail
         // deterministically rather than surfacing as an opaque TLS error.
-        let private_key_pkcs8_der = voidline_core::MasqueKeyPair::from_sec1_der(&private_key_sec1_der)
-            .and_then(|key| key.private_pkcs8_der())
-            .map_err(|_| TransportError::InvalidPrivateKey)?;
+        let private_key_pkcs8_der =
+            voidline_core::MasqueKeyPair::from_sec1_der(&private_key_sec1_der)
+                .and_then(|key| key.private_pkcs8_der())
+                .map_err(|_| TransportError::InvalidPrivateKey)?;
         let endpoint_pin = EndpointPin::from_spki_der(endpoint_pin_spki_der)
             .map_err(|_| TransportError::InvalidEndpointPin)?;
         Ok(Self {

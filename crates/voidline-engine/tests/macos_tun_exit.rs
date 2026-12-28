@@ -11,6 +11,7 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
+use uuid::Uuid;
 use voidline_core::{
     AppConfig, EndpointSelection, FrontendSettings, IdentityProvider, IpPolicy, MasqueKeyPair,
     TransportPolicy, storage::ConfigStore,
@@ -20,7 +21,6 @@ use voidline_ipc::{
     v1::{self, control_request::Payload, control_response},
 };
 use voidline_platform::SecretRecord;
-use uuid::Uuid;
 
 const ENGINE: &str = "/Library/PrivilegedHelperTools/com.voidline.agent/voidline-engine";
 // Legacy keychain service kept after the Voidline package rename.

@@ -10,8 +10,8 @@ use std::{
 };
 
 use serde::{Deserialize, Serialize};
-use voidline_core::{AppConfig, storage::StoreError};
 use uuid::Uuid;
+use voidline_core::{AppConfig, storage::StoreError};
 
 const FILE: &str = "clear-data-v1.pending";
 // The current catalogue and all four pending sets together hold at most

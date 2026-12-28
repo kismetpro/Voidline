@@ -552,7 +552,8 @@ async fn pin_update_ack_follows_vault_commit_and_failed_write_rolls_back() {
     let profile_id = service.config_snapshot().await.active_profile_id.unwrap();
     let previous = crate::tests::test_identity(IdentityProvider::Consumer, None);
     let mut next =
-        voidline_core::parse_manual_warp_secret(&previous.to_portable_secret_json().unwrap()).unwrap();
+        voidline_core::parse_manual_warp_secret(&previous.to_portable_secret_json().unwrap())
+            .unwrap();
     next.endpoint_pin = voidline_core::EndpointPin::from_spki_der(
         &voidline_core::MasqueKeyPair::generate()
             .public_spki_der()

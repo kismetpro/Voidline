@@ -1033,7 +1033,8 @@ impl Setup {
             actor.test_options = self.test_options;
         }
         let handle = actor.handle.clone();
-        let attempt = if self.profile.endpoint.selection == voidline_core::EndpointSelection::Automatic
+        let attempt = if self.profile.endpoint.selection
+            == voidline_core::EndpointSelection::Automatic
             || self
                 .profile
                 .subscription_endpoint

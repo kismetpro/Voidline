@@ -118,9 +118,11 @@ impl ControlService {
             revisions.push(selection.config_sha256.clone());
         }
         for code in &profile.geo_direct_countries {
-            let country =
-                voidline_geo::CountryCode::parse(code).map_err(ControlServiceError::configuration)?;
-            revisions.push(file_revision(&voidline_geo::geoip_cache_path(cache, &country)));
+            let country = voidline_geo::CountryCode::parse(code)
+                .map_err(ControlServiceError::configuration)?;
+            revisions.push(file_revision(&voidline_geo::geoip_cache_path(
+                cache, &country,
+            )));
             revisions.push(file_revision(&voidline_geo::geosite_cache_path(
                 cache, &country,
             )));
@@ -129,7 +131,9 @@ impl ControlService {
             revisions.push(policy.ads_revision().unwrap_or_default().to_owned());
         }
         if profile.routing.ads_enabled || !profile.geo_direct_countries.is_empty() {
-            revisions.push(file_revision(&voidline_geo::global_geosite_cache_path(cache)));
+            revisions.push(file_revision(&voidline_geo::global_geosite_cache_path(
+                cache,
+            )));
         }
         serde_json::to_string(&revisions).map_err(ControlServiceError::configuration)
     }
@@ -240,10 +244,9 @@ impl ControlService {
             if let Some(previous) = &context.applied_profile {
                 let runtime_target = scenarios::runtime_target(&target, previous);
                 let cold = previous.id != runtime_target.id
-                    || voidline_core::reconfigure::platform_class(voidline_core::classify_reconfigure(
-                        previous,
-                        &runtime_target,
-                    )) == ReconfigureClass::ColdReconnect;
+                    || voidline_core::reconfigure::platform_class(
+                        voidline_core::classify_reconfigure(previous, &runtime_target),
+                    ) == ReconfigureClass::ColdReconnect;
                 if cold
                     && previous.frontends.tunnel
                     && previous.kill_switch

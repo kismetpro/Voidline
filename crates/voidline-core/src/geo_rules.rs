@@ -398,7 +398,9 @@ mod tests {
         use std::sync::Mutex;
 
         use bytes::Bytes;
-        use voidline_geo::{ALLOWED_HOSTS, FetchedBody, GeoDownloader, HttpFetch, geoip_cache_path};
+        use voidline_geo::{
+            ALLOWED_HOSTS, FetchedBody, GeoDownloader, HttpFetch, geoip_cache_path,
+        };
 
         struct MockFetch {
             routes: HashMap<String, Vec<u8>>,

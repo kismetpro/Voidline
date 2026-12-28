@@ -382,13 +382,14 @@ async fn admitted_chain_reconnect_stays_reconnecting_without_reentering_configur
         dns_servers: vec![],
     };
     let network = final_network(config.clone()).unwrap();
-    let (_cred_tx, cred_rx) = watch::channel(Arc::new(voidline_core::proton_vpn::TunnelCredentials {
-        certificate_chain: zeroize::Zeroizing::new(String::new()),
-        private_key_pkcs8: zeroize::Zeroizing::new(Vec::new()),
-        server_name: "node.protonvpn.net".into(),
-        expires_at: i64::MAX,
-        label: None,
-    }));
+    let (_cred_tx, cred_rx) =
+        watch::channel(Arc::new(voidline_core::proton_vpn::TunnelCredentials {
+            certificate_chain: zeroize::Zeroizing::new(String::new()),
+            private_key_pkcs8: zeroize::Zeroizing::new(Vec::new()),
+            server_name: "node.protonvpn.net".into(),
+            expires_at: i64::MAX,
+            label: None,
+        }));
     let mut actor = Actor {
         node: None,
         diagnostic_id: 0,

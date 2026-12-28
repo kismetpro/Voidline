@@ -20,6 +20,7 @@ use tokio::{
     sync::{Mutex, Notify, watch},
 };
 use tracing::{info, warn};
+use uuid::Uuid;
 use voidline_ipc::{
     agent_v1::{
         self, AgentCapabilities, AgentRequest, AgentResponse, AgentState, agent_request,
@@ -27,7 +28,6 @@ use voidline_ipc::{
     },
     decode_frame, encode_frame, split_frame,
 };
-use uuid::Uuid;
 use windows_sys::Win32::{
     Foundation::{HANDLE, LocalFree},
     Security::{
@@ -3979,8 +3979,8 @@ mod tests {
     #[test]
     fn preset_update_validates_empty_and_populated_candidates_without_a_hostname_policy() {
         let mut plan = egress_plan();
-        let hostname =
-            voidline_core::EndpointPresetRegion::Us.hostname(voidline_core::EndpointPresetTier::Free);
+        let hostname = voidline_core::EndpointPresetRegion::Us
+            .hostname(voidline_core::EndpointPresetTier::Free);
         plan.preset_endpoint_policy = Some(crate::plan::PresetEndpointPolicy {
             hostname: hostname.into(),
             port: 443,
@@ -5198,7 +5198,9 @@ mod tests {
         AuthenticatedCaller {
             process_id: 42,
             user_sid: "S-1-5-21-1000".to_owned(),
-            executable_path: std::path::PathBuf::from(r"C:\Program Files\Voidline\voidline-engine.exe"),
+            executable_path: std::path::PathBuf::from(
+                r"C:\Program Files\Voidline\voidline-engine.exe",
+            ),
             process_handle: None,
         }
     }
@@ -5505,7 +5507,9 @@ mod tests {
         let caller = AuthenticatedCaller {
             process_id: 42,
             user_sid: "S-1-5-21-1000".to_owned(),
-            executable_path: std::path::PathBuf::from(r"C:\Program Files\Voidline\voidline-engine.exe"),
+            executable_path: std::path::PathBuf::from(
+                r"C:\Program Files\Voidline\voidline-engine.exe",
+            ),
             process_handle: None,
         };
         coordinator

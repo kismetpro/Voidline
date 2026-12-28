@@ -10,6 +10,7 @@ use std::{
 };
 use tokio::sync::{Mutex, watch};
 use tokio_util::{sync::CancellationToken, task::AbortOnDropHandle};
+use uuid::Uuid;
 use voidline_core::{
     KillSwitchState, LockdownState, Profile, WarpIdentity,
     vpngate::{GateStage, GateStatus},
@@ -26,7 +27,6 @@ use voidline_transport::{
     ConnectionTimelineSnapshot, ProxyPerformanceSnapshot, RuntimeHealth, RuntimePath,
     SystemProxyRuntime, TrafficSnapshot, TransportError,
 };
-use uuid::Uuid;
 use zeroize::Zeroizing;
 mod helper;
 pub use helper::BundledProviderControl;
@@ -300,7 +300,9 @@ impl BoundProtonLease {
     }
 }
 impl voidline_core::proton_vpn::LeasePersistence for BoundProtonLease {
-    fn load(&self) -> Result<voidline_core::proton_vpn::Record, voidline_core::chain_exit::ImportError> {
+    fn load(
+        &self,
+    ) -> Result<voidline_core::proton_vpn::Record, voidline_core::chain_exit::ImportError> {
         self.validate()?;
         self.inner.load()
     }
@@ -539,7 +541,9 @@ impl MacVpnRuntime {
         credentials.chain = selected
             .as_ref()
             .map(|(server, prepared)| {
-                voidline_macos_runtime::credentials::ChainCredentials::from_prepared(server, prepared)
+                voidline_macos_runtime::credentials::ChainCredentials::from_prepared(
+                    server, prepared,
+                )
             })
             .transpose()
             .map_err(error)?;
@@ -747,7 +751,9 @@ impl MacVpnRuntime {
         credentials.chain = selected
             .as_ref()
             .map(|(server, prepared)| {
-                voidline_macos_runtime::credentials::ChainCredentials::from_prepared(server, prepared)
+                voidline_macos_runtime::credentials::ChainCredentials::from_prepared(
+                    server, prepared,
+                )
             })
             .transpose()
             .map_err(error)?;

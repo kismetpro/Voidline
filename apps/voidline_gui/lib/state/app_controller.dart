@@ -1194,7 +1194,9 @@ class AppController extends ChangeNotifier {
 
   bool get supportsLiveAds =>
       _engine is AdsRulesClient && (engineCapabilities?.liveAdsRules ?? false);
-  List<VoidlineProfile> profiles = <VoidlineProfile>[VoidlineProfile.defaultProfile()];
+  List<VoidlineProfile> profiles = <VoidlineProfile>[
+    VoidlineProfile.defaultProfile(),
+  ];
   String activeProfileId = VoidlineProfile.defaultProfileId;
   Map<String, ProfileIdentityState> profileIdentityStates =
       <String, ProfileIdentityState>{};

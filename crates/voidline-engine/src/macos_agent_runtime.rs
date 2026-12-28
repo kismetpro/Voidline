@@ -722,7 +722,8 @@ mod tests {
 
     #[test]
     fn closed_endpoint_is_retryable_but_failed_agent_recovery_stops() {
-        let refusal = voidline_transport::TransportError::Io(io::ErrorKind::ConnectionRefused.into());
+        let refusal =
+            voidline_transport::TransportError::Io(io::ErrorKind::ConnectionRefused.into());
         let (_, failure) = watch::channel(None);
         let mapped = map_error(startup_transport_error(refusal, &failure));
         assert!(crate::continuous_connection::retry_network_error(&mapped));

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/kismetpro/Voidline/oracle/go/cmd"
+	"github.com/Diniboy1123/usque/cmd"
 )
 
 func main() {

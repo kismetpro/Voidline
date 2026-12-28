@@ -66,7 +66,9 @@ impl StartupFailureEvidence {
                 value.cleanup_detail = detail;
             }
         }
-        value.detail = value.detail.and_then(voidline_ipc::linux_failure::normalize);
+        value.detail = value
+            .detail
+            .and_then(voidline_ipc::linux_failure::normalize);
         value.cleanup_detail = value
             .cleanup_detail
             .and_then(voidline_ipc::linux_failure::normalize);
@@ -294,7 +296,8 @@ impl ControlService {
             plane.is_none()
                 && matches!(
                     self.state.lock().await.snapshot().phase,
-                    voidline_core::ConnectionPhase::Disconnected | voidline_core::ConnectionPhase::Error
+                    voidline_core::ConnectionPhase::Disconnected
+                        | voidline_core::ConnectionPhase::Error
                 )
                 && self
                     .retained_connection_evidence

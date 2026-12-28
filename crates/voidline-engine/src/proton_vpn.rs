@@ -143,8 +143,9 @@ impl ControlService {
                 )
             };
             #[cfg(target_os = "macos")]
-            let work =
-                move || voidline_platform::macos_keychain::INTERACTIVE.sync_scope(interactive, work);
+            let work = move || {
+                voidline_platform::macos_keychain::INTERACTIVE.sync_scope(interactive, work)
+            };
             let result = tokio::task::spawn_blocking(work)
                 .await
                 .map_err(|_| ControlServiceError::InvalidRequest("Proton worker failed".into()))?;
@@ -196,7 +197,8 @@ impl voidline_transport::proton_vpn::AccountWarpProvider for AccountNetworkProvi
     async fn context(
         &self,
         cancel: &tokio_util::sync::CancellationToken,
-    ) -> Result<voidline_transport::warp_wireguard::Context, voidline_core::chain_exit::ImportError> {
+    ) -> Result<voidline_transport::warp_wireguard::Context, voidline_core::chain_exit::ImportError>
+    {
         use voidline_core::proton_vpn::error;
         let prepare = async {
             let service = &self.service;
@@ -222,7 +224,8 @@ impl voidline_transport::proton_vpn::AccountWarpProvider for AccountNetworkProvi
                 .map_err(|_| error("warp_identity_required"))
         };
         #[cfg(target_os = "macos")]
-        let prepare = voidline_platform::macos_keychain::INTERACTIVE.scope(self.interactive, prepare);
+        let prepare =
+            voidline_platform::macos_keychain::INTERACTIVE.scope(self.interactive, prepare);
         tokio::select! {
             biased;
             _ = cancel.cancelled() => Err(error("cancelled")),

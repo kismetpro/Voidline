@@ -275,7 +275,9 @@ class AssemblyTests(unittest.TestCase):
                 ],
             )
             self.assertEqual(image.read_bytes(), b"compressed")
-            self.assertEqual(sorted(path.name for path in root.iterdir()), ["voidline.dmg", "volume"])
+            self.assertEqual(
+                sorted(path.name for path in root.iterdir()), ["voidline.dmg", "volume"]
+            )
 
     def test_extra_staged_files_are_rejected_before_any_tool_runs(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -295,7 +297,9 @@ class AssemblyTests(unittest.TestCase):
             with (
                 patch.object(macos_dmg, "run", return_value="") as run,
                 self.assertRaisesRegex(ValueError, "did not mount"),
-                macos_dmg.attached(Path("x.dmg"), Path(directory) / "m", "Voidline", writable=False),
+                macos_dmg.attached(
+                    Path("x.dmg"), Path(directory) / "m", "Voidline", writable=False
+                ),
             ):
                 pass
             self.assertEqual(run.call_count, 1)

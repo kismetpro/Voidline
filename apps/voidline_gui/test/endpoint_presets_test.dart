@@ -181,7 +181,10 @@ void main() {
       await apply(tester, app);
       expect(engine.submitted!.endpointPresetRegion, EndpointPresetRegion.us);
       expect(engine.submitted!.ipPolicy, IpPolicy.ipv6Only);
-      expect(engine.submitted!.endpointIpv6, VoidlineProfile.defaultEndpointIpv6);
+      expect(
+        engine.submitted!.endpointIpv6,
+        VoidlineProfile.defaultEndpointIpv6,
+      );
       expect(
         engine.fields,
         containsAll([
@@ -207,7 +210,9 @@ void main() {
     (tester) async {
       final engine = PresetEngine()
         ..storedProfiles = [
-          VoidlineProfile.defaultProfile().copyWith(ipPolicy: IpPolicy.preferIpv6),
+          VoidlineProfile.defaultProfile().copyWith(
+            ipPolicy: IpPolicy.preferIpv6,
+          ),
         ];
       final app = await screen(tester, engine);
       await choose(tester, 'Custom');

@@ -14,9 +14,9 @@ var (
 
 var versionCmd = &cobra.Command{
 	Use:   "version",
-	Short: "Print the version number of voidline",
+	Short: "Print the version number of usque",
 	Run: func(cmd *cobra.Command, args []string) {
-		fmt.Printf("voidline version: %s\n", version)
+		fmt.Printf("usque version: %s\n", version)
 		fmt.Printf("Commit: %s\n", commit)
 		fmt.Printf("Build Date: %s\n", date)
 	},

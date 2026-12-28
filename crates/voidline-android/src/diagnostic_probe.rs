@@ -248,7 +248,8 @@ fn run_probe(
         .ok()?;
     let result = runtime.block_on(async {
         if kind == "dns" {
-            voidline_transport::probe_encrypted_dns(&profile.direct_dns, protector, cancellation).await
+            voidline_transport::probe_encrypted_dns(&profile.direct_dns, protector, cancellation)
+                .await
         } else {
             tokio::time::timeout(voidline_transport::NETWORK_PROBE_IO_TIMEOUT, async {
                 let identity = match warp_identity_from_secret(secret)

@@ -444,7 +444,9 @@ class ReleaseNotesContractTests(unittest.TestCase):
         for alt, url in badges:
             self.assertTrue(alt.strip())
             self.assertTrue(
-                url.startswith("https://github.com/Example/Voidline/blob/v9.8.7/docs/assets/release/")
+                url.startswith(
+                    "https://github.com/Example/Voidline/blob/v9.8.7/docs/assets/release/"
+                )
             )
             self.assertTrue(url.endswith(".svg?raw=true"))
         self.assertIn("Android 8.0+ (API 26)", download)
@@ -469,7 +471,9 @@ class ReleaseNotesContractTests(unittest.TestCase):
         text = self.template.read_text(encoding="utf-8")
         rendered = self.render()
         self.assertEqual(rendered.count(url), 2)
-        self.assertEqual(rendered.count("[#228](https://github.com/Example/Voidline/issues/228)"), 2)
+        self.assertEqual(
+            rendered.count("[#228](https://github.com/Example/Voidline/issues/228)"), 2
+        )
         invalid = Path(self.temporary.name) / "invalid-credit.md"
         for change in (
             text.replace(url, url + "/other", 1),

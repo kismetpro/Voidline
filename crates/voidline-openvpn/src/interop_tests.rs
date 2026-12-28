@@ -100,7 +100,8 @@ impl Peer {
     }
     fn receive(&self, data: &[u8]) -> bool {
         // SAFETY: This test owns the peer and passes a readable slice for this call.
-        let result = unsafe { voidline_test_peer_receive(self.0.as_ptr(), data.as_ptr(), data.len()) };
+        let result =
+            unsafe { voidline_test_peer_receive(self.0.as_ptr(), data.as_ptr(), data.len()) };
         result == 0
     }
     fn pop(&self, bytes: &mut [u8]) -> usize {

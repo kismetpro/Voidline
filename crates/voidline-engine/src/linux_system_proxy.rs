@@ -15,9 +15,9 @@ use std::{
     path::PathBuf,
     sync::{Arc, Mutex},
 };
+use uuid::Uuid;
 use voidline_core::chain_exit::store::ProfileCipher;
 use voidline_platform::linux_paths::{LinuxPaths, effective_uid, private_directory};
-use uuid::Uuid;
 use zeroize::Zeroizing;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
@@ -746,7 +746,8 @@ mod tests {
             &self,
             _: Uuid,
             value: &[u8],
-        ) -> std::result::Result<Zeroizing<Vec<u8>>, voidline_core::chain_exit::ImportError> {
+        ) -> std::result::Result<Zeroizing<Vec<u8>>, voidline_core::chain_exit::ImportError>
+        {
             Ok(Zeroizing::new(value.to_vec()))
         }
     }

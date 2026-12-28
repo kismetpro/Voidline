@@ -658,7 +658,11 @@ async fn ipv6_lease_rejection_preserves_the_verified_ipv4_network() {
     let observations = protector.subscribe_physical_network().unwrap();
     let dns = protector.physical_dns_servers();
     let Err(error) = protector
-        .prepare_udp(target, voidline_transport::PhysicalSocketPurpose::Direct, 10)
+        .prepare_udp(
+            target,
+            voidline_transport::PhysicalSocketPurpose::Direct,
+            10,
+        )
         .await
     else {
         panic!("a missing family cannot authorize a socket");
@@ -732,7 +736,11 @@ async fn stale_direct_egress_rejection_refreshes_cached_generation_without_autho
     // Acquisition fails before native interface binding or packet I/O, and the
     // rejected local UDP socket is closed immediately on error.
     let Err(error) = protector
-        .prepare_udp(remote, voidline_transport::PhysicalSocketPurpose::Masque, 10)
+        .prepare_udp(
+            remote,
+            voidline_transport::PhysicalSocketPurpose::Masque,
+            10,
+        )
         .await
     else {
         panic!("stale direct egress request must not authorize a socket");

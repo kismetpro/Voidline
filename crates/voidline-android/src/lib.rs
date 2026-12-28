@@ -2850,7 +2850,9 @@ fn geo_update_json(
                 return voidline_core::geo_rules::update_ads_rules(&downloader).await;
             }
             match country_code.as_deref() {
-                Some(country) => voidline_core::download_geo_rules(&downloader, country, |_| {}).await,
+                Some(country) => {
+                    voidline_core::download_geo_rules(&downloader, country, |_| {}).await
+                }
                 None => voidline_core::update_all_geo_rules(&downloader, |_| {}).await,
             }
         })
@@ -4643,7 +4645,9 @@ fn safe_zero_trust_registration_error(error: &RegistrationError) -> String {
             format!("VOIDLINE_ZT_NETWORK:{}", stage.as_code())
         }
         RegistrationError::ZeroTrustContractChanged => "VOIDLINE_ZT_CONTRACT_CHANGED".to_owned(),
-        RegistrationError::TermsNotAccepted => "VOIDLINE_ZT_DIAGNOSTIC:terms_not_accepted".to_owned(),
+        RegistrationError::TermsNotAccepted => {
+            "VOIDLINE_ZT_DIAGNOSTIC:terms_not_accepted".to_owned()
+        }
         RegistrationError::InvalidRegistrationOptions => {
             "VOIDLINE_ZT_DIAGNOSTIC:invalid_registration_options".to_owned()
         }
@@ -4779,8 +4783,9 @@ mod tests {
         let store = ConfigStore::new(&path);
         store.save(&AppConfig::default()).unwrap();
         let before = std::fs::read(&path).unwrap();
-        let caller =
-            std::sync::Arc::new(voidline_core::proton_vpn::lifecycle_lease(directory.path()).unwrap());
+        let caller = std::sync::Arc::new(
+            voidline_core::proton_vpn::lifecycle_lease(directory.path()).unwrap(),
+        );
         let job = caller.clone();
         drop(caller);
         let command = serde_json::json!({"command":"set_active_profile","profile_id":voidline_core::DEFAULT_PROFILE_ID});
@@ -5619,7 +5624,10 @@ mod tests {
         )
         .unwrap();
         let before = endpoint_of(&file);
-        assert_eq!(before.selection, voidline_core::EndpointSelection::Automatic);
+        assert_eq!(
+            before.selection,
+            voidline_core::EndpointSelection::Automatic
+        );
 
         apply_profile_command(
             path,
@@ -6816,7 +6824,9 @@ mod tests {
         };
         config.last_scenario_switch = Some(Box::new(record.clone()));
         store.save(&config).unwrap();
-        assert!(voidline_core::scenarios::can_restore(&store.load().unwrap()));
+        assert!(voidline_core::scenarios::can_restore(
+            &store.load().unwrap()
+        ));
         for id in [source, target] {
             apply_profile_command(
                 config_path.to_str().unwrap(),

@@ -812,7 +812,11 @@ mod tests {
             "msiexec /x {076CF387-E447-4666-9153-2DA16049A390} VOIDLINE_REMOVE_USER_DATA=0 /qb /norestart"
         );
         assert!(request.command_line().contains("/qb"));
-        assert!(!request.command_line().contains("VOIDLINE_REMOVE_USER_DATA=1"));
+        assert!(
+            !request
+                .command_line()
+                .contains("VOIDLINE_REMOVE_USER_DATA=1")
+        );
     }
 
     #[test]
@@ -935,7 +939,9 @@ mod tests {
     #[test]
     fn temp_copy_paths_are_detected() {
         let temp = Path::new(r"C:\Users\Public\AppData\Local\Temp");
-        let copy = temp.join("VoidlineUninstall-4242").join("voidline-uninstall.exe");
+        let copy = temp
+            .join("VoidlineUninstall-4242")
+            .join("voidline-uninstall.exe");
         assert!(is_temp_relaunch_path(&copy, temp));
         assert!(!is_temp_relaunch_path(
             &temp_relaunch_path(&temp.join("nested"), 1),

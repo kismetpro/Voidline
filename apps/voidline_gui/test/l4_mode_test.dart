@@ -44,7 +44,10 @@ void main() {
       decodeProfile(codec.encodeProfile(l4)).dataPlane,
       DataPlaneMode.l4Proxy,
     );
-    expect(VoidlineProfile.fromMap(l4.toMap()).dataPlane, DataPlaneMode.l4Proxy);
+    expect(
+      VoidlineProfile.fromMap(l4.toMap()).dataPlane,
+      DataPlaneMode.l4Proxy,
+    );
     expect(l4.transport, TransportPolicy.http2);
     expect(l4.sni, legacy.sni);
     expect(l4.resetAdvancedDefaults().dataPlane, DataPlaneMode.connectIp);

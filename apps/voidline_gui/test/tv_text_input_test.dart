@@ -214,7 +214,10 @@ void main() {
         expect(tester.testTextInput.isVisible, isFalse);
         await Navigator.of(context).maybePop();
         await tester.pumpAndSettle();
-        expect(find.byType(VoidlineDialog), dirty ? findsOneWidget : findsNothing);
+        expect(
+          find.byType(VoidlineDialog),
+          dirty ? findsOneWidget : findsNothing,
+        );
         expect(find.byType(TextField), dirty ? findsOneWidget : findsNothing);
         await tester.pumpWidget(const SizedBox.shrink());
       },

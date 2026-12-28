@@ -741,7 +741,8 @@ async fn queued_connect_cannot_restart_after_disconnect() {
 async fn live_saved_vpngate_handshake_without_tun() {
     use voidline_core::vpngate::{CatalogueStore, GateStage};
     use voidline_transport::{DataPlaneRuntime, VpnGateStart};
-    let source = PathBuf::from(std::env::var_os("VOIDLINE_LIVE_CONFIG").expect("VOIDLINE_LIVE_CONFIG"));
+    let source =
+        PathBuf::from(std::env::var_os("VOIDLINE_LIVE_CONFIG").expect("VOIDLINE_LIVE_CONFIG"));
     let directory = tempfile::tempdir().unwrap();
     let staged = directory.path().join("config.json");
     std::fs::copy(&source, &staged).unwrap();

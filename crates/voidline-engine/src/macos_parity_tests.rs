@@ -143,7 +143,9 @@ async fn advertised_chain_import_reaches_encrypted_storage_and_connection_prepar
 #[cfg(feature = "wireguard")]
 #[tokio::test]
 async fn warp_wireguard_effective_endpoint_survives_provider_secret_handoff() {
-    use voidline_core::chain_exit::{ChainSource, Endpoint, ImportSecrets, store::ChainProfileStore};
+    use voidline_core::chain_exit::{
+        ChainSource, Endpoint, ImportSecrets, store::ChainProfileStore,
+    };
     use voidline_macos_runtime::credentials::{ChainCredentials, UnavailableCredentialBroker};
     let directory = tempfile::tempdir().unwrap();
     let service = open_service(directory.path(), Arc::new(tests::MemoryVault::default()));
@@ -199,7 +201,9 @@ async fn warp_wireguard_effective_endpoint_survives_provider_secret_handoff() {
 #[cfg(feature = "wireguard")]
 #[tokio::test]
 async fn provider_handoff_rejects_unapproved_or_malformed_endpoint_changes() {
-    use voidline_core::chain_exit::{ChainSource, Endpoint, ImportSecrets, store::ChainProfileStore};
+    use voidline_core::chain_exit::{
+        ChainSource, Endpoint, ImportSecrets, store::ChainProfileStore,
+    };
     use voidline_macos_runtime::credentials::{ChainCredentials, UnavailableCredentialBroker};
     let directory = tempfile::tempdir().unwrap();
     let service = open_service(directory.path(), Arc::new(tests::MemoryVault::default()));

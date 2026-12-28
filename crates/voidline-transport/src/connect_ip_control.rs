@@ -9,7 +9,9 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use bytes::{Buf, Bytes, BytesMut};
 use tokio::sync::watch;
-use voidline_protocol::{AddressAssign, CapsuleEffect, ConnectIpCapsule, IpPrefix, PeerNetworkState};
+use voidline_protocol::{
+    AddressAssign, CapsuleEffect, ConnectIpCapsule, IpPrefix, PeerNetworkState,
+};
 
 use crate::h2::TransportError;
 

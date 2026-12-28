@@ -24,6 +24,7 @@ use std::{
     thread,
     time::Duration,
 };
+use uuid::Uuid;
 use voidline_ipc::{
     agent_v1::{
         self as p, agent_request, agent_response, macos_agent_request::Operation as Op,
@@ -31,7 +32,6 @@ use voidline_ipc::{
     },
     darwin_fd, decode_frame, encode_frame,
 };
-use uuid::Uuid;
 type State = Coordinator<JournalStore, NativeBackend>;
 struct Service {
     proxy: Option<SystemProxy>,

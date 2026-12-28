@@ -6,13 +6,13 @@ use std::time::UNIX_EPOCH;
 
 use serde::Deserialize;
 use serde_json::{Value, json};
+use uuid::Uuid;
 use voidline_core::{
     Profile,
     network_settings::ApplyStatus,
     scenarios::{self, ScenarioCommand, ScenarioContext},
     storage::{ConfigStore, StoreError},
 };
-use uuid::Uuid;
 
 static UNCONFIRMED_OPERATION: Mutex<Option<Uuid>> = Mutex::new(None);
 
@@ -136,7 +136,8 @@ pub(crate) fn command(path: &str, request: &str) -> Result<String, String> {
             }
             // Unconfirmed/recovering owners may still hold an older exit.
             // Defer their collection to the owner's reference recovery.
-            let _ = voidline_core::vpngate::CatalogueStore::new(parent).retain_selections(&retained);
+            let _ =
+                voidline_core::vpngate::CatalogueStore::new(parent).retain_selections(&retained);
         }
     }
     let mut runtime_target = result.target.as_ref().map(|stored| {
@@ -355,11 +356,14 @@ fn validate_dependencies(
         }
     }
     if profile.routing.ads_enabled {
-        let rules = voidline_geo::AdsRules::load(parent).map_err(|_| "SCENARIO_RULES_UNAVAILABLE")?;
+        let rules =
+            voidline_geo::AdsRules::load(parent).map_err(|_| "SCENARIO_RULES_UNAVAILABLE")?;
         revisions.push(rules.revision().to_owned());
     }
     if !profile.geo_direct_countries.is_empty() || profile.routing.ads_enabled {
-        revisions.push(file_revision(&voidline_geo::global_geosite_cache_path(parent)));
+        revisions.push(file_revision(&voidline_geo::global_geosite_cache_path(
+            parent,
+        )));
     }
     let helper = profile.manual_region_helper();
     let profile = helper.as_ref().unwrap_or(profile);
@@ -652,7 +656,10 @@ mod tests {
         assert_eq!(applied["state"]["apply_status"], "deferred");
         let stored = store.load().unwrap();
         assert!(stored.scenario_selection.is_none());
-        assert_eq!(stored.network.transport, voidline_core::TransportPolicy::Auto);
+        assert_eq!(
+            stored.network.transport,
+            voidline_core::TransportPolicy::Auto
+        );
         assert_eq!(stored.last_scenario_switch.unwrap().operation_id, operation);
     }
 

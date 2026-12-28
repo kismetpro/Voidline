@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 use tokio::sync::Semaphore;
 use tokio::task::JoinSet;
 use tokio_util::sync::CancellationToken;
+use uuid::Uuid;
 use voidline_core::endpoint_subscriptions::{
     ActiveProbeInfo, EndpointSubscription, EndpointSubscriptionCommand, EndpointSubscriptionStore,
     MAX_ENDPOINT_SUBSCRIPTIONS, MAX_SUBSCRIPTION_BODY_BYTES, MAX_SUBSCRIPTION_PROBE_TARGETS,
@@ -28,7 +29,6 @@ use voidline_transport::{
     InternalNetwork, MasqueTlsIdentity, NoopSocketProtector, SocketProtector,
     SubscriptionProbeOutcome, probe_subscription_endpoint,
 };
-use uuid::Uuid;
 
 const FETCH_TOTAL_TIMEOUT: Duration = Duration::from_secs(15);
 const MAX_FETCH_REDIRECTS: usize = 3;

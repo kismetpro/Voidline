@@ -13,11 +13,11 @@ use std::{
     sync::{Arc, Mutex},
     time::Duration,
 };
+use uuid::Uuid;
 use voidline_ipc::{
     agent_v1::{self, AgentRequest, AgentResponse, agent_request, agent_response},
     decode_frame, encode_frame, unix_fd,
 };
-use uuid::Uuid;
 
 pub(crate) const SOCKET_PATH: &str = "/run/voidline/agent.sock";
 const PROTOCOL_VERSION: u32 = 3;

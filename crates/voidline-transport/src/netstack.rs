@@ -5527,8 +5527,8 @@ mod tests {
         let mut v4_profile = missing_profile.clone();
         v4_profile.ip_policy = IpPolicy::PreferIpv6;
         v4_profile.transport = TransportPolicy::Http3;
-        v4_profile.subscription_endpoint =
-            Some(voidline_core::endpoint_subscriptions::SubscriptionEndpoint {
+        v4_profile.subscription_endpoint = Some(
+            voidline_core::endpoint_subscriptions::SubscriptionEndpoint {
                 id: "v4:162.159.193.10:2408".into(),
                 host: voidline_core::endpoint_subscriptions::SubscriptionEndpointHost::Ipv4(
                     "162.159.193.10".parse().unwrap(),
@@ -5536,7 +5536,8 @@ mod tests {
                 port: Some(2408),
                 note: String::new(),
                 pinned: false,
-            });
+            },
+        );
         let protector_v4 = Arc::new(RecordingProtector::default());
         let _ = connect_with_policy(
             &v4_profile,
@@ -5555,8 +5556,8 @@ mod tests {
         v6_profile.ip_policy = IpPolicy::PreferIpv4;
         v6_profile.transport = TransportPolicy::Http2;
         v6_profile.endpoint.port = 8443;
-        v6_profile.subscription_endpoint =
-            Some(voidline_core::endpoint_subscriptions::SubscriptionEndpoint {
+        v6_profile.subscription_endpoint = Some(
+            voidline_core::endpoint_subscriptions::SubscriptionEndpoint {
                 id: "v6:2606:4700:103::9:default".into(),
                 host: voidline_core::endpoint_subscriptions::SubscriptionEndpointHost::Ipv6(
                     "2606:4700:103::9".parse().unwrap(),
@@ -5564,7 +5565,8 @@ mod tests {
                 port: None,
                 note: String::new(),
                 pinned: false,
-            });
+            },
+        );
         let protector_v6 = Arc::new(RecordingProtector::default());
         let _ = connect_with_policy(
             &v6_profile,

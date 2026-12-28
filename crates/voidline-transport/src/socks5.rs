@@ -3700,7 +3700,11 @@ mod tests {
                 .unwrap();
             assert_eq!(&received[..], &query);
             if index == 0 {
-                hot_udp_rules(&policy, "unrelated.test", voidline_core::RoutingAction::Reject);
+                hot_udp_rules(
+                    &policy,
+                    "unrelated.test",
+                    voidline_core::RoutingAction::Reject,
+                );
             }
             dns.send_to(
                 source,

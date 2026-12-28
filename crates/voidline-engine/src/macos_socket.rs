@@ -390,8 +390,10 @@ impl SocketProtector for MacSocketProtector {
         if canonical != expected {
             return Err("endpoint hostname does not match the active policy".into());
         }
-        voidline_transport::resolve_physical_endpoint_hostname(self, host, port, ip_policy, generation)
-            .await
+        voidline_transport::resolve_physical_endpoint_hostname(
+            self, host, port, ip_policy, generation,
+        )
+        .await
     }
     async fn authorize_endpoint_hostname_candidates(
         &self,
@@ -583,8 +585,10 @@ impl SocketProtector for MacProbeSocketProtector {
         if canonical != expected {
             return Err("probe hostname does not match active lease".into());
         }
-        voidline_transport::resolve_physical_endpoint_hostname(self, host, port, ip_policy, generation)
-            .await
+        voidline_transport::resolve_physical_endpoint_hostname(
+            self, host, port, ip_policy, generation,
+        )
+        .await
     }
     async fn acquire_endpoint_probe_lease(
         &self,

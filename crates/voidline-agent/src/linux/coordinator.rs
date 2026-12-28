@@ -1,7 +1,7 @@
 use std::{io, os::fd::OwnedFd};
 
-use voidline_ipc::{agent_v1::LinuxFailureStage as FailureStage, linux_failure};
 use uuid::Uuid;
+use voidline_ipc::{agent_v1::LinuxFailureStage as FailureStage, linux_failure};
 
 use crate::plan::ValidatedTunnelPlan;
 

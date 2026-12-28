@@ -1,7 +1,7 @@
+use uuid::Uuid;
 use voidline_core::chain_exit::ImportError;
 use voidline_core::chain_exit::store::{ChainProfileStore, ProfileCipher};
 use voidline_core::chain_exit::{ChainSource, ImportSecrets, ValidatedProfile};
-use uuid::Uuid;
 use zeroize::Zeroizing;
 
 fn password_profile(extra: &str) -> ImportSecrets {
@@ -197,7 +197,8 @@ fn version_one_ipv6_and_incomplete_auth_records_remain_manageable() {
 #[test]
 #[ignore = "optional supplied public profile; set VOIDLINE_CHAIN_OVPN_TEST_FILE"]
 fn supplied_proton_file_validates_without_rewriting_its_content() {
-    let path = std::env::var_os("VOIDLINE_CHAIN_OVPN_TEST_FILE").expect("provide a test input path");
+    let path =
+        std::env::var_os("VOIDLINE_CHAIN_OVPN_TEST_FILE").expect("provide a test input path");
     let text = ImportSecrets::new(std::fs::read_to_string(path).expect("read test input"));
     let profile =
         ValidatedProfile::parse(ChainSource::OpenvpnCustom, &text).expect("valid profile");

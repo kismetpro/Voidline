@@ -1074,7 +1074,9 @@ mod tests {
                     "intent" => {
                         service.settings_intent.fetch_add(1, Ordering::SeqCst);
                     }
-                    "profile" => active.profile.data_plane = voidline_core::DataPlaneMode::ConnectIp,
+                    "profile" => {
+                        active.profile.data_plane = voidline_core::DataPlaneMode::ConnectIp
+                    }
                     "failure" => {
                         runtime.gate_status.failure =
                             Some(voidline_core::vpngate::GateFailure::Transport)
@@ -1539,7 +1541,8 @@ mod tests {
                     else {
                         panic!("harness")
                     };
-                    harness.gate_status.failure = Some(voidline_core::vpngate::GateFailure::Transport);
+                    harness.gate_status.failure =
+                        Some(voidline_core::vpngate::GateFailure::Transport);
                 }
                 _ => unreachable!(),
             }
@@ -1990,8 +1993,10 @@ mod tests {
             assert_eq!(
                 runtime.routing_policy.route_host("hot.test"),
                 match action {
-                    Some(voidline_core::RoutingAction::Direct) => voidline_transport::GeoRoute::Direct,
-                    Some(voidline_core::RoutingAction::Reject) => voidline_transport::GeoRoute::Reject,
+                    Some(voidline_core::RoutingAction::Direct) =>
+                        voidline_transport::GeoRoute::Direct,
+                    Some(voidline_core::RoutingAction::Reject) =>
+                        voidline_transport::GeoRoute::Reject,
                     _ => voidline_transport::GeoRoute::Tunnel,
                 }
             );

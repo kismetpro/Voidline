@@ -2262,7 +2262,10 @@ void main() {
       final profile = VoidlineProfile.defaultProfile();
       final legacy = Map<String, Object?>.from(profile.toMap())
         ..remove('direct_dns');
-      expect(VoidlineProfile.fromMap(legacy).directDns, const DirectDnsSettings());
+      expect(
+        VoidlineProfile.fromMap(legacy).directDns,
+        const DirectDnsSettings(),
+      );
       final unknown = Map<String, Object?>.from(profile.toMap())
         ..['direct_dns'] = <String, Object?>{'mode': 'futureMode'};
       expect(
@@ -4674,7 +4677,9 @@ void main() {
   });
 
   test('kill switch status key follows profile flag and live state', () {
-    final tunnelOn = VoidlineProfile.defaultProfile().copyWith(killSwitch: true);
+    final tunnelOn = VoidlineProfile.defaultProfile().copyWith(
+      killSwitch: true,
+    );
     final tunnelOff = tunnelOn.copyWith(
       frontends: tunnelOn.frontends.copyWith(tunnel: false),
     );

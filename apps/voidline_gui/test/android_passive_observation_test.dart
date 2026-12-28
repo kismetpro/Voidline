@@ -247,9 +247,10 @@ void main() {
     final controller = NetworkSettingsController(engine)..supported = true;
     addTearDown(controller.dispose);
     expect(
-      await controller.save(VoidlineProfile.defaultProfile().copyWith(mtu: 1400), [
-        'mtu',
-      ]),
+      await controller.save(
+        VoidlineProfile.defaultProfile().copyWith(mtu: 1400),
+        ['mtu'],
+      ),
       false,
     );
     expect(controller.unconfirmed, true);
@@ -335,7 +336,9 @@ void main() {
         await controller.save(
           name: 'Changed',
           boundAccountId: null,
-          settings: ScenarioSettings.fromProfile(VoidlineProfile.defaultProfile()),
+          settings: ScenarioSettings.fromProfile(
+            VoidlineProfile.defaultProfile(),
+          ),
         ),
         isNull,
       );

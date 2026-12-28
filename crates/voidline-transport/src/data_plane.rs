@@ -111,8 +111,9 @@ impl ExitDriver {
                 if !d.cancellation.is_cancelled() {
                     d.admitted.store(true, std::sync::atomic::Ordering::Release);
                     if d.verified.load(std::sync::atomic::Ordering::Acquire) {
-                        d.status
-                            .send_modify(|s| s.stage = voidline_core::vpngate::GateStage::Connected);
+                        d.status.send_modify(|s| {
+                            s.stage = voidline_core::vpngate::GateStage::Connected
+                        });
                     }
                 }
             }
@@ -120,8 +121,9 @@ impl ExitDriver {
                 if !d.cancellation.is_cancelled() {
                     d.admitted.store(true, std::sync::atomic::Ordering::Release);
                     if d.verified.load(std::sync::atomic::Ordering::Acquire) {
-                        d.status
-                            .send_modify(|s| s.stage = voidline_core::vpngate::GateStage::Connected);
+                        d.status.send_modify(|s| {
+                            s.stage = voidline_core::vpngate::GateStage::Connected
+                        });
                     }
                 }
             }
@@ -905,7 +907,9 @@ impl DataPlaneRuntime {
             self.final_blocked = false;
             return Ok(());
         }
-        if let Some(voidline_core::chain_exit::ValidatedProfile::Tor(_)) = prepared.custom.as_deref() {
+        if let Some(voidline_core::chain_exit::ValidatedProfile::Tor(_)) =
+            prepared.custom.as_deref()
+        {
             let network = tor_exit_network(profile, &self.warp_network);
             let start = || {
                 L4Runtime::start_tor(
@@ -1530,7 +1534,8 @@ impl DataPlaneRuntime {
         let path = self.path();
         let operation = error.failure(Some(path.transport), Some(path.endpoint_family));
         let gate = self.gate_status();
-        if gate.stage == voidline_core::vpngate::GateStage::Disabled || terminal_failure(&operation) {
+        if gate.stage == voidline_core::vpngate::GateStage::Disabled || terminal_failure(&operation)
+        {
             return retain_underlay_terminal_failure(operation, self.underlay_monitor().health());
         }
         let failure = if gate.stage == voidline_core::vpngate::GateStage::Error {
@@ -1604,7 +1609,9 @@ impl DataPlaneRuntime {
         }
     }
     pub fn listeners(&self) -> &[SocketAddr] {
-        if self.final_blocked || self.gate_status().stage == voidline_core::vpngate::GateStage::Error {
+        if self.final_blocked
+            || self.gate_status().stage == voidline_core::vpngate::GateStage::Error
+        {
             return &[];
         }
         if let Some(gate) = &self.gate {
@@ -1616,7 +1623,9 @@ impl DataPlaneRuntime {
         }
     }
     pub fn socks5_listeners(&self) -> &[SocketAddr] {
-        if self.final_blocked || self.gate_status().stage == voidline_core::vpngate::GateStage::Error {
+        if self.final_blocked
+            || self.gate_status().stage == voidline_core::vpngate::GateStage::Error
+        {
             return &[];
         }
         if let Some(gate) = &self.gate {
@@ -1628,7 +1637,9 @@ impl DataPlaneRuntime {
         }
     }
     pub fn http_listeners(&self) -> &[SocketAddr] {
-        if self.final_blocked || self.gate_status().stage == voidline_core::vpngate::GateStage::Error {
+        if self.final_blocked
+            || self.gate_status().stage == voidline_core::vpngate::GateStage::Error
+        {
             return &[];
         }
         if let Some(gate) = &self.gate {

@@ -863,7 +863,9 @@ impl PassiveCheck {
                         .and_then(|diagnostics| diagnostics.current.as_ref())
                         .is_none_or(|sample| {
                             matches!(
-                                voidline_ipc::agent_v1::RecoverySampleStatus::try_from(sample.status),
+                                voidline_ipc::agent_v1::RecoverySampleStatus::try_from(
+                                    sample.status
+                                ),
                                 Ok(voidline_ipc::agent_v1::RecoverySampleStatus::Complete
                                     | voidline_ipc::agent_v1::RecoverySampleStatus::NoReceipt)
                             )
@@ -1086,7 +1088,9 @@ fn automatic_recovery_evidence(state: &PlatformState) -> Vec<String> {
     let mut evidence = Vec::new();
     if let Some(diagnostics) = &state.recovery_diagnostics {
         if let Some(sample) = &diagnostics.current {
-            if let Ok(status) = voidline_ipc::agent_v1::RecoverySampleStatus::try_from(sample.status) {
+            if let Ok(status) =
+                voidline_ipc::agent_v1::RecoverySampleStatus::try_from(sample.status)
+            {
                 evidence.push(format!("recovery_sample_status={}", status as i32));
             }
             evidence.push(format!(

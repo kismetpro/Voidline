@@ -597,13 +597,15 @@ impl Attempt<'_> {
         if self.cancel.is_cancelled() {
             return Err(TransportError::TunnelClosed);
         }
-        if let Some(voidline_core::chain_exit::ValidatedProfile::Tor(tor)) = prepared.custom.as_deref()
+        if let Some(voidline_core::chain_exit::ValidatedProfile::Tor(tor)) =
+            prepared.custom.as_deref()
         {
             let country = tor.country.clone();
             return Box::pin(self.dial_via_tor(country, &prepared, private, network)).await;
         }
         let network = network.ok_or(RegionError::MissingHelper)?;
-        if let Some(voidline_core::chain_exit::ValidatedProfile::Proxy(_)) = prepared.custom.as_deref()
+        if let Some(voidline_core::chain_exit::ValidatedProfile::Proxy(_)) =
+            prepared.custom.as_deref()
         {
             let proxy = crate::proxy_exit::ProxyDialer::prepare(
                 &prepared,

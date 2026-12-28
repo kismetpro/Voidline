@@ -13,13 +13,13 @@ use std::{
 };
 use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
+use uuid::Uuid;
 use voidline_ipc::agent_v1::{self, agent_request, agent_response};
 use voidline_transport::{
     DirectEgressLease, DirectProtocol, EndpointProbeLeaseHandle, PhysicalNetworkAvailability,
     PhysicalNetworkSnapshot, ProbeLeaseTarget, STALE_GENERATION_REASON, SocketHandle,
     SocketProtector,
 };
-use uuid::Uuid;
 
 // Manual MASQUE and ordinary DIRECT sockets can both use the wire purpose
 // Unspecified. Only the former participates in a MASQUE candidate race.
@@ -376,7 +376,9 @@ impl SocketProtector for LinuxSocketProtector {
         servers
     }
     fn resolve(&self, host: &str, port: u16) -> Result<Vec<SocketAddr>, String> {
-        if host == voidline_core::REGISTRATION_API_HOST && port == voidline_core::REGISTRATION_API_PORT {
+        if host == voidline_core::REGISTRATION_API_HOST
+            && port == voidline_core::REGISTRATION_API_PORT
+        {
             Ok(self.registration.clone())
         } else {
             Err("Linux protected resolver requires the pinned registration hostname".into())
@@ -511,8 +513,10 @@ impl SocketProtector for LinuxSocketProtector {
         if canonical != expected_host {
             return Err("endpoint hostname does not match the active policy".into());
         }
-        voidline_transport::resolve_physical_endpoint_hostname(self, host, port, ip_policy, generation)
-            .await
+        voidline_transport::resolve_physical_endpoint_hostname(
+            self, host, port, ip_policy, generation,
+        )
+        .await
     }
     async fn authorize_endpoint_hostname_candidates(
         &self,
@@ -674,8 +678,10 @@ impl SocketProtector for LinuxProbeSocketProtector {
         if canonical != expected {
             return Err("probe hostname does not match active lease".into());
         }
-        voidline_transport::resolve_physical_endpoint_hostname(self, host, port, ip_policy, generation)
-            .await
+        voidline_transport::resolve_physical_endpoint_hostname(
+            self, host, port, ip_policy, generation,
+        )
+        .await
     }
     async fn acquire_endpoint_probe_lease(
         &self,

@@ -728,7 +728,9 @@ mod tests {
                     ["stop" | "start", "voidline-agent.service"] => {
                         assert_eq!(program, "/usr/bin/systemctl");
                     }
-                    ["--recover-state"] => assert_eq!(program, "/usr/libexec/voidline/voidline-agent"),
+                    ["--recover-state"] => {
+                        assert_eq!(program, "/usr/libexec/voidline/voidline-agent")
+                    }
                     _ => panic!("unexpected service operation"),
                 }
                 calls.push(args[0].to_owned());
@@ -799,7 +801,8 @@ mod tests {
                 .is_ok()
         );
         assert!(
-            Arguments::try_parse_from(["voidline-update", "--install", "--remove-service"]).is_err()
+            Arguments::try_parse_from(["voidline-update", "--install", "--remove-service"])
+                .is_err()
         );
     }
     #[test]

@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/kismetpro/Voidline/oracle/go/api"
-	"github.com/kismetpro/Voidline/oracle/go/config"
-	"github.com/kismetpro/Voidline/oracle/go/internal"
-	"github.com/kismetpro/Voidline/oracle/go/models"
+	"github.com/Diniboy1123/usque/api"
+	"github.com/Diniboy1123/usque/config"
+	"github.com/Diniboy1123/usque/internal"
+	"github.com/Diniboy1123/usque/models"
 	"github.com/spf13/cobra"
 )
 

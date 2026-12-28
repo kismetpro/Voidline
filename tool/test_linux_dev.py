@@ -72,7 +72,9 @@ class LinuxDevTests(unittest.TestCase):
                 properties.write_text("flutter.sdk=/opt/voidline-test/flutter\n")
                 with patch.object(linux_dev, "linux_executable") as executable:
                     self.assertEqual(linux_dev.flutter_sdk(), Path("/opt/voidline-test/flutter"))
-                    executable.assert_called_once_with(Path("/opt/voidline-test/flutter/bin/flutter"))
+                    executable.assert_called_once_with(
+                        Path("/opt/voidline-test/flutter/bin/flutter")
+                    )
 
     def test_failed_command_keeps_its_exit_status_and_stops_the_check(self):
         failure = subprocess.CalledProcessError(17, ["flutter", "analyze"])

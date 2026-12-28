@@ -28,7 +28,9 @@ def change_plan(paths: list[str] | None, *, pull_request: bool = False) -> dict:
             android = True
         elif path.startswith("crates/voidline-android/"):
             android = rust = True
-        elif path.startswith(("apps/voidline_gui/", "third_party/material_", "third_party/lucide_")):
+        elif path.startswith(
+            ("apps/voidline_gui/", "third_party/material_", "third_party/lucide_")
+        ):
             flutter = True
         elif path.startswith(("crates/", "Cargo.", "rust-toolchain.", "third_party/")):
             rust = True

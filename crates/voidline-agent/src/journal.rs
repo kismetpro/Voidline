@@ -210,8 +210,18 @@ pub struct ManagedDevice {
 }
 
 impl ManagedDevice {
+    const NAME_PREFIX: &str = "Voidline-";
+    const ID_DIGITS: usize = 12;
+
     pub fn name(device_id: Uuid) -> String {
-        format!("Voidline-{}", &device_id.simple().to_string()[..12])
+        let id = device_id.simple().to_string();
+        format!("{}{}", Self::NAME_PREFIX, &id[..Self::ID_DIGITS])
+    }
+
+    pub(crate) fn valid_name(value: &str) -> bool {
+        value.strip_prefix(Self::NAME_PREFIX).is_some_and(|id| {
+            id.len() == Self::ID_DIGITS && id.bytes().all(|byte| byte.is_ascii_hexdigit())
+        })
     }
 
     pub fn binding(&self) -> DeviceBinding {
@@ -548,7 +558,7 @@ fn validate_receipt(
             adapter_guid,
             interface_luid,
         } => {
-            if !valid_adapter_name(adapter_name) || adapter_guid.is_nil() {
+            if !ManagedDevice::valid_name(adapter_name) || adapter_guid.is_nil() {
                 return Err(unsafe_receipt("invalid adapter identity"));
             }
             if record.state != MutationState::Intended && *interface_luid == 0 {
@@ -775,12 +785,6 @@ fn host_network(address: IpAddr) -> IpNet {
             .expect("IPv6 host prefix")
             .into(),
     }
-}
-
-fn valid_adapter_name(value: &str) -> bool {
-    value.len() == 18
-        && value.starts_with("Voidline-")
-        && value[6..].bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
 /// What a true uninstall does with the Agent's machine state directory.
@@ -1187,6 +1191,17 @@ mod tests {
     use ipnet::Ipv4Net;
 
     use super::*;
+
+    #[test]
+    fn adapter_name_requires_the_product_prefix_and_twelve_hex_digits() {
+        let name = ManagedDevice::name(Uuid::new_v4());
+        assert!(ManagedDevice::valid_name(&name));
+        assert!(ManagedDevice::valid_name("Voidline-0123456789ab"));
+        assert!(!ManagedDevice::valid_name("OtherApp-0123456789ab"));
+        assert!(!ManagedDevice::valid_name("Voidline-0123456789a"));
+        assert!(!ManagedDevice::valid_name("Voidline-0123456789abc"));
+        assert!(!ManagedDevice::valid_name("Voidline-0123456789ag"));
+    }
 
     pub(super) fn plan() -> ValidatedTunnelPlan {
         ValidatedTunnelPlan {

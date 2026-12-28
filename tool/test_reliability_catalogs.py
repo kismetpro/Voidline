@@ -11,7 +11,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def _contract() -> dict:
-    return json.loads((ROOT / "proto/voidline/diagnostics-contract.json").read_text(encoding="utf-8"))
+    return json.loads(
+        (ROOT / "proto/voidline/diagnostics-contract.json").read_text(encoding="utf-8")
+    )
 
 
 def _section(text: str, start: str, end: str) -> str:
@@ -53,7 +55,9 @@ class ReliabilityCatalogueTest(unittest.TestCase):
         )
         # Proton titles use the shared provider resolver rather than duplicated
         # diag_fail_* entries. Verify its Chinese keys and the diagnostics hook.
-        proton = (ROOT / "apps/voidline_gui/lib/core/proton_strings.dart").read_text(encoding="utf-8")
+        proton = (ROOT / "apps/voidline_gui/lib/core/proton_strings.dart").read_text(
+            encoding="utf-8"
+        )
         proton_titles = dict(
             re.findall(
                 r"'(PROTON_[A-Z0-9_]+)'\s*=>\s*'([a-z_]+)'",
@@ -91,8 +95,12 @@ class ReliabilityCatalogueTest(unittest.TestCase):
         self.assertSetEqual(rust_codes, set(_contract()["failure_codes"]))
 
     def test_check_ids_match_engine_android_and_flutter(self) -> None:
-        rust = (ROOT / "crates/voidline-engine/src/diagnostics/catalog.rs").read_text(encoding="utf-8")
-        rust += (ROOT / "crates/voidline-engine/src/diagnostics/probes.rs").read_text(encoding="utf-8")
+        rust = (ROOT / "crates/voidline-engine/src/diagnostics/catalog.rs").read_text(
+            encoding="utf-8"
+        )
+        rust += (ROOT / "crates/voidline-engine/src/diagnostics/probes.rs").read_text(
+            encoding="utf-8"
+        )
         android = (
             ROOT
             / "apps/voidline_gui/android/app/src/main/kotlin/io/github/kismetpro/voidline/AndroidDiagnosticsCoordinator.kt"
@@ -161,7 +169,9 @@ class ReliabilityCatalogueTest(unittest.TestCase):
             checks += (ROOT / f"crates/voidline-engine/src/diagnostics/{module}.rs").read_text(
                 encoding="utf-8"
             )
-        maintenance = (ROOT / "crates/voidline-engine/src/maintenance.rs").read_text(encoding="utf-8")
+        maintenance = (ROOT / "crates/voidline-engine/src/maintenance.rs").read_text(
+            encoding="utf-8"
+        )
         summary_pattern = r'"((?:diagnostic_|nq_finding_)[a-z0-9_]+)"'
         runner_summaries = set(re.findall(summary_pattern, checks))
         self.assertRegex(

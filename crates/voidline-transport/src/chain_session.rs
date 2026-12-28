@@ -182,14 +182,16 @@ impl Session {
             }
         }
         let credentials = &profile.credentials;
-        Ok(Self::OpenVpn(voidline_openvpn::Session::start_with_options(
-            profile.content(),
-            remote,
-            &credentials.username,
-            &credentials.password,
-            &credentials.private_key_password,
-            matches!(profile.custom.as_deref(), Some(ValidatedProfile::OpenVpn(p)) if p.client_certificate == voidline_core::chain_exit::ClientCertificateMode::Disabled),
-        )?))
+        Ok(Self::OpenVpn(
+            voidline_openvpn::Session::start_with_options(
+                profile.content(),
+                remote,
+                &credentials.username,
+                &credentials.password,
+                &credentials.private_key_password,
+                matches!(profile.custom.as_deref(), Some(ValidatedProfile::OpenVpn(p)) if p.client_certificate == voidline_core::chain_exit::ClientCertificateMode::Disabled),
+            )?,
+        ))
     }
     pub(crate) fn input(&self) -> Input {
         match self {

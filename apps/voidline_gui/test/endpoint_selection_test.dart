@@ -151,7 +151,8 @@ void main() {
     );
     for (final invalid in ['Auto', 'unknown', 0, null]) {
       expect(
-        () => VoidlineProfile.fromMap({...legacy, 'endpoint_selection': invalid}),
+        () =>
+            VoidlineProfile.fromMap({...legacy, 'endpoint_selection': invalid}),
         throwsFormatException,
       );
     }

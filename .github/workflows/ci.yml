@@ -458,7 +458,7 @@ jobs:
           set -euo pipefail
           commit="$(cat oracle/go/UPSTREAM_COMMIT)"
           if ! git cat-file -e "${commit}^{commit}" 2>/dev/null; then
-            git fetch --no-tags --depth 1 "https://github.com/$(jq -r .oracle UPSTREAM_SOURCES.json).git" "$commit"
+            git fetch --no-tags --depth 1 "https://github.com/Diniboy1123/usque.git" "$commit"
           fi
           python tool/verify_oracle_archive.py
 

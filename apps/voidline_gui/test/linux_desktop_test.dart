@@ -731,7 +731,9 @@ void main() {
   test(
     'Linux update formats require exact extension and signed metadata',
     () async {
-      final root = await Directory.systemTemp.createTemp('voidline-linux-update-');
+      final root = await Directory.systemTemp.createTemp(
+        'voidline-linux-update-',
+      );
       addTearDown(() => root.delete(recursive: true));
       final downloader = UpdateDownloader(FakeEngineClient());
       for (final format in ['AppImage', 'deb', 'rpm']) {

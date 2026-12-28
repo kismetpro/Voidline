@@ -10,8 +10,8 @@ use std::{
 };
 use tokio::{sync::Mutex, task::JoinSet, time::Instant};
 use tokio_util::sync::CancellationToken;
-use voidline_core::proton_vpn::SelectedNode;
 use uuid::Uuid;
+use voidline_core::proton_vpn::SelectedNode;
 
 mod ping;
 pub(super) use ping::WarpProbe;

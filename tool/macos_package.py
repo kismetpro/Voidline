@@ -271,7 +271,12 @@ def inspect_bundle(app: Path, architecture: str) -> list[dict]:
         for path in required
         if path.parent.name == "MacOS"
         or path.name
-        in {"voidline-maintenance", "voidline-macos-control", "voidline-agent", "voidline-agent-maintenance"}
+        in {
+            "voidline-maintenance",
+            "voidline-macos-control",
+            "voidline-agent",
+            "voidline-agent-maintenance",
+        }
     ]
     if any(path.stat().st_mode & 0o111 != 0o111 for path in executables):
         raise ValueError("Required macOS program does not have executable permissions")
@@ -296,7 +301,9 @@ def inspect_bundle(app: Path, architecture: str) -> list[dict]:
     ]
     by_path = {report["path"]: report for report in reports}
     engine_enabled = by_path["Contents/MacOS/voidline-engine"].get("test_tun_enabled", False)
-    agent_enabled = by_path.get("Contents/Helpers/voidline-agent", {}).get("test_tun_enabled", False)
+    agent_enabled = by_path.get("Contents/Helpers/voidline-agent", {}).get(
+        "test_tun_enabled", False
+    )
     if engine_enabled and info.get("VoidlineAgentServiceIncluded") is not True:
         raise ValueError("A TUN test package requires the installable macOS Agent service")
     if (

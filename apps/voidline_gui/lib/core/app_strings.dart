@@ -47,7 +47,8 @@ class AppStrings {
   /// Localizes only the original default account's unchanged display name.
   /// Stored names and user-created accounts are kept verbatim.
   String accountName(VoidlineProfile account) =>
-      account.id == VoidlineProfile.defaultProfileId && account.name == 'Default'
+      account.id == VoidlineProfile.defaultProfileId &&
+          account.name == 'Default'
       ? get('account_default_name')
       : account.name;
 

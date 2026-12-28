@@ -286,7 +286,9 @@ void main() {
     },
   );
   test('scene projection leaves current device settings intact', () {
-    final scene = ScenarioSettings.fromProfile(VoidlineProfile.defaultProfile());
+    final scene = ScenarioSettings.fromProfile(
+      VoidlineProfile.defaultProfile(),
+    );
     expect(scene.toMap().keys.toSet(), ScenarioSettings.managedFields);
     final current = VoidlineProfile.defaultProfile().copyWith(
       frontends: const FrontendSettings(

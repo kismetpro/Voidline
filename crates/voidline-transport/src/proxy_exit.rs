@@ -22,7 +22,9 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore, watch};
 use tokio::time::{Instant, timeout_at};
 use tokio_util::sync::CancellationToken;
 use voidline_core::chain_exit::{ChainProtocol, ImportSecrets, ProxyAuthMode, ProxyProfile};
-use voidline_core::vpngate::{GateFailure, GateFailureSource, GateStage, GateStatus, PreparedProfile};
+use voidline_core::vpngate::{
+    GateFailure, GateFailureSource, GateStage, GateStatus, PreparedProfile,
+};
 
 pub(crate) struct ProxyDialer {
     pub(crate) network: crate::InternalNetwork,

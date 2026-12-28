@@ -19,6 +19,7 @@ use std::{
 };
 
 use bytes::Bytes;
+use uuid::Uuid;
 use voidline_ipc::{
     agent_v1::{
         self, AgentRequest, AgentResponse, agent_request::Payload as Request,
@@ -26,7 +27,6 @@ use voidline_ipc::{
     },
     decode_frame, encode_frame,
 };
-use uuid::Uuid;
 
 use super::{
     JOURNAL_PATH, SOCKET_PATH,

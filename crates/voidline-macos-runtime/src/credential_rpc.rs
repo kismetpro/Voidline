@@ -14,11 +14,11 @@ use std::{
     fs::File,
     sync::{Arc, Mutex},
 };
+use uuid::Uuid;
 use voidline_core::{
     WarpIdentity,
     proton_vpn::{LeasePersistence, Record},
 };
-use uuid::Uuid;
 use zeroize::Zeroizing;
 
 #[derive(Clone, Serialize, Deserialize)]

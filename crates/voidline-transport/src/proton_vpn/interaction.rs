@@ -8,8 +8,8 @@ use std::{
 };
 use tokio::{sync::oneshot, time::Instant};
 use tokio_util::sync::CancellationToken;
-use voidline_core::proton_vpn::{Job, Request};
 use uuid::Uuid;
+use voidline_core::proton_vpn::{Job, Request};
 use zeroize::Zeroizing;
 
 pub(super) fn now_ms() -> i64 {

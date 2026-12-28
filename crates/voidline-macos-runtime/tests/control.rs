@@ -4,13 +4,13 @@ use std::sync::{
     atomic::{AtomicBool, AtomicUsize, Ordering},
 };
 use tokio_util::sync::CancellationToken;
+use uuid::Uuid;
 use voidline_core::{AddressFamily, Transport};
 use voidline_macos_runtime::{
     backend::{SessionBackend, SessionHealth},
     credentials::SessionCredentials,
     *,
 };
-use uuid::Uuid;
 use zeroize::Zeroizing;
 
 #[derive(Default)]

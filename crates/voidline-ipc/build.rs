@@ -18,7 +18,10 @@ fn main() {
     config.type_attribute(".voidline.agent.v1.RegionHelperPolicy", "#[derive(Eq)]");
     // Clipboard credentials travel only in the authenticated protobuf reply.
     // Logging/diagnostic JSON and Debug must never expose their bytes.
-    config.field_attribute(".voidline.v1.SensitiveClipboardValue.utf8", "#[serde(skip)]");
+    config.field_attribute(
+        ".voidline.v1.SensitiveClipboardValue.utf8",
+        "#[serde(skip)]",
+    );
     for field in [
         ".voidline.v1.TunnelHostRequest.command_json",
         ".voidline.v1.TunnelHostRequest.tunnel_token",

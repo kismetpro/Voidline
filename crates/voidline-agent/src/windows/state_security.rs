@@ -98,7 +98,9 @@ pub fn finalize_uninstall_state(
 fn expected_product_directory(agent_directory: &Path) -> Option<&Path> {
     let product_directory = agent_directory.parent()?;
     (agent_directory.file_name()?.eq_ignore_ascii_case("agent")
-        && product_directory.file_name()?.eq_ignore_ascii_case("Voidline"))
+        && product_directory
+            .file_name()?
+            .eq_ignore_ascii_case("Voidline"))
     .then_some(product_directory)
 }
 

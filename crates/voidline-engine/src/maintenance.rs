@@ -77,9 +77,10 @@ impl Maintenance {
         let legacy_update_state_path = parent.join("update-state-v1.json");
         let flag_cache_directory = parent.join("cache").join("flag-icons-7.5.0");
         #[cfg(target_os = "linux")]
-        let flag_cache_directory = voidline_platform::linux_paths::LinuxPaths::for_config(config_path)
-            .map(|paths| paths.cache.join("flag-icons-7.5.0"))
-            .unwrap_or(flag_cache_directory);
+        let flag_cache_directory =
+            voidline_platform::linux_paths::LinuxPaths::for_config(config_path)
+                .map(|paths| paths.cache.join("flag-icons-7.5.0"))
+                .unwrap_or(flag_cache_directory);
         let _ = remove_file_if_present(&legacy_update_state_path);
         Self {
             update_checker: UpdateChecker::new()
@@ -1229,7 +1230,8 @@ mod tests {
             DiagnosticFinding::pending("quality.rtt", voidline_core::DiagnosticCategory::Transport);
         finding.status = voidline_core::DiagnosticCheckStatus::Passed;
         finding.sanitized_evidence = vec!["rtt_ms=42".into()];
-        finding.evidence = vec![voidline_core::DiagnosticEvidence::from_legacy("rtt_ms=42").unwrap()];
+        finding.evidence =
+            vec![voidline_core::DiagnosticEvidence::from_legacy("rtt_ms=42").unwrap()];
         finding.observation = Some(voidline_core::DiagnosticObservation {
             source: voidline_core::DiagnosticObservationSource::Runtime,
             availability: voidline_core::DiagnosticObservationAvailability::Observed,

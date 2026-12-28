@@ -570,8 +570,8 @@ mod tests {
                 .trim()
                 .to_owned()
         }
-        let fixture =
-            std::env::var_os("VOIDLINE_NM_DNS_FIXTURE").expect("native fixture executable required");
+        let fixture = std::env::var_os("VOIDLINE_NM_DNS_FIXTURE")
+            .expect("native fixture executable required");
         let mut daemon = Process(
             Command::new("dbus-daemon")
                 .args(["--session", "--nofork", "--print-address=1", "--nopidfile"])

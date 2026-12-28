@@ -2,8 +2,8 @@
 use super::*;
 use std::path::Path;
 use std::sync::{Mutex, OnceLock};
-use voidline_core::chain_exit::{ImportError, store::ProfileCipher};
 use uuid::Uuid;
+use voidline_core::chain_exit::{ImportError, store::ProfileCipher};
 
 static CIPHER: OnceLock<AndroidCipher> = OnceLock::new();
 static PROTON_SELECTION: OnceLock<Mutex<voidline_core::proton_vpn::ConnectionSelection>> =

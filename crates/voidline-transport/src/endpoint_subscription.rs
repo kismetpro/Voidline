@@ -14,7 +14,9 @@ use std::time::Duration;
 
 use tokio::time::timeout;
 use tokio_util::sync::CancellationToken;
-use voidline_core::endpoint_subscriptions::{canonical_public_domain, is_usable_public_endpoint_ip};
+use voidline_core::endpoint_subscriptions::{
+    canonical_public_domain, is_usable_public_endpoint_ip,
+};
 use voidline_core::{IpPolicy, Profile};
 
 use crate::endpoint_race::RaceConnection;

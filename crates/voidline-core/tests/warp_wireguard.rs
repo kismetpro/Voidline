@@ -1,9 +1,9 @@
+use uuid::Uuid;
 use voidline_core::{
     Profile,
     chain_exit::{store::*, *},
     warp_wireguard::{self as warp, *},
 };
-use uuid::Uuid;
 use zeroize::Zeroizing;
 
 // Authenticated deterministic fixture, only for storage transaction tests.

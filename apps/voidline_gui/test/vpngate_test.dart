@@ -552,7 +552,10 @@ void main() {
       final enabled = original.copyWith(
         vpnGate: const VpnGateSettings(enabled: true).copyWith(server: server),
       );
-      expect(VoidlineProfile.fromMap(original.toMap()).vpnGate.enabled, isFalse);
+      expect(
+        VoidlineProfile.fromMap(original.toMap()).vpnGate.enabled,
+        isFalse,
+      );
       expect(VoidlineProfile.fromMap(enabled.toMap()).vpnGate, enabled.vpnGate);
       expect(networkSettingsChangedFields(original, enabled), ['vpn_gate']);
       const codec = ControlCodec();

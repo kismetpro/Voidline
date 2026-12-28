@@ -231,7 +231,8 @@ fn finish_registration(completion: Completion) -> Completion {
             // trusted cache path; retry never discovers a substitute or
             // re-enters MSI.
             let verified = std::env::current_exe().ok().is_some_and(|current| {
-                voidline_platform::windows_authenticode::verify_same_signer(&current, bundle).is_ok()
+                voidline_platform::windows_authenticode::verify_same_signer(&current, bundle)
+                    .is_ok()
             });
             if !verified {
                 13

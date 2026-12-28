@@ -52,7 +52,9 @@ void main() {
         RoutingRule.create('2001:db8::1', RoutingAction.proxy),
       ],
     );
-    final profile = VoidlineProfile.defaultProfile().copyWith(routing: settings);
+    final profile = VoidlineProfile.defaultProfile().copyWith(
+      routing: settings,
+    );
     expect(VoidlineProfile.fromMap(profile.toMap()).routing, settings);
     expect(decode(debugEncodeProfilePayload(profile)).routing, settings);
     expect(profile.resetAdvancedDefaults().routing, settings);

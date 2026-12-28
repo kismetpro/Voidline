@@ -13,7 +13,9 @@ use std::task::{Context, Poll};
 use tokio::io::{AsyncRead, AsyncWrite, DuplexStream, ReadBuf};
 use tokio::sync::Notify;
 use tokio_util::task::AbortOnDropHandle;
-use voidline_core::chain_exit::{ChainSource, ImportSecrets, ProxyAuthMode, ProxyExitConfiguration};
+use voidline_core::chain_exit::{
+    ChainSource, ImportSecrets, ProxyAuthMode, ProxyExitConfiguration,
+};
 use voidline_core::{AddressFamily, DataPlaneMode, ProxyDnsMode, Transport};
 
 struct MemoryStream(DuplexStream);

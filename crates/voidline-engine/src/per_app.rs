@@ -1,7 +1,7 @@
 //! User-local drafts and a separate, explicit session activation protocol.
+use uuid::Uuid;
 use voidline_core::{PerAppError, PerAppMode, PerAppProxySettings, per_app::PerAppDraft};
 use voidline_ipc::v1;
-use uuid::Uuid;
 
 use crate::{ControlService, ControlServiceError};
 

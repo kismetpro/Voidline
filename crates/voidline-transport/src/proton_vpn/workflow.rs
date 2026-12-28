@@ -10,6 +10,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{path::Path, sync::Arc};
 use tokio_util::sync::CancellationToken;
+use uuid::Uuid;
 use voidline_core::{
     chain_exit::{
         ChainSource,
@@ -17,7 +18,6 @@ use voidline_core::{
     },
     proton_vpn::{Record, Request, RevocationHandle, SessionSecrets, store::SessionStore},
 };
-use uuid::Uuid;
 use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
 #[derive(Deserialize, Zeroize, ZeroizeOnDrop)]

@@ -14,7 +14,11 @@ import 'ui_workflow_test.dart' show workflowHost;
 
 void main() {
   test('count persists through JSON, optional protobuf and reset', () {
-    for (var count = 1; count <= VoidlineProfile.maxMasqueConnections; count++) {
+    for (
+      var count = 1;
+      count <= VoidlineProfile.maxMasqueConnections;
+      count++
+    ) {
       final profile = VoidlineProfile.defaultProfile().copyWith(
         masqueConnections: count,
       );

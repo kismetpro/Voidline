@@ -36,7 +36,9 @@ void main() {
       expect(decode(bytes).ipPolicy, IpPolicy.ipv6Only);
       expect(VoidlineProfile.fromMap(v4.toMap()).warpIpv4Only, isTrue);
       expect(
-        VoidlineProfile.fromMap(v4.toMap()..remove('warp_ipv4_only')).warpIpv4Only,
+        VoidlineProfile.fromMap(
+          v4.toMap()..remove('warp_ipv4_only'),
+        ).warpIpv4Only,
         isFalse,
       );
       expect(

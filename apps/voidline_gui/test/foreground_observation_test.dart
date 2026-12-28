@@ -469,7 +469,10 @@ void main() {
           AppLifecycleState.resumed,
         );
         await tester.pumpWidget(
-          VoidlineBootstrap(engine: engine, builder: (_, _) => const SizedBox()),
+          VoidlineBootstrap(
+            engine: engine,
+            builder: (_, _) => const SizedBox(),
+          ),
         );
         await tester.pumpAndSettle();
         expect(engine.eventControllers, hasLength(1));

@@ -154,7 +154,8 @@ class _VpnGateChainEditorState extends State<VpnGateChainEditor>
   bool get _foreground => _appResumed && widget.active;
   bool _accepted = false;
   bool get _sceneDraft => widget.draftProfile != null;
-  VoidlineProfile get _profile => widget.draftProfile ?? _controller.activeProfile;
+  VoidlineProfile get _profile =>
+      widget.draftProfile ?? _controller.activeProfile;
   ScenarioGateLease? _borrowedReference(VpnGateSettings selection) {
     if (!_sceneDraft || !selection.hasSelection) return null;
     final references = [

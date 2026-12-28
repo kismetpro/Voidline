@@ -49,7 +49,8 @@ pub(super) fn hand_off_if_needed(already_delegated: bool) -> Result<bool, Uninst
     }
     let (_, current) = installed_location()?;
     let _lock = lock_executable(&current)?;
-    voidline_platform::windows_authenticode::verify_authenticode(&current).map_err(|_| refused())?;
+    voidline_platform::windows_authenticode::verify_authenticode(&current)
+        .map_err(|_| refused())?;
     let path = wide(current.to_str().ok_or_else(refused)?);
     // SAFETY: the signed installed helper is locked. The COM call copies
     // the terminated path and only ever forwards --desktop-confirmation.

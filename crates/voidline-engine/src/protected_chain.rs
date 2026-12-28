@@ -368,7 +368,10 @@ impl ControlService {
             };
             active.runtime.fail_gate(reason).await;
             if status.stage != GateStage::Error {
-                status.mark_error(reason, Some(voidline_core::vpngate::GateFailureSource::Local));
+                status.mark_error(
+                    reason,
+                    Some(voidline_core::vpngate::GateFailureSource::Local),
+                );
             }
             status.warp_stage = Some("disconnected".into());
             status.network = None;

@@ -23,7 +23,9 @@ impl Program {
             Self::Route => "/sbin/route",
             Self::Netstat => "/usr/sbin/netstat",
             Self::Ifconfig => "/sbin/ifconfig",
-            Self::InstalledAgent => "/Library/PrivilegedHelperTools/com.voidline.agent/voidline-agent",
+            Self::InstalledAgent => {
+                "/Library/PrivilegedHelperTools/com.voidline.agent/voidline-agent"
+            }
         }
     }
 }

@@ -26,7 +26,7 @@
       {
         "path": "openvpn/ssl/mssparms.hpp",
         "upstream_sha256": "ba4c5272bec81ea8aec0eb5863ee3a68ed799786b1afba950fa0eec62940d431",
-        "sha256": "c4a5e0f6a14129895a1c81618f161d8a9951e595dec4afa4a603c4b5d37f7286"
+        "sha256": "488e4104165376a0f05f62265b728db750424a2f950217c852fe7ec052f90c66"
       },
       {
         "path": "openvpn/ssl/proto.hpp",

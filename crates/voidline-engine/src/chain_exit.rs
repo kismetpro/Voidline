@@ -130,8 +130,8 @@ impl ControlService {
                 ControlServiceError::FeatureUnavailable("chain credential storage is unavailable")
             })?;
             #[cfg(target_os = "macos")]
-            let interactive =
-                request.action != "list" && voidline_platform::macos_keychain::interaction_allowed();
+            let interactive = request.action != "list"
+                && voidline_platform::macos_keychain::interaction_allowed();
             let work = move || {
                 let _transaction = store.lock_exclusive()?;
                 let latest = store.load_or_default()?;
@@ -152,8 +152,9 @@ impl ControlService {
                 ))
             };
             #[cfg(target_os = "macos")]
-            let work =
-                move || voidline_platform::macos_keychain::INTERACTIVE.sync_scope(interactive, work);
+            let work = move || {
+                voidline_platform::macos_keychain::INTERACTIVE.sync_scope(interactive, work)
+            };
             let result = tokio::task::spawn_blocking(work).await.map_err(|_| {
                 ControlServiceError::InvalidRequest("Chain storage worker failed".into())
             })??;

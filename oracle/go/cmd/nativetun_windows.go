@@ -5,9 +5,9 @@ package cmd
 import (
 	"fmt"
 
-	"github.com/kismetpro/Voidline/oracle/go/api"
-	"github.com/kismetpro/Voidline/oracle/go/config"
-	"github.com/kismetpro/Voidline/oracle/go/internal"
+	"github.com/Diniboy1123/usque/api"
+	"github.com/Diniboy1123/usque/config"
+	"github.com/Diniboy1123/usque/internal"
 	"golang.zx2c4.com/wireguard/tun"
 )
 
@@ -16,7 +16,7 @@ var longDescription = "Expose Warp as a native TUN device that accepts any IP tr
 
 func (t *tunDevice) create() (api.TunnelDevice, error) {
 	if t.name == "" {
-		t.name = "voidline"
+		t.name = "usque"
 	}
 
 	dev, err := tun.CreateTUN(t.name, t.mtu)

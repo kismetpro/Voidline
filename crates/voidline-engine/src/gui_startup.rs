@@ -1,6 +1,8 @@
 //! GUI-supplied, bounded startup observations. Never platform health evidence.
 use serde_json::{Value, json};
-use voidline_ipc::v1::{GuiStartupObservation, GuiStartupSource, GuiStartupStage, GuiStartupStatus};
+use voidline_ipc::v1::{
+    GuiStartupObservation, GuiStartupSource, GuiStartupStage, GuiStartupStatus,
+};
 
 pub(crate) fn summary(observation: Option<&GuiStartupObservation>) -> Value {
     let Some(value) = observation else {

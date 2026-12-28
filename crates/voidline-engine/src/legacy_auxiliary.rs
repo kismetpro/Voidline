@@ -237,9 +237,9 @@ fn publish(directory: &Path, name: &str, bytes: &[u8]) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use uuid::Uuid;
     use voidline_core::chain_exit::ChainExitSettings;
     use voidline_core::endpoint_subscriptions::EndpointSubscriptionStore;
-    use uuid::Uuid;
 
     fn custom(root: &Path, config: &AppConfig) -> ConfigStore {
         let store = ConfigStore::new(root.join("custom.json"))

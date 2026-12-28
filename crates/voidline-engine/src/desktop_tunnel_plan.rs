@@ -89,8 +89,9 @@ fn direct_region_policy(
         let literal = endpoint.address().map(|socket| socket.ip());
         dns |= literal.is_none()
             || (socks5
-                && literal
-                    .is_some_and(voidline_core::endpoint_subscriptions::is_usable_public_endpoint_ip));
+                && literal.is_some_and(
+                    voidline_core::endpoint_subscriptions::is_usable_public_endpoint_ip,
+                ));
         targets.push(agent_v1::RegionHelperTarget {
             address: literal.map(|ip| ip.to_string()).unwrap_or_default(),
             port: endpoint.port.into(),
@@ -127,7 +128,8 @@ pub(crate) fn tunnel_plan_from_assignment(
             && (profile.dns_mode == voidline_core::DnsMode::Tunnel
                 || profile.custom_chain().is_some())
         || profile.data_plane == voidline_core::DataPlaneMode::L4Proxy && !profile.chain_enabled();
-    let automatic_policy = (profile.endpoint.selection == voidline_core::EndpointSelection::Automatic
+    let automatic_policy = (profile.endpoint.selection
+        == voidline_core::EndpointSelection::Automatic
         && profile.endpoint.subscription_id.is_none())
     .then(|| {
         voidline_core::AutomaticEndpointPolicy::for_profile(

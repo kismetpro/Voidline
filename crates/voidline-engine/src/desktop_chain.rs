@@ -9,10 +9,10 @@ use ring::{
     rand::{SecureRandom, SystemRandom},
 };
 use std::sync::{Arc, Mutex};
+use uuid::Uuid;
 use voidline_core::chain_exit::{ImportError, store::ProfileCipher};
 use voidline_core::proton_vpn::store::{MAX_RECORD_CIPHERTEXT_BYTES, MAX_RECORD_PLAINTEXT_BYTES};
 use voidline_platform::{SecretRecord, SecretVault};
-use uuid::Uuid;
 use zeroize::Zeroizing;
 
 #[cfg(target_os = "linux")]

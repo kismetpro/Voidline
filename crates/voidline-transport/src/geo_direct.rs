@@ -1156,7 +1156,8 @@ mod tests {
     fn exhausted_rule_revision_still_distinguishes_changes_from_noop_transactions() {
         let mut policy = GeoDirectPolicy::disabled();
         policy.routing = Arc::new(super::LiveRouting::new(
-            super::RoutingSnapshot::new(&voidline_core::RoutingSettings::default(), u64::MAX).unwrap(),
+            super::RoutingSnapshot::new(&voidline_core::RoutingSettings::default(), u64::MAX)
+                .unwrap(),
         ));
         let prepared = policy
             .prepare_routing_update(&super::routing_test_profile(&[]))

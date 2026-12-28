@@ -11,8 +11,8 @@ use async_trait::async_trait;
 use thiserror::Error;
 use tokio::sync::{Mutex, Semaphore};
 use tracing::warn;
-use voidline_ipc::agent_v1;
 use uuid::Uuid;
+use voidline_ipc::agent_v1;
 
 use crate::{
     AuthenticatedCaller,

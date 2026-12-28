@@ -129,7 +129,9 @@ fn certificate_parser_and_client_key_binding_fail_closed() {
     assert!(certificates(&(CLIENT_CERT.to_owned() + "garbage")).is_err());
     assert!(certificates(&CLIENT_CERT.repeat(2)).is_err());
     assert!(certificates(&CLIENT_CERT.repeat(9)).is_err());
-    assert!(certificates(&"x".repeat(voidline_core::proton_vpn::MAX_CERTIFICATE_BYTES + 1)).is_err());
+    assert!(
+        certificates(&"x".repeat(voidline_core::proton_vpn::MAX_CERTIFICATE_BYTES + 1)).is_err()
+    );
     let mut credentials = credentials();
     assert!(tls_config(&credentials, ROOT_CA).is_ok());
     credentials.private_key_pkcs8 = Zeroizing::new(STANDARD.decode(SERVER_KEY_DER).unwrap());

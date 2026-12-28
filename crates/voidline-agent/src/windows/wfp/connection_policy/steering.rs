@@ -8,8 +8,8 @@ use std::{
     sync::Arc,
 };
 
-use voidline_platform::app_ingress::SourceLabels;
 use uuid::Uuid;
+use voidline_platform::app_ingress::SourceLabels;
 use windows_sys::{
     Win32::{
         Foundation::{FreeLibrary, HANDLE, HMODULE},

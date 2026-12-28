@@ -23,6 +23,7 @@ use std::sync::{
     Arc, Mutex,
     atomic::{AtomicU64, Ordering},
 };
+use uuid::Uuid;
 use voidline_core::{
     Profile,
     chain_exit::{
@@ -31,7 +32,6 @@ use voidline_core::{
     },
     proton_vpn::{Node, Request, store::SessionStore},
 };
-use uuid::Uuid;
 use zeroize::Zeroizing;
 
 pub(super) struct FixtureCipher;

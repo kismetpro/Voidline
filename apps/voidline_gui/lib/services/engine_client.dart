@@ -1236,7 +1236,8 @@ class MethodChannelEngineClient
         (map['profiles'] as List?)
             ?.whereType<Map<Object?, Object?>>()
             .map(
-              (value) => VoidlineProfile.fromMap(Map<String, Object?>.from(value)),
+              (value) =>
+                  VoidlineProfile.fromMap(Map<String, Object?>.from(value)),
             )
             .toList(growable: false) ??
         const <VoidlineProfile>[];

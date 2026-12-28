@@ -10,7 +10,10 @@ mod windows_probe {
     use async_trait::async_trait;
     use serde_json::json;
     use tokio_util::sync::CancellationToken;
-    use voidline_core::chain_exit::store::{ChainProfileStore, ProfileCipher, WindowsProfileCipher};
+    use uuid::Uuid;
+    use voidline_core::chain_exit::store::{
+        ChainProfileStore, ProfileCipher, WindowsProfileCipher,
+    };
     use voidline_core::chain_exit::{ChainSource, ImportSecrets};
     use voidline_core::{
         CongestionControlAlgorithm, ConsumerRegistrationClient, FrontendSettings, IpPolicy,
@@ -20,7 +23,6 @@ mod windows_probe {
         DataPlaneRuntime, DirectEgressLease, DirectProtocol, EndpointPinRefresher, GeoDirectPolicy,
         MasqueTlsIdentity, SocketHandle, SocketProtector, TransportError, VpnGateStart,
     };
-    use uuid::Uuid;
     use windows_sys::Win32::Networking::WinSock::{
         IP_UNICAST_IF, IPPROTO_IP, SOCKET, getsockname, getsockopt, setsockopt,
     };

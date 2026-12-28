@@ -15,8 +15,8 @@ use std::{
     process::Command,
     time::{Duration, Instant},
 };
-use voidline_ipc::agent_v1::{MacosSocketPurpose, TunnelPlan};
 use uuid::Uuid;
+use voidline_ipc::agent_v1::{MacosSocketPurpose, TunnelPlan};
 
 const DNS: [&str; 2] = ["198.18.0.1", "fd00::1"];
 const PHYSICAL_HTTPS: &str = "1.1.1.1:443";

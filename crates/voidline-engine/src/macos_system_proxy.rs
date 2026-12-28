@@ -13,9 +13,9 @@ use std::{
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
 };
+use uuid::Uuid;
 use voidline_core::chain_exit::store::ProfileCipher;
 use voidline_ipc::agent_v1::{self as p, macos_agent_request::Operation};
-use uuid::Uuid;
 #[cfg(test)]
 use zeroize::Zeroizing;
 

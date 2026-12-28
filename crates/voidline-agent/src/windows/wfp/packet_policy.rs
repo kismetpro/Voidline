@@ -169,7 +169,13 @@ mod tests {
             assert!(lan_rules(&[invalid.into()]).is_err(), "{invalid}");
         }
         assert!(lan_rules(&["192.168.1.1/32".into(), "192.168.1.1/32".into()]).is_err());
-        assert!(lan_rules(&vec![String::new(); voidline_core::config::MAX_LAN_BLOCKS + 1]).is_err());
+        assert!(
+            lan_rules(&vec![
+                String::new();
+                voidline_core::config::MAX_LAN_BLOCKS + 1
+            ])
+            .is_err()
+        );
     }
 
     #[test]

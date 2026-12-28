@@ -16,6 +16,7 @@ use tokio::sync::{Mutex, RwLock, Semaphore, broadcast};
 use tokio::task::JoinSet;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::AbortOnDropHandle;
+use uuid::Uuid;
 use voidline_core::endpoint_subscriptions::{
     ActiveProbeInfo, EndpointSubscription, EndpointSubscriptionCatalogFile,
     EndpointSubscriptionCommand, EndpointSubscriptionStore, MAX_ENDPOINT_SUBSCRIPTIONS,
@@ -38,7 +39,6 @@ use voidline_transport::{
     SocketProtector, SubscriptionProbeOutcome, probe_resolved_subscription_target,
     probe_subscription_endpoint,
 };
-use uuid::Uuid;
 
 use crate::{ControlService, ControlServiceError, ControlServiceState};
 
@@ -2561,7 +2561,8 @@ mod tests {
             "https://example.com/list",
         );
         let note = "中".repeat(voidline_core::endpoint_subscriptions::MAX_SUBSCRIPTION_NOTE_CHARS);
-        let body: String = (0..voidline_core::endpoint_subscriptions::MAX_ENDPOINTS_PER_SUBSCRIPTION)
+        let body: String = (0
+            ..voidline_core::endpoint_subscriptions::MAX_ENDPOINTS_PER_SUBSCRIPTION)
             .map(|index| format!("e{index}.example.com@{note}\n"))
             .collect();
         assert!(body.len() <= MAX_SUBSCRIPTION_BODY_BYTES);

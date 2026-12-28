@@ -1,8 +1,8 @@
 //! Inert scene transaction and acknowledgement tests; no native networking.
 use super::*;
+use uuid::Uuid;
 use voidline_core::scenarios::{ScenarioError, ScenarioSettings};
 use voidline_core::{Account, IdentityProvider, storage::ConfigStore};
-use uuid::Uuid;
 
 async fn fixture() -> (tempfile::TempDir, ControlService) {
     let directory = tempfile::tempdir().unwrap();
@@ -164,7 +164,10 @@ async fn disconnected_activation_commits_bound_account_and_settings_without_star
     assert!(response["state"]["applied_matches"].is_null());
     let saved = service.store.load().unwrap();
     assert_eq!(saved.active_profile_id, Some(bound));
-    assert_eq!(saved.network.transport, voidline_core::TransportPolicy::Http2);
+    assert_eq!(
+        saved.network.transport,
+        voidline_core::TransportPolicy::Http2
+    );
     assert_eq!(saved.network.kill_switch, before.network.kill_switch);
     assert_eq!(saved.last_scenario_switch.unwrap().operation_id, operation);
     assert!(service.data_plane.lock().await.is_none());
@@ -368,7 +371,10 @@ async fn restore_is_a_new_explicit_commit_and_preserves_new_global_preferences()
     let operation = Uuid::new_v4();
     request(&service,json!({"action":"restore","preview_token":restore["preview"]["preview_token"],"operation_id":operation})).await.unwrap();
     let saved = service.store.load().unwrap();
-    assert_eq!(saved.network.transport, voidline_core::TransportPolicy::Auto);
+    assert_eq!(
+        saved.network.transport,
+        voidline_core::TransportPolicy::Auto
+    );
     assert!(saved.network.auto_connect);
     assert!(saved.last_scenario_switch.unwrap().recovery_retired);
     assert!(service.data_plane.lock().await.is_none());
@@ -412,7 +418,10 @@ async fn reset_returns_to_custom_through_the_same_explicit_commit() {
     assert_eq!(response["can_restore"], true);
     let saved = service.store.load().unwrap();
     assert!(saved.scenario_selection.is_none());
-    assert_eq!(saved.network.transport, voidline_core::TransportPolicy::Auto);
+    assert_eq!(
+        saved.network.transport,
+        voidline_core::TransportPolicy::Auto
+    );
     assert!(saved.network.auto_connect);
     let record = saved.last_scenario_switch.unwrap();
     assert_eq!(record.operation_id, operation);
@@ -473,12 +482,16 @@ async fn hot_scene_changes_publish_confirmed_profile_and_keep_actual_session_alg
         service
             .update_config(move |config| {
                 if change_rules {
-                    config.network.routing.rules.push(voidline_core::RoutingRule {
-                        id: Uuid::new_v4(),
-                        kind: voidline_core::RoutingMatch::Domain,
-                        target: "blocked.example".into(),
-                        action: voidline_core::RoutingAction::Reject,
-                    });
+                    config
+                        .network
+                        .routing
+                        .rules
+                        .push(voidline_core::RoutingRule {
+                            id: Uuid::new_v4(),
+                            kind: voidline_core::RoutingMatch::Domain,
+                            target: "blocked.example".into(),
+                            action: voidline_core::RoutingAction::Reject,
+                        });
                 } else {
                     config.network.frontends.http = false;
                 }
@@ -559,12 +572,16 @@ async fn session_only_preferences_do_not_require_a_protected_scene_handoff() {
         if change_rules {
             service
                 .update_config(|config| {
-                    config.network.routing.rules.push(voidline_core::RoutingRule {
-                        id: Uuid::new_v4(),
-                        kind: voidline_core::RoutingMatch::Domain,
-                        target: "blocked.example".into(),
-                        action: voidline_core::RoutingAction::Reject,
-                    });
+                    config
+                        .network
+                        .routing
+                        .rules
+                        .push(voidline_core::RoutingRule {
+                            id: Uuid::new_v4(),
+                            kind: voidline_core::RoutingMatch::Domain,
+                            target: "blocked.example".into(),
+                            action: voidline_core::RoutingAction::Reject,
+                        });
                     Ok(())
                 })
                 .await

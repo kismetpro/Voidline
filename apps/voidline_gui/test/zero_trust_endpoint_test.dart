@@ -227,7 +227,10 @@ void main() {
         'endpoint.port',
       });
       expect(app.activeProfile.endpointIpv4, '192.0.2.45');
-      expect(app.sharedNetwork.endpointIpv4, VoidlineProfile.defaultEndpointIpv4);
+      expect(
+        app.sharedNetwork.endpointIpv4,
+        VoidlineProfile.defaultEndpointIpv4,
+      );
       expect(app.sharedNetwork.endpointSelection, EndpointSelection.automatic);
       await tester.tap(field('IPv6'));
       await tester.pumpAndSettle();

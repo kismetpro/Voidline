@@ -69,7 +69,9 @@ void main() {
 
   test('disabled Kill Switch survives a proto3 omitted bool', () {
     const codec = ControlCodec();
-    final profile = VoidlineProfile.defaultProfile().copyWith(killSwitch: false);
+    final profile = VoidlineProfile.defaultProfile().copyWith(
+      killSwitch: false,
+    );
     final catalog = ControlPayloadWriter()
       ..message(1, codec.encodeProfile(profile))
       ..string(2, profile.id);

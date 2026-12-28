@@ -219,7 +219,8 @@ impl SocketProtector for Protector {
         }
         let stale = || STALE_GENERATION_REASON.to_owned();
         let agent_generation = self.scope.agent_generation;
-        if !voidline_platform::app_ingress::eligible_target(remote) || !self.tun_direct_available() {
+        if !voidline_platform::app_ingress::eligible_target(remote) || !self.tun_direct_available()
+        {
             return Err(stale());
         }
         self.inner

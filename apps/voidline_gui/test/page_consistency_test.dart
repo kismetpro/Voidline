@@ -15,7 +15,10 @@ import 'package:voidline/ui/components.dart';
 
 import 'ui_workflow_test.dart' show WorkflowEngine, pumpWorkflow, workflowHost;
 
-final _work = VoidlineProfile.defaultProfile().copyWith(id: 'work', name: 'Work');
+final _work = VoidlineProfile.defaultProfile().copyWith(
+  id: 'work',
+  name: 'Work',
+);
 
 Future<AppController> _accounts(
   WidgetTester tester, {
