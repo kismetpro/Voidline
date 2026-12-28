@@ -1769,7 +1769,7 @@ impl DataPlaneRuntime {
     }
     pub async fn shutdown(&mut self) {
         self.cancel_immediately();
-        if let Some(mut gate) = self.gate.take() {
+        if let Some(gate) = self.gate.take() {
             gate.driver.cancel();
             // Both sides have already received cancellation and own separate
             // task trees. Join their cleanup together, while keeping the

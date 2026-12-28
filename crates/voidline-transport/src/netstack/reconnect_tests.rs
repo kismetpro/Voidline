@@ -331,15 +331,17 @@ fn regional_pin_retry_allows_one_transient_socket_protection_failure() {
         "2001:db8::2".parse().unwrap(),
     )
     .unwrap();
-    let mut profile = Profile::default();
-    profile.exit_region = Some(Box::new(voidline_core::exit_region::ExitRegionSettings {
-        enabled: true,
-        country: "JP".into(),
-        helper_source: None,
-        node: None,
-        custom: None,
-        direct: false,
-    }));
+    let profile = Profile {
+        exit_region: Some(Box::new(voidline_core::exit_region::ExitRegionSettings {
+            enabled: true,
+            country: "JP".into(),
+            helper_source: None,
+            node: None,
+            custom: None,
+            direct: false,
+        })),
+        ..Profile::default()
+    };
     let mut dial = DialIdentity::new(&profile, &identity);
     dial.refreshed = true;
     let error = TransportError::SocketProtection("transient".into());
