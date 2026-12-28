@@ -17,6 +17,11 @@ MAX_FAILED_RUNS = 20
 FAILURES = {"failure", "timed_out", "action_required", "startup_failure"}
 
 
+def workflow_name(name: str) -> str:
+    # Dev and Batch regression run titles append the branch, event and SHA.
+    return name.partition(" · ")[0]
+
+
 def api(endpoint: str) -> dict:
     gh = shutil.which("gh")
     if not gh:
@@ -45,7 +50,7 @@ def history(repository: str, branch: str, commits: list[str]) -> tuple[list[dict
                     "id": run["id"],
                     "attempt": run["run_attempt"],
                     "sha": run["head_sha"],
-                    "workflow": run["name"] or run["path"],
+                    "workflow": workflow_name(run["name"] or run["path"]),
                     "event": run["event"],
                     "status": run["conclusion"] or run["status"],
                 }
@@ -94,7 +99,7 @@ def collect(commits: list[str]) -> dict:
             "id": current,
             "attempt": int(os.environ["GITHUB_RUN_ATTEMPT"]),
             "sha": source,
-            "workflow": os.environ.get("GITHUB_WORKFLOW", "Dev"),
+            "workflow": workflow_name(os.environ.get("GITHUB_WORKFLOW", "Dev")),
             "event": os.environ["GITHUB_EVENT_NAME"],
             "status": "snapshot",
         }

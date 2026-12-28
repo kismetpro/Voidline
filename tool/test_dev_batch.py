@@ -18,6 +18,7 @@ ENV = {
     "GITHUB_SHA": "c" * 40,
     "GITHUB_RUN_ID": "11",
     "GITHUB_RUN_ATTEMPT": "2",
+    "GITHUB_WORKFLOW": f"Dev · {BRANCH} · pull_request · {LAST}",
     "GITHUB_EVENT_NAME": "pull_request",
     "DEV_JOBS": '{"flutter":{"result":"failure"},"android":{"result":"skipped"}}',
 }
@@ -30,7 +31,7 @@ def record(number, **updates):
         "head_sha": FIRST,
         "head_branch": BRANCH,
         "head_repository": {"full_name": REPO},
-        "name": "Dev",
+        "name": f"Dev · {BRANCH} · push · {FIRST}",
         "event": "push",
         "conclusion": "failure",
         "status": "completed",
@@ -78,6 +79,7 @@ class BatchHistoryTests(unittest.TestCase):
         markdown = dev_batch.render(report, "https://github.com/example/project")
         self.assertEqual(markdown.count("Test widgets"), 1)
         self.assertIn("| First seen | Occurrences | Job links |", markdown)
+        self.assertEqual(report["failure_groups"][0]["workflow"], "Dev")
         self.assertEqual(report["failure_groups"][0]["first_sha"], FIRST)
         self.assertEqual(report["failure_groups"][0]["count"], 2)
         self.assertNotIn("Flutter | widgets", markdown)
