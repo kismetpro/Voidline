@@ -161,7 +161,7 @@ class LinuxPackageTests(unittest.TestCase):
     def test_apprun_uses_only_individually_missing_desktop_libraries(self) -> None:
         with tempfile.TemporaryDirectory(prefix="usque appdir ") as directory:
             appdir = Path(directory)
-            payload = appdir / "usr/lib/usque"
+            payload = appdir / "usr/lib/voidline"
             launcher = appdir / "AppRun"
             source = (linux_package.ROOT / "packaging/linux/AppRun").read_text()
             # Redirect the host search into the fixture, including multiarch directories.
@@ -246,7 +246,7 @@ class LinuxPackageTests(unittest.TestCase):
                 linux_package.ROOT / "packaging/linux/AppRun", appdir / "AppRun", 0o755
             )
             linux_package.write(
-                appdir / "usr/lib/usque/usque",
+                appdir / "usr/lib/voidline/usque",
                 '#!/bin/sh\nprintf "%s\\n" "$GSETTINGS_SCHEMA_DIR" "$GTK_DATA_PREFIX" '
                 '"$XDG_DATA_DIRS" "$@"\n',
                 0o755,
@@ -296,7 +296,7 @@ class LinuxPackageTests(unittest.TestCase):
             doc = root / "doc"
             common = root / "common-licenses"
             original = Path("/usr/lib/libfixture.so.1")
-            copied = {appdir / "usr/lib/usque/lib/libfixture.so.1": original}
+            copied = {appdir / "usr/lib/voidline/lib/libfixture.so.1": original}
             license_text = "Fixture copyright. See /usr/share/common-licenses/LGPL-2.1.\n"
             linux_package.write(doc / "libfixture1/copyright", license_text)
             linux_package.write(common / "LGPL-2.1", "Fixture full license\n")
@@ -319,11 +319,11 @@ class LinuxPackageTests(unittest.TestCase):
                     "Fixture full license\n",
                 )
                 notices = json.loads(
-                    (appdir / "usr/share/doc/usque/bundled-distribution-files.json").read_text()
+                    (appdir / "usr/share/doc/voidline/bundled-distribution-files.json").read_text()
                 )
                 self.assertEqual(notices[0]["package"], "libfixture1:amd64")
                 self.assertEqual(notices[0]["version"], "1.2.3-1ubuntu1")
-                self.assertEqual(notices[0]["files"], ["usr/lib/usque/lib/libfixture.so.1"])
+                self.assertEqual(notices[0]["files"], ["usr/lib/voidline/lib/libfixture.so.1"])
                 (common / "LGPL-2.1").unlink()
                 with self.assertRaisesRegex(ValueError, "referenced distribution license"):
                     linux_package.bundle_distribution_licenses(appdir, copied, doc, common)
@@ -339,7 +339,7 @@ class LinuxPackageTests(unittest.TestCase):
                 doc = root / "doc"
                 common = root / "common-licenses"
                 original = Path("/usr/lib/libfixture.so.1")
-                copied = {appdir / "usr/lib/usque/lib/libfixture.so.1": original}
+                copied = {appdir / "usr/lib/voidline/lib/libfixture.so.1": original}
                 notice = f"Full license: /usr/share/common-licenses/{reference}.\n"
                 linux_package.write(doc / "libfixture1/copyright", notice)
                 linux_package.write(common / canonical, "Canonical full license\n")
@@ -403,14 +403,28 @@ class LinuxPackageTests(unittest.TestCase):
                         )
         self.assertNotIn("ostree", linux_package.preinstall("deb", "1.2.3"))
 
+    def test_host_install_provisions_a_separate_tun_service(self) -> None:
+        unit = (linux_package.ROOT / "packaging/linux/voidline-agent.service").read_text()
+        self.assertIn("ExecStart=/usr/lib/voidline/usque-agent --service", unit)
+        self.assertIn("DeviceAllow=/dev/net/tun rw", unit)
+        self.assertIn("NoNewPrivileges=yes", unit)
+        self.assertIn("RuntimeDirectory=voidline", unit)
+        self.assertIn("StateDirectory=voidline", unit)
+        self.assertIn("systemctl enable --now voidline-agent.service", linux_package.POSTINSTALL)
+        for hook in linux_package.rpm_scriptlets("0.0.2", "amd64", "0" * 64).values():
+            self.assertNotIn("/etc/usque/", hook)
+            self.assertNotIn("/usr/lib/usque/", hook)
+            self.assertNotIn("usque-agent.service", hook)
+            self.assertNotIn("setcap", hook)
+
     @unittest.skipUnless(sys.platform == "linux", "Linux scriptlet fixture")
     def test_offline_rpm_exact_record_and_engine_and_deferred_enablement(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            engine = root / "usr/lib/usque/usque-engine"
+            engine = root / "usr/lib/voidline/usque-engine"
             linux_package.write(engine, "engine", 0o755)
             digest = linux_package.record(root, "1.2.3", "amd64", "rpm")
-            record = root / "etc/usque/install.json"
+            record = root / "etc/voidline/install.json"
             original = record.read_bytes()
             hooks = linux_package.rpm_scriptlets("1.2.3", "amd64", digest)
 
@@ -420,7 +434,7 @@ class LinuxPackageTests(unittest.TestCase):
                 body = hooks[tag].split("; then\n", 1)[1].split("\n  exit 0\n", 1)[0]
                 body = (
                     body.replace('"/etc/', f'"{root}/etc/')
-                    .replace('"/usr/lib/usque/', f'"{root}/usr/lib/usque/')
+                    .replace('"/usr/lib/voidline/', f'"{root}/usr/lib/voidline/')
                     .replace('parent != "/"', f'parent != "{root}"')
                     .replace("info.st_uid != 0", "info.st_uid != os.getuid()")
                 )
@@ -429,8 +443,8 @@ class LinuxPackageTests(unittest.TestCase):
             offline("PREIN")
             offline("POSTIN")
             offline("POSTIN")
-            wants = root / "etc/systemd/system/multi-user.target.wants/usque-agent.service"
-            self.assertEqual(os.readlink(wants), "/usr/lib/systemd/system/usque-agent.service")
+            wants = root / "etc/systemd/system/multi-user.target.wants/voidline-agent.service"
+            self.assertEqual(os.readlink(wants), "/usr/lib/systemd/system/voidline-agent.service")
             wants.unlink()
             wants.symlink_to("foreign")
             with self.assertRaises(subprocess.CalledProcessError):
@@ -479,7 +493,7 @@ class LinuxPackageTests(unittest.TestCase):
             script = root / "hook"
             linux_package.write(
                 script,
-                linux_package.PREREMOVE.replace("/usr/lib/usque/usque-update", str(helper)),
+                linux_package.PREREMOVE.replace("/usr/lib/voidline/usque-update", str(helper)),
                 0o755,
             )
             for action in ("remove", "0", "upgrade", "1", "deconfigure"):
@@ -516,7 +530,7 @@ class LinuxPackageTests(unittest.TestCase):
     ) -> None:
         for architecture in linux_package.ARCHITECTURES:
             fields = {
-                "%{NAME}": "usque",
+                "%{NAME}": "voidline",
                 "%{VERSION}": "1.2.3",
                 "%{RELEASE}": "1",
                 "%{ARCH}": linux_package.ARCHITECTURES[architecture][1],
@@ -564,7 +578,7 @@ class LinuxPackageTests(unittest.TestCase):
                 tempfile.TemporaryDirectory() as directory,
             ):
                 root = Path(directory) / "root"
-                linux_package.write(root / "usr/lib/usque/usque-engine", "inert engine\n", 0o755)
+                linux_package.write(root / "usr/lib/voidline/usque-engine", "inert engine\n", 0o755)
                 archive = Path(directory) / "fixture.deb"
                 with patch.object(linux_package, "inspect_bundle"):
                     linux_package.build_deb(root, archive, "1.2.3", architecture)
@@ -577,7 +591,7 @@ class LinuxPackageTests(unittest.TestCase):
     def test_debian_round_trip_verifies_payload_and_maintainer_scripts(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / "root"
-            linux_package.write(root / "usr/lib/usque/usque-engine", "inert engine\n", 0o755)
+            linux_package.write(root / "usr/lib/voidline/usque-engine", "inert engine\n", 0o755)
             archive = Path(directory) / "fixture.deb"
             with patch.object(linux_package, "inspect_bundle"):
                 linux_package.build_deb(root, archive, "1.2.3-beta.1", "amd64")
@@ -586,10 +600,10 @@ class LinuxPackageTests(unittest.TestCase):
                     "1.2.3~beta.1",
                 )
                 self.assertEqual(
-                    json.loads((root / "etc/usque/install.json").read_text())["version"],
+                    json.loads((root / "etc/voidline/install.json").read_text())["version"],
                     "1.2.3-beta.1",
                 )
-                (root / "usr/lib/usque/usque-engine").write_text("changed engine\n")
+                (root / "usr/lib/voidline/usque-engine").write_text("changed engine\n")
                 with self.assertRaisesRegex(ValueError, "content differs"):
                     linux_package.inspect_archive(root, archive, "amd64", "deb")
                 (root / "DEBIAN/prerm").write_text("changed hook\n")

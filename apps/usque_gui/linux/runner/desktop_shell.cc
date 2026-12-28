@@ -191,7 +191,7 @@ bool trusted_file(const char* path, bool executable = false) {
 }
 
 FlValue* installation_record() {
-  constexpr const char* path = "/etc/usque/install.json";
+  constexpr const char* path = "/etc/voidline/install.json";
   if (!trusted_file(path)) return nullptr;
   const int fd = open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
   if (fd < 0) return nullptr;
@@ -216,7 +216,7 @@ bool compatible_record(FlValue* record) {
          fl_value_get_int(protocol) == 3 &&
          schema != nullptr && fl_value_get_type(schema) == FL_VALUE_TYPE_INT &&
          fl_value_get_int(schema) == 1 &&
-         trusted_file("/usr/lib/usque/usque-engine", true);
+         trusted_file("/usr/lib/voidline/usque-engine", true);
 }
 
 void quit_finished(GObject* source, GAsyncResult* result, gpointer data) {
@@ -721,22 +721,22 @@ void method_call(FlMethodChannel*, FlMethodCall* call, gpointer data) {
       g_autofree gchar* executable = g_file_read_link("/proc/self/exe", nullptr);
       const bool appimage_bundle = appdir != nullptr && appdir[0] == '/' &&
           executable != nullptr &&
-          std::string(executable) == std::string(appdir) + "/usr/lib/usque/usque";
+          std::string(executable) == std::string(appdir) + "/usr/lib/voidline/usque";
       FlValue* state = fl_value_new_map();
       // Observations only. Existence of a socket is not an authenticated
       // connection, and failed metadata reads are not evidence of absence.
       struct stat metadata {};
       const bool ostree = lstat("/run/ostree-booted", &metadata) == 0;
       put(state, "ostree", fl_value_new_bool(ostree));
-      if (lstat("/run/usque", &metadata) != 0) {
+      if (lstat("/run/voidline", &metadata) != 0) {
         if (errno == ENOENT) put(state, "runtime_missing", fl_value_new_bool(true));
       } else if (S_ISDIR(metadata.st_mode) && metadata.st_uid == 0 &&
                  (metadata.st_mode & 0022) == 0 &&
-                 lstat("/run/usque/agent.sock", &metadata) != 0 && errno == ENOENT) {
+                 lstat("/run/voidline/agent.sock", &metadata) != 0 && errno == ENOENT) {
         put(state, "socket_missing", fl_value_new_bool(true));
       }
       const bool compatible = compatible_record(record);
-      const bool can_repair = record != nullptr && trusted_file("/usr/lib/usque/usque-update", true);
+      const bool can_repair = record != nullptr && trusted_file("/usr/lib/voidline/usque-update", true);
       const bool installed_appimage = can_repair && strcmp(string(record, "format"), "appimage") == 0;
       put(state, "installed", fl_value_new_bool(record != nullptr));
       put(state, "compatible", fl_value_new_bool(compatible));
@@ -749,7 +749,7 @@ void method_call(FlMethodChannel*, FlMethodCall* call, gpointer data) {
     read_async(call, [] {
     g_autoptr(FlValue) record = installation_record();
     return compatible_record(record)
-        ? fl_value_new_string("/usr/lib/usque/usque-engine") : fl_value_new_null();
+        ? fl_value_new_string("/usr/lib/voidline/usque-engine") : fl_value_new_null();
     });
   } else if (strcmp(method, "platformPreferences") == 0) {
     after_files(self, call, [self, call] { read_async(call, [] {
@@ -922,7 +922,7 @@ gboolean window_state(GtkWidget* widget, GdkEvent* event, gpointer data) {
 
 void load_shell_files(Shell* self) {
   struct Files {
-    std::string directory, executable = "usque";
+    std::string directory;
     GKeyFile* preferences = g_key_file_new();
     GdkPixbuf* icon = nullptr;
     bool valid = false;
@@ -939,7 +939,7 @@ void load_shell_files(Shell* self) {
         self->preferences_valid = files->valid;
         self->icon = files->icon ? GDK_PIXBUF(g_object_ref(files->icon)) : nullptr;
         self->shared_preferences = std::make_unique<UsqueLinuxPreferencesStore>(
-            g_get_user_data_dir(), APPLICATION_ID, files->executable);
+            g_get_user_data_dir(), APPLICATION_ID, "voidline");
         self->close_to_tray = files->valid && g_key_file_get_boolean(self->preferences, "Window", "close-to-tray", nullptr);
         self->files_ready = true;
         if (!self->window_touched) {
@@ -961,10 +961,6 @@ void load_shell_files(Shell* self) {
     g_autofree gchar* executable = g_file_read_link("/proc/self/exe", nullptr);
     if (executable) {
       g_autofree gchar* directory = g_path_get_dirname(executable);
-      g_autofree gchar* name = g_path_get_basename(executable);
-      files->executable = name;
-      auto dot = files->executable.rfind('.');
-      if (dot != std::string::npos && dot != 0) files->executable.resize(dot);
       auto path = std::string(directory) + "/data/flutter_assets/assets/branding/usque-ui-icon.png";
       files->icon = gdk_pixbuf_new_from_file_at_scale(path.c_str(), 32, 32, TRUE, nullptr);
     }
@@ -1004,7 +1000,7 @@ void usque_register_desktop_shell(GtkApplication* application, GtkWindow* window
 #ifdef USQUE_XDG_ACTIVATION
   shell->wayland_activation.Watch(window);
 #endif
-  shell->directory = std::string(g_get_user_config_dir()) + "/usque";
+  shell->directory = std::string(g_get_user_config_dir()) + "/voidline";
   shell->preferences = g_key_file_new();
   shell->preferences_writer = std::make_unique<UsquePreferencesWriter>(
       shell->directory + "/" + kPreferences);

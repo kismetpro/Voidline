@@ -110,8 +110,8 @@ class DesktopEngineClient
       );
     }
     final helper = install && !state.installed
-        ? '$bundle/usr/lib/usque/usque-update'
-        : '/usr/lib/usque/usque-update';
+        ? '$bundle/usr/lib/voidline/usque-update'
+        : '/usr/lib/voidline/usque-update';
     final result = await Process.run('/usr/bin/pkexec', [
       helper,
       if (install) ...[
@@ -1326,11 +1326,11 @@ class DesktopEngineClient
     if (Platform.isLinux) {
       final configured = Platform.environment['XDG_CACHE_HOME'];
       if (configured != null && configured.startsWith('/')) {
-        return '$configured/usque/updates';
+        return '$configured/voidline/updates';
       }
       final home = Platform.environment['HOME'];
       if (home != null && home.startsWith('/')) {
-        return '$home/.cache/usque/updates';
+        return '$home/.cache/voidline/updates';
       }
       throw const EngineException(
         'UPDATE_STORAGE_UNAVAILABLE',

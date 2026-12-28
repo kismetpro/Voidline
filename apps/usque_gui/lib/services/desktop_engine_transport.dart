@@ -528,16 +528,16 @@ class DesktopEngineTransport {
         '$pid',
       ],
     ];
+    final installedLinuxEngine =
+        Platform.isLinux && executable == '/usr/lib/voidline/usque-engine';
     final process = await Process.start(
       executable,
       arguments,
       mode: ProcessStartMode.normal,
-      environment:
-          Platform.isLinux && executable == '/usr/lib/usque/usque-engine'
+      environment: installedLinuxEngine
           ? linuxInstalledEngineEnvironment(Platform.environment)
           : null,
-      includeParentEnvironment:
-          !(Platform.isLinux && executable == '/usr/lib/usque/usque-engine'),
+      includeParentEnvironment: !installedLinuxEngine,
     );
     final stderrCapture = _BoundedStderrCapture();
     final stderrDone = Completer<void>();
@@ -800,13 +800,13 @@ String _macSocketPath() {
 String linuxConfigPath(Map<String, String> environment) {
   final configured = environment['XDG_CONFIG_HOME'];
   if (configured != null && configured.startsWith('/')) {
-    return '$configured/usque/config.json';
+    return '$configured/voidline/config.json';
   }
   final home = environment['HOME'];
   if (home == null || !home.startsWith('/')) {
     throw const EngineException('APP_DATA_UNAVAILABLE', 'HOME is unavailable.');
   }
-  return '$home/.config/usque/config.json';
+  return '$home/.config/voidline/config.json';
 }
 
 /// The Engine creates and verifies its private 0700 runtime directory. The
@@ -826,7 +826,7 @@ String linuxSocketPath(Map<String, String> environment, {int? effectiveUid}) {
       'The user session has no absolute XDG_RUNTIME_DIR.',
     );
   }
-  final path = '$runtime/usque/engine-v1.sock';
+  final path = '$runtime/voidline/engine-v1.sock';
   if (utf8.encode('$path.events').length >= 108) {
     throw const EngineException(
       'APP_DATA_UNAVAILABLE',

@@ -19,13 +19,13 @@ GitHub Releases for published versions. Filenames use the release version in pla
 
 | Host | AppImage | Debian package | RPM package |
 | --- | --- | --- | --- |
-| Generic x86-64 | `usque-vX.Y.Z-linux-amd64.AppImage` | `usque-vX.Y.Z-linux-amd64.deb` (`amd64`) | `usque-vX.Y.Z-linux-amd64.rpm` (`x86_64`) |
-| ARM64 | `usque-vX.Y.Z-linux-arm64.AppImage` | `usque-vX.Y.Z-linux-arm64.deb` (`arm64`) | `usque-vX.Y.Z-linux-arm64.rpm` (`aarch64`) |
+| Generic x86-64 | `voidline-vX.Y.Z-linux-amd64.AppImage` | `voidline-vX.Y.Z-linux-amd64.deb` (`amd64`) | `voidline-vX.Y.Z-linux-amd64.rpm` (`x86_64`) |
+| ARM64 | `voidline-vX.Y.Z-linux-arm64.AppImage` | `voidline-vX.Y.Z-linux-arm64.deb` (`arm64`) | `voidline-vX.Y.Z-linux-arm64.rpm` (`aarch64`) |
 
 Use only files attached to the matching official GitHub Release. Compare the
 package hash with `SHA256SUMS` and GitHub's asset digest. Linux also has a signed
 manifest for each architecture, for example
-`usque-vX.Y.Z-linux-amd64.manifest.json` and its raw 64-byte `.sig` file.
+`voidline-vX.Y.Z-linux-amd64.manifest.json` and its raw 64-byte `.sig` file.
 The stable Ed25519 public key is checked in at
 [release-public-key.hex](../packaging/linux/release-public-key.hex). Obtain
 that public key through the trusted source repository; never accept a different
@@ -37,8 +37,8 @@ AppImage or installing anything:
 
 ```shell
 python3 -c 'from pathlib import Path; key=Path("release-public-key.hex").read_text().strip(); assert len(key)==64; Path("usque-public.der").write_bytes(bytes.fromhex("302a300506032b6570032100"+key))'
-openssl pkeyutl -verify -pubin -keyform DER -inkey usque-public.der -rawin -in usque-vX.Y.Z-linux-amd64.manifest.json -sigfile usque-vX.Y.Z-linux-amd64.manifest.json.sig
-sha256sum usque-vX.Y.Z-linux-amd64.AppImage
+openssl pkeyutl -verify -pubin -keyform DER -inkey usque-public.der -rawin -in voidline-vX.Y.Z-linux-amd64.manifest.json -sigfile voidline-vX.Y.Z-linux-amd64.manifest.json.sig
+sha256sum voidline-vX.Y.Z-linux-amd64.AppImage
 ```
 
 Require `Signature Verified Successfully`, then compare the complete package
@@ -56,28 +56,43 @@ are rejected. Do not edit the version record to bypass these checks.
 ## Install and start
 
 For Debian/Ubuntu, install the verified `.deb` with the system package manager;
-on Fedora, install the verified `.rpm`. The packages install a root-owned
-service and a normal user desktop application. Installing or starting the
-service does not connect a VPN. Launch **Usque**, finish the terms/account
-steps, and connect explicitly from Home.
+on Fedora, install the verified `.rpm`. Installing the package once with
+administrator approval enables `voidline-agent.service` at boot. Run `voidline`
+as your desktop user. TUN starts through the authenticated Agent without sudo,
+setcap on the GUI/Engine, or a desktop-wide DNS permission. Installing the
+service does not connect a VPN. A standalone AppImage still requires explicit
+approval to install the service. Repair and package changes are privileged.
+
+### Moving from a package named usque
+
+The `voidline` package has its own Agent, installation record, configuration
+(`$XDG_CONFIG_HOME/voidline` or `~/.config/voidline`), runtime sockets and
+Secret Service namespace. It does not remove or downgrade upstream `usque`.
+Before moving, disconnect and quit the other client. Do not run both tunnels
+or system proxies at once. Export accounts explicitly in the old client and
+import them in Voidline; protect the plaintext export and delete it after
+use. Recreate network settings separately. Do not copy the Agent journal or
+edit installation records. If an older **Voidline** build used the package
+name `usque`, first remove that build with the package manager after backup:
+it owns the same desktop entry and policy as this one.
 
 ### Fedora Atomic desktops
 
 On an rpm-ostree system such as Silverblue or Kinoite, use a verified RPM
 containing the offline deployment support described here. The v0.4.0 RPM
 predates this change. From the download directory, run
-`sudo rpm-ostree install ./usque-vX.Y.Z-linux-amd64.rpm` with the exact
+`sudo rpm-ostree install ./voidline-vX.Y.Z-linux-amd64.rpm` with the exact
 filename for your architecture. Review `rpm-ostree status` and reboot into
 the new deployment. The package supplies the default service enablement
 link. systemd creates the runtime and state directories at service startup.
-Check `systemctl status usque-agent.service` after boot. A deployment
+Check `systemctl status voidline-agent.service` after boot. A deployment
 being composed cannot start or stop the service on the running system.
 
 Use rpm-ostree to replace the layered RPM, then reboot. The in-app RPM
 installer cannot use dnf on an OSTree deployment. Before changing or
 removing the deployment, disconnect, let recovery finish and quit Usque.
 If cleanup fails, keep the current deployment and its journal until
-recovery succeeds. For removal use `sudo rpm-ostree uninstall usque` and
+recovery succeeds. For removal use `sudo rpm-ostree uninstall voidline` and
 reboot. Offline package hooks have no access to the live recovery journal.
 Keep the same installation format and do not downgrade.
 
@@ -91,7 +106,7 @@ can perform account and local-proxy work without copying a service into the
 system. Use **Background service → Install service** in setup or
 Settings to authorize the privileged service installation. Cancelled
 authorization leaves the action available to retry. The installed service runs
-from `/usr/lib/usque`, never the temporary AppImage mount. Restart Usque after
+from `/usr/lib/voidline`, never the temporary AppImage mount. Restart Usque after
 installing or repairing the service so the desktop selects the matching,
 trusted Engine from that fixed directory.
 
@@ -116,7 +131,7 @@ directory and use the service repair/install flow when a version mismatch is
 reported.
 
 Do not mix AppImage service installations, deb and rpm. The protected
-`/etc/usque/install.json` record identifies the format, architecture, protocol,
+`/etc/voidline/install.json` record identifies the format, architecture, protocol,
 version and installed Engine digest. Change formats only after removing the
 existing system installation; personal data is kept separately.
 
@@ -149,7 +164,7 @@ Engine communicate in a private `0700` directory below `XDG_RUNTIME_DIR`, with
 control channel. Login autostart is a current-user desktop entry; auto-connect
 occurs only after the application starts and credentials are available.
 
-Start Usque as the desktop user, not as root or with `sudo`. The Agent rejects
+Start Voidline as the desktop user, not as root or with `sudo`. The Agent rejects
 an Engine running as root, so the window reports this, or a session without an
 absolute `XDG_RUNTIME_DIR`, instead of starting the Engine.
 
@@ -227,7 +242,7 @@ mode again.
 When TUN fails before the endpoint handshake, check **Settings → Background
 service**. A missing runtime directory, missing socket, refused connection
 and failed Agent handshake have separate messages. Check
-`systemctl status usque-agent.service` and `journalctl -b -u usque-agent.service`.
+`systemctl status voidline-agent.service` and `journalctl -b -u voidline-agent.service`.
 A missing socket alone does not establish that the package is absent.
 Use the installation steps above if the service is missing. If the installed
 version is incompatible, update the matching package and restart Usque.
@@ -245,13 +260,13 @@ service**. Authorization or package-manager lock failures can be retried. A
 missing or incompatible deb/rpm installation requires reinstalling the same
 verified package format with its package manager.
 
-When the Agent refuses an Engine connection, `journalctl -u usque-agent` records
+When the Agent refuses an Engine connection, `journalctl -u voidline-agent` records
 a `Linux Agent connection rejected` warning. It contains the stage, a fixed
 `linux_agent_rejection` code such as `trusted_file_links` or
 `engine_executable`, and an OS error number when one applies. It never contains
 paths, process identifiers, environment values or mapping names.
 
-Linux network recovery has its own protected journal under `/var/lib/usque`.
+Linux network recovery has its own protected journal under `/var/lib/voidline`.
 The service also appends `agent-panic-v1.jsonl` there when it panics: the Agent
 version, thread label and sanitized source location only (at most 16 KiB, never
 the panic message). journald keeps the full standard-error report.
@@ -310,7 +325,7 @@ AppImage includes GTK's own schema database, static resources and fallback
 icons, while retaining the desktop's MIME and theme search paths. Copied
 distribution libraries and resources retain their copyright texts and referenced
 licenses. Their source package versions and file mapping are recorded inside
-the image at `usr/share/doc/usque/bundled-distribution-files.json`.
+the image at `usr/share/doc/voidline/bundled-distribution-files.json`.
 
 On a matching baseline build node, after the exact Rust and Flutter release
 builds, the compile-only packaging command is:

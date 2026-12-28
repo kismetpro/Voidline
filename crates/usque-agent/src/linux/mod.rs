@@ -12,7 +12,7 @@ pub mod network;
 pub mod server;
 pub mod transport;
 
-pub const SOCKET_PATH: &str = "/run/usque/agent.sock";
-pub const INSTALL_RECORD_PATH: &str = "/etc/usque/install.json";
-pub const ENGINE_PATH: &str = "/usr/lib/usque/usque-engine";
-pub const JOURNAL_PATH: &str = "/var/lib/usque/agent-linux.json";
+pub const SOCKET_PATH: &str = "/run/voidline/agent.sock";
+pub const INSTALL_RECORD_PATH: &str = "/etc/voidline/install.json";
+pub const ENGINE_PATH: &str = "/usr/lib/voidline/usque-engine";
+pub const JOURNAL_PATH: &str = "/var/lib/voidline/agent-linux.json";

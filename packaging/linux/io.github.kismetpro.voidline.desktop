@@ -2,7 +2,7 @@
 Type=Application
 Name=Voidline
 Comment=Desktop client compatible with Cloudflare WARP
-Exec=usque %u
+Exec=voidline %u
 Icon=io.github.kismetpro.voidline
 Terminal=false
 Categories=Network;

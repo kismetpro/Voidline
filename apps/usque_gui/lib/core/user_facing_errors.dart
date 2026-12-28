@@ -126,7 +126,7 @@ String userFacingFailure(
         serviceCode == 'LINUX_SERVICE_INCOMPATIBLE') {
       return hint;
     }
-    return '$hint\nsystemctl status usque-agent.service';
+    return '$hint\nsystemctl status voidline-agent.service';
   }
   final proton = protonConnectionFailure(strings, code);
   if (proton != null) {

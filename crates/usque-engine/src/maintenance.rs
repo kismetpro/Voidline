@@ -1179,7 +1179,7 @@ mod tests {
             assert!(zip.contains("detail_availability"));
             assert!(zip.contains("startup_attempt"));
             assert!(zip.contains("service_at_export"));
-            assert!(!zip.contains("/run/usque/"));
+            assert!(!zip.contains("/run/voidline/"));
             assert!(zip.contains("platform-health.json"));
         }
     }

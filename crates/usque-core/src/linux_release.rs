@@ -16,10 +16,10 @@ pub const MAX_PACKAGE_BYTES: u64 = 512 * 1024 * 1024;
 pub const PROTOCOL_VERSION: u32 = 3;
 pub const INSTALL_FORMATS: [&str; 3] = ["AppImage", "deb", "rpm"];
 pub const SERVICE_FILES: [&str; 5] = [
-    "usr/lib/usque/usque-agent",
-    "usr/lib/usque/usque-engine",
-    "usr/lib/usque/usque-update",
-    "usr/lib/systemd/system/usque-agent.service",
+    "usr/lib/voidline/usque-agent",
+    "usr/lib/voidline/usque-engine",
+    "usr/lib/voidline/usque-update",
+    "usr/lib/systemd/system/voidline-agent.service",
     "usr/share/polkit-1/actions/io.github.kismetpro.voidline.policy",
 ];
 
@@ -95,7 +95,7 @@ pub fn read_install_record() -> Result<Option<InstallRecord>, ReleaseError> {
         fs::OpenOptions,
         os::unix::fs::{MetadataExt, OpenOptionsExt},
     };
-    let parent = match std::fs::symlink_metadata("/etc/usque") {
+    let parent = match std::fs::symlink_metadata("/etc/voidline") {
         Ok(parent) => parent,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(error.into()),
@@ -106,7 +106,7 @@ pub fn read_install_record() -> Result<Option<InstallRecord>, ReleaseError> {
     let file = match OpenOptions::new()
         .read(true)
         .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
-        .open("/etc/usque/install.json")
+        .open("/etc/voidline/install.json")
     {
         Ok(file) => file,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),

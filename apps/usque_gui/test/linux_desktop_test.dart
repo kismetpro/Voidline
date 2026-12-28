@@ -200,11 +200,11 @@ void main() {
   test('Linux XDG paths reject unsafe runtime and ignore relative config', () {
     expect(
       linuxConfigPath({'XDG_CONFIG_HOME': '/config', 'HOME': '/home/user'}),
-      '/config/usque/config.json',
+      '/config/voidline/config.json',
     );
     expect(
       linuxConfigPath({'XDG_CONFIG_HOME': '../config', 'HOME': '/home/user'}),
-      '/home/user/.config/usque/config.json',
+      '/home/user/.config/voidline/config.json',
     );
     for (final (environment, uid) in <(Map<String, String>, int?)>[
       ({}, 1000),
@@ -226,13 +226,13 @@ void main() {
     }
     expect(
       linuxSocketPath({'XDG_RUNTIME_DIR': '/run/user/1000'}),
-      '/run/user/1000/usque/engine-v1.sock',
+      '/run/user/1000/voidline/engine-v1.sock',
     );
     expect(
       linuxSocketPath({
         'XDG_RUNTIME_DIR': '/run/user/1000',
       }, effectiveUid: 1000),
-      '/run/user/1000/usque/engine-v1.sock',
+      '/run/user/1000/voidline/engine-v1.sock',
     );
     expect(
       () => linuxSocketPath({'XDG_RUNTIME_DIR': '/${'x' * 100}'}),

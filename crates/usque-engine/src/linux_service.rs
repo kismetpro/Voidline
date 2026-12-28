@@ -43,12 +43,12 @@ pub(crate) fn observe() -> Observation {
         Ok(None) => ("absent", None),
         Err(_) => ("unverified", None),
     };
-    let runtime_directory = present("/run/usque", |m| m.is_dir() && m.mode() & 0o022 == 0);
+    let runtime_directory = present("/run/voidline", |m| m.is_dir() && m.mode() & 0o022 == 0);
     Observation {
         ostree: Path::new("/run/ostree-booted").try_exists().ok(),
         installation,
         compatible_record,
-        agent_file: present("/usr/lib/usque/usque-agent", |m| {
+        agent_file: present("/usr/lib/voidline/usque-agent", |m| {
             m.is_file() && m.mode() & 0o022 == 0 && m.mode() & 0o111 != 0
         }),
         runtime_directory,

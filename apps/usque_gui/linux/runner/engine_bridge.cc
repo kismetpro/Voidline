@@ -43,7 +43,7 @@ bool parse_peer(FlValue* args, std::string* path, pid_t* pid) {
   *pid = static_cast<pid_t>(fl_value_get_int(process));
   const char* runtime = g_getenv("XDG_RUNTIME_DIR");
   if (runtime == nullptr || runtime[0] != '/') return false;
-  const std::string base = std::string(runtime) + "/usque/engine-v1.sock";
+  const std::string base = std::string(runtime) + "/voidline/engine-v1.sock";
   return (*path == base || *path == base + ".events") &&
          path->size() < sizeof(sockaddr_un::sun_path);
 }

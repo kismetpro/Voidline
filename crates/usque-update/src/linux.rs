@@ -20,9 +20,10 @@ use usque_core::linux_release::{
     self, Entry, InstallRecord, MAX_MANIFEST_BYTES, Manifest, ReleaseError, SERVICE_FILES,
 };
 
-const HELPER: &str = "/usr/lib/usque/usque-update";
-const RECORD: &str = "/etc/usque/install.json";
-const STAGING: &str = "/var/lib/usque/maintenance";
+const HELPER: &str = "/usr/lib/voidline/usque-update";
+const RECORD: &str = "/etc/voidline/install.json";
+const STAGING: &str = "/var/lib/voidline/maintenance";
+const AGENT_SERVICE: &str = "voidline-agent.service";
 
 mod transaction;
 
@@ -90,7 +91,7 @@ pub fn run() -> Result<(), Error> {
         require_root()?;
         let record = linux_release::read_install_record()?.ok_or(Error::Installation)?;
         record.validate()?;
-        root_command("/usr/lib/usque/usque-agent", &["--validate-only"])?;
+        root_command("/usr/lib/voidline/usque-agent", &["--validate-only"])?;
         return maintain_existing(true, false, false);
     }
     if args.prepare_remove || args.remove_service {
@@ -283,7 +284,7 @@ fn private_root_directory(path: &Path) -> Result<(), Error> {
 }
 
 fn private_state_directory(path: &Path) -> bool {
-    path == Path::new("/var/lib/usque") || path == Path::new(STAGING)
+    path == Path::new("/var/lib/voidline") || path == Path::new(STAGING)
 }
 
 fn root_command(executable: &str, arguments: &[&str]) -> Result<(), Error> {
@@ -307,10 +308,10 @@ fn recover_service(
 ) -> Result<(), Error> {
     // A package manager may have restarted the old unit after a failed
     // pre-removal hook. Its live Agent owns the same lock as --recover-state.
-    run("/usr/bin/systemctl", &["stop", "usque-agent.service"])?;
-    run("/usr/lib/usque/usque-agent", &["--recover-state"])?;
+    run("/usr/bin/systemctl", &["stop", AGENT_SERVICE])?;
+    run("/usr/lib/voidline/usque-agent", &["--recover-state"])?;
     if restart {
-        run("/usr/bin/systemctl", &["start", "usque-agent.service"])?;
+        run("/usr/bin/systemctl", &["start", AGENT_SERVICE])?;
     }
     Ok(())
 }
@@ -348,10 +349,7 @@ impl transaction::Lifecycle for NativeLifecycle {
     fn enable(&mut self, enabled: bool) -> Result<(), Error> {
         root_command(
             "/usr/bin/systemctl",
-            &[
-                if enabled { "enable" } else { "disable" },
-                "usque-agent.service",
-            ],
+            &[if enabled { "enable" } else { "disable" }, AGENT_SERVICE],
         )
     }
     fn start_previous(&mut self) -> Result<(), Error> {
@@ -361,7 +359,7 @@ impl transaction::Lifecycle for NativeLifecycle {
 
 fn service_state(operation: &str) -> Result<bool, Error> {
     let status = Command::new("/usr/bin/systemctl")
-        .args([operation, "--quiet", "usque-agent.service"])
+        .args([operation, "--quiet", AGENT_SERVICE])
         .env_clear()
         .env("PATH", "/usr/sbin:/usr/bin:/sbin:/bin")
         .env("LANG", "C.UTF-8")
@@ -404,7 +402,7 @@ fn maintain_existing(repair: bool, remove: bool, disable: bool) -> Result<(), Er
         prepare_remove()?;
         if remove || disable {
             transaction.before_enablement()?;
-            root_command("/usr/bin/systemctl", &["disable", "usque-agent.service"])?;
+            root_command("/usr/bin/systemctl", &["disable", AGENT_SERVICE])?;
         }
         if remove {
             for name in SERVICE_FILES {
@@ -417,10 +415,7 @@ fn maintain_existing(repair: bool, remove: bool, disable: bool) -> Result<(), Er
         }
         if repair {
             transaction.before_start()?;
-            root_command(
-                "/usr/bin/systemctl",
-                &["enable", "--now", "usque-agent.service"],
-            )?;
+            root_command("/usr/bin/systemctl", &["enable", "--now", AGENT_SERVICE])?;
         }
         transaction.commit()
     })();
@@ -461,10 +456,7 @@ fn install_service(bundle: &Path) -> Result<(), Error> {
         publish_service(&manifest, &mut transaction)?;
         root_command("/usr/bin/systemctl", &["daemon-reload"])?;
         transaction.before_start()?;
-        root_command(
-            "/usr/bin/systemctl",
-            &["enable", "--now", "usque-agent.service"],
-        )?;
+        root_command("/usr/bin/systemctl", &["enable", "--now", AGENT_SERVICE])?;
         transaction.commit()
     })();
     finish_transaction(result)
@@ -552,7 +544,7 @@ fn publish_service(
 ) -> Result<(), Error> {
     let staging = transaction.stage_path();
     for (index, entry) in manifest.entries.iter().enumerate() {
-        let mode = if entry.name.starts_with("usr/lib/usque/") {
+        let mode = if entry.name.starts_with("usr/lib/voidline/") {
             0o755
         } else {
             0o644
@@ -567,7 +559,10 @@ fn publish_service(
         protocol_version: manifest.protocol_version,
         format: "appimage".into(),
         architecture: manifest.architecture.clone(),
-        engine_sha256: manifest.entry("usr/lib/usque/usque-engine")?.sha256.clone(),
+        engine_sha256: manifest
+            .entry("usr/lib/voidline/usque-engine")?
+            .sha256
+            .clone(),
     };
     let path = staging.join("candidate-record");
     let mut file = OpenOptions::new()
@@ -730,10 +725,10 @@ mod tests {
             let mut calls = Vec::new();
             let result = recover_service(restart, |program, args| {
                 match args {
-                    ["stop" | "start", "usque-agent.service"] => {
+                    ["stop" | "start", "voidline-agent.service"] => {
                         assert_eq!(program, "/usr/bin/systemctl");
                     }
-                    ["--recover-state"] => assert_eq!(program, "/usr/lib/usque/usque-agent"),
+                    ["--recover-state"] => assert_eq!(program, "/usr/lib/voidline/usque-agent"),
                     _ => panic!("unexpected service operation"),
                 }
                 calls.push(args[0].to_owned());

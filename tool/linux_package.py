@@ -62,10 +62,10 @@ DESKTOP_FALLBACKS = frozenset(
     {"libwayland-client.so.0", "libwayland-cursor.so.0", "libwayland-egl.so.1", "libepoxy.so.0"}
 )
 SERVICE_FILES = (
-    "usr/lib/usque/usque-agent",
-    "usr/lib/usque/usque-engine",
-    "usr/lib/usque/usque-update",
-    "usr/lib/systemd/system/usque-agent.service",
+    "usr/lib/voidline/usque-agent",
+    "usr/lib/voidline/usque-engine",
+    "usr/lib/voidline/usque-update",
+    "usr/lib/systemd/system/voidline-agent.service",
     "usr/share/polkit-1/actions/io.github.kismetpro.voidline.policy",
 )
 VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-beta\.([1-9][0-9]*))?")
@@ -344,7 +344,7 @@ def bundle_distribution_licenses(
             }
         )
     write(
-        appdir / "usr/share/doc/usque/bundled-distribution-files.json",
+        appdir / "usr/share/doc/voidline/bundled-distribution-files.json",
         json.dumps(notices, sort_keys=True, indent=2) + "\n",
     )
 
@@ -466,7 +466,7 @@ def inspect_archive(root: Path, archive: Path, architecture: str, package_format
             raise ValueError("Unsupported package archive")
         if payload_inventory(extracted) != expected:
             raise ValueError(f"{package_format} content differs from staged input")
-        inspect_bundle(extracted / "usr/lib/usque", architecture)
+        inspect_bundle(extracted / "usr/lib/voidline", architecture)
 
 
 def write(path: Path, text: str, mode: int = 0o644) -> None:
@@ -490,9 +490,9 @@ def record_contents(
 
 
 def record(root: Path, version: str, architecture: str, package_format: str) -> str:
-    engine_sha256 = digest(root / "usr/lib/usque/usque-engine")
+    engine_sha256 = digest(root / "usr/lib/voidline/usque-engine")
     write(
-        root / "etc/usque/install.json",
+        root / "etc/voidline/install.json",
         record_contents(version, architecture, package_format, engine_sha256),
     )
     return engine_sha256
@@ -514,14 +514,14 @@ def preinstall(package_format: str, version: str = "0.0.0", architecture: str = 
     )
     return f"""#!/bin/sh
 set -eu
-if [ -e /etc/usque/install.json ] || [ -L /etc/usque/install.json ]; then
+if [ -e /etc/voidline/install.json ] || [ -L /etc/voidline/install.json ]; then
   /usr/bin/python3 -I - <<'PY'
 import json, os, re, stat
-for path in ("/etc/usque", "/etc/usque/install.json"):
+for path in ("/etc/voidline", "/etc/voidline/install.json"):
     info = os.lstat(path)
     if info.st_uid != 0 or info.st_mode & 0o022 or stat.S_ISLNK(info.st_mode):
         raise SystemExit("Untrusted Voidline installation record")
-fd = os.open("/etc/usque/install.json", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+fd = os.open("/etc/voidline/install.json", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
 with os.fdopen(fd, "rb") as stream:
     if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
         raise SystemExit("Invalid Voidline installation record")
@@ -536,8 +536,8 @@ installed_version = release_version(d["version"])
 if "{version}" != "0.0.0" and installed_version > release_version("{version}"):
     raise SystemExit("Voidline version rollback is not supported")
 PY
-  /usr/lib/usque/usque-update --prepare-remove
-elif [ -e /usr/lib/usque/usque-agent ]; then
+  /usr/lib/voidline/usque-update --prepare-remove
+elif [ -e /usr/lib/voidline/usque-agent ]; then
   echo 'Unrecognized Voidline installation; refusing to overwrite it.' >&2
   exit 1
 fi
@@ -548,7 +548,7 @@ POSTINSTALL = """#!/bin/sh
 set -eu
 update-desktop-database /usr/share/applications
 systemctl daemon-reload
-systemctl enable --now usque-agent.service
+systemctl enable --now voidline-agent.service
 """
 POSTREMOVE = """#!/bin/sh
 set -eu
@@ -559,10 +559,10 @@ systemctl daemon-reload
 """
 PREREMOVE = """#!/bin/sh
 set -eu
-if [ -x /usr/lib/usque/usque-update ]; then
+if [ -x /usr/lib/voidline/usque-update ]; then
   case "${1:-}" in
-    remove|0) /usr/lib/usque/usque-update --prepare-remove --disable-service ;;
-    *) /usr/lib/usque/usque-update --prepare-remove ;;
+    remove|0) /usr/lib/voidline/usque-update --prepare-remove --disable-service ;;
+    *) /usr/lib/voidline/usque-update --prepare-remove ;;
   esac
 fi
 """
@@ -573,7 +573,7 @@ def build_deb(root: Path, output: Path, version: str, architecture: str) -> None
     # Flutter dlopens libGLESv2.so.2; ELF NEEDED scans cannot infer the libgles2 dependency.
     write(
         root / "DEBIAN/control",
-        f"""Package: usque
+        f"""Package: voidline
 Version: {distribution_version(version)}
 Architecture: {architecture}
 Maintainer: Voidline contributors
@@ -623,8 +623,8 @@ def rpm_candidate_check(version: str, architecture: str, engine_sha256: str) -> 
     return f"""  /usr/bin/python3 -I - <<'PY'
 import hashlib, os, stat
 for path, expected in (
-    ("/etc/usque/install.json", "{record_sha256}"),
-    ("/usr/lib/usque/usque-engine", "{engine_sha256}"),
+    ("/etc/voidline/install.json", "{record_sha256}"),
+    ("/usr/lib/voidline/usque-engine", "{engine_sha256}"),
 ):
     parent = os.path.dirname(path)
     while parent != "/":
@@ -658,8 +658,8 @@ for path in ("/etc/systemd", "/etc/systemd/system", directory):
     info = os.lstat(path)
     if not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
         raise SystemExit("Untrusted systemd unit directory")
-link = directory + "/usque-agent.service"
-target = "/usr/lib/systemd/system/usque-agent.service"
+link = directory + "/voidline-agent.service"
+target = "/usr/lib/systemd/system/voidline-agent.service"
 try:
     os.symlink(target, link)
 except FileExistsError:
@@ -687,7 +687,7 @@ def inspect_rpm_metadata(
 ) -> None:
     """Read RPM headers only; never invoke an installed or packaged scriptlet."""
     expected = {
-        "NAME": "usque",
+        "NAME": "voidline",
         "VERSION": distribution_version(version),
         "RELEASE": "1",
         "ARCH": ARCHITECTURES[architecture][1],
@@ -730,7 +730,7 @@ def build_rpm(root: Path, output: Path, version: str, architecture: str, tempora
     ]
     write(
         spec,
-        f"""Name: usque
+        f"""Name: voidline
 Version: {distribution_version(version)}
 Release: 1
 Summary: Desktop client compatible with Cloudflare WARP
@@ -795,7 +795,7 @@ def build(args: argparse.Namespace) -> None:
     with tempfile.TemporaryDirectory(prefix="usque-linux-package-", dir=args.output) as directory:
         temporary = Path(directory)
         root = temporary / "root"
-        payload = root / "usr/lib/usque"
+        payload = root / "usr/lib/voidline"
         shutil.copytree(args.bundle, payload)
         for name in ("usque-engine", "usque-agent", "usque-update"):
             install_file(args.rust / name, payload / name, 0o755)
@@ -804,7 +804,7 @@ def build(args: argparse.Namespace) -> None:
             args.output / f"linux-{args.architecture}-elf.json", json.dumps(report, indent=2) + "\n"
         )
         for source, target in (
-            ("usque-agent.service", SERVICE_FILES[3]),
+            ("voidline-agent.service", SERVICE_FILES[3]),
             ("io.github.kismetpro.voidline.policy", SERVICE_FILES[4]),
             (
                 "io.github.kismetpro.voidline.desktop",
@@ -816,8 +816,8 @@ def build(args: argparse.Namespace) -> None:
             ROOT / "apps/usque_gui/assets/branding/usque-ui-icon.png",
             root / "usr/share/icons/hicolor/256x256/apps/io.github.kismetpro.voidline.png",
         )
-        install_file(ROOT / "LICENSE.md", root / "usr/share/doc/usque/copyright")
-        write(root / "usr/bin/usque", '#!/bin/sh\nexec /usr/lib/usque/usque "$@"\n', 0o755)
+        install_file(ROOT / "LICENSE.md", root / "usr/share/doc/voidline/copyright")
+        write(root / "usr/bin/voidline", '#!/bin/sh\nexec /usr/lib/voidline/usque "$@"\n', 0o755)
         service = manifest(
             "service",
             version,
@@ -832,7 +832,7 @@ def build(args: argparse.Namespace) -> None:
         )
         appdir = temporary / "Voidline.AppDir"
         shutil.copytree(root, appdir)
-        copied = bundle_libraries(appdir / "usr/lib/usque", args.architecture)
+        copied = bundle_libraries(appdir / "usr/lib/voidline", args.architecture)
         copied.update(bundle_gtk_resources(appdir))
         bundle_distribution_licenses(appdir, copied)
         install_file(ROOT / "packaging/linux/AppRun", appdir / "AppRun", 0o755)
@@ -873,8 +873,8 @@ def build(args: argparse.Namespace) -> None:
         )
         if payload_inventory(extracted_appdir) != payload_inventory(appdir):
             raise ValueError("AppImage content differs from staged input")
-        inspect_bundle(extracted_appdir / "usr/lib/usque", args.architecture)
-        check_appimage_search_path(extracted_appdir / "usr/lib/usque")
+        inspect_bundle(extracted_appdir / "usr/lib/voidline", args.architecture)
+        check_appimage_search_path(extracted_appdir / "usr/lib/voidline")
         # Only AppImage needs the service bootstrap manifests at its root.
         (root / "linux-service-manifest.json").unlink()
         (root / "linux-service-manifest.json.sig").unlink()
