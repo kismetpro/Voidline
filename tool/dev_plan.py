@@ -51,7 +51,7 @@ def change_plan(paths: list[str] | None, *, pull_request: bool = False) -> dict:
 def manual_plan(inputs: dict) -> dict:
     rust = inputs.get("rust", "none")
     android = inputs.get("android", "none")
-    if rust not in ("none", "check", "clippy", "test", "build"):
+    if rust not in ("none", "check", "clippy", "test", "build", "format"):
         raise ValueError("Choose a supported Rust task")
     if android not in ("none", "host", *ABIS):
         raise ValueError("Choose a supported Android task")
@@ -75,9 +75,12 @@ def manual_plan(inputs: dict) -> dict:
         flutter.append("analyze")
     if inputs.get("test_dart"):
         flutter.extend(["focused"] if focus else WIDGETS)
+    plan = {"rust": rust_tasks, "flutter": flutter, "android": android}
+    if inputs.get("tooling"):
+        return {**plan, "policy": True}
     if not rust_tasks and not flutter and android == "none" and not any(map(inputs.get, ARTIFACTS)):
         return full_plan()
-    return {"rust": rust_tasks, "flutter": flutter, "android": android}
+    return plan
 
 
 def main() -> None:

@@ -78,6 +78,16 @@ class CloudTaskTests(unittest.TestCase):
             with self.subTest(inputs=inputs), self.assertRaises(ValueError):
                 dev_plan.manual_plan(inputs)
 
+    def test_cloud_tooling_and_formatting_are_independent(self):
+        self.assertEqual(
+            dev_plan.manual_plan({"tooling": True}),
+            {"policy": True, "rust": [], "flutter": [], "android": "none"},
+        )
+        self.assertEqual(dev_plan.manual_plan({"rust": "format"})["rust"], ["format"])
+        plan = dev_plan.manual_plan({"tooling": True, "rust": "format", "format_dart": True})
+        self.assertTrue(plan["policy"])
+        self.assertEqual(plan["rust"], ["format"])
+
     def test_github_outputs_support_deleted_files_and_embedded_newlines(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
