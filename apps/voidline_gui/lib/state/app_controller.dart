@@ -706,7 +706,17 @@ class AppController extends ChangeNotifier {
   // submit a concurrent Start or hide failed DNS/route/descriptor cleanup.
   void _settleLocalStop() {
     if (!stoppingLocally || _pendingConnection != null) return;
-    if (snapshot.phase == ConnectionPhase.disconnecting) return;
+    // Android acknowledges a user Stop before cleanup finishes. Read back
+    // that command only, leaving update and external stops to their owners.
+    if (snapshot.phase == ConnectionPhase.disconnecting) {
+      if (_pollAndroidStop) _startPolling();
+      return;
+    }
+    if (defaultTargetPlatform == TargetPlatform.android &&
+        _engine.supportsSnapshotEvents &&
+        !snapshotStreamDegraded) {
+      _stopPolling();
+    }
     final restart = _restartAfterStop;
     _localStopIntent = null;
     _restartAfterStop = false;
@@ -1061,16 +1071,6 @@ class AppController extends ChangeNotifier {
     _lostObservationIntent = null;
     _snapshot = value;
     _settleLocalStop();
-    // Android acknowledges Stop before native cleanup finishes. A missed
-    // final event must not leave Home waiting for the next stream heartbeat.
-    if (_pollAndroidStop) {
-      _startPolling();
-    } else if (previous.phase == ConnectionPhase.disconnecting &&
-        defaultTargetPlatform == TargetPlatform.android &&
-        _engine.supportsSnapshotEvents &&
-        !snapshotStreamDegraded) {
-      _stopPolling();
-    }
     if (previous.phase != ConnectionPhase.disconnected ||
         previous.pendingCleanup) {
       _recheckIdleTunnelSupport();
@@ -2499,7 +2499,7 @@ class AppController extends ChangeNotifier {
         if (snapshot.phase == ConnectionPhase.disconnected &&
             !snapshotStreamDegraded) {
           _stopPolling();
-        } else {
+        } else if (!_engine.supportsSnapshotEvents || snapshotStreamDegraded) {
           _startPolling(force: snapshotStreamDegraded);
         }
       },
@@ -4862,8 +4862,9 @@ class AppController extends ChangeNotifier {
 
   bool get _pollAndroidStop =>
       defaultTargetPlatform == TargetPlatform.android &&
-      snapshot.phase == ConnectionPhase.disconnecting &&
-      _pendingConnection?.awaitingStopReply != true;
+      stoppingLocally &&
+      _pendingConnection == null &&
+      snapshot.phase == ConnectionPhase.disconnecting;
 
   void _startPolling({bool force = false}) {
     if (_disposed || !_observationVisible) return;
