@@ -12,7 +12,7 @@ Voidline は Android / Android TV 向けの Cloudflare® WARP® サービスと�
 <li>フルトンネル VPN、トンネル内 DNS、Kill Switch、LAN アクセス</li>
 <li>DIRECT／REJECT／PROXY ルール（各種最大 4,096 件の検索可能なカスタムルール）と広告ブロック。広告ルールはアプリ実行中に自動更新</li>
 <li>任意のチェーンプロキシ：OpenVPN、WireGuard、WARP via WireGuard、Proton VPN、VPN Gate（TCP/UDP とトンネルテスト順並べ替えに対応）、HTTP、SOCKS5</li>
-<li>ローカル接続シーン、ハンドシェイク遅延測定付き WARP エンドポイントサブスクリプション、上流 usque 互換の config.json 入出力</li>
+<li>ローカル接続シーン、ハンドシェイク遅延測定付き WARP エンドポイントサブスクリプション、上流 voidline 互換の config.json 入出力</li>
 <li>HTTP/3 自動接続と HTTP/2 フォールバック。IPv4/IPv6 エンドポイント探索、UDP 一括送受信および UDP セグメンテーションオフロード</li>
 <li>カスタム WARP 出口 DNS：通常の DNS、DoH、DoT</li>
 <li>任意の国別直結ルーティング。GeoIP と GeoSite のデータは個別にダウンロード</li>
@@ -33,6 +33,6 @@ Voidline は Android / Android TV 向けの Cloudflare® WARP® サービスと�
 
 Voidline は独立したプロジェクトで、Cloudflare, Inc. との提携関係はなく、同社からの支援や推奨も受けていません。Cloudflare と WARP は米国およびその他の法域における Cloudflare, Inc. の商標または登録商標です。個人向け WARP サービスの利用には Cloudflare の利用規約とプライバシーポリシーが適用されます。
 
-接続には無料の個人向け WARP アカウントの登録（任意で WARP ライセンスキー）、または上流 usque や他の Voidline アプリで作成した config.json のインポートが必要です。正式なパッケージは GitHub Releases のみで配布されます。
+接続には無料の個人向け WARP アカウントの登録（任意で WARP ライセンスキー）、または上流 voidline や他の Voidline アプリで作成した config.json のインポートが必要です。正式なパッケージは GitHub Releases のみで配布されます。
 
 Voidline 自体のソースコードは MIT ライセンスです。サードパーティコンポーネントは各自のライセンスを維持します（OpenVPN 3 Core MPL-2.0、Mbed TLS Apache-2.0、BoringTun BSD-3-Clause）。

@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-CONTRACT = ROOT / "proto/usque/diagnostics-contract.json"
+CONTRACT = ROOT / "proto/voidline/diagnostics-contract.json"
 NAMES = {
     "check_ids": "checkIds",
     "event_types": "eventTypes",
@@ -18,10 +18,10 @@ NAMES = {
     "log_event_codes": "logEventCodes",
 }
 OUTPUTS = {
-    "rust": ROOT / "crates/usque-core/src/diagnostics_contract_generated.rs",
+    "rust": ROOT / "crates/voidline-core/src/diagnostics_contract_generated.rs",
     "kotlin": ROOT
-    / "apps/usque_gui/android/app/src/main/kotlin/io/github/kismetpro/voidline/DiagnosticsContract.kt",
-    "dart": ROOT / "apps/usque_gui/lib/core/diagnostics_contract_generated.dart",
+    / "apps/voidline_gui/android/app/src/main/kotlin/io/github/kismetpro/voidline/DiagnosticsContract.kt",
+    "dart": ROOT / "apps/voidline_gui/lib/core/diagnostics_contract_generated.dart",
 }
 
 

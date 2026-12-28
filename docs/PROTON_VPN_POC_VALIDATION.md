@@ -33,7 +33,7 @@
 游客仅执行一次受控请求：
 
 ```shell
-/tmp/usque-proton-poc-venv/bin/python -m tool.proton_poc guest --direct
+/tmp/voidline-proton-poc-venv/bin/python -m tool.proton_poc guest --direct
 ```
 
 | 字段 | 实际观测 |
@@ -41,7 +41,7 @@
 | 请求开始时间 | `2026-10-19T05:33:45.074170+00:00` |
 | 网络 | `direct_https`，普通宿主 HTTPS；未使用 WARP 或本地代理 |
 | API | `https://vpn-api.proton.me`，`POST /auth/v4/sessions` |
-| 客户端 | `external-vpn@0.1.0` / `Usque-Proton-PoC/0.1`；没有改头冒充官方客户端 |
+| 客户端 | `external-vpn@0.1.0` / `Voidline-Proton-PoC/0.1`；没有改头冒充官方客户端 |
 | 阶段 | `anonymous_session` |
 | HTTP / API | `422` / `8004` |
 | 错误分类 | `api_rejected`；固定上游 ResponseCodes 未定义 8004，具体拒绝原因未确认 |
@@ -72,7 +72,7 @@
 ## 离线检查与环境
 
 环境为原生 WSL/Linux x86-64 checkout、CPython 3.14.4。唯一新增 venv 位于
-`/tmp/usque-proton-poc-venv`，下载的 wheel 位于 `/tmp/usque-proton-poc-wheels`；
+`/tmp/voidline-proton-poc-venv`，下载的 wheel 位于 `/tmp/voidline-proton-poc-wheels`；
 初始占用分别约 65 MiB 和 18 MiB，此外固定源码参考和索引约数 MiB。
 没有复制现有构建目录、安装完整官方 App SDK、浏览器自动化或 Android 模拟器。
 依赖的精确版本、所有已发布 wheel 哈希和许可见
@@ -82,7 +82,7 @@
 强制重装命令，退出码为 0：
 
 ```shell
-/tmp/usque-proton-poc-venv/bin/python -m pip install --force-reinstall --require-hashes --only-binary=:all: --no-index --find-links /tmp/usque-proton-poc-wheels -r tool/proton_poc/requirements.lock
+/tmp/voidline-proton-poc-venv/bin/python -m pip install --force-reinstall --require-hashes --only-binary=:all: --no-index --find-links /tmp/voidline-proton-poc-wheels -r tool/proton_poc/requirements.lock
 ```
 
 认证与授权测试使用官方 MIT SRP 向量、合成 session、合成证书和 HTTP mock，
@@ -174,27 +174,27 @@ SHA-256 为 `fe50a39b38e7fc59391449d905d9610846e04ba03f74010cad30d6dfd9f8f9ea`�
 
 对照当前源码核查后，后续产品集成可按以下顺序推进：
 
-1. 为 [InternalNetwork](../crates/usque-transport/src/internal_network.rs) 增加受限的
+1. 为 [InternalNetwork](../crates/voidline-transport/src/internal_network.rs) 增加受限的
    结构化 HTTPS 响应，保留 status、必要 headers 和有上限的成功/失败正文。
    旧 `request_https` 只返回成功字节，非 2xx 只有状态，无法承载 HV 或限流合同。
    保留 TLS、主机名、取消、大小限制和网络隔离。
 2. 新增独立 Proton manager，参考
-   [WARP manager](../crates/usque-transport/src/warp_wireguard.rs) 的 job、generation、
+   [WARP manager](../crates/voidline-transport/src/warp_wireguard.rs) 的 job、generation、
    单任务、取消和 `Outer.close`。控制面显式使用 WARP underlay handle，
    不使用尚未建立的 Proton 最终出口，失败不回退宿主网络。
-3. 在 [ChainSource](../crates/usque-core/src/chain_exit/mod.rs) 追加来源，输出经校验的
-   [WireGuardProfile](../crates/usque-core/src/chain_exit/wireguard.rs)，复用
-   [chain_session](../crates/usque-transport/src/chain_session.rs) 数据面。
+3. 在 [ChainSource](../crates/voidline-core/src/chain_exit/mod.rs) 追加来源，输出经校验的
+   [WireGuardProfile](../crates/voidline-core/src/chain_exit/wireguard.rs)，复用
+   [chain_session](../crates/voidline-transport/src/chain_session.rs) 数据面。
    现有 WireGuard 要求 UDP/CONNECT-IP，继续拒绝 L4Proxy，保留 DNS/AllowedIPs/
    MTU/MSS 与显式直连规则。
-4. 使用 [ProfileCipher/ChainProfileStore](../crates/usque-core/src/chain_exit/store.rs)
+4. 使用 [ProfileCipher/ChainProfileStore](../crates/voidline-core/src/chain_exit/store.rs)
    的平台加密和原子存储，另建 session、Ed25519 密钥、证书及到期/撤销记录。
    账号 token 不放进普通 `.conf` 或通用 metadata。认证与旧 generation 返回
    必须隔离；不使用已撤销密钥，也不通过降级 WARP-only 掩盖失败。
 5. 在用户态 WireGuard 之后实现并验证 local-agent，再设计追加 IPC 字段与既有
    GUI 组件交互；敏感值不进入状态/诊断，字段编号保持 append-only。
    Desktop/Android 接线可参考既有
-   [Engine](../crates/usque-engine/src/warp_wireguard.rs) 和
-   [Android](../crates/usque-android/src/warp_wireguard.rs) 任务入口。
+   [Engine](../crates/voidline-engine/src/warp_wireguard.rs) 和
+   [Android](../crates/voidline-android/src/warp_wireguard.rs) 任务入口。
 
 这些是后续设计，不是本轮已实现的产品接入或已完成的隧道验证。

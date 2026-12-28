@@ -4,7 +4,7 @@ set -euo pipefail
 output="$RUNNER_TEMP/preview"
 mkdir -p "$output"
 export LIBGL_ALWAYS_SOFTWARE=1 GDK_BACKEND=x11
-apps/usque_gui/build/linux/x64/debug/bundle/usque_ui_preview > "$output/preview.log" 2>&1 &
+apps/voidline_gui/build/linux/x64/debug/bundle/voidline_ui_preview > "$output/preview.log" 2>&1 &
 process=$!
 trap 'kill "$process" 2>/dev/null || true; wait "$process" || true' EXIT
 for ((attempt = 0; attempt < 60; attempt++)); do

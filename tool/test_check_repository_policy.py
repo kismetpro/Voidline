@@ -74,7 +74,7 @@ class RepositoryPolicyTests(unittest.TestCase):
                 generated = (
                     root
                     / "apps"
-                    / "usque_gui"
+                    / "voidline_gui"
                     / platform
                     / "flutter/ephemeral/.plugin_symlinks/jni/android/README.md"
                 )
@@ -87,8 +87,8 @@ class RepositoryPolicyTests(unittest.TestCase):
             root = Path(directory)
             sources = (
                 "docs/ephemeral/README.md",
-                "apps/usque_gui/windows/runner/ephemeral/README.md",
-                "apps/usque_gui/windows/flutter/README.md",
+                "apps/voidline_gui/windows/runner/ephemeral/README.md",
+                "apps/voidline_gui/windows/flutter/README.md",
             )
             for source in sources:
                 path = root / source

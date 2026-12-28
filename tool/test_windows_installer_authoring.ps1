@@ -115,7 +115,7 @@ try {
     $summary.current_check = "inert_payload"
     New-Item -ItemType Directory -Path (Join-Path $payload "data") -Force | Out-Null
     $fixture = Join-Path $repositoryRoot "third_party/wintun-0.14.1/wintun/bin/$wintunArchitecture/wintun.dll"
-    foreach ($name in @("usque.exe", "usque-engine.exe", "usque-agent.exe", "usque-uninstall.exe", "usque-update.exe", "wintun.dll")) {
+    foreach ($name in @("voidline.exe", "voidline-engine.exe", "voidline-agent.exe", "voidline-uninstall.exe", "voidline-update.exe", "wintun.dll")) {
         Copy-Item -LiteralPath $fixture -Destination (Join-Path $payload $name)
     }
     Copy-Item -LiteralPath (Join-Path $repositoryRoot "LICENSE.md") -Destination (Join-Path $payload "data/LICENSE.md")
@@ -178,10 +178,10 @@ try {
             "-define", "ProductCode=$productCode",
             "-define", "Variant=$Variant",
             "-define", "SignerSha256=$signer",
-            "-define", "IconPath=$(Join-Path $repositoryRoot 'assets/branding/usque-app-icon.ico')",
+            "-define", "IconPath=$(Join-Path $repositoryRoot 'assets/branding/voidline-app-icon.ico')",
             "-define", "LicensePath=$(Join-Path $repositoryRoot 'packaging/windows/LICENSE.rtf')",
-            "-define", "UsqueLocalizationPath=$include",
-            "-define", "UsqueQuietUninstallScript=$quietUninstallScript",
+            "-define", "VoidlineLocalizationPath=$include",
+            "-define", "VoidlineQuietUninstallScript=$quietUninstallScript",
             "-culture", $culture
         )
         if ($culture -ne "en-US") { $arguments += @("-culture", "en-US") }
@@ -189,7 +189,7 @@ try {
             "-defaultcompressionlevel", "high",
             "-intermediateFolder", (Join-Path $outputRoot "wix-$culture"),
             "-pdbtype", "none", "-out", $output,
-            "packaging/windows/Usque.wxs", "packaging/windows/UsqueUI.wxs"
+            "packaging/windows/Voidline.wxs", "packaging/windows/VoidlineUI.wxs"
         )
         & dotnet tool run wix -- @arguments
         if ($LASTEXITCODE -ne 0) { throw "WiX build failed for $culture." }
@@ -226,12 +226,12 @@ try {
         -ext "WixToolset.BootstrapperApplications.wixext/5.0.2" `
         -define "DisplayVersion=$version" -define "BundleVersion=$version" `
         -define "BundleUpgradeCode=$bundleUpgradeCode" -define "Variant=$Variant" `
-        -define "IconPath=$(Join-Path $repositoryRoot 'assets/branding/usque-app-icon.ico')" `
+        -define "IconPath=$(Join-Path $repositoryRoot 'assets/branding/voidline-app-icon.ico')" `
         -define "BootstrapperPath=$bootstrapper" `
         -define "LicensePath=$(Join-Path $repositoryRoot 'packaging/windows/LICENSE.rtf')" `
         -define "MsiPath=$baseMsi" -define "TransformDirectory=$transformDirectory" `
         -intermediateFolder (Join-Path $outputRoot "wix-bundle") `
-        -pdbtype none -out $bundle packaging/windows/UsqueBundle.wxs
+        -pdbtype none -out $bundle packaging/windows/VoidlineBundle.wxs
     if ($LASTEXITCODE -ne 0) { throw "WiX bundle build failed." }
     & (Join-Path $PSScriptRoot "verify_windows_bundle.ps1") `
         -BundlePath $bundle -Variant $Variant -Version $version `

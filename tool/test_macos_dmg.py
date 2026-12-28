@@ -146,8 +146,8 @@ class LockedLibraryTests(unittest.TestCase):
         alias.target.posix_path = b"/" + filename
         return alias.to_bytes()
 
-    def mount(self, root: Path, *, alias_volume: str = "Usque", records=None) -> Path:
-        mount = root / "Usque"
+    def mount(self, root: Path, *, alias_volume: str = "Voidline", records=None) -> Path:
+        mount = root / "Voidline"
         (mount / "Voidline.app/Contents").mkdir(parents=True)
         (mount / "Applications").symlink_to("/Applications")
         for name in (macos_dmg.BACKGROUND, macos_dmg.VOLUME_ICON):
@@ -164,7 +164,7 @@ class LockedLibraryTests(unittest.TestCase):
                 code,
                 (value[0] + 10, value[1]) if name == macos_dmg.APP and code == "Iloc" else value,
             )
-            for name, code, value in macos_dmg.finder_records(self.alias("Usque"))
+            for name, code, value in macos_dmg.finder_records(self.alias("Voidline"))
         ]
         cases = {
             "accepted": ({}, None, None),
@@ -187,10 +187,10 @@ class LockedLibraryTests(unittest.TestCase):
                 if change:
                     change(mount)
                 if error is None:
-                    macos_dmg.check_layout(mount, "Usque")
+                    macos_dmg.check_layout(mount, "Voidline")
                 else:
                     with self.assertRaisesRegex(ValueError, error):
-                        macos_dmg.check_layout(mount, "Usque")
+                        macos_dmg.check_layout(mount, "Voidline")
 
     @staticmethod
     def add_bookmark(mount: Path) -> None:
@@ -204,7 +204,7 @@ class AssemblyTests(unittest.TestCase):
             root = Path(directory)
             volume = root / "volume"
             (volume / "Voidline.app").mkdir(parents=True)
-            image = root / "usque.dmg"
+            image = root / "voidline.dmg"
             events = []
 
             def tool(arguments):
@@ -231,7 +231,7 @@ class AssemblyTests(unittest.TestCase):
 
             @contextmanager
             def attached(_, mount_root, volume_name, *, writable):
-                self.assertEqual(volume_name, "Usque")
+                self.assertEqual(volume_name, "Voidline")
                 events.append("attach " + ("read-write" if writable else "read-only"))
                 mount = mount_root / volume_name
                 mount.mkdir(parents=True)
@@ -252,7 +252,7 @@ class AssemblyTests(unittest.TestCase):
                 macos_dmg.create_disk_image(
                     volume,
                     image,
-                    "Usque",
+                    "Voidline",
                     "ULMO",
                     inspect_app=lambda app: events.append("inspect " + app.name),
                 )
@@ -275,7 +275,7 @@ class AssemblyTests(unittest.TestCase):
                 ],
             )
             self.assertEqual(image.read_bytes(), b"compressed")
-            self.assertEqual(sorted(path.name for path in root.iterdir()), ["usque.dmg", "volume"])
+            self.assertEqual(sorted(path.name for path in root.iterdir()), ["voidline.dmg", "volume"])
 
     def test_extra_staged_files_are_rejected_before_any_tool_runs(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -295,7 +295,7 @@ class AssemblyTests(unittest.TestCase):
             with (
                 patch.object(macos_dmg, "run", return_value="") as run,
                 self.assertRaisesRegex(ValueError, "did not mount"),
-                macos_dmg.attached(Path("x.dmg"), Path(directory) / "m", "Usque", writable=False),
+                macos_dmg.attached(Path("x.dmg"), Path(directory) / "m", "Voidline", writable=False),
             ):
                 pass
             self.assertEqual(run.call_count, 1)
@@ -318,10 +318,10 @@ class AssemblyTests(unittest.TestCase):
                 patch.object(macos_dmg, "run", side_effect=tool),
             ):
                 if forced_ok:
-                    macos_dmg._detach(Path("/mnt/Usque"))
+                    macos_dmg._detach(Path("/mnt/Voidline"))
                 else:
                     with self.assertRaises(subprocess.CalledProcessError) as raised:
-                        macos_dmg._detach(Path("/mnt/Usque"))
+                        macos_dmg._detach(Path("/mnt/Voidline"))
                     self.assertIs(raised.exception, busy)
                 self.assertEqual(len(calls), 5)
                 self.assertIn("-force", calls[-1])

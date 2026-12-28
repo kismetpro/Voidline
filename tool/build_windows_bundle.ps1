@@ -54,8 +54,8 @@ $localizedCultures = @(
 )
 
 $repositoryRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot ".."))
-$sourcePath = Join-Path $repositoryRoot "packaging\windows\UsqueBundle.wxs"
-$iconPath = Join-Path $repositoryRoot "assets\branding\usque-app-icon.ico"
+$sourcePath = Join-Path $repositoryRoot "packaging\windows\VoidlineBundle.wxs"
+$iconPath = Join-Path $repositoryRoot "assets\branding\voidline-app-icon.ico"
 $licensePath = Join-Path $repositoryRoot "packaging\windows\LICENSE.rtf"
 $bootstrapperExtension = "WixToolset.BootstrapperApplications.wixext/5.0.2"
 

@@ -107,7 +107,7 @@ class BetaReleaseTests(unittest.TestCase):
     def test_beta_rpm_metadata_keeps_signed_semver_and_rejects_unmapped_header(self):
         for architecture in linux_package.ARCHITECTURES:
             fields = {
-                "%{NAME}": "usque",
+                "%{NAME}": "voidline",
                 "%{VERSION}": "0.3.3~beta.1",
                 "%{RELEASE}": "1",
                 "%{ARCH}": linux_package.ARCHITECTURES[architecture][1],

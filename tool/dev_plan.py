@@ -24,11 +24,11 @@ def full_plan() -> dict:
 def change_plan(paths: list[str] | None, *, pull_request: bool = False) -> dict:
     rust = flutter = android = paths is None
     for path in paths or []:
-        if path.startswith(("apps/usque_gui/android/", "tool/build_android_")):
+        if path.startswith(("apps/voidline_gui/android/", "tool/build_android_")):
             android = True
-        elif path.startswith("crates/usque-android/"):
+        elif path.startswith("crates/voidline-android/"):
             android = rust = True
-        elif path.startswith(("apps/usque_gui/", "third_party/material_", "third_party/lucide_")):
+        elif path.startswith(("apps/voidline_gui/", "third_party/material_", "third_party/lucide_")):
             flutter = True
         elif path.startswith(("crates/", "Cargo.", "rust-toolchain.", "third_party/")):
             rust = True
@@ -56,8 +56,8 @@ def manual_plan(inputs: dict) -> dict:
     focus = inputs.get("focus", "")
     if focus:
         if rust == "test" and not inputs.get("test_dart"):
-            if not re.fullmatch(r"usque-[a-z0-9-]+", focus):
-                raise ValueError("Rust focus must be a workspace package such as usque-core")
+            if not re.fullmatch(r"voidline-[a-z0-9-]+", focus):
+                raise ValueError("Rust focus must be a workspace package such as voidline-core")
         elif inputs.get("test_dart") and rust != "test":
             if not re.fullmatch(r"test/(?:[\w-]+/)*[\w-]+_test\.dart", focus):
                 raise ValueError("Flutter focus must be a path such as test/app_test.dart")

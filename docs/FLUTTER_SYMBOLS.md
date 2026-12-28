@@ -21,10 +21,10 @@ After committing the exact tested source, run from the repository root:
 
 ```powershell
 $sourceCommit = (git rev-parse HEAD).Trim()
-$version = ((Get-Content apps/usque_gui/pubspec.yaml | Where-Object { $_ -match '^version: ' }) -replace '^version:\s*', '').Trim()
+$version = ((Get-Content apps/voidline_gui/pubspec.yaml | Where-Object { $_ -match '^version: ' }) -replace '^version:\s*', '').Trim()
 python tool/archive_flutter_symbols.py archive `
-  --artifact apps/usque_gui/build/windows/x64/runner/Release/data/app.so `
-  --symbols apps/usque_gui/build/symbols/windows `
+  --artifact apps/voidline_gui/build/windows/x64/runner/Release/data/app.so `
+  --symbols apps/voidline_gui/build/symbols/windows `
   --output dist/flutter-symbols --version $version --source-commit $sourceCommit `
   --platform windows --kind windows --architecture windows-x64
 ```
@@ -70,13 +70,13 @@ the stripped binary.
 ## Workflow retention
 
 The Build and Release workflows generate and validate the same separate
-symbols. Each successful job uploads a `usque-flutter-symbols-*` artifact,
+symbols. Each successful job uploads a `voidline-flutter-symbols-*` artifact,
 retained for 90 days. Maintainers must download and retain the matching archive
 for the supported lifetime of a released version; the workflow copy is not a
 permanent backup. Artifacts follow the repository's existing access rules.
 
 Symbol artifacts deliberately do not match the release candidate's
-`usque-release-*` download pattern. They are not copied into the candidate,
+`voidline-release-*` download pattern. They are not copied into the candidate,
 installed application, or public Release asset list. This adds no size report,
 comparison job, or package-size threshold to CI.
 
@@ -95,7 +95,7 @@ by the first command; do not guess using a nearby version's symbols. The helper
 never uploads the trace. Keep user logs and credentials out of symbol archives.
 
 The standalone [symbol probe](../tool/fixtures/flutter_symbol_probe.dart) throws
-a fixed exception without starting Usque. With the pinned Dart SDK, compile it
+a fixed exception without starting Voidline. With the pinned Dart SDK, compile it
 using `dart compile aot-snapshot --save-debugging-info=<symbols> -o <snapshot>`
 and run the snapshot with `dartaotruntime`. Its nonzero exit is intentional.
 Save its output, run the two commands above, and confirm the restored

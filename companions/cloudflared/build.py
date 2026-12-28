@@ -1,4 +1,4 @@
-"""Build the isolated Usque connector from verified inputs in a fresh directory."""
+"""Build the isolated Voidline connector from verified inputs in a fresh directory."""
 
 import argparse
 import hashlib
@@ -17,8 +17,8 @@ CACHE = HERE / ".build"
 COMMIT = "95a2e917c062e198555acd6c3f541636cbf0010a"  # cloudflared 2026.12.1
 TOOLCHAIN = "go1.27.5"
 SCANNER = "golang.org/x/vuln/cmd/govulncheck@v1.11.0"
-PACKAGE = "./cmd/usque-cloudflared"
-NOTICES = HERE.parents[1] / "apps/usque_gui/assets/licenses/cloudflared.txt"
+PACKAGE = "./cmd/voidline-cloudflared"
+NOTICES = HERE.parents[1] / "apps/voidline_gui/assets/licenses/cloudflared.txt"
 INPUTS = {
     "cloudflared.tar.gz": (
         f"https://codeload.github.com/cloudflare/cloudflared/tar.gz/{COMMIT}",
@@ -274,7 +274,7 @@ def notices(root: Path, env: dict[str, str]) -> str:
     text = (Path(goroot) / "LICENSE").read_text(encoding="utf-8").strip()
     texts.setdefault(text, set()).add(f"Go {TOOLCHAIN.removeprefix('go')}")
     parts = [
-        "Usque's Cloudflare Tunnel connector is a modified build of cloudflared.\n"
+        "Voidline's Cloudflare Tunnel connector is a modified build of cloudflared.\n"
         "It is a separate download and is not made or endorsed by Cloudflare.\n"
         f"Source: https://github.com/cloudflare/cloudflared/tree/{COMMIT}\n"
         "Changes: https://github.com/kismetpro/Voidline/tree/main/companions/cloudflared\n\n"
@@ -342,7 +342,7 @@ def main() -> None:
             flags.extend(["-run=^$", "-fuzz=FuzzWire", "-fuzztime=10s", "-parallel=2"])
         if args.action == "build":
             output = args.output or CACHE / (
-                "usque-cloudflared.exe" if os.name == "nt" else "usque-cloudflared"
+                "voidline-cloudflared.exe" if os.name == "nt" else "voidline-cloudflared"
             )
             flags.extend(["-o", str(output.resolve())])
         elif args.action == "test":

@@ -1,0 +1,443 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix
+  xmlns="http://wixtoolset.org/schemas/v4/wxs"
+  xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui"
+  RequiredVersion="5.0.2">
+  <Package
+    Name="Voidline $(DisplayVersion)"
+    Manufacturer="Voidline contributors"
+    ProductCode="$(ProductCode)"
+    Version="$(MsiVersion)"
+    UpgradeCode="076CF387-E447-4666-9153-2DA16049A390"
+    Language="$(MsiLanguage)"
+    Codepage="$(MsiCodepage)"
+    Scope="perMachine"
+    InstallerVersion="500">
+
+    <!--
+      Windows Installer compares only numeric versions. The build script maps
+      SemVer prereleases monotonically and keeps the user-facing SemVer in the
+      package name. Equal-version upgrades are intentional: they let users
+      replace a validation build of the same architecture without two products
+      owning the same installation directory.
+
+      Install the new product transaction before removing the related product.
+      The fixed, versioned Agent must be present when an older cached MSI runs
+      its fail-closed recovery action. Stable component identities keep shared
+      files and the service registered while the older product is removed. Keep
+      this inside the transaction so either both sides commit or both roll back.
+    -->
+    <MajorUpgrade
+      AllowSameVersionUpgrades="yes"
+      DowngradeErrorMessage="A newer version of [ProductName] is already installed."
+      IgnoreLanguage="yes"
+      Schedule="afterInstallExecute" />
+
+    <!--
+      AllowSameVersionUpgrades affects product detection, not file replacement.
+      Every File in this package is private application payload, never user
+      data or a shared system DLL. Replace that payload as a unit, including
+      equal-version binaries and unversioned files, so a new signer/Engine
+      cannot be combined with an old Agent or GUI. Product downgrades remain
+      blocked. Do not set REINSTALL: repair/modify/patch stays unsupported.
+    -->
+    <CustomAction
+      Id="SetPayloadReinstallMode"
+      Property="REINSTALLMODE"
+      Value="amus" />
+
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+    <ui:WixUI
+      Id="VoidlineWixUI_InstallDir"
+      InstallDirectory="INSTALLFOLDER" />
+    <WixVariable Id="WixUILicenseRtf" Value="$(LicensePath)" />
+
+    <Property Id="ARPCOMMENTS" Value="Unofficial Consumer WARP client. Installed variant: $(Variant)." />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPNOREPAIR" Value="1" />
+    <Property Id="ARPSYSTEMCOMPONENT" Value="1" />
+    <Property Id="ARPPRODUCTICON" Value="VoidlineProductIcon.ico" />
+    <!--
+      Restart Manager first gives the GUI and Engine a bounded graceful exit.
+      Force only an unresponsive process so an already-installed version that
+      predates the maintenance-shutdown protocol cannot block its own upgrade.
+      Never restart a process after uninstall or while a major upgrade is
+      replacing its executable and recovering privileged network state.
+    -->
+    <Property Id="MSIRMSHUTDOWN" Value="1" />
+    <Property Id="MSIDISABLERMRESTART" Value="1" />
+    <!--
+      Leave this public property unset so the MSI checkbox stays off by default.
+      Settings uninstall uses voidline-uninstall.exe, which sets the value only
+      after the user confirms.
+    -->
+    <Property Id="VOIDLINE_REMOVE_USER_DATA" Secure="yes" />
+    <Property Id="VOIDLINE_USER_ACTION_ID" Secure="yes" Hidden="yes" />
+    <!-- Read by the signed in-app update helper before Windows Installer runs. -->
+    <Property Id="VOIDLINE_UPDATE_VARIANT" Value="$(Variant)" />
+    <Icon Id="VoidlineProductIcon.ico" SourceFile="$(IconPath)" />
+
+    <!-- Preserve a user-selected target directory across major upgrades. -->
+    <Property Id="INSTALLFOLDER" Secure="yes">
+      <RegistrySearch
+        Id="VoidlineInstallLocationSearch"
+        Root="HKLM"
+        Key="Software\Voidline"
+        Name="InstallLocation"
+        Type="directory"
+        Bitness="always64" />
+    </Property>
+
+    <Property Id="WINDOWSBUILDNUMBER" Secure="yes">
+      <RegistrySearch
+        Id="WindowsBuildNumberSearch"
+        Root="HKLM"
+        Key="SOFTWARE\Microsoft\Windows NT\CurrentVersion"
+        Name="CurrentBuildNumber"
+        Type="raw" />
+    </Property>
+    <Launch
+      Condition="Installed OR (VersionNT64 AND WINDOWSBUILDNUMBER &gt;= 19041)"
+      Message="Voidline requires 64-bit Windows 10 2004 (build 19041) or newer." />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="Voidline" />
+    </StandardDirectory>
+    <!-- ProgramMenuFolder resolves to the all-users menu for this package. -->
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="VoidlineProgramMenuFolder" Name="Voidline" />
+    </StandardDirectory>
+
+    <Component
+      Id="VoidlineGuiComponent"
+      Directory="INSTALLFOLDER"
+      Guid="422D5D63-97E8-4B9A-89CF-C5C4C44BE55A">
+      <File
+        Id="VoidlineGuiExecutable"
+        Source="!(bindpath.app)\voidline.exe"
+        KeyPath="yes" />
+      <RegistryValue
+        Root="HKLM"
+        Key="Software\Voidline"
+        Name="InstalledVariant"
+        Type="string"
+        Value="$(Variant)" />
+      <RegistryValue
+        Root="HKLM"
+        Key="Software\Voidline"
+        Name="DisplayVersion"
+        Type="string"
+        Value="$(DisplayVersion)" />
+      <RegistryValue
+        Root="HKLM"
+        Key="Software\Voidline"
+        Name="InstallLocation"
+        Type="string"
+        Value="[INSTALLFOLDER]" />
+      <RegistryValue
+        Root="HKLM"
+        Key="Software\Voidline"
+        Name="ProductCode"
+        Type="string"
+        Value="[ProductCode]" />
+    </Component>
+
+    <Component
+      Id="VoidlineUpdateComponent"
+      Directory="INSTALLFOLDER"
+      Guid="C3D450E1-4C8F-4E47-A4FC-9AA38A838B5B">
+      <File
+        Id="VoidlineUpdateExecutable"
+        Source="!(bindpath.app)\voidline-update.exe"
+        KeyPath="yes" />
+    </Component>
+
+    <!--
+      Non-advertised shortcuts require their own current-user registry KeyPath
+      under Windows Installer component rules. Keeping this separate prevents
+      shortcut activation from invoking MSI self-repair.
+    -->
+    <Component
+      Id="VoidlineShortcutComponent"
+      Directory="VoidlineProgramMenuFolder"
+      Guid="6A2E04E2-7E76-48B4-A7E3-3B219F986872">
+      <Shortcut
+        Id="VoidlineStartMenuShortcut"
+        Name="Voidline"
+        Description="Voidline"
+        Target="[INSTALLFOLDER]voidline.exe"
+        WorkingDirectory="INSTALLFOLDER"
+        Icon="VoidlineProductIcon.ico"
+        IconIndex="0"
+        Advertise="no" />
+      <RemoveFolder
+        Id="RemoveVoidlineProgramMenuFolder"
+        Directory="VoidlineProgramMenuFolder"
+        On="uninstall" />
+      <RegistryValue
+        Id="VoidlineShortcutKeyPath"
+        Root="HKCU"
+        Key="Software\Voidline"
+        Name="StartMenuShortcut"
+        Type="integer"
+        Value="1"
+        KeyPath="yes" />
+    </Component>
+
+    <Component
+      Id="VoidlineEngineComponent"
+      Directory="INSTALLFOLDER"
+      Guid="28D99AC5-277C-4654-BFD9-C2288FC02E1C">
+      <File
+        Id="VoidlineEngineExecutable"
+        Source="!(bindpath.app)\voidline-engine.exe"
+        KeyPath="yes" />
+    </Component>
+
+    <Component
+      Id="VoidlineAgentComponent"
+      Directory="INSTALLFOLDER"
+      Guid="E8A3C869-B571-4BD6-9CB6-98179A7CA9AF">
+      <File
+        Id="VoidlineAgentExecutable"
+        Source="!(bindpath.app)\voidline-agent.exe"
+        KeyPath="yes" />
+      <ServiceInstall
+        Id="VoidlineAgentServiceInstall"
+        Name="VoidlineAgent"
+        DisplayName="Voidline Agent"
+        Description="Least-privilege service for Voidline network state."
+        Arguments="--service --signer-sha256 $(SignerSha256)"
+        Type="ownProcess"
+        Start="demand"
+        ErrorControl="normal"
+        Vital="yes">
+        <!--
+          SYSTEM and Administrators retain full service control. Only a local
+          interactive logon may query status and start the demand-start Agent;
+          stop, delete, and configuration rights remain privileged.
+        -->
+        <PermissionEx
+          Id="VoidlineAgentServicePermission"
+          Sddl="D:P(A;;0xF01FF;;;SY)(A;;0xF01FF;;;BA)(A;;0x14;;;IU)" />
+      </ServiceInstall>
+      <ServiceControl
+        Id="VoidlineAgentServiceControl"
+        Name="VoidlineAgent"
+        Stop="both"
+        Remove="uninstall"
+        Wait="yes" />
+    </Component>
+
+    <Component
+      Id="OfficialWintunComponent"
+      Directory="INSTALLFOLDER"
+      Guid="4612F8C8-5197-48C4-AA2A-18C7BF098516">
+      <!-- Keep the official pre-signed Wintun binary byte-for-byte intact. -->
+      <File
+        Id="OfficialWintunLibrary"
+        Source="!(bindpath.app)\wintun.dll"
+        KeyPath="yes" />
+    </Component>
+
+    <Component
+      Id="VoidlineUninstallComponent"
+      Directory="INSTALLFOLDER"
+      Guid="B8E91F02-3C4A-45D7-9F6E-21A84C7B5D03">
+      <File
+        Id="VoidlineUninstallExecutable"
+        Source="!(bindpath.app)\voidline-uninstall.exe"
+        KeyPath="yes" />
+      <RegistryValue
+        Root="HKLM"
+        Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\Voidline"
+        Name="DisplayName"
+        Type="string"
+        Value="[ProductName]" />
+      <RegistryValue
+        Root="HKLM"
+        Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\Voidline"
+        Name="DisplayVersion"
+        Type="string"
+        Value="$(DisplayVersion)" />
+      <RegistryValue
+        Root="HKLM"
+        Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\Voidline"
+        Name="Publisher"
+        Type="string"
+        Value="Voidline contributors" />
+      <RegistryValue
+        Root="HKLM"
+        Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\Voidline"
+        Name="DisplayIcon"
+        Type="string"
+        Value="[INSTALLFOLDER]voidline.exe" />
+      <RegistryValue
+        Root="HKLM"
+        Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\Voidline"
+        Name="InstallLocation"
+        Type="string"
+        Value="[INSTALLFOLDER]" />
+      <RegistryValue
+        Root="HKLM"
+        Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\Voidline"
+        Name="UninstallString"
+        Type="string"
+        Value="&quot;[INSTALLFOLDER]voidline-uninstall.exe&quot;" />
+      <RegistryValue
+        Root="HKLM"
+        Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\Voidline"
+        Name="QuietUninstallString"
+        Type="string"
+        Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand $(VoidlineQuietUninstallScript)" />
+      <RegistryValue
+        Root="HKLM"
+        Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\Voidline"
+        Name="NoModify"
+        Type="integer"
+        Value="1" />
+      <RegistryValue
+        Root="HKLM"
+        Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\Voidline"
+        Name="NoRepair"
+        Type="integer"
+        Value="1" />
+    </Component>
+
+    <!--
+      Deferred actions run as LocalSystem. The install preflight executes the
+      exact installed Agent before SCM is asked to start it, so missing Wintun,
+      an invalid signer argument, or an unusable secure pipe fails immediately
+      instead of making StartServices retry for several minutes.
+
+      Emergency WFP cleanup uses
+      stable Voidline GUIDs and does not depend on a readable journal, so a later
+      detailed recovery failure can never leave the machine blocked offline.
+      It is the only fatal maintenance step. Detailed recovery is best effort:
+      adapter-bound routes, DNS, and addresses disappear with the adapter, a
+      pending adapter removal completes in PnP, and any unfinished receipt is
+      retained in the journal for the next Agent instead of rolling back.
+      A final true-uninstall-only action removes the ProgramData state once
+      the journal is clean and otherwise retains it. It is deliberately
+      skipped during a major upgrade.
+    -->
+    <CustomAction
+      Id="ValidateAgentStartup"
+      FileRef="VoidlineAgentExecutable"
+      ExeCommand="--validate-only --signer-sha256 $(SignerSha256)"
+      Execute="deferred"
+      Impersonate="no"
+      Return="check" />
+    <CustomAction
+      Id="EmergencyRemoveKillSwitch"
+      FileRef="VoidlineAgentExecutable"
+      ExeCommand="--emergency-remove-kill-switch"
+      Execute="deferred"
+      Impersonate="no"
+      Return="check" />
+    <CustomAction
+      Id="RecoverAgentState"
+      FileRef="VoidlineAgentExecutable"
+      ExeCommand="--recover-state"
+      Execute="deferred"
+      Impersonate="no"
+      Return="check" />
+    <!--
+      Verify the actual process SID before accessing user state. If Windows
+      supplies an approval token, the staged client must perform the action.
+      The optional transaction ID selects no path, command or account.
+      Purging requires explicit opt-in and is never part of a major upgrade.
+    -->
+    <CustomAction
+      Id="PurgeUserData"
+      FileRef="VoidlineUninstallExecutable"
+      ExeCommand="--msi-purge-user-data=[UserSID]:[VOIDLINE_USER_ACTION_ID]"
+      Execute="deferred"
+      Impersonate="yes"
+      Return="check" />
+    <!--
+      A leftover login-startup value only points at a removed executable, so
+      its cleanup never rolls back the uninstall.
+    -->
+    <CustomAction
+      Id="RemoveUserStartupRegistration"
+      FileRef="VoidlineUninstallExecutable"
+      ExeCommand="--msi-remove-startup=[UserSID]:[VOIDLINE_USER_ACTION_ID]"
+      Execute="deferred"
+      Impersonate="yes"
+      Return="ignore" />
+    <CustomAction
+      Id="FinalizeAgentUninstall"
+      FileRef="VoidlineAgentExecutable"
+      ExeCommand="--finalize-uninstall"
+      Execute="deferred"
+      Impersonate="no"
+      Return="check" />
+    <CustomAction
+      Id="RejectUnsupportedMaintenance"
+      Error="Repair, modify, and patch operations are not supported because Voidline may own crash-recovery network state. Uninstall and reinstall Voidline, or install a newer release instead." />
+    <InstallUISequence>
+      <Custom
+        Action="SetPayloadReinstallMode"
+        Before="CostInitialize"
+        Condition='NOT Installed AND NOT REMOVE~="ALL"' />
+    </InstallUISequence>
+    <InstallExecuteSequence>
+      <!-- Enforce the same overwrite policy for quiet and interactive installs
+           before file costing, even if the caller supplied another mode. -->
+      <Custom
+        Action="SetPayloadReinstallMode"
+        Before="CostInitialize"
+        Condition='NOT Installed AND NOT REMOVE~="ALL"' />
+      <Custom
+        Action="RejectUnsupportedMaintenance"
+        Before="StopServices"
+        Condition='Installed AND NOT REMOVE~="ALL" AND NOT UPGRADINGPRODUCTCODE' />
+      <Custom
+        Action="ValidateAgentStartup"
+        After="InstallServices"
+        Condition='NOT Installed AND NOT REMOVE~="ALL"' />
+      <Custom
+        Action="EmergencyRemoveKillSwitch"
+        After="StopServices"
+        Condition='REMOVE~="ALL"' />
+      <Custom
+        Action="RecoverAgentState"
+        After="EmergencyRemoveKillSwitch"
+        Condition='REMOVE~="ALL"' />
+      <Custom
+        Action="PurgeUserData"
+        After="RecoverAgentState"
+        Condition='REMOVE~="ALL" AND NOT UPGRADINGPRODUCTCODE AND VOIDLINE_REMOVE_USER_DATA="1"' />
+      <Custom
+        Action="RemoveUserStartupRegistration"
+        After="PurgeUserData"
+        Condition='REMOVE~="ALL" AND NOT UPGRADINGPRODUCTCODE' />
+      <Custom
+        Action="FinalizeAgentUninstall"
+        After="RemoveUserStartupRegistration"
+        Condition='REMOVE~="ALL" AND NOT UPGRADINGPRODUCTCODE' />
+    </InstallExecuteSequence>
+
+    <Feature Id="Complete" Title="Voidline" Level="1">
+      <ComponentRef Id="VoidlineGuiComponent" />
+      <ComponentRef Id="VoidlineShortcutComponent" />
+      <ComponentRef Id="VoidlineEngineComponent" />
+      <ComponentRef Id="VoidlineAgentComponent" />
+      <ComponentRef Id="OfficialWintunComponent" />
+      <ComponentRef Id="VoidlineUninstallComponent" />
+      <ComponentRef Id="VoidlineUpdateComponent" />
+
+      <!-- Flutter runtime, plug-ins, data, and assets not owned above. -->
+      <Files Include="!(bindpath.app)\**" Directory="INSTALLFOLDER">
+        <Exclude Files="!(bindpath.app)\voidline.exe" />
+        <Exclude Files="!(bindpath.app)\voidline-engine.exe" />
+        <Exclude Files="!(bindpath.app)\voidline-agent.exe" />
+        <Exclude Files="!(bindpath.app)\voidline-uninstall.exe" />
+        <Exclude Files="!(bindpath.app)\voidline-update.exe" />
+        <Exclude Files="!(bindpath.app)\wintun.dll" />
+        <Exclude Files="!(bindpath.app)\**\*.pdb" />
+      </Files>
+    </Feature>
+  </Package>
+</Wix>

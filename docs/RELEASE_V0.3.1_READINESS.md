@@ -40,7 +40,7 @@ The English-first bilingual release template now describes `v0.3.0..HEAD`:
 | DNS editing | [WARP DNS](WARP_DNS.md) and [Direct DNS](encrypted-direct-dns.md): complete DoH URL, editable Cloudflare drafts, preserved saved values; WARP bootstrap optional, Direct bootstrap required / 完整 DoH 地址、可编辑默认草稿、保留已有值及不同引导 IP 要求 |
 | Proxy DNS and navigation | [Chain proxy](CHAIN_PROXY.md), [VPN Gate](VPN_GATE.md): removed local-proxy DNS controls retain old settings internally; Add proxy chain DNS still exists; VPN Gate has one shared chain editor / 本地代理 DNS 控件移除但保留旧设置，链出口 DNS 仍可设置，VPN Gate 统一编辑入口 |
 | Android controls and observation | [Installation](INSTALLATION.md#quick-settings-control), [Network Doctor](network-doctor.md): tile remains recoverable; hidden UI polling pauses without stopping VPN or proving energy savings / 磁贴可恢复、隐藏界面暂停轮询但不停止 VPN、不宣称实测省电 |
-| Android icons | [GUI reference](../apps/usque_gui/README.md): opaque brand-orange adaptive background, separate monochrome themed icon / 不透明橙色自适应背景与独立主题图标 |
+| Android icons | [GUI reference](../apps/voidline_gui/README.md): opaque brand-orange adaptive background, separate monochrome themed icon / 不透明橙色自适应背景与独立主题图标 |
 
 The six root READMEs, installation examples, implementation progress, release
 process, signing policy, governance, reliability reference and index distinguish planned
@@ -173,7 +173,7 @@ were:
 ```powershell
 & $releasePython target/doc-review-v0.3.1/check_doc_anchors.py
 & ./tool/convert_to_msi_version.ps1 -SemVer v0.3.1
-& $releasePython tool/release_contract.py render-release-notes --template .github/RELEASE_NOTES_TEMPLATE.md --tag v0.3.1 --repository GeorgeXie2333/usque-app --windows-signer-sha256 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb --android-signer-sha256 cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc --output target/doc-review-v0.3.1/release-notes-fixture.md
+& $releasePython tool/release_contract.py render-release-notes --template .github/RELEASE_NOTES_TEMPLATE.md --tag v0.3.1 --repository kismetpro/Voidline --windows-signer-sha256 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb --android-signer-sha256 cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc --output target/doc-review-v0.3.1/release-notes-fixture.md
 ```
 
 版本检查最初受沙箱路径访问限制；重试后旧版本合同通过，v0.3.1 因真实版本不符被
@@ -182,15 +182,15 @@ were:
 Read-only GitHub commands used `gh api` with JSON projections:
 
 ```shell
-gh api repos/GeorgeXie2333/usque-app/releases/latest
-gh api repos/GeorgeXie2333/usque-app/commits/main
-gh api "repos/GeorgeXie2333/usque-app/actions/runs?head_sha=740d611db305afe84eb04130fe82c984212530b4&per_page=100"
-gh api repos/GeorgeXie2333/usque-app/git/ref/tags/v0.3.0
-gh api repos/GeorgeXie2333/usque-app/git/tags/beacee24574c4237999efc9e9582f37d8a575851
-gh api repos/GeorgeXie2333/usque-app/rulesets
-gh api repos/GeorgeXie2333/usque-app/rulesets/20729045
-gh api repos/GeorgeXie2333/usque-app/environments/release-signing
-gh api repos/GeorgeXie2333/usque-app/environments/release-publish
+gh api repos/kismetpro/Voidline/releases/latest
+gh api repos/kismetpro/Voidline/commits/main
+gh api "repos/kismetpro/Voidline/actions/runs?head_sha=740d611db305afe84eb04130fe82c984212530b4&per_page=100"
+gh api repos/kismetpro/Voidline/git/ref/tags/v0.3.0
+gh api repos/kismetpro/Voidline/git/tags/beacee24574c4237999efc9e9582f37d8a575851
+gh api repos/kismetpro/Voidline/rulesets
+gh api repos/kismetpro/Voidline/rulesets/20729045
+gh api repos/kismetpro/Voidline/environments/release-signing
+gh api repos/kismetpro/Voidline/environments/release-publish
 ```
 
 Key external references were opened separately: Cloudflare's

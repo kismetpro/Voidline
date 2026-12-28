@@ -5,7 +5,7 @@
 The intermittent `InvalidAckRange` in
 [`reset_stream_ack_cancels_retransmission`](../third_party/quiche-0.30.2/src/tests.rs)
 was caused by a synthetic packet missing from the test client's sent-packet
-accounting. Usque sends packets through `Connection::send` or
+accounting. Voidline sends packets through `Connection::send` or
 `Connection::send_on_path`. Both record the largest packet number sent in
 the relevant number space before returning a datagram to the caller. The
 application does not enable quiche's `internal` test utilities.
@@ -50,7 +50,7 @@ the crate's test CA. The probe discarded the server's earlier ACK, delayed the
 reset by 45 ms and checked the return ACK and delivery on stream 4. Both
 request FIN states and both ACK-only and ACK-with-PING cases succeeded.
 The published Rust sources passed 12 cases with Reno, CUBIC and BBRv2.
-The rebased sources passed all 16 cases including Usque's BBRv3.
+The rebased sources passed all 16 cases including Voidline's BBRv3.
 The probe ran in separate temporary copies. The permanent regression uses
 the in-memory packet pair and requires neither sockets nor wall-clock delays.
 
@@ -63,8 +63,8 @@ The tested `third_party/quiche-0.30.2` Git tree is
 `56712f3bff3df5b7ebf012b5ef536599d961a086`.
 Both registry archives matched their crates.io SHA-256 checksums. All 90
 upstream files are present, 76 match the published files after line-ending
-normalization, and six additional files carry the Usque code, tests, license
-and [patch record](../third_party/quiche-0.30.2/USQUE-PATCH.md).
+normalization, and six additional files carry the Voidline code, tests, license
+and [patch record](../third_party/quiche-0.30.2/VOIDLINE-PATCH.md).
 
 The per-path PMTUD limits, local probe rejection, DATAGRAM admission rules,
 independent BBRv3 and separate loss-time and PTO counters remain in place.
@@ -76,7 +76,7 @@ No verification policy, network privilege, platform cleanup or diagnostic
 logging changes are required.
 
 The initial workspace run also exposed a timing assumption in the
-[HTTP/3 actor test](../crates/usque-transport/src/h3.rs). Upstream BBRv2 now
+[HTTP/3 actor test](../crates/voidline-transport/src/h3.rs). Upstream BBRv2 now
 applies its startup pacing gain to the first ACK. A 200 ms wait no longer
 guarantees a one-packet send quantum. The test runs all four algorithms
 with their default pacing and adds a BBRv2 case with a 400 ms first RTT.
@@ -97,7 +97,7 @@ workspace rustix 1.1.6 stay locked. The standalone test lock uses qlog 0.18.3.
 ## Standalone validation
 
 The Windows x64 checks on 2026-12-19 used Rust 1.97.1, the repository's
-Windows helper and the [standalone MSVC and bindgen settings](../third_party/quiche-0.30.2/USQUE-PATCH.md#regression-coverage-and-removal).
+Windows helper and the [standalone MSVC and bindgen settings](../third_party/quiche-0.30.2/VOIDLINE-PATCH.md#regression-coverage-and-removal).
 The test commands below use the same locked manifest and dev-CRT overrides.
 
 ```powershell
@@ -132,13 +132,13 @@ The Android build input now tracks the new vendored directory. Flutter
 | `cargo fmt --all --check` | Passed |
 | `& .\tool\build_windows_rust_release.ps1 -Variant x64-v2 -CargoAction clippy` | Passed |
 | `& .\tool\build_windows_rust_release.ps1 -Variant x64-v2 -CargoAction test` | Full rerun passed 3,042 tests, including 96 HTTP/3 tests. 15 opt-in tests were ignored. |
-| `cargo test --locked -p usque-transport h3::tests::actor_completes_handshake_with_every_algorithm_and_family_ceiling -- --exact` | 10 consecutive runs passed |
-| `cargo test --locked -p usque-transport h3::pmtu_tests:: -- --test-threads=1` | 27 passed |
+| `cargo test --locked -p voidline-transport h3::tests::actor_completes_handshake_with_every_algorithm_and_family_ceiling -- --exact` | 10 consecutive runs passed |
+| `cargo test --locked -p voidline-transport h3::pmtu_tests:: -- --test-threads=1` | 27 passed |
 | `& .\tool\build_windows_rust_release.ps1 -Variant x64-v2` | Release compile passed |
 | `& ./tool/build_android_rust.ps1 -AbiFilter arm64-v8a -CargoAction clippy` | Passed |
 | `& ./tool/build_android_rust.ps1 -CargoAction build -AbiFilter all` | Debug JNI builds and ELF architecture checks passed for arm64-v8a, armeabi-v7a and x86_64 |
-| In `apps/usque_gui`, `flutter pub get --enforce-lockfile` and `flutter build apk --debug --config-only --no-pub` | Passed |
-| In `apps/usque_gui/android`, `.\gradlew.bat --no-daemon :app:ktlintCheck` | Passed |
+| In `apps/voidline_gui`, `flutter pub get --enforce-lockfile` and `flutter build apk --debug --config-only --no-pub` | Passed |
+| In `apps/voidline_gui/android`, `.\gradlew.bat --no-daemon :app:ktlintCheck` | Passed |
 | In the same directory, `.\gradlew.bat --no-daemon :app:testDebugUnitTest :app:lintDebug` | 736 tests passed, lint passed |
 | `go install github.com/rhysd/actionlint/cmd/actionlint@914e7df21a07ef503a81201c76d2b11c789d3fca` and `actionlint -no-color` | Passed |
 | In `oracle/go`, `go mod verify` and `go test ./...` | Modules verified, packages compiled with no Go test files |

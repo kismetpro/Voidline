@@ -252,14 +252,14 @@ regression and Debug build were repeated afterward. Rust sources were unchanged.
 | `bash tool/test_macos_desktop_contracts.sh` | 10 groups passed |
 | `bash tool/test_macos_native_contracts.sh` | Passed; no provider installed or activated |
 | `bash tool/build_macos_network_prototype.sh --typecheck --arch arm64` and `--arch x86_64` | Four providers and control helper passed for both architectures |
-| `cargo check -p usque-engine --locked --offline --target x86_64-apple-darwin` | Passed; no Intel hardware execution |
+| `cargo check -p voidline-engine --locked --offline --target x86_64-apple-darwin` | Passed; no Intel hardware execution |
 | `flutter build macos --debug --no-pub` | Passed after final Dart change; Xcode reported an unrelated out-of-date iOS simulator framework |
 | Committed-source repository policy and `git diff --check` | Passed |
 
 CEF was rebuilt with `python3 tool/build_macos_proton_verification.py --arch
 arm64`. Its 22 harness tests passed. The browser-free guard command
 `python3 tool/test_macos_proton_verification.py --app
-build/macos-proton-verification/arm64/UsqueProtonVerification.app
+build/macos-proton-verification/arm64/VoidlineProtonVerification.app
 --no-interactive --output
 build/macos-proton-verification/arm64/review-no-interactive.json` passed six
 rejection/handoff cases, with zero renderer smokes. These checks do not initialize
@@ -276,15 +276,15 @@ their original results and package identities.
 
 ## Keychain access
 
-The login Keychain holds one Usque item: a random 256-bit vault key labeled
-"Usque". Every account, the optional local proxy password and the chain-profile
+The login Keychain holds one Voidline item: a random 256-bit vault key labeled
+"Voidline". Every account, the optional local proxy password and the chain-profile
 encryption key are sealed with AES-256-GCM under that key in
-`~/Library/Application Support/Usque/secure-vault-v1.sealed` (mode 0600,
+`~/Library/Application Support/Voidline/secure-vault-v1.sealed` (mode 0600,
 atomic replacement, no plaintext names or values). The Engine keeps the key
 and recently unlocked records in bounded, zeroizing memory until it exits.
 
 macOS identifies the Keychain user of ad-hoc and project self-signed code by
-the code hash of each build, so every Usque update needs a new approval. One
+the code hash of each build, so every Voidline update needs a new approval. One
 item means one dialog per update, regardless of the number of accounts. A new
 user's setup shows no Keychain dialog. The service's pinned Engine is a
 byte-identical copy of the bundled Engine and shares its approval. The vault
@@ -379,7 +379,7 @@ Final integration source: `90c57bf9d5ef1ec0607a99ae5dd1ae76e9220495`.
 - Python tool suite: 354 cases, 21 skipped, no failures (includes the 18
   packaging cases). Its initial restricted run could not open test sockets;
   the permitted rerun passed.
-- `cargo check -p usque-engine --locked --offline --target x86_64-apple-darwin`:
+- `cargo check -p voidline-engine --locked --offline --target x86_64-apple-darwin`:
   passed. This is not Intel hardware execution.
 - Final Apple Silicon debug GUI build and committed-source repository policy:
   passed. Xcode logged an unrelated iOS simulator version warning while the

@@ -1,7 +1,7 @@
 self-hosted-runner:
   labels:
-    - usque-snapshot-vm
-    - usque-linux-snapshot-vm
-    - usque-android-device
-    - usque-network-observer
-    - usque-performance-lab
+    - voidline-snapshot-vm
+    - voidline-linux-snapshot-vm
+    - voidline-android-device
+    - voidline-network-observer
+    - voidline-performance-lab

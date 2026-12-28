@@ -8,7 +8,7 @@ authenticated device read to obtain the configuration. Address entries with
 placeholder port zero use the returned port list (default 2408); they never
 produce a zero-port WireGuard profile. No obsolete `warp_enabled` PATCH is needed.
 
-The implementation uses Usque's existing Rust transport and
+The implementation uses Voidline's existing Rust transport and
 platform encryption. No Go executable, runtime, network stack, terminal UI,
 AmneziaWG implementation, registration relay, shared private key, or download
 speed test is included.
@@ -18,7 +18,7 @@ matches wgcf's initial Android TLS 1.2 ClientHello. WebPKI verifies the fixed
 API hostname, validity, server usage and CA trust. Ordinary private HTTPS
 requests retain their existing TLS configuration; API requests stay inside
 MASQUE. The wgcf MIT notice is included in
-[`assets/licenses/wgcf.txt`](../apps/usque_gui/assets/licenses/wgcf.txt) and the
+[`assets/licenses/wgcf.txt`](../apps/voidline_gui/assets/licenses/wgcf.txt) and the
 application license screen.
 
 Endpoint scanning, pool/port tables, Cloudflare® trace/metadata probes and their

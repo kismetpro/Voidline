@@ -31,7 +31,7 @@ else {
 }
 $displayVersion = $Version.TrimStart("v")
 if ([string]::IsNullOrWhiteSpace($FlutterReleaseDirectory)) {
-    $FlutterReleaseDirectory = Join-Path $repositoryRoot "apps/usque_gui/build/windows/$($architecture.Flutter)/runner/Release"
+    $FlutterReleaseDirectory = Join-Path $repositoryRoot "apps/voidline_gui/build/windows/$($architecture.Flutter)/runner/Release"
 }
 if ([string]::IsNullOrWhiteSpace($OutputDirectory)) {
     $OutputDirectory = Join-Path $repositoryRoot "dist/windows"
@@ -56,16 +56,16 @@ $finalMsi = Join-Path $OutputDirectory "voidline-v$displayVersion-windows-$Varia
 try {
     Copy-Item -LiteralPath $FlutterReleaseDirectory -Destination $payload -Recurse
     Copy-Item -LiteralPath (
-        Join-Path $repositoryRoot "target/$($architecture.RustTarget)/release/usque-engine.exe"
+        Join-Path $repositoryRoot "target/$($architecture.RustTarget)/release/voidline-engine.exe"
     ) -Destination $payload
     Copy-Item -LiteralPath (
-        Join-Path $repositoryRoot "target/$($architecture.RustTarget)/release/usque-agent.exe"
+        Join-Path $repositoryRoot "target/$($architecture.RustTarget)/release/voidline-agent.exe"
     ) -Destination $payload
     Copy-Item -LiteralPath (
-        Join-Path $repositoryRoot "target/$($architecture.RustTarget)/release/usque-uninstall.exe"
+        Join-Path $repositoryRoot "target/$($architecture.RustTarget)/release/voidline-uninstall.exe"
     ) -Destination $payload
     Copy-Item -LiteralPath (
-        Join-Path $repositoryRoot "target/$($architecture.RustTarget)/release/usque-update.exe"
+        Join-Path $repositoryRoot "target/$($architecture.RustTarget)/release/voidline-update.exe"
     ) -Destination $payload
     Copy-Item -LiteralPath (
         Join-Path $repositoryRoot "third_party/wintun-0.14.1/wintun/bin/$($architecture.Wintun)/wintun.dll"
@@ -79,8 +79,8 @@ try {
 
     $certificate = New-SelfSignedCertificate `
         -Type CodeSigningCert `
-        -Subject "CN=Usque v$displayVersion Local Validation" `
-        -FriendlyName "Usque v$displayVersion Local Validation" `
+        -Subject "CN=Voidline v$displayVersion Local Validation" `
+        -FriendlyName "Voidline v$displayVersion Local Validation" `
         -CertStoreLocation "Cert:\CurrentUser\My" `
         -KeyAlgorithm RSA `
         -KeyLength 3072 `

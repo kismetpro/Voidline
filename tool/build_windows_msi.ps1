@@ -153,20 +153,20 @@ function Assert-OfficialWintun {
 }
 
 $repositoryRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot ".."))
-$sourcePath = Join-Path $repositoryRoot "packaging\windows\Usque.wxs"
-$uiSourcePath = Join-Path $repositoryRoot "packaging\windows\UsqueUI.wxs"
+$sourcePath = Join-Path $repositoryRoot "packaging\windows\Voidline.wxs"
+$uiSourcePath = Join-Path $repositoryRoot "packaging\windows\VoidlineUI.wxs"
 $locDirectory = Join-Path $repositoryRoot "packaging\windows\loc"
 $licensePath = Join-Path $repositoryRoot "packaging\windows\LICENSE.rtf"
-$iconPath = Join-Path $repositoryRoot "assets\branding\usque-app-icon.ico"
+$iconPath = Join-Path $repositoryRoot "assets\branding\voidline-app-icon.ico"
 $uiExtension = "WixToolset.UI.wixext/5.0.2"
 $appRoot = Resolve-ExistingDirectory -Path $AppDirectory -Description "Application payload"
 
 $requiredFiles = @(
-    "usque.exe",
-    "usque-engine.exe",
-    "usque-agent.exe",
-    "usque-uninstall.exe",
-    "usque-update.exe",
+    "voidline.exe",
+    "voidline-engine.exe",
+    "voidline-agent.exe",
+    "voidline-uninstall.exe",
+    "voidline-update.exe",
     "wintun.dll"
 )
 foreach ($requiredFile in $requiredFiles) {
@@ -186,7 +186,7 @@ $testExecutable = Get-ChildItem `
     -LiteralPath $appRoot `
     -File `
     -Recurse `
-    -Filter "usque_zero_trust_test.exe" |
+    -Filter "voidline_zero_trust_test.exe" |
     Select-Object -First 1
 if ($null -ne $testExecutable) {
     throw "Release payload must not contain the native test executable: $($testExecutable.FullName)"
@@ -228,7 +228,7 @@ $outputRoot = (Resolve-Path -LiteralPath $OutputDirectory).Path
 $displayVersion = $Version.TrimStart("v")
 $msiVersion = & (Join-Path $PSScriptRoot "convert_to_msi_version.ps1") `
     -SemVer $Version
-$agentPath = Join-Path $appRoot "usque-agent.exe"
+$agentPath = Join-Path $appRoot "voidline-agent.exe"
 $agentVersionInfo = (Get-Item -LiteralPath $agentPath).VersionInfo
 $agentFileVersion = if ([string]::IsNullOrWhiteSpace($agentVersionInfo.FileVersion)) {
     $null
@@ -261,7 +261,7 @@ $msiLanguage = $cultureInfo.LCID
 $msiCodepage = 65001
 $wixCultures = if ($Culture -eq "en-US") { @("en-US") } else { @($Culture, "en-US") }
 New-Item -ItemType Directory -Path $intermediatePath -Force | Out-Null
-$localizationIncludePath = Join-Path $intermediatePath "UsqueLocalization.wxi"
+$localizationIncludePath = Join-Path $intermediatePath "VoidlineLocalization.wxi"
 & (Join-Path $PSScriptRoot "render_windows_wix_localization.ps1") `
     -LocalizationPath $selectedLocPath `
     -OutputPath $localizationIncludePath `
@@ -307,8 +307,8 @@ try {
             "-define", "SignerSha256=$normalizedSigner",
             "-define", "IconPath=$iconPath",
             "-define", "LicensePath=$licensePath",
-            "-define", "UsqueLocalizationPath=$localizationIncludePath",
-            "-define", "UsqueQuietUninstallScript=$quietUninstallScript",
+            "-define", "VoidlineLocalizationPath=$localizationIncludePath",
+            "-define", "VoidlineQuietUninstallScript=$quietUninstallScript",
             "-defaultcompressionlevel", "high",
             "-intermediateFolder", $intermediatePath,
             "-pdbtype", "none",

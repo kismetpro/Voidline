@@ -26,12 +26,12 @@ go.work.sum
 .env.*
 !.env.example
 
-# Usque specific
+# Voidline specific
 /AGENTS.md
 /.claude/
 config*.json*
-/usque
-usque.exe
+/voidline
+voidline.exe
 dist/.vscode/
 .vscode/
 

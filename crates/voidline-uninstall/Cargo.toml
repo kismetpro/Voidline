@@ -1,0 +1,39 @@
+[package]
+name = "voidline-uninstall"
+description = "Interactive Windows uninstall confirmation helper"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "voidline-uninstall"
+path = "src/main.rs"
+
+[[bin]]
+name = "voidline-uninstall-preview"
+path = "src/bin/voidline-uninstall-preview.rs"
+required-features = ["preview"]
+
+[features]
+preview = []
+
+[lib]
+name = "voidline_uninstall"
+path = "src/lib.rs"
+
+[dependencies]
+thiserror.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+voidline-platform = { path = "../voidline-platform" }
+windows-sys.workspace = true
+
+[build-dependencies]
+cc = "1.4.0"
+serde_json.workspace = true
+winresource.workspace = true
+
+[lints]
+workspace = true

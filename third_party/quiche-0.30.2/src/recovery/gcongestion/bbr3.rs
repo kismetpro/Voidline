@@ -4,7 +4,7 @@
 // Independent implementation of draft-ietf-ccwg-bbr-06 (6 July 2026),
 // sections 4 and 5. This is NOT a parameter profile for BBRv2.
 // Code components derived from the draft are subject to the Revised BSD
-// license in COPYING-BBR3. See USQUE-PATCH.md for provenance and adaptations.
+// license in COPYING-BBR3. See VOIDLINE-PATCH.md for provenance and adaptations.
 
 use std::collections::{BTreeSet, VecDeque};
 use std::time::{Duration, Instant};

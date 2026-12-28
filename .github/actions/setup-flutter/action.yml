@@ -27,5 +27,5 @@ runs:
           ${{ runner.temp }}/flutter/bin/cache
           ${{ runner.temp }}/voidline-pub/hosted
           ${{ runner.temp }}/voidline-pub/hosted-hashes
-        key: flutter-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.FLUTTER_COMMIT }}-${{ hashFiles('apps/usque_gui/pubspec.lock') }}
+        key: flutter-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.FLUTTER_COMMIT }}-${{ hashFiles('apps/voidline_gui/pubspec.lock') }}
         restore-keys: flutter-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.FLUTTER_COMMIT }}-

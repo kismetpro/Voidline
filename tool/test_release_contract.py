@@ -137,7 +137,7 @@ class ReleaseContractTests(unittest.TestCase):
     def test_default_candidate_rejects_unlisted_connectors_and_sidecars(self) -> None:
         args = self.root, self.tag, self.commit, "b" * 64, "c" * 64
         manifest = release_contract.create_manifest(*args)
-        for extra in ("x.UTB", "usque-tunnel-host-unsigned.manifest.json"):
+        for extra in ("x.UTB", "voidline-tunnel-host-unsigned.manifest.json"):
             path = self.root / extra
             path.write_bytes(b"unlisted")
             with self.assertRaises(release_contract.ContractError):
@@ -154,7 +154,7 @@ class ReleaseContractTests(unittest.TestCase):
         self.assertEqual(len(names), 22)
         for name in names:
             (self.root / name).write_bytes(name.encode())
-        package = self.root / f"usque-tunnel-host-{self.tag}-windows-x86_64.utb"
+        package = self.root / f"voidline-tunnel-host-{self.tag}-windows-x86_64.utb"
         self.assertTrue(package.exists())
         package.write_bytes(bytes(256))
         with self.assertRaises(release_contract.ContractError):
@@ -176,7 +176,7 @@ class ReleaseContractTests(unittest.TestCase):
             (self.root / f"{package.name}.spdx.json").write_bytes(b"{}")
             verify(manifest)
             check.reset_mock()
-            for extra in (f"{package.name}.json", "usque-tunnel-host-other.utb.spdx.json"):
+            for extra in (f"{package.name}.json", "voidline-tunnel-host-other.utb.spdx.json"):
                 (self.root / extra).write_bytes(b"unlisted")
                 with self.assertRaises(release_contract.ContractError):
                     verify(manifest)
@@ -235,14 +235,14 @@ class ReleaseContractTests(unittest.TestCase):
 
     def test_native_workflows_start_a_real_connector_in_the_engine_sandbox(self) -> None:
         root = Path(__file__).resolve().parent.parent
-        component = root / "crates/usque-engine/src/tunnel_host/component.rs"
+        component = root / "crates/voidline-engine/src/tunnel_host/component.rs"
         source = component.read_text(encoding="utf-8")
         name = "a_real_connector_starts_inside_the_platform_sandbox"
         self.assertIn(f"async fn {name}()", source)
         for workflow in ("tunnel-host.yml", "linux.yml", "build.yml"):
             text = (root / ".github/workflows" / workflow).read_text(encoding="utf-8")
             self.assertIn(name, text, workflow)
-            self.assertIn("USQUE_TUNNEL_HOST_IMAGE", text, workflow)
+            self.assertIn("VOIDLINE_TUNNEL_HOST_IMAGE", text, workflow)
 
     def test_artifact_tampering_is_rejected(self) -> None:
         manifest = release_contract.create_manifest(
@@ -316,7 +316,7 @@ class ReleaseNotesContractTests(unittest.TestCase):
         return release_contract.render_release_notes(
             template or self.template,
             "v9.8.7",
-            "Example/Usque",
+            "Example/Voidline",
             "b" * 64,
             "c" * 64,
         )
@@ -430,7 +430,7 @@ class ReleaseNotesContractTests(unittest.TestCase):
         badges = re.findall(r"!\[([^\]]+)\]\(([^)]+)\)", download)
         self.assertEqual(len(badges), 18)
         self.assertIn(
-            "![Apple](https://github.com/Example/Usque/blob/v9.8.7/"
+            "![Apple](https://github.com/Example/Voidline/blob/v9.8.7/"
             "docs/assets/release/apple.svg?raw=true)<br>**macOS 13+**",
             download,
         )
@@ -444,7 +444,7 @@ class ReleaseNotesContractTests(unittest.TestCase):
         for alt, url in badges:
             self.assertTrue(alt.strip())
             self.assertTrue(
-                url.startswith("https://github.com/Example/Usque/blob/v9.8.7/docs/assets/release/")
+                url.startswith("https://github.com/Example/Voidline/blob/v9.8.7/docs/assets/release/")
             )
             self.assertTrue(url.endswith(".svg?raw=true"))
         self.assertIn("Android 8.0+ (API 26)", download)
@@ -469,7 +469,7 @@ class ReleaseNotesContractTests(unittest.TestCase):
         text = self.template.read_text(encoding="utf-8")
         rendered = self.render()
         self.assertEqual(rendered.count(url), 2)
-        self.assertEqual(rendered.count("[#228](https://github.com/Example/Usque/issues/228)"), 2)
+        self.assertEqual(rendered.count("[#228](https://github.com/Example/Voidline/issues/228)"), 2)
         invalid = Path(self.temporary.name) / "invalid-credit.md"
         for change in (
             text.replace(url, url + "/other", 1),
@@ -539,7 +539,7 @@ class ReleaseWorkflowPolicyTests(unittest.TestCase):
         for name, job in jobs:
             # Reports and raw performance samples also require the same boundary.
             if not re.search(
-                r"name: usque-(?:restricted-|reliability-report-|performance-raw-|"
+                r"name: voidline-(?:restricted-|reliability-report-|performance-raw-|"
                 r"protected-validation-summary)",
                 job,
             ):
@@ -597,15 +597,15 @@ class ReleaseWorkflowPolicyTests(unittest.TestCase):
         connector = self.job("connector")
         self.assertIn("needs: [windows, android, linux, macos]", connector)
         self.assertIn("environment: release-signing", connector)
-        self.assertIn("pattern: usque-connector-*", connector)
+        self.assertIn("pattern: voidline-connector-*", connector)
         self.assertIn("trap 'rm -f -- \"$key\"' EXIT", connector)
-        self.assertIn("name: usque-release-connector", connector)
+        self.assertIn("name: voidline-release-connector", connector)
         self.assertNotIn(": write", connector)
         self.assertIn("macos, connector]", self.job("stage-candidate"))
         windows, macos = self.job("windows"), self.job("macos")
         for job in (windows, macos):
             self.assertNotIn("LINUX_SIGNING_KEY", job)
-            self.assertIn("name: usque-connector-", job)
+            self.assertIn("name: voidline-connector-", job)
         # Building the connector must not see the Windows signing identity.
         build = windows.split("- name: Build the Cloudflare Tunnel connector", 1)[1]
         build = build.split("- name:", 1)[0]
@@ -613,7 +613,7 @@ class ReleaseWorkflowPolicyTests(unittest.TestCase):
         self.assertIn('WINDOWS_SIGNING_PFX_PASSWORD: ""', build)
         self.assertLess(
             windows.index("signed connector did not start"),
-            windows.index("name: usque-connector-windows"),
+            windows.index("name: voidline-connector-windows"),
         )
 
     def test_signing_batch_retains_per_platform_protection_and_separate_publish(self) -> None:
@@ -709,7 +709,7 @@ class ReleaseVersionContractTests(unittest.TestCase):
         self.temporary = tempfile.TemporaryDirectory()
         self.root = Path(self.temporary.name)
         (self.root / ".github" / "workflows").mkdir(parents=True)
-        self.locale_directory = self.root / "apps" / "usque_gui" / "lib" / "core" / "l10n"
+        self.locale_directory = self.root / "apps" / "voidline_gui" / "lib" / "core" / "l10n"
         self.locale_directory.mkdir(parents=True)
         (self.locale_directory / "catalogs.dart").write_text(
             "import 'en.dart';\nimport 'zh_cn.dart';\n", encoding="utf-8"
@@ -718,8 +718,8 @@ class ReleaseVersionContractTests(unittest.TestCase):
             '[workspace]\n[workspace.package]\nversion = "0.4.1"\n',
             encoding="utf-8",
         )
-        (self.root / "apps" / "usque_gui" / "pubspec.yaml").write_text(
-            "name: usque\nversion: 0.4.1+34\n", encoding="utf-8"
+        (self.root / "apps" / "voidline_gui" / "pubspec.yaml").write_text(
+            "name: voidline\nversion: 0.4.1+34\n", encoding="utf-8"
         )
         for name in ("en.dart", "zh_cn.dart"):
             (self.locale_directory / name).write_text(
@@ -818,14 +818,14 @@ class ReleaseVersionContractTests(unittest.TestCase):
             '[workspace]\n[workspace.package]\nversion = "0.4.1"\n',
             encoding="utf-8",
         )
-        (self.root / "apps" / "usque_gui" / "pubspec.yaml").write_text(
-            "name: usque\nversion: 0.4.2+34\n", encoding="utf-8"
+        (self.root / "apps" / "voidline_gui" / "pubspec.yaml").write_text(
+            "name: voidline\nversion: 0.4.2+34\n", encoding="utf-8"
         )
         with self.assertRaises(release_contract.ContractError):
             release_contract.verify_release_version(self.root, "v0.4.1", 34)
 
     def test_rejects_locale_or_workflow_version_drift(self) -> None:
-        locale = self.root / "apps" / "usque_gui" / "lib" / "core" / "l10n" / "en.dart"
+        locale = self.root / "apps" / "voidline_gui" / "lib" / "core" / "l10n" / "en.dart"
         locale.write_text(
             "const catalog = <String, String>{\n  'app_version': 'Voidline 0.2.1',\n};\n",
             encoding="utf-8",

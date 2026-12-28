@@ -76,7 +76,7 @@ jobs:
         timeout-minutes: 10
         run: |
           set -euo pipefail
-          version=$(sed -nE 's/^version: ([^+]+)\+[0-9]+$/\1/p' apps/usque_gui/pubspec.yaml)
+          version=$(sed -nE 's/^version: ([^+]+)\+[0-9]+$/\1/p' apps/voidline_gui/pubspec.yaml)
           bash tool/sign_macos_release.sh "$ARCH" "v$version" fixture
 
   connector:
@@ -138,12 +138,12 @@ jobs:
           cargo fmt --all --check
           rustfmt --edition 2021 --check third_party/boring-sys-4.22.0/build/main.rs
           cargo clippy --workspace --all-targets --locked -- -D warnings
-          cargo clippy -p usque-openvpn --all-targets --features interop-test --locked -- -D warnings
+          cargo clippy -p voidline-openvpn --all-targets --features interop-test --locked -- -D warnings
       - name: Test workspace and in-memory OpenVPN TLS and data channel
         if: matrix.task == 'test'
         run: |
           cargo test --workspace --all-targets --locked --no-fail-fast
-          cargo test -p usque-openvpn --features interop-test --locked
+          cargo test -p voidline-openvpn --features interop-test --locked
 
       - name: Test pinned quiche recovery and BBRv3 independently
         if: matrix.task == 'vendored'
@@ -293,17 +293,17 @@ jobs:
 
       - name: Resolve locked Flutter packages
         if: matrix.task == 'host'
-        working-directory: apps/usque_gui
+        working-directory: apps/voidline_gui
         run: flutter --suppress-analytics pub get --enforce-lockfile
 
       - name: Generate Android local build configuration
         if: matrix.task == 'host'
-        working-directory: apps/usque_gui
+        working-directory: apps/voidline_gui
         run: flutter --suppress-analytics build apk --debug --config-only --no-pub
 
       - name: Run Android application unit tests, ktlint, and lint
         if: matrix.task == 'host'
-        working-directory: apps/usque_gui/android
+        working-directory: apps/voidline_gui/android
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon --stacktrace :app:ktlintCheck :app:testDebugUnitTest :app:lintDebug
@@ -313,7 +313,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-host-reports
-          path: apps/usque_gui/build/app/reports/
+          path: apps/voidline_gui/build/app/reports/
           if-no-files-found: ignore
           retention-days: 7
 
@@ -333,10 +333,10 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-flutter
       - name: Resolve locked packages
-        working-directory: apps/usque_gui
+        working-directory: apps/voidline_gui
         run: flutter --suppress-analytics pub get --enforce-lockfile
       - name: Run widget and unit tests
-        working-directory: apps/usque_gui
+        working-directory: apps/voidline_gui
         run: |
           flutter --suppress-analytics test --no-pub --exclude-tags golden \
             --total-shards=4 --shard-index=${{ matrix.shard }} --reporter expanded
@@ -354,19 +354,19 @@ jobs:
       - uses: ./.github/actions/setup-flutter
 
       - name: Resolve locked packages
-        working-directory: apps/usque_gui
+        working-directory: apps/voidline_gui
         run: flutter --suppress-analytics pub get --enforce-lockfile
 
       - name: Format
-        working-directory: apps/usque_gui
+        working-directory: apps/voidline_gui
         run: dart format --output=none --set-exit-if-changed lib test
 
       - name: Analyze
-        working-directory: apps/usque_gui
+        working-directory: apps/voidline_gui
         run: flutter --suppress-analytics analyze --no-pub
 
       - name: Compare reviewed Linux golden images
-        working-directory: apps/usque_gui
+        working-directory: apps/voidline_gui
         run: |
           test "$(uname -m)" = x86_64
           flutter --suppress-analytics test --no-pub --tags linux-golden
@@ -376,7 +376,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: linux-golden-differences-amd64
-          path: apps/usque_gui/test/failures/**
+          path: apps/voidline_gui/test/failures/**
           if-no-files-found: ignore
           retention-days: 14
 
@@ -386,7 +386,7 @@ jobs:
           sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev
 
       - name: Compile Linux debug UI preview
-        working-directory: apps/usque_gui
+        working-directory: apps/voidline_gui
         run: flutter --suppress-analytics build linux --debug --no-pub -t lib/main_preview.dart
 
   flutter-goldens:
@@ -413,11 +413,11 @@ jobs:
           flutter --suppress-analytics --version
 
       - name: Resolve locked packages
-        working-directory: apps/usque_gui
+        working-directory: apps/voidline_gui
         run: flutter --suppress-analytics pub get --enforce-lockfile
 
       - name: Compare reviewed golden images
-        working-directory: apps/usque_gui
+        working-directory: apps/voidline_gui
         run: flutter --suppress-analytics test --no-pub --tags golden
 
       - name: Preserve Windows golden differences
@@ -425,7 +425,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-golden-differences
-          path: apps/usque_gui/test/failures/**
+          path: apps/voidline_gui/test/failures/**
           compression-level: 0
           if-no-files-found: ignore
           retention-days: 7
@@ -458,7 +458,7 @@ jobs:
           set -euo pipefail
           commit="$(cat oracle/go/UPSTREAM_COMMIT)"
           if ! git cat-file -e "${commit}^{commit}" 2>/dev/null; then
-            git fetch --no-tags --depth 1 https://github.com/Diniboy1123/usque.git "$commit"
+            git fetch --no-tags --depth 1 "https://github.com/$(jq -r .oracle UPSTREAM_SOURCES.json).git" "$commit"
           fi
           python tool/verify_oracle_archive.py
 
@@ -499,7 +499,7 @@ jobs:
         run: |
           set -euo pipefail
           python tool/export_gradle_runtime_sbom.py \
-            apps/usque_gui/android/app/gradle.lockfile \
+            apps/voidline_gui/android/app/gradle.lockfile \
             "$RUNNER_TEMP/android-release-runtime.cdx.json"
           set +e
           "$RUNNER_TEMP/osv-scanner" scan \
@@ -507,7 +507,7 @@ jobs:
             --output-file "$RUNNER_TEMP/osv-shipping.json" \
             --config osv-scanner.toml \
             -L Cargo.lock \
-            -L apps/usque_gui/pubspec.lock \
+            -L apps/voidline_gui/pubspec.lock \
             -L "$RUNNER_TEMP/android-release-runtime.cdx.json"
           status=$?
           set -e
@@ -616,7 +616,7 @@ jobs:
         run: |
           & ./tool/test_windows_installer_authoring.ps1 `
             -Variant "${{ matrix.variant }}" `
-            -BootstrapperPath (Join-Path $env:RUNNER_TEMP "windows-bootstrapper-${{ matrix.variant }}/usque-setup.exe") `
+            -BootstrapperPath (Join-Path $env:RUNNER_TEMP "windows-bootstrapper-${{ matrix.variant }}/voidline-setup.exe") `
             -OutputDirectory (Join-Path $env:RUNNER_TEMP "windows-authoring-${{ matrix.arch }}")
 
   gate:

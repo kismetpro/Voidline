@@ -44,7 +44,7 @@ Validation on Windows x64, pinned Rust 1.97.1, Flutter 3.44.7
 | `buf lint` | exit 0 |
 | `buf format --exit-code --diff` | exit 0 |
 | `buf breaking --against '.git#ref=d00dafb9f9d4e2e86ecd2ffb89d4d9b91f446543'` | exit 0 |
-| `flutter pub get --enforce-lockfile` in `apps/usque_gui` | exit 0 |
+| `flutter pub get --enforce-lockfile` in `apps/voidline_gui` | exit 0 |
 | `dart format --output=none --set-exit-if-changed lib test` in GUI | exit 0 |
 | `flutter analyze --no-pub` in GUI | exit 0 |
 | `flutter test --no-pub` in GUI | exit 0; 657 tests including goldens |
@@ -340,7 +340,7 @@ comparison concerns sending only; no receive implementation is adopted.
   identical inner TCP stack comparison.
 - The locked [DATAGRAM send queue](https://github.com/MetaCubeX/quic-go/blob/2548683b76f4/datagram_queue.go)
   holds at most 32 frames. A full queue blocks admission until capacity or close;
-  enqueue wakes the QUIC sender. The reference offers no evidence that Usque
+  enqueue wakes the QUIC sender. The reference offers no evidence that Voidline
   needs a larger application queue or encoding pool. Its
   [CONNECT-IP encoder](https://github.com/MetaCubeX/connect-ip-go/blob/67ccdb0cf771/conn.go)
   and [QUIC admission](https://github.com/MetaCubeX/quic-go/blob/2548683b76f4/connection.go)
@@ -351,10 +351,10 @@ comparison concerns sending only; no receive implementation is adopted.
   leaves the QUIC default in place. The locked
   [packet handler](https://github.com/MetaCubeX/quic-go/blob/2548683b76f4/internal/ackhandler/sent_packet_handler.go)
   constructs its CubicSender with `use Reno = true`. Default therefore does not
-  imply the same outer Cubic algorithm used in this Usque test.
+  imply the same outer Cubic algorithm used in this Voidline test.
 - quic-go separates packet construction from socket writes with a bounded
   [send worker](https://github.com/MetaCubeX/quic-go/blob/2548683b76f4/send_queue.go)
-  and supports GSO where the socket/kernel/path allows it. Usque already has
+  and supports GSO where the socket/kernel/path allows it. Voidline already has
   Linux/Android sendmmsg batching; GSO is a different optimization, not proof
   that the user's mihomo run used it. Keep it as a separately measured follow-up
   if syscall/batch evidence points there, outside the initial no-GSO plan.
@@ -592,7 +592,7 @@ package:
 | `& .\tool\build_windows_rust_release.ps1 -Variant x64-v2 -CargoAction test` | exit 0; 1,293 passed, 8 ignored |
 | `& .\tool\build_windows_rust_release.ps1 -Variant x64-v2` | exit 0; compile only |
 | `& .\tool\build_android_rust.ps1 -AbiFilter arm64-v8a -CargoAction clippy` | exit 0 |
-| `& .\tool\build_windows_rust_release.ps1 -Variant x64-v2 -Package usque-core -CargoAction clippy` | first initialization exit 1; fresh-shell retry exit 0 |
+| `& .\tool\build_windows_rust_release.ps1 -Variant x64-v2 -Package voidline-core -CargoAction clippy` | first initialization exit 1; fresh-shell retry exit 0 |
 | `cargo test --manifest-path third_party/quiche-0.29.3/Cargo.toml --locked --lib --config profile.dev.package.boring-sys.opt-level=1 --config profile.dev.package.boring-sys.debug=false` | exit 0; 1,068 passed |
 | `cargo test --manifest-path third_party/quiche-0.29.3/Cargo.toml --locked --lib --features qlog --config profile.dev.package.boring-sys.opt-level=1 --config profile.dev.package.boring-sys.debug=false recovery::gcongestion::bbr3::` | exit 0; 20 passed |
 | `python tool/check_repository_policy.py` using the verified executable above | exit 0 |
@@ -671,7 +671,7 @@ cohort reported MSS 4024 and minimum RTT as low as 19 microseconds. Application
 `chain=false` therefore did not establish an unmediated outer connection.
 Historical runs were not individually route-audited: do not assign that route
 to every old H3 session, or use their ratios as pure-MASQUE acceptance. Earlier
-“direct” browser results mean no temporary Usque SOCKS, not verified physical
+“direct” browser results mean no temporary Voidline SOCKS, not verified physical
 egress. The old numeric observations and failed runs remain preserved.
 
 A separate temporary probe binds only its own MASQUE socket and source to the
@@ -974,7 +974,7 @@ Those tests establish component behavior, not WAN throughput.
 
 Scoped Windows helper Clippy completed with exit 0 for both compositions.
 After helper initialization and `RUSTFLAGS=-C target-cpu=x86-64-v2`,
-`cargo test --locked -p usque-transport --all-targets` passed 541 unit plus
+`cargo test --locked -p voidline-transport --all-targets` passed 541 unit plus
 4 integration tests for the instrumented composition, and 540 plus 4 for lean.
 The corresponding locked release engine-example builds both exited 0. Exact
 guarded restores removed all temporary sources before their WAN tests.
@@ -1102,7 +1102,7 @@ Each candidate is a separate commit so it can be compared on its own:
 | Commit | Candidate |
 | --- | --- |
 | `99f6fa50` | macOS portable send queries the connected peer once per batch instead of once per datagram |
-| `9bd481c4` | Android pump reads already-queued TUN packets (16 packets / 64 KiB / 200 µs) into one owned, ordered send; shared `usque_transport::tun_pump` helpers and `TunPacketIo` batch send APIs |
+| `9bd481c4` | Android pump reads already-queued TUN packets (16 packets / 64 KiB / 200 µs) into one owned, ordered send; shared `voidline_transport::tun_pump` helpers and `TunPacketIo` batch send APIs |
 | `054e467e` | Packet mux routes already-queued TUN packets (one packet batch) behind one admission |
 | `b1aa57b8` | Packet mux does the same for SOCKS/HTTP userspace-stack packets |
 | `11b18805` | Windows ring pump and the shared Linux/macOS pump batch ready uploads; Linux/macOS downloads drain ready packets |
@@ -1143,7 +1143,7 @@ Each candidate is a separate commit so it can be compared on its own:
   build-time rollback. Receive coalescing (GRO/URO) is not enabled.
 - The workspace `windows-sys` dependency gains the `Win32_System_IO` feature,
   which gates `WSASendMsg`; `Cargo.lock` is unchanged. Darwin utun framing in
-  `usque-platform` now also compiles on Linux so the shared pump tests cover it.
+  `voidline-platform` now also compiles on Linux so the shared pump tests cover it.
 - No protobuf field, diagnostics schema, GUI allowlist, vendored quiche/smoltcp
   source, MTU, window, queue capacity or congestion algorithm changes.
 
@@ -1160,7 +1160,7 @@ Linux/WSL x86-64, pinned Rust 1.97.1:
 
 | Command | Result |
 | --- | --- |
-| `bash tool/dev.sh check rust` (`cargo fmt --all --check`, workspace Clippy and tests, `--locked`) | exit 0; 2,424 passed, 4 ignored, 0 failed (before the final test-helper `cfg` narrowing; `usque-transport` Clippy rerun afterwards, exit 0) |
+| `bash tool/dev.sh check rust` (`cargo fmt --all --check`, workspace Clippy and tests, `--locked`) | exit 0; 2,424 passed, 4 ignored, 0 failed (before the final test-helper `cfg` narrowing; `voidline-transport` Clippy rerun afterwards, exit 0) |
 | `pwsh -NoProfile -File tool/build_android_rust.ps1 -AbiFilter arm64-v8a -CargoAction clippy` | exit 0 |
 | Temporary Linux compile of `macos_tun_io.rs` with a stub logger (scaffold removed) | 3 macOS pump tests passed |
 Windows x64 through the supported helper, from a temporary copy of the same
@@ -1345,7 +1345,7 @@ Android, so the pump must drain the ring itself.
 
 ### Change
 
-- `usque_transport::tun_pump::TunReadStage` holds up to 2,048 packets or 4 MiB
+- `voidline_transport::tun_pump::TunReadStage` holds up to 2,048 packets or 4 MiB
   that were read but not yet admitted. `fill_stage` performs at most 512 reads
   per call, reads only when a full-size packet still fits, and leaves errors
   and EOF to the awaited read.
@@ -1353,7 +1353,7 @@ Android, so the pump must drain the ring itself.
   the pending upload batch. Admission takes the stage in device order, 64
   packets per pending send.
 - After every successful TUN write, the pump immediately reads what is queued,
-  without consulting Tokio's cached readiness (`usque-android` `tun_reads`).
+  without consulting Tokio's cached readiness (`voidline-android` `tun_reads`).
   The released segments may not have reached the reactor yet. A WouldBlock on
   this path never clears that readiness, so it cannot hide queued data.
 - An attachment change discards staged packets together with the pending
@@ -1419,7 +1419,7 @@ improvement is claimed until the device comparison runs.
 
 Base: `81bff9d7`. The Linux Agent created its TUN at the kernel's default
 transmit queue length of 500, and the shared desktop pump
-(`usque-engine` `unix_tun_pump`) had the read pattern that the Android
+(`voidline-engine` `unix_tun_pump`) had the read pattern that the Android
 section above replaced. A Linux TUN drops excess packets the same way as an
 Android one, so Linux desktop TUN mode was affected too.
 
@@ -1467,7 +1467,7 @@ pump recorded at most three.
 ### macOS utun
 
 The macOS system TUN runs the same pump with Darwin framing, so the staged
-reads apply there too. The following is from Usque's Agent code and the XNU
+reads apply there too. The following is from Voidline's Agent code and the XNU
 source on the apple-oss-distributions `main` branch: `bsd/net/if_utun.c`,
 `bsd/kern/kern_control.c`, `bsd/net/classq/classq_fq_codel.c`,
 `bsd/net/kpi_interface.c`, `bsd/net/dlil.c` and
@@ -1505,7 +1505,7 @@ Linux/WSL x86-64, pinned Rust 1.97.1:
 | `cargo fmt --all --check` | exit 0 |
 | `cargo clippy --workspace --all-targets --locked -- -D warnings` | exit 0 |
 | `cargo test --workspace --all-targets --locked` | exit 0; 2,499 passed, 4 ignored, 0 failed |
-| `cargo build --release --locked -p usque-engine -p usque-agent -p usque-update` | exit 0 |
+| `cargo build --release --locked -p voidline-engine -p voidline-agent -p voidline-update` | exit 0 |
 | `python3 -m unittest discover -s tool -p "test_linux_package.py" -v` | exit 0; 21 tests |
 | `python3 tool/check_repository_policy.py` | exit 0 |
 | `git diff --check` | exit 0 |

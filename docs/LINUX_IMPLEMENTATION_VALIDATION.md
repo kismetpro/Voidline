@@ -46,7 +46,7 @@ them. Final check counts are recorded after the last source changes.
 | Rust formatting | `cargo fmt --all --check` | Passed |
 | Rust static checks | `cargo clippy --workspace --all-targets --locked -- -D warnings` | Passed |
 | Rust deterministic tests | `cargo test --workspace --all-targets --locked` | Passed: 1616 tests, 3 ignored, 24 suites |
-| Linux sidecars | `cargo build --release --locked -p usque-engine -p usque-agent -p usque-update` | Passed on the amd64 workstation |
+| Linux sidecars | `cargo build --release --locked -p voidline-engine -p voidline-agent -p voidline-update` | Passed on the amd64 workstation |
 | Python tool pin | `pip install ruff==0.16.0` | Passed |
 | Python lint | `ruff check tool` | Passed |
 | Python format | `ruff format --check tool` | Passed |
@@ -61,7 +61,7 @@ them. Final check counts are recorded after the last source changes.
 | Repository policy | `python tool/check_repository_policy.py` | Passed |
 | Whitespace | `git diff --check` | Passed |
 
-Flutter commands run in `apps/usque_gui` with the pinned SDK:
+Flutter commands run in `apps/voidline_gui` with the pinned SDK:
 
 | Exact command | Result |
 | --- | --- |
@@ -76,17 +76,17 @@ The native fake-socket fixture runs from the repository root:
 
 | Exact command | Result |
 | --- | --- |
-| `cmake --build apps/usque_gui/build/linux/x64/release --target usque_linux_socket_test` | Passed |
-| `apps/usque_gui/build/linux/x64/release/runner/usque_linux_socket_test` | Passed |
+| `cmake --build apps/voidline_gui/build/linux/x64/release --target voidline_linux_socket_test` | Passed |
+| `apps/voidline_gui/build/linux/x64/release/runner/voidline_linux_socket_test` | Passed |
 
 Android checks retained from the cross-platform matrix:
 
 | Working directory | Exact command | Result |
 | --- | --- | --- |
 | Repository root, PowerShell | `& ./tool/build_android_rust.ps1 -AbiFilter arm64-v8a -CargoAction clippy` | Passed |
-| `apps/usque_gui` | `flutter build apk --debug --config-only --no-pub` | Passed; configuration only |
-| `apps/usque_gui/android` | `./gradlew --no-daemon :app:ktlintCheck` | Passed |
-| `apps/usque_gui/android` | `./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug` | Passed |
+| `apps/voidline_gui` | `flutter build apk --debug --config-only --no-pub` | Passed; configuration only |
+| `apps/voidline_gui/android` | `./gradlew --no-daemon :app:ktlintCheck` | Passed |
+| `apps/voidline_gui/android` | `./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug` | Passed |
 
 ## Deterministic coverage and security review
 
@@ -198,7 +198,7 @@ The final command results for this fix pass are:
 | Repository root | `cargo fmt --all --check` | Passed |
 | Repository root | `cargo clippy --workspace --all-targets --locked -- -D warnings` | Passed |
 | Repository root | `cargo test --workspace --all-targets --locked` | Passed: 1641 tests, 3 ignored, 24 suites |
-| Repository root | `cargo build --release --locked -p usque-engine -p usque-agent -p usque-update` | Passed on the amd64 workstation |
+| Repository root | `cargo build --release --locked -p voidline-engine -p voidline-agent -p voidline-update` | Passed on the amd64 workstation |
 | Repository root | `pwsh -NoProfile -File tool/check_source.ps1` | Passed |
 | Repository root | `pip install ruff==0.16.0` | Passed; pinned version already installed |
 | Repository root | `ruff check tool` | Passed |
@@ -206,18 +206,18 @@ The final command results for this fix pass are:
 | Repository root | `python -m unittest discover -s tool -p "test_*.py" -v` | Passed: 137 tests |
 | Repository root | `python -m unittest discover -s tool -p "test_linux_package.py" -v` | Passed: 19 tests |
 | Repository root | `desktop-file-validate packaging/linux/io.github.kismetpro.voidline.desktop` | Passed |
-| `apps/usque_gui` | `flutter pub get --enforce-lockfile` | Passed |
-| `apps/usque_gui` | `dart format --output=none --set-exit-if-changed lib test` | Passed |
-| `apps/usque_gui` | `flutter analyze --no-pub` | Passed |
-| `apps/usque_gui` | `flutter test --no-pub --exclude-tags golden` | Passed: 1078 tests, 1 skipped |
-| `apps/usque_gui` | `flutter build linux --debug --no-pub -t lib/main_preview.dart` | Passed |
-| `apps/usque_gui` | `flutter build linux --release --no-pub -t lib/main.dart` | Passed |
-| Repository root | `cmake --build apps/usque_gui/build/linux/x64/release --target usque_linux_socket_test` | Passed |
-| Repository root | `apps/usque_gui/build/linux/x64/release/runner/usque_linux_socket_test` | Passed |
+| `apps/voidline_gui` | `flutter pub get --enforce-lockfile` | Passed |
+| `apps/voidline_gui` | `dart format --output=none --set-exit-if-changed lib test` | Passed |
+| `apps/voidline_gui` | `flutter analyze --no-pub` | Passed |
+| `apps/voidline_gui` | `flutter test --no-pub --exclude-tags golden` | Passed: 1078 tests, 1 skipped |
+| `apps/voidline_gui` | `flutter build linux --debug --no-pub -t lib/main_preview.dart` | Passed |
+| `apps/voidline_gui` | `flutter build linux --release --no-pub -t lib/main.dart` | Passed |
+| Repository root | `cmake --build apps/voidline_gui/build/linux/x64/release --target voidline_linux_socket_test` | Passed |
+| Repository root | `apps/voidline_gui/build/linux/x64/release/runner/voidline_linux_socket_test` | Passed |
 | Repository root, PowerShell | `& ./tool/build_android_rust.ps1 -AbiFilter arm64-v8a -CargoAction clippy` | Passed |
-| `apps/usque_gui` | `flutter build apk --debug --config-only --no-pub` | Passed; configuration only |
-| `apps/usque_gui/android` | `./gradlew --no-daemon :app:ktlintCheck` | Passed |
-| `apps/usque_gui/android` | `./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug` | Passed |
+| `apps/voidline_gui` | `flutter build apk --debug --config-only --no-pub` | Passed; configuration only |
+| `apps/voidline_gui/android` | `./gradlew --no-daemon :app:ktlintCheck` | Passed |
+| `apps/voidline_gui/android` | `./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug` | Passed |
 | Repository root | `python tool/check_repository_policy.py` | Passed |
 | Repository root | `git diff --check` | Passed |
 
@@ -239,8 +239,8 @@ performed.
 ## Independent Linux golden coverage — 2026-10-18
 
 The Linux screenshot suite now has 16 reviewed baselines in
-`apps/usque_gui/test/goldens/linux/`, exercised by
-[linux_desktop_golden_test.dart](../apps/usque_gui/test/linux_desktop_golden_test.dart).
+`apps/voidline_gui/test/goldens/linux/`, exercised by
+[linux_desktop_golden_test.dart](../apps/voidline_gui/test/linux_desktop_golden_test.dart).
 They were captured and compared locally on Ubuntu 26.04.1 amd64 with the pinned
 Flutter 3.44.7 SDK. This is still the uncommitted working tree on the base
 identified above, not evidence for a staged release candidate.
@@ -259,7 +259,7 @@ with defaults, and Flutter's built-in test font intercepted some Chinese
 characters before the intended Noto fallback. The latter is handled only in the
 test font loader; production styles remain unchanged. Font fixtures have fixed
 versions, SHA-256 checks, licenses and reproduction scripts documented in
-[the font fixture reference](../apps/usque_gui/test/fonts/README.md). CJK subsets
+[the font fixture reference](../apps/voidline_gui/test/fonts/README.md). CJK subsets
 and the empty missing-family font were regenerated with FontTools 4.60.1 and
 verified byte-for-byte reproducible. All 16 screenshots were inspected, and
 the affected Chinese and routing/chain scenes were inspected again after fixes.
@@ -276,14 +276,14 @@ amd64 and explicitly reports them as `not_run` on other architectures.
 | Working directory | Exact command | Result |
 | --- | --- | --- |
 | Repository root | `bash tool/dev.sh doctor` | Passed; pinned Flutter version and commit verified |
-| `apps/usque_gui` | `flutter pub get --enforce-lockfile` | Passed |
-| `apps/usque_gui` | `dart format --output=none --set-exit-if-changed lib test` | Passed; 258 files unchanged |
-| `apps/usque_gui` | `flutter analyze --no-pub` | Passed |
-| `apps/usque_gui` | `flutter test --no-pub test/platform_golden_comparator_test.dart` | Passed: 5 tests |
-| `apps/usque_gui` | `flutter test --no-pub --exclude-tags golden` | Passed: 1083 tests, 1 skipped |
-| `apps/usque_gui` | `flutter test --no-pub test/linux_desktop_golden_test.dart --update-goldens --reporter expanded` | Passed: generated 16 Linux baselines, subsequently visually reviewed |
-| `apps/usque_gui` | `flutter test --no-pub --tags linux-golden --reporter expanded` | Passed: 16 exact comparisons after the final fixture fixes |
-| `apps/usque_gui` | `flutter test --no-pub --tags linux-golden` | Passed: 16 exact comparisons in a second process |
+| `apps/voidline_gui` | `flutter pub get --enforce-lockfile` | Passed |
+| `apps/voidline_gui` | `dart format --output=none --set-exit-if-changed lib test` | Passed; 258 files unchanged |
+| `apps/voidline_gui` | `flutter analyze --no-pub` | Passed |
+| `apps/voidline_gui` | `flutter test --no-pub test/platform_golden_comparator_test.dart` | Passed: 5 tests |
+| `apps/voidline_gui` | `flutter test --no-pub --exclude-tags golden` | Passed: 1083 tests, 1 skipped |
+| `apps/voidline_gui` | `flutter test --no-pub test/linux_desktop_golden_test.dart --update-goldens --reporter expanded` | Passed: generated 16 Linux baselines, subsequently visually reviewed |
+| `apps/voidline_gui` | `flutter test --no-pub --tags linux-golden --reporter expanded` | Passed: 16 exact comparisons after the final fixture fixes |
+| `apps/voidline_gui` | `flutter test --no-pub --tags linux-golden` | Passed: 16 exact comparisons in a second process |
 | Repository root | `pip install ruff==0.16.0` | Passed; pinned version already installed |
 | Repository root | `ruff check tool` | Passed |
 | Repository root | `ruff format --check tool` | Passed |
@@ -291,8 +291,8 @@ amd64 and explicitly reports them as `not_run` on other architectures.
 | Repository root | `go install github.com/rhysd/actionlint/cmd/actionlint@914e7df21a07ef503a81201c76d2b11c789d3fca` | Passed |
 | Repository root | `actionlint -no-color` | Passed |
 | Repository root | `pwsh -NoProfile -File tool/check_source.ps1` | Passed, including Rust Clippy, Flutter analysis, Kotlin lint, PowerShell and Buf checks |
-| Repository root | `ruff check apps/usque_gui/test/fonts` | Passed |
-| Repository root | `ruff format --check apps/usque_gui/test/fonts` | Passed |
+| Repository root | `ruff check apps/voidline_gui/test/fonts` | Passed |
+| Repository root | `ruff format --check apps/voidline_gui/test/fonts` | Passed |
 | Repository root | `python tool/check_repository_policy.py` | Passed |
 | Repository root | `git diff --check` | Passed |
 
@@ -351,21 +351,21 @@ commit with `bash tool/dev.sh doctor`.
 | Repository root | `cargo fmt --all --check` | Passed |
 | Repository root | `cargo clippy --workspace --all-targets --locked -- -D warnings` | Passed |
 | Repository root | `cargo test --workspace --all-targets --locked` | Passed: 1641 tests, 3 ignored, 24 suites |
-| Repository root | `cargo build --release --locked -p usque-engine -p usque-agent -p usque-update` | Passed |
-| `apps/usque_gui` | `flutter pub get --enforce-lockfile` | Passed |
-| `apps/usque_gui` | `dart format --output=none --set-exit-if-changed lib test` | Passed |
-| `apps/usque_gui` | `flutter analyze --no-pub` | Passed |
-| `apps/usque_gui` | `flutter test --no-pub test/linux_desktop_test.dart --plain-name 'unavailable Linux' --reporter expanded` | Passed: 3 regression tests |
-| `apps/usque_gui` | `flutter test --no-pub --exclude-tags golden` | Passed: 1086 tests, 1 Windows-only test skipped |
-| `apps/usque_gui` | `flutter test --no-pub --tags linux-golden` | Passed: 16 exact comparisons; no baselines regenerated |
-| `apps/usque_gui` | `flutter build linux --debug --no-pub -t lib/main_preview.dart` | Passed |
-| `apps/usque_gui` | `flutter build linux --release --no-pub -t lib/main.dart` | Passed |
-| Repository root | `cmake --build apps/usque_gui/build/linux/x64/release --target usque_linux_socket_test` | Passed |
-| Repository root | `apps/usque_gui/build/linux/x64/release/runner/usque_linux_socket_test` | Passed |
+| Repository root | `cargo build --release --locked -p voidline-engine -p voidline-agent -p voidline-update` | Passed |
+| `apps/voidline_gui` | `flutter pub get --enforce-lockfile` | Passed |
+| `apps/voidline_gui` | `dart format --output=none --set-exit-if-changed lib test` | Passed |
+| `apps/voidline_gui` | `flutter analyze --no-pub` | Passed |
+| `apps/voidline_gui` | `flutter test --no-pub test/linux_desktop_test.dart --plain-name 'unavailable Linux' --reporter expanded` | Passed: 3 regression tests |
+| `apps/voidline_gui` | `flutter test --no-pub --exclude-tags golden` | Passed: 1086 tests, 1 Windows-only test skipped |
+| `apps/voidline_gui` | `flutter test --no-pub --tags linux-golden` | Passed: 16 exact comparisons; no baselines regenerated |
+| `apps/voidline_gui` | `flutter build linux --debug --no-pub -t lib/main_preview.dart` | Passed |
+| `apps/voidline_gui` | `flutter build linux --release --no-pub -t lib/main.dart` | Passed |
+| Repository root | `cmake --build apps/voidline_gui/build/linux/x64/release --target voidline_linux_socket_test` | Passed |
+| Repository root | `apps/voidline_gui/build/linux/x64/release/runner/voidline_linux_socket_test` | Passed |
 | Repository root, PowerShell | `& ./tool/build_android_rust.ps1 -AbiFilter arm64-v8a -CargoAction clippy` | Passed |
-| `apps/usque_gui` | `flutter build apk --debug --config-only --no-pub` | Passed; configuration only |
-| `apps/usque_gui/android` | `./gradlew --no-daemon :app:ktlintCheck` | Passed |
-| `apps/usque_gui/android` | `./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug` | Passed |
+| `apps/voidline_gui` | `flutter build apk --debug --config-only --no-pub` | Passed; configuration only |
+| `apps/voidline_gui/android` | `./gradlew --no-daemon :app:ktlintCheck` | Passed |
+| `apps/voidline_gui/android` | `./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug` | Passed |
 | Repository root | `pip install ruff==0.16.0` | Passed; pinned version already installed |
 | Repository root | `ruff check tool` | Passed |
 | Repository root | `ruff format --check tool` | Passed |
@@ -377,8 +377,8 @@ commit with `bash tool/dev.sh doctor`.
 | Repository root | `buf format --exit-code --diff` | Passed |
 | Repository root | `go install github.com/rhysd/actionlint/cmd/actionlint@914e7df21a07ef503a81201c76d2b11c789d3fca` | Passed |
 | Repository root | `actionlint -no-color` | Passed |
-| Repository root | `ruff check apps/usque_gui/test/fonts` | Passed |
-| Repository root | `ruff format --check apps/usque_gui/test/fonts` | Passed |
+| Repository root | `ruff check apps/voidline_gui/test/fonts` | Passed |
+| Repository root | `ruff format --check apps/voidline_gui/test/fonts` | Passed |
 | Repository root | `pwsh -NoProfile -File tool/check_source.ps1` | Passed again after the correction |
 | Repository root | `python tool/check_repository_policy.py` | Passed |
 | Repository root | `git diff --check` | Passed |
@@ -423,7 +423,7 @@ changed. Local Rust revalidation completed with these commands:
 | Repository root | `cargo fmt --all --check` | Passed |
 | Repository root | `cargo clippy --workspace --all-targets --locked -- -D warnings` | Passed |
 | Repository root | `cargo test --workspace --all-targets --locked` | Passed: 1641 tests, 3 ignored, 24 suites |
-| Repository root | `cargo build --release --locked -p usque-engine -p usque-agent -p usque-update` | Passed |
+| Repository root | `cargo build --release --locked -p voidline-engine -p voidline-agent -p voidline-update` | Passed |
 | Repository root | `go install github.com/rhysd/actionlint/cmd/actionlint@914e7df21a07ef503a81201c76d2b11c789d3fca` | Passed |
 | Repository root | `actionlint -no-color` | Passed |
 | Repository root | `pwsh -NoProfile -File tool/check_source.ps1` | Passed |
@@ -473,26 +473,26 @@ The cross-check environment used:
 ```shell
 export CC_aarch64_unknown_linux_gnu=/usr/bin/clang
 export AR_aarch64_unknown_linux_gnu="$ANDROID_HOME/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar"
-export CFLAGS_aarch64_unknown_linux_gnu='--sysroot=/tmp/usque-ci/arm64-sysroot/usr/aarch64-linux-gnu -isystem /tmp/usque-ci/arm64-sysroot/usr/aarch64-linux-gnu/include'
+export CFLAGS_aarch64_unknown_linux_gnu='--sysroot=/tmp/voidline-ci/arm64-sysroot/usr/aarch64-linux-gnu -isystem /tmp/voidline-ci/arm64-sysroot/usr/aarch64-linux-gnu/include'
 ```
 
 | Working directory | Exact command | Result |
 | --- | --- | --- |
-| Repository root | `cargo clippy -p usque-agent --target aarch64-unknown-linux-gnu --all-targets --locked -- -D warnings` | Passed |
-| Repository root | `cargo clippy -p usque-agent -p usque-core -p usque-ipc -p usque-platform -p usque-update --target aarch64-unknown-linux-gnu --all-targets --locked -- -D warnings` | Passed |
+| Repository root | `cargo clippy -p voidline-agent --target aarch64-unknown-linux-gnu --all-targets --locked -- -D warnings` | Passed |
+| Repository root | `cargo clippy -p voidline-agent -p voidline-core -p voidline-ipc -p voidline-platform -p voidline-update --target aarch64-unknown-linux-gnu --all-targets --locked -- -D warnings` | Passed |
 | Repository root | `cargo fmt --all --check` | Passed |
 | Repository root | `cargo clippy --workspace --all-targets --locked -- -D warnings` | Passed |
 | Repository root | `cargo test --workspace --all-targets --locked` | Passed: 1641 tests, 3 ignored, 24 suites |
-| Repository root | `cargo build --release --locked -p usque-engine -p usque-agent -p usque-update` | Passed |
-| `apps/usque_gui` | `flutter pub get --enforce-lockfile` | Passed |
-| `apps/usque_gui` | `dart format --output=none --set-exit-if-changed lib test` | Passed |
-| `apps/usque_gui` | `flutter analyze --no-pub` | Passed |
-| `apps/usque_gui` | `flutter test --no-pub --exclude-tags golden` | Passed: 1086 tests, 1 Windows-only test skipped |
-| `apps/usque_gui` | `flutter test --no-pub --tags linux-golden` | Passed: 16 exact comparisons |
-| `apps/usque_gui` | `flutter build linux --debug --no-pub -t lib/main_preview.dart` | Passed with the GLib 2.72 guard |
-| `apps/usque_gui` | `flutter build linux --release --no-pub -t lib/main.dart` | Passed with the GLib 2.72 guard |
-| Repository root | `cmake --build apps/usque_gui/build/linux/x64/release --target usque_linux_socket_test` | Passed |
-| Repository root | `apps/usque_gui/build/linux/x64/release/runner/usque_linux_socket_test` | Passed |
+| Repository root | `cargo build --release --locked -p voidline-engine -p voidline-agent -p voidline-update` | Passed |
+| `apps/voidline_gui` | `flutter pub get --enforce-lockfile` | Passed |
+| `apps/voidline_gui` | `dart format --output=none --set-exit-if-changed lib test` | Passed |
+| `apps/voidline_gui` | `flutter analyze --no-pub` | Passed |
+| `apps/voidline_gui` | `flutter test --no-pub --exclude-tags golden` | Passed: 1086 tests, 1 Windows-only test skipped |
+| `apps/voidline_gui` | `flutter test --no-pub --tags linux-golden` | Passed: 16 exact comparisons |
+| `apps/voidline_gui` | `flutter build linux --debug --no-pub -t lib/main_preview.dart` | Passed with the GLib 2.72 guard |
+| `apps/voidline_gui` | `flutter build linux --release --no-pub -t lib/main.dart` | Passed with the GLib 2.72 guard |
+| Repository root | `cmake --build apps/voidline_gui/build/linux/x64/release --target voidline_linux_socket_test` | Passed |
+| Repository root | `apps/voidline_gui/build/linux/x64/release/runner/voidline_linux_socket_test` | Passed |
 | Repository root | `pwsh -NoProfile -File tool/check_source.ps1` | Passed |
 | Repository root | `python tool/check_repository_policy.py` | Passed |
 | Repository root | `git diff --check` | Passed |

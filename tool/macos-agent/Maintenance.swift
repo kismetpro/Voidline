@@ -39,9 +39,9 @@ func maintainAgent(_ operation: AgentOperation, backend: AgentMaintenanceBackend
   }
 }
 
-let agentRoot = URL(fileURLWithPath: "/Library/PrivilegedHelperTools/com.usque.agent", isDirectory: true)
-let agentState = URL(fileURLWithPath: "/Library/Application Support/Usque/Agent", isDirectory: true)
-let daemonPlist = URL(fileURLWithPath: "/Library/LaunchDaemons/com.usque.agent.plist")
+let agentRoot = URL(fileURLWithPath: "/Library/PrivilegedHelperTools/com.voidline.agent", isDirectory: true)
+let agentState = URL(fileURLWithPath: "/Library/Application Support/Voidline/Agent", isDirectory: true)
+let daemonPlist = URL(fileURLWithPath: "/Library/LaunchDaemons/com.voidline.agent.plist")
 private let fm = FileManager.default
 private func fail() -> AgentMaintenanceError { .invalidInstallation }
 
@@ -243,7 +243,7 @@ final class NativeAgentMaintenance: AgentMaintenanceBackend {
   deinit { if lockFD >= 0 { close(lockFD) } }
   private func identity(_ directory: URL) throws -> String {
     try checkRootPath(directory, directory: true)
-    return try ["usque-engine", "usque-agent", "install.json"].map { try hash(directory.appendingPathComponent($0)) }.joined(separator: ":")
+    return try ["voidline-engine", "voidline-agent", "install.json"].map { try hash(directory.appendingPathComponent($0)) }.joined(separator: ":")
   }
   func prepare() throws {
     guard !fm.fileExists(atPath: next.path), !fm.fileExists(atPath: previous.path) else { throw AgentMaintenanceError.recoveryIncomplete }
@@ -252,11 +252,11 @@ final class NativeAgentMaintenance: AgentMaintenanceBackend {
     try save(evidence)
     try ensureRootDirectory(next, mode: 0o755)
     do {
-      try copyPinned(contents.appendingPathComponent("MacOS/usque-engine"), to: next.appendingPathComponent("usque-engine"))
-      try copyPinned(contents.appendingPathComponent("Helpers/usque-agent"), to: next.appendingPathComponent("usque-agent"))
-      let engine = next.appendingPathComponent("usque-engine")
+      try copyPinned(contents.appendingPathComponent("MacOS/voidline-engine"), to: next.appendingPathComponent("voidline-engine"))
+      try copyPinned(contents.appendingPathComponent("Helpers/voidline-agent"), to: next.appendingPathComponent("voidline-agent"))
+      let engine = next.appendingPathComponent("voidline-engine")
       let cdhash = try verifyCode(engine, hardened: true)
-      _ = try verifyCode(next.appendingPathComponent("usque-agent"), hardened: true)
+      _ = try verifyCode(next.appendingPathComponent("voidline-agent"), hardened: true)
       let output = try agentCommand(engine.path, ["--macos-agent-build-info"])
       guard let data = output.data(using: .utf8), let build = try JSONSerialization.jsonObject(with: data) as? [String: Any],
         let version = build["version"] as? String, let architecture = build["architecture"] as? String,
@@ -276,14 +276,14 @@ final class NativeAgentMaintenance: AgentMaintenanceBackend {
     } else {
       guard !fm.fileExists(atPath: agentRoot.path) else { throw fail() }
     }
-    try stopAndRecover(initializingCandidate: false, preparedAgent: next.appendingPathComponent("usque-agent"))
+    try stopAndRecover(initializingCandidate: false, preparedAgent: next.appendingPathComponent("voidline-agent"))
   }
   private func stopAndRecover(initializingCandidate: Bool, preparedAgent: URL? = nil) throws {
-    if (try? agentCommand("/bin/launchctl", ["print", "system/com.usque.agent"])) != nil {
-      try agentCommand("/bin/launchctl", ["bootout", "system/com.usque.agent"])
+    if (try? agentCommand("/bin/launchctl", ["print", "system/com.voidline.agent"])) != nil {
+      try agentCommand("/bin/launchctl", ["bootout", "system/com.voidline.agent"])
     }
     if fm.fileExists(atPath: agentRoot.path) {
-      let installed = agentRoot.appendingPathComponent("usque-agent")
+      let installed = agentRoot.appendingPathComponent("voidline-agent")
       try checkRootPath(installed, directory: false)
       // Older installations may have their own journal schema. Give them
       // one attempt. A verified staged fix can then recover the same records
@@ -319,10 +319,10 @@ final class NativeAgentMaintenance: AgentMaintenanceBackend {
     if fm.fileExists(atPath: agentRoot.path) { try moveDurably(agentRoot, previous) }
     try moveDurably(next, agentRoot)
     evidence.phase = .initializing; try save(evidence)
-    let agent = agentRoot.appendingPathComponent("usque-agent").path
+    let agent = agentRoot.appendingPathComponent("voidline-agent").path
     try agentCommand(agent, ["--initialize-state"])
     try agentCommand(agent, ["--validate-only"])
-    let plist: [String: Any] = ["Label": "com.usque.agent", "ProgramArguments": [agent, "--service"], "RunAtLoad": true, "KeepAlive": true, "UserName": "root", "GroupName": "wheel", "Umask": 0o077, "ProcessType": "Interactive", "ThrottleInterval": 5]
+    let plist: [String: Any] = ["Label": "com.voidline.agent", "ProgramArguments": [agent, "--service"], "RunAtLoad": true, "KeepAlive": true, "UserName": "root", "GroupName": "wheel", "Umask": 0o077, "ProcessType": "Interactive", "ThrottleInterval": 5]
     evidence.appliedPlist = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
     try save(evidence)
     try durable(evidence.appliedPlist!, at: daemonPlist, mode: 0o644)
@@ -332,7 +332,7 @@ final class NativeAgentMaintenance: AgentMaintenanceBackend {
   private func startDaemonIfInstalled() throws -> Bool {
     guard fm.fileExists(atPath: daemonPlist.path), fm.fileExists(atPath: agentRoot.path) else { return false }
     try checkRootPath(daemonPlist, directory: false)
-    if (try? agentCommand("/bin/launchctl", ["print", "system/com.usque.agent"])) == nil {
+    if (try? agentCommand("/bin/launchctl", ["print", "system/com.voidline.agent"])) == nil {
       try agentCommand("/bin/launchctl", ["bootstrap", "system", daemonPlist.path])
     }
     return true
@@ -341,7 +341,7 @@ final class NativeAgentMaintenance: AgentMaintenanceBackend {
     guard try startDaemonIfInstalled() else { return }
     let deadline = Date().addingTimeInterval(15)
     while true {
-      if (try? agentCommand(agentRoot.appendingPathComponent("usque-agent").path, ["--readiness"])) != nil { break }
+      if (try? agentCommand(agentRoot.appendingPathComponent("voidline-agent").path, ["--readiness"])) != nil { break }
       guard Date() < deadline else { throw AgentMaintenanceError.recoveryIncomplete }
       Thread.sleep(forTimeInterval: 0.1)
     }
@@ -396,7 +396,7 @@ final class NativeAgentMaintenance: AgentMaintenanceBackend {
       _ = try identity(agentRoot)
       // stopAndRecover has acknowledged restoration. Publish proof before
       // deleting the only executable a stale Engine could otherwise query.
-      try durable(Data("usque-clean-uninstall-v1\n".utf8), at: agentRoot.appendingPathExtension("clean-uninstall"), mode: 0o644)
+      try durable(Data("voidline-clean-uninstall-v1\n".utf8), at: agentRoot.appendingPathExtension("clean-uninstall"), mode: 0o644)
       try removeDurably(agentRoot)
     }
     if fm.fileExists(atPath: daemonPlist.path) { try checkRootPath(daemonPlist, directory: false); try removeDurably(daemonPlist) }

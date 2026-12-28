@@ -5,7 +5,7 @@ private struct FixtureVerifier: MacBundleVerifier {
   var rejectVersion: String?
   func architecture(_ app: URL) throws -> String {
     let fields = try PropertyListSerialization.propertyList(from: Data(contentsOf: app.appendingPathComponent("Contents/Info.plist")), format: nil) as? [String: String]
-    guard let value = fields?["UsqueTestArchitecture"] else { throw MacMaintenanceError.invalidPackage }
+    guard let value = fields?["VoidlineTestArchitecture"] else { throw MacMaintenanceError.invalidPackage }
     return value
   }
   func verify(_ app: URL, version: String, architecture: String) throws {
@@ -42,13 +42,13 @@ enum MaintenanceTests {
     if !value() { throw NSError(domain: "MaintenanceTest", code: 1) }
   }
   private static func folder() throws -> URL {
-    let url = FileManager.default.temporaryDirectory.appendingPathComponent("usque-maintenance-contract-\(UUID())")
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("voidline-maintenance-contract-\(UUID())")
     try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
     return url
   }
   private static func app(_ url: URL, version: String, architecture: String = "arm64") throws {
     try FileManager.default.createDirectory(at: url.appendingPathComponent("Contents"), withIntermediateDirectories: true)
-    let plist = try PropertyListSerialization.data(fromPropertyList: ["CFBundleIdentifier": MacReleaseTrust.identifier, "CFBundleShortVersionString": version, "UsqueTestArchitecture": architecture], format: .xml, options: 0)
+    let plist = try PropertyListSerialization.data(fromPropertyList: ["CFBundleIdentifier": MacReleaseTrust.identifier, "CFBundleShortVersionString": version, "VoidlineTestArchitecture": architecture], format: .xml, options: 0)
     try plist.write(to: url.appendingPathComponent("Contents/Info.plist"))
     try Data(version.utf8).write(to: url.appendingPathComponent("Contents/test-only-payload"))
   }
@@ -70,7 +70,7 @@ enum MaintenanceTests {
     let plist = try PropertyListSerialization.data(fromPropertyList: [
       "CFBundleIdentifier": MacReleaseTrust.identifier,
       "CFBundleShortVersionString": "0.3.6",
-      "UsqueReleaseVersion": "0.3.6-beta.1"
+      "VoidlineReleaseVersion": "0.3.6-beta.1"
     ], format: .xml, options: 0)
     try plist.write(to: beta.appendingPathComponent("Contents/Info.plist"))
     do { _ = try MacBundleIdentity.read(beta); try require(false) }
@@ -89,7 +89,7 @@ enum MaintenanceTests {
     let recovered = try transaction.recover(rollback: true)
     try require(recovered?.stage == "rolled_back")
     try require(tryValue { try MacBundleIdentity.read(current).version } == "1.0.0")
-    try require(FileManager.default.fileExists(atPath: root.appendingPathComponent(".usque-update/\(installed.identifier.uuidString).app").path))
+    try require(FileManager.default.fileExists(atPath: root.appendingPathComponent(".voidline-update/\(installed.identifier.uuidString).app").path))
   }
   private static func failedVerificationPreservesPrevious() throws {
     let root = try folder()
@@ -101,7 +101,7 @@ enum MaintenanceTests {
     do { _ = try transaction.install(candidate: candidate, version: "1.1.0", architecture: "arm64"); try require(false) }
     catch MacMaintenanceError.invalidSignature {}
     try require(tryValue { try MacBundleIdentity.read(current).version } == "1.0.0")
-    try require(!FileManager.default.fileExists(atPath: root.appendingPathComponent(".usque-update/transaction.json").path))
+    try require(!FileManager.default.fileExists(atPath: root.appendingPathComponent(".voidline-update/transaction.json").path))
   }
   private static func tamperedRecoveryStops() throws {
     let root = try folder()
@@ -127,7 +127,7 @@ enum MaintenanceTests {
     let journal = try transaction.install(candidate: candidate, version: "1.1.0", architecture: "arm64")
     try require(tryValue { try transaction.confirm(acknowledgement(journal)) } == .confirmed)
     try require(tryValue { try transaction.recover()?.stage } == "confirmed")
-    try require(FileManager.default.fileExists(atPath: root.appendingPathComponent(".usque-update/\(journal.identifier.uuidString).app").path))
+    try require(FileManager.default.fileExists(atPath: root.appendingPathComponent(".voidline-update/\(journal.identifier.uuidString).app").path))
   }
   private static func rosettaMigrationAndRollback() throws {
     try require(tryValue { try macUpdateArchitecture(read: { ["sysctl.proc_translated": 1, "hw.optional.arm64": 0][$0] }) } == "arm64")
@@ -147,7 +147,7 @@ enum MaintenanceTests {
   private static func journalAndLockFences() throws {
     let root = try folder()
     defer { try? FileManager.default.removeItem(at: root) }
-    let staging = root.appendingPathComponent(".usque-update")
+    let staging = root.appendingPathComponent(".voidline-update")
     try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
     let outside = root.appendingPathComponent("outside.json")
     try Data("{}".utf8).write(to: outside)
@@ -190,7 +190,7 @@ enum MaintenanceTests {
     let transaction = try MacAppTransaction(root: root, verifier: FixtureVerifier())
     var journal = try transaction.install(candidate: candidate, version: "1.1.0", architecture: "arm64")
     journal.stage = "prepared"
-    let path = root.appendingPathComponent(".usque-update/transaction.json")
+    let path = root.appendingPathComponent(".voidline-update/transaction.json")
     try JSONEncoder().encode(journal).write(to: path)
     try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: path.path)
     try require(tryValue { try transaction.recover()?.stage } == "awaiting_health")
@@ -210,7 +210,7 @@ enum MaintenanceTests {
     let current = root.appendingPathComponent("Voidline.app")
     let candidate = root.appendingPathComponent("Candidate.app")
     try app(current, version: "1.0.0"); try app(candidate, version: "1.1.0")
-    let journalPath = root.appendingPathComponent(".usque-update/transaction.json")
+    let journalPath = root.appendingPathComponent(".voidline-update/transaction.json")
     let ack: MacHealthAcknowledgement
     do {
       let transaction = try MacAppTransaction(root: root, verifier: FixtureVerifier(),
@@ -247,7 +247,7 @@ enum MaintenanceTests {
     }
     let transaction = try MacAppTransaction(root: root, verifier: FixtureVerifier(),
       healthVerifier: FixtureHealthVerifier(), now: { 100_000 })
-    let path = root.appendingPathComponent(".usque-update/transaction.json")
+    let path = root.appendingPathComponent(".voidline-update/transaction.json")
     let original = try Data(contentsOf: path)
     for invalid in [acknowledgement(journal, evidence: "forged-proof"),
       acknowledgement(journal, transactionID: UUID()),
@@ -257,7 +257,7 @@ enum MaintenanceTests {
       catch MacMaintenanceError.healthUnverified {}
       try require(tryValue { try Data(contentsOf: path) } == original)
     }
-    try require(FileManager.default.fileExists(atPath: root.appendingPathComponent(".usque-update/\(journal.identifier.uuidString).app").path))
+    try require(FileManager.default.fileExists(atPath: root.appendingPathComponent(".voidline-update/\(journal.identifier.uuidString).app").path))
   }
   private static func invalidTerminalJournal() throws {
     let root = try folder()
@@ -268,7 +268,7 @@ enum MaintenanceTests {
     let transaction = try MacAppTransaction(root: root, verifier: FixtureVerifier())
     var journal = try transaction.install(candidate: candidate, version: "1.1.0", architecture: "arm64")
     journal.stage = "confirmed" // A confirmation without a verified receipt is invalid.
-    let path = root.appendingPathComponent(".usque-update/transaction.json")
+    let path = root.appendingPathComponent(".voidline-update/transaction.json")
     let invalid = try JSONEncoder().encode(journal)
     try invalid.write(to: path)
     try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: path.path)
@@ -294,7 +294,7 @@ enum MaintenanceTests {
     try require(rolledBack?.stage == "rolled_back" && rolledBack?.healthReceipt?.operationID == ack.operationID)
     do { _ = try transaction.confirm(ack); try require(false) }
     catch MacMaintenanceError.healthUnverified {}
-    try require(FileManager.default.fileExists(atPath: root.appendingPathComponent(".usque-update/\(journal.identifier.uuidString).app").path))
+    try require(FileManager.default.fileExists(atPath: root.appendingPathComponent(".voidline-update/\(journal.identifier.uuidString).app").path))
   }
   private static func tryValue<T>(_ body: () throws -> T) -> T? { try? body() }
 }

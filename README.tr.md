@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/usque-readme-banner-dark.png">
-    <img src="assets/branding/usque-readme-banner.png" alt="Voidline — Cloudflare® WARP® hizmetleriyle uyumlu resmi olmayan istemci" width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/voidline-readme-banner-dark.png">
+    <img src="assets/branding/voidline-readme-banner.png" alt="Voidline — Cloudflare® WARP® hizmetleriyle uyumlu resmi olmayan istemci" width="100%">
   </picture>
 </p>
 
@@ -47,15 +47,15 @@
     <td align="center" valign="top">
       <p><strong>Windows</strong></p>
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/usque-windows-home-dark.png">
-        <img src="assets/screenshots/usque-windows-home.png" alt="Windows'ta Voidline Ana Sayfası" width="720">
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/voidline-windows-home-dark.png">
+        <img src="assets/screenshots/voidline-windows-home.png" alt="Windows'ta Voidline Ana Sayfası" width="720">
       </picture>
     </td>
     <td align="center" valign="top">
       <p><strong>Android</strong></p>
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/usque-android-connect-dark.gif">
-        <img src="assets/screenshots/usque-android-connect.gif" alt="Android'de Voidline bağlanıyor" width="280">
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/voidline-android-connect-dark.gif">
+        <img src="assets/screenshots/voidline-android-connect.gif" alt="Android'de Voidline bağlanıyor" width="280">
       </picture>
     </td>
   </tr>
@@ -83,32 +83,32 @@
   <tr>
     <td align="center" valign="top" width="25%">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/usque-gallery-scenes-dark.png">
-        <img src="assets/screenshots/usque-gallery-scenes.png" alt="Profiller içindeki Senaryolar" width="200">
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/voidline-gallery-scenes-dark.png">
+        <img src="assets/screenshots/voidline-gallery-scenes.png" alt="Profiller içindeki Senaryolar" width="200">
       </picture>
       <br><strong>Senaryolar</strong>
       <br><sub>Kayıtlı ağ kurulumlarını değiştirin</sub>
     </td>
     <td align="center" valign="top" width="25%">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/usque-gallery-chain-dark.png">
-        <img src="assets/screenshots/usque-gallery-chain.png" alt="WireGuard çıkışlı zincir proxy" width="200">
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/voidline-gallery-chain-dark.png">
+        <img src="assets/screenshots/voidline-gallery-chain.png" alt="WireGuard çıkışlı zincir proxy" width="200">
       </picture>
       <br><strong>Zincir proxy</strong>
       <br><sub>OpenVPN, WireGuard ve proxy çıkışları</sub>
     </td>
     <td align="center" valign="top" width="25%">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/usque-gallery-routing-dark.png">
-        <img src="assets/screenshots/usque-gallery-routing.png" alt="Yönlendirme kurallarıyla atlama ayarları" width="200">
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/voidline-gallery-routing-dark.png">
+        <img src="assets/screenshots/voidline-gallery-routing.png" alt="Yönlendirme kurallarıyla atlama ayarları" width="200">
       </picture>
       <br><strong>Atlama ayarları</strong>
       <br><sub>Kurala göre doğrudan, engelle veya proxy</sub>
     </td>
     <td align="center" valign="top" width="25%">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/usque-gallery-quality-dark.png">
-        <img src="assets/screenshots/usque-gallery-quality.png" alt="Ağ kalitesi sayfası" width="200">
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/voidline-gallery-quality-dark.png">
+        <img src="assets/screenshots/voidline-gallery-quality.png" alt="Ağ kalitesi sayfası" width="200">
       </picture>
       <br><strong>Ağ kalitesi</strong>
       <br><sub>Gecikme, kayıp ve aktarım hızı</sub>
@@ -123,20 +123,20 @@ Uygulamalar Voidline'ye açtığınız VPN veya proxy'ler üzerinden ulaşır. V
 ```mermaid
 flowchart LR
   apps["Uygulamalar ve sistem trafiği"]
-  usque(["Voidline"])
+  voidline(["Voidline"])
   warp["WARP"]
   chain["İsteğe bağlı zincir çıkışı<br/>OpenVPN · WireGuard<br/>Proton VPN · VPN Gate<br/>HTTP · SOCKS5"]
   local["Mevcut ağ"]
   net(("İnternet"))
 
-  apps -->|"VPN/TUN<br/>SOCKS5 · HTTP"| usque
-  usque -->|"MASQUE<br/>HTTP/3 · HTTP/2"| warp
+  apps -->|"VPN/TUN<br/>SOCKS5 · HTTP"| voidline
+  voidline -->|"MASQUE<br/>HTTP/3 · HTTP/2"| warp
   warp --> net
   warp -.-> chain -.-> net
-  usque -.->|"DIRECT kuralları"| local -.-> net
+  voidline -.->|"DIRECT kuralları"| local -.-> net
 
   classDef brand fill:#0056D2,stroke:#0056D2,color:#ffffff
-  class usque brand
+  class voidline brand
 ```
 
 ## İndirme
@@ -301,7 +301,7 @@ Tıkanıklık kontrolü değişiklikleri mevcut oturuma veya otomatik yeniden ba
 | Yerel Proton misafir/hesap kurulumu | [Proton VPN kılavuzu ve mevcut sınırlar](docs/PROTON_VPN.md) |
 | Yerel kalite kontrollerini anlama | [Network Doctor](docs/network-doctor.md) |
 | Değişiklikleri güvenle derleme ve test etme | [Katkıda Bulunma](CONTRIBUTING.md) |
-| Codex veya Claude Code ile geliştirmeye katkıda bulunma | [Voidline App geliştirme becerileri](plugins/usque-app/README.md) |
+| Codex veya Claude Code ile geliştirmeye katkıda bulunma | [Voidline App geliştirme becerileri](plugins/voidline-app/README.md) |
 | Gerçekleştirim ve doğrulama durumunu anlama | [Gerçekleştirim durumu](docs/IMPLEMENTATION.md) |
 | Resmi bir sürümü sürdürme | [Sürüm süreci](docs/RELEASE.md) |
 
@@ -311,7 +311,7 @@ Katkı kılavuzundaki sabitlenmiş araç sürümlerini ve değişiklik kapsamın
 
 Birinci taraf kaynak [MIT](LICENSE.md) lisanslıdır. Üst kaynak Usque kodu [MIT bildirimini](UPSTREAM_LICENSE.md) korur. Üçüncü taraf bileşenler kendi lisanslarını korur. İsteğe bağlı [zincir proxy](docs/CHAIN_PROXY.md), MPL-2.0 altında OpenVPN 3 Core ve Apache-2.0 altında Mbed TLS gömer. İlgili kaynak, incelenmiş yamalar ve lisans metinleri `third_party` içine dahildir; uygulama bildirimleri VPN Gate sayfasından gösterir. WireGuard BoringTun 0.7.1 (BSD-3-Clause), yerel SVG simgeler ise flutter_svg 2.5.1 (MIT) kullanır; bildirimleri uygulamanın lisans kaydındadır.
 
-Bağımsız Proton SRP uygulaması Proton go-srp'yi (MIT) referans alır; [telif hakkı ve tam lisansı](apps/usque_gui/assets/licenses/proton-srp.txt) kaynakta, test vektörlerinde ve uygulama lisans kaydında tutulur.
+Bağımsız Proton SRP uygulaması Proton go-srp'yi (MIT) referans alır; [telif hakkı ve tam lisansı](apps/voidline_gui/assets/licenses/proton-srp.txt) kaynakta, test vektörlerinde ve uygulama lisans kaydında tutulur.
 
 ---
 

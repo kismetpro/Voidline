@@ -163,7 +163,7 @@ def verify_identity(
         or tag.get("tag") != candidate.tag
         or tagged_commit.get("type") != "commit"
         or tagged_commit.get("sha") != candidate.commit
-        or str(tag.get("message", "")).strip() != f"Usque {candidate.tag}"
+        or str(tag.get("message", "")).strip() != f"Voidline {candidate.tag}"
     ):
         raise ContractError(
             "annotated release tag moved or does not identify the approved candidate"

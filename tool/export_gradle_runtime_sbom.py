@@ -73,7 +73,7 @@ def cyclone_dx_document(coordinates: list[MavenCoordinate], source: Path) -> dic
                 "purl": coordinate.purl,
                 "properties": [
                     {
-                        "name": "usque:gradle-configuration",
+                        "name": "voidline:gradle-configuration",
                         "value": "releaseRuntimeClasspath",
                     }
                 ],
@@ -87,10 +87,10 @@ def cyclone_dx_document(coordinates: list[MavenCoordinate], source: Path) -> dic
         "metadata": {
             "component": {
                 "type": "application",
-                "name": "Usque Android release runtime",
+                "name": "Voidline Android release runtime",
                 "version": "locked",
             },
-            "properties": [{"name": "usque:source-lockfile", "value": source.as_posix()}],
+            "properties": [{"name": "voidline:source-lockfile", "value": source.as_posix()}],
         },
         "components": components,
     }

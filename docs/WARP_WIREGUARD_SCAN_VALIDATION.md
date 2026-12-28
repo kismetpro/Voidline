@@ -18,7 +18,7 @@ defaults to ten ordinary tunnel workers and a two-second request deadline;
 normally stops at the first working port for an IP, using ports selected by
 its preliminary reachability phase. A worker reuses its WireGuard device.
 
-Usque previously enumerated every selected IP/port pair, including remaining
+Voidline previously enumerated every selected IP/port pair, including remaining
 ports after success, with a new candidate tunnel and confirmed cleanup for each.
 Candidate tunnels are serial over the shared MASQUE underlay. Each validates
 HTTPS trace and metadata for both available address families, with a three-second
@@ -116,7 +116,7 @@ cargo fmt --all --check
 & ./tool/build_android_rust.ps1 -AbiFilter arm64-v8a -CargoAction clippy
 ```
 
-From `apps/usque_gui`:
+From `apps/voidline_gui`:
 
 ```powershell
 flutter pub get --enforce-lockfile
@@ -134,7 +134,7 @@ The first scoped run identified the intended hint-related golden mismatch;
 only the two affected baselines were then regenerated and reviewed. The final
 full-suite result is the acceptance result, without `--update-goldens`.
 
-From `apps/usque_gui/android`:
+From `apps/voidline_gui/android`:
 
 ```powershell
 .\gradlew.bat --no-daemon :app:ktlintCheck
@@ -145,7 +145,7 @@ From the root, with the pinned tools on PATH and the native environment
 initialized through the Windows helper in the same shell:
 
 ```powershell
-& ./tool/build_windows_rust_release.ps1 -Variant x64-v2 -CargoAction clippy -Package usque-transport
+& ./tool/build_windows_rust_release.ps1 -Variant x64-v2 -CargoAction clippy -Package voidline-transport
 pwsh -NoProfile -File tool/check_source.ps1
 python -X utf8 tool/check_repository_policy.py
 git diff --check

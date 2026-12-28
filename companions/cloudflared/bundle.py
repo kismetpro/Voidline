@@ -63,7 +63,7 @@ def platform(image: bytes) -> tuple[str, str]:
 def manifest(image: bytes) -> bytes:
     os_name, arch = platform(image)
     fields = {
-        "kind": "usque-tunnel-host",
+        "kind": "voidline-tunnel-host",
         "version": version(),
         "protocol": 1,
         "source": COMMIT,
@@ -126,7 +126,7 @@ def bundle(image: bytes, header: bytes, signature: bytes) -> bytes:
 
 def package_name(image: bytes) -> str:
     os_name, arch = platform(image)
-    return f"usque-tunnel-host-v{version()}-{os_name}-{arch}"
+    return f"voidline-tunnel-host-v{version()}-{os_name}-{arch}"
 
 
 def verify_package(data: bytes, name: str) -> bytes:

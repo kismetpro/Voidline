@@ -1,8 +1,8 @@
 #!/bin/sh
 set -eu
-usque_appdir="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
-export APPDIR="$usque_appdir"
-payload="$usque_appdir/usr/lib/voidline"
+voidline_appdir="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+export APPDIR="$voidline_appdir"
+payload="$voidline_appdir/usr/lib/voidline"
 LD_LIBRARY_PATH="$payload/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 # Keep the host driver and its Wayland client together. An X11-only desktop
 # may still need a client for GTK's ELF dependencies. Do not globally prefer
@@ -19,7 +19,7 @@ done
 export LD_LIBRARY_PATH
 # Only bundled GTK schemas enter the compiled database; desktop MIME, themes
 # and portal data remain discoverable through the session's data directories.
-export GSETTINGS_SCHEMA_DIR="$usque_appdir/usr/share/glib-2.0/schemas"
-export GTK_DATA_PREFIX="$usque_appdir/usr"
-export XDG_DATA_DIRS="$usque_appdir/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
-exec "$payload/usque" "$@"
+export GSETTINGS_SCHEMA_DIR="$voidline_appdir/usr/share/glib-2.0/schemas"
+export GTK_DATA_PREFIX="$voidline_appdir/usr"
+export XDG_DATA_DIRS="$voidline_appdir/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+exec "$payload/voidline" "$@"

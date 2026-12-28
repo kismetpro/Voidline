@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/usque-readme-banner-dark.png">
-    <img src="assets/branding/usque-readme-banner.png" alt="Voidline — کلاینت غیررسمی سازگار با خدمات Cloudflare® WARP®" width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/voidline-readme-banner-dark.png">
+    <img src="assets/branding/voidline-readme-banner.png" alt="Voidline — کلاینت غیررسمی سازگار با خدمات Cloudflare® WARP®" width="100%">
   </picture>
 </p>
 
@@ -47,15 +47,15 @@
     <td align="center" valign="top">
       <p><strong>Windows</strong></p>
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/usque-windows-home-dark.png">
-        <img src="assets/screenshots/usque-windows-home.png" alt="خانهٔ Voidline در Windows" width="720">
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/voidline-windows-home-dark.png">
+        <img src="assets/screenshots/voidline-windows-home.png" alt="خانهٔ Voidline در Windows" width="720">
       </picture>
     </td>
     <td align="center" valign="top">
       <p><strong>Android</strong></p>
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/usque-android-connect-dark.gif">
-        <img src="assets/screenshots/usque-android-connect.gif" alt="اتصال Voidline در Android" width="280">
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/voidline-android-connect-dark.gif">
+        <img src="assets/screenshots/voidline-android-connect.gif" alt="اتصال Voidline در Android" width="280">
       </picture>
     </td>
   </tr>
@@ -83,32 +83,32 @@
   <tr>
     <td align="center" valign="top" width="25%">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/usque-gallery-scenes-dark.png">
-        <img src="assets/screenshots/usque-gallery-scenes.png" alt="سناریوها در نمایه‌ها" width="200">
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/voidline-gallery-scenes-dark.png">
+        <img src="assets/screenshots/voidline-gallery-scenes.png" alt="سناریوها در نمایه‌ها" width="200">
       </picture>
       <br><strong>سناریوها</strong>
       <br><sub>جابه‌جایی بین تنظیمات ذخیره‌شده</sub>
     </td>
     <td align="center" valign="top" width="25%">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/usque-gallery-chain-dark.png">
-        <img src="assets/screenshots/usque-gallery-chain.png" alt="پروکسی زنجیره‌ای با خروجی WireGuard" width="200">
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/voidline-gallery-chain-dark.png">
+        <img src="assets/screenshots/voidline-gallery-chain.png" alt="پروکسی زنجیره‌ای با خروجی WireGuard" width="200">
       </picture>
       <br><strong>پروکسی زنجیره‌ای</strong>
       <br><sub>خروجی‌های OpenVPN، WireGuard و پروکسی</sub>
     </td>
     <td align="center" valign="top" width="25%">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/usque-gallery-routing-dark.png">
-        <img src="assets/screenshots/usque-gallery-routing.png" alt="تنظیمات عبور مستقیم با قاعده‌های مسیریابی" width="200">
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/voidline-gallery-routing-dark.png">
+        <img src="assets/screenshots/voidline-gallery-routing.png" alt="تنظیمات عبور مستقیم با قاعده‌های مسیریابی" width="200">
       </picture>
       <br><strong>تنظیمات عبور مستقیم</strong>
       <br><sub>مستقیم، مسدود یا پروکسی با قاعده</sub>
     </td>
     <td align="center" valign="top" width="25%">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/usque-gallery-quality-dark.png">
-        <img src="assets/screenshots/usque-gallery-quality.png" alt="صفحهٔ کیفیت شبکه" width="200">
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/voidline-gallery-quality-dark.png">
+        <img src="assets/screenshots/voidline-gallery-quality.png" alt="صفحهٔ کیفیت شبکه" width="200">
       </picture>
       <br><strong>کیفیت شبکه</strong>
       <br><sub>تأخیر، ازدست‌رفتن بسته و توان عبور</sub>
@@ -123,20 +123,20 @@
 ```mermaid
 flowchart LR
   apps["برنامه‌ها و ترافیک سیستم"]
-  usque(["Voidline"])
+  voidline(["Voidline"])
   warp["WARP"]
   chain["خروجی زنجیره‌ای اختیاری<br/>OpenVPN · WireGuard<br/>Proton VPN · VPN Gate<br/>HTTP · SOCKS5"]
   local["شبکهٔ فعلی"]
   net(("اینترنت"))
 
-  apps -->|"VPN/TUN<br/>SOCKS5 · HTTP"| usque
-  usque -->|"MASQUE<br/>HTTP/3 · HTTP/2"| warp
+  apps -->|"VPN/TUN<br/>SOCKS5 · HTTP"| voidline
+  voidline -->|"MASQUE<br/>HTTP/3 · HTTP/2"| warp
   warp --> net
   warp -.-> chain -.-> net
-  usque -.->|"قاعده‌های مستقیم"| local -.-> net
+  voidline -.->|"قاعده‌های مستقیم"| local -.-> net
 
   classDef brand fill:#0056D2,stroke:#0056D2,color:#ffffff
-  class usque brand
+  class voidline brand
 ```
 
 ## دانلود
@@ -303,7 +303,7 @@ Zero Trust ابتدا از نشانی‌های ثبت‌شده استفاده م
 | راه‌اندازی بومی مهمان یا حساب Proton | [راهنمای Proton VPN و محدودیت‌های فعلی](docs/PROTON_VPN.md) |
 | بررسی محلی کیفیت | [Network Doctor](docs/network-doctor.md) |
 | ساخت و آزمودن امن تغییرات | [مشارکت](CONTRIBUTING.md) |
-| مشارکت در توسعه با Codex یا Claude Code | [مهارت‌های توسعهٔ Voidline App](plugins/usque-app/README.md) |
+| مشارکت در توسعه با Codex یا Claude Code | [مهارت‌های توسعهٔ Voidline App](plugins/voidline-app/README.md) |
 | وضعیت پیاده‌سازی و راستی‌آزمایی | [پیاده‌سازی](docs/IMPLEMENTATION.md) |
 | نگهداری انتشار رسمی | [فرایند انتشار](docs/RELEASE.md) |
 
@@ -313,7 +313,7 @@ Zero Trust ابتدا از نشانی‌های ثبت‌شده استفاده م
 
 کد خود پروژه تحت مجوز [MIT](LICENSE.md) است. کد Usque بالادستی [اعلان MIT](UPSTREAM_LICENSE.md) خود را حفظ می‌کند. اجزای شخص ثالث مجوز خودشان را حفظ می‌کنند. [پروکسی زنجیره‌ای](docs/CHAIN_PROXY.md) اختیاری، OpenVPN 3 Core را تحت MPL-2.0 و Mbed TLS را تحت Apache-2.0 در خود دارد. منبع متناظر، وصله‌های بازبینی‌شده و متن مجوزها در `third_party` هستند؛ برنامه این اعلامیه‌ها را در صفحهٔ VPN Gate نشان می‌دهد. WireGuard از BoringTun 0.7.1 (BSD-3-Clause) استفاده می‌کند و آیکون‌های SVG محلی از flutter_svg 2.5.1 (MIT)؛ اعلامیه‌های آن‌ها در فهرست مجوزهای برنامه است.
 
-پیاده‌سازی مستقل Proton SRP از Proton go-srp با مجوز MIT به‌عنوان مرجع استفاده می‌کند. [اعلان حق نشر و متن کامل مجوز](apps/usque_gui/assets/licenses/proton-srp.txt) در منبع، بردارهای آزمون و فهرست مجوزهای برنامه حفظ شده‌اند.
+پیاده‌سازی مستقل Proton SRP از Proton go-srp با مجوز MIT به‌عنوان مرجع استفاده می‌کند. [اعلان حق نشر و متن کامل مجوز](apps/voidline_gui/assets/licenses/proton-srp.txt) در منبع، بردارهای آزمون و فهرست مجوزهای برنامه حفظ شده‌اند.
 
 ---
 

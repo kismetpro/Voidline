@@ -273,7 +273,7 @@ def restore(
     artifact_archive: Path | None = None,
 ) -> dict:
     source_commit(root, commit)
-    with tempfile.TemporaryDirectory(prefix="usque-legacy-engine-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="voidline-legacy-engine-") as temporary:
         snapshot = Path(temporary) / "producer"
         snapshot.mkdir()
         compatibility = snapshot_and_check(root, snapshot)
@@ -316,7 +316,7 @@ def verify_receipt(root: Path, architecture: str, path: Path, commit: str) -> di
 
 def verify_staged(root: Path, architecture: str, build_root: Path, dll: Path, commit: str) -> dict:
     source_commit(root, commit)
-    with tempfile.TemporaryDirectory(prefix="usque-legacy-engine-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="voidline-legacy-engine-") as temporary:
         snapshot = Path(temporary) / "producer"
         snapshot.mkdir()
         compatibility = snapshot_and_check(root, snapshot)

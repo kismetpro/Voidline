@@ -77,7 +77,7 @@ transaction. Reset stages `1` in the draft. This is a shared advanced setting;
 changing accounts or applying a scene retains it. HTTP/2/HTTP/3 CONNECT-IP and
 L4 TCP CONNECT use the same count.
 Older native components without the capability leave the input read-only and
-ask the user to update Usque.
+ask the user to update Voidline.
 
 Each HTTP/2 or HTTP/3 CONNECT-IP member has its own outer connection and
 congestion state. Auto selects the first member's transport and builds all
@@ -153,7 +153,7 @@ An Engine without settings-query support instead shows the restart/update
 instructions and is not polled repeatedly.
 
 If confirmation remains unavailable, the warning asks you to fully quit and
-reopen Usque, then check the network settings. This is recovery guidance, not
+reopen Voidline, then check the network settings. This is recovery guidance, not
 proof that the earlier change was saved or applied. A successful read of an
 unrelated operation, including after an Engine restart, cannot acknowledge a
 lost save. Drafts and the warning remain until there is sufficient evidence.
@@ -168,7 +168,7 @@ Windows 隐藏窗口仍保留设置确认和托盘控制。重置或退出
 会取消待执行的补查。这些查询不会重复保存或重新连接 VPN。不支持状态查询的
 旧引擎会直接提示重启或更新，不会反复查询。
 
-若仍无法确认，界面会提示退出并重新打开 Usque 后核对设置。这不代表先前修改
+若仍无法确认，界面会提示退出并重新打开 Voidline 后核对设置。这不代表先前修改
 已经保存或生效；引擎重启后的新状态、其他操作的成功结果，都不能充当旧保存
 操作的成功确认。缺少证据时继续保留草稿和警示。
 
@@ -460,7 +460,7 @@ environments and are reported separately from workstation tests.
 - Desktop and Android hosts own execution, session identity, cancellation,
   runtime confirmation, and platform cleanup.
 
-The [control protocol](../proto/usque/v1/control.proto) appends request fields
+The [control protocol](../proto/voidline/v1/control.proto) appends request fields
 41 (save) and 42 (state), response field 22, event field 24, and capability
 field 25. Old fields retain their wire numbers and shapes. An engine without
 the new capability cannot accept saves from the new GUI.
@@ -596,8 +596,8 @@ from generic HTTP/3 support.
 | Partial platform failure | Retain saved settings; invalidate unconfirmed runtime configuration. |
 | Platform restoration pending | Report applying; never infer applied from request acceptance. |
 
-The [shared planner](../crates/usque-core/src/network_settings.rs) owns these
-rules. The [desktop adapter](../crates/usque-engine/src/network_settings.rs)
+The [shared planner](../crates/voidline-core/src/network_settings.rs) owns these
+rules. The [desktop adapter](../crates/voidline-engine/src/network_settings.rs)
 reserves an immediately available lifecycle executor before the short save
 transaction. Ordinary busy-executor saves do not acquire an application queue
 entry. The Windows system-proxy switch is a narrow exception: one worker waits
@@ -675,7 +675,7 @@ Engine instance remembers up to 1,024 successful reset IDs. At capacity,
 restart the Engine before issuing another reset with a new ID.
 
 For a custom desktop configuration, the Engine keeps auxiliary files under
-`<config>.usque-data` and downloaded rules under `<config>.usque-cache`.
+`<config>.voidline-data` and downloaded rules under `<config>.voidline-cache`.
 When upgrading, keep the old directory accessible. The Engine imports only
 referenced chain profiles, matching provider records, selected subscriptions
 and applicable rule data. Check the imported subscription URLs before
@@ -706,7 +706,7 @@ Cancelling application does not withdraw an already durable save acknowledgement
 
 ## Persistence and safety
 
-[ConfigStore](../crates/usque-core/src/storage.rs) provides a short
+[ConfigStore](../crates/voidline-core/src/storage.rs) provides a short
 read/modify/validate/atomic-save transaction under a stable sidecar file lock.
 The lock is on the sidecar inode, not on the replaced JSON inode. Android's
 legacy profile commands also use that lock; GEO downloads run outside it.
@@ -715,7 +715,7 @@ network requests, runtime shutdown, and TUN operations stay outside the store
 transaction.
 
 Settings operation tracking does not add a configuration schema version. The
-current [configuration schema](../crates/usque-core/src/config/mod.rs) is 31.
+current [configuration schema](../crates/voidline-core/src/config/mod.rs) is 31.
 Schemas 19–23 retain bypass, endpoint, initial-identity, WARP DNS and Zero Trust
 migration; schema 24 converts custom targets to routing rules; schema 25 adds
 the shared TLS fingerprint (using Chrome 155 for missing settings and migration
@@ -725,7 +725,7 @@ schema 28 adds the shared MASQUE connection count; schema 29 raises custom
 routing limits to 4096 rules per kind / 384 KiB total; schema 30 adds
 endpoint subscriptions and per-tier bindings; and schema 31 lets VPN Gate name a
 country instead of a server. See the
-[migration implementation](../crates/usque-core/src/storage.rs).
+[migration implementation](../crates/voidline-core/src/storage.rs).
 Epochs, sequences, operation IDs, and network-settings application
 state are in memory and do not create a durable operation log. Passwords are
 removed from published profiles. This change does not relax Kill Switch, TUN retention,
@@ -786,7 +786,7 @@ CI must still check the eventual PR target SHA. An intermediate Rust run
 failed when an existing DNS loopback test could not bind a TCP port (Windows
 10013); the complete helper test rerun passed without changing that test.
 
-From apps/usque_gui:
+From apps/voidline_gui:
 
 ```powershell
 flutter pub get --enforce-lockfile
@@ -807,7 +807,7 @@ The changed phone-light and TV-dark congestion fixtures were rendered and
 visually reviewed in English and Chinese. The new save bar interaction test
 covers both themes, both languages, 200% text, and keyboard focus/activation.
 
-From apps/usque_gui/android:
+From apps/voidline_gui/android:
 
 ```powershell
 .\gradlew.bat --no-daemon :app:ktlintCheck :app:testDebugUnitTest :app:lintDebug
@@ -824,10 +824,10 @@ and `python tool/verify_oracle_archive.py` from the root (verified Python
 
 | Protected environment | Result |
 | --- | --- |
-| usque-snapshot-vm | not_run: no isolated snapshot/management channel supplied |
-| usque-android-device | not_run: no dedicated device or isolated emulator supplied |
-| usque-network-observer | not_run: no isolated observer supplied |
-| usque-performance-lab | not_run: no controlled performance runner supplied |
+| voidline-snapshot-vm | not_run: no isolated snapshot/management channel supplied |
+| voidline-android-device | not_run: no dedicated device or isolated emulator supplied |
+| voidline-network-observer | not_run: no isolated observer supplied |
+| voidline-performance-lab | not_run: no controlled performance runner supplied |
 
 These missing environments provide no lifecycle, cleanup, leak, or performance
 pass. They do not block the compile-only workstation checks or change the
@@ -857,16 +857,16 @@ HTTP/SOCKS5 链式出口会自动在最终出口启用此策略。启用这两�
 
 The rule uses the same UDP destination-port 443 match as
 [Bettbox](https://github.com/appshubcc/Bettbox/blob/deef948c7291aca75a5bc59bfc00badcb3907630/lib/state.dart#L972),
-with Usque's GEO direct routing taking precedence. Direct UDP/443 remains
+with Voidline's GEO direct routing taking precedence. Direct UDP/443 remains
 available for every configured GEO country. If a direct attempt falls back to
 the tunnel, that fallback is filtered. Non-QUIC UDP on port 443 is also blocked;
-QUIC on other ports is outside this setting. TCP/443, other UDP, and Usque's
-own HTTP/3 transport are unaffected. Traffic excluded from Usque's capture is
+QUIC on other ports is outside this setting. TCP/443, other UDP, and Voidline's
+own HTTP/3 transport are unaffected. Traffic excluded from Voidline's capture is
 outside the setting's scope.
 
 此功能按 UDP 目标端口 443 匹配，并优先保留 GEO 直连。所有已配置地区的直连
 QUIC 均不受拦截；直连失败后回退到隧道的 UDP/443 会被拦截。同端口的其他 UDP
-协议也会受影响，其他端口的 QUIC 不在范围内。Usque 自身的 HTTP/3 传输不受影响。
+协议也会受影响，其他端口的 QUIC 不在范围内。Voidline 自身的 HTTP/3 传输不受影响。
 
 Schema 16 adds `disable_quic`, defaulting to false when absent. The control
 protocol appends `Profile.disable_quic` at field 21 and
@@ -929,7 +929,7 @@ Dart, Flutter, Kotlin and Ruff stages passed before the module-import failure.
 PSScriptAnalyzer did not run; no local policy or check was weakened. Buf was
 run separately and passed.
 
-From `apps/usque_gui`, using the verified SDK's `flutter` and `dart`:
+From `apps/voidline_gui`, using the verified SDK's `flutter` and `dart`:
 
 | Command | Result |
 | --- | --- |
@@ -949,7 +949,7 @@ the exact `disable_quic` edit mask, failed-save draft retention and unsupported
 engines. Transport cases cover both address families, live GEO sockets,
 fallback filtering, existing tunnel flows, and reused fragment identifiers.
 
-From `apps/usque_gui/android`:
+From `apps/voidline_gui/android`:
 
 | Command | Result |
 | --- | --- |

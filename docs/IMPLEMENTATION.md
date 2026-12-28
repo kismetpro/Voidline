@@ -1,4 +1,4 @@
-# Usque implementation progress
+# Voidline implementation progress
 
 This checklist covers the source for Windows, macOS, Linux and Android / Android TV.
 The current release target is `v0.4.0` (building on stable `v0.3.5` and
@@ -37,7 +37,7 @@ evidence requirements; [Release process](RELEASE.md) defines publication.
   MASQUE endpoint lists per WARP tier, probe real handshake latency, switch
   endpoints in Profiles and Home, and bind subscriptions to scenes (schema 30).
 - [Import and export config.json](CONFIG_IMPORT_EXPORT.md): full upstream
-  `usque` `config.json` interoperability for Consumer WARP and experimental Zero
+  `voidline` `config.json` interoperability for Consumer WARP and experimental Zero
   Trust across Windows, macOS, Linux and Android; Consumer custom endpoints save
   as an unselected bound scene without overwriting shared endpoints.
 - [Routing and Ads](ROUTING.md): raise custom routing limits to 4,096 rules per
@@ -101,7 +101,7 @@ see [v0.3.4 preparation](RELEASE.md#preparing-v034).
 - Linux: TUN ACK handling, resolved Link paths, IPv6 route counters in network
   fingerprints and the Debian `libgles2` dependency.
 - First-run setup layout and hand-off into Home, shared status tones and the
-  Proxy/Settings row grammar; see [GUI development](../apps/usque_gui/README.md).
+  Proxy/Settings row grammar; see [GUI development](../apps/voidline_gui/README.md).
 
 ## Released in v0.3.3
 
@@ -192,7 +192,7 @@ the official Proton human-verification page. Desktop UI and engine remain unpriv
 - [x] Create the Rust workspace and Flutter platform hosts.
 - [x] Pin Rust and Flutter versions, Cargo/Flutter/Gradle dependency lockfiles,
   the Gradle distribution checksum, and Gradle artifact verification metadata.
-- [x] Define `usque.v1` protobuf requests, responses, events, and structured errors.
+- [x] Define `voidline.v1` protobuf requests, responses, events, and structured errors.
 - [x] Add bounded incremental protobuf framing and checked-in v1 wire snapshots.
 - [x] Implement versioned profile defaults, validation, forward migration backup, and atomic JSON replacement.
 - [x] Implement the fixed connection-state transition guard.
@@ -210,7 +210,7 @@ the official Proton human-verification page. Desktop UI and engine remain unpriv
 - [x] Model strict endpoint-pin requirements and structured failures.
 - [x] Look up the exit address and country of each family through Cloudflare's trace endpoint, inside the session's own network.
 - [x] Add log redaction for secret fields and values.
-- [x] Implement Consumer WARP® and WARP License Key registration; retain Secret parsing for stored identities with zeroized temporary buffers. Import and export use the upstream usque `config.json` format; see [config.json import and export](CONFIG_IMPORT_EXPORT.md).
+- [x] Implement Consumer WARP® and WARP License Key registration; retain Secret parsing for stored identities with zeroized temporary buffers. Import and export use the upstream voidline `config.json` format; see [config.json import and export](CONFIG_IMPORT_EXPORT.md).
 - [x] Add experimental Zero Trust Access callback exchange, secure provider metadata plus a non-secret profile binding, registered endpoint discovery, and rollback-safe profile commits.
 - [x] Port the Abobo7 P-256 Endpoint Pin semantics and authenticated one-shot refresh.
 - [x] Implement bounded RFC 9484 ADDRESS_ASSIGN, ADDRESS_REQUEST, and ROUTE_ADVERTISEMENT codecs.
@@ -260,13 +260,13 @@ the official Proton human-verification page. Desktop UI and engine remain unpriv
   directory, a default-off current-user data purge choice, exact
   Wintun/signature validation, Agent service installation, and fatal
   uninstall/upgrade recovery sequencing.
-- [x] Remove crash-surviving Usque Wintun devices by journaled name/GUID/LUID,
+- [x] Remove crash-surviving Voidline Wintun devices by journaled name/GUID/LUID,
   distinguish true uninstall from major upgrade, and delete only proven-clean
   machine recovery state before MSI removes the Agent binary.
 - [x] Signed x64-v2 and ARM64 update MSIs plus localized installer bundles,
   with signer-pinned cleanup of hidden Burn registration after direct MSI
   uninstall.
-- [x] Clean-install, upgrade, and uninstall validation (maintainer live-tested prior to release; automated `usque-snapshot-vm` runs remain optional supplemental validation).
+- [x] Clean-install, upgrade, and uninstall validation (maintainer live-tested prior to release; automated `voidline-snapshot-vm` runs remain optional supplemental validation).
 
 ### macOS desktop
 
@@ -291,7 +291,7 @@ the official Proton human-verification page. Desktop UI and engine remain unpriv
 - [x] Secret Service storage for credentials and the chain-profile key, without plaintext fallback.
 - [x] GNOME/KDE/Cinnamon/DDE system proxy, StatusNotifierItem tray and current-user login entry.
 - [x] Ed25519 signed amd64/arm64 AppImage, deb and rpm packages with format-matched updates and removal.
-- [x] Install, upgrade, removal, TUN, DNS, and recovery validation (maintainer live-tested prior to release; automated `usque-linux-snapshot-vm` runs remain optional supplemental validation).
+- [x] Install, upgrade, removal, TUN, DNS, and recovery validation (maintainer live-tested prior to release; automated `voidline-linux-snapshot-vm` runs remain optional supplemental validation).
 
 ### Android and Android TV
 
@@ -336,7 +336,7 @@ the official Proton human-verification page. Desktop UI and engine remain unpriv
 - [x] Add shared network-output toggles across accounts, runtime-aware frontend status chips, shared-session totals, WARP License Key management, and platform quick actions.
 - [x] Validate and explicitly apply proxy drafts, report local save outcomes, guard unapplied advanced edits, and keep apply actions visible while scrolling.
 - [x] Apply online output changes through a rollback-capable desktop reconnect or one controlled Android reconnect.
-- [x] Keep the MASQUE session across supported SOCKS/HTTP listener and Windows system-proxy lease changes; classify VPN attach/detach with the [core reconfiguration rules](../crates/usque-core/src/reconfigure.rs). Reconnect for mode-dependent routing, DNS or protection changes; advertise `hot_reconfigure`.
+- [x] Keep the MASQUE session across supported SOCKS/HTTP listener and Windows system-proxy lease changes; classify VPN attach/detach with the [core reconfiguration rules](../crates/voidline-core/src/reconfigure.rs). Reconnect for mode-dependent routing, DNS or protection changes; advertise `hot_reconfigure`.
 - [x] Surface real Kill Switch / Always-on / Lockdown state on Home and wire Retry to the existing control retry path.
 - [x] Honor profile `auto_connect` once at process start (and Android boot when start-on-boot is also on).
 - [x] Apply supported frontend changes while retaining the same MASQUE channel. Replaced SOCKS/HTTP listeners close their existing client flows; retaining the underlay does not guarantee uninterrupted application traffic.

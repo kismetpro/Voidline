@@ -3,24 +3,24 @@
   xmlns="http://wixtoolset.org/schemas/v4/wxl"
   Culture="tr-TR">
   <String
-    Id="UsqueRemoveDataTitle"
+    Id="VoidlineRemoveDataTitle"
     Value="Kaldırma seçenekleri" />
   <String
-    Id="UsqueRemoveDataDescription"
+    Id="VoidlineRemoveDataDescription"
     Value="İleride yeniden kurulum için verilerin tutulup tutulmayacağını seçin." />
   <String
-    Id="UsqueRemoveDataCheckbox"
+    Id="VoidlineRemoveDataCheckbox"
     Value="Bu Windows kullanıcısının profillerini, ayarlarını, günlüklerini, önbelleklerini ve WARP kimliklerini sil." />
   <String
-    Id="UsqueRemoveDataWarning"
+    Id="VoidlineRemoveDataWarning"
     Value="Bu işlem geri alınamaz. Yerel verileri tutmak için seçeneği işaretlemeyin. Diğer Windows kullanıcıları etkilenmez." />
   <String
-    Id="UsqueRepairTitle"
+    Id="VoidlineRepairTitle"
     Value="Onarım desteklenmiyor" />
   <String
-    Id="UsqueRepairDescription"
+    Id="VoidlineRepairDescription"
     Value="Onarım, ayrıcalıklı ağ kurtarma durumunu kesintiye uğratabilir. Voidline’yu kaldırmak için Kaldır’ı seçin, ardından yeniden kurun; silmeyi açıkça seçmezseniz kullanıcı verileri tutulur. Daha yeni bir sürümün kurulumu da desteklenir." />
   <String
-    Id="UsqueRepairOk"
+    Id="VoidlineRepairOk"
     Value="Tamam" />
 </WixLocalization>

@@ -14,12 +14,12 @@ if (-not (Test-Path -LiteralPath $resolvedShortcut -PathType Leaf)) {
 }
 
 Add-Type -AssemblyName System.Drawing
-if (-not ("UsqueShortcutIcon" -as [type])) {
+if (-not ("VoidlineShortcutIcon" -as [type])) {
     Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
 
-public static class UsqueShortcutIcon {
+public static class VoidlineShortcutIcon {
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     public struct SHFILEINFO {
         public IntPtr hIcon;
@@ -47,8 +47,8 @@ public static class UsqueShortcutIcon {
 '@
 }
 
-$info = New-Object UsqueShortcutIcon+SHFILEINFO
-$result = [UsqueShortcutIcon]::SHGetFileInfo(
+$info = New-Object VoidlineShortcutIcon+SHFILEINFO
+$result = [VoidlineShortcutIcon]::SHGetFileInfo(
     $resolvedShortcut,
     0,
     [ref]$info,
@@ -98,7 +98,7 @@ finally {
     if ($null -ne $icon) {
         $icon.Dispose()
     }
-    [void][UsqueShortcutIcon]::DestroyIcon($info.hIcon)
+    [void][VoidlineShortcutIcon]::DestroyIcon($info.hIcon)
 }
 
 Write-Output "Installed Start Menu shortcut icon verified: $resolvedShortcut"

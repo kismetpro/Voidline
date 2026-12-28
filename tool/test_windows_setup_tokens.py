@@ -10,8 +10,8 @@ from pathlib import Path
 
 import generate_windows_setup_tokens as generator
 
-THEME = generator.ROOT / "apps/usque_gui/lib/ui/voidline_theme.dart"
-MOTION = generator.ROOT / "apps/usque_gui/lib/ui/voidline_motion.dart"
+THEME = generator.ROOT / "apps/voidline_gui/lib/ui/voidline_theme.dart"
+MOTION = generator.ROOT / "apps/voidline_gui/lib/ui/voidline_motion.dart"
 
 
 def block(source: str, opening: str) -> str:

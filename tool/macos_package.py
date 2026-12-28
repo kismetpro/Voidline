@@ -28,10 +28,10 @@ IDENTIFIER = "io.github.kismetpro.voidline"
 ARCHITECTURES = {"arm64": (0x0100000C, 0), "x86_64": (0x01000007, 3)}
 RUST_TARGETS = {"arm64": "aarch64-apple-darwin", "x86_64": "x86_64-apple-darwin"}
 PROVIDERS = {
-    "packet-tunnel": "UsquePacketTunnel",
-    "transparent-proxy": "UsqueTransparentProxy",
-    "dns-proxy": "UsqueDNSProxy",
-    "content-filter": "UsqueContentFilter",
+    "packet-tunnel": "VoidlinePacketTunnel",
+    "transparent-proxy": "VoidlineTransparentProxy",
+    "dns-proxy": "VoidlineDNSProxy",
+    "content-filter": "VoidlineContentFilter",
 }
 DMG_FORMAT = "ULMO"
 VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-beta\.[1-9][0-9]*)?")
@@ -147,7 +147,7 @@ def inspect_macho(path: Path, architecture: str, *, universal: bool = False) -> 
                             endian + "16s16sQQI", commands, section
                         )
                         if (name.rstrip(b"\0"), segment.rstrip(b"\0")) == (
-                            b"__usque_tun",
+                            b"__voidline_tun",
                             b"__TEXT",
                         ):
                             if (
@@ -225,21 +225,21 @@ def required_files(app: Path) -> list[Path]:
         info = plistlib.load(handle)
     names = [
         "MacOS/Voidline",
-        "MacOS/usque-engine",
-        "Resources/usque-engine",
+        "MacOS/voidline-engine",
+        "Resources/voidline-engine",
         "Frameworks/App.framework/App",
         "Frameworks/FlutterMacOS.framework/FlutterMacOS",
     ]
-    if info.get("UsqueAgentServiceIncluded", False):
-        names += ["Helpers/usque-agent", "Helpers/usque-agent-maintenance"]
-    if info.get("UsqueNetworkPrototypeIncluded", True):
-        names += ["Helpers/usque-macos-control"]
+    if info.get("VoidlineAgentServiceIncluded", False):
+        names += ["Helpers/voidline-agent", "Helpers/voidline-agent-maintenance"]
+    if info.get("VoidlineNetworkPrototypeIncluded", True):
+        names += ["Helpers/voidline-macos-control"]
         names += [
             f"Library/SystemExtensions/{IDENTIFIER}.{suffix}.systemextension/Contents/MacOS/{executable}"
             for suffix, executable in PROVIDERS.items()
         ]
     files = [app / "Contents" / name for name in names]
-    maintenance = app / "Contents/Helpers/usque-maintenance"
+    maintenance = app / "Contents/Helpers/voidline-maintenance"
     if maintenance.exists():
         files.append(maintenance)
     return files
@@ -249,7 +249,7 @@ def reject_obsolete_browser_artifacts(app: Path) -> None:
     """Refuse old GUI outputs rather than silently shipping a removed browser."""
     for path in app.rglob("*"):
         if (
-            path.name.startswith("UsqueProtonVerification")
+            path.name.startswith("VoidlineProtonVerification")
             or path.name == "Chromium Embedded Framework.framework"
         ):
             raise ValueError(
@@ -271,7 +271,7 @@ def inspect_bundle(app: Path, architecture: str) -> list[dict]:
         for path in required
         if path.parent.name == "MacOS"
         or path.name
-        in {"usque-maintenance", "usque-macos-control", "usque-agent", "usque-agent-maintenance"}
+        in {"voidline-maintenance", "voidline-macos-control", "voidline-agent", "voidline-agent-maintenance"}
     ]
     if any(path.stat().st_mode & 0o111 != 0o111 for path in executables):
         raise ValueError("Required macOS program does not have executable permissions")
@@ -280,13 +280,13 @@ def inspect_bundle(app: Path, architecture: str) -> list[dict]:
     if info.get("CFBundleIdentifier") != IDENTIFIER or info.get("LSMinimumSystemVersion") != "13.0":
         raise ValueError("Unexpected application identity or minimum macOS version")
     if (
-        info.get("UsqueProductionCapable") is not False
-        or info.get("UsqueDevelopmentBuild") is not True
-        or info.get("UsqueAutomaticInstallationEnabled") is not False
-        or info.get("UsqueSignedPrototype") is not False
+        info.get("VoidlineProductionCapable") is not False
+        or info.get("VoidlineDevelopmentBuild") is not True
+        or info.get("VoidlineAutomaticInstallationEnabled") is not False
+        or info.get("VoidlineSignedPrototype") is not False
     ):
         raise ValueError("Development package must not advertise production installation")
-    if any(path.name in {"kernel_blob.bin", "usque_ui_preview"} for path in files):
+    if any(path.name in {"kernel_blob.bin", "voidline_ui_preview"} for path in files):
         raise ValueError("Debug/preview content must not enter the development release bundle")
     machos = macho_files(app)
     if not {path.resolve() for path in required}.issubset({path.resolve() for path in machos}):
@@ -295,13 +295,13 @@ def inspect_bundle(app: Path, architecture: str) -> list[dict]:
         {"path": str(path.relative_to(app)), **inspect_macho(path, architecture)} for path in machos
     ]
     by_path = {report["path"]: report for report in reports}
-    engine_enabled = by_path["Contents/MacOS/usque-engine"].get("test_tun_enabled", False)
-    agent_enabled = by_path.get("Contents/Helpers/usque-agent", {}).get("test_tun_enabled", False)
-    if engine_enabled and info.get("UsqueAgentServiceIncluded") is not True:
+    engine_enabled = by_path["Contents/MacOS/voidline-engine"].get("test_tun_enabled", False)
+    agent_enabled = by_path.get("Contents/Helpers/voidline-agent", {}).get("test_tun_enabled", False)
+    if engine_enabled and info.get("VoidlineAgentServiceIncluded") is not True:
         raise ValueError("A TUN test package requires the installable macOS Agent service")
     if (
         engine_enabled != agent_enabled
-        or info.get("UsqueTestTunEnabled", False) is not engine_enabled
+        or info.get("VoidlineTestTunEnabled", False) is not engine_enabled
     ):
         raise ValueError("TUN build flags disagree in the Engine, Agent or application")
     return reports
@@ -313,7 +313,7 @@ def _thin_and_sign(app: Path, architecture: str) -> None:
         report = inspect_macho(path, architecture, universal=True)
         if report["universal_container"]:
             mode = stat.S_IMODE(path.stat().st_mode)
-            temporary = path.with_name(path.name + ".usque-thin")
+            temporary = path.with_name(path.name + ".voidline-thin")
             run(["xcrun", "lipo", path, "-thin", architecture, "-output", temporary])
             temporary.chmod(mode)
             temporary.replace(path)
@@ -356,11 +356,11 @@ def sign_app(app: Path, signer: str, keychain: Path | None) -> None:
         if path.resolve(strict=True) in principals:
             continue
         options = []
-        if path.name == "usque-macos-control":
+        if path.name == "voidline-macos-control":
             options += ["--identifier", IDENTIFIER + ".macos-control"]
-        if path.name == "usque-maintenance":
+        if path.name == "voidline-maintenance":
             options += ["--identifier", IDENTIFIER + ".macos-maintenance"]
-        if path.name in {"usque-engine", "usque-agent", "usque-agent-maintenance"}:
+        if path.name in {"voidline-engine", "voidline-agent", "voidline-agent-maintenance"}:
             options += ["--options", "runtime", "--identifier", IDENTIFIER + "." + path.name]
         run([*arguments, *options, path])
     for bundle in sorted(bundles, key=lambda path: len(path.parts), reverse=True):
@@ -392,14 +392,14 @@ def assemble_app(
     engine_info = inspect_macho(engine, architecture)
     shutil.copytree(source, destination, symlinks=True)
     contents = destination / "Contents"
-    engine_destination = contents / "MacOS/usque-engine"
+    engine_destination = contents / "MacOS/voidline-engine"
     shutil.copy2(engine, engine_destination)
     engine_destination.chmod(0o755)
-    compatibility = contents / "Resources/usque-engine"
+    compatibility = contents / "Resources/voidline-engine"
     compatibility.parent.mkdir(exist_ok=True)
     if compatibility.exists() or compatibility.is_symlink():
         compatibility.unlink()
-    compatibility.symlink_to("../MacOS/usque-engine")
+    compatibility.symlink_to("../MacOS/voidline-engine")
     helpers = contents / "Helpers"
     helpers.mkdir(exist_ok=True)
     if (agent is None) != (agent_maintenance is None):
@@ -407,8 +407,8 @@ def assemble_app(
     if agent is None and prototype is None:
         raise ValueError("Package requires its native backend")
     for source_binary, name in [
-        (agent, "usque-agent"),
-        (agent_maintenance, "usque-agent-maintenance"),
+        (agent, "voidline-agent"),
+        (agent_maintenance, "voidline-agent-maintenance"),
     ]:
         if source_binary is not None:
             inspect_macho(source_binary, architecture)
@@ -416,13 +416,13 @@ def assemble_app(
             (helpers / name).chmod(0o755)
     if prototype is not None:
         shutil.copy2(
-            prototype / "Contents/MacOS/usque-macos-control", helpers / "usque-macos-control"
+            prototype / "Contents/MacOS/voidline-macos-control", helpers / "voidline-macos-control"
         )
-    elif (helpers / "usque-macos-control").exists():
-        (helpers / "usque-macos-control").unlink()
+    elif (helpers / "voidline-macos-control").exists():
+        (helpers / "voidline-macos-control").unlink()
     if maintenance is not None:
         inspect_macho(maintenance, architecture)
-        shutil.copy2(maintenance, helpers / "usque-maintenance")
+        shutil.copy2(maintenance, helpers / "voidline-maintenance")
     extensions = contents / "Library/SystemExtensions"
     if extensions.exists():
         shutil.rmtree(extensions)
@@ -434,15 +434,15 @@ def assemble_app(
     info.update(
         CFBundleShortVersionString=version.partition("-")[0],
         CFBundleVersion=build_number,
-        UsqueReleaseVersion=version,
+        VoidlineReleaseVersion=version,
         LSMinimumSystemVersion="13.0",
-        UsqueDevelopmentBuild=True,
-        UsqueTestTunEnabled=engine_info.get("test_tun_enabled", False),
-        UsqueProductionCapable=False,
-        UsqueSignedPrototype=False,
-        UsqueAutomaticInstallationEnabled=False,
-        UsqueAgentServiceIncluded=agent is not None,
-        UsqueNetworkPrototypeIncluded=prototype is not None,
+        VoidlineDevelopmentBuild=True,
+        VoidlineTestTunEnabled=engine_info.get("test_tun_enabled", False),
+        VoidlineProductionCapable=False,
+        VoidlineSignedPrototype=False,
+        VoidlineAutomaticInstallationEnabled=False,
+        VoidlineAgentServiceIncluded=agent is not None,
+        VoidlineNetworkPrototypeIncluded=prototype is not None,
     )
     with info_path.open("wb") as handle:
         plistlib.dump(info, handle)
@@ -452,7 +452,7 @@ def assemble_app(
 
 def development_manifest(app: Path, architecture: str, version: str, machos: list[dict]) -> dict:
     test_tun = any(
-        m.get("test_tun_enabled") for m in machos if m["path"] == "Contents/MacOS/usque-engine"
+        m.get("test_tun_enabled") for m in machos if m["path"] == "Contents/MacOS/voidline-engine"
     )
     return {
         "schema_version": 1,
@@ -473,20 +473,20 @@ def development_manifest(app: Path, architecture: str, version: str, machos: lis
             "flutter": "included",
             "engine": "included",
             "network_extension_prototype": "included_activation_disabled"
-            if (app / "Contents/Helpers/usque-macos-control").is_file()
+            if (app / "Contents/Helpers/voidline-macos-control").is_file()
             else "separate_experiment",
             "system_proxy": "installed_agent_loopback_http_https"
-            if (app / "Contents/Helpers/usque-agent").is_file()
+            if (app / "Contents/Helpers/voidline-agent").is_file()
             else "agent_required",
             "root_agent": "included_tun_test_enabled"
             if test_tun
             else "included_release_approved"
-            if (app / "Contents/Helpers/usque-agent").is_file()
+            if (app / "Contents/Helpers/voidline-agent").is_file()
             else "not_included",
             "proton_guest_registration": "unavailable_on_macos",
             "atomic_update": (
                 "helper_included_installation_disabled"
-                if (app / "Contents/Helpers/usque-maintenance").is_file()
+                if (app / "Contents/Helpers/voidline-maintenance").is_file()
                 else "not_included"
             ),
             "uninstall": "settings_authorized_agent_cleanup_then_app_removal_user_data_retained",
@@ -518,10 +518,10 @@ def spdx_inventory(manifest: dict) -> dict:
         "spdxVersion": "SPDX-2.3",
         "dataLicense": "CC0-1.0",
         "SPDXID": "SPDXRef-DOCUMENT",
-        "name": f"Usque macOS {manifest['architecture']} development bundle inventory",
-        "documentNamespace": f"https://spdx.org/spdxdocs/usque-development-{seed}",
+        "name": f"Voidline macOS {manifest['architecture']} development bundle inventory",
+        "documentNamespace": f"https://spdx.org/spdxdocs/voidline-development-{seed}",
         "creationInfo": {
-            "creators": ["Tool: usque-macos-package"],
+            "creators": ["Tool: voidline-macos-package"],
             "created": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         },
         "documentComment": "Development file inventory. Dependency/license review is incomplete.",
@@ -561,7 +561,7 @@ def package(
     agent_maintenance: Path | None = None,
 ) -> dict:
     output.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix=".usque-package-", dir=output) as directory:
+    with tempfile.TemporaryDirectory(prefix=".voidline-package-", dir=output) as directory:
         work = Path(directory)
         volume = work / "volume"
         volume.mkdir()
@@ -621,7 +621,7 @@ def build(
         raise ValueError("macOS development builds require a macOS host")
     import fcntl
 
-    metadata = (ROOT / "apps/usque_gui/pubspec.yaml").read_text(encoding="utf-8")
+    metadata = (ROOT / "apps/voidline_gui/pubspec.yaml").read_text(encoding="utf-8")
     match = re.search(r"^version: (\S+)\+(\d+)$", metadata, re.MULTILINE)
     if match is None:
         raise ValueError("Flutter version/build number is missing")
@@ -657,11 +657,11 @@ def build(
                 "--target",
                 target,
                 "-p",
-                "usque-engine",
+                "voidline-engine",
                 "-p",
-                "usque-agent",
+                "voidline-agent",
                 *(
-                    ["--features", "usque-engine/macos-test-tun,usque-agent/macos-test-tun"]
+                    ["--features", "voidline-engine/macos-test-tun,voidline-agent/macos-test-tun"]
                     if test_tun
                     else []
                 ),
@@ -669,11 +669,11 @@ def build(
             cwd=ROOT,
             env=env,
         )
-        for helper in ("usque-engine", "usque-agent"):
+        for helper in ("voidline-engine", "voidline-agent"):
             built = inspect_macho(ROOT / f"target/{target}/release/{helper}", architecture)
             if built.get("test_tun_enabled", False) != test_tun:
                 raise ValueError(f"Compiled TUN mode differs from requested mode in {helper}")
-        gui = ROOT / "apps/usque_gui"
+        gui = ROOT / "apps/voidline_gui"
         run(
             ["bash", ROOT / "tool/build_macos_agent_maintenance.sh", architecture],
             cwd=ROOT,
@@ -697,15 +697,15 @@ def build(
         )
         return package(
             gui / "build/macos/Build/Products/Release/Voidline.app",
-            ROOT / f"target/{target}/release/usque-engine",
+            ROOT / f"target/{target}/release/voidline-engine",
             None,
             output,
             architecture,
             version,
             build_number,
             create_dmg=create_dmg,
-            agent=ROOT / f"target/{target}/release/usque-agent",
-            agent_maintenance=ROOT / f"build/macos-agent/{architecture}/usque-agent-maintenance",
+            agent=ROOT / f"target/{target}/release/voidline-agent",
+            agent_maintenance=ROOT / f"build/macos-agent/{architecture}/voidline-agent-maintenance",
         )
 
 

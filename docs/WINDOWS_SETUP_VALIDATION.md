@@ -42,11 +42,11 @@ PowerShell commands ran from the repository root unless noted.
 | `pwsh -NoProfile -File tool/check_source.ps1` | Passed after initializing the Windows helper environment; Rust, Dart, Flutter analysis, Kotlin style, Python, PowerShell and protobuf checks |
 | `python -m unittest discover -s tool -p "test_*.py" -v` | 113 tests, passed; 5 Linux-only cases skipped on Windows |
 | `ruff check tool` and `ruff format --check tool` | Passed |
-| `& ./apps/usque_gui/build/windows/x64/tests/Release/usque_zero_trust_test.exe` | Passed, `windows_runner_test: ok`; inert registry, pipe and shortcut fixtures |
+| `& ./apps/voidline_gui/build/windows/x64/tests/Release/voidline_zero_trust_test.exe` | Passed, `windows_runner_test: ok`; inert registry, pipe and shortcut fixtures |
 | `python tool/check_repository_policy.py` | Passed |
 | `actionlint -no-color` and `git diff --check` | Passed |
 
-From `apps/usque_gui`, the complete required sequence passed:
+From `apps/voidline_gui`, the complete required sequence passed:
 
 ```powershell
 flutter pub get --enforce-lockfile
@@ -67,7 +67,7 @@ the same build with an explicit process PATH containing the pinned SDK and Git
 succeeded. Neither environment failure was reported as a pass.
 
 After the full workspace checks, focused uninstall checks were repeated with
-`-Package usque-uninstall` for the helper's `test`, `clippy` and default release
+`-Package voidline-uninstall` for the helper's `test`, `clippy` and default release
 actions. The suite passed 29 tests, including cancellation permissions,
 irreversible deletion, partial results, restart confirmation and a preview
 callback that must never call the operating system. The preview executable was
@@ -102,8 +102,8 @@ confirmation buttons. They did not execute installation, deletion or restart.
 Both complete inert installer matrices passed:
 
 ```powershell
-& ./tool/test_windows_installer_authoring.ps1 -Variant x64-v2 -BootstrapperPath target/bootstrapper-final/usque-setup.exe -OutputDirectory target/installer-authoring-x64-20261004-r4
-& ./tool/test_windows_installer_authoring.ps1 -Variant arm64 -BootstrapperPath target/installer-authoring-ba-fixture-arm64/usque-setup.exe -OutputDirectory target/installer-authoring-arm64-20261004
+& ./tool/test_windows_installer_authoring.ps1 -Variant x64-v2 -BootstrapperPath target/bootstrapper-final/voidline-setup.exe -OutputDirectory target/installer-authoring-x64-20261004-r4
+& ./tool/test_windows_installer_authoring.ps1 -Variant arm64 -BootstrapperPath target/installer-authoring-ba-fixture-arm64/voidline-setup.exe -OutputDirectory target/installer-authoring-arm64-20261004
 ```
 
 Each run validated all 21 MSI languages separately with ICE, all 20 language
@@ -116,7 +116,7 @@ was executed. Local logs and `authoring-results.json` remain in the ignored
 output directories.
 
 The ARM64 authoring run used an explicitly inert matching-architecture PE
-fixture, not a compiled Usque bootstrapper. That result proves the packaging
+fixture, not a compiled Voidline bootstrapper. That result proves the packaging
 structure only. Initial authoring failures in progress-text attributes and
 fixture extraction-directory preparation were corrected before these full runs.
 
@@ -161,7 +161,7 @@ use approximately 680 by 480 logical pixels of client content, with native
 window framing and work-area constraints. Larger text and longer translations
 use scrolling while the footer remains visible.
 
-Ordinary themes use the existing canvas and system font, with the Usque orange
+Ordinary themes use the existing canvas and system font, with the Voidline orange
 accent (`#F48120`). Secondary text is 13 logical pixels, compared with the
 15-pixel body text. Its light color `#626F81` has a calculated 4.93:1 contrast
 against the existing `#FAFBFD` canvas; the existing dark secondary color has
@@ -182,7 +182,7 @@ cargo fmt --all --check
 & ./tool/build_windows_rust_release.ps1 -Variant x64-v2 -CargoAction clippy
 & ./tool/build_windows_rust_release.ps1 -Variant x64-v2 -CargoAction test
 & ./tool/build_windows_rust_release.ps1 -Variant x64-v2
-cargo build --locked --release --target x86_64-pc-windows-msvc -p usque-uninstall --features preview --bin usque-uninstall-preview
+cargo build --locked --release --target x86_64-pc-windows-msvc -p voidline-uninstall --features preview --bin voidline-uninstall-preview
 & ./tool/build_windows_bootstrapper.ps1 -Variant x64-v2 -OutputDirectory target/bootstrapper-visual-refinement -Test -Preview -PythonPath 'C:\Users\George\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe'
 pwsh -NoProfile -File tool/check_source.ps1
 python -m unittest discover -s tool -p "test_windows_setup_*.py" -v
@@ -216,7 +216,7 @@ It is workstation validation, not evidence for an immutable release candidate.
 The earlier dated results remain historical; the results below cover this
 follow-up.
 
-The already-installed page now makes **Open Usque** the primary action and
+The already-installed page now makes **Open Voidline** the primary action and
 **Uninstall** a secondary action. The completion page retains **Finish and
 open**. Action routing and native state tests cover the changed maintenance
 order. Ordinary themes use warm `#F5F4F1` and near-black `#0E0E10` canvases with
@@ -257,10 +257,10 @@ cargo fmt --all --check
 & .\tool\build_windows_rust_release.ps1 -Variant x64-v2 -CargoAction clippy
 & .\tool\build_windows_rust_release.ps1 -Variant x64-v2 -CargoAction test
 & .\tool\build_windows_rust_release.ps1 -Variant x64-v2
-cargo build --locked --release --target x86_64-pc-windows-msvc -p usque-uninstall --features preview --bin usque-uninstall-preview
+cargo build --locked --release --target x86_64-pc-windows-msvc -p voidline-uninstall --features preview --bin voidline-uninstall-preview
 & ./tool/build_windows_bootstrapper.ps1 -Variant x64-v2 -OutputDirectory target/bootstrapper-ux-final -PythonPath 'C:\Users\George\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe' -Test -Preview
 flutter --version --machine
-Push-Location apps/usque_gui
+Push-Location apps/voidline_gui
 flutter pub get --enforce-lockfile
 Pop-Location
 pwsh -NoProfile -File tool/check_source.ps1
@@ -290,8 +290,8 @@ exclusions. Its restored SHA-256 was
 Both complete inert authoring matrices passed:
 
 ```powershell
-& ./tool/test_windows_installer_authoring.ps1 -Variant x64-v2 -BootstrapperPath target/bootstrapper-ux-final/usque-setup.exe -OutputDirectory target/installer-authoring-ux-x64-final-20261006
-& ./tool/test_windows_installer_authoring.ps1 -Variant arm64 -BootstrapperPath target/installer-authoring-ba-fixture-arm64/usque-setup.exe -OutputDirectory target/installer-authoring-ux-arm64-20261006
+& ./tool/test_windows_installer_authoring.ps1 -Variant x64-v2 -BootstrapperPath target/bootstrapper-ux-final/voidline-setup.exe -OutputDirectory target/installer-authoring-ux-x64-final-20261006
+& ./tool/test_windows_installer_authoring.ps1 -Variant arm64 -BootstrapperPath target/installer-authoring-ba-fixture-arm64/voidline-setup.exe -OutputDirectory target/installer-authoring-ux-arm64-20261006
 ```
 
 Each matrix completed all 13 checks, including 21 ICE cultures, 20 transforms,

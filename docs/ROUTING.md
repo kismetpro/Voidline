@@ -5,7 +5,7 @@
 Open **Settings → Bypass settings**. **Custom routing rules** supports individual
 entries and **Paste rules**, with one domain, IP address or CIDR per line. Select
 the action for the entry or pasted batch — **Direct** (DIRECT), **Block**
-(REJECT) or **Through Usque** (PROXY) — then **Apply changes**. The list shows
+(REJECT) or **Through Voidline** (PROXY) — then **Apply changes**. The list shows
 each target with its action and no numbering, because order does not affect
 matching.
 These settings are shared across accounts. [Zero Trust private routes and DNS](ZERO_TRUST_EXPERIMENTAL.md#reach-a-private-network)
@@ -135,7 +135,7 @@ country cache. Downloads use allowlisted HTTPS sources and replace the cache
 atomically. A failed download leaves existing country data intact.
 
 GeoIP, GeoSite (including Ads) and checksum downloads automatically accept
-Brotli (preferred), gzip or uncompressed responses. Usque verifies SHA-256
+Brotli (preferred), gzip or uncompressed responses. Voidline verifies SHA-256
 against the decoded rule bytes. Size limits apply separately to the transferred
 and decoded data, with 8 MiB for a single country, 32 MiB for the GeoIP
 aggregate, 16 MiB for GeoSite and 8 KiB for each checksum file.
@@ -188,7 +188,7 @@ No browsing history, domain lists or credentials enter new logs or telemetry.
 
 HTTP forwarding and CONNECT return 403 for rejected requests. SOCKS5 CONNECT
 returns 0x02 as defined in [RFC 1928](https://www.rfc-editor.org/rfc/rfc1928.html);
-rejected SOCKS5 UDP datagrams are dropped. Usque-handled DNS returns
+rejected SOCKS5 UDP datagrams are dropped. Voidline-handled DNS returns
 REFUSED (RCODE 5, [RFC 1035](https://www.rfc-editor.org/rfc/rfc1035.html))
 without querying an upstream for rejected names; observable CNAME chains
 are checked as well. TUN rejects TCP with RST and UDP with rate-limited ICMP or
@@ -207,11 +207,11 @@ Explicit IP rejection applies first, followed by live explicit domain decisions
 Conflicting learned observations otherwise conservatively use PROXY; they do not
 override an explicit DIRECT domain decision or a custom address rule. Rejecting
 a name does not blacklist a shared CDN IP.
-Applications using their own encrypted DNS can hide names from Usque; address
+Applications using their own encrypted DNS can hide names from Voidline; address
 rules still apply to traffic entering its engine. LAN/system exclusions,
 Android apps outside the VPN (apps left unselected by **Proxy only selected
 apps** or selected by **Bypass selected apps**) and tunnel control traffic
-never enter the engine, so these rules, Ads and Usque DNS do not apply to them.
+never enter the engine, so these rules, Ads and Voidline DNS do not apply to them.
 This is not a system-wide firewall or TLS inspection feature.
 
 [Windows per-app routing](DESKTOP_PER_APP.md) can grant direct access to
@@ -327,7 +327,7 @@ Ads 误拦截可通过自定义域名 DIRECT／PROXY 放行。Ads 默认关闭�
 旧 CIDR 和域名会迁移为 DIRECT；CIDR 不再通过系统路由提前绕过引擎。
 直连支持 TCP/UDP，其他协议沿用隧道能力。应用自行使用加密 DNS、系统局域网绕过仍有上述可见性边界；
 Android 不经过 VPN 的应用（“仅代理选中的应用”中未勾选的应用，或“绕过选中的应用”中勾选的应用）
-不进入引擎，分流规则、Ads 和 Usque DNS 对其不生效。不能将此功能视为全系统防火墙。
+不进入引擎，分流规则、Ads 和 Voidline DNS 对其不生效。不能将此功能视为全系统防火墙。
 
 [Windows 分应用代理](DESKTOP_PER_APP.md)可在兼容的 VPN 连接中允许已核验的程序直连。
 仅保存名单不会启用分流。每次连接需要核对程序路径并明确确认，其他应用仍受隧道保护。

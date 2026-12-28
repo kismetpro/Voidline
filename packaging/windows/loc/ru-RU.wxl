@@ -3,24 +3,24 @@
   xmlns="http://wixtoolset.org/schemas/v4/wxl"
   Culture="ru-RU">
   <String
-    Id="UsqueRemoveDataTitle"
+    Id="VoidlineRemoveDataTitle"
     Value="Параметры удаления" />
   <String
-    Id="UsqueRemoveDataDescription"
+    Id="VoidlineRemoveDataDescription"
     Value="Выберите, сохранять ли данные для последующей переустановки." />
   <String
-    Id="UsqueRemoveDataCheckbox"
+    Id="VoidlineRemoveDataCheckbox"
     Value="Удалить профили, параметры, журналы, кэш и идентичности WARP этого пользователя Windows." />
   <String
-    Id="UsqueRemoveDataWarning"
+    Id="VoidlineRemoveDataWarning"
     Value="Это нельзя отменить. Оставьте параметр снятым, чтобы сохранить локальные данные. Другие пользователи Windows не затрагиваются." />
   <String
-    Id="UsqueRepairTitle"
+    Id="VoidlineRepairTitle"
     Value="Восстановление не поддерживается" />
   <String
-    Id="UsqueRepairDescription"
+    Id="VoidlineRepairDescription"
     Value="Восстановление может прервать привилегированное состояние восстановления сети. Выберите «Удалить», чтобы удалить Voidline, затем установите его снова; данные пользователя сохраняются, если явно не выбрать удаление. Установка более нового выпуска также поддерживается." />
   <String
-    Id="UsqueRepairOk"
+    Id="VoidlineRepairOk"
     Value="ОК" />
 </WixLocalization>

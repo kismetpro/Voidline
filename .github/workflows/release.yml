@@ -182,7 +182,7 @@ jobs:
             throw "Flutter checkout does not match FLUTTER_COMMIT."
           }
           (Join-Path $flutter "bin") | Out-File -FilePath $env:GITHUB_PATH -Append
-          "USQUE_FLUTTER_ROOT=$flutter" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "VOIDLINE_FLUTTER_ROOT=$flutter" | Out-File -FilePath $env:GITHUB_ENV -Append
 
       - name: Build locked Rust binaries
         shell: pwsh
@@ -210,7 +210,7 @@ jobs:
           $directory = Join-Path $env:RUNNER_TEMP "connector"
           New-Item -ItemType Directory -Path $directory | Out-Null
           python companions/cloudflared/build.py build `
-            --output (Join-Path $directory "usque-connector-windows-${{ matrix.variant }}.exe")
+            --output (Join-Path $directory "voidline-connector-windows-${{ matrix.variant }}.exe")
           if ($LASTEXITCODE -ne 0) { throw "Connector build failed." }
 
       - name: Restore reviewed attested Flutter Windows engine
@@ -220,19 +220,19 @@ jobs:
           WINDOWS_SIGNING_PFX_BASE64: ""
           WINDOWS_SIGNING_PFX_PASSWORD: ""
         run: |
-          python tool/flutter_windows_engine.py verify-framework "$env:USQUE_FLUTTER_ROOT"
+          python tool/flutter_windows_engine.py verify-framework "$env:VOIDLINE_FLUTTER_ROOT"
           if ($LASTEXITCODE -ne 0) { throw "Flutter framework and engine recipe differ." }
           $engineDirectory = Join-Path $env:RUNNER_TEMP ("release-engine-" + [Guid]::NewGuid().ToString("N"))
           python tool/flutter_windows_release_engine.py restore `
             --architecture "${{ matrix.flutter_arch }}" --destination $engineDirectory --commit "$env:GITHUB_SHA"
           if ($LASTEXITCODE -ne 0) { throw "Reviewed engine artifact or provenance verification failed." }
-          "USQUE_FLUTTER_ENGINE_ROOT=$engineDirectory" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "VOIDLINE_FLUTTER_ENGINE_ROOT=$engineDirectory" | Out-File -FilePath $env:GITHUB_ENV -Append
 
       - name: Build locked Flutter host
-        working-directory: apps/usque_gui
+        working-directory: apps/voidline_gui
         shell: pwsh
         run: |
-          $engineSource = Join-Path $env:USQUE_FLUTTER_ENGINE_ROOT "flutter/engine/src"
+          $engineSource = Join-Path $env:VOIDLINE_FLUTTER_ENGINE_ROOT "flutter/engine/src"
           $engineRecipe = Get-Content ../../tool/flutter_windows_engine_manifest.json -Raw | ConvertFrom-Json
           $localEngine = $engineRecipe.architectures."${{ matrix.flutter_arch }}"
           $engineArguments = @("--local-engine-src-path=$engineSource", "--local-engine=$localEngine", "--local-engine-host=$localEngine")
@@ -254,33 +254,33 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Flutter symbol validation failed." }
           $engineSymbols = Join-Path $env:RUNNER_TEMP "flutter-symbol-archives/windows-engine-${{ matrix.variant }}"
           New-Item -ItemType Directory -Path $engineSymbols -Force | Out-Null
-          Copy-Item (Join-Path $env:USQUE_FLUTTER_ENGINE_ROOT "engine-build-${{ matrix.flutter_arch }}.json") $engineSymbols
+          Copy-Item (Join-Path $env:VOIDLINE_FLUTTER_ENGINE_ROOT "engine-build-${{ matrix.flutter_arch }}.json") $engineSymbols
           Copy-Item (Join-Path $engineSource "out/$localEngine/flutter_windows.dll.pdb") $engineSymbols
-          Copy-Item (Join-Path $env:USQUE_FLUTTER_ENGINE_ROOT "engine-restore.json") $engineSymbols
+          Copy-Item (Join-Path $env:VOIDLINE_FLUTTER_ENGINE_ROOT "engine-restore.json") $engineSymbols
 
       - name: Assemble unsigned application payload
         shell: pwsh
         run: |
           $releaseDirectory = (
-            Resolve-Path "apps/usque_gui/build/windows/${{ matrix.flutter_arch }}/runner/Release"
+            Resolve-Path "apps/voidline_gui/build/windows/${{ matrix.flutter_arch }}/runner/Release"
           ).Path
           python tool/flutter_windows_release_engine.py verify-staged `
-            --dll (Join-Path $releaseDirectory "flutter_windows.dll") --build-root "$env:USQUE_FLUTTER_ENGINE_ROOT" `
+            --dll (Join-Path $releaseDirectory "flutter_windows.dll") --build-root "$env:VOIDLINE_FLUTTER_ENGINE_ROOT" `
             --architecture "${{ matrix.flutter_arch }}" --commit "$env:GITHUB_SHA"
           if ($LASTEXITCODE -ne 0) { throw "Application does not contain the verified patched engine." }
-          $payload = Join-Path $env:RUNNER_TEMP "usque-payload-${{ matrix.variant }}"
+          $payload = Join-Path $env:RUNNER_TEMP "voidline-payload-${{ matrix.variant }}"
           Copy-Item $releaseDirectory $payload -Recurse
           Copy-Item `
-            "target/${{ matrix.rust_target }}/release/usque-engine.exe" `
+            "target/${{ matrix.rust_target }}/release/voidline-engine.exe" `
             $payload
           Copy-Item `
-            "target/${{ matrix.rust_target }}/release/usque-agent.exe" `
+            "target/${{ matrix.rust_target }}/release/voidline-agent.exe" `
             $payload
           Copy-Item `
-            "target/${{ matrix.rust_target }}/release/usque-uninstall.exe" `
+            "target/${{ matrix.rust_target }}/release/voidline-uninstall.exe" `
             $payload
           Copy-Item `
-            "target/${{ matrix.rust_target }}/release/usque-update.exe" `
+            "target/${{ matrix.rust_target }}/release/voidline-update.exe" `
             $payload
           Copy-Item `
             "third_party/wintun-0.14.1/wintun/bin/${{ matrix.wintun_arch }}/wintun.dll" `
@@ -293,7 +293,7 @@ jobs:
       - name: Preserve matching Windows Flutter symbols separately
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: usque-flutter-symbols-windows-${{ matrix.variant }}
+          name: voidline-flutter-symbols-windows-${{ matrix.variant }}
           path: ${{ runner.temp }}/flutter-symbol-archives
           if-no-files-found: error
           retention-days: 90
@@ -308,7 +308,7 @@ jobs:
             throw "Protected Windows signing secrets are missing."
           }
 
-          $pfx = Join-Path $env:RUNNER_TEMP "usque-signing.pfx"
+          $pfx = Join-Path $env:RUNNER_TEMP "voidline-signing.pfx"
           [IO.File]::WriteAllBytes(
             $pfx,
             [Convert]::FromBase64String($env:WINDOWS_SIGNING_PFX_BASE64)
@@ -332,7 +332,7 @@ jobs:
           }
 
           # Record cleanup state before fingerprint or SignTool checks can fail.
-          "USQUE_CERT_THUMBPRINT=$($certificate.Thumbprint)" |
+          "VOIDLINE_CERT_THUMBPRINT=$($certificate.Thumbprint)" |
             Out-File $env:GITHUB_ENV -Append
 
           $sha = [Security.Cryptography.SHA256]::Create()
@@ -364,8 +364,8 @@ jobs:
             Select-Object -First 1
           if ($null -eq $signTool) { throw "SignTool was not found." }
 
-          "USQUE_PFX_PATH=$pfx" | Out-File $env:GITHUB_ENV -Append
-          "USQUE_SIGNTOOL=$($signTool.FullName)" |
+          "VOIDLINE_PFX_PATH=$pfx" | Out-File $env:GITHUB_ENV -Append
+          "VOIDLINE_SIGNTOOL=$($signTool.FullName)" |
             Out-File $env:GITHUB_ENV -Append
 
       - name: Sign and verify every project binary
@@ -386,8 +386,8 @@ jobs:
             ) {
               continue
             }
-            & $env:USQUE_SIGNTOOL sign `
-              /sha1 $env:USQUE_CERT_THUMBPRINT `
+            & $env:VOIDLINE_SIGNTOOL sign `
+              /sha1 $env:VOIDLINE_CERT_THUMBPRINT `
               /s My `
               /fd SHA256 `
               /tr $env:WINDOWS_TIMESTAMP_URL `
@@ -408,9 +408,9 @@ jobs:
           WINDOWS_SIGNING_PFX_BASE64: ""
           WINDOWS_SIGNING_PFX_PASSWORD: ""
         run: |
-          $connector = Join-Path $env:RUNNER_TEMP "connector/usque-connector-windows-${{ matrix.variant }}.exe"
-          & $env:USQUE_SIGNTOOL sign `
-            /sha1 $env:USQUE_CERT_THUMBPRINT `
+          $connector = Join-Path $env:RUNNER_TEMP "connector/voidline-connector-windows-${{ matrix.variant }}.exe"
+          & $env:VOIDLINE_SIGNTOOL sign `
+            /sha1 $env:VOIDLINE_CERT_THUMBPRINT `
             /s My `
             /fd SHA256 `
             /tr $env:WINDOWS_TIMESTAMP_URL `
@@ -427,7 +427,7 @@ jobs:
       - name: Keep the signed connector for the job that signs all six package headers
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: usque-connector-windows-${{ matrix.variant }}
+          name: voidline-connector-windows-${{ matrix.variant }}
           path: ${{ runner.temp }}/connector
           if-no-files-found: error
           retention-days: 14
@@ -454,12 +454,12 @@ jobs:
         run: |
           $msi = Join-Path `
             $env:RUNNER_TEMP `
-            "windows-release/usque-$($env:RELEASE_TAG)-windows-${{ matrix.variant }}.msi"
+            "windows-release/voidline-$($env:RELEASE_TAG)-windows-${{ matrix.variant }}.msi"
           if (-not (Test-Path -LiteralPath $msi -PathType Leaf)) {
             throw "MSI was not produced: $msi"
           }
-          & $env:USQUE_SIGNTOOL sign `
-            /sha1 $env:USQUE_CERT_THUMBPRINT `
+          & $env:VOIDLINE_SIGNTOOL sign `
+            /sha1 $env:VOIDLINE_CERT_THUMBPRINT `
             /s My `
             /fd SHA256 `
             /tr $env:WINDOWS_TIMESTAMP_URL `
@@ -479,9 +479,9 @@ jobs:
             -Variant "${{ matrix.variant }}" `
             -OutputDirectory $directory `
             -Test
-          $bootstrapper = Join-Path $directory "usque-setup.exe"
-          & $env:USQUE_SIGNTOOL sign `
-            /sha1 $env:USQUE_CERT_THUMBPRINT `
+          $bootstrapper = Join-Path $directory "voidline-setup.exe"
+          & $env:VOIDLINE_SIGNTOOL sign `
+            /sha1 $env:VOIDLINE_CERT_THUMBPRINT `
             /s My `
             /fd SHA256 `
             /tr $env:WINDOWS_TIMESTAMP_URL `
@@ -498,7 +498,7 @@ jobs:
         run: |
           $msi = Join-Path `
             $env:RUNNER_TEMP `
-            "windows-release/usque-$($env:RELEASE_TAG)-windows-${{ matrix.variant }}.msi"
+            "windows-release/voidline-$($env:RELEASE_TAG)-windows-${{ matrix.variant }}.msi"
           $transforms = Join-Path `
             $env:RUNNER_TEMP `
             "windows-installer-${{ matrix.variant }}/transforms"
@@ -507,11 +507,11 @@ jobs:
             "windows-bundle-unsigned-${{ matrix.variant }}"
           $unsignedBundle = Join-Path `
             $unsignedDirectory `
-            "usque-$($env:RELEASE_TAG)-windows-${{ matrix.variant }}.exe"
+            "voidline-$($env:RELEASE_TAG)-windows-${{ matrix.variant }}.exe"
           & ./tool/build_windows_bundle.ps1 `
             -Variant "${{ matrix.variant }}" `
             -MsiPath $msi `
-            -BootstrapperPath (Join-Path $env:RUNNER_TEMP "windows-bootstrapper-${{ matrix.variant }}/usque-setup.exe") `
+            -BootstrapperPath (Join-Path $env:RUNNER_TEMP "windows-bootstrapper-${{ matrix.variant }}/voidline-setup.exe") `
             -TransformDirectory $transforms `
             -OutputPath $unsignedBundle `
             -SignerSha256 $env:WINDOWS_SIGNER_SHA256 `
@@ -523,21 +523,21 @@ jobs:
         run: |
           $unsignedBundle = Join-Path `
             $env:RUNNER_TEMP `
-            "windows-bundle-unsigned-${{ matrix.variant }}/usque-$($env:RELEASE_TAG)-windows-${{ matrix.variant }}.exe"
+            "windows-bundle-unsigned-${{ matrix.variant }}/voidline-$($env:RELEASE_TAG)-windows-${{ matrix.variant }}.exe"
           $engine = Join-Path `
             $env:RUNNER_TEMP `
-            "usque-burn-engine-${{ matrix.variant }}.exe"
+            "voidline-burn-engine-${{ matrix.variant }}.exe"
           $bundle = Join-Path `
             $env:RUNNER_TEMP `
-            "windows-release/usque-$($env:RELEASE_TAG)-windows-${{ matrix.variant }}.exe"
+            "windows-release/voidline-$($env:RELEASE_TAG)-windows-${{ matrix.variant }}.exe"
 
           dotnet tool run wix -- burn detach `
             $unsignedBundle `
             -engine $engine
           if ($LASTEXITCODE -ne 0) { throw "Burn engine detach failed." }
 
-          & $env:USQUE_SIGNTOOL sign `
-            /sha1 $env:USQUE_CERT_THUMBPRINT `
+          & $env:VOIDLINE_SIGNTOOL sign `
+            /sha1 $env:VOIDLINE_CERT_THUMBPRINT `
             /s My `
             /fd SHA256 `
             /tr $env:WINDOWS_TIMESTAMP_URL `
@@ -555,8 +555,8 @@ jobs:
             -out $bundle
           if ($LASTEXITCODE -ne 0) { throw "Burn engine reattach failed." }
 
-          & $env:USQUE_SIGNTOOL sign `
-            /sha1 $env:USQUE_CERT_THUMBPRINT `
+          & $env:VOIDLINE_SIGNTOOL sign `
+            /sha1 $env:VOIDLINE_CERT_THUMBPRINT `
             /s My `
             /fd SHA256 `
             /tr $env:WINDOWS_TIMESTAMP_URL `
@@ -582,7 +582,7 @@ jobs:
       - name: Upload signed Windows release candidate
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: usque-release-windows-${{ matrix.variant }}
+          name: voidline-release-windows-${{ matrix.variant }}
           path: |
             ${{ runner.temp }}/windows-release/*.msi
             ${{ runner.temp }}/windows-release/*.exe
@@ -594,7 +594,7 @@ jobs:
         shell: pwsh
         run: |
           try {
-            $thumbprint = $env:USQUE_CERT_THUMBPRINT
+            $thumbprint = $env:VOIDLINE_CERT_THUMBPRINT
             if (-not [string]::IsNullOrWhiteSpace($thumbprint)) {
               $path = "Cert:\CurrentUser\My\$thumbprint"
               if (Test-Path -LiteralPath $path) {
@@ -603,7 +603,7 @@ jobs:
             }
           } finally {
             # Still remove the PFX if certificate/key removal fails; the job fails.
-            $pfx = Join-Path $env:RUNNER_TEMP "usque-signing.pfx"
+            $pfx = Join-Path $env:RUNNER_TEMP "voidline-signing.pfx"
             if (Test-Path -LiteralPath $pfx) {
               Remove-Item -LiteralPath $pfx -Force
             }
@@ -621,10 +621,10 @@ jobs:
       attestations: write
       artifact-metadata: write
     env:
-      USQUE_ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
-      USQUE_ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_STORE_PASSWORD }}
-      USQUE_ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
-      USQUE_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
+      VOIDLINE_ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
+      VOIDLINE_ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_STORE_PASSWORD }}
+      VOIDLINE_ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
+      VOIDLINE_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
       ANDROID_SIGNER_SHA256: ${{ vars.ANDROID_SIGNER_SHA256 }}
     steps:
       - name: Checkout exact tag
@@ -674,28 +674,28 @@ jobs:
         run: |
           set -euo pipefail
           for value in \
-            "$USQUE_ANDROID_KEYSTORE_BASE64" \
-            "$USQUE_ANDROID_STORE_PASSWORD" \
-            "$USQUE_ANDROID_KEY_ALIAS" \
-            "$USQUE_ANDROID_KEY_PASSWORD"; do
+            "$VOIDLINE_ANDROID_KEYSTORE_BASE64" \
+            "$VOIDLINE_ANDROID_STORE_PASSWORD" \
+            "$VOIDLINE_ANDROID_KEY_ALIAS" \
+            "$VOIDLINE_ANDROID_KEY_PASSWORD"; do
             test -n "$value" || {
               echo "::error::Protected Android signing secrets are missing."
               exit 1
             }
           done
-          keystore="$RUNNER_TEMP/usque-release.keystore"
-          printf '%s' "$USQUE_ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          keystore="$RUNNER_TEMP/voidline-release.keystore"
+          printf '%s' "$VOIDLINE_ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore"
           chmod 600 "$keystore"
-          echo "USQUE_ANDROID_KEYSTORE=$keystore" >> "$GITHUB_ENV"
+          echo "VOIDLINE_ANDROID_KEYSTORE=$keystore" >> "$GITHUB_ENV"
 
       - name: Resolve locked Flutter packages
-        working-directory: apps/usque_gui
+        working-directory: apps/voidline_gui
         run: flutter --suppress-analytics pub get --enforce-lockfile
 
       - name: Build signed split and universal APKs
-        working-directory: apps/usque_gui
+        working-directory: apps/voidline_gui
         env:
-          USQUE_ANDROID_ABI: all
+          VOIDLINE_ANDROID_ABI: all
         run: |
           set -euo pipefail
           symbol_root="$RUNNER_TEMP/flutter-symbols-android"
@@ -720,7 +720,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          source_dir="apps/usque_gui/build/app/outputs/flutter-apk"
+          source_dir="apps/voidline_gui/build/app/outputs/flutter-apk"
           android_sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
           test -n "$android_sdk"
           declare -A expected_abis=(
@@ -729,7 +729,7 @@ jobs:
             [app-x86_64-release.apk]="x86_64"
             [app-release.apk]="arm64-v8a armeabi-v7a x86_64"
           )
-          base_version_code="$(sed -nE 's/^version: [^+]+\+([0-9]+)\r?$/\1/p' apps/usque_gui/pubspec.yaml)"
+          base_version_code="$(sed -nE 's/^version: [^+]+\+([0-9]+)\r?$/\1/p' apps/voidline_gui/pubspec.yaml)"
           [[ "$base_version_code" =~ ^[1-9][0-9]*$ ]]
           declare -A abi_codes=(
             [app-arm64-v8a-release.apk]=2
@@ -759,7 +759,7 @@ jobs:
               exit 1
             }
             for abi in ${expected_abis[$name]}; do
-              grep -q "^lib/$abi/libusque_android\.so$" "$entries"
+              grep -q "^lib/$abi/libvoidline_android\.so$" "$entries"
             done
             if grep -Eq 'kernel_blob\.bin|libVkLayer_khronos_validation\.so' "$entries"; then
               echo "::error::$name contains a forbidden debug artifact."
@@ -774,7 +774,7 @@ jobs:
                 echo "::error::$library in $name contains debug information."
                 exit 1
               fi
-            done < <(grep '/libusque_android\.so$' "$entries")
+            done < <(grep '/libvoidline_android\.so$' "$entries")
             count=$((count + 1))
           done
           test "$count" -eq 4
@@ -785,7 +785,7 @@ jobs:
           set -euo pipefail
           output="$RUNNER_TEMP/android-release"
           mkdir -p "$output"
-          source_dir="apps/usque_gui/build/app/outputs/flutter-apk"
+          source_dir="apps/voidline_gui/build/app/outputs/flutter-apk"
           cp "$source_dir/app-arm64-v8a-release.apk" \
             "$output/voidline-$RELEASE_TAG-android-arm64-v8a.apk"
           cp "$source_dir/app-x86_64-release.apk" \
@@ -824,7 +824,7 @@ jobs:
           test "$count" -eq 4
 
       - name: Archive matching Android Flutter symbols separately
-        working-directory: apps/usque_gui
+        working-directory: apps/voidline_gui
         shell: bash
         run: |
           set -euo pipefail
@@ -849,7 +849,7 @@ jobs:
       - name: Preserve matching Android Flutter symbols separately
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: usque-flutter-symbols-android
+          name: voidline-flutter-symbols-android
           path: ${{ runner.temp }}/flutter-symbol-archives
           if-no-files-found: error
           retention-days: 90
@@ -862,7 +862,7 @@ jobs:
       - name: Upload signed Android release candidate
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: usque-release-android
+          name: voidline-release-android
           path: ${{ runner.temp }}/android-release/*.apk
           if-no-files-found: error
           retention-days: 14
@@ -870,8 +870,8 @@ jobs:
       - name: Remove Android signing material
         if: always()
         run: |
-          if [[ -n "${USQUE_ANDROID_KEYSTORE:-}" && -f "$USQUE_ANDROID_KEYSTORE" ]]; then
-            rm -f -- "$USQUE_ANDROID_KEYSTORE"
+          if [[ -n "${VOIDLINE_ANDROID_KEYSTORE:-}" && -f "$VOIDLINE_ANDROID_KEYSTORE" ]]; then
+            rm -f -- "$VOIDLINE_ANDROID_KEYSTORE"
           fi
 
   macos:
@@ -927,14 +927,14 @@ jobs:
       - name: Stage only the signed image
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: usque-release-macos-${{ matrix.arch }}
+          name: voidline-release-macos-${{ matrix.arch }}
           path: ${{ runner.temp }}/mac-dmg/voidline-${{ env.RELEASE_TAG }}-macos-${{ matrix.arch }}.dmg
           if-no-files-found: error
       - name: Keep the signed connector for the job that signs all six package headers
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: usque-connector-macos-${{ matrix.arch }}
-          path: ${{ runner.temp }}/mac-dmg/usque-connector-macos-${{ matrix.arch }}
+          name: voidline-connector-macos-${{ matrix.arch }}
+          path: ${{ runner.temp }}/mac-dmg/voidline-connector-macos-${{ matrix.arch }}
           if-no-files-found: error
           retention-days: 14
 
@@ -957,7 +957,7 @@ jobs:
       - name: Download the six connectors from the platform jobs
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: usque-connector-*
+          pattern: voidline-connector-*
           path: ${{ runner.temp }}/connector-images
           merge-multiple: true
 
@@ -987,7 +987,7 @@ jobs:
       - name: Upload signed connector packages
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: usque-release-connector
+          name: voidline-release-connector
           path: ${{ runner.temp }}/connector-packages/*.utb
           if-no-files-found: error
           retention-days: 14
@@ -1015,7 +1015,7 @@ jobs:
       - name: Download every signed artifact
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: usque-release-*
+          pattern: voidline-release-*
           path: ${{ runner.temp }}/candidate
           merge-multiple: true
 
@@ -1034,13 +1034,13 @@ jobs:
       - name: Download x64 engine provenance
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: usque-flutter-symbols-windows-x64-v2
+          name: voidline-flutter-symbols-windows-x64-v2
           path: ${{ runner.temp }}/engine-symbols/x64-v2
 
       - name: Download ARM64 engine provenance
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: usque-flutter-symbols-windows-arm64
+          name: voidline-flutter-symbols-windows-arm64
           path: ${{ runner.temp }}/engine-symbols/arm64
 
       - name: Verify both release engine provenance records
@@ -1079,7 +1079,7 @@ jobs:
             context="$(mktemp -d "$RUNNER_TEMP/sbom-context.XXXXXX")"
             if [[ "$artifact" == *.utb ]]; then
               # Syft cannot see inside a package. The executable lists its own Go modules.
-              python companions/cloudflared/bundle.py extract "$artifact" --output "$context/usque-cloudflared"
+              python companions/cloudflared/bundle.py extract "$artifact" --output "$context/voidline-cloudflared"
               cp companions/cloudflared/LICENSE-cloudflared "$context/"
               "$SYFT" scan "dir:$context" -o "spdx-json=$artifact.spdx.json"
               jq -e 'any(.packages[]; .name == "github.com/cloudflare/quic-go")' "$artifact.spdx.json" >/dev/null
@@ -1089,8 +1089,8 @@ jobs:
             fi
             cp "$artifact" "$context/"
             cp Cargo.lock "$context/"
-            cp apps/usque_gui/pubspec.lock "$context/"
-            cp apps/usque_gui/pubspec.yaml "$context/"
+            cp apps/voidline_gui/pubspec.lock "$context/"
+            cp apps/voidline_gui/pubspec.yaml "$context/"
             cp LICENSE.md "$context/"
             cp third_party/wintun-0.14.1/wintun/LICENSE.txt \
               "$context/WINTUN-LICENSE.txt"
@@ -1233,43 +1233,43 @@ jobs:
       - name: Attest connector SBOM (linux x86_64)
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: ${{ runner.temp }}/candidate/usque-tunnel-host-${{ env.RELEASE_TAG }}-linux-x86_64.utb
-          sbom-path: ${{ runner.temp }}/candidate/usque-tunnel-host-${{ env.RELEASE_TAG }}-linux-x86_64.utb.spdx.json
+          subject-path: ${{ runner.temp }}/candidate/voidline-tunnel-host-${{ env.RELEASE_TAG }}-linux-x86_64.utb
+          sbom-path: ${{ runner.temp }}/candidate/voidline-tunnel-host-${{ env.RELEASE_TAG }}-linux-x86_64.utb.spdx.json
 
       - name: Attest connector SBOM (linux aarch64)
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: ${{ runner.temp }}/candidate/usque-tunnel-host-${{ env.RELEASE_TAG }}-linux-aarch64.utb
-          sbom-path: ${{ runner.temp }}/candidate/usque-tunnel-host-${{ env.RELEASE_TAG }}-linux-aarch64.utb.spdx.json
+          subject-path: ${{ runner.temp }}/candidate/voidline-tunnel-host-${{ env.RELEASE_TAG }}-linux-aarch64.utb
+          sbom-path: ${{ runner.temp }}/candidate/voidline-tunnel-host-${{ env.RELEASE_TAG }}-linux-aarch64.utb.spdx.json
 
       - name: Attest connector SBOM (windows x86_64)
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: ${{ runner.temp }}/candidate/usque-tunnel-host-${{ env.RELEASE_TAG }}-windows-x86_64.utb
-          sbom-path: ${{ runner.temp }}/candidate/usque-tunnel-host-${{ env.RELEASE_TAG }}-windows-x86_64.utb.spdx.json
+          subject-path: ${{ runner.temp }}/candidate/voidline-tunnel-host-${{ env.RELEASE_TAG }}-windows-x86_64.utb
+          sbom-path: ${{ runner.temp }}/candidate/voidline-tunnel-host-${{ env.RELEASE_TAG }}-windows-x86_64.utb.spdx.json
 
       - name: Attest connector SBOM (windows aarch64)
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: ${{ runner.temp }}/candidate/usque-tunnel-host-${{ env.RELEASE_TAG }}-windows-aarch64.utb
-          sbom-path: ${{ runner.temp }}/candidate/usque-tunnel-host-${{ env.RELEASE_TAG }}-windows-aarch64.utb.spdx.json
+          subject-path: ${{ runner.temp }}/candidate/voidline-tunnel-host-${{ env.RELEASE_TAG }}-windows-aarch64.utb
+          sbom-path: ${{ runner.temp }}/candidate/voidline-tunnel-host-${{ env.RELEASE_TAG }}-windows-aarch64.utb.spdx.json
 
       - name: Attest connector SBOM (macos x86_64)
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: ${{ runner.temp }}/candidate/usque-tunnel-host-${{ env.RELEASE_TAG }}-macos-x86_64.utb
-          sbom-path: ${{ runner.temp }}/candidate/usque-tunnel-host-${{ env.RELEASE_TAG }}-macos-x86_64.utb.spdx.json
+          subject-path: ${{ runner.temp }}/candidate/voidline-tunnel-host-${{ env.RELEASE_TAG }}-macos-x86_64.utb
+          sbom-path: ${{ runner.temp }}/candidate/voidline-tunnel-host-${{ env.RELEASE_TAG }}-macos-x86_64.utb.spdx.json
 
       - name: Attest connector SBOM (macos aarch64)
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: ${{ runner.temp }}/candidate/usque-tunnel-host-${{ env.RELEASE_TAG }}-macos-aarch64.utb
-          sbom-path: ${{ runner.temp }}/candidate/usque-tunnel-host-${{ env.RELEASE_TAG }}-macos-aarch64.utb.spdx.json
+          subject-path: ${{ runner.temp }}/candidate/voidline-tunnel-host-${{ env.RELEASE_TAG }}-macos-aarch64.utb
+          sbom-path: ${{ runner.temp }}/candidate/voidline-tunnel-host-${{ env.RELEASE_TAG }}-macos-aarch64.utb.spdx.json
 
       - name: Upload exact release candidate
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: usque-release-candidate
+          name: voidline-release-candidate
           path: ${{ runner.temp }}/candidate
           if-no-files-found: error
           retention-days: 14
@@ -1280,7 +1280,7 @@ jobs:
     name: Linux snapshot VM lifecycle and recovery
     if: ${{ github.event.repository.private == true && vars.RUN_PROTECTED_RELEASE_VALIDATION == 'true' }}
     needs: stage-candidate
-    runs-on: [self-hosted, Linux, X64, usque-linux-snapshot-vm]
+    runs-on: [self-hosted, Linux, X64, voidline-linux-snapshot-vm]
     timeout-minutes: 180
     steps:
       - name: Checkout exact tag
@@ -1291,16 +1291,16 @@ jobs:
       - name: Download exact signed candidate
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: usque-release-candidate
+          name: voidline-release-candidate
           path: ${{ runner.temp }}/candidate
 
       - name: Run lifecycle matrix only inside a verified Linux snapshot VM
         shell: bash
         env:
-          USQUE_ISOLATED_LINUX_SNAPSHOT_VM: "1"
+          VOIDLINE_ISOLATED_LINUX_SNAPSHOT_VM: "1"
         run: |
           set -euo pipefail
-          usque-reliability-runner linux \
+          voidline-reliability-runner linux \
             --candidate-directory "$RUNNER_TEMP/candidate" \
             --commit "$GITHUB_SHA" \
             --output-directory "$RUNNER_TEMP/linux-reliability"
@@ -1308,7 +1308,7 @@ jobs:
       - name: Upload Linux gate report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: usque-reliability-report-linux
+          name: voidline-reliability-report-linux
           path: ${{ runner.temp }}/linux-reliability/report.json
           if-no-files-found: error
           retention-days: 30
@@ -1317,7 +1317,7 @@ jobs:
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: usque-restricted-linux-evidence
+          name: voidline-restricted-linux-evidence
           path: ${{ runner.temp }}/linux-reliability/evidence
           if-no-files-found: error
           retention-days: 14
@@ -1326,7 +1326,7 @@ jobs:
     name: Windows snapshot VM lifecycle and recovery
     if: ${{ github.event.repository.private == true && vars.RUN_PROTECTED_RELEASE_VALIDATION == 'true' }}
     needs: stage-candidate
-    runs-on: [self-hosted, Windows, X64, usque-snapshot-vm]
+    runs-on: [self-hosted, Windows, X64, voidline-snapshot-vm]
     timeout-minutes: 180
     steps:
       - name: Checkout exact tag
@@ -1337,19 +1337,19 @@ jobs:
       - name: Download exact signed candidate
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: usque-release-candidate
+          name: voidline-release-candidate
           path: ${{ runner.temp }}/candidate
 
       - name: Run destructive lifecycle matrix only inside the snapshot VM
         shell: pwsh
         env:
-          USQUE_ISOLATED_SNAPSHOT_VM: "1"
+          VOIDLINE_ISOLATED_SNAPSHOT_VM: "1"
         run: |
           Set-StrictMode -Version Latest
           $ErrorActionPreference = "Stop"
           $output = Join-Path $env:RUNNER_TEMP "windows-reliability"
           New-Item -ItemType Directory -Force -Path $output | Out-Null
-          & usque-reliability-runner.exe windows `
+          & voidline-reliability-runner.exe windows `
             --candidate-directory (Join-Path $env:RUNNER_TEMP "candidate") `
             --commit $env:GITHUB_SHA `
             --output-directory $output
@@ -1358,7 +1358,7 @@ jobs:
       - name: Upload Windows gate report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: usque-reliability-report-windows
+          name: voidline-reliability-report-windows
           path: ${{ runner.temp }}/windows-reliability/report.json
           if-no-files-found: error
           retention-days: 30
@@ -1367,7 +1367,7 @@ jobs:
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: usque-restricted-windows-evidence
+          name: voidline-restricted-windows-evidence
           path: ${{ runner.temp }}/windows-reliability/evidence
           if-no-files-found: error
           retention-days: 14
@@ -1376,7 +1376,7 @@ jobs:
     name: Android physical-device lifecycle
     if: ${{ github.event.repository.private == true && vars.RUN_PROTECTED_RELEASE_VALIDATION == 'true' }}
     needs: stage-candidate
-    runs-on: [self-hosted, Linux, ARM64, usque-android-device]
+    runs-on: [self-hosted, Linux, ARM64, voidline-android-device]
     timeout-minutes: 180
     steps:
       - name: Checkout exact tag
@@ -1387,7 +1387,7 @@ jobs:
       - name: Download exact signed candidate
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: usque-release-candidate
+          name: voidline-release-candidate
           path: ${{ runner.temp }}/candidate
 
       - name: Run device, Doze, process, Always-on, and Lockdown matrix
@@ -1395,7 +1395,7 @@ jobs:
           set -euo pipefail
           output="$RUNNER_TEMP/android-reliability"
           mkdir -p "$output"
-          usque-reliability-runner android-device \
+          voidline-reliability-runner android-device \
             --candidate-directory "$RUNNER_TEMP/candidate" \
             --commit "$GITHUB_SHA" \
             --output-directory "$output"
@@ -1403,7 +1403,7 @@ jobs:
       - name: Upload Android gate report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: usque-reliability-report-android
+          name: voidline-reliability-report-android
           path: ${{ runner.temp }}/android-reliability/report.json
           if-no-files-found: error
           retention-days: 30
@@ -1412,7 +1412,7 @@ jobs:
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: usque-restricted-android-evidence
+          name: voidline-restricted-android-evidence
           path: ${{ runner.temp }}/android-reliability/evidence
           if-no-files-found: error
           retention-days: 14
@@ -1421,7 +1421,7 @@ jobs:
     name: Independent IPv4, IPv6, DNS, route, and Kill Switch observer
     if: ${{ github.event.repository.private == true && vars.RUN_PROTECTED_RELEASE_VALIDATION == 'true' }}
     needs: stage-candidate
-    runs-on: [self-hosted, Linux, X64, usque-network-observer]
+    runs-on: [self-hosted, Linux, X64, voidline-network-observer]
     timeout-minutes: 180
     steps:
       - name: Checkout exact tag
@@ -1432,7 +1432,7 @@ jobs:
       - name: Download exact signed candidate
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: usque-release-candidate
+          name: voidline-release-candidate
           path: ${{ runner.temp }}/candidate
 
       - name: Run independent controlled-network observations
@@ -1440,7 +1440,7 @@ jobs:
           set -euo pipefail
           output="$RUNNER_TEMP/network-reliability"
           mkdir -p "$output"
-          usque-reliability-runner network-observer \
+          voidline-reliability-runner network-observer \
             --candidate-directory "$RUNNER_TEMP/candidate" \
             --commit "$GITHUB_SHA" \
             --output-directory "$output"
@@ -1448,7 +1448,7 @@ jobs:
       - name: Upload independent-network gate report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: usque-reliability-report-network
+          name: voidline-reliability-report-network
           path: ${{ runner.temp }}/network-reliability/report.json
           if-no-files-found: error
           retention-days: 30
@@ -1457,7 +1457,7 @@ jobs:
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: usque-restricted-network-evidence
+          name: voidline-restricted-network-evidence
           path: ${{ runner.temp }}/network-reliability/evidence
           if-no-files-found: error
           retention-days: 14
@@ -1466,7 +1466,7 @@ jobs:
     name: Controlled performance gates v2
     if: ${{ github.event.repository.private == true && vars.RUN_PROTECTED_RELEASE_VALIDATION == 'true' }}
     needs: stage-candidate
-    runs-on: [self-hosted, Linux, X64, usque-performance-lab]
+    runs-on: [self-hosted, Linux, X64, voidline-performance-lab]
     timeout-minutes: 120
     env:
       PERFORMANCE_BASELINE_COMMIT: ${{ vars.PERFORMANCE_ACCEPTED_BASELINE_COMMIT }}
@@ -1479,7 +1479,7 @@ jobs:
       - name: Download exact signed candidate
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: usque-release-candidate
+          name: voidline-release-candidate
           path: ${{ runner.temp }}/candidate
 
       - name: Require an explicit accepted performance baseline
@@ -1496,7 +1496,7 @@ jobs:
           output="$RUNNER_TEMP/performance-reliability"
           measurements="$output/measurements"
           mkdir -p "$measurements"
-          usque-reliability-runner performance \
+          voidline-reliability-runner performance \
             --candidate-directory "$RUNNER_TEMP/candidate" \
             --baseline-commit "$PERFORMANCE_BASELINE_COMMIT" \
             --candidate-commit "$GITHUB_SHA" \
@@ -1523,7 +1523,7 @@ jobs:
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: usque-reliability-report-performance
+          name: voidline-reliability-report-performance
           path: ${{ runner.temp }}/performance-reliability/report.json
           if-no-files-found: error
           retention-days: 90
@@ -1532,7 +1532,7 @@ jobs:
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: usque-performance-raw-samples
+          name: voidline-performance-raw-samples
           path: ${{ runner.temp }}/performance-reliability/evidence/performance_lab/*-raw-samples.json
           if-no-files-found: error
           retention-days: 90
@@ -1541,7 +1541,7 @@ jobs:
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: usque-restricted-performance-evidence
+          name: voidline-restricted-performance-evidence
           path: ${{ runner.temp }}/performance-reliability/evidence
           if-no-files-found: error
           retention-days: 14
@@ -1567,19 +1567,19 @@ jobs:
       - name: Download exact candidate
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: usque-release-candidate
+          name: voidline-release-candidate
           path: ${{ runner.temp }}/candidate
 
       - name: Download all protected gate reports
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: usque-reliability-report-*
+          pattern: voidline-reliability-report-*
           path: ${{ runner.temp }}/reports
 
       - name: Download all protected gate evidence
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: usque-restricted-*-evidence
+          pattern: voidline-restricted-*-evidence
           path: ${{ runner.temp }}/reliability-evidence
           merge-multiple: true
 
@@ -1599,7 +1599,7 @@ jobs:
       - name: Upload validated supplemental reliability summary
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: usque-protected-validation-summary
+          name: voidline-protected-validation-summary
           path: ${{ runner.temp }}/protected-validation-summary
           if-no-files-found: error
           retention-days: 90
@@ -1620,7 +1620,7 @@ jobs:
       - name: Download exact candidate
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: usque-release-candidate
+          name: voidline-release-candidate
           path: ${{ runner.temp }}/candidate
 
       - name: Reverify exact artifacts before publication

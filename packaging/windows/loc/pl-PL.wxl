@@ -3,24 +3,24 @@
   xmlns="http://wixtoolset.org/schemas/v4/wxl"
   Culture="pl-PL">
   <String
-    Id="UsqueRemoveDataTitle"
+    Id="VoidlineRemoveDataTitle"
     Value="Opcje odinstalowania" />
   <String
-    Id="UsqueRemoveDataDescription"
+    Id="VoidlineRemoveDataDescription"
     Value="Wybierz, czy zachować dane na potrzeby późniejszej reinstalacji." />
   <String
-    Id="UsqueRemoveDataCheckbox"
+    Id="VoidlineRemoveDataCheckbox"
     Value="Usuń profile, ustawienia, dzienniki, pamięć podręczną i tożsamości WARP tego użytkownika Windows." />
   <String
-    Id="UsqueRemoveDataWarning"
+    Id="VoidlineRemoveDataWarning"
     Value="Tego nie można cofnąć. Pozostaw opcję wyłączoną, aby zachować dane lokalne. Inni użytkownicy Windows nie są objęci." />
   <String
-    Id="UsqueRepairTitle"
+    Id="VoidlineRepairTitle"
     Value="Naprawa nie jest obsługiwana" />
   <String
-    Id="UsqueRepairDescription"
+    Id="VoidlineRepairDescription"
     Value="Naprawa mogłaby przerwać uprzywilejowany stan odzyskiwania sieci. Wybierz Usuń, aby odinstalować Voidline, a następnie zainstaluj ponownie; dane użytkownika zostaną zachowane, chyba że wyraźnie wybierzesz usunięcie. Instalacja nowszego wydania jest również obsługiwana." />
   <String
-    Id="UsqueRepairOk"
+    Id="VoidlineRepairOk"
     Value="OK" />
 </WixLocalization>

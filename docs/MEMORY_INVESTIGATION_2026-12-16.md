@@ -1,4 +1,4 @@
-# Usque 内存专项调查与实施方案
+# Voidline 内存专项调查与实施方案
 
 **2026 年 12 月 16 日 · 台北时间 02:47 至 04:47 · 两小时调查**
 
@@ -65,7 +65,7 @@
 
 #### 从状态机到用户故障
 
-1. [适配器](../crates/usque-transport/src/stack_tcp.rs#L145)发起连接。分档的接收和发送缓冲在[分配时](../third_party/ts_netstack_smoltcp-0.7.1/src/netcore/socket_impl/tcp/mod.rs#L43)记账。配额用尽时，普通连接在发出新包前就会被拒绝。
+1. [适配器](../crates/voidline-transport/src/stack_tcp.rs#L145)发起连接。分档的接收和发送缓冲在[分配时](../third_party/ts_netstack_smoltcp-0.7.1/src/netcore/socket_impl/tcp/mod.rs#L43)记账。配额用尽时，普通连接在发出新包前就会被拒绝。
 2. [关闭命令](../third_party/ts_netstack_smoltcp-0.7.1/src/netcore/socket_impl/tcp/stream.rs#L130)把句柄加入 `pending_tcp_closes`。只有 `drain_tcp_closes` 看到 `Closed` 且一次性监听器不再拥有它，才移除套接字并退回预算。
 3. 锁定的 smoltcp 使用 [10 秒关闭定时器](../third_party/smoltcp-0.14.0/src/socket/tcp.rs#L301)。[到期的分支](../third_party/smoltcp-0.14.0/src/socket/tcp.rs#L2557)可以重置状态而不发包。[接口层](../third_party/smoltcp-0.14.0/src/iface/interface/mod.rs#L747)和[异步发送轮询](../third_party/ts_netstack_smoltcp-0.7.1/src/netcore/mod.rs#L477)因此可能返回没有收发进展。
 4. [异步驱动](../third_party/ts_netstack_smoltcp-0.7.1/src/netcore/mod.rs#L661)把清理放在 `progress_made` 分支，[同步驱动](../third_party/ts_netstack_smoltcp-0.7.1/src/netcore/mod.rs#L388)也用 `changed` 作为前置条件。实测异步驱动已经被唤醒，套接字已经关闭，清理仍被跳过。后来的无关 UDP 流量触发进展才释放。
@@ -89,7 +89,7 @@
 
 #### 为什么必须排在首位
 
-采用[项目预算](../crates/usque-transport/src/netstack.rs#L600)，在同一台 x64 主机上只替换预算参数。用普通连接填满可接纳的 5 MiB 大档和 1.25 MiB 小档，留出的空间不足一条小档连接。每档 3 次独立重复，每次在旧连接关闭后尝试 3 次真实的内存栈 TCP 建连并验证数据传输。
+采用[项目预算](../crates/voidline-transport/src/netstack.rs#L600)，在同一台 x64 主机上只替换预算参数。用普通连接填满可接纳的 5 MiB 大档和 1.25 MiB 小档，留出的空间不足一条小档连接。每档 3 次独立重复，每次在旧连接关闭后尝试 3 次真实的内存栈 TCP 建连并验证数据传输。
 
 | 预算来源 | 首档 / 总额 MiB | 大档 + 小档连接数 | 已占 MiB | 原版超时后成功 | 原型超时后成功 |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -110,7 +110,7 @@
 
 ### 3.2 HTTP CONNECT 升级后名额提前释放
 
-[HTTP 监听器](../crates/usque-transport/src/http_proxy.rs#L351)取到 [FrontendPermit](../crates/usque-transport/src/tcp.rs#L469)，同时占用并发名额及两份中继缓冲的预算。外层任务持有许可直至 `serve_client` 完成。[CONNECT 处理器](../crates/usque-transport/src/http_proxy.rs#L444)另起任务等待升级并启动双向复制。按 [Hyper 1.13.0 的交接实现](https://docs.rs/hyper/1.13.0/src/hyper/server/conn/http1.rs.html#575-584)，升级完成后原 HTTP future 可以结束，中继继续运行。
+[HTTP 监听器](../crates/voidline-transport/src/http_proxy.rs#L351)取到 [FrontendPermit](../crates/voidline-transport/src/tcp.rs#L469)，同时占用并发名额及两份中继缓冲的预算。外层任务持有许可直至 `serve_client` 完成。[CONNECT 处理器](../crates/voidline-transport/src/http_proxy.rs#L444)另起任务等待升级并启动双向复制。按 [Hyper 1.13.0 的交接实现](https://docs.rs/hyper/1.13.0/src/hyper/server/conn/http1.rs.html#575-584)，升级完成后原 HTTP future 可以结束，中继继续运行。
 
 测试给现有 HTTP 夹具配置一个名额和 1 MiB 总预算。前端监听本机回环，上游使用内存栈。先确认准入占用 262,144 B，再从客户端向上游发数据，读取预算并尝试再次取票，然后从上游向客户端发回数据。
 
@@ -122,13 +122,13 @@
 | 5 次取消、5 次连接结束后能再次取票 | 10 / 10 | 10 / 10 |
 | 2 次非法 CONNECT 拒绝后无残余计费 | 2 / 2 | 2 / 2 |
 
-**实施**。用共享所有权把同一个许可交给 HTTP 服务和成功转交的中继任务。普通 keep-alive 保留外层所有权，升级失败、任务取消和最后一侧关闭都能自然归还。不要重复取票，也不要在回写 200 后就释放。对等待升级期间的取消还要有明确退出路径。继续验证[原始套接字的预读数据](../crates/usque-transport/src/http_proxy.rs#L1706)、普通请求复用、远端失败和关闭顺序。
+**实施**。用共享所有权把同一个许可交给 HTTP 服务和成功转交的中继任务。普通 keep-alive 保留外层所有权，升级失败、任务取消和最后一侧关闭都能自然归还。不要重复取票，也不要在回写 200 后就释放。对等待升级期间的取消还要有明确退出路径。继续验证[原始套接字的预读数据](../crates/voidline-transport/src/http_proxy.rs#L1706)、普通请求复用、远端失败和关闭顺序。
 
 这是资源计量错误。修复后过载时可能更早拒绝新连接，属于预算重新生效。256 KiB 是此夹具的准入计费单位，不能按每次少计就推算相同的物理内存增量。其他准入层、平台和 L4 分档还需分别测量。
 
 ### 3.3 普通 DIRECT UDP 过期后等待下一个包
 
-[普通 NAT 表](../crates/usque-transport/src/direct_gateway.rs#L35)最多接纳 256 条 UDP 映射，空闲时间为 300 秒，清扫间隔为 30 秒。[清扫函数](../crates/usque-transport/src/direct_gateway.rs#L278)只在查找、预留和反向包处理时被调用。现有 [mux 维护分支](../crates/usque-transport/src/masque_runtime.rs#L1158)处理的是另一张表。[受限路径](../crates/usque-transport/src/direct_gateway/restricted.rs#L378)已经有独立计时器。
+[普通 NAT 表](../crates/voidline-transport/src/direct_gateway.rs#L35)最多接纳 256 条 UDP 映射，空闲时间为 300 秒，清扫间隔为 30 秒。[清扫函数](../crates/voidline-transport/src/direct_gateway.rs#L278)只在查找、预留和反向包处理时被调用。现有 [mux 维护分支](../crates/voidline-transport/src/masque_runtime.rs#L1158)处理的是另一张表。[受限路径](../crates/voidline-transport/src/direct_gateway/restricted.rs#L378)已经有独立计时器。
 
 为每个模拟流创建独立回环 UDP 接收端，先验证首包确实送达。以已创建路由器、已绑定测试端的时点为基线。随后真实等待 365 秒，无后续业务包。定时对照只模拟每秒调用一次现有清扫函数，保留内部 30 秒节流。
 
@@ -138,11 +138,11 @@
 | 128 | 128 | 26.235 | 0 | 0.186 |
 | 256 | 256 | 52.468 | 0 | 0.372 |
 
-这 6 次真实时钟运行每格一次。定时组在第 330 秒采样时均已归零。另用 `std::time::Instant` 时间戳偏移做了 1、8、32、64、128、256 条流各 5 轮配对，60 次均通过。32 至 256 条的差值约为每流 208.4 KiB。该值包括[接收任务的 65,535 字节缓冲](../crates/usque-transport/src/direct_gateway.rs#L945)、栈内收发和部分任务开销。256 条流原版的私有提交和工作集增量分别为 53.29 和 54.52 MiB。
+这 6 次真实时钟运行每格一次。定时组在第 330 秒采样时均已归零。另用 `std::time::Instant` 时间戳偏移做了 1、8、32、64、128、256 条流各 5 轮配对，60 次均通过。32 至 256 条的差值约为每流 208.4 KiB。该值包括[接收任务的 65,535 字节缓冲](../crates/voidline-transport/src/direct_gateway.rs#L945)、栈内收发和部分任务开销。256 条流原版的私有提交和工作集增量分别为 53.29 和 54.52 MiB。
 
 再发一个包时，原版旧租约全部归还，两侧都只剩一条新映射。销毁路由器后均归零。这里证明的是过期资源在静默阶段滞留，数量受上限约束。
 
-**实施**。优先把普通路由器的维护方法接入现有 mux 时钟，在路由器可用、没有未提交预留冲突时执行。在途请求持有路由器时，完成后补一次到期检查。按既有流 ID 和代次移除，保证快速同键重建不会被旧任务删除。[预留对象](../crates/usque-transport/src/direct_gateway.rs#L75)的取消清理必须保持。若共用表还含 TCP，先将定时回收限定在适用的 UDP 流，另行确认 TCP 的空闲与半关闭策略。
+**实施**。优先把普通路由器的维护方法接入现有 mux 时钟，在路由器可用、没有未提交预留冲突时执行。在途请求持有路由器时，完成后补一次到期检查。按既有流 ID 和代次移除，保证快速同键重建不会被旧任务删除。[预留对象](../crates/voidline-transport/src/direct_gateway.rs#L75)的取消清理必须保持。若共用表还含 TCP，先将定时回收限定在适用的 UDP 流，另行确认 TCP 的空闲与半关闭策略。
 
 **验收**。最后一次收发前移 299 秒不得回收，达到过期阈值后应在下一个合格维护周期释放。要求反向包刷新计时、创建中取消、附件切换、同键重建、满额再分配和停机清理通过。真实时钟与可注入时间源各保留一组测试。只推进 Tokio 虚拟时间不足以验证这里使用的 `std::time::Instant`。
 
@@ -152,17 +152,17 @@
 
 ### 4.1 为什么稳定连接也有周期性成本
 
-1. [服务采样](../apps/usque_gui/android/app/src/main/kotlin/io/github/kismetpro/voidline/UsqueVpnService.kt#L2407)使用 1,000 毫秒的目标周期。[StatusSamplingCadence](../apps/usque_gui/android/app/src/main/kotlin/io/github/kismetpro/voidline/StatusSamplingCadence.kt)会跳过错过的节拍。实时频率由服务状态和调度决定。
-2. [ServiceSnapshotPublisher](../apps/usque_gui/android/app/src/main/kotlin/io/github/kismetpro/voidline/ServiceSnapshotPublisher.kt#L3)在故障恢复前执行设置观察，即使 UI 没有订阅。停止 UI 推送不能消除服务内部观察，也不应取消这个顺序。
-3. [observeNetworkSettings](../apps/usque_gui/android/app/src/main/kotlin/io/github/kismetpro/voidline/UsqueVpnService.kt#L2652)对稳定连接解析当前配置、检查应用状态、构造含配置的命令并放入单线程执行器。[观察之后](../apps/usque_gui/android/app/src/main/kotlin/io/github/kismetpro/voidline/UsqueVpnService.kt#L3015)又读取可能被回滚的配置，取得隧道和 Kill Switch 标志。这两次读取之间存在真实的状态变更点。
-4. [Rust Observe](../crates/usque-android/src/network_settings.rs#L368)把输入转回 Profile、识别实际运行端点、维护失败状态，随后[更新序号并编码](../crates/usque-android/src/network_settings.rs#L439)。[advance](../crates/usque-core/src/network_settings.rs#L158)还会计算延迟生效字段。因此，内容看起来相同的下一拍，序号仍可能增加。
-5. [发布代码](../apps/usque_gui/android/app/src/main/kotlin/io/github/kismetpro/voidline/UsqueVpnService.kt#L2717)保留最新字符串，对每个事件客户端单独交付。超过 32 Ki 字符会走[一次性文件交接](../apps/usque_gui/android/app/src/main/kotlin/io/github/kismetpro/voidline/LargeIpcPayload.kt#L25)。[客户端](../apps/usque_gui/android/app/src/main/kotlin/io/github/kismetpro/voidline/VpnControlClient.kt#L2157)在需要事件时解码并交给 Flutter，随后可能触发第 5 节的目录查询。
+1. [服务采样](../apps/voidline_gui/android/app/src/main/kotlin/io/github/kismetpro/voidline/VoidlineVpnService.kt#L2407)使用 1,000 毫秒的目标周期。[StatusSamplingCadence](../apps/voidline_gui/android/app/src/main/kotlin/io/github/kismetpro/voidline/StatusSamplingCadence.kt)会跳过错过的节拍。实时频率由服务状态和调度决定。
+2. [ServiceSnapshotPublisher](../apps/voidline_gui/android/app/src/main/kotlin/io/github/kismetpro/voidline/ServiceSnapshotPublisher.kt#L3)在故障恢复前执行设置观察，即使 UI 没有订阅。停止 UI 推送不能消除服务内部观察，也不应取消这个顺序。
+3. [observeNetworkSettings](../apps/voidline_gui/android/app/src/main/kotlin/io/github/kismetpro/voidline/VoidlineVpnService.kt#L2652)对稳定连接解析当前配置、检查应用状态、构造含配置的命令并放入单线程执行器。[观察之后](../apps/voidline_gui/android/app/src/main/kotlin/io/github/kismetpro/voidline/VoidlineVpnService.kt#L3015)又读取可能被回滚的配置，取得隧道和 Kill Switch 标志。这两次读取之间存在真实的状态变更点。
+4. [Rust Observe](../crates/voidline-android/src/network_settings.rs#L368)把输入转回 Profile、识别实际运行端点、维护失败状态，随后[更新序号并编码](../crates/voidline-android/src/network_settings.rs#L439)。[advance](../crates/voidline-core/src/network_settings.rs#L158)还会计算延迟生效字段。因此，内容看起来相同的下一拍，序号仍可能增加。
+5. [发布代码](../apps/voidline_gui/android/app/src/main/kotlin/io/github/kismetpro/voidline/VoidlineVpnService.kt#L2717)保留最新字符串，对每个事件客户端单独交付。超过 32 Ki 字符会走[一次性文件交接](../apps/voidline_gui/android/app/src/main/kotlin/io/github/kismetpro/voidline/LargeIpcPayload.kt#L25)。[客户端](../apps/voidline_gui/android/app/src/main/kotlin/io/github/kismetpro/voidline/VpnControlClient.kt#L2157)在需要事件时解码并交给 Flutter，随后可能触发第 5 节的目录查询。
 
 **可见性很重要**。无界面时主要处理服务端观察和最新状态。可见 UI、有事件订阅且当前目录受支持时，还会增加客户端解码、Dart 对象和目录读取。以下实验拆开测这几层。
 
 ### 4.2 完整 Rust 命令和单独编码的差别
 
-在 Windows x64-v2 的独立 release 主机库中调用真实的 `network_settings::command`，使用同一份共享、已存储和已生效的合成配置。配置由[仓库最大规则集生成器](../crates/usque-core/src/config/routing.rs#L174)产生，分别截为 0、256、8,192 条。最大组为两种规则各 4,096 条，规范化目标字节用满 384 KiB。这里没有运行真实 Android JNI 或实际会话，也没有绑定运行中的订阅端点。
+在 Windows x64-v2 的独立 release 主机库中调用真实的 `network_settings::command`，使用同一份共享、已存储和已生效的合成配置。配置由[仓库最大规则集生成器](../crates/voidline-core/src/config/routing.rs#L174)产生，分别截为 0、256、8,192 条。最大组为两种规则各 4,096 条，规范化目标字节用满 384 KiB。这里没有运行真实 Android JNI 或实际会话，也没有绑定运行中的订阅端点。
 
 | 规则数 | 首个请求 / 响应字节 | 原版峰值 MiB | 流式峰值 MiB | 原版累计 MiB | 流式累计 MiB | 分配请求数，原版 → 流式 |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -172,7 +172,7 @@
 
 **收益随规则数量变化巨大**。默认无规则时只相差约 54 KiB 峰值。最大组中流式编码把峰值降低约 90%，但保留最终字符串时缓冲容量由 3.77 增至 4.00 MiB。若要继续减少交付成本，还必须控制重复发布和最终载荷大小。
 
-[现有编码](../crates/usque-android/src/network_settings.rs#L471)先把完整状态变为 JSON 树，再分别覆盖三份 Profile 和私有 `target`，最后通过 `json!(result)` 再构造一遍 JSON 值。单独测编码时得到下列结果。
+[现有编码](../crates/voidline-android/src/network_settings.rs#L471)先把完整状态变为 JSON 树，再分别覆盖三份 Profile 和私有 `target`，最后通过 `json!(result)` 再构造一遍 JSON 值。单独测编码时得到下列结果。
 
 | 8,192 条规则，三份 Profile | 新增堆峰值 MiB | 累计申请 MiB | 申请次数 |
 | --- | ---: | ---: | ---: |
@@ -182,7 +182,7 @@
 
 包含内部 `target` 的四份配置编码峰值由 56.18 降至 8.01 MiB。输出按解析后的 JSON 值比较，另测缺失配置和混合配置。字段顺序可能变化。428 次只对应编码部分，完整命令仍有 189,025 次。不能把两个实验的降幅累加。
 
-**实施顺序**。第一步去掉结尾的重复 JSON 构造，保留字节级回归。第二步把 [Android Profile 输出](../crates/usque-android/src/lib.rs#L2786)拆为借用式序列化视图，对 `routing` 直接序列化，固定字段继续使用同一套转换。原型仍为小字段构造临时对象。生产实现需返回可处理的编码错误，并统一维护字段清单，防止未来新增字段漏发。对空值、缺省值、历史版本字段、提交回执、代理口令遮蔽、内部 target、失败状态和最大消息长度做双实现比较。`target` 只供服务内部使用。
+**实施顺序**。第一步去掉结尾的重复 JSON 构造，保留字节级回归。第二步把 [Android Profile 输出](../crates/voidline-android/src/lib.rs#L2786)拆为借用式序列化视图，对 `routing` 直接序列化，固定字段继续使用同一套转换。原型仍为小字段构造临时对象。生产实现需返回可处理的编码错误，并统一维护字段清单，防止未来新增字段漏发。对空值、缺省值、历史版本字段、提交回执、代理口令遮蔽、内部 target、失败状态和最大消息长度做双实现比较。`target` 只供服务内部使用。
 
 ### 4.3 长时间运行与回收
 
@@ -207,7 +207,7 @@
 
 ### 4.4 执行器堵塞时，排队对象本身可以很大
 
-[服务的 settingsExecutor](../apps/usque_gui/android/app/src/main/kotlin/io/github/kismetpro/voidline/UsqueVpnService.kt#L153)是 [单线程、无界等待队列](https://developer.android.com/reference/java/util/concurrent/Executors)。状态节拍不会补发错过的拍，但工作线程阻塞时，已经提交的任务仍能排队。它们捕获含整份配置的 `JSONObject`，直到执行时才转成命令字符串。
+[服务的 settingsExecutor](../apps/voidline_gui/android/app/src/main/kotlin/io/github/kismetpro/voidline/VoidlineVpnService.kt#L153)是 [单线程、无界等待队列](https://developer.android.com/reference/java/util/concurrent/Executors)。状态节拍不会补发错过的拍，但工作线程阻塞时，已经提交的任务仍能排队。它们捕获含整份配置的 `JSONObject`，直到执行时才转成命令字符串。
 
 在主机 JBR 上用闩锁暂停一个实际的单线程执行器，放入相同稳定配置的命令，保持引用基线一致。每格 5 轮，取显式 GC 后相对基线的堆差中位数。手工阻塞是压力条件，不能说明正常用户设备上存在这样的队列深度。
 
@@ -233,15 +233,15 @@
 
 ### 4.5 如何减少重复观察，又不破坏应用确认
 
-1. **保留同步观察入口**。在主线程先核对代次、运行状态、FD 有效性、回滚及恢复信息。[应用跟踪器](../apps/usque_gui/android/app/src/main/kotlin/io/github/kismetpro/voidline/NetworkSettingsApplicationTracker.kt#L78)的所有权和先观察后恢复顺序不能改变。若前后读取的是同一配置实例，可复用两个不可变布尔标志。配置替换、回滚或代次变化必须重新取值。
+1. **保留同步观察入口**。在主线程先核对代次、运行状态、FD 有效性、回滚及恢复信息。[应用跟踪器](../apps/voidline_gui/android/app/src/main/kotlin/io/github/kismetpro/voidline/NetworkSettingsApplicationTracker.kt#L78)的所有权和先观察后恢复顺序不能改变。若前后读取的是同一配置实例，可复用两个不可变布尔标志。配置替换、回滚或代次变化必须重新取值。
 2. **限制普通观察的排队量**。只对已稳定、无待确认写入、无失败过渡的被动观察合并。建议最多保留一项执行中和一项最新待办，待办捕获不可变输入与代次。保存、重置、切换账号、切换场景、撤销、失败、重连和不确定状态都作为顺序边界。跨边界不得覆盖或重排。不要直接把所有任务改成可丢弃队列。
 3. **保留观察，按语义决定推送**。第一版保持 Rust `advance` 及完整查询接口不变，在确认结果时比较状态版本。仅序号变化可不主动广播，但要保留最新查询结果。比较范围必须覆盖来源代次、会话、实际订阅端点、三份配置、应用状态、延迟字段、错误、操作 ID、持久化标志和回执历史。不能只比较 `profileJson`，也不能每秒为了比较而额外构造两棵 JSON 树。
-4. **确认永远优先**。新客户端绑定、主动查询、未确认保存、断线恢复和重试必须可取得完整结果。[持久化证据](../crates/usque-core/src/network_settings.rs#L145)最多保留 64 项，不能凭相同配置判定保存成功。入队和完成都要校验代次和令牌，旧任务不可覆盖新状态。无效或无法确认时走现有失败分支。
+4. **确认永远优先**。新客户端绑定、主动查询、未确认保存、断线恢复和重试必须可取得完整结果。[持久化证据](../crates/voidline-core/src/network_settings.rs#L145)最多保留 64 项，不能凭相同配置判定保存成功。入队和完成都要校验代次和令牌，旧任务不可覆盖新状态。无效或无法确认时走现有失败分支。
 5. **后续才考虑轻量返回**。若稳定拍仍耗费大量编码，可在内部引入“已观察、内容无变化”的结果，同时保留完整响应路径。沿用协议兼容策略，不复用 protobuf 字段号，不扩大消息上限，不破坏一次性交接的摘要验证和失败清理。不得在日志或常驻缓存里加入原始配置、口令、端点或规则。
 
 ### 4.6 路由规则规范化与预分配的反例
 
-[Android 转换](../crates/usque-android/src/lib.rs#L1816)先规范化再校验。[canonicalize_geo_direct](../crates/usque-core/src/config/mod.rs#L915)内部对路由调用两次 `normalized`，[validate](../crates/usque-core/src/config/mod.rs#L807)还会独立校验。每次都会走[规则标准化和去重](../crates/usque-core/src/config/routing.rs#L48)，生成 ID 集合、目标索引和结果向量。当前构造 `RoutingRule { target, ..rule.clone() }` 时还复制了马上被替换的旧目标。
+[Android 转换](../crates/voidline-android/src/lib.rs#L1816)先规范化再校验。[canonicalize_geo_direct](../crates/voidline-core/src/config/mod.rs#L915)内部对路由调用两次 `normalized`，[validate](../crates/voidline-core/src/config/mod.rs#L807)还会独立校验。每次都会走[规则标准化和去重](../crates/voidline-core/src/config/routing.rs#L48)，生成 ID 集合、目标索引和结果向量。当前构造 `RoutingRule { target, ..rule.clone() }` 时还复制了马上被替换的旧目标。
 
 本次原型保留所有检查，测试 761 组输入的结果或错误是否一致。涵盖重复 ID、空 ID、重复目标、动作冲突、域名和 CIDR 规范化、数量及字节上限。另有 350 个分配样本，每格 7 轮。
 
@@ -259,7 +259,7 @@
 
 ### 5.1 用事件回放确认触发链
 
-[网络设置控制器](../apps/usque_gui/lib/state/network_settings_controller.dart#L92)会拒绝旧代次和倒序结果，遇到同一代次的同一序号会复用已有对象。[AppController](../apps/usque_gui/lib/state/app_controller.dart#L1050)看到新对象后会通知场景控制器、使场景目录失效，并执行 `endpointSubscriptions.refresh(force: true)`。这个参数会绕开[正在进行的查询复用和 known_revision](../apps/usque_gui/lib/state/endpoint_subscriptions_controller.dart#L210)。[场景的 150 毫秒防抖](../apps/usque_gui/lib/state/scenarios_controller.dart#L98)不足以合并间隔一秒的通知。
+[网络设置控制器](../apps/voidline_gui/lib/state/network_settings_controller.dart#L92)会拒绝旧代次和倒序结果，遇到同一代次的同一序号会复用已有对象。[AppController](../apps/voidline_gui/lib/state/app_controller.dart#L1050)看到新对象后会通知场景控制器、使场景目录失效，并执行 `endpointSubscriptions.refresh(force: true)`。这个参数会绕开[正在进行的查询复用和 known_revision](../apps/voidline_gui/lib/state/endpoint_subscriptions_controller.dart#L210)。[场景的 150 毫秒防抖](../apps/voidline_gui/lib/state/scenarios_controller.dart#L98)不足以合并间隔一秒的通知。
 
 用已初始化、支持订阅和场景的假引擎，在首页可见条件下回放，使用 Flutter 的模拟时钟。实验只改变序号，保留同一来源、会话、配置和生效状态。
 
@@ -273,7 +273,7 @@
 
 ### 5.2 小响应也可能引发完整目录工作
 
-使用真实的 [Android 订阅 List](../crates/usque-android/src/endpoint_subscriptions.rs#L703) 和[场景 List](../crates/usque-android/src/scenarios.rs#L31)，在临时存储写入通过校验的合成配置和目录。当前实现需要加载配置、构建活动 Profile、读取并验证目录、计算版本，最后才能决定是否省略列表。`known_revision` 主要缩短返回载荷。
+使用真实的 [Android 订阅 List](../crates/voidline-android/src/endpoint_subscriptions.rs#L703) 和[场景 List](../crates/voidline-android/src/scenarios.rs#L31)，在临时存储写入通过校验的合成配置和目录。当前实现需要加载配置、构建活动 Profile、读取并验证目录、计算版本，最后才能决定是否省略列表。`known_revision` 主要缩短返回载荷。
 
 | 输入 | 完整订阅输出 | 命中版本输出 | 完整订阅峰值 / 累计 MiB | 命中版本峰值 / 累计 MiB | 场景命中峰值 / 累计 MiB |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -283,7 +283,7 @@
 | 8,192 条规则，4 × 512 个节点，32 个场景 | 286,118 B | 312 B | 6.541 / 29.586 | 6.542 / 25.873 | 7.292 / 39.974 |
 | 8,192 条规则，32 × 512 个长节点，32 个场景 | 10,255,298 B | 312 B | 45.318 / 145.046 | 27.346 / 83.733 | 7.292 / 39.974 |
 
-最后一组使用[项目允许的 32 份订阅和每份 512 个节点](../crates/usque-core/src/endpoint_subscriptions/mod.rs#L35)，合成长域名带三个 60 字符标签，每个节点的备注为 128 个 ASCII 字符，目录约 11.61 MiB。它用来研究上界附近的行为，不能代表常见用户分布。空目录的反例说明配置加载和活动 Profile 构造也要优化。
+最后一组使用[项目允许的 32 份订阅和每份 512 个节点](../crates/voidline-core/src/endpoint_subscriptions/mod.rs#L35)，合成长域名带三个 60 字符标签，每个节点的备注为 128 个 ASCII 字符，目录约 11.61 MiB。它用来研究上界附近的行为，不能代表常见用户分布。空目录的反例说明配置加载和活动 Profile 构造也要优化。
 
 ### 5.3 三个可以分别提交的改动
 
@@ -296,9 +296,9 @@
 | 再使用借用字段的列表响应 | 27.346 / 83.738 | 11.365 / 51.740 |
 | 再直接读取当前账号对应的订阅 ID | 26.514 / 72.543 | 10.532 / 40.544 |
 
-1. [catalog_revision](../crates/usque-core/src/endpoint_subscriptions/mod.rs#L752)使用 `to_vec` 生成完整临时字节串。改用 `serde_json::to_writer` 写入带缓冲的 SHA-256 接收端，完成后显式 flush。单测摘要生成从 16 MiB 峰值、32 MiB 累计和 53 次申请降至约 8 KiB、8 KiB 和 2 次申请。相同输入必须产生相同摘要，不能用文件修改时间替代。小型空目录反而会多付约 8 KiB 累计成本，可对空目录保留小缓冲。生产中应显式传递失败，不能使用不完整的摘要。
-2. [列表响应](../crates/usque-android/src/endpoint_subscriptions.rs#L352)使用借用的结构体或 `SerializeMap`，避免先把所有节点转成 `Value` 再写成字符串。无变化时仍返回必要状态，保持 `null`、缺失字段和活动探测信息的兼容性。现有修改订阅命令也会向列表附加数据，先只替换纯读取。
-3. 从[按账户等级决定订阅的逻辑](../crates/usque-core/src/config/network.rs#L186)提取共享的只读函数。查询一个订阅 ID 不需要构造完整路由 Profile。原型验证了空列表、默认账户、已绑定 Free 账户、版本命中与过期、Unicode 和转义字符摘要。实施时补 Plus、Zero Trust、无权益、托管地址、缺失节点、刷新中和探测取消。
+1. [catalog_revision](../crates/voidline-core/src/endpoint_subscriptions/mod.rs#L752)使用 `to_vec` 生成完整临时字节串。改用 `serde_json::to_writer` 写入带缓冲的 SHA-256 接收端，完成后显式 flush。单测摘要生成从 16 MiB 峰值、32 MiB 累计和 53 次申请降至约 8 KiB、8 KiB 和 2 次申请。相同输入必须产生相同摘要，不能用文件修改时间替代。小型空目录反而会多付约 8 KiB 累计成本，可对空目录保留小缓冲。生产中应显式传递失败，不能使用不完整的摘要。
+2. [列表响应](../crates/voidline-android/src/endpoint_subscriptions.rs#L352)使用借用的结构体或 `SerializeMap`，避免先把所有节点转成 `Value` 再写成字符串。无变化时仍返回必要状态，保持 `null`、缺失字段和活动探测信息的兼容性。现有修改订阅命令也会向列表附加数据，先只替换纯读取。
+3. 从[按账户等级决定订阅的逻辑](../crates/voidline-core/src/config/network.rs#L186)提取共享的只读函数。查询一个订阅 ID 不需要构造完整路由 Profile。原型验证了空列表、默认账户、已绑定 Free 账户、版本命中与过期、Unicode 和转义字符摘要。实施时补 Plus、Zero Trust、无权益、托管地址、缺失节点、刷新中和探测取消。
 
 ### 5.4 把三个命令放在同一轮
 
@@ -320,9 +320,9 @@
 
 ### 6.1 分应用代理页为什么随安装数量增长
 
-[列表加载](../apps/usque_gui/lib/screens/per_app_proxy_screen.dart#L292)完成后，Android 分支会为每个应用发起异步图标请求，当前模式为关闭也一样。是否有网络权限、是否显示系统应用、搜索条件等在[后面的列表过滤](../apps/usque_gui/lib/screens/per_app_proxy_screen.dart#L320)才处理。图标成功时放进页面 Map，调用整页 `setState`。
+[列表加载](../apps/voidline_gui/lib/screens/per_app_proxy_screen.dart#L292)完成后，Android 分支会为每个应用发起异步图标请求，当前模式为关闭也一样。是否有网络权限、是否显示系统应用、搜索条件等在[后面的列表过滤](../apps/voidline_gui/lib/screens/per_app_proxy_screen.dart#L320)才处理。图标成功时放进页面 Map，调用整页 `setState`。
 
-[内部列表](../apps/usque_gui/lib/screens/per_app_proxy_screen.dart#L982)置于上层滚动内容中，设置 `shrinkWrap: true` 和禁止独立滚动。结合这个布局，列表会为计算完整高度而构建全部匹配项。[Flutter 对 shrinkWrap 的说明](https://api.flutter.dev/flutter/widgets/ScrollView/shrinkWrap.html)解释了这种尺寸计算的额外成本，实际构建多少行由本项目测试核对。
+[内部列表](../apps/voidline_gui/lib/screens/per_app_proxy_screen.dart#L982)置于上层滚动内容中，设置 `shrinkWrap: true` 和禁止独立滚动。结合这个布局，列表会为计算完整高度而构建全部匹配项。[Flutter 对 shrinkWrap 的说明](https://api.flutter.dev/flutter/widgets/ScrollView/shrinkWrap.html)解释了这种尺寸计算的额外成本，实际构建多少行由本项目测试核对。
 
 在 800 × 600 的主机测试视口中，选择“仅代理选中应用”，向上拖动 800 个逻辑像素，等布局稳定。按测试规则生成一半满足默认筛选的应用。元素数按 `tester.allElements` 统计，不计根元素。
 
@@ -332,7 +332,7 @@
 | 240 | 120 | 8 | 120 / 11,581 | 14 / 1,919 |
 | 480 | 240 | 8 | 240 / 22,381 | 14 / 1,919 |
 
-480 个应用、关闭模式、图标请求一直不返回时，原版发出 480 次，含 240 个被默认筛除的应用。离开页面时 480 个仍在等待。原型关闭模式为 0，启用后最多 3 个在途。实际 [Android 方法处理器](../apps/usque_gui/android/app/src/main/kotlin/io/github/kismetpro/voidline/AndroidEngineMethodHandler.kt#L899)把图标工作放到 [单线程 identityExecutor](../apps/usque_gui/android/app/src/main/kotlin/io/github/kismetpro/voidline/MainActivity.kt#L53)，所以 480 指未完成的请求，不能解读为同时解码 480 张图。
+480 个应用、关闭模式、图标请求一直不返回时，原版发出 480 次，含 240 个被默认筛除的应用。离开页面时 480 个仍在等待。原型关闭模式为 0，启用后最多 3 个在途。实际 [Android 方法处理器](../apps/voidline_gui/android/app/src/main/kotlin/io/github/kismetpro/voidline/AndroidEngineMethodHandler.kt#L899)把图标工作放到 [单线程 identityExecutor](../apps/voidline_gui/android/app/src/main/kotlin/io/github/kismetpro/voidline/MainActivity.kt#L53)，所以 480 指未完成的请求，不能解读为同时解码 480 张图。
 
 ### 6.2 Dart 堆对照
 
@@ -350,13 +350,13 @@
 
 ### 6.3 三次原型迭代发现的约束
 
-**第一版**。复用 [SubPage.slivers](../apps/usque_gui/lib/widgets/common.dart#L189)，用单一主滚动容器和 [SliverList](https://api.flutter.dev/flutter/widgets/SliverList-class.html)。显著降低挂载量，但 7 个相关测试失败，涉及短列表和方向键焦点。直接替换不能作为可交付修复。
+**第一版**。复用 [SubPage.slivers](../apps/voidline_gui/lib/widgets/common.dart#L189)，用单一主滚动容器和 [SliverList](https://api.flutter.dev/flutter/widgets/SliverList-class.html)。显著降低挂载量，但 7 个相关测试失败，涉及短列表和方向键焦点。直接替换不能作为可交付修复。
 
 **第二版**。把前 8 项随页头一起保留作为焦点锚点，后续按需构建。图标最多 3 项在途，页面压缩数据以 64 个键、512 KiB 为试验上限。266 个相关测试通过。这里的 8、3、64 和 512 KiB 均是实验参数，应根据手机和 TV 视口、图标大小及交互延迟校准。
 
 **第三版**。加入真实 PNG 后发现第二版只控制了页面 Map。[Image.memory](https://api.flutter.dev/flutter/widgets/Image/Image.memory.html)还会使用图片缓存。[MemoryImage 的键](https://api.flutter.dev/flutter/painting/MemoryImage/operator_equals.html)涉及字节对象和缩放比例。再次申请相同内容但得到新的字节对象时，可能产生另一个键。第三版让命中项成为最近使用项，淘汰压缩数据和销毁页面时，按该页实际创建的键调用 [ImageCache.evict](https://api.flutter.dev/flutter/painting/ImageCache/evict.html)，使用 `includeLive: false`。不清空全局缓存。
 
-以项目自带的 48 × 48、1,116 B PNG 分别复制成不同字节对象，模拟 [InstalledAppCatalog](../apps/usque_gui/android/app/src/main/kotlin/io/github/kismetpro/voidline/InstalledAppCatalog.kt#L30) 生成的图标尺寸。每个版本在独立进程中跑 3 轮，轮换顺序。先缓存一张无关图片作为保护样本，结果已剔除该图片。依次开启列表、用方向键连续匹配 26 行、跳转 14 次到列表末尾、回到顶部、离页。
+以项目自带的 48 × 48、1,116 B PNG 分别复制成不同字节对象，模拟 [InstalledAppCatalog](../apps/voidline_gui/android/app/src/main/kotlin/io/github/kismetpro/voidline/InstalledAppCatalog.kt#L30) 生成的图标尺寸。每个版本在独立进程中跑 3 轮，轮换顺序。先缓存一张无关图片作为保护样本，结果已剔除该图片。依次开启列表、用方向键连续匹配 26 行、跳转 14 次到列表末尾、回到顶部、离页。
 
 | 路径 | 关闭时请求数 | 开启时缓存条目 | 回到顶部累计请求 | 回到顶部缓存条目 / KiB | 离页后条目 / KiB |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -370,7 +370,7 @@
 
 ### 6.4 Windows 隐藏与常驻
 
-[Windows Runner](../apps/usque_gui/windows/runner/flutter_window.cpp#L457)创建 Flutter 控制器，[隐藏到托盘](../apps/usque_gui/windows/runner/flutter_window.cpp#L1403)不销毁控制器。[TickerMode](../apps/usque_gui/lib/app.dart#L195)和[可见性切换](../apps/usque_gui/lib/state/app_controller.dart#L4184)已暂停部分工作。[AnimatedIndexStack](../apps/usque_gui/lib/widgets/animated_index_stack.dart#L52)按访问历史保留页面。Flutter 的 [Offstage](https://api.flutter.dev/flutter/widgets/Offstage-class.html) 也不会主动销毁子树。
+[Windows Runner](../apps/voidline_gui/windows/runner/flutter_window.cpp#L457)创建 Flutter 控制器，[隐藏到托盘](../apps/voidline_gui/windows/runner/flutter_window.cpp#L1403)不销毁控制器。[TickerMode](../apps/voidline_gui/lib/app.dart#L195)和[可见性切换](../apps/voidline_gui/lib/state/app_controller.dart#L4184)已暂停部分工作。[AnimatedIndexStack](../apps/voidline_gui/lib/widgets/animated_index_stack.dart#L52)按访问历史保留页面。Flutter 的 [Offstage](https://api.flutter.dev/flutter/widgets/Offstage-class.html) 也不会主动销毁子树。
 
 在 1,240 × 860 的 Windows 假引擎布局中，计入根节点，从轻量空页的 137 个元素增加到首次隐藏挂载首页的 1,434 个。访问账户、代理、设置并返回首页后为 4,252 个。继续切换至第 4 轮并隐藏仍为 4,252，采样时未见待处理的动画回调。移除 Shell 后回到 137 个元素。这段实验没有发现每轮固定增长。
 
@@ -383,13 +383,13 @@
 
 这里的“首次挂载”描述页面状态。测量的是预热后的第三轮，没有计原生进程冷启动。空页仍然保留 Flutter 测试引擎和 AppController。
 
-**实施**。隐藏启动时优先保留应用控制器、平台通道和轻量根节点，首次显示再挂载 Shell。第二步只对可重建且无未保存编辑的页面实施限量保留，保存筛选、滚动及焦点。保留[托盘命令处理](../apps/usque_gui/lib/services/platform_shell_bridge.dart#L97)、通知、连接状态、更新结果和安全退出。先核对首显与恢复延迟，再考虑扩大卸载范围。没有发布版原生私有提交与图形内存数据前，不建议把销毁整个 Flutter 引擎列为首选。
+**实施**。隐藏启动时优先保留应用控制器、平台通道和轻量根节点，首次显示再挂载 Shell。第二步只对可重建且无未保存编辑的页面实施限量保留，保存筛选、滚动及焦点。保留[托盘命令处理](../apps/voidline_gui/lib/services/platform_shell_bridge.dart#L97)、通知、连接状态、更新结果和安全退出。先核对首显与恢复延迟，再考虑扩大卸载范围。没有发布版原生私有提交与图形内存数据前，不建议把销毁整个 Flutter 引擎列为首选。
 
 ## 7. 功能触发的内存峰值与重复工作
 
 ### 7.1 桌面诊断摘要
 
-[configuration_summary](../crates/usque-engine/src/maintenance.rs#L364)先调用 [runtime_profiles](../crates/usque-core/src/config/mod.rs#L195) 构造全部账户的完整运行时配置，再筛选可输出的摘要字段。每个账户都会经过 [hydrate](../crates/usque-core/src/config/network.rs#L133)，复制并规范化共享规则。最终摘要没有读取路由规则。
+[configuration_summary](../crates/voidline-engine/src/maintenance.rs#L364)先调用 [runtime_profiles](../crates/voidline-core/src/config/mod.rs#L195) 构造全部账户的完整运行时配置，再筛选可输出的摘要字段。每个账户都会经过 [hydrate](../crates/voidline-core/src/config/network.rs#L133)，复制并规范化共享规则。最终摘要没有读取路由规则。
 
 | 账户数 | 规则数 | 原版峰值 MiB | 临时网络副本去除规则 MiB | 直接借用摘要字段 MiB |
 | ---: | ---: | ---: | ---: | ---: |
@@ -402,13 +402,13 @@
 
 **实施**。把只读、脱敏的字段提取为共享视图。模式沿用规范化逻辑，托管账号的端点继续按手动覆盖、注册值、共享设置的实际适用规则选择。仅保留端点是否默认、监听器数量和是否启用认证等摘要字段。禁止输出原始目标、账号名、认证凭据或完整 Profile。若先采用过渡方案，只允许对一次性副本移除无关字段，不能改变持久配置或运行策略。
 
-原型另在 315 组字段组合上比较三种摘要 JSON，并检查混入的合成敏感标记没有出现在结果中。组合覆盖多种前端、Free、Plus、托管地址、覆盖地址、认证与活动项，包含单独构造的边界对象。上线前需保留[完整诊断包的隐私回归](../crates/usque-engine/src/maintenance.rs#L1541)。
+原型另在 315 组字段组合上比较三种摘要 JSON，并检查混入的合成敏感标记没有出现在结果中。组合覆盖多种前端、Free、Plus、托管地址、覆盖地址、认证与活动项，包含单独构造的边界对象。上线前需保留[完整诊断包的隐私回归](../crates/voidline-engine/src/maintenance.rs#L1541)。
 
 ### 7.2 GEO 与 Ads
 
 这里有两个不同的问题，一是加载重复分类器造成额外保留，二是查看目录时反复解码。
 
-**同一进程的分类器重复**。[配置校验](../crates/usque-core/src/geo_rules.rs#L95)通过 [load_cached](../crates/usque-geo/src/cache.rs#L38) 强引用最近一份成功分类器，[连接策略](../crates/usque-transport/src/geo_direct.rs#L131)走普通 `load` 后另建一份。预先以 4,096 个 IPv4 前缀和合成 GeoSite 目录填充缓存，释放调用方引用后再测第二次调用。每种场景独立运行 5 次。
+**同一进程的分类器重复**。[配置校验](../crates/voidline-core/src/geo_rules.rs#L95)通过 [load_cached](../crates/voidline-geo/src/cache.rs#L38) 强引用最近一份成功分类器，[连接策略](../crates/voidline-transport/src/geo_direct.rs#L131)走普通 `load` 后另建一份。预先以 4,096 个 IPv4 前缀和合成 GeoSite 目录填充缓存，释放调用方引用后再测第二次调用。每种场景独立运行 5 次。
 
 | 选中国家后缀数 | 普通重载峰值 MiB | 同内容命中峰值 MiB | 普通重载额外保留 MiB | 命中额外保留 MiB |
 | ---: | ---: | ---: | ---: | ---: |
@@ -417,7 +417,7 @@
 
 第二次命中用指针相同及域名、IP 匹配行为确认。强缓存本身仍保留一份，命中也仍会读取文件。优先让连接路径复用已经存在且验证通过的同代对象。只有会话需要时，未命中不要额外延长对象寿命。Android 主进程与 `:vpn` 之间不能直接共享 Rust 的 `Arc`。
 
-**目录查看**。[桌面](../crates/usque-engine/src/lib.rs#L2093)和 [Android](../crates/usque-android/src/lib.rs#L2661)分别求国家列表、全局状态、广告规则可用性及修订号。[国家列表](../crates/usque-geo/src/cache.rs#L218)内又分验证和提取两次解析。当主文件、Ads 分类均有效时，一次查询可读主文件 4 次、解码 5 次。同一次加载连接分类器已有[单次解码](../crates/usque-geo/src/geosite.rs#L61)，应优先改查看目录的路径。
+**目录查看**。[桌面](../crates/voidline-engine/src/lib.rs#L2093)和 [Android](../crates/voidline-android/src/lib.rs#L2661)分别求国家列表、全局状态、广告规则可用性及修订号。[国家列表](../crates/voidline-geo/src/cache.rs#L218)内又分验证和提取两次解析。当主文件、Ads 分类均有效时，一次查询可读主文件 4 次、解码 5 次。同一次加载连接分类器已有[单次解码](../crates/voidline-geo/src/geosite.rs#L61)，应优先改查看目录的路径。
 
 用 10 万条选中国家后缀、5 万条广告后缀、20 万条未选后缀，分别制成 3 个大条目和 350 个小条目的合成文件。下面是有效主文件的读取和处理模型，保留既有国家选择和 Ads 校验规则。每格 5 轮。
 
@@ -430,11 +430,11 @@
 
 **实施**。先用一次 `AdsRules::load` 同时产生可用性和修订号。再从同一份已验证字节生成全局有效性、国家可用性和 Ads 结果，避免专为展示构建所有匹配集合。原型对 738 组条目类型、别名、异常输入、截断和未知字段做了结果或失败对照。逐条解码的收益取决于最大条目的大小，也增加对底层 protobuf API 的依赖，可放到后续阶段。
 
-保留[内容指纹](../crates/usque-geo/src/cache.rs#L109)、文件类型、国家及顺序、缺失与损坏检查、DNS 条件、正则规则限额和 [Ads 最近有效版本回退](../crates/usque-geo/src/ads.rs#L126)。真实更新和回退链没有在这个模型里执行。不能把摘要缓存当作放宽 DIRECT 判定的依据。
+保留[内容指纹](../crates/voidline-geo/src/cache.rs#L109)、文件类型、国家及顺序、缺失与损坏检查、DNS 条件、正则规则限额和 [Ads 最近有效版本回退](../crates/voidline-geo/src/ads.rs#L126)。真实更新和回退链没有在这个模型里执行。不能把摘要缓存当作放宽 DIRECT 判定的依据。
 
 ### 7.3 桌面端点订阅超过单帧上限时
 
-[首屏响应](../crates/usque-engine/src/endpoint_subscriptions.rs#L351)先把完整元数据编码，超过 [4 MiB 帧](../crates/usque-ipc/src/lib.rs#L106)减 8 KiB 预留才截为 4 份订阅。[后续页面](../crates/usque-engine/src/endpoint_subscriptions.rs#L871)重新读目录并检查内容摘要。目录刚好跨过阈值时，工作量会跳升。
+[首屏响应](../crates/voidline-engine/src/endpoint_subscriptions.rs#L351)先把完整元数据编码，超过 [4 MiB 帧](../crates/voidline-ipc/src/lib.rs#L106)减 8 KiB 预留才截为 4 份订阅。[后续页面](../crates/voidline-engine/src/endpoint_subscriptions.rs#L871)重新读目录并检查内容摘要。目录刚好跨过阈值时，工作量会跳升。
 
 提取现有编码函数，以实际目录存储和固定的非敏感元数据模拟首屏及全部翻页。对照版先用计数字节接收端测量完整载荷能否放入帧，再只构造所需页面，第三组另加流式哈希。首屏逐字节一致，检查后续页数、摘要和总字节。8 种输入共 120 个样本，未启动桌面 Engine IPC 服务。
 
@@ -458,8 +458,8 @@
 | 1 MiB 响应体，8 KiB 分片 | 68,681,732 B 累计前缀长度 | 1,048,580 B 帧长 | 23.51 → 0.62 ms |
 | 4 MiB 响应体，8 KiB 分片 | 1,080,033,284 B 累计前缀长度 | 4,194,308 B 帧长 | 262.89 → 2.11 ms |
 
-- [loadCachedProtonServers](../apps/usque_gui/lib/widgets/proton_vpn_panel.dart#L1042)在每页结束时重新对全部已加载项建集合。改为一次调用只维护一个 `seen`，新页逐项插入即可。保留重复、版本、总量、偏移、空页、取消和 `clearHandoff` 处理。10 组分页与失败用例在两侧结果一致。[名称缓存](../apps/usque_gui/lib/screens/profiles_hub_screen.dart#L1588)最多保存 32 个版本键对应的完整映射，[服务端](../crates/usque-transport/src/proton_vpn/manager.rs#L174)每页重读账号记录。进一步按实际引用 ID 批查，淘汰同账号旧代，避免长时间持有解密后的账号资料。
-- [readFrame](../apps/usque_gui/lib/services/desktop_engine_transport.dart#L679)每到一块调用 [BytesBuilder.toBytes](https://api.dart.dev/dart-typed_data/BytesBuilder/toBytes.html) 复制当前前缀。先收齐 4 字节长度，检查上限，再分配最终帧并按偏移填入。借鉴现有[事件帧读取器](../apps/usque_gui/lib/services/desktop_engine_transport.dart#L633)，保持单次响应的零长度行为、截断、同块尾随字节拒绝和流取消。原型与原函数分别通过 1,421 个两段切分输入及 6 个异常输入。接近 1 GiB 的是累计复制量，一帧仍只有约 4 MiB。实际分片宽度会影响成本。[Windows、Linux 普通请求走原生桥](../apps/usque_gui/lib/services/desktop_engine_transport.dart#L303)，此项只对使用该 Dart 读取器的路径有意义。
+- [loadCachedProtonServers](../apps/voidline_gui/lib/widgets/proton_vpn_panel.dart#L1042)在每页结束时重新对全部已加载项建集合。改为一次调用只维护一个 `seen`，新页逐项插入即可。保留重复、版本、总量、偏移、空页、取消和 `clearHandoff` 处理。10 组分页与失败用例在两侧结果一致。[名称缓存](../apps/voidline_gui/lib/screens/profiles_hub_screen.dart#L1588)最多保存 32 个版本键对应的完整映射，[服务端](../crates/voidline-transport/src/proton_vpn/manager.rs#L174)每页重读账号记录。进一步按实际引用 ID 批查，淘汰同账号旧代，避免长时间持有解密后的账号资料。
+- [readFrame](../apps/voidline_gui/lib/services/desktop_engine_transport.dart#L679)每到一块调用 [BytesBuilder.toBytes](https://api.dart.dev/dart-typed_data/BytesBuilder/toBytes.html) 复制当前前缀。先收齐 4 字节长度，检查上限，再分配最终帧并按偏移填入。借鉴现有[事件帧读取器](../apps/voidline_gui/lib/services/desktop_engine_transport.dart#L633)，保持单次响应的零长度行为、截断、同块尾随字节拒绝和流取消。原型与原函数分别通过 1,421 个两段切分输入及 6 个异常输入。接近 1 GiB 的是累计复制量，一帧仍只有约 4 MiB。实际分片宽度会影响成本。[Windows、Linux 普通请求走原生桥](../apps/voidline_gui/lib/services/desktop_engine_transport.dart#L303)，此项只对使用该 Dart 读取器的路径有意义。
 
 ## 8. 为什么暂时保留现有 TCP 大档
 
@@ -467,11 +467,11 @@
 
 | 路径 | 当前分配方式 | 优先核对 |
 | --- | --- | --- |
-| 普通平台 TUN 透传 | [传输边界](../crates/usque-transport/src/netstack.rs#L621)不为每个透传流建立普通代理 TCP socket | 包队列、拥塞与重传、隧道连接数 |
-| 代理用户态 TCP | [首档](../crates/usque-transport/src/netstack.rs#L72)收 4 + 发 1 MiB，次档收 1 MiB + 发 256 KiB | 已结束的句柄、各档数、配额和拒绝次数 |
-| 控制、DNS 与承载 | [角色选择](../crates/usque-transport/src/stack_tcp.rs#L153)区分控制和承载，DNS 与普通业务仍走同一路径 | 实测普通和 DNS 各 5 MiB，承载可到 8 MiB，UDP 控制 128 KiB，取决于可用配额 |
-| DIRECT TCP | [首档与回退](../crates/usque-transport/src/netstack.rs#L573)为 2 MiB 与 320 KiB，另有系统物理套接字 | 监听、半开、已接受、物理端缓冲和关闭阶段 |
-| L4 与前端中继 | [平台限制](../crates/usque-transport/src/l4/mod.rs#L77)中 Android 32 位、64 位和其他平台的缓冲预算为 24、64、128 MiB | 实际在用量、待处理会话及[双向中继](../crates/usque-transport/src/relay.rs#L18) |
+| 普通平台 TUN 透传 | [传输边界](../crates/voidline-transport/src/netstack.rs#L621)不为每个透传流建立普通代理 TCP socket | 包队列、拥塞与重传、隧道连接数 |
+| 代理用户态 TCP | [首档](../crates/voidline-transport/src/netstack.rs#L72)收 4 + 发 1 MiB，次档收 1 MiB + 发 256 KiB | 已结束的句柄、各档数、配额和拒绝次数 |
+| 控制、DNS 与承载 | [角色选择](../crates/voidline-transport/src/stack_tcp.rs#L153)区分控制和承载，DNS 与普通业务仍走同一路径 | 实测普通和 DNS 各 5 MiB，承载可到 8 MiB，UDP 控制 128 KiB，取决于可用配额 |
+| DIRECT TCP | [首档与回退](../crates/voidline-transport/src/netstack.rs#L573)为 2 MiB 与 320 KiB，另有系统物理套接字 | 监听、半开、已接受、物理端缓冲和关闭阶段 |
+| L4 与前端中继 | [平台限制](../crates/voidline-transport/src/l4/mod.rs#L77)中 Android 32 位、64 位和其他平台的缓冲预算为 24、64、128 MiB | 实际在用量、待处理会话及[双向中继](../crates/voidline-transport/src/relay.rs#L18) |
 
 这些限额分属不同栈和路径。并发上限、流控窗口、预留配额和已写入的物理页各有含义，不能把全部上限相加得到进程常驻内存。
 
@@ -536,7 +536,7 @@
 | Flutter | 订阅全量、命中和补读次数，挂载行数、图标请求在途、压缩缓存及解码缓存字节 | 组件树回落但图片仍在缓存，先区分活动图片与可复用图片 |
 | 桌面与移动系统 | 分进程私有提交、工作集或 PSS、原生堆、图形、相同静默点的趋势 | 活对象归零而工作集不降，继续检查分配器保留、映射文件、共享库和图形资源 |
 
-[代理栈已有部分指标](../crates/usque-transport/src/netstack.rs#L496)，[DIRECT 的 TCP 指标句柄](../crates/usque-transport/src/direct_gateway.rs#L340)当前在测试条件下保留。可复用现有计数，避免新的用户数据采集。若未来需要暴露协议字段，必须遵循追加式字段号和版本兼容规则。
+[代理栈已有部分指标](../crates/voidline-transport/src/netstack.rs#L496)，[DIRECT 的 TCP 指标句柄](../crates/voidline-transport/src/direct_gateway.rs#L340)当前在测试条件下保留。可复用现有计数，避免新的用户数据采集。若未来需要暴露协议字段，必须遵循追加式字段号和版本兼容规则。
 
 ### 9.3 从本机证据到发布前验证
 
@@ -553,21 +553,21 @@
 
 工作环境为 Windows x64、Rust 1.97.1、Python 3.13.3。Flutter 取自本机项目的 `android/local.properties`，对照 CI 固定版 3.44.7、提交 `84fc5cbb223bc12f83d65b647ff8a56caf779ffd`。JVM 实验使用 JBR 25.0.2、Kotlin 2.5.0 编译目标 17，依赖来自本地锁定且 SHA-256 校验通过的 Gradle 缓存。所有软件包测试通过仓库助手使用 `--locked`。
 
-以下命令均使用仓库 Windows 构建助手。表中列的是未加入实验测点的基线结果，共通过 2,173 项，按仓库已有条件忽略 10 项。`usque-transport` 与 `usque-android` 的基线来自按当前跟踪文件创建的研究副本。不同版本的回归套件存在重复覆盖，不将它们重复计入基线。
+以下命令均使用仓库 Windows 构建助手。表中列的是未加入实验测点的基线结果，共通过 2,173 项，按仓库已有条件忽略 10 项。`voidline-transport` 与 `voidline-android` 的基线来自按当前跟踪文件创建的研究副本。不同版本的回归套件存在重复覆盖，不将它们重复计入基线。
 
 | 命令 | 通过 | 忽略 | 范围 |
 | --- | ---: | ---: | --- |
-| `& .\tool\build_windows_rust_release.ps1 -Variant x64-v2 -CargoAction test -Package usque-core` | 443 | 1 | 配置、存储、规则和兼容性 |
-| `& .\tool\build_windows_rust_release.ps1 -Variant x64-v2 -CargoAction test -Package usque-geo` | 45 | 1 | 分类器与离线更新 |
-| `& .\tool\build_windows_rust_release.ps1 -Variant x64-v2 -CargoAction test -Package usque-engine` | 470 | 4 | 桌面服务、诊断和生命周期 |
-| `& .\tool\build_windows_rust_release.ps1 -Variant x64-v2 -CargoAction test -Package usque-transport` | 1,099 | 4 | 1,089 项单元测试和 10 项集成测试 |
-| `& .\tool\build_windows_rust_release.ps1 -Variant x64-v2 -CargoAction test -Package usque-android` | 116 | 0 | Rust 主机适配器 |
+| `& .\tool\build_windows_rust_release.ps1 -Variant x64-v2 -CargoAction test -Package voidline-core` | 443 | 1 | 配置、存储、规则和兼容性 |
+| `& .\tool\build_windows_rust_release.ps1 -Variant x64-v2 -CargoAction test -Package voidline-geo` | 45 | 1 | 分类器与离线更新 |
+| `& .\tool\build_windows_rust_release.ps1 -Variant x64-v2 -CargoAction test -Package voidline-engine` | 470 | 4 | 桌面服务、诊断和生命周期 |
+| `& .\tool\build_windows_rust_release.ps1 -Variant x64-v2 -CargoAction test -Package voidline-transport` | 1,099 | 4 | 1,089 项单元测试和 10 项集成测试 |
+| `& .\tool\build_windows_rust_release.ps1 -Variant x64-v2 -CargoAction test -Package voidline-android` | 116 | 0 | Rust 主机适配器 |
 
 被忽略的基线项需要额外提供的配置、外部服务或实际凭据，未开启。另执行以下锁定构建，为本机研究程序提供 release 库。首条用于当前源码，第二条用于带测点的副本。它们不构成应用发布构建。
 
 ```powershell
-& .\tool\build_windows_rust_release.ps1 -Variant x64-v2 -CargoAction build -Package usque-transport
-& .\tool\build_windows_rust_release.ps1 -Variant x64-v2 -CargoAction build -Package usque-android
+& .\tool\build_windows_rust_release.ps1 -Variant x64-v2 -CargoAction build -Package voidline-transport
+& .\tool\build_windows_rust_release.ps1 -Variant x64-v2 -CargoAction build -Package voidline-android
 ```
 
 Flutter 先执行 `flutter pub get --enforce-lockfile`。副本第一次准备插件链接失败，经仓库 `prepare_windows_plugin_junctions.ps1` 处理后重跑成功。随后使用 `flutter test --no-pub --reporter expanded` 和明确文件列表。堆测量另加 `--enable-vmservice`，保留回环限制与认证。完整文件清单和研究脚本随本地复现包提供。

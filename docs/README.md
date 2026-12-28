@@ -46,7 +46,7 @@ Continuous connection behavior and control compatibility: [English technical ref
 | --- | --- |
 | [Cloud-first development workflow](DEV_WORKFLOW.md) | Lightweight local checks, GitHub Actions compile/debug, golden artifacts and Git workflow / 本地轻量检查、云端编译调试、截图产物与 Git 工作流 |
 | [Contributing](../CONTRIBUTING.md) | Toolchain setup and change-scoped checks / 工具链准备与检查矩阵 |
-| [Voidline developer skills](../plugins/usque-app/README.md) | Install the Codex or Claude Code plugin / 安装 Codex 或 Claude Code 开发插件 |
+| [Voidline developer skills](../plugins/voidline-app/README.md) | Install the Codex or Claude Code plugin / 安装 Codex 或 Claude Code 开发插件 |
 | [Development-machine safety](../CONTRIBUTING.md#development-machines) | Workstation limits, isolation, and evidence requirements / 开发机安全边界与验证要求 |
 | [Implementation progress](IMPLEMENTATION.md) | Source-tree milestones, not proof of a test run / 源码实现进度，不等同于测试通过 |
 | [macOS TUN Agent](MACOS_TUN_AGENT.md) | Integrated root Agent/utun, recovery, service maintenance and release gate / 免订阅 Agent、TUN、恢复与分发验收门槛 |
@@ -62,7 +62,7 @@ Continuous connection behavior and control compatibility: [English technical ref
 | [macOS VPN Gate and TUN follow-up](MACOS_VPN_GATE_TUN_FOLLOWUP.md) | VPN Gate bootstrap path and system TUN validation limits on macOS / macOS 上 VPN Gate 引导路径与系统 TUN 验证边界 |
 | [Routing validation record](ROUTING_VALIDATION.md) | Workstation commands, results and unavailable isolated checks / 分流功能开发机验证与未运行的隔离检查 |
 | [Routing rule limit validation](ROUTING_LIMIT_VALIDATION.md) | 4096 rules per kind, payload sizes, Android handoff, checks and unavailable device validation / 规则上限、载荷大小、Android 跨进程交接、检查与未运行的设备验收 |
-| [GUI development](../apps/usque_gui/README.md) | Editing workflows and native UI conventions / 界面交互与布局约定 |
+| [GUI development](../apps/voidline_gui/README.md) | Editing workflows and native UI conventions / 界面交互与布局约定 |
 | [UI redesign](UI_REDESIGN.md) | Material 3 Expressive system, blue/Monet palette, vector logo, navigation and immediate chain-proxy UX / Material 3 Expressive 体系、蓝色与莫奈配色、矢量 Logo、导航与链式代理即时交互 |
 | [Android TV input validation](ANDROID_TV_INPUT_VALIDATION.md) | D-pad editing, Back handling, automated checks and unavailable device validation / 方向键编辑、返回处理、自动化检查与未运行的设备验收 |
 | [Linux and WSL development](LINUX_DEVELOPMENT.md) | Native tools, debug UI preview, hot reload and checks / Linux 工具、模拟界面预览、热重载与检查 |

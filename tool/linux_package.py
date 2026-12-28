@@ -63,11 +63,11 @@ DESKTOP_FALLBACKS = frozenset(
 )
 # Fedora labels /usr/lib as library data. A systemd daemon belongs under
 # libexec so that the distribution applies its normal service transition.
-AGENT_FILE = "usr/libexec/voidline/usque-agent"
+AGENT_FILE = "usr/libexec/voidline/voidline-agent"
 SERVICE_EXECUTABLES = (
     AGENT_FILE,
-    "usr/lib/voidline/usque-engine",
-    "usr/lib/voidline/usque-update",
+    "usr/lib/voidline/voidline-engine",
+    "usr/lib/voidline/voidline-update",
 )
 SERVICE_FILES = (
     *SERVICE_EXECUTABLES,
@@ -164,9 +164,9 @@ def inspect_bundle(root: Path, architecture: str) -> list[dict[str, object]]:
     required = [
         directory / name
         for name in (
-            "usque",
-            "usque-engine",
-            "usque-update",
+            "voidline",
+            "voidline-engine",
+            "voidline-update",
             "lib/libflutter_linux_gtk.so",
             "lib/libapp.so",
             "data/icudtl.dat",
@@ -174,9 +174,9 @@ def inspect_bundle(root: Path, architecture: str) -> list[dict[str, object]]:
     ]
     if not all(path.is_file() and not path.is_symlink() for path in [agent, *required]):
         raise ValueError("Linux release bundle is incomplete")
-    if not agent.stat().st_mode & stat.S_IXUSR or (directory / "usque-agent").exists():
+    if not agent.stat().st_mode & stat.S_IXUSR or (directory / "voidline-agent").exists():
         raise ValueError("Linux Agent must be an executable under libexec only")
-    if (directory / "usque_ui_preview").exists() or (
+    if (directory / "voidline_ui_preview").exists() or (
         directory / "data/flutter_assets/kernel_blob.bin"
     ).exists():
         raise ValueError("Preview/debug content must not enter a production package")
@@ -366,7 +366,7 @@ def entry(path: Path, name: str) -> dict[str, object]:
 
 def sign_manifest(value: dict[str, object], output: Path, key: Path, *, test_signing: bool) -> None:
     # OpenSSL handles the private key directly; only its public DER is inspected.
-    with tempfile.TemporaryDirectory(prefix="usque-sign-public-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="voidline-sign-public-") as temporary:
         public = Path(temporary) / "public.der"
         run(["openssl", "pkey", "-in", key, "-pubout", "-outform", "DER", "-out", public])
         public_der = public.read_bytes()
@@ -459,7 +459,7 @@ def payload_inventory(directory: Path, *, skip_control: bool = False) -> dict[st
 def inspect_archive(root: Path, archive: Path, architecture: str, package_format: str) -> None:
     """Round-trip each built archive and compare every byte, mode and link."""
     expected = payload_inventory(root, skip_control=True)
-    with tempfile.TemporaryDirectory(prefix="usque-inspect-package-") as directory:
+    with tempfile.TemporaryDirectory(prefix="voidline-inspect-package-") as directory:
         extracted = Path(directory) / "payload"
         extracted.mkdir()
         if package_format == "deb":
@@ -499,7 +499,7 @@ def record_contents(
 
 
 def record(root: Path, version: str, architecture: str, package_format: str) -> str:
-    engine_sha256 = digest(root / "usr/lib/voidline/usque-engine")
+    engine_sha256 = digest(root / "usr/lib/voidline/voidline-engine")
     write(
         root / "etc/voidline/install.json",
         record_contents(version, architecture, package_format, engine_sha256),
@@ -545,8 +545,8 @@ installed_version = release_version(d["version"])
 if "{version}" != "0.0.0" and installed_version > release_version("{version}"):
     raise SystemExit("Voidline version rollback is not supported")
 PY
-  /usr/lib/voidline/usque-update --prepare-remove
-elif [ -e /{AGENT_FILE} ] || [ -e /usr/lib/voidline/usque-agent ]; then
+  /usr/lib/voidline/voidline-update --prepare-remove
+elif [ -e /{AGENT_FILE} ] || [ -e /usr/lib/voidline/voidline-agent ]; then
   echo 'Unrecognized Voidline installation; refusing to overwrite it.' >&2
   exit 1
 fi
@@ -568,10 +568,10 @@ systemctl daemon-reload
 """
 PREREMOVE = """#!/bin/sh
 set -eu
-if [ -x /usr/lib/voidline/usque-update ]; then
+if [ -x /usr/lib/voidline/voidline-update ]; then
   case "${1:-}" in
-    remove|0) /usr/lib/voidline/usque-update --prepare-remove --disable-service ;;
-    *) /usr/lib/voidline/usque-update --prepare-remove ;;
+    remove|0) /usr/lib/voidline/voidline-update --prepare-remove --disable-service ;;
+    *) /usr/lib/voidline/voidline-update --prepare-remove ;;
   esac
 fi
 """
@@ -633,24 +633,24 @@ def rpm_candidate_check(version: str, architecture: str, engine_sha256: str) -> 
 import hashlib, os, stat
 for path, expected in (
     ("/etc/voidline/install.json", "{record_sha256}"),
-    ("/usr/lib/voidline/usque-engine", "{engine_sha256}"),
+    ("/usr/lib/voidline/voidline-engine", "{engine_sha256}"),
 ):
     parent = os.path.dirname(path)
     while parent != "/":
         info = os.lstat(parent)
         if not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
-            raise SystemExit("Untrusted Usque candidate directory")
+            raise SystemExit("Untrusted Voidline candidate directory")
         parent = os.path.dirname(parent)
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     with os.fdopen(fd, "rb") as stream:
         info = os.fstat(fd)
         if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
-            raise SystemExit("Untrusted Usque RPM candidate")
+            raise SystemExit("Untrusted Voidline RPM candidate")
         digest = hashlib.sha256()
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(chunk)
         if digest.hexdigest() != expected:
-            raise SystemExit("Usque RPM candidate does not match this deployment")
+            raise SystemExit("Voidline RPM candidate does not match this deployment")
 PY"""
 
 
@@ -673,7 +673,7 @@ try:
     os.symlink(target, link)
 except FileExistsError:
     if os.readlink(link) != target:
-        raise SystemExit("Conflicting Usque service link")
+        raise SystemExit("Conflicting Voidline service link")
 PY"""
 
 
@@ -730,7 +730,7 @@ def inspect_rpm_metadata(
 def build_rpm(root: Path, output: Path, version: str, architecture: str, temporary: Path) -> None:
     engine_sha256 = record(root, version, architecture, "rpm")
     rpm_arch = ARCHITECTURES[architecture][1]
-    spec = temporary / "usque.spec"
+    spec = temporary / "voidline.spec"
     scripts = rpm_scriptlets(version, architecture, engine_sha256)
     files = [
         "/" + str(path.relative_to(root))
@@ -801,7 +801,7 @@ def build(args: argparse.Namespace) -> None:
     args.output = args.output.resolve()
     dependencies = args.output / "build-tools"
     dependencies.mkdir(exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="usque-linux-package-", dir=args.output) as directory:
+    with tempfile.TemporaryDirectory(prefix="voidline-linux-package-", dir=args.output) as directory:
         temporary = Path(directory)
         root = temporary / "root"
         payload = root / "usr/lib/voidline"
@@ -822,11 +822,11 @@ def build(args: argparse.Namespace) -> None:
         ):
             install_file(ROOT / "packaging/linux" / source, root / target)
         install_file(
-            ROOT / "apps/usque_gui/assets/branding/usque-ui-icon.png",
+            ROOT / "apps/voidline_gui/assets/branding/voidline-ui-icon.png",
             root / "usr/share/icons/hicolor/256x256/apps/io.github.kismetpro.voidline.png",
         )
         install_file(ROOT / "LICENSE.md", root / "usr/share/doc/voidline/copyright")
-        write(root / "usr/bin/voidline", '#!/bin/sh\nexec /usr/lib/voidline/usque "$@"\n', 0o755)
+        write(root / "usr/bin/voidline", '#!/bin/sh\nexec /usr/lib/voidline/voidline "$@"\n', 0o755)
         service = manifest(
             "service",
             version,
@@ -850,7 +850,7 @@ def build(args: argparse.Namespace) -> None:
             appdir / "io.github.kismetpro.voidline.desktop",
         )
         install_file(
-            ROOT / "apps/usque_gui/assets/branding/usque-ui-icon.png",
+            ROOT / "apps/voidline_gui/assets/branding/voidline-ui-icon.png",
             appdir / "io.github.kismetpro.voidline.png",
         )
         appimagetool = download_dependency("appimagetool", args.architecture, dependencies)

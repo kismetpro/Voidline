@@ -18,20 +18,20 @@ python companions/cloudflared/build.py vet
 python companions/cloudflared/build.py build
 python companions/cloudflared/build.py audit
 python companions/cloudflared/build.py notices
-python companions/cloudflared/check.py companions/cloudflared/.build/usque-cloudflared
+python companions/cloudflared/check.py companions/cloudflared/.build/voidline-cloudflared
 python -m unittest discover -s companions/cloudflared -p 'test_*.py'
 ```
 
 The builder downloads a SHA-256-pinned source archive and CA file to
 `.build/` and uses the upstream Go module locks. It applies reviewed hooks to
-a temporary tree and compiles only `cmd/usque-cloudflared`. A missing hook or
+a temporary tree and compiles only `cmd/voidline-cloudflared`. A missing hook or
 digest mismatch stops the build. Set `GOOS` and `GOARCH` for cross-compilation
 and supply `--output` for the destination. Subsequent invocations can use
 `--offline` when the toolchain, modules and verified inputs are cached.
 `test --race` additionally needs a suitable C compiler. The default binary
 lands in `companions/cloudflared/.build/`. Local outputs are unsigned.
 
-`notices` rewrites the [license text](../../apps/usque_gui/assets/licenses/cloudflared.txt)
+`notices` rewrites the [license text](../../apps/voidline_gui/assets/licenses/cloudflared.txt)
 the app shows for the Go modules in all six targets. Run it after changing the
 source pin or toolchain. CI rejects a stale copy. `audit` runs the pinned
 [govulncheck](https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck) on a build
@@ -42,8 +42,8 @@ credentials or network. To start the same connector inside the Engine's
 sandbox, run:
 
 ```sh
-USQUE_TUNNEL_HOST_IMAGE="$PWD/companions/cloudflared/.build/usque-cloudflared" \
-  cargo test --locked -p usque-engine --lib a_real_connector_starts -- --ignored
+VOIDLINE_TUNNEL_HOST_IMAGE="$PWD/companions/cloudflared/.build/voidline-cloudflared" \
+  cargo test --locked -p voidline-engine --lib a_real_connector_starts -- --ignored
 ```
 
 Tests simulate both sides of a private pipe. They exercise the real pinned
@@ -126,7 +126,7 @@ isolated network before claiming compatibility.
 ## Source and attribution
 
 The builder adapts [cloudflared 2026.12.1](https://github.com/cloudflare/cloudflared/tree/95a2e917c062e198555acd6c3f541636cbf0010a)
-under the [Apache License 2.0](LICENSE-cloudflared). The Usque integration
+under the [Apache License 2.0](LICENSE-cloudflared). The Voidline integration
 changes supervisor injection, edge selection, HTTP/2 and QUIC dialers,
 bootstrap transport, configuration size handling and registration checks.
 The unmodified project CLI and its command handlers are excluded.

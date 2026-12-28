@@ -69,7 +69,7 @@ jobs:
         with:
           cache: ${{ !inputs.release }}
       - name: Set Flutter SDK for native tooling
-        run: echo "flutter.sdk=$RUNNER_TEMP/flutter" > apps/usque_gui/android/local.properties
+        run: echo "flutter.sdk=$RUNNER_TEMP/flutter" > apps/voidline_gui/android/local.properties
 
       - name: Compile and test native Rust without system mutations
         run: |
@@ -77,7 +77,7 @@ jobs:
           cargo fmt --all --check
           cargo clippy --workspace --all-targets --locked -- -D warnings
           cargo test --workspace --all-targets --locked
-          cargo build --release --locked --target "${{ matrix.rust_target }}" -p usque-engine -p usque-agent -p usque-update
+          cargo build --release --locked --target "${{ matrix.rust_target }}" -p voidline-engine -p voidline-agent -p voidline-update
 
       - name: Install Go for the Cloudflare Tunnel connector
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -88,11 +88,11 @@ jobs:
       - name: Build the connector and start it inside the Engine sandbox
         run: |
           set -euo pipefail
-          connector="$RUNNER_TEMP/connector/usque-connector-linux-${{ matrix.architecture }}"
+          connector="$RUNNER_TEMP/connector/voidline-connector-linux-${{ matrix.architecture }}"
           mkdir "$RUNNER_TEMP/connector"
           python3 companions/cloudflared/build.py build --output "$connector"
           test_name=tunnel_host::component::tests::a_real_connector_starts_inside_the_platform_sandbox
-          USQUE_TUNNEL_HOST_IMAGE="$connector" \
+          VOIDLINE_TUNNEL_HOST_IMAGE="$connector" \
             cargo test --workspace --lib --locked "$test_name" -- --ignored --exact --color=never |
             tee "$RUNNER_TEMP/connector-test.txt"
           grep -Fx "test $test_name ... ok" "$RUNNER_TEMP/connector-test.txt"
@@ -101,7 +101,7 @@ jobs:
         if: ${{ inputs.release }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: usque-connector-linux-${{ matrix.architecture }}
+          name: voidline-connector-linux-${{ matrix.architecture }}
           path: ${{ runner.temp }}/connector
           if-no-files-found: error
           retention-days: 14
@@ -109,7 +109,7 @@ jobs:
       - name: Build real desktop and separate debug preview
         env:
           RELEASE_BUILD: ${{ inputs.release }}
-        working-directory: apps/usque_gui
+        working-directory: apps/voidline_gui
         run: |
           flutter --suppress-analytics pub get --enforce-lockfile
           dart format --output=none --set-exit-if-changed lib test
@@ -117,16 +117,16 @@ jobs:
           if [[ "$RELEASE_BUILD" == true ]]; then flutter test --no-pub --exclude-tags golden; fi
           flutter build linux --debug --no-pub -t lib/main_preview.dart
           flutter build linux --release --no-pub -t lib/main.dart
-          cmake --build "build/linux/${{ matrix.flutter_arch }}/release" --target usque_linux_socket_test
-          "build/linux/${{ matrix.flutter_arch }}/release/runner/usque_linux_socket_test"
-          cmake --build "build/linux/${{ matrix.flutter_arch }}/release" --target usque_proton_verification_test
-          "build/linux/${{ matrix.flutter_arch }}/release/runner/usque_proton_verification_test"
-          cmake --build "build/linux/${{ matrix.flutter_arch }}/release" --target usque_linux_preferences_test
-          "build/linux/${{ matrix.flutter_arch }}/release/runner/usque_linux_preferences_test"
-          cmake --build "build/linux/${{ matrix.flutter_arch }}/release" --target usque_linux_startup_io_test usque_nm_dns_fixture
-          "build/linux/${{ matrix.flutter_arch }}/release/runner/usque_linux_startup_io_test"
-          USQUE_NM_DNS_FIXTURE="$PWD/build/linux/${{ matrix.flutter_arch }}/release/runner/usque_nm_dns_fixture" \
-            cargo test --locked -p usque-agent --lib private_network_manager_bus -- --ignored
+          cmake --build "build/linux/${{ matrix.flutter_arch }}/release" --target voidline_linux_socket_test
+          "build/linux/${{ matrix.flutter_arch }}/release/runner/voidline_linux_socket_test"
+          cmake --build "build/linux/${{ matrix.flutter_arch }}/release" --target voidline_proton_verification_test
+          "build/linux/${{ matrix.flutter_arch }}/release/runner/voidline_proton_verification_test"
+          cmake --build "build/linux/${{ matrix.flutter_arch }}/release" --target voidline_linux_preferences_test
+          "build/linux/${{ matrix.flutter_arch }}/release/runner/voidline_linux_preferences_test"
+          cmake --build "build/linux/${{ matrix.flutter_arch }}/release" --target voidline_linux_startup_io_test voidline_nm_dns_fixture
+          "build/linux/${{ matrix.flutter_arch }}/release/runner/voidline_linux_startup_io_test"
+          VOIDLINE_NM_DNS_FIXTURE="$PWD/build/linux/${{ matrix.flutter_arch }}/release/runner/voidline_nm_dns_fixture" \
+            cargo test --locked -p voidline-agent --lib private_network_manager_bus -- --ignored
 
       - name: Generate ephemeral compile-only signing identity
         if: ${{ !inputs.release }}
@@ -153,7 +153,7 @@ jobs:
           extra=()
           if [ "$RELEASE_BUILD" != true ]; then extra+=(--test-signing); fi
           python3 tool/linux_package.py \
-            --bundle "apps/usque_gui/build/linux/${{ matrix.flutter_arch }}/release/bundle" \
+            --bundle "apps/voidline_gui/build/linux/${{ matrix.flutter_arch }}/release/bundle" \
             --rust "target/${{ matrix.rust_target }}/release" \
             --output "$RUNNER_TEMP/linux-packages" \
             --architecture "${{ matrix.architecture }}" --version "$version" \
@@ -166,7 +166,7 @@ jobs:
       - name: Retain package validation and exact signed artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ${{ inputs.release && 'usque-release' || 'usque-build' }}-linux-${{ matrix.architecture }}
+          name: ${{ inputs.release && 'voidline-release' || 'voidline-build' }}-linux-${{ matrix.architecture }}
           compression-level: 0
           if-no-files-found: error
           path: |
@@ -190,7 +190,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-flutter
       - name: Test the native Linux baseline in parallel with packaging
-        working-directory: apps/usque_gui
+        working-directory: apps/voidline_gui
         run: |
           flutter --suppress-analytics pub get --enforce-lockfile
           flutter --suppress-analytics test --no-pub --exclude-tags golden --reporter expanded

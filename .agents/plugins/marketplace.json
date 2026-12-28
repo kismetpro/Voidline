@@ -1,14 +1,14 @@
 {
-  "name": "usque-app",
+  "name": "voidline-app",
   "interface": {
-    "displayName": "Usque App"
+    "displayName": "Voidline App"
   },
   "plugins": [
     {
-      "name": "usque-app",
+      "name": "voidline-app",
       "source": {
         "source": "local",
-        "path": "./plugins/usque-app"
+        "path": "./plugins/voidline-app"
       },
       "policy": {
         "installation": "AVAILABLE",

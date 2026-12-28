@@ -27,8 +27,8 @@ by [CONTRIBUTING.md](../CONTRIBUTING.md).
 | Windows Rust lint | `./tool/build_windows_rust_release.ps1 -Variant x64-v2 -CargoAction clippy` | Passed, workspace and all targets, locked dependencies |
 | Windows Rust tests | `./tool/build_windows_rust_release.ps1 -Variant x64-v2 -CargoAction test` | Passed: 963 tests; 2 existing credential-dependent live proxy tests ignored |
 | Native source and notice lock | `python tool/check_openvpn_sources.py` | Passed: all 5 packages, inventories, reviewed patch hashes and application notice |
-| Native test-feature lint | `cargo clippy -p usque-openvpn --all-targets --features interop-test --locked -- -D warnings` | Passed in the helper-initialized Windows native environment |
-| Native memory interoperability | `cargo test -p usque-openvpn --features interop-test --locked` | Passed: 6 tests |
+| Native test-feature lint | `cargo clippy -p voidline-openvpn --all-targets --features interop-test --locked -- -D warnings` | Passed in the helper-initialized Windows native environment |
+| Native memory interoperability | `cargo test -p voidline-openvpn --features interop-test --locked` | Passed: 6 tests |
 | Android Rust lint | `./tool/build_android_rust.ps1 -AbiFilter arm64-v8a -CargoAction clippy` | Passed with the pinned NDK |
 | Python lint | `python -m ruff check tool` | Passed with Ruff 0.16.0 |
 | Python formatting | `python -m ruff format --check tool` | Passed |
@@ -42,7 +42,7 @@ by [CONTRIBUTING.md](../CONTRIBUTING.md).
 | Repository policy | `python tool/check_repository_policy.py` | Passed |
 | Patch whitespace | `git diff --check` | Passed |
 
-The complete Flutter sequence ran in `apps/usque_gui`:
+The complete Flutter sequence ran in `apps/voidline_gui`:
 
 ```powershell
 flutter pub get --enforce-lockfile
@@ -62,9 +62,9 @@ at 200% scale. The Windows Flutter release build passed.
 Android configuration and Kotlin checks ran without installing an APK:
 
 ```powershell
-# In apps/usque_gui, after the locked Flutter resolve above:
+# In apps/voidline_gui, after the locked Flutter resolve above:
 flutter build apk --debug --config-only --no-pub
-# In apps/usque_gui/android:
+# In apps/voidline_gui/android:
 ./gradlew.bat --no-daemon :app:ktlintCheck
 ./gradlew.bat --no-daemon :app:testDebugUnitTest :app:lintDebug
 ```
@@ -90,7 +90,7 @@ change networking. No MSI or release APK was built.
 ## What the deterministic coverage establishes
 
 - The downloaded mirror snapshot was also checked offline using
-  `cargo run -p usque-transport --example vpngate_validate --locked -- target/vpngate-live-directory.json`
+  `cargo run -p voidline-transport --example vpngate_validate --locked -- target/vpngate-live-directory.json`
   in the initialized native environment. All 100 records validated; 83 TCP
   configurations reached the native dial request and 17 UDP configurations were
   classified as unsupported. The validator stops before dialing, so this result
@@ -144,10 +144,10 @@ existing CI continues to require them. Buf was run separately and passed.
 
 | Environment / scope | Status | Remaining evidence |
 | --- | --- | --- |
-| `usque-snapshot-vm` | `not_run` | Real Wintun/WFP, routes, DNS, connected crashes, Engine/Agent restart, cleanup and interface handoff |
-| `usque-android-device` | `not_run` | Device/emulator TUN handoff, process death, Always-on, Lockdown, network switch, reboot and Android TV lifecycle |
-| `usque-network-observer` | `not_run` | Same selected exit for proxied TUN/SOCKS5/HTTP, IPv4/IPv6 and DNS observation, explicit direct exceptions, Gate/WARP loss, failed switching and address changes |
-| `usque-performance-lab` | `not_run` | Sustained throughput, resource limits and latency under TCP loss |
+| `voidline-snapshot-vm` | `not_run` | Real Wintun/WFP, routes, DNS, connected crashes, Engine/Agent restart, cleanup and interface handoff |
+| `voidline-android-device` | `not_run` | Device/emulator TUN handoff, process death, Always-on, Lockdown, network switch, reboot and Android TV lifecycle |
+| `voidline-network-observer` | `not_run` | Same selected exit for proxied TUN/SOCKS5/HTTP, IPv4/IPv6 and DNS observation, explicit direct exceptions, Gate/WARP loss, failed switching and address changes |
+| `voidline-performance-lab` | `not_run` | Sustained throughput, resource limits and latency under TCP loss |
 | Public VPN Gate and controlled OpenVPN 2 server connections | `not_run` | Live server compatibility, availability and long-running renegotiation |
 | Hosted CI, Windows ARM64 and release packaging | `not_run` locally | Hosted target builds and package-specific verification |
 
@@ -178,10 +178,10 @@ root unless another working directory is given.
 | Windows Rust tests | `./tool/build_windows_rust_release.ps1 -Variant x64-v2 -CargoAction test` | 1,047 passed, 0 failed; 3 credential-dependent live network tests ignored |
 | Windows Rust release | `./tool/build_windows_rust_release.ps1 -Variant x64-v2` | Passed, compile only |
 | Android Rust lint | `./tool/build_android_rust.ps1 -AbiFilter arm64-v8a -CargoAction clippy` | Passed |
-| Locked Flutter resolve | `flutter pub get --enforce-lockfile` in `apps/usque_gui` | Passed with Flutter 3.44.7, pinned full commit verified |
-| Android configuration | `flutter build apk --debug --config-only --no-pub` in `apps/usque_gui` | Passed |
-| Kotlin formatting | `./gradlew.bat --no-daemon :app:ktlintCheck` in `apps/usque_gui/android` | Passed |
-| Kotlin unit tests and lint | `./gradlew.bat --no-daemon :app:testDebugUnitTest :app:lintDebug` in `apps/usque_gui/android` | Passed; 190 unit tests, 0 failures/skips; debug JNI rebuilt for all 3 ABIs |
+| Locked Flutter resolve | `flutter pub get --enforce-lockfile` in `apps/voidline_gui` | Passed with Flutter 3.44.7, pinned full commit verified |
+| Android configuration | `flutter build apk --debug --config-only --no-pub` in `apps/voidline_gui` | Passed |
+| Kotlin formatting | `./gradlew.bat --no-daemon :app:ktlintCheck` in `apps/voidline_gui/android` | Passed |
+| Kotlin unit tests and lint | `./gradlew.bat --no-daemon :app:testDebugUnitTest :app:lintDebug` in `apps/voidline_gui/android` | Passed; 190 unit tests, 0 failures/skips; debug JNI rebuilt for all 3 ABIs |
 | Repository policy | `python tool/check_repository_policy.py` | Passed using the bundled Python runtime |
 | Patch whitespace | `git diff --check` | Passed |
 

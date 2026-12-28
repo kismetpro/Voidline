@@ -8,8 +8,8 @@ import json
 from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[1]
-METADATA = {"SOURCE.md", "SOURCE-FILES.sha256", "USQUE-PATCH.md"}
-NOTICE = Path("apps/usque_gui/assets/licenses/vpngate.txt")
+METADATA = {"SOURCE.md", "SOURCE-FILES.sha256", "VOIDLINE-PATCH.md"}
+NOTICE = Path("apps/voidline_gui/assets/licenses/vpngate.txt")
 LICENSE_FILES = {
     "openvpn3": ["LICENSE.md", "LICENSES/MPL-2.0.txt", "openvpn/http/LICENSE_1_0.txt"],
     "mbedtls": ["LICENSE"],
@@ -98,7 +98,7 @@ def check_package(root: Path, package: dict) -> list[str]:
 
 def notice_text(root: Path, packages: list[dict]) -> str:
     result = [
-        "Usque embedded OpenVPN source and license notices\n",
+        "Voidline embedded OpenVPN source and license notices\n",
         "Corresponding source, local patches and reproducible build instructions: "
         "https://github.com/kismetpro/Voidline\n",
         "OpenVPN 3 Core is used under MPL-2.0; Mbed TLS under Apache-2.0. "
@@ -130,7 +130,7 @@ def append_spdx(document: dict, packages: list[dict]) -> dict:
         raise ValueError("expected a Syft SPDX 2.3 document")
     existing = {entry["SPDXID"] for entry in document.get("packages", [])}
     for package in packages:
-        reference = f"SPDXRef-usque-native-{package['name']}"
+        reference = f"SPDXRef-voidline-native-{package['name']}"
         if reference in existing:
             raise ValueError("native SPDX entry already exists")
         document.setdefault("packages", []).append(
@@ -144,7 +144,7 @@ def append_spdx(document: dict, packages: list[dict]) -> dict:
                 "licenseDeclared": package["license"],
                 "copyrightText": "NOASSERTION",
                 "checksums": [{"algorithm": "SHA256", "checksumValue": package["sha256"]}],
-                "sourceInfo": f"Pinned source subset: {package['directory']}/SOURCE-FILES.sha256; local patches: tool/openvpn_sources.json in the matching Usque source revision.",
+                "sourceInfo": f"Pinned source subset: {package['directory']}/SOURCE-FILES.sha256; local patches: tool/openvpn_sources.json in the matching Voidline source revision.",
             }
         )
         document.setdefault("relationships", []).append(

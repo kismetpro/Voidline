@@ -12,7 +12,7 @@ def main() -> int:
     if (
         sys.platform != "darwin"
         or os.geteuid() == 0
-        or os.environ.get("USQUE_DISPOSABLE_MAC") != "1"
+        or os.environ.get("VOIDLINE_DISPOSABLE_MAC") != "1"
         or os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted"
         or os.environ.get("GITHUB_ACTIONS") != "true"
     ):
@@ -21,7 +21,7 @@ def main() -> int:
     with subprocess.Popen(sys.argv[1:], start_new_session=True) as child:  # noqa: S603
         try:
             status = child.wait(
-                timeout=360 if os.environ.get("USQUE_TEST_LIVE_WARP") == "1" else 180
+                timeout=360 if os.environ.get("VOIDLINE_TEST_LIVE_WARP") == "1" else 180
             )
         except subprocess.TimeoutExpired:
             print("TUN test exceeded its local deadline; terminating the test group", flush=True)
@@ -37,11 +37,11 @@ def main() -> int:
                     continue
             status = 124
     if status != 0:
-        agent = Path("/Library/PrivilegedHelperTools/com.usque.agent/usque-agent")
+        agent = Path("/Library/PrivilegedHelperTools/com.voidline.agent/voidline-agent")
         if agent.is_file():
             print("Test FAILED; attempting administrator recovery for the CI runner", flush=True)
             subprocess.run(  # noqa: S603
-                ["/usr/bin/sudo", "-n", "/bin/launchctl", "bootout", "system/com.usque.agent"],
+                ["/usr/bin/sudo", "-n", "/bin/launchctl", "bootout", "system/com.voidline.agent"],
                 check=False,
                 timeout=45,
             )

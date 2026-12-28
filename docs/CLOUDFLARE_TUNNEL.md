@@ -2,15 +2,15 @@
 
 **Experimental.** Host sharing is off by default. The desktop editor can save
 a host without starting it. Starting and automatic provisioning require a
-signed connector matching the installed Usque version, OS and CPU. It is a
+signed connector matching the installed Voidline version, OS and CPU. It is a
 separate download of about 25 MB, published with each release after v0.4.0.
-Download it again after updating Usque. Development builds between releases
+Download it again after updating Voidline. Development builds between releases
 have no matching package, so their download fails. An unsigned development
 binary or a stock cloudflared executable cannot be imported.
 
 桌面端在 **设置 → Cloudflare Tunnel** 管理共享，目前属于实验性功能。可先保存
 配置，保存不会启动。要启动或自动创建云端资源，需先下载与应用版本、系统和架构
-匹配的签名连接器，大小约 25 MB。v0.4.0 之后发布的每个版本都会提供，更新 Usque
+匹配的签名连接器，大小约 25 MB。v0.4.0 之后发布的每个版本都会提供，更新 Voidline
 后需重新下载。两次发布之间的开发版没有对应的连接器，下载会失败。本地编译的
 未签名文件无法导入。关闭窗口并保留
 托盘会维持共享，退出应用会停止共享。停止共享会保留云端配置。删除云端资源
@@ -60,7 +60,7 @@ On the **receiving client**, follow the [private routing and DNS
 guide](ZERO_TRUST_EXPERIMENTAL.md). For the example above, add the private
 route and a suitable rule such as `home.arpa 192.168.20.53` on that Zero
 Trust account. Configure routing and Gateway access in Cloudflare as needed.
-Do not enable mesh inbound solely to use a private Tunnel. Usque does not
+Do not enable mesh inbound solely to use a private Tunnel. Voidline does not
 rewrite organization-wide split tunnels, resolver or Gateway policies.
 
 ## Choose a connection path
@@ -142,7 +142,7 @@ hostnames and email addresses. Treat it as private. Tunnel credentials use
 dedicated system vault records. API tokens are not persisted. Neither
 credential is passed to a command line or process environment. The connector
 uses inherited pipes and its stderr is discarded. On Windows the first start
-registers an empty AppContainer named `Usque.TunnelHost.v1` for your user.
+registers an empty AppContainer named `Voidline.TunnelHost.v1` for your user.
 Uninstalling with user-data removal deletes it. No public diagnostics
 should include raw IPC, the host directory, request data or credentials.
 

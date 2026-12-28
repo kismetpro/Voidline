@@ -1,0 +1,443 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../models/app_models.dart';
+import '../models/network_settings.dart';
+import '../state/app_controller.dart';
+import '../ui/components.dart';
+import '../ui/voidline_theme.dart';
+import 'controller_selector.dart';
+
+/// Desktop shortcuts to the confirmed network configuration.
+///
+/// These switches express the saved preference, never an inferred runtime
+/// state. Each save starts from the latest confirmed profile and patches only
+/// its own field, so drafts held by another settings page remain untouched.
+class HomeDesktopControls extends StatefulWidget {
+  const HomeDesktopControls({
+    required this.controller,
+    this.fill = false,
+    super.key,
+  });
+
+  final AppController controller;
+  final bool fill;
+
+  @override
+  State<HomeDesktopControls> createState() => _HomeDesktopControlsState();
+}
+
+typedef _ControlsView = ({
+  String catalogId,
+  bool locked,
+  bool tunnel,
+  bool tunnelSupported,
+  bool systemProxySupported,
+  bool http,
+  bool systemProxy,
+  String? failure,
+  bool unconfirmed,
+  bool reconnect,
+});
+
+class _HomeDesktopControlsState extends State<HomeDesktopControls> {
+  bool _saving = false;
+  String? _saveFailure;
+  NetworkSettingsState? _fallbackSettingsState;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_clearConfirmedFallback);
+  }
+
+  @override
+  void didUpdateWidget(covariant HomeDesktopControls oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_clearConfirmedFallback);
+      widget.controller.addListener(_clearConfirmedFallback);
+      _saveFailure = null;
+      _fallbackSettingsState = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_clearConfirmedFallback);
+    super.dispose();
+  }
+
+  void _clearConfirmedFallback() {
+    if (_saveFailure == null || !mounted) return;
+    final settings = widget.controller.networkSettings.state;
+    final newOperation =
+        settings?.operationId != _fallbackSettingsState?.operationId ||
+        settings?.sourceEpoch != _fallbackSettingsState?.sourceEpoch;
+    if (settings?.persisted == true &&
+        settings?.operationId != null &&
+        newOperation) {
+      setState(() {
+        _saveFailure = null;
+        _fallbackSettingsState = null;
+      });
+    }
+  }
+
+  bool _locked(AppController app) => app.networkShortcutsLocked;
+
+  _ControlsView _view(AppController app) {
+    final profile = app.activeProfile;
+    final settings = app.networkSettings;
+    final state = settings.state;
+    final failed = settings.state?.status == NetworkSettingsApplyStatus.failed;
+    final unknown =
+        settings.unconfirmed ||
+        settings.state?.operationId != null &&
+            settings.state?.status == NetworkSettingsApplyStatus.unknown;
+    final deferredFailure =
+        app.snapshot.isConnected &&
+        state?.operationId != null &&
+        state?.persisted == true &&
+        state?.status == NetworkSettingsApplyStatus.deferred &&
+        state?.errorCode != null;
+    return (
+      catalogId: app.strings.catalogId,
+      locked: _locked(app),
+      tunnel: profile.frontends.tunnel,
+      tunnelSupported: app.tunnelOutputSupported,
+      systemProxySupported: app.systemProxyOutputSupported,
+      http: profile.frontends.http,
+      systemProxy: profile.proxy.systemProxy,
+      failure:
+          failed || unknown || deferredFailure || settings.saveError != null
+          ? app.networkSettingsMessage
+          : null,
+      unconfirmed: settings.canRefresh,
+      reconnect: app.networkSettingsCanReconnect,
+    );
+  }
+
+  Future<void> _save(VoidlineProfile profile, List<String> fields) async {
+    final app = widget.controller;
+    if (_saving || _locked(app)) return;
+    final previousError = app.lastError;
+    setState(() {
+      _saving = true;
+      _saveFailure = null;
+      _fallbackSettingsState = null;
+    });
+    try {
+      final confirmed = await app.saveNetwork(profile, changedFields: fields);
+      if (!mounted) return;
+      if (!confirmed) {
+        setState(() {
+          // Authoritative failures already rebuild through the selector. Do
+          // not retain a duplicate that could outlive a later settings save.
+          _saveFailure = _view(app).failure != null
+              ? null
+              : (app.lastError != previousError ? app.lastError : null) ??
+                    app.strings.get('settings_save_failed');
+          _fallbackSettingsState = app.networkSettings.state;
+        });
+      }
+    } on Object {
+      if (mounted) {
+        setState(() {
+          _saveFailure = _view(app).failure != null
+              ? null
+              : app.strings.get('settings_unknown');
+          _fallbackSettingsState = app.networkSettings.state;
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  void _tunnel(bool enabled) {
+    final profile = widget.controller.activeProfile;
+    if (profile.frontends.tunnel == enabled) return;
+    unawaited(
+      _save(
+        profile.copyWith(
+          frontends: profile.frontends.copyWith(tunnel: enabled),
+        ),
+        const ['frontends.tunnel'],
+      ),
+    );
+  }
+
+  void _systemProxy(bool enabled) {
+    final profile = widget.controller.activeProfile;
+    if (profile.proxy.systemProxy == enabled ||
+        enabled && !profile.frontends.http) {
+      return;
+    }
+    unawaited(
+      _save(
+        profile.copyWith(proxy: profile.proxy.copyWith(systemProxy: enabled)),
+        const ['proxy.system_proxy'],
+      ),
+    );
+  }
+
+  Future<void> _refresh() async {
+    if (_saving) return;
+    setState(() {
+      _saving = true;
+      _saveFailure = null;
+    });
+    try {
+      await widget.controller.networkSettings.refresh(requireRuntime: true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ControllerSelector<_ControlsView>(
+    controller: widget.controller,
+    selector: _view,
+    builder: (context, view) {
+      final strings = widget.controller.strings;
+      final enabled = !_saving && !view.locked;
+      final failure = view.failure ?? _saveFailure;
+      final desktop =
+          defaultTargetPlatform == TargetPlatform.windows ||
+          defaultTargetPlatform == TargetPlatform.linux ||
+          defaultTargetPlatform == TargetPlatform.macOS;
+      final controls = <Widget>[
+        _OutputControl(
+          title: strings.tunnelOutputLabel(Theme.of(context).platform),
+          icon: LucideIcons.ethernetPort,
+          details: Text(
+            strings.get(
+              view.tunnelSupported
+                  ? 'home_tun_hint'
+                  : defaultTargetPlatform == TargetPlatform.macOS
+                  ? 'macos_output_unavailable'
+                  : 'linux_output_unavailable',
+            ),
+          ),
+          switchKey: const ValueKey('home-tun-switch'),
+          value: view.tunnel,
+          onChanged: enabled && (view.tunnelSupported || view.tunnel)
+              ? _tunnel
+              : null,
+        ),
+        if (desktop)
+          _OutputControl(
+            title: strings.get('home_system_proxy'),
+            icon: LucideIcons.monitorCog,
+            details: Text(
+              strings.get(
+                !view.systemProxySupported
+                    ? defaultTargetPlatform == TargetPlatform.macOS
+                          ? 'macos_proxy_agent_required'
+                          : 'linux_proxy_unavailable'
+                    : !view.http && !view.systemProxy
+                    ? 'home_system_proxy_requires_http'
+                    : 'home_system_proxy_hint',
+              ),
+            ),
+            switchKey: const ValueKey('home-system-proxy-switch'),
+            value: view.systemProxy,
+            onChanged:
+                enabled &&
+                    (view.systemProxySupported || view.systemProxy) &&
+                    (view.http || view.systemProxy)
+                ? _systemProxy
+                : null,
+          ),
+      ];
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final stacked =
+                  constraints.maxWidth < 620 ||
+                  MediaQuery.textScalerOf(context).scale(14) > 21;
+              if (stacked) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var index = 0; index < controls.length; index++) ...[
+                      if (index > 0)
+                        if (widget.fill)
+                          const SizedBox(height: VoidlineSpace.xs)
+                        else
+                          Divider(
+                            height: 1,
+                            color: VoidlineTokens.of(context).hairline,
+                          ),
+                      if (widget.fill)
+                        Material(
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.surfaceContainerLowest,
+                          borderRadius: BorderRadius.circular(
+                            VoidlineRadii.card,
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            child: controls[index],
+                          ),
+                        )
+                      else
+                        controls[index],
+                    ],
+                  ],
+                );
+              }
+              return IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var index = 0; index < controls.length; index++) ...[
+                      if (index > 0)
+                        VerticalDivider(
+                          width: 25,
+                          thickness: 1,
+                          color: VoidlineTokens.of(context).hairline,
+                        ),
+                      Expanded(child: controls[index]),
+                    ],
+                  ],
+                ),
+              );
+            },
+          ),
+          if (failure != null)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(
+                start: _OutputControl.textIndent,
+                top: VoidlineSpace.xs,
+                bottom: VoidlineSpace.xs,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      failure,
+                      key: const ValueKey('home-controls-error'),
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ),
+                  if (view.unconfirmed)
+                    TextButton(
+                      key: const ValueKey('home-controls-refresh'),
+                      onPressed: _saving ? null : () => unawaited(_refresh()),
+                      style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                      child: Text(strings.get('settings_refresh')),
+                    )
+                  else if (view.reconnect)
+                    TextButton(
+                      key: const ValueKey('home-controls-reconnect'),
+                      onPressed: enabled ? widget.controller.retry : null,
+                      style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                      child: Text(strings.get('settings_reconnect')),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      );
+    },
+  );
+}
+
+/// One output row: an icon tile that lights with the switch, the title and a
+/// muted line in one text column, and the switch centred on the whole row.
+class _OutputControl extends StatelessWidget {
+  const _OutputControl({
+    required this.title,
+    required this.icon,
+    required this.details,
+    required this.switchKey,
+    required this.value,
+    required this.onChanged,
+  });
+
+  /// Horizontal inset, icon tile and its gap.
+  static const double textIndent = 12 + 36 + 12;
+
+  final String title;
+  final IconData icon;
+  final Widget details;
+  final Key switchKey;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final lit = value;
+    final label = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        RowLeadingIcon(icon, emphasized: lit),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      title,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: theme.colorScheme.onSurface,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 2),
+              DefaultTextStyle.merge(
+                style: theme.textTheme.bodySmall?.copyWith(color: muted),
+                child: details,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+    final change = onChanged;
+    return MergeSemantics(
+      child: InkWell(
+        onTap: change == null ? null : () => change(!value),
+        mouseCursor: change == null
+            ? SystemMouseCursors.basic
+            : SystemMouseCursors.click,
+        hoverColor: theme.colorScheme.primary.withValues(alpha: .08),
+        canRequestFocus: false,
+        excludeFromSemantics: true,
+        borderRadius: BorderRadius.circular(VoidlineRadii.card - 4),
+        child: Padding(
+          padding: const EdgeInsets.all(VoidlineSpace.s),
+          child: Row(
+            children: [
+              Expanded(child: label),
+              const SizedBox(width: VoidlineSpace.xs),
+              Switch(key: switchKey, value: value, onChanged: change),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -2,7 +2,7 @@
 
 // Anti-aliased shapes for the setup window's custom-drawn controls. Pure:
 // shapes render into a top-down 32-bit DIB buffer that Win32 code blits,
-// after which it draws text natively. Mirrors crates/usque-uninstall/src/paint.rs.
+// after which it draws text natively. Mirrors crates/voidline-uninstall/src/paint.rs.
 
 #include <windows.h>
 
@@ -14,7 +14,7 @@
 #include "setup_tokens.h"
 #include "state.h"
 
-namespace usque::setup::paint {
+namespace voidline::setup::paint {
 
 struct Rgb {
   std::uint8_t r = 0, g = 0, b = 0;
@@ -335,4 +335,4 @@ class BarMotion {
   unsigned held_ms_ = 0, clock_ms_ = 0;
 };
 
-}  // namespace usque::setup::paint
+}  // namespace voidline::setup::paint

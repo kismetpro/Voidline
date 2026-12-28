@@ -1,5 +1,5 @@
 name: Bug report
-description: Report a reproducible, non-security defect in Usque.
+description: Report a reproducible, non-security defect in Voidline.
 title: "bug: "
 labels:
   - bug

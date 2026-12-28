@@ -30,7 +30,7 @@ def macho(
             "<II16sQQQQIIII", 0x19, 152, b"__TEXT", 0, pos + 1, 0, pos + 1, 5, 5, 1, 0
         )
         command += struct.pack(
-            "<16s16sQQ8I", b"__usque_tun", b"__TEXT", pos, 1, pos, 0, 0, 0, 0, 0, 0, 0
+            "<16s16sQQ8I", b"__voidline_tun", b"__TEXT", pos, 1, pos, 0, 0, 0, 0, 0, 0, 0
         )
         commands += 1
         payload = b"\x01"
@@ -89,7 +89,7 @@ def flutter_fixture(app: Path, architecture="arm64") -> None:
 
 
 def prototype_fixture(app: Path, architecture="arm64") -> None:
-    write(app / "Contents/MacOS/usque-macos-control", macho(architecture))
+    write(app / "Contents/MacOS/voidline-macos-control", macho(architecture))
     for suffix, name in macos_package.PROVIDERS.items():
         path = app / (
             f"Contents/Library/SystemExtensions/{macos_package.IDENTIFIER}."
@@ -139,7 +139,7 @@ class MacOSPackageTests(unittest.TestCase):
                 events = []
                 signed = sign("arm64", hashlib.sha256(leaf).hexdigest())
                 self.assertEqual(events, ["--force", "--verify", "--display"])
-                self.assertEqual(signed.name, "usque-connector-macos-arm64")
+                self.assertEqual(signed.name, "voidline-connector-macos-arm64")
                 self.assertEqual(signed.read_bytes(), source.read_bytes())
                 signed.unlink()
                 for arch, fingerprint in (("arm64", "f" * 64), ("x86_64", "f" * 64)):
@@ -178,7 +178,7 @@ class MacOSPackageTests(unittest.TestCase):
             info = plistlib.loads((packaged / "Contents/Info.plist").read_bytes())
             self.assertEqual(info["CFBundleShortVersionString"], "0.3.6")
             self.assertEqual(info["CFBundleVersion"], "32")
-            self.assertEqual(info["UsqueReleaseVersion"], "0.3.6-beta.1")
+            self.assertEqual(info["VoidlineReleaseVersion"], "0.3.6-beta.1")
             self.assertEqual(
                 macos_release.check_source(packaged, "arm64", "v0.3.6-beta.1", "32"),
                 "voidline-v0.3.6-beta.1-macos-arm64.dmg",
@@ -190,8 +190,8 @@ class MacOSPackageTests(unittest.TestCase):
                 ):
                     macos_release.check_source(packaged, "arm64", tag, build)
             self.assertFalse((packaged / "Contents/Library/SystemExtensions").exists())
-            self.assertTrue((packaged / "Contents/Helpers/usque-agent").is_file())
-            (packaged / "Contents/Helpers/usque-agent").unlink()
+            self.assertTrue((packaged / "Contents/Helpers/voidline-agent").is_file())
+            (packaged / "Contents/Helpers/voidline-agent").unlink()
             with self.assertRaises(ValueError):
                 macos_package.inspect_bundle(packaged, "arm64")
 
@@ -312,19 +312,19 @@ class MacOSPackageTests(unittest.TestCase):
             prototype_fixture(prototype)
             engine.write_bytes(macho())
             # Existing GUI builds sometimes carry an old Engine in Resources.
-            write(source / "Contents/Resources/usque-engine", b"old engine")
+            write(source / "Contents/Resources/voidline-engine", b"old engine")
             destination = root / "Voidline.app"
             with patch.object(macos_package, "run", return_value=""):
                 reports = macos_package.assemble_app(
                     source, engine, prototype, destination, "arm64", "0.3.3", "29"
                 )
             self.assertEqual(len(reports), 9)
-            compatibility = destination / "Contents/Resources/usque-engine"
+            compatibility = destination / "Contents/Resources/voidline-engine"
             self.assertTrue(compatibility.is_symlink())
             self.assertEqual(compatibility.resolve().parent.name, "MacOS")
             self.assertEqual(compatibility.read_bytes(), engine.read_bytes())
-            self.assertTrue((destination / "Contents/Helpers/usque-macos-control").is_file())
-            write(destination / "Contents/Helpers/usque-macos-control", macho("x86_64"))
+            self.assertTrue((destination / "Contents/Helpers/voidline-macos-control").is_file())
+            write(destination / "Contents/Helpers/voidline-macos-control", macho("x86_64"))
             with self.assertRaises(ValueError):
                 macos_package.inspect_bundle(destination, "arm64")
 
@@ -360,9 +360,9 @@ class MacOSPackageTests(unittest.TestCase):
             info_path = output / "Voidline.app/Contents/Info.plist"
             info = plistlib.loads(info_path.read_bytes())
             for key in (
-                "UsqueProductionCapable",
-                "UsqueAutomaticInstallationEnabled",
-                "UsqueSignedPrototype",
+                "VoidlineProductionCapable",
+                "VoidlineAutomaticInstallationEnabled",
+                "VoidlineSignedPrototype",
             ):
                 for value in (True, 0, None):
                     with self.subTest(key=key, value=value):
@@ -418,7 +418,7 @@ class MacOSPackageTests(unittest.TestCase):
                 self.assertFalse(manifest["automatic_installation_enabled"])
                 packaged = root / "output/Voidline.app"
                 self.assertEqual(
-                    (packaged / "Contents/Helpers/usque-maintenance").read_bytes(),
+                    (packaged / "Contents/Helpers/voidline-maintenance").read_bytes(),
                     maintenance.read_bytes(),
                 )
                 other = "arm64" if architecture == "x86_64" else "x86_64"
@@ -440,10 +440,10 @@ class MacOSPackageTests(unittest.TestCase):
 
     def test_stale_proton_browser_outputs_are_rejected_before_copy_or_signing(self) -> None:
         for relative, directory_artifact in (
-            ("Contents/Helpers/UsqueProtonVerification.app", True),
+            ("Contents/Helpers/VoidlineProtonVerification.app", True),
             ("Contents/Frameworks/Chromium Embedded Framework.framework", True),
-            ("Contents/Frameworks/UsqueProtonVerification Helper (Renderer).app", True),
-            ("Contents/MacOS/UsqueProtonVerification", False),
+            ("Contents/Frameworks/VoidlineProtonVerification Helper (Renderer).app", True),
+            ("Contents/MacOS/VoidlineProtonVerification", False),
         ):
             with (
                 self.subTest(artifact=relative),
@@ -485,13 +485,13 @@ class MacOSPackageTests(unittest.TestCase):
                 macos_package.assemble_app(
                     source, engine, prototype, destination, "arm64", "0.3.3", "29"
                 )
-            stale = destination / "Contents/Helpers/UsqueProtonVerification.app"
+            stale = destination / "Contents/Helpers/VoidlineProtonVerification.app"
             stale.mkdir()
             with self.assertRaisesRegex(ValueError, "stale browser artifacts"):
                 macos_package.inspect_bundle(destination, "arm64")
             stale.rmdir()
             for path in macos_package.required_files(destination):
-                if path.parent.name == "MacOS" or path.name == "usque-macos-control":
+                if path.parent.name == "MacOS" or path.name == "voidline-macos-control":
                     for mode in (0o644, 0o744, 0o645):
                         path.chmod(mode)
                         with self.subTest(non_executable=path.name, mode=mode):
@@ -503,7 +503,7 @@ class MacOSPackageTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             app = Path(directory) / "Voidline.app"
             flutter_fixture(app, "x86_64")
-            write(app / "Contents/MacOS/usque-engine", macho("x86_64"))
+            write(app / "Contents/MacOS/voidline-engine", macho("x86_64"))
             nested = app / "Contents/Helpers/Fixture.app"
             write(
                 nested / "Contents/Info.plist",
@@ -527,7 +527,7 @@ class MacOSPackageTests(unittest.TestCase):
             signed = [args[-1] for args in operations if "--sign" in args]
             self.assertNotIn(app / "Contents/MacOS/Voidline", signed)
             self.assertNotIn(principal, signed)
-            self.assertLess(signed.index(app / "Contents/MacOS/usque-engine"), signed.index(app))
+            self.assertLess(signed.index(app / "Contents/MacOS/voidline-engine"), signed.index(app))
             self.assertLess(signed.index(nested / "Contents/MacOS/sidecar"), signed.index(nested))
             self.assertLess(signed.index(nested), signed.index(app))
             self.assertEqual(operations[-1], ["codesign", "--verify", "--strict", "--deep", app])

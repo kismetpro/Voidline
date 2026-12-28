@@ -2,27 +2,27 @@
 # Only for fresh GitHub-hosted Macs. Build as the ordinary user before calling this script.
 set -euo pipefail
 [[ ${GITHUB_ACTIONS:-} == true && ${RUNNER_ENVIRONMENT:-} == github-hosted &&
-   ${USQUE_DISPOSABLE_MAC:-} == 1 && $(uname -s) == Darwin && $(id -u) != 0 ]]
+   ${VOIDLINE_DISPOSABLE_MAC:-} == 1 && $(uname -s) == Darwin && $(id -u) != 0 ]]
 [[ $# == 3 ]]
 umask 077
 engine=$1
 agent=$2
 test_binary=$3
-installed='/Library/PrivilegedHelperTools/com.usque.agent'
-journal='/Library/Application Support/Usque/Agent'
+installed='/Library/PrivilegedHelperTools/com.voidline.agent'
+journal='/Library/Application Support/Voidline/Agent'
 test ! -e "$installed"
 test ! -e "$journal"
 sudo -n true
 arch=$(uname -m)
 bash tool/build_macos_agent_maintenance.sh "$arch"
-fixture=$(mktemp -d /private/tmp/usque-engine-e2e.XXXXXX)
+fixture=$(mktemp -d /private/tmp/voidline-engine-e2e.XXXXXX)
 contents="$fixture/Voidline.app/Contents"
 mkdir -p "$contents/MacOS" "$contents/Helpers"
-cp "$engine" "$contents/MacOS/usque-engine"
-cp "$agent" "$contents/Helpers/usque-agent"
-maintenance="$contents/Helpers/usque-agent-maintenance"
-cp "build/macos-agent/$arch/usque-agent-maintenance" "$maintenance"
-for file in "$contents/MacOS/usque-engine" "$contents/Helpers/usque-agent" "$maintenance"; do
+cp "$engine" "$contents/MacOS/voidline-engine"
+cp "$agent" "$contents/Helpers/voidline-agent"
+maintenance="$contents/Helpers/voidline-agent-maintenance"
+cp "build/macos-agent/$arch/voidline-agent-maintenance" "$maintenance"
+for file in "$contents/MacOS/voidline-engine" "$contents/Helpers/voidline-agent" "$maintenance"; do
   codesign --force --options runtime --sign - "$file"
 done
 
@@ -35,11 +35,11 @@ cleanup() {
   trap - EXIT
   set +e
   if [[ $daemon_started == true ]]; then
-    sudo -n launchctl bootout system/com.usque.agent || result=1
+    sudo -n launchctl bootout system/com.voidline.agent || result=1
     # The deadline supervisor handles recovery after the daemon releases its lock.
   fi
-  if (( result != 0 )) && [[ ${USQUE_TEST_LIVE_WARP:-} != 1 ]]; then
-    python3 tool/macos_tun_engine_failure.py "$fixture" "$installed/usque-engine"
+  if (( result != 0 )) && [[ ${VOIDLINE_TEST_LIVE_WARP:-} != 1 ]]; then
+    python3 tool/macos_tun_engine_failure.py "$fixture" "$installed/voidline-engine"
   fi
   if [[ -f "$keychain" ]]; then
     security default-keychain -d user -s "$original_default" || result=1
@@ -66,15 +66,15 @@ security unlock-keychain -p "$password" "$keychain"
 security list-keychains -d user -s "$keychain"
 security default-keychain -d user -s "$keychain"
 unset password
-export USQUE_TEST_KEYCHAIN="$keychain"
-export USQUE_TEST_DIRECTORY="$fixture"
+export VOIDLINE_TEST_KEYCHAIN="$keychain"
+export VOIDLINE_TEST_DIRECTORY="$fixture"
 iface=$(route -n get -inet default | awk '$1 == "interface:" { print $2 }')
-USQUE_TEST_PHYSICAL_V4=$(ipconfig getifaddr "$iface")
-export USQUE_TEST_PHYSICAL_V4
-if [[ ${USQUE_TEST_LIVE_WARP:-} == 1 ]]; then
+VOIDLINE_TEST_PHYSICAL_V4=$(ipconfig getifaddr "$iface")
+export VOIDLINE_TEST_PHYSICAL_V4
+if [[ ${VOIDLINE_TEST_LIVE_WARP:-} == 1 ]]; then
   scenarios=(live_warp_connect_disconnect_and_exit)
 else
-  test -x "$USQUE_TEST_PEER"
+  test -x "$VOIDLINE_TEST_PEER"
   scenarios=(failed_endpoint_disconnect_and_exit connected_peer_loss_disconnect_and_exit unanswered_h3_handshake_disconnect_and_exit)
 fi
 for scenario in "${scenarios[@]}"; do

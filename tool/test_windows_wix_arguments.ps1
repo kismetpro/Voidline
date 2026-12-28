@@ -12,7 +12,7 @@ $ErrorActionPreference = "Stop"
 $repositoryRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot ".."))
 $temporaryBase = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\') + '\'
 # Include spaces to exercise path argument quoting as well as the encoded value.
-$temporaryRoot = Join-Path $temporaryBase "Usque Wix Arguments $([guid]::NewGuid().ToString('N'))"
+$temporaryRoot = Join-Path $temporaryBase "Voidline Wix Arguments $([guid]::NewGuid().ToString('N'))"
 New-Item -ItemType Directory -Path $temporaryRoot | Out-Null
 $previousArgumentPassing = Get-Variable PSNativeCommandArgumentPassing -ValueOnly -ErrorAction SilentlyContinue
 $modes = if ($null -eq $previousArgumentPassing) { @("Legacy") } else { @("Legacy", "Standard", "Windows") }
@@ -24,7 +24,7 @@ try {
     $payload = Join-Path $temporaryRoot "payload"
     New-Item -ItemType Directory -Path (Join-Path $payload "data") -Force | Out-Null
     $fixture = Join-Path $repositoryRoot "third_party/wintun-0.14.1/wintun/bin/$wintunArchitecture/wintun.dll"
-    foreach ($name in @("usque.exe", "usque-engine.exe", "usque-agent.exe", "usque-uninstall.exe", "usque-update.exe", "wintun.dll")) {
+    foreach ($name in @("voidline.exe", "voidline-engine.exe", "voidline-agent.exe", "voidline-uninstall.exe", "voidline-update.exe", "wintun.dll")) {
         Copy-Item -LiteralPath $fixture -Destination (Join-Path $payload $name)
     }
     Copy-Item -LiteralPath (Join-Path $repositoryRoot "LICENSE.md") -Destination (Join-Path $payload "data/LICENSE.md")
@@ -52,16 +52,16 @@ try {
             "-define", "ProductCode=$productCode",
             "-define", "Variant=$Variant",
             "-define", "SignerSha256=$("0" * 64)",
-            "-define", "IconPath=$(Join-Path $repositoryRoot 'assets/branding/usque-app-icon.ico')",
+            "-define", "IconPath=$(Join-Path $repositoryRoot 'assets/branding/voidline-app-icon.ico')",
             "-define", "LicensePath=$(Join-Path $repositoryRoot 'packaging/windows/LICENSE.rtf')",
-            "-define", "UsqueLocalizationPath=$include",
-            "-define", "UsqueQuietUninstallScript=$encodedScript",
+            "-define", "VoidlineLocalizationPath=$include",
+            "-define", "VoidlineQuietUninstallScript=$encodedScript",
             "-culture", "en-US",
             "-intermediateFolder", (Join-Path $modeRoot "wix"),
             "-pdbtype", "none",
             "-out", $output,
-            "packaging/windows/Usque.wxs",
-            "packaging/windows/UsqueUI.wxs"
+            "packaging/windows/Voidline.wxs",
+            "packaging/windows/VoidlineUI.wxs"
         )
         & dotnet tool run wix -- @arguments
         if ($LASTEXITCODE -ne 0) { throw "WiX argument transport failed for $Variant/$mode." }

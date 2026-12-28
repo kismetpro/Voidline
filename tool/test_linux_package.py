@@ -85,16 +85,16 @@ class LinuxPackageTests(unittest.TestCase):
             root = Path(directory)
             payload = root / "usr/lib/voidline"
             for name in (
-                "usque",
-                "usque-engine",
-                "usque-update",
+                "voidline",
+                "voidline-engine",
+                "voidline-update",
                 "lib/libflutter_linux_gtk.so",
                 "lib/libapp.so",
                 "data/icudtl.dat",
             ):
                 linux_package.write(payload / name, "fixture")
             agent = root / linux_package.AGENT_FILE
-            old = payload / "usque-agent"
+            old = payload / "voidline-agent"
             linux_package.write(old, "fixture", 0o755)
             with self.assertRaisesRegex(ValueError, "incomplete"):
                 linux_package.inspect_bundle(root, "amd64")
@@ -115,7 +115,7 @@ class LinuxPackageTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             payload = root / "bundle"
-            linux_package.write(payload / "usque", "\x7fELFinert")
+            linux_package.write(payload / "voidline", "\x7fELFinert")
             secret = root / "libsecret-1.so.0"
             secret.write_bytes(b"\x7fELFsecret")
             gtk = root / "libgtk-3.so.0"
@@ -140,7 +140,7 @@ class LinuxPackageTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             payload = root / "bundle"
-            linux_package.write(payload / "usque", "\x7fELFinert")
+            linux_package.write(payload / "voidline", "\x7fELFinert")
             optional = {
                 "libwayland-client.so.0",
                 "libwayland-cursor.so.0",
@@ -188,7 +188,7 @@ class LinuxPackageTests(unittest.TestCase):
 
     @unittest.skipUnless(sys.platform == "linux", "Linux AppRun fixture")
     def test_apprun_uses_only_individually_missing_desktop_libraries(self) -> None:
-        with tempfile.TemporaryDirectory(prefix="usque appdir ") as directory:
+        with tempfile.TemporaryDirectory(prefix="voidline appdir ") as directory:
             appdir = Path(directory)
             payload = appdir / "usr/lib/voidline"
             launcher = appdir / "AppRun"
@@ -207,7 +207,7 @@ class LinuxPackageTests(unittest.TestCase):
                     0o755,
                 )
                 linux_package.write(
-                    payload / "usque", '#!/bin/sh\nprintf "%s\\n" "$LD_LIBRARY_PATH"\n', 0o755
+                    payload / "voidline", '#!/bin/sh\nprintf "%s\\n" "$LD_LIBRARY_PATH"\n', 0o755
                 )
                 for name in linux_package.DESKTOP_FALLBACKS:
                     linux_package.write(payload / "fallback" / name / name, "fallback")
@@ -269,13 +269,13 @@ class LinuxPackageTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("sh"), "POSIX shell required for inert launcher fixture")
     def test_apprun_limits_schema_path_and_keeps_host_desktop_data_search(self) -> None:
-        with tempfile.TemporaryDirectory(prefix="usque appdir ") as directory:
+        with tempfile.TemporaryDirectory(prefix="voidline appdir ") as directory:
             appdir = Path(directory)
             linux_package.install_file(
                 linux_package.ROOT / "packaging/linux/AppRun", appdir / "AppRun", 0o755
             )
             linux_package.write(
-                appdir / "usr/lib/voidline/usque",
+                appdir / "usr/lib/voidline/voidline",
                 '#!/bin/sh\nprintf "%s\\n" "$GSETTINGS_SCHEMA_DIR" "$GTK_DATA_PREFIX" '
                 '"$XDG_DATA_DIRS" "$@"\n',
                 0o755,
@@ -298,8 +298,8 @@ class LinuxPackageTests(unittest.TestCase):
     def test_distribution_ownership_accepts_usr_merge_and_rejects_missing_or_ambiguous_files(
         self,
     ) -> None:
-        source = Path("/usr/lib/usque-inert-fixture.so.1")
-        output = "libfixture1:amd64: /lib/usque-inert-fixture.so.1\n"
+        source = Path("/usr/lib/voidline-inert-fixture.so.1")
+        output = "libfixture1:amd64: /lib/voidline-inert-fixture.so.1\n"
         with patch.object(
             linux_package,
             "run",
@@ -309,7 +309,7 @@ class LinuxPackageTests(unittest.TestCase):
                 linux_package.distribution_owners({source}), {source: "libfixture1:amd64"}
             )
             self.assertEqual(query.call_args.args[0][:2], ["dpkg-query", "--search"])
-        for response in ("", output + "libother1:amd64: /usr/lib/usque-inert-fixture.so.1\n"):
+        for response in ("", output + "libother1:amd64: /usr/lib/voidline-inert-fixture.so.1\n"):
             with (
                 patch.object(linux_package, "run", return_value=response),
                 self.assertRaises(ValueError),
@@ -434,7 +434,7 @@ class LinuxPackageTests(unittest.TestCase):
 
     def test_host_install_provisions_a_separate_tun_service(self) -> None:
         unit = (linux_package.ROOT / "packaging/linux/voidline-agent.service").read_text()
-        self.assertEqual(linux_package.AGENT_FILE, "usr/libexec/voidline/usque-agent")
+        self.assertEqual(linux_package.AGENT_FILE, "usr/libexec/voidline/voidline-agent")
         self.assertIn(linux_package.AGENT_FILE, linux_package.SERVICE_EXECUTABLES)
         self.assertIn(linux_package.AGENT_FILE, linux_package.SERVICE_FILES)
         self.assertIn(f"ExecStart=/{linux_package.AGENT_FILE} --service", unit)
@@ -445,16 +445,16 @@ class LinuxPackageTests(unittest.TestCase):
         self.assertIn("StateDirectory=voidline", unit)
         self.assertIn("systemctl enable --now voidline-agent.service", linux_package.POSTINSTALL)
         for hook in linux_package.rpm_scriptlets("0.0.2", "amd64", "0" * 64).values():
-            self.assertNotIn("/etc/usque/", hook)
-            self.assertNotIn("/usr/lib/usque/", hook)
-            self.assertNotIn("usque-agent.service", hook)
+            self.assertNotIn("/etc/voidline/", hook)
+            self.assertNotIn("/usr/lib/voidline/", hook)
+            self.assertNotIn("voidline-agent.service", hook)
             self.assertNotIn("setcap", hook)
 
     @unittest.skipUnless(sys.platform == "linux", "Linux scriptlet fixture")
     def test_offline_rpm_exact_record_and_engine_and_deferred_enablement(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            engine = root / "usr/lib/voidline/usque-engine"
+            engine = root / "usr/lib/voidline/voidline-engine"
             linux_package.write(engine, "engine", 0o755)
             digest = linux_package.record(root, "1.2.3", "amd64", "rpm")
             record = root / "etc/voidline/install.json"
@@ -515,7 +515,7 @@ class LinuxPackageTests(unittest.TestCase):
                 self.assertIn(linux_package.RPM_OFFLINE + "; then\n\n  exit 0", hooks[tag])
             self.assertIn("--prepare-remove --disable-service", hooks["PREUN"])
             self.assertIn("systemctl enable --now", hooks["POSTIN"])
-            self.assertIn("usque-update --prepare-remove", hooks["PREIN"])
+            self.assertIn("voidline-update --prepare-remove", hooks["PREIN"])
 
     @unittest.skipUnless(shutil.which("sh"), "POSIX shell required for inert hook fixtures")
     def test_final_remove_disables_service_but_upgrade_and_deconfigure_do_not(self) -> None:
@@ -526,7 +526,7 @@ class LinuxPackageTests(unittest.TestCase):
             script = root / "hook"
             linux_package.write(
                 script,
-                linux_package.PREREMOVE.replace("/usr/lib/voidline/usque-update", str(helper)),
+                linux_package.PREREMOVE.replace("/usr/lib/voidline/voidline-update", str(helper)),
                 0o755,
             )
             for action in ("remove", "0", "upgrade", "1", "deconfigure"):
@@ -611,7 +611,7 @@ class LinuxPackageTests(unittest.TestCase):
                 tempfile.TemporaryDirectory() as directory,
             ):
                 root = Path(directory) / "root"
-                linux_package.write(root / "usr/lib/voidline/usque-engine", "inert engine\n", 0o755)
+                linux_package.write(root / "usr/lib/voidline/voidline-engine", "inert engine\n", 0o755)
                 archive = Path(directory) / "fixture.deb"
                 with patch.object(linux_package, "inspect_bundle"):
                     linux_package.build_deb(root, archive, "1.2.3", architecture)
@@ -624,7 +624,7 @@ class LinuxPackageTests(unittest.TestCase):
     def test_debian_round_trip_verifies_payload_and_maintainer_scripts(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / "root"
-            linux_package.write(root / "usr/lib/voidline/usque-engine", "inert engine\n", 0o755)
+            linux_package.write(root / "usr/lib/voidline/voidline-engine", "inert engine\n", 0o755)
             archive = Path(directory) / "fixture.deb"
             with patch.object(linux_package, "inspect_bundle"):
                 linux_package.build_deb(root, archive, "1.2.3-beta.1", "amd64")
@@ -636,7 +636,7 @@ class LinuxPackageTests(unittest.TestCase):
                     json.loads((root / "etc/voidline/install.json").read_text())["version"],
                     "1.2.3-beta.1",
                 )
-                (root / "usr/lib/voidline/usque-engine").write_text("changed engine\n")
+                (root / "usr/lib/voidline/voidline-engine").write_text("changed engine\n")
                 with self.assertRaisesRegex(ValueError, "content differs"):
                     linux_package.inspect_archive(root, archive, "amd64", "deb")
                 (root / "DEBIAN/prerm").write_text("changed hook\n")

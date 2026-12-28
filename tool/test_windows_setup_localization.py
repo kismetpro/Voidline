@@ -23,9 +23,9 @@ class SetupLocalizationTests(unittest.TestCase):
         sources = [
             ROOT / "packaging/windows/bootstrapper/main.cpp",
             ROOT / "packaging/windows/bootstrapper/state.h",
-            ROOT / "crates/usque-uninstall/src/state.rs",
-            ROOT / "crates/usque-uninstall/src/windows.rs",
-            *sorted((ROOT / "crates/usque-uninstall/src/windows/ui").glob("*.rs")),
+            ROOT / "crates/voidline-uninstall/src/state.rs",
+            ROOT / "crates/voidline-uninstall/src/windows.rs",
+            *sorted((ROOT / "crates/voidline-uninstall/src/windows/ui").glob("*.rs")),
         ]
         for path in sources:
             text = path.read_text(encoding="utf-8")
@@ -72,9 +72,9 @@ class SetupLocalizationTests(unittest.TestCase):
                 load_catalog(path)
 
     def test_header_escapes_quotes_newlines_and_keeps_unicode(self) -> None:
-        value = 'Read "Usque"\n日本語\\Path'
+        value = 'Read "Voidline"\n日本語\\Path'
         header = render_cpp({"en-US": {"language_name": "English", "details": value}})
-        self.assertIn('L"Read \\"Usque\\"\\n日本語\\\\Path"', header)
+        self.assertIn('L"Read \\"Voidline\\"\\n日本語\\\\Path"', header)
         self.assertIn('text.culture == L"en-US"', header)
 
 

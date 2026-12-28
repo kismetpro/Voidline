@@ -18,10 +18,10 @@ class CloudTaskTests(unittest.TestCase):
         for path, rust, flutter, android in (
             ("docs/guide.md", False, False, "none"),
             ("tool/test_example.py", False, False, "none"),
-            ("apps/usque_gui/lib/app.dart", False, True, "none"),
-            ("apps/usque_gui/android/app/build.gradle.kts", False, False, "arm64-v8a"),
-            ("crates/usque-core/src/lib.rs", True, False, "none"),
-            ("crates/usque-android/src/lib.rs", True, False, "arm64-v8a"),
+            ("apps/voidline_gui/lib/app.dart", False, True, "none"),
+            ("apps/voidline_gui/android/app/build.gradle.kts", False, False, "arm64-v8a"),
+            ("crates/voidline-core/src/lib.rs", True, False, "none"),
+            ("crates/voidline-android/src/lib.rs", True, False, "arm64-v8a"),
             ("proto/new.proto", True, True, "arm64-v8a"),
         ):
             with self.subTest(path=path):
@@ -36,7 +36,7 @@ class CloudTaskTests(unittest.TestCase):
         self.assertEqual(plan["rust"], ["clippy"])
         self.assertIn("preview", plan["flutter"])
         self.assertEqual(plan["android"], "arm64-v8a")
-        for paths in (None, ["README.md"], ["apps/usque_gui/android/gradle.properties"]):
+        for paths in (None, ["README.md"], ["apps/voidline_gui/android/gradle.properties"]):
             plan = dev_plan.change_plan(paths, pull_request=True)
             for job, tasks in dev_plan.full_plan().items():
                 self.assertEqual(plan[job], tasks)
@@ -64,14 +64,14 @@ class CloudTaskTests(unittest.TestCase):
     def test_focus_only_accepts_a_package_or_a_relative_test_path(self):
         plan = dev_plan.manual_plan({"test_dart": True, "focus": "test/ui/home_test.dart"})
         self.assertEqual(plan["flutter"], ["focused"])
-        plan = dev_plan.manual_plan({"rust": "test", "focus": "usque-core"})
+        plan = dev_plan.manual_plan({"rust": "test", "focus": "voidline-core"})
         self.assertEqual(plan["rust"], ["test"])
         for inputs in (
             {"focus": "test/app_test.dart"},
             {"test_dart": True, "focus": "test/../outside_test.dart"},
             {"test_dart": True, "focus": "--update-goldens"},
-            {"rust": "test", "focus": "usque-core --release"},
-            {"rust": "test", "test_dart": True, "focus": "usque-core"},
+            {"rust": "test", "focus": "voidline-core --release"},
+            {"rust": "test", "test_dart": True, "focus": "voidline-core"},
             {"android": "all"},
             {"rust": "unknown"},
         ):
@@ -81,7 +81,7 @@ class CloudTaskTests(unittest.TestCase):
     def test_github_outputs_support_deleted_files_and_embedded_newlines(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            (root / "changed-paths").write_bytes(b"crates/old\0apps/usque_gui/bad\nname.dart\0")
+            (root / "changed-paths").write_bytes(b"crates/old\0apps/voidline_gui/bad\nname.dart\0")
             env = {
                 "GITHUB_EVENT_NAME": "push",
                 "GITHUB_OUTPUT": str(root / "output"),

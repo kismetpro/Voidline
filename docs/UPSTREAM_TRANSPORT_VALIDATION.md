@@ -53,7 +53,7 @@ confirmed minimum-MTU failure retain their prior behavior. Neither arbitrary
 ICMP nor sampled diagnostics can control the TCP budget.
 
 The frozen Go oracle and patched quiche sources are unchanged. The new
-[smoltcp source record](../third_party/smoltcp-0.14.0/USQUE-PATCH.md) identifies
+[smoltcp source record](../third_party/smoltcp-0.14.0/VOIDLINE-PATCH.md) identifies
 the exact archive and narrow patch. The dependency wrapper's standalone
 manifest also selects that patch. UDP/raw sizing, DIRECT, L4 and the chain's
 final inner stack do not inherit the outer H3 limit.
@@ -118,11 +118,11 @@ Only the scanner platform differs from CI. Commands, from the repository root:
 
 ```powershell
 python tool/export_gradle_runtime_sbom.py `
-  apps/usque_gui/android/app/gradle.lockfile `
+  apps/voidline_gui/android/app/gradle.lockfile `
   target/upstream-validation/android-release-runtime.cdx.json
 & ./target/upstream-validation/osv-scanner.exe scan --format json --all-packages `
   --output-file target/upstream-validation/osv-shipping.json `
-  --config osv-scanner.toml -L Cargo.lock -L apps/usque_gui/pubspec.lock `
+  --config osv-scanner.toml -L Cargo.lock -L apps/voidline_gui/pubspec.lock `
   -L target/upstream-validation/android-release-runtime.cdx.json
 & ./target/upstream-validation/osv-scanner.exe scan --format json --all-packages `
   --output-file target/upstream-validation/osv-oracle.json `

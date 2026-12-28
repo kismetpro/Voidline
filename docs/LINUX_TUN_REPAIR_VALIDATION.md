@@ -71,7 +71,7 @@ fixture, sandbox/SDK-path tool failures and missing Windows plugin symlinks; the
 | Windows Rust static | `& .\tool\build_windows_rust_release.ps1 -Variant x64-v2 -CargoAction clippy` | passed |
 | Windows Rust tests | `& .\tool\build_windows_rust_release.ps1 -Variant x64-v2 -CargoAction test` | passed: 2019 tests, 13 ignored |
 | Windows Rust release | `& .\tool\build_windows_rust_release.ps1 -Variant x64-v2` | passed |
-| Linux Rust release | `cargo build --release --locked -p usque-engine -p usque-agent -p usque-update` | passed |
+| Linux Rust release | `cargo build --release --locked -p voidline-engine -p voidline-agent -p voidline-update` | passed |
 | Protocol | `buf lint`; `buf format --exit-code --diff`; `buf breaking --against '.git#ref=HEAD'` | passed |
 | Aggregate static checks | `pwsh -NoProfile -File tool/check_source.ps1` | passed on WSL with the existing PowerShell executable |
 | Generated contract | `python tool/generate_diagnostics_contract.py --check` | passed |
@@ -84,7 +84,7 @@ fixture, sandbox/SDK-path tool failures and missing Windows plugin symlinks; the
 | Linux goldens | `flutter test --no-pub --tags linux-golden` | passed: 19 tests |
 | Linux preview | `flutter build linux --debug --no-pub -t lib/main_preview.dart` | passed |
 | Linux production | `flutter build linux --release --no-pub -t lib/main.dart` | passed |
-| Linux native fixtures | CMake targets `usque_linux_socket_test`, `usque_proton_verification_test`, then their runner executables | passed |
+| Linux native fixtures | CMake targets `voidline_linux_socket_test`, `voidline_proton_verification_test`, then their runner executables | passed |
 | Windows Flutter | pinned `pub get --enforce-lockfile`, format, analyze, `flutter test --no-pub`, plugin-junction helper and release build from CONTRIBUTING | passed: 1276 tests, 19 skips; release compile passed |
 | Android Rust | `& ./tool/build_android_rust.ps1 -AbiFilter arm64-v8a -CargoAction clippy` | passed |
 | Android Kotlin | debug config-only, `./gradlew --no-daemon :app:ktlintCheck`, `./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug` | passed; debug JNI prerequisites compiled for all three ABIs |

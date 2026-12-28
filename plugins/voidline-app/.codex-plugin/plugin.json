@@ -1,0 +1,49 @@
+{
+  "name": "voidline-app",
+  "version": "0.1.0",
+  "description": "Development, testing, workstation safety, and packaging skills for contributors to the voidline-app repository.",
+  "author": {
+    "name": "GeorgeXie2333",
+    "url": "https://github.com/GeorgeXie2333"
+  },
+  "homepage": "https://github.com/kismetpro/Voidline",
+  "websiteURL": "https://github.com/kismetpro/Voidline/wiki",
+  "repository": "https://github.com/kismetpro/Voidline",
+  "license": "MIT",
+  "keywords": [
+    "voidline-app",
+    "warp",
+    "masque",
+    "vpn",
+    "flutter",
+    "rust",
+    "android",
+    "linux",
+    "macos",
+    "windows",
+    "socks5",
+    "http-proxy",
+    "contributing",
+    "quality-gates"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Voidline App",
+    "shortDescription": "Develop and test changes to voidline-app.",
+    "longDescription": "Use the Linux/WSL development helper, find the checks required for a change, and verify platform packages against the rules in the active voidline-app checkout.",
+    "developerName": "GeorgeXie2333",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Skills"
+    ],
+    "websiteURL": "https://github.com/kismetpro/Voidline/wiki",
+    "logo": "./assets/voidline-app-icon.png",
+    "composerIcon": "./assets/voidline-app-icon.png",
+    "brandColor": "#C2500C",
+    "defaultPrompt": [
+      "Run the Linux development checks for my voidline-app change.",
+      "Which quality gates apply to this Flutter and Rust diff?",
+      "Is this command safe on a normal workstation, or does it need an isolated VM?"
+    ]
+  }
+}

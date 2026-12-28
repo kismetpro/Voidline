@@ -1,0 +1,25 @@
+{
+  "name": "voidline-app",
+  "version": "0.1.0",
+  "description": "Development, testing, workstation safety, and packaging skills for contributors to the voidline-app repository.",
+  "author": {
+    "name": "GeorgeXie2333"
+  },
+  "homepage": "https://github.com/kismetpro/Voidline",
+  "repository": "https://github.com/kismetpro/Voidline",
+  "license": "MIT",
+  "keywords": [
+    "voidline-app",
+    "warp",
+    "masque",
+    "vpn",
+    "flutter",
+    "rust",
+    "android",
+    "linux",
+    "macos",
+    "windows",
+    "socks5",
+    "http-proxy"
+  ]
+}

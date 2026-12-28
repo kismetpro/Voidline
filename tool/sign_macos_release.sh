@@ -8,7 +8,7 @@ mode=${3:?expected release or fixture}
 test "${RUNNER_ENVIRONMENT:-}" = github-hosted
 test "$(uname -s)" = Darwin
 test "$(uname -m)" = "$arch"
-work=$(mktemp -d "$RUNNER_TEMP/usque-sign.XXXXXXXX")
+work=$(mktemp -d "$RUNNER_TEMP/voidline-sign.XXXXXXXX")
 keychain="$work/signing.keychain-db"
 original=()
 while IFS= read -r path; do original+=("$path"); done < <(security list-keychains -d user | sed -E 's/^[[:space:]]*"//; s/"[[:space:]]*$//')
@@ -37,7 +37,7 @@ case "$mode" in
     ;;
   fixture|fixture-probe)
     # This job has no production credentials or release environment.
-    build_number=$(sed -nE 's/^version: [^+]+\+([0-9]+)$/\1/p' apps/usque_gui/pubspec.yaml)
+    build_number=$(sed -nE 's/^version: [^+]+\+([0-9]+)$/\1/p' apps/voidline_gui/pubspec.yaml)
     MACOS_SIGNING_P12_PASSWORD=$(openssl rand -hex 32)
     export MACOS_SIGNING_P12_PASSWORD
     printf '%s\n' '[req]' 'distinguished_name=dn' '[dn]' '[signer]' \
@@ -79,4 +79,4 @@ python3 tool/macos_release.py --app "$RUNNER_TEMP/mac-app/Voidline.app" --arch "
   --tag "$tag" --build-number "$build_number" --output "$RUNNER_TEMP/mac-dmg" --keychain "$keychain" \
   --identity "$identity" --fingerprint "$expected" --connector "$RUNNER_TEMP/connector"
 # Installation starts the signed connector, so a signature that stops it must fail here.
-python3 companions/cloudflared/check.py "$RUNNER_TEMP/mac-dmg/usque-connector-macos-$arch"
+python3 companions/cloudflared/check.py "$RUNNER_TEMP/mac-dmg/voidline-connector-macos-$arch"

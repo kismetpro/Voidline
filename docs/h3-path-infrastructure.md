@@ -37,7 +37,7 @@ SYN-ACK to fit a 1120-byte IPv6 packet (1060 bytes of MSS with standard
 headers). This leaves the interface MTU, UDP, IPv4 and ordinary WARP unchanged.
 
 On a physical network change the packet pump suspends application delivery.
-If the platform reports a gap between networks, Usque waits for a usable
+If the platform reports a gap between networks, Voidline waits for a usable
 network to settle before attempting migration or spending a helper attempt.
 Delivery resumes only after promotion and a fresh exit check on the current
 network. A failed migration or check triggers full regional setup. A new

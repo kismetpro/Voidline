@@ -79,7 +79,7 @@ They do not install or activate providers, change system routes/DNS, contact
 external VPN servers, or use real account credentials. Restricted runners must
 allow local loopback sockets. The native component build and its contract checks
 are documented alongside the providers under
-`apps/usque_gui/macos/NetworkExtensions`.
+`apps/voidline_gui/macos/NetworkExtensions`.
 
 ## Acceptance record
 

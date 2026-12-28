@@ -60,7 +60,7 @@ class WindowsEngineIdentityTests(unittest.TestCase):
         roomy = self.root / "localappdata"
         normal_temp.mkdir()
         roomy.mkdir()
-        old = roomy / "usque-flutter-engine-existing"
+        old = roomy / "voidline-flutter-engine-existing"
         old.mkdir()
         sentinel = old / "keep"
         sentinel.write_text("unchanged", encoding="utf-8")
@@ -76,9 +76,9 @@ class WindowsEngineIdentityTests(unittest.TestCase):
         self.assertNotEqual(first["path"], second["path"])
         self.assertEqual(Path(first["path"]).parent, roomy)
         marker = json.loads(
-            (Path(first["path"]) / "usque-engine-build-root.json").read_text(encoding="utf-8")
+            (Path(first["path"]) / "voidline-engine-build-root.json").read_text(encoding="utf-8")
         )
-        self.assertEqual(marker["Kind"], "usque-flutter-engine-v1")
+        self.assertEqual(marker["Kind"], "voidline-flutter-engine-v1")
         self.assertEqual(marker["RecipeSha256"], self.recipe_hash)
         self.assertEqual(marker["MinimumFreeBytes"], 40 * 1024**3)
         self.assertEqual(sentinel.read_text(encoding="utf-8"), "unchanged")

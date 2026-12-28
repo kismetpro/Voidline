@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/usque-readme-banner-dark.png">
-    <img src="assets/branding/usque-readme-banner.png" alt="Voidline — Unofficial client compatible with Cloudflare® WARP® services" width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/voidline-readme-banner-dark.png">
+    <img src="assets/branding/voidline-readme-banner.png" alt="Voidline — Unofficial client compatible with Cloudflare® WARP® services" width="100%">
   </picture>
 </p>
 
@@ -47,15 +47,15 @@
     <td align="center" valign="top">
       <p><strong>Windows</strong></p>
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/usque-windows-home-dark.png">
-        <img src="assets/screenshots/usque-windows-home.png" alt="Voidline Home on Windows" width="720">
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/voidline-windows-home-dark.png">
+        <img src="assets/screenshots/voidline-windows-home.png" alt="Voidline Home on Windows" width="720">
       </picture>
     </td>
     <td align="center" valign="top">
       <p><strong>Android</strong></p>
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/usque-android-connect-dark.gif">
-        <img src="assets/screenshots/usque-android-connect.gif" alt="Voidline connecting on Android" width="280">
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/voidline-android-connect-dark.gif">
+        <img src="assets/screenshots/voidline-android-connect.gif" alt="Voidline connecting on Android" width="280">
       </picture>
     </td>
   </tr>
@@ -83,32 +83,32 @@
   <tr>
     <td align="center" valign="top" width="25%">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/usque-gallery-scenes-dark.png">
-        <img src="assets/screenshots/usque-gallery-scenes.png" alt="Scenes in Profiles" width="200">
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/voidline-gallery-scenes-dark.png">
+        <img src="assets/screenshots/voidline-gallery-scenes.png" alt="Scenes in Profiles" width="200">
       </picture>
       <br><strong>Scenes</strong>
       <br><sub>Switch saved network setups</sub>
     </td>
     <td align="center" valign="top" width="25%">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/usque-gallery-chain-dark.png">
-        <img src="assets/screenshots/usque-gallery-chain.png" alt="Chain proxy with a WireGuard exit" width="200">
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/voidline-gallery-chain-dark.png">
+        <img src="assets/screenshots/voidline-gallery-chain.png" alt="Chain proxy with a WireGuard exit" width="200">
       </picture>
       <br><strong>Chain proxy</strong>
       <br><sub>OpenVPN, WireGuard and proxy exits</sub>
     </td>
     <td align="center" valign="top" width="25%">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/usque-gallery-routing-dark.png">
-        <img src="assets/screenshots/usque-gallery-routing.png" alt="Bypass settings with routing rules" width="200">
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/voidline-gallery-routing-dark.png">
+        <img src="assets/screenshots/voidline-gallery-routing.png" alt="Bypass settings with routing rules" width="200">
       </picture>
       <br><strong>Bypass settings</strong>
       <br><sub>Direct, block or proxy by rule</sub>
     </td>
     <td align="center" valign="top" width="25%">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/usque-gallery-quality-dark.png">
-        <img src="assets/screenshots/usque-gallery-quality.png" alt="Network quality page" width="200">
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/voidline-gallery-quality-dark.png">
+        <img src="assets/screenshots/voidline-gallery-quality.png" alt="Network quality page" width="200">
       </picture>
       <br><strong>Network quality</strong>
       <br><sub>Latency, loss and throughput</sub>
@@ -123,20 +123,20 @@ Apps reach Voidline through the VPN or proxies you turn on. Voidline carries the
 ```mermaid
 flowchart LR
   apps["Apps and system traffic"]
-  usque(["Voidline"])
+  voidline(["Voidline"])
   warp["WARP"]
   chain["Optional chain exit<br/>OpenVPN · WireGuard<br/>Proton VPN · VPN Gate<br/>HTTP · SOCKS5"]
   local["Current network"]
   net(("Internet"))
 
-  apps -->|"VPN/TUN<br/>SOCKS5 · HTTP"| usque
-  usque -->|"MASQUE<br/>HTTP/3 · HTTP/2"| warp
+  apps -->|"VPN/TUN<br/>SOCKS5 · HTTP"| voidline
+  voidline -->|"MASQUE<br/>HTTP/3 · HTTP/2"| warp
   warp --> net
   warp -.-> chain -.-> net
-  usque -.->|"DIRECT rules"| local -.-> net
+  voidline -.->|"DIRECT rules"| local -.-> net
 
   classDef brand fill:#0056D2,stroke:#0056D2,color:#ffffff
-  class usque brand
+  class voidline brand
 ```
 
 ## Download
@@ -160,7 +160,7 @@ Windows x64 requires a CPU supporting **x86-64-v2**; ARM64 Windows uses the nati
 > **Never bypass a warning.** Pre-1.0 Windows, macOS and Android packages use fixed, project-controlled self-signed certificates: Windows may show an unknown-publisher warning, macOS DMGs are not notarized by Apple, and Android packages are installed outside Google Play. Do not disable antivirus, Gatekeeper or the firewall, or import certificates from unofficial packages, to bypass a warning.
 
 - **Upgrades migrate configuration one way.** v0.3.2 and v0.3.3 use configuration schema 26 (migrated from schema 24 in v0.3.1), v0.3.4 migrates to schema 27, v0.3.5 migrates to schema 28, and v0.3.6-beta.1 / v0.4.0 migrate through schema 29 to schema 30 (which v0.3.5 and older clients cannot read). Reinstalling an older package does not reverse a migration, so review [configuration compatibility](docs/INSTALLATION.md#configuration-compatibility-when-upgrading) and back up your settings before upgrading.
-- **Linux:** RPM/deb installation enables `voidline-agent.service` once. Start TUN from your desktop account without entering a sudo password. Installing the AppImage service still requires administrator approval. This Linux package uses separate paths and credentials from `usque`; see [migration and setup](docs/LINUX_DESKTOP.md#install-and-start). Credentials require an unlocked Secret Service keyring.
+- **Linux:** RPM/deb installation enables `voidline-agent.service` once. Start TUN from your desktop account without entering a sudo password. Installing the AppImage service still requires administrator approval. This Linux package uses separate paths and credentials from the upstream client; see [migration and setup](docs/LINUX_DESKTOP.md#install-and-start). Credentials require an unlocked Secret Service keyring.
 - **Updates** require confirmation before downloading and use the platform installer; there is no unattended installation.
 - [Installation and removal](docs/INSTALLATION.md) covers upgrades, uninstall, recovery and Android developer verification; [Code signing](docs/CODE_SIGNING.md) lists the official identities.
 
@@ -304,7 +304,7 @@ Congestion-control changes are saved for the next manual connection or retry, no
 | Native Proton guest/account setup | [Proton VPN guide and current limits](docs/PROTON_VPN.md) |
 | Understand local quality checks | [Network Doctor](docs/network-doctor.md) |
 | Build and test changes safely | [Contributing](CONTRIBUTING.md) |
-| Use Codex or Claude Code on this repository | [Voidline App developer skills](plugins/usque-app/README.md) |
+| Use Codex or Claude Code on this repository | [Voidline App developer skills](plugins/voidline-app/README.md) |
 | Understand implementation and verification status | [Implementation](docs/IMPLEMENTATION.md) |
 | Maintain an official release | [Release process](docs/RELEASE.md) |
 
@@ -314,7 +314,7 @@ Use the pinned toolchains and change-scoped checks in the contribution guide. Co
 
 Voidline’s own code is released under the [MIT License](LICENSE.md). Upstream Usque code retains its [MIT notice](UPSTREAM_LICENSE.md). Third-party components keep their own licenses. The optional [chain proxy](docs/CHAIN_PROXY.md) embeds OpenVPN 3 Core under MPL-2.0 and Mbed TLS under Apache-2.0. Corresponding source, reviewed patches and license texts are included in `third_party`; the application exposes the notices from its VPN Gate page. WireGuard uses BoringTun 0.7.1 (BSD-3-Clause), and local SVG icons use flutter_svg 2.5.1 (MIT); their notices are in the app's license registry.
 
-The independent Proton SRP implementation references Proton go-srp (MIT); its [copyright and full license](apps/usque_gui/assets/licenses/proton-srp.txt) are retained in source, test vectors and the app license registry.
+The independent Proton SRP implementation references Proton go-srp (MIT); its [copyright and full license](apps/voidline_gui/assets/licenses/proton-srp.txt) are retained in source, test vectors and the app license registry.
 
 ---
 

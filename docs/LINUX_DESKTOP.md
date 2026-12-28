@@ -1,11 +1,11 @@
 # Linux desktop / Linux 桌面版
 
-The Linux desktop app uses the real Rust Engine; the separate **Usque UI
+The Linux desktop app uses the real Rust Engine; the separate **Voidline UI
 preview** is a debug-only build with simulated data. Linux packages first
 shipped in v0.3.3-beta.1; v0.3.3 is the first stable release with Linux
 packages. The validation table below describes the available evidence.
 
-Linux 桌面版使用真实的 Rust Engine；单独的 **Usque UI preview** 是仅供调试、使用
+Linux 桌面版使用真实的 Rust Engine；单独的 **Voidline UI preview** 是仅供调试、使用
 模拟数据的版本。Linux 安装包在 v0.3.3-beta.1 首次提供，v0.3.3 是首个包含 Linux 安装包的正式版。
 验证范围见下方表格。
 
@@ -36,8 +36,8 @@ these commands verify the signature using system tools without running the
 AppImage or installing anything:
 
 ```shell
-python3 -c 'from pathlib import Path; key=Path("release-public-key.hex").read_text().strip(); assert len(key)==64; Path("usque-public.der").write_bytes(bytes.fromhex("302a300506032b6570032100"+key))'
-openssl pkeyutl -verify -pubin -keyform DER -inkey usque-public.der -rawin -in voidline-vX.Y.Z-linux-amd64.manifest.json -sigfile voidline-vX.Y.Z-linux-amd64.manifest.json.sig
+python3 -c 'from pathlib import Path; key=Path("release-public-key.hex").read_text().strip(); assert len(key)==64; Path("voidline-public.der").write_bytes(bytes.fromhex("302a300506032b6570032100"+key))'
+openssl pkeyutl -verify -pubin -keyform DER -inkey voidline-public.der -rawin -in voidline-vX.Y.Z-linux-amd64.manifest.json -sigfile voidline-vX.Y.Z-linux-amd64.manifest.json.sig
 sha256sum voidline-vX.Y.Z-linux-amd64.AppImage
 ```
 
@@ -65,26 +65,26 @@ approval to install the service. Repair and package changes are privileged.
 
 ### SELinux hosts
 
-The systemd unit starts `/usr/libexec/voidline/usque-agent` directly. On
+The systemd unit starts `/usr/libexec/voidline/voidline-agent` directly. On
 Fedora, installing the daemon under `/usr/lib` instead can label it `lib_t`
 and leave it in the `init_t` domain, which cannot open `/dev/net/tun`.
 If the audit log reports that denial, install the corrected package and check
 `systemctl show voidline-agent.service -p ExecStart` and
-`matchpathcon -V /usr/libexec/voidline/usque-agent`. Restarting an old unit
+`matchpathcon -V /usr/libexec/voidline/voidline-agent`. Restarting an old unit
 alone does not change its executable label. Keep SELinux enforcing; no local
 policy exception, `setcap` or permission change to `/dev/net/tun` is needed.
 
-### Moving from a package named usque
+### Moving from an earlier package
 
 The `voidline` package has its own Agent, installation record, configuration
 (`$XDG_CONFIG_HOME/voidline` or `~/.config/voidline`), runtime sockets and
-Secret Service namespace. It does not remove or downgrade upstream `usque`.
+Secret Service namespace. It does not remove or downgrade the upstream package.
 Before moving, disconnect and quit the other client. Do not run both tunnels
 or system proxies at once. Export accounts explicitly in the old client and
 import them in Voidline; protect the plaintext export and delete it after
 use. Recreate network settings separately. Do not copy the Agent journal or
 edit installation records. If an older **Voidline** build used the package
-name `usque`, first remove that build with the package manager after backup:
+name of the upstream client, first remove that build with the package manager after backup:
 it owns the same desktop entry and policy as this one.
 
 ### Fedora Atomic desktops
@@ -101,7 +101,7 @@ being composed cannot start or stop the service on the running system.
 
 Use rpm-ostree to replace the layered RPM, then reboot. The in-app RPM
 installer cannot use dnf on an OSTree deployment. Before changing or
-removing the deployment, disconnect, let recovery finish and quit Usque.
+removing the deployment, disconnect, let recovery finish and quit Voidline.
 If cleanup fails, keep the current deployment and its journal until
 recovery succeeds. For removal use `sudo rpm-ostree uninstall voidline` and
 reboot. Offline package hooks have no access to the live recovery journal.
@@ -154,7 +154,7 @@ existing system installation; personal data is kept separately.
 
 Credentials and the encryption key for imported chain profiles use the session
 Secret Service, such as GNOME Keyring or a compatible KWallet service. A
-missing, locked or cancelled keyring stays retryable. Usque does not fall back
+missing, locked or cancelled keyring stays retryable. Voidline does not fall back
 to plaintext credentials. Unlock the keyring in the desktop session and retry
 the operation; installing the root Agent does not unlock a user's keyring.
 
@@ -232,7 +232,7 @@ new ones. Release and recovery clear both socket marks and Agent device bindings
 uncertain cleanup retains the descriptor and retires the mark until recovery.
 
 While a Linux TUN session holds its nftables guard, the host's output policy
-allows only loopback, the Usque interface, Agent-authorized Engine sockets,
+allows only loopback, the Voidline interface, Agent-authorized Engine sockets,
 link-local neighbor discovery, configured direct exclusions and DHCP renewal.
 DHCP renewal (UDP 68 to 67 and 546 to 547) is allowed for root and for the
 `systemd-network`, `dhcpcd` and `_dhcpcd` system users that exist when the
@@ -257,7 +257,7 @@ the kernel mapping and resolving `nft` from `/usr/bin/nft` or `/usr/sbin/nft`
 for merged-`/usr/sbin` hosts. If a system upgrade replaces a library the Engine
 has already loaded, the running session continues, because the Agent verified
 that file before the upgrade. If the Agent restarts after such an upgrade, it
-cannot verify the replaced file any more. Restart Usque before connecting TUN
+cannot verify the replaced file any more. Restart Voidline before connecting TUN
 mode again.
 
 ## Recovery, updates and removal
@@ -268,7 +268,7 @@ and failed Agent handshake have separate messages. Check
 `systemctl status voidline-agent.service` and `journalctl -b -u voidline-agent.service`.
 A missing socket alone does not establish that the package is absent.
 Use the installation steps above if the service is missing. If the installed
-version is incompatible, update the matching package and restart Usque.
+version is incompatible, update the matching package and restart Voidline.
 TUN failures do not automatically switch the connection to a proxy.
 
 The local diagnostic bundle keeps the original startup stage and errno.
@@ -354,7 +354,7 @@ On a matching baseline build node, after the exact Rust and Flutter release
 builds, the compile-only packaging command is:
 
 ```shell
-python3 tool/linux_package.py --bundle apps/usque_gui/build/linux/x64/release/bundle --rust target/x86_64-unknown-linux-gnu/release --output target/linux-amd64 --architecture amd64 --version 0.4.1 --signing-key /absolute/path/to/ephemeral-test-key.pem --test-signing
+python3 tool/linux_package.py --bundle apps/voidline_gui/build/linux/x64/release/bundle --rust target/x86_64-unknown-linux-gnu/release --output target/linux-amd64 --architecture amd64 --version 0.4.1 --signing-key /absolute/path/to/ephemeral-test-key.pem --test-signing
 ```
 
 Use the corresponding ARM64 paths on a native ARM64 node. Packages signed with
@@ -367,7 +367,7 @@ with the official key.
 | Recovery ordering, corrupt journals, DNS/proxy external changes | Deterministic failure injection; native restoration still needs an isolated VM |
 | Keyring cancellation, tray loss, service installation UX and signed updates | Unit/widget/native socket fixtures; desktop-session integration is separate |
 | amd64 and arm64 × AppImage/deb/rpm | Native baseline builds and package inspections for both architectures |
-| Real installation, upgrade, uninstall, crash, reboot, sleep and network changes | `usque-linux-snapshot-vm`, with snapshot and independent management channel |
+| Real installation, upgrade, uninstall, crash, reboot, sleep and network changes | `voidline-linux-snapshot-vm`, with snapshot and independent management channel |
 | IPv4/IPv6/DNS/Kill Switch/DIRECT leak claims | Independent network observer and the exact candidate |
 | Windows and Android regressions | Existing platform gates; Linux results cannot replace them |
 
@@ -379,7 +379,7 @@ workflows skip the private lab jobs and never publish raw captures.
 The following map shows how each Windows feature is implemented on Linux.
 Maintainer real-machine testing has been completed prior to release across
 these features and package formats; the right column lists the native scenarios
-covered during manual acceptance and targeted by optional `usque-linux-snapshot-vm`
+covered during manual acceptance and targeted by optional `voidline-linux-snapshot-vm`
 runs.
 
 | Windows user feature | Linux implementation | Native acceptance scope |

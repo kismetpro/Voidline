@@ -85,10 +85,10 @@ jobs:
 
       - name: Restore fixed Android signing identity
         env:
-          SIGNING_KEYSTORE_BASE64: ${{ secrets.USQUE_ANDROID_KEYSTORE_BASE64 }}
-          SIGNING_STORE_PASSWORD: ${{ secrets.USQUE_ANDROID_STORE_PASSWORD }}
-          SIGNING_KEY_ALIAS: ${{ secrets.USQUE_ANDROID_KEY_ALIAS }}
-          SIGNING_KEY_PASSWORD: ${{ secrets.USQUE_ANDROID_KEY_PASSWORD }}
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.VOIDLINE_ANDROID_KEYSTORE_BASE64 }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.VOIDLINE_ANDROID_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.VOIDLINE_ANDROID_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.VOIDLINE_ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           for value in \
@@ -104,19 +104,19 @@ jobs:
           keystore="$RUNNER_TEMP/voidline-release.jks"
           printf '%s' "$SIGNING_KEYSTORE_BASE64" | base64 --decode > "$keystore"
           chmod 600 "$keystore"
-          echo "USQUE_ANDROID_KEYSTORE=$keystore" >> "$GITHUB_ENV"
+          echo "VOIDLINE_ANDROID_KEYSTORE=$keystore" >> "$GITHUB_ENV"
 
       - name: Resolve locked Flutter packages
-        working-directory: apps/usque_gui
+        working-directory: apps/voidline_gui
         run: flutter --suppress-analytics pub get --enforce-lockfile
 
       - name: Build fixed-signed split and universal Release APKs
-        working-directory: apps/usque_gui
+        working-directory: apps/voidline_gui
         env:
-          USQUE_ANDROID_ABI: all
-          USQUE_ANDROID_STORE_PASSWORD: ${{ secrets.USQUE_ANDROID_STORE_PASSWORD }}
-          USQUE_ANDROID_KEY_ALIAS: ${{ secrets.USQUE_ANDROID_KEY_ALIAS }}
-          USQUE_ANDROID_KEY_PASSWORD: ${{ secrets.USQUE_ANDROID_KEY_PASSWORD }}
+          VOIDLINE_ANDROID_ABI: all
+          VOIDLINE_ANDROID_STORE_PASSWORD: ${{ secrets.VOIDLINE_ANDROID_STORE_PASSWORD }}
+          VOIDLINE_ANDROID_KEY_ALIAS: ${{ secrets.VOIDLINE_ANDROID_KEY_ALIAS }}
+          VOIDLINE_ANDROID_KEY_PASSWORD: ${{ secrets.VOIDLINE_ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           flutter --suppress-analytics build apk \
@@ -139,8 +139,8 @@ jobs:
           test -n "$android_sdk"
           apksigner="$android_sdk/build-tools/36.0.0/apksigner"
           test -x "$apksigner"
-          source_dir=apps/usque_gui/build/app/outputs/flutter-apk
-          base_version_code="$(sed -nE 's/^version: [^+]+\+([0-9]+)\r?$/\1/p' apps/usque_gui/pubspec.yaml)"
+          source_dir=apps/voidline_gui/build/app/outputs/flutter-apk
+          base_version_code="$(sed -nE 's/^version: [^+]+\+([0-9]+)\r?$/\1/p' apps/voidline_gui/pubspec.yaml)"
           [[ "$base_version_code" =~ ^[1-9][0-9]*$ ]]
           declare -A abi_codes=(
             [app-arm64-v8a-release.apk]=2
@@ -180,7 +180,7 @@ jobs:
           set -euo pipefail
           output="$RUNNER_TEMP/android-release"
           mkdir -p "$output"
-          source_dir=apps/usque_gui/build/app/outputs/flutter-apk
+          source_dir=apps/voidline_gui/build/app/outputs/flutter-apk
           cp "$source_dir/app-arm64-v8a-release.apk" \
             "$output/voidline-$RELEASE_TAG-android-arm64-v8a.apk"
           cp "$source_dir/app-x86_64-release.apk" \
@@ -262,7 +262,7 @@ jobs:
             throw "Flutter checkout does not match FLUTTER_COMMIT."
           }
           (Join-Path $flutter "bin") | Out-File -FilePath $env:GITHUB_PATH -Append
-          "USQUE_FLUTTER_ROOT=$flutter" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "VOIDLINE_FLUTTER_ROOT=$flutter" | Out-File -FilePath $env:GITHUB_ENV -Append
 
       - name: Build locked Rust binaries
         shell: pwsh
@@ -277,19 +277,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          python tool/flutter_windows_engine.py verify-framework "$env:USQUE_FLUTTER_ROOT"
+          python tool/flutter_windows_engine.py verify-framework "$env:VOIDLINE_FLUTTER_ROOT"
           if ($LASTEXITCODE -ne 0) { throw "Flutter framework and engine recipe differ." }
           $engineDirectory = Join-Path $env:RUNNER_TEMP ("release-engine-" + [Guid]::NewGuid().ToString("N"))
           python tool/flutter_windows_release_engine.py restore `
             --architecture "${{ matrix.flutter_arch }}" --destination $engineDirectory --commit "$env:GITHUB_SHA"
           if ($LASTEXITCODE -ne 0) { throw "Reviewed engine artifact or provenance verification failed." }
-          "USQUE_FLUTTER_ENGINE_ROOT=$engineDirectory" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "VOIDLINE_FLUTTER_ENGINE_ROOT=$engineDirectory" | Out-File -FilePath $env:GITHUB_ENV -Append
 
       - name: Build Flutter Windows Release
-        working-directory: apps/usque_gui
+        working-directory: apps/voidline_gui
         shell: pwsh
         run: |
-          $engineSource = Join-Path $env:USQUE_FLUTTER_ENGINE_ROOT "flutter/engine/src"
+          $engineSource = Join-Path $env:VOIDLINE_FLUTTER_ENGINE_ROOT "flutter/engine/src"
           $engineRecipe = Get-Content ../../tool/flutter_windows_engine_manifest.json -Raw | ConvertFrom-Json
           $localEngine = $engineRecipe.architectures."${{ matrix.flutter_arch }}"
           $engineArguments = @("--local-engine-src-path=$engineSource", "--local-engine=$localEngine", "--local-engine-host=$localEngine")
@@ -304,18 +304,18 @@ jobs:
         shell: pwsh
         run: |
           $releaseDirectory = (
-            Resolve-Path "apps/usque_gui/build/windows/${{ matrix.flutter_arch }}/runner/Release"
+            Resolve-Path "apps/voidline_gui/build/windows/${{ matrix.flutter_arch }}/runner/Release"
           ).Path
           python tool/flutter_windows_release_engine.py verify-staged `
-            --dll (Join-Path $releaseDirectory "flutter_windows.dll") --build-root "$env:USQUE_FLUTTER_ENGINE_ROOT" `
+            --dll (Join-Path $releaseDirectory "flutter_windows.dll") --build-root "$env:VOIDLINE_FLUTTER_ENGINE_ROOT" `
             --architecture "${{ matrix.flutter_arch }}" --commit "$env:GITHUB_SHA"
           if ($LASTEXITCODE -ne 0) { throw "Application does not contain the verified patched engine." }
-          $payload = Join-Path $env:RUNNER_TEMP "usque-payload-${{ matrix.variant }}"
+          $payload = Join-Path $env:RUNNER_TEMP "voidline-payload-${{ matrix.variant }}"
           Copy-Item $releaseDirectory $payload -Recurse
-          Copy-Item "target/${{ matrix.rust_target }}/release/usque-engine.exe" $payload
-          Copy-Item "target/${{ matrix.rust_target }}/release/usque-agent.exe" $payload
-          Copy-Item "target/${{ matrix.rust_target }}/release/usque-uninstall.exe" $payload
-          Copy-Item "target/${{ matrix.rust_target }}/release/usque-update.exe" $payload
+          Copy-Item "target/${{ matrix.rust_target }}/release/voidline-engine.exe" $payload
+          Copy-Item "target/${{ matrix.rust_target }}/release/voidline-agent.exe" $payload
+          Copy-Item "target/${{ matrix.rust_target }}/release/voidline-uninstall.exe" $payload
+          Copy-Item "target/${{ matrix.rust_target }}/release/voidline-update.exe" $payload
           Copy-Item "third_party/wintun-0.14.1/wintun/bin/${{ matrix.wintun_arch }}/wintun.dll" $payload
           & ./tool/verify_pe_architecture.ps1 -Root $payload -Architecture "${{ matrix.pe_arch }}"
           $payload | Out-File -FilePath (Join-Path $env:RUNNER_TEMP "payload-path.txt")
@@ -356,7 +356,7 @@ jobs:
           if ($null -eq $certificate) {
             throw "PFX does not contain one private code-signing identity."
           }
-          "USQUE_CERT_THUMBPRINT=$($certificate.Thumbprint)" | Out-File $env:GITHUB_ENV -Append
+          "VOIDLINE_CERT_THUMBPRINT=$($certificate.Thumbprint)" | Out-File $env:GITHUB_ENV -Append
           $sha = [Security.Cryptography.SHA256]::Create()
           try {
             $rawFingerprint = (
@@ -380,7 +380,7 @@ jobs:
             Sort-Object FullName -Descending |
             Select-Object -First 1
           if ($null -eq $signTool) { throw "SignTool was not found." }
-          "USQUE_SIGNTOOL=$($signTool.FullName)" | Out-File $env:GITHUB_ENV -Append
+          "VOIDLINE_SIGNTOOL=$($signTool.FullName)" | Out-File $env:GITHUB_ENV -Append
           "WINDOWS_SIGNER_SHA256=$($env:WINDOWS_SIGNER_SHA256)" | Out-File $env:GITHUB_ENV -Append
 
       - name: Sign and verify every project binary
@@ -399,8 +399,8 @@ jobs:
             ) {
               continue
             }
-            & $env:USQUE_SIGNTOOL sign `
-              /sha1 $env:USQUE_CERT_THUMBPRINT `
+            & $env:VOIDLINE_SIGNTOOL sign `
+              /sha1 $env:VOIDLINE_CERT_THUMBPRINT `
               /s My `
               /fd SHA256 `
               /tr $env:WINDOWS_TIMESTAMP_URL `
@@ -433,8 +433,8 @@ jobs:
         run: |
           $msi = Join-Path $env:RUNNER_TEMP "windows-release/voidline-$($env:RELEASE_TAG)-windows-${{ matrix.variant }}.msi"
           if (-not (Test-Path -LiteralPath $msi -PathType Leaf)) { throw "MSI was not produced: $msi" }
-          & $env:USQUE_SIGNTOOL sign `
-            /sha1 $env:USQUE_CERT_THUMBPRINT /s My /fd SHA256 `
+          & $env:VOIDLINE_SIGNTOOL sign `
+            /sha1 $env:VOIDLINE_CERT_THUMBPRINT /s My /fd SHA256 `
             /tr $env:WINDOWS_TIMESTAMP_URL /td SHA256 $msi
           if ($LASTEXITCODE -ne 0) { throw "MSI signing failed." }
           & ./tool/verify_windows_authenticode.ps1 `
@@ -448,9 +448,9 @@ jobs:
             -Variant "${{ matrix.variant }}" `
             -OutputDirectory $directory `
             -Test
-          $bootstrapper = Join-Path $directory "usque-setup.exe"
-          & $env:USQUE_SIGNTOOL sign `
-            /sha1 $env:USQUE_CERT_THUMBPRINT /s My /fd SHA256 `
+          $bootstrapper = Join-Path $directory "voidline-setup.exe"
+          & $env:VOIDLINE_SIGNTOOL sign `
+            /sha1 $env:VOIDLINE_CERT_THUMBPRINT /s My /fd SHA256 `
             /tr $env:WINDOWS_TIMESTAMP_URL /td SHA256 $bootstrapper
           if ($LASTEXITCODE -ne 0) { throw "Native setup interface signing failed." }
           & ./tool/verify_windows_authenticode.ps1 `
@@ -466,7 +466,7 @@ jobs:
           & ./tool/build_windows_bundle.ps1 `
             -Variant "${{ matrix.variant }}" `
             -MsiPath $msi `
-            -BootstrapperPath (Join-Path $env:RUNNER_TEMP "windows-bootstrapper-${{ matrix.variant }}/usque-setup.exe") `
+            -BootstrapperPath (Join-Path $env:RUNNER_TEMP "windows-bootstrapper-${{ matrix.variant }}/voidline-setup.exe") `
             -TransformDirectory $transforms `
             -OutputPath $unsignedBundle `
             -SignerSha256 $env:WINDOWS_SIGNER_SHA256 `
@@ -477,20 +477,20 @@ jobs:
         shell: pwsh
         run: |
           $unsignedBundle = Join-Path $env:RUNNER_TEMP "windows-bundle-unsigned-${{ matrix.variant }}/voidline-$($env:RELEASE_TAG)-windows-${{ matrix.variant }}.exe"
-          $engine = Join-Path $env:RUNNER_TEMP "usque-burn-engine-${{ matrix.variant }}.exe"
+          $engine = Join-Path $env:RUNNER_TEMP "voidline-burn-engine-${{ matrix.variant }}.exe"
           $bundle = Join-Path $env:RUNNER_TEMP "windows-release/voidline-$($env:RELEASE_TAG)-windows-${{ matrix.variant }}.exe"
           dotnet tool run wix -- burn detach $unsignedBundle -engine $engine
           if ($LASTEXITCODE -ne 0) { throw "Burn engine detach failed." }
-          & $env:USQUE_SIGNTOOL sign `
-            /sha1 $env:USQUE_CERT_THUMBPRINT /s My /fd SHA256 `
+          & $env:VOIDLINE_SIGNTOOL sign `
+            /sha1 $env:VOIDLINE_CERT_THUMBPRINT /s My /fd SHA256 `
             /tr $env:WINDOWS_TIMESTAMP_URL /td SHA256 $engine
           if ($LASTEXITCODE -ne 0) { throw "Burn engine signing failed." }
           & ./tool/verify_windows_authenticode.ps1 `
             -Path $engine -SignerSha256 $env:WINDOWS_SIGNER_SHA256 -AllowPinnedUntrustedRoot | Out-Null
           dotnet tool run wix -- burn reattach $unsignedBundle -engine $engine -out $bundle
           if ($LASTEXITCODE -ne 0) { throw "Burn engine reattach failed." }
-          & $env:USQUE_SIGNTOOL sign `
-            /sha1 $env:USQUE_CERT_THUMBPRINT /s My /fd SHA256 `
+          & $env:VOIDLINE_SIGNTOOL sign `
+            /sha1 $env:VOIDLINE_CERT_THUMBPRINT /s My /fd SHA256 `
             /tr $env:WINDOWS_TIMESTAMP_URL /td SHA256 $bundle
           if ($LASTEXITCODE -ne 0) { throw "Bundle signing failed." }
           & ./tool/verify_windows_bundle.ps1 `
@@ -516,7 +516,7 @@ jobs:
         shell: pwsh
         run: |
           try {
-            $thumbprint = $env:USQUE_CERT_THUMBPRINT
+            $thumbprint = $env:VOIDLINE_CERT_THUMBPRINT
             if (-not [string]::IsNullOrWhiteSpace($thumbprint)) {
               $path = "Cert:\CurrentUser\My\$thumbprint"
               if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -DeleteKey -Force }
@@ -581,16 +581,16 @@ jobs:
           echo "$flutter_root/bin" >> "$GITHUB_PATH"
 
       - name: Resolve locked Flutter packages
-        working-directory: apps/usque_gui
+        working-directory: apps/voidline_gui
         run: flutter --suppress-analytics pub get --enforce-lockfile
 
       - name: Build locked Rust binaries
         run: |
           set -euo pipefail
-          cargo build --release --locked --target "${{ matrix.rust_target }}" -p usque-engine -p usque-agent -p usque-update
+          cargo build --release --locked --target "${{ matrix.rust_target }}" -p voidline-engine -p voidline-agent -p voidline-update
 
       - name: Build Linux release bundle
-        working-directory: apps/usque_gui
+        working-directory: apps/voidline_gui
         run: flutter --suppress-analytics build linux --release --no-pub -t lib/main.dart
 
       - name: Restore fixed Linux signing identity
@@ -607,7 +607,7 @@ jobs:
           set -euo pipefail
           version="$(python3 -c 'import re,pathlib; print(re.search(r"(?ms)^\[workspace\.package\].*?^version = \"([^\"]+)\"", pathlib.Path("Cargo.toml").read_text())[1])')"
           python3 tool/linux_package.py \
-            --bundle "apps/usque_gui/build/linux/${{ matrix.flutter_arch }}/release/bundle" \
+            --bundle "apps/voidline_gui/build/linux/${{ matrix.flutter_arch }}/release/bundle" \
             --rust "target/${{ matrix.rust_target }}/release" \
             --output "$RUNNER_TEMP/linux-packages" \
             --architecture "${{ matrix.architecture }}" --version "$version" \

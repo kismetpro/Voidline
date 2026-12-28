@@ -14,7 +14,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-GUI = ROOT / "apps/usque_gui"
+GUI = ROOT / "apps/voidline_gui"
 # One palette per animation; the last frame holds before the loop restarts.
 CONNECT_GIF_FILTER = (
     "tpad=stop_mode=clone:stop_duration=2,split[a][b];"
@@ -51,7 +51,7 @@ def flutter_sdk() -> Path:
     properties = GUI / "android/local.properties"
     if not properties.is_file():
         raise ValueError(
-            "Create apps/usque_gui/android/local.properties with flutter.sdk and sdk.dir."
+            "Create apps/voidline_gui/android/local.properties with flutter.sdk and sdk.dir."
         )
     for line in properties.read_text(encoding="utf-8").splitlines():
         if line.startswith("flutter.sdk="):
@@ -150,11 +150,11 @@ def readme_assets(sdk: Path) -> None:
     executable = str(sdk / "bin/flutter")
     ffmpeg = command("ffmpeg")
     run([executable, "pub", "get", "--enforce-lockfile"], GUI)
-    with tempfile.TemporaryDirectory(prefix="usque-readme-frames-") as frames:
+    with tempfile.TemporaryDirectory(prefix="voidline-readme-frames-") as frames:
         environment = {
             **os.environ,
-            "USQUE_README_ASSETS": str(ROOT),
-            "USQUE_README_FRAMES": frames,
+            "VOIDLINE_README_ASSETS": str(ROOT),
+            "VOIDLINE_README_FRAMES": frames,
         }
         run(
             [
@@ -187,7 +187,7 @@ def readme_assets(sdk: Path) -> None:
                     CONNECT_GIF_FILTER,
                     "-loop",
                     "0",
-                    str(ROOT / f"assets/screenshots/usque-android-connect{suffix}.gif"),
+                    str(ROOT / f"assets/screenshots/voidline-android-connect{suffix}.gif"),
                 ]
             )
 

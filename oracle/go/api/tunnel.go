@@ -11,7 +11,7 @@ import (
 	"time"
 
 	connectip "github.com/Diniboy1123/connect-ip-go"
-	"github.com/Diniboy1123/usque/internal"
+	"github.com/kismetpro/Voidline/oracle/go/internal"
 	"github.com/songgao/water"
 	"golang.zx2c4.com/wireguard/tun"
 )
@@ -176,9 +176,9 @@ type MaintainTunnelConfig struct {
 	// OnDisconnect is a path to an executable run after every tunnel loss.
 	// It is exec'd directly (no shell, no args) and runs fire-and-forget.
 	OnDisconnect string
-	// HookEnv is a set of USQUE_* environment variables layered on top of the
-	// parent process env for OnConnect / OnDisconnect invocations. USQUE_EVENT
-	// and USQUE_ENDPOINT are set by MaintainTunnel itself.
+	// HookEnv is a set of VOIDLINE_* environment variables layered on top of the
+	// parent process env for OnConnect / OnDisconnect invocations. VOIDLINE_EVENT
+	// and VOIDLINE_ENDPOINT are set by MaintainTunnel itself.
 	HookEnv map[string]string
 }
 
@@ -297,8 +297,8 @@ func MaintainTunnel(ctx context.Context, cfg MaintainTunnelConfig) {
 
 		if cfg.OnConnect != "" {
 			env := cloneHookEnv(cfg.HookEnv)
-			env["USQUE_EVENT"] = "connect"
-			env["USQUE_ENDPOINT"] = cfg.Endpoint.String()
+			env["VOIDLINE_EVENT"] = "connect"
+			env["VOIDLINE_ENDPOINT"] = cfg.Endpoint.String()
 			RunHook(cfg.OnConnect, env)
 		}
 
@@ -380,8 +380,8 @@ func MaintainTunnel(ctx context.Context, cfg MaintainTunnelConfig) {
 
 		if cfg.OnDisconnect != "" {
 			env := cloneHookEnv(cfg.HookEnv)
-			env["USQUE_EVENT"] = "disconnect"
-			env["USQUE_ENDPOINT"] = cfg.Endpoint.String()
+			env["VOIDLINE_EVENT"] = "disconnect"
+			env["VOIDLINE_ENDPOINT"] = cfg.Endpoint.String()
 			RunHook(cfg.OnDisconnect, env)
 		}
 

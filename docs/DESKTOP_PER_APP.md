@@ -27,7 +27,7 @@ Windows 可以在 VPN 连接期间让指定程序直连。即使启用 Kill Swit
    user's instances of the executable, including new connections in existing
    instances.
 3. Choose **Direct** to allow only the saved Direct list. Choose **Through
-   Usque** to give the protected list priority. Under **Edit**, select the
+   Voidline** to give the protected list priority. Under **Edit**, select the
    programs to protect first, then switch to **Direct** in the same editor
    and pick the other programs you want to allow. An overlapping entry
    stays protected. The Direct count and the editable list exclude it.
@@ -76,7 +76,7 @@ parent directories are held open during verification and use.
 
 The [Windows Connection Policy API](https://github.com/MicrosoftDocs/sdk-api/blob/656e9656bfaef34dd29cd7ee9e1146aec17e924c/sdk-api-src/content/fwpmu/nf-fwpmu-fwpmconnectionpolicyadd0.md#L115-L125)
 requires routing policies for each IP version. These are machine-wide
-settings. Usque only reads the active stores and leaves them unchanged.
+settings. Voidline only reads the active stores and leaves them unchanged.
 The checks require recognizable English, Simplified Chinese or Traditional
 Chinese text in UTF-8 from the protected system copy of `netsh.exe`.
 The active-store heading must match the language of the route policy label.
@@ -152,7 +152,7 @@ Program Files 中的程序。请移除包含 `~` 的路径，以及仅大小写�
 目录和无法核验的程序可能无法启用。
 
 Windows 必须为 IPv4 和 IPv6 同时启用路由策略。上方的 `show global` 命令可只读查询。
-这是整台计算机共用的设置，由管理员决定是否调整。Usque 不会自动修改。
+这是整台计算机共用的设置，由管理员决定是否调整。Voidline 不会自动修改。
 临时启用时，管理员应先记录两项原值，核对其他 VPN 和组织策略。仅在提升权限的终端中
 为原本关闭的地址族执行上方的启用命令。断开后按原值恢复，并再次查询确认。
 当前可识别英文、简体中文和繁体中文的 UTF-8 输出。请分别查看“路由策略”、
@@ -333,7 +333,7 @@ S4 hibernation and separate Agent and Engine crashes. On a Windows 11 x64
 guest, six consecutive S3 cycles with a power-aware build blocked the old
 direct sockets, kept new probes on the primary tunnel and restored the
 network configuration on disconnect. Other virtual CPU configurations
-stalled during wake, including a control with no Wintun driver or Usque
+stalled during wake, including a control with no Wintun driver or Voidline
 process. The successful runs cover only the tested configurations.
 
 A separate run used a standard Windows account, Flutter pointer events

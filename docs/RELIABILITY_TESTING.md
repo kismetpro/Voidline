@@ -1,6 +1,6 @@
 # Reliability test environments
 
-Usque separates deterministic pull-request evidence from destructive or
+Voidline separates deterministic pull-request evidence from destructive or
 network-observer release evidence. Missing infrastructure is never converted
 to a pass, and protected-runner availability does not gate publication.
 
@@ -234,7 +234,7 @@ prevents cleanup. Release builds abort on panic and a Windows service has no
 standard error, so the Agent also appends `agent-panic-v1.jsonl` (at most
 16 KiB). Each line holds only the Agent version, thread label and a
 repository- or crate-relative source location, never the panic message.
-True uninstall removes the fixed `Usque\agent` directory, including all
+True uninstall removes the fixed `Voidline\agent` directory, including all
 evidence files (`recovery-events-v1.jsonl`, `recovery-trace-v1.jsonl` and
 `agent-panic-v1.jsonl`), only after the authoritative journal is clean. An
 unfinished or unreadable journal is retained together with its evidence. Engine logs mirror allowlisted adapter
@@ -329,22 +329,22 @@ pass. Publication does not wait for these supplemental jobs:
 
 | Runner label | Required isolation | Scope |
 | --- | --- | --- |
-| `usque-snapshot-vm` | Windows snapshot VM with an independent management channel | Clean install, upgrade, connected uninstall, Engine/Agent termination, sleep/network change, route/DNS/WFP/proxy restoration, Wintun residual checks |
-| `usque-linux-snapshot-vm` | Linux snapshot VM with an independent management channel | Six-format installation/upgrade/removal, TUN, nftables/DNS/proxy restoration, Engine/Agent crash, reboot/sleep/network changes, cross-user ownership |
-| `usque-android-device` | Dedicated physical Android device controlled by ADB | Wi-Fi/cellular changes, airplane mode, Doze, lock/unlock, UI/VPN process reclamation, Always-on, Lockdown, reboot, upgrade, TV background/foreground |
-| `usque-network-observer` | Controlled gateway outside the Engine process | H3/H2 endpoint behavior, separate IPv4/IPv6 assertions, DNS/Kill Switch/route/direct-rule packet observation |
-| `usque-performance-lab` | Stable host, endpoint, topology, load and thermal policy | Seven raw baseline and candidate samples for H2 high-BDP, H3 batch I/O and allocations, queue pressure, PMTU convergence, QUIC migration and encrypted DNS |
+| `voidline-snapshot-vm` | Windows snapshot VM with an independent management channel | Clean install, upgrade, connected uninstall, Engine/Agent termination, sleep/network change, route/DNS/WFP/proxy restoration, Wintun residual checks |
+| `voidline-linux-snapshot-vm` | Linux snapshot VM with an independent management channel | Six-format installation/upgrade/removal, TUN, nftables/DNS/proxy restoration, Engine/Agent crash, reboot/sleep/network changes, cross-user ownership |
+| `voidline-android-device` | Dedicated physical Android device controlled by ADB | Wi-Fi/cellular changes, airplane mode, Doze, lock/unlock, UI/VPN process reclamation, Always-on, Lockdown, reboot, upgrade, TV background/foreground |
+| `voidline-network-observer` | Controlled gateway outside the Engine process | H3/H2 endpoint behavior, separate IPv4/IPv6 assertions, DNS/Kill Switch/route/direct-rule packet observation |
+| `voidline-performance-lab` | Stable host, endpoint, topology, load and thermal policy | Seven raw baseline and candidate samples for H2 high-BDP, H3 batch I/O and allocations, queue pressure, PMTU convergence, QUIC migration and encrypted DNS |
 
-Each runner supplies a protected `usque-reliability-runner` executable. The
+Each runner supplies a protected `voidline-reliability-runner` executable. The
 repository workflow passes it the exact candidate directory, commit and output
-directory. The workflow always sets `USQUE_ISOLATED_SNAPSHOT_VM=1` for the
+directory. The workflow always sets `VOIDLINE_ISOLATED_SNAPSHOT_VM=1` for the
 Windows command as the protected runner's own interlock. That variable is not
 evidence of isolation; isolation comes only from the snapshot VM and its
 independent management channel. Do not provision these runner labels or set
 that variable on a developer workstation.
 
 Linux uses the distinct `linux_snapshot_vm` environment kind and
-`USQUE_ISOLATED_LINUX_SNAPSHOT_VM` interlock. Reports require a nonempty
+`VOIDLINE_ISOLATED_LINUX_SNAPSHOT_VM` interlock. Reports require a nonempty
 `snapshot_id` and `management_channel_id`; neither a label nor the Windows
 interlock establishes Linux isolation. `tool/reliability_gate.py` appends the
 Linux gates without changing existing invariant identifiers. Linux leak claims
@@ -422,7 +422,7 @@ evidence.
 
 ## Instance-local fault injection
 
-`usque-transport` extends its existing `FaultScript` (256 events) with H2
+`voidline-transport` extends its existing `FaultScript` (256 events) with H2
 PING/capacity, batch partial/unsupported/truncated/WouldBlock, pool exhaustion,
 CID/candidate setup/validation, EMSGSIZE/PMTU, DoH TLS/HTTP/body, DoT prefix/EOF
 and DNS-pool cancellation points. Each due event is consumed once at the real

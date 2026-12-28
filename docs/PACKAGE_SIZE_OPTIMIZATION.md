@@ -138,7 +138,7 @@ runtime categories prevent treating this selection as a complete AOT sum.
 | Dart attribution | Windows x64 bytes | Android arm64 bytes |
 | --- | ---: | ---: |
 | `package:flutter` | 3,830,186 | 3,399,033 |
-| `package:usque` | 1,134,928 | 934,922 |
+| `package:voidline` | 1,134,928 | 934,922 |
 | `dart:mixin_deduplication` | 382,108 | 349,841 |
 | `package:flutter_localizations` | 291,257 | 235,162 |
 | `package:vector_graphics_compiler` | 189,390 | 166,383 |
@@ -208,7 +208,7 @@ suites. Default-profile release binaries were rebuilt after native experiments
 and again for the final MSI. No experimental flags remain.
 
 ```powershell
-Set-Location apps/usque_gui
+Set-Location apps/voidline_gui
 flutter pub get --enforce-lockfile
 dart format --output=none --set-exit-if-changed lib test
 flutter analyze --no-pub
@@ -232,7 +232,7 @@ exit propagation. The full suite does not run a native VPN.
 ```powershell
 & ./tool/build_android_rust.ps1 -AbiFilter arm64-v8a -CargoAction clippy
 & ./tool/build_android_rust.ps1 -BuildProfile release -AbiFilter all -CargoAction build
-Set-Location apps/usque_gui
+Set-Location apps/voidline_gui
 flutter pub get --enforce-lockfile
 flutter build apk --debug --config-only --no-pub
 Set-Location android
@@ -253,9 +253,9 @@ disposable, never official. `keytool -list -v -keystore <temporary.jks>` recorde
 the independent SHA-256 fingerprint before cleanup. From the GUI directory:
 
 ```powershell
-# Independent arm64 analysis: USQUE_ANDROID_ABI=arm64-v8a, temporary signer set.
+# Independent arm64 analysis: VOIDLINE_ANDROID_ABI=arm64-v8a, temporary signer set.
 flutter build apk --release --split-per-abi --target-platform android-arm64 --no-pub --analyze-size
-# Final builds: USQUE_ANDROID_ABI=all; separate split and universal symbol dirs.
+# Final builds: VOIDLINE_ANDROID_ABI=all; separate split and universal symbol dirs.
 flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64,android-x64 --no-pub --split-debug-info=../../tmp/size-work/symbols/final-android/split
 flutter build apk --release --target-platform android-arm,android-arm64,android-x64 --no-pub --split-debug-info=../../tmp/size-work/symbols/final-android/universal
 ```

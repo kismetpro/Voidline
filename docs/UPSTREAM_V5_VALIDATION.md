@@ -40,7 +40,7 @@ Neither commit alone identifies the uncommitted changes under test.
 
 Commands ran from the repository root unless a directory is given.
 `python` below denotes the verified Python 3.12.14 executable. Flutter and
-Dart were resolved from `apps/usque_gui/android/local.properties` and the
+Dart were resolved from `apps/voidline_gui/android/local.properties` and the
 SDK checkout matched CI's `3.44.7` tag.
 
 | Command | Result |
@@ -51,8 +51,8 @@ SDK checkout matched CI's `3.44.7` tag.
 | `& .\tool\build_windows_rust_release.ps1 -Variant x64-v2` | Release compilation passed |
 | `buf lint` and `buf format --exit-code --diff` | Passed |
 | `& ./tool/build_android_rust.ps1 -AbiFilter arm64-v8a -CargoAction clippy` | Passed |
-| In `apps/usque_gui`, `flutter pub get --enforce-lockfile` and `flutter build apk --debug --config-only --no-pub` | Passed |
-| In `apps/usque_gui/android`, `.\gradlew.bat --no-daemon :app:ktlintCheck` | Passed after correcting Kotlin parameter formatting |
+| In `apps/voidline_gui`, `flutter pub get --enforce-lockfile` and `flutter build apk --debug --config-only --no-pub` | Passed |
+| In `apps/voidline_gui/android`, `.\gradlew.bat --no-daemon :app:ktlintCheck` | Passed after correcting Kotlin parameter formatting |
 | In the same directory, `.\gradlew.bat --no-daemon :app:testDebugUnitTest :app:lintDebug` | 742 tests passed, lint passed. Gradle built debug JNI for all three ABIs. NDK `llvm-nm -D --defined-only` found all three registration entry points in each library |
 | In `oracle/go`, `go mod verify` and `go test ./...` | Modules verified and six packages compiled with no Go test files |
 | `python tool/verify_oracle_archive.py` | All 41 frozen files matched |
@@ -78,7 +78,7 @@ warnings. Flutter widget and golden tests use a fake engine.
 
 ```powershell
 python tool/flutter_windows_release_engine.py restore --architecture x64 --commit (git rev-parse HEAD) --destination target/release-engine/engine-x64-8347900e-pq
-Set-Location apps/usque_gui
+Set-Location apps/voidline_gui
 $engineRoot = (Resolve-Path ../../target/release-engine/engine-x64-8347900e-pq).Path
 $engineSource = (Resolve-Path "$engineRoot/flutter/engine/src").Path
 $engineArguments = @("--local-engine-src-path=$engineSource", "--local-engine=host_release", "--local-engine-host=host_release")
@@ -92,7 +92,7 @@ python ../../tool/flutter_windows_release_engine.py verify-staged --dll build/wi
 ```
 
 After inspecting all three before/after pairs, the scoped baseline update
-and independent comparison used these commands in `apps/usque_gui`.
+and independent comparison used these commands in `apps/voidline_gui`.
 
 ```powershell
 flutter test --no-pub test/ui_workflow_golden_test.dart --name 'congestion selector phone|congestion selector Chinese TV|L4 transport hint en_light' --update-goldens

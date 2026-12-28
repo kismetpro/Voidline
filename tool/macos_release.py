@@ -42,7 +42,7 @@ def sign_connector(
     """Sign the Cloudflare Tunnel connector, a separate download the Engine starts itself."""
     inspect_macho(connector, arch)
     output.mkdir(parents=True, exist_ok=True)
-    signed = output / f"usque-connector-macos-{arch}"
+    signed = output / f"voidline-connector-macos-{arch}"
     with tempfile.TemporaryDirectory(dir=output) as directory:
         candidate = Path(directory) / signed.name
         shutil.copy2(connector, candidate)
@@ -63,13 +63,13 @@ def check_source(app: Path, arch: str, tag: str, build_number: str) -> str:
     name = artifact_name(version, arch)
     if (
         tag != f"v{version}"
-        or info.get("UsqueReleaseVersion") != version
+        or info.get("VoidlineReleaseVersion") != version
         or info.get("CFBundleShortVersionString") != version.partition("-")[0]
         or not (build_number.isascii() and build_number.isdecimal() and build_number[0] != "0")
         or info.get("CFBundleVersion") != build_number
-        or info.get("UsqueTestTunEnabled") is not False
-        or info.get("UsqueAgentServiceIncluded") is not True
-        or info.get("UsqueNetworkPrototypeIncluded") is not False
+        or info.get("VoidlineTestTunEnabled") is not False
+        or info.get("VoidlineAgentServiceIncluded") is not True
+        or info.get("VoidlineNetworkPrototypeIncluded") is not False
     ):
         raise ValueError("The release requires the exact tagged ordinary Agent build")
     return name

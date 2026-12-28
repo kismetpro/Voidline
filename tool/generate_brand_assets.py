@@ -1,7 +1,7 @@
 """Generate deterministic platform assets from the Voidline vector mark.
 
 The canonical artwork is a 64-unit vector path shared with Flutter's
-``UsqueLogo`` painter (``voidline-logo.svg`` / ``voidline-mark.svg``) and
+``VoidlineLogo`` painter (``voidline-logo.svg`` / ``voidline-mark.svg``) and
 Android's vector drawables. This script rasterises it with Pillow for the OS
 packaging slots that still require bitmaps (ICO, ICNS, macOS AppIcon, Windows
 runner, TV banners and README/UI previews), using the Material 3 blue palette.
@@ -20,7 +20,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[1]
-FLUTTER = ROOT / "apps" / "usque_gui"
+FLUTTER = ROOT / "apps" / "voidline_gui"
 FONTS = FLUTTER / "assets" / "fonts"
 
 # Material 3 vibrant blue fallback palette (see voidline_theme.dart).
@@ -168,12 +168,12 @@ def save_windows(source: Image.Image) -> None:
 def save_distribution_icons(source: Image.Image) -> None:
     branding = ROOT / "assets" / "branding"
     source.save(
-        branding / "usque-app-icon.ico",
+        branding / "voidline-app-icon.ico",
         format="ICO",
         sizes=[(size, size) for size in (16, 24, 32, 48, 64, 128, 256)],
     )
     source.save(
-        branding / "usque-app-icon.icns",
+        branding / "voidline-app-icon.icns",
         format="ICNS",
         sizes=[(size, size) for size in (16, 32, 64, 128, 256, 512, 1024)],
     )
@@ -181,16 +181,16 @@ def save_distribution_icons(source: Image.Image) -> None:
 
 def save_flutter_ui_icon(source: Image.Image, dark: Image.Image) -> None:
     """Raster exports for README previews, fixtures and non-vector consumers."""
-    destination = FLUTTER / "assets" / "branding" / "usque-ui-icon.png"
+    destination = FLUTTER / "assets" / "branding" / "voidline-ui-icon.png"
     destination.parent.mkdir(parents=True, exist_ok=True)
     resize(source, 256).save(destination, optimize=True)
-    resize(dark, 256).save(destination.with_name("usque-ui-icon-dark.png"), optimize=True)
+    resize(dark, 256).save(destination.with_name("voidline-ui-icon-dark.png"), optimize=True)
 
 
 def main() -> None:
     source = badge(1024, BRAND, BRAND_END, ON_BRAND)
     dark = badge(512, BRAND_DARK, BRAND_DARK_END, ON_BRAND_DARK)
-    master = ROOT / "assets" / "branding" / "usque-app-icon.png"
+    master = ROOT / "assets" / "branding" / "voidline-app-icon.png"
     master.parent.mkdir(parents=True, exist_ok=True)
     source.save(master, optimize=True)
     save_android()

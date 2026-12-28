@@ -8,9 +8,9 @@ $ErrorActionPreference = "Stop"
 
 $workflowPath = Join-Path $PSScriptRoot "../.github/workflows/release.yml"
 $workflow = [IO.File]::ReadAllText($workflowPath)
-$fixtureRoot = Join-Path ([IO.Path]::GetTempPath()) "UsqueSigningTest-$([guid]::NewGuid().ToString('N'))"
+$fixtureRoot = Join-Path ([IO.Path]::GetTempPath()) "VoidlineSigningTest-$([guid]::NewGuid().ToString('N'))"
 [IO.Directory]::CreateDirectory($fixtureRoot) | Out-Null
-$script:FixturePfx = Join-Path $fixtureRoot "usque-signing.pfx"
+$script:FixturePfx = Join-Path $fixtureRoot "voidline-signing.pfx"
 $env:RUNNER_TEMP = $fixtureRoot
 $env:GITHUB_ENV = Join-Path $fixtureRoot "github-env.txt"
 $env:WINDOWS_SIGNING_PFX_BASE64 = [Convert]::ToBase64String([byte[]](1, 2, 3))
@@ -103,9 +103,9 @@ try {
         $script:Scenario = $scenario
         $script:CertificatePresent = $false
         $script:PrivateKeyPresent = $false
-        $env:USQUE_CERT_THUMBPRINT = $null
-        $env:USQUE_PFX_PATH = $null
-        $env:USQUE_SIGNTOOL = $null
+        $env:VOIDLINE_CERT_THUMBPRINT = $null
+        $env:VOIDLINE_PFX_PATH = $null
+        $env:VOIDLINE_SIGNTOOL = $null
         $env:WINDOWS_SIGNER_SHA256 = if ($scenario -eq "wrong-fingerprint") { "0" * 64 } else { $fingerprint }
         $env:WINDOWS_SIGNING_PFX_PASSWORD = if ($scenario -eq "missing-secret") { "" } else { "inert-test-password" }
         [IO.File]::WriteAllText($env:GITHUB_ENV, "")
@@ -123,7 +123,7 @@ try {
         foreach ($line in [IO.File]::ReadAllLines($env:GITHUB_ENV)) {
             if ([string]::IsNullOrWhiteSpace($line)) { continue }
             $name, $value = $line.Split('=', 2)
-            Assert-SigningTest ($name -in @("USQUE_CERT_THUMBPRINT", "USQUE_PFX_PATH", "USQUE_SIGNTOOL")) "unexpected environment output"
+            Assert-SigningTest ($name -in @("VOIDLINE_CERT_THUMBPRINT", "VOIDLINE_PFX_PATH", "VOIDLINE_SIGNTOOL")) "unexpected environment output"
             [Environment]::SetEnvironmentVariable($name, $value, "Process")
         }
         $cleanupError = $null

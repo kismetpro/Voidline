@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/usque-readme-banner-dark.png">
-    <img src="assets/branding/usque-readme-banner.png" alt="Voidline — неофициальный клиент, совместимый с сервисами Cloudflare® WARP®" width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/voidline-readme-banner-dark.png">
+    <img src="assets/branding/voidline-readme-banner.png" alt="Voidline — неофициальный клиент, совместимый с сервисами Cloudflare® WARP®" width="100%">
   </picture>
 </p>
 
@@ -47,15 +47,15 @@
     <td align="center" valign="top">
       <p><strong>Windows</strong></p>
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/usque-windows-home-dark.png">
-        <img src="assets/screenshots/usque-windows-home.png" alt="Главная Voidline в Windows" width="720">
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/voidline-windows-home-dark.png">
+        <img src="assets/screenshots/voidline-windows-home.png" alt="Главная Voidline в Windows" width="720">
       </picture>
     </td>
     <td align="center" valign="top">
       <p><strong>Android</strong></p>
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/usque-android-connect-dark.gif">
-        <img src="assets/screenshots/usque-android-connect.gif" alt="Подключение Voidline на Android" width="280">
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/voidline-android-connect-dark.gif">
+        <img src="assets/screenshots/voidline-android-connect.gif" alt="Подключение Voidline на Android" width="280">
       </picture>
     </td>
   </tr>
@@ -83,32 +83,32 @@
   <tr>
     <td align="center" valign="top" width="25%">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/usque-gallery-scenes-dark.png">
-        <img src="assets/screenshots/usque-gallery-scenes.png" alt="Сценарии в разделе «Профили»" width="200">
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/voidline-gallery-scenes-dark.png">
+        <img src="assets/screenshots/voidline-gallery-scenes.png" alt="Сценарии в разделе «Профили»" width="200">
       </picture>
       <br><strong>Сценарии</strong>
       <br><sub>Переключение сохранённых настроек</sub>
     </td>
     <td align="center" valign="top" width="25%">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/usque-gallery-chain-dark.png">
-        <img src="assets/screenshots/usque-gallery-chain.png" alt="Цепной прокси с выходом WireGuard" width="200">
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/voidline-gallery-chain-dark.png">
+        <img src="assets/screenshots/voidline-gallery-chain.png" alt="Цепной прокси с выходом WireGuard" width="200">
       </picture>
       <br><strong>Цепной прокси</strong>
       <br><sub>Выходы OpenVPN, WireGuard и прокси</sub>
     </td>
     <td align="center" valign="top" width="25%">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/usque-gallery-routing-dark.png">
-        <img src="assets/screenshots/usque-gallery-routing.png" alt="Настройки обхода с правилами маршрутизации" width="200">
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/voidline-gallery-routing-dark.png">
+        <img src="assets/screenshots/voidline-gallery-routing.png" alt="Настройки обхода с правилами маршрутизации" width="200">
       </picture>
       <br><strong>Настройки обхода</strong>
       <br><sub>Напрямую, блок или прокси по правилам</sub>
     </td>
     <td align="center" valign="top" width="25%">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/usque-gallery-quality-dark.png">
-        <img src="assets/screenshots/usque-gallery-quality.png" alt="Страница «Качество сети»" width="200">
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/voidline-gallery-quality-dark.png">
+        <img src="assets/screenshots/voidline-gallery-quality.png" alt="Страница «Качество сети»" width="200">
       </picture>
       <br><strong>Качество сети</strong>
       <br><sub>Задержка, потери и скорость</sub>
@@ -123,20 +123,20 @@
 ```mermaid
 flowchart LR
   apps["Приложения и системный трафик"]
-  usque(["Voidline"])
+  voidline(["Voidline"])
   warp["WARP"]
   chain["Цепной выход (по желанию)<br/>OpenVPN · WireGuard<br/>Proton VPN · VPN Gate<br/>HTTP · SOCKS5"]
   local["Текущая сеть"]
   net(("Интернет"))
 
-  apps -->|"VPN/TUN<br/>SOCKS5 · HTTP"| usque
-  usque -->|"MASQUE<br/>HTTP/3 · HTTP/2"| warp
+  apps -->|"VPN/TUN<br/>SOCKS5 · HTTP"| voidline
+  voidline -->|"MASQUE<br/>HTTP/3 · HTTP/2"| warp
   warp --> net
   warp -.-> chain -.-> net
-  usque -.->|"Правила прямого доступа"| local -.-> net
+  voidline -.->|"Правила прямого доступа"| local -.-> net
 
   classDef brand fill:#0056D2,stroke:#0056D2,color:#ffffff
-  class usque brand
+  class voidline brand
 ```
 
 ## Загрузка
@@ -303,7 +303,7 @@ Zero Trust изначально использует зарегистриров�
 | Нативная настройка гостя или аккаунта Proton | [Руководство Proton VPN и текущие ограничения](docs/PROTON_VPN.md) |
 | Локальные проверки качества | [Network Doctor](docs/network-doctor.md) |
 | Безопасная сборка и проверка изменений | [Участие в разработке](CONTRIBUTING.md) |
-| Разработка с Codex или Claude Code | [Навыки для разработки Voidline App](plugins/usque-app/README.md) |
+| Разработка с Codex или Claude Code | [Навыки для разработки Voidline App](plugins/voidline-app/README.md) |
 | Состояние реализации и проверок | [Реализация](docs/IMPLEMENTATION.md) |
 | Сопровождение официального выпуска | [Процесс выпуска](docs/RELEASE.md) |
 
@@ -313,7 +313,7 @@ Zero Trust изначально использует зарегистриров�
 
 Собственный исходный код распространяется по лицензии [MIT](LICENSE.md). Код Usque из апстрима сохраняет [уведомление MIT](UPSTREAM_LICENSE.md). Сторонние компоненты сохраняют свои лицензии. Необязательный [цепной прокси](docs/CHAIN_PROXY.md) включает OpenVPN 3 Core на условиях MPL-2.0 и Mbed TLS на условиях Apache-2.0. Соответствующие исходники, проверенные исправления и тексты лицензий лежат в `third_party`; приложение показывает эти уведомления на странице VPN Gate. WireGuard использует BoringTun 0.7.1 (BSD-3-Clause), а локальные значки SVG — flutter_svg 2.5.1 (MIT); уведомления о них есть в реестре лицензий приложения.
 
-Независимая реализация Proton SRP использует Proton go-srp (MIT) как эталон. [Уведомление об авторских правах и полный текст лицензии](apps/usque_gui/assets/licenses/proton-srp.txt) сохранены в исходниках, тестовых векторах и реестре лицензий приложения.
+Независимая реализация Proton SRP использует Proton go-srp (MIT) как эталон. [Уведомление об авторских правах и полный текст лицензии](apps/voidline_gui/assets/licenses/proton-srp.txt) сохранены в исходниках, тестовых векторах и реестре лицензий приложения.
 
 ---
 

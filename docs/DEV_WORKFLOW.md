@@ -29,8 +29,8 @@ Do not run these locally unless you intentionally accept the disk cost:
 - `flutter build`, `flutter test`, `flutter pub get`, or `tool/dev.sh preview`
 - platform packaging or installer builds
 
-If an ignored `target/` or `apps/usque_gui/build/` directory is ever created,
-remove it with `cargo clean` / `rm -rf apps/usque_gui/build` before it fills the
+If an ignored `target/` or `apps/voidline_gui/build/` directory is ever created,
+remove it with `cargo clean` / `rm -rf apps/voidline_gui/build` before it fills the
 disk. Never commit build outputs, SDKs, `.toolchains/`, or `local.properties`.
 
 ## Cloud checks and debug builds / 云端编译与调试
@@ -55,7 +55,7 @@ GitHub CLI，不需要本地 SDK，也不会替你提交、推送或更改分支
 ```shell
 # After committing and pushing the current branch:
 bash tool/cloud.sh dev rust=check
-bash tool/cloud.sh dev rust=test focus=usque-core
+bash tool/cloud.sh dev rust=test focus=voidline-core
 bash tool/cloud.sh dev analyze_dart=true test_dart=true
 bash tool/cloud.sh dev test_dart=true focus=test/app_test.dart
 bash tool/cloud.sh dev cloud_build=true
@@ -78,7 +78,7 @@ cloud execution. Use the Actions page to cancel, inspect timings or rerun failed
   `linux-preview` for the screenshot, process log and runnable `preview.tar.gz`.
   The preview runs on Xvfb using a simulated engine, not a live VPN. Normal
   preview checks upload only the screenshot and log. Extract the tarball on a
-  compatible Linux x64 desktop and run `./bundle/usque_ui_preview`.
+  compatible Linux x64 desktop and run `./bundle/voidline_ui_preview`.
 - `android=host` runs Kotlin checks, Android unit tests and lint. Use `arm64-v8a`,
   `armeabi-v7a` or `x86_64` for a single-ABI debug APK. The build checks the
   JNI library, signature and separate `io.github.kismetpro.voidline.preview` ID.
@@ -147,4 +147,4 @@ baselines. Other values cannot select a custom runner.
 
 Keep internal identifiers, package IDs, data directories, and service names
 stable unless a change explicitly includes their migration and tests; user-facing
-branding changes do not require renaming internal `usque` code symbols.
+branding changes do not require renaming internal `voidline` code symbols.

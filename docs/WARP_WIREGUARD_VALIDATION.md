@@ -56,8 +56,8 @@ not compressed MSI/APK sizes; no numeric size threshold is imposed.
 
 | Artifact | Baseline bytes | Candidate bytes | Increment |
 | --- | ---: | ---: | ---: |
-| Windows x64-v2 `usque-engine.exe` | 15,646,720 | 16,544,768 | 898,048 bytes (5.74%) |
-| Windows GUI `usque.exe` | 262,144 | 262,144 | 0 |
+| Windows x64-v2 `voidline-engine.exe` | 15,646,720 | 16,544,768 | 898,048 bytes (5.74%) |
+| Windows GUI `voidline.exe` | 262,144 | 262,144 | 0 |
 | Windows Flutter `data/app.so` | 10,503,056 | 10,584,976 | 81,920 bytes (0.78%) |
 
 The three measured files increase by 979,968 bytes together. This excludes the
@@ -87,7 +87,7 @@ cargo fmt --all --check
 & ./tool/build_android_rust.ps1 -AbiFilter arm64-v8a -CargoAction clippy
 ```
 
-From `apps/usque_gui`:
+From `apps/voidline_gui`:
 
 ```powershell
 flutter pub get --enforce-lockfile
@@ -99,7 +99,7 @@ flutter build windows --release --no-pub
 flutter build apk --debug --config-only --no-pub
 ```
 
-From `apps/usque_gui/android`:
+From `apps/voidline_gui/android`:
 
 ```powershell
 .\gradlew.bat --no-daemon :app:ktlintCheck
@@ -121,7 +121,7 @@ git diff --check
 
 | Validation | Status and reason |
 | --- | --- |
-| Live Cloudflare registration and endpoint scanning | `not_run`: no dedicated MASQUE test configuration supplied through `USQUE_LIVE_CONFIG` |
+| Live Cloudflare registration and endpoint scanning | `not_run`: no dedicated MASQUE test configuration supplied through `VOIDLINE_LIVE_CONFIG` |
 | Live verification of selected-user versus scan-identity countries | `not_run`: requires live enrollment and two real tunnels; multiple countries are not a success requirement |
 | Windows VPN/Wintun, routes, DNS/WFP mutations and restoration | `not_run`: requires the isolated snapshot VM and independent management channel |
 | Externally observed IPv4/IPv6/DNS leak and fail-closed behavior | `not_run`: requires the network-observer environment |
@@ -137,7 +137,7 @@ git diff --check
 
 The implementation record and measurement manifest above describe the earlier
 snapshot with the cloud icon. This follow-up uses the user's supplied SVG in
-[`warp-wireguard.svg`](../apps/usque_gui/assets/icons/warp-wireguard.svg),
+[`warp-wireguard.svg`](../apps/voidline_gui/assets/icons/warp-wireguard.svg),
 preserving its path and `viewBox="120 80 250 330"`. The existing `ChainSourceIcon`
 applies theme/explicit colors and proportional sizing through `flutter_svg`.
 The asset is 335 bytes and requires no additional dependency.

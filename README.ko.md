@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/usque-readme-banner-dark.png">
-    <img src="assets/branding/usque-readme-banner.png" alt="Voidline — Cloudflare® WARP® 서비스와 호환되는 비공식 클라이언트" width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/voidline-readme-banner-dark.png">
+    <img src="assets/branding/voidline-readme-banner.png" alt="Voidline — Cloudflare® WARP® 서비스와 호환되는 비공식 클라이언트" width="100%">
   </picture>
 </p>
 
@@ -47,15 +47,15 @@
     <td align="center" valign="top">
       <p><strong>Windows</strong></p>
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/usque-windows-home-dark.png">
-        <img src="assets/screenshots/usque-windows-home.png" alt="Windows용 Voidline 홈 화면" width="720">
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/voidline-windows-home-dark.png">
+        <img src="assets/screenshots/voidline-windows-home.png" alt="Windows용 Voidline 홈 화면" width="720">
       </picture>
     </td>
     <td align="center" valign="top">
       <p><strong>Android</strong></p>
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/usque-android-connect-dark.gif">
-        <img src="assets/screenshots/usque-android-connect.gif" alt="Android용 Voidline 연결 과정" width="280">
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/voidline-android-connect-dark.gif">
+        <img src="assets/screenshots/voidline-android-connect.gif" alt="Android용 Voidline 연결 과정" width="280">
       </picture>
     </td>
   </tr>
@@ -83,32 +83,32 @@
   <tr>
     <td align="center" valign="top" width="25%">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/usque-gallery-scenes-dark.png">
-        <img src="assets/screenshots/usque-gallery-scenes.png" alt="프로필의 시나리오 목록" width="200">
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/voidline-gallery-scenes-dark.png">
+        <img src="assets/screenshots/voidline-gallery-scenes.png" alt="프로필의 시나리오 목록" width="200">
       </picture>
       <br><strong>시나리오</strong>
       <br><sub>저장한 네트워크 설정 전환</sub>
     </td>
     <td align="center" valign="top" width="25%">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/usque-gallery-chain-dark.png">
-        <img src="assets/screenshots/usque-gallery-chain.png" alt="WireGuard 출구를 사용하는 체인 프록시" width="200">
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/voidline-gallery-chain-dark.png">
+        <img src="assets/screenshots/voidline-gallery-chain.png" alt="WireGuard 출구를 사용하는 체인 프록시" width="200">
       </picture>
       <br><strong>체인 프록시</strong>
       <br><sub>OpenVPN, WireGuard, 프록시 출구</sub>
     </td>
     <td align="center" valign="top" width="25%">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/usque-gallery-routing-dark.png">
-        <img src="assets/screenshots/usque-gallery-routing.png" alt="라우팅 규칙이 있는 우회 설정" width="200">
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/voidline-gallery-routing-dark.png">
+        <img src="assets/screenshots/voidline-gallery-routing.png" alt="라우팅 규칙이 있는 우회 설정" width="200">
       </picture>
       <br><strong>우회 설정</strong>
       <br><sub>규칙별 직접 연결·차단·프록시</sub>
     </td>
     <td align="center" valign="top" width="25%">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/usque-gallery-quality-dark.png">
-        <img src="assets/screenshots/usque-gallery-quality.png" alt="네트워크 품질 페이지" width="200">
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/voidline-gallery-quality-dark.png">
+        <img src="assets/screenshots/voidline-gallery-quality.png" alt="네트워크 품질 페이지" width="200">
       </picture>
       <br><strong>네트워크 품질</strong>
       <br><sub>지연 시간, 패킷 손실, 처리량</sub>
@@ -123,20 +123,20 @@
 ```mermaid
 flowchart LR
   apps["앱과 시스템 트래픽"]
-  usque(["Voidline"])
+  voidline(["Voidline"])
   warp["WARP"]
   chain["선택적 체인 출구<br/>OpenVPN · WireGuard<br/>Proton VPN · VPN Gate<br/>HTTP · SOCKS5"]
   local["현재 네트워크"]
   net(("인터넷"))
 
-  apps -->|"VPN/TUN<br/>SOCKS5 · HTTP"| usque
-  usque -->|"MASQUE<br/>HTTP/3 · HTTP/2"| warp
+  apps -->|"VPN/TUN<br/>SOCKS5 · HTTP"| voidline
+  voidline -->|"MASQUE<br/>HTTP/3 · HTTP/2"| warp
   warp --> net
   warp -.-> chain -.-> net
-  usque -.->|"직접 연결 규칙"| local -.-> net
+  voidline -.->|"직접 연결 규칙"| local -.-> net
 
   classDef brand fill:#0056D2,stroke:#0056D2,color:#ffffff
-  class usque brand
+  class voidline brand
 ```
 
 ## 다운로드
@@ -302,7 +302,7 @@ Zero Trust는 처음에 등록된 주소를 사용합니다. 고급 네트워크
 | 네이티브 Proton 게스트/계정 설정 | [Proton VPN 가이드와 현재 제한](docs/PROTON_VPN.md) |
 | 로컬 품질 검사의 의미 | [Network Doctor](docs/network-doctor.md) |
 | 변경 사항의 안전한 빌드 및 테스트 | [기여 안내](CONTRIBUTING.md) |
-| Codex 또는 Claude Code로 개발에 참여하기 | [Voidline App 개발 스킬](plugins/usque-app/README.md) |
+| Codex 또는 Claude Code로 개발에 참여하기 | [Voidline App 개발 스킬](plugins/voidline-app/README.md) |
 | 구현 및 검증 상태 | [구현 현황](docs/IMPLEMENTATION.md) |
 | 공식 릴리스 관리 | [릴리스 절차](docs/RELEASE.md) |
 
@@ -312,7 +312,7 @@ Zero Trust는 처음에 등록된 주소를 사용합니다. 고급 네트워크
 
 프로젝트 소스는 [MIT](LICENSE.md) 라이선스입니다. 업스트림 Usque 코드는 [MIT 고지](UPSTREAM_LICENSE.md)를 유지합니다. 서드파티 구성 요소는 각자의 라이선스를 유지합니다. 선택적인 [체인 프록시](docs/CHAIN_PROXY.md)는 MPL-2.0의 OpenVPN 3 Core와 Apache-2.0의 Mbed TLS를 포함합니다. 해당 소스, 검토한 패치, 라이선스 전문은 `third_party`에 있으며, 앱의 VPN Gate 페이지에서 라이선스 고지를 확인할 수 있습니다. WireGuard는 BoringTun 0.7.1(BSD-3-Clause)을, 로컬 SVG 아이콘은 flutter_svg 2.5.1(MIT)을 사용합니다. 해당 고지는 앱의 라이선스 목록에도 포함되어 있습니다.
 
-독립 Proton SRP 구현은 Proton go-srp(MIT)를 참조합니다. [저작권 고지와 전체 라이선스](apps/usque_gui/assets/licenses/proton-srp.txt)는 소스, 테스트 벡터와 앱 라이선스 목록에 보존됩니다.
+독립 Proton SRP 구현은 Proton go-srp(MIT)를 참조합니다. [저작권 고지와 전체 라이선스](apps/voidline_gui/assets/licenses/proton-srp.txt)는 소스, 테스트 벡터와 앱 라이선스 목록에 보존됩니다.
 
 ---
 

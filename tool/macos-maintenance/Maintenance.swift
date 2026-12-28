@@ -182,7 +182,7 @@ struct MacBundleIdentity {
       let identifier = info["CFBundleIdentifier"] as? String,
       let version = info["CFBundleShortVersionString"] as? String
     else { throw MacMaintenanceError.invalidInstallation }
-    if let releaseVersion = info["UsqueReleaseVersion"] {
+    if let releaseVersion = info["VoidlineReleaseVersion"] {
       guard let exactVersion = releaseVersion as? String, exactVersion == version
       else { throw MacMaintenanceError.invalidInstallation }
     }
@@ -285,7 +285,7 @@ final class MacAppTransaction {
     self.healthVerifier = healthVerifier
     self.now = now
     guard self.root == self.root.resolvingSymlinksInPath() else { throw MacMaintenanceError.invalidInstallation }
-    directory = self.root.appendingPathComponent(".usque-update", isDirectory: true)
+    directory = self.root.appendingPathComponent(".voidline-update", isDirectory: true)
     if !FileManager.default.fileExists(atPath: directory.path) {
       try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
     }

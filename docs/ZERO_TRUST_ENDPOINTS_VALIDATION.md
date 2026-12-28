@@ -44,17 +44,17 @@ Commands below use the pinned SDKs and tools resolved as in
 | Root | `& .\tool\build_windows_rust_release.ps1 -Variant x64-v2 -CargoAction test` | Passed; includes storage, masks, cold application, identity recovery and wire snapshots |
 | Root | `& .\tool\build_windows_rust_release.ps1 -Variant x64-v2` | Passed; compile-only |
 | Root, helper-initialized environment | `pwsh -NoProfile -File tool/check_source.ps1` | Passed, including Rust/Dart, Kotlin, pinned Ruff, PSScriptAnalyzer and Buf |
-| `apps/usque_gui` | `flutter pub get --enforce-lockfile` | Passed; lockfile unchanged |
-| `apps/usque_gui` | `dart format --output=none --set-exit-if-changed lib test` | Passed |
-| `apps/usque_gui` | `flutter analyze --no-pub` | Passed; no issues |
-| `apps/usque_gui` | `flutter test --no-pub` | Passed; 930 widget/model/golden tests |
-| `apps/usque_gui` | `flutter test --no-pub test/ui_workflow_golden_test.dart --plain-name 'ZT warning golden' --update-goldens` | Passed; three new Windows-pinned baselines generated and visually reviewed |
-| `apps/usque_gui` | `& ../../tool/prepare_windows_plugin_junctions.ps1 -FlutterProject .` | Passed |
-| `apps/usque_gui` | `flutter build windows --release --no-pub --split-debug-info=build/symbols/windows` | Passed; compile-only |
+| `apps/voidline_gui` | `flutter pub get --enforce-lockfile` | Passed; lockfile unchanged |
+| `apps/voidline_gui` | `dart format --output=none --set-exit-if-changed lib test` | Passed |
+| `apps/voidline_gui` | `flutter analyze --no-pub` | Passed; no issues |
+| `apps/voidline_gui` | `flutter test --no-pub` | Passed; 930 widget/model/golden tests |
+| `apps/voidline_gui` | `flutter test --no-pub test/ui_workflow_golden_test.dart --plain-name 'ZT warning golden' --update-goldens` | Passed; three new Windows-pinned baselines generated and visually reviewed |
+| `apps/voidline_gui` | `& ../../tool/prepare_windows_plugin_junctions.ps1 -FlutterProject .` | Passed |
+| `apps/voidline_gui` | `flutter build windows --release --no-pub --split-debug-info=build/symbols/windows` | Passed; compile-only |
 | Root | `& ./tool/build_android_rust.ps1 -AbiFilter arm64-v8a -CargoAction clippy` | Passed |
-| `apps/usque_gui` | `flutter build apk --debug --config-only --no-pub` | Passed; configuration-only |
-| `apps/usque_gui/android` | `.\gradlew.bat --no-daemon :app:ktlintCheck` | Passed |
-| `apps/usque_gui/android` | `.\gradlew.bat --no-daemon :app:testDebugUnitTest :app:lintDebug` | Passed |
+| `apps/voidline_gui` | `flutter build apk --debug --config-only --no-pub` | Passed; configuration-only |
+| `apps/voidline_gui/android` | `.\gradlew.bat --no-daemon :app:ktlintCheck` | Passed |
+| `apps/voidline_gui/android` | `.\gradlew.bat --no-daemon :app:testDebugUnitTest :app:lintDebug` | Passed |
 | Root | `buf lint` | Passed |
 | Root | `buf format --exit-code --diff` | Passed |
 | Root | `buf breaking --against '.git#ref=d76cd42fa6b6e586c22a813857409612a3765051' --against-config buf.yaml` | Passed |
@@ -69,7 +69,7 @@ D-pad activation, semantics labels, target size and danger-surface text contrast
 The new screenshots cover desktop dark, phone light and Persian landscape.
 
 An existing ignored generated screenshot test under
-`apps/usque_gui/build/readme_screenshots/render_readme_test.dart` was causing
+`apps/voidline_gui/build/readme_screenshots/render_readme_test.dart` was causing
 analyzer warnings. It was preserved at
 `target/preserved-readme-screenshots/render_readme_test.dart`, outside the GUI
 analysis tree. Generated JNI libraries, build outputs and logs remain ignored.
@@ -109,14 +109,14 @@ the parallel user guides describe the warning.
 | Root | `& .\tool\build_windows_rust_release.ps1 -Variant x64-v2 -CargoAction clippy` | Passed |
 | Root | `& .\tool\build_windows_rust_release.ps1 -Variant x64-v2 -CargoAction test` | Passed |
 | Root | `& .\tool\build_windows_rust_release.ps1 -Variant x64-v2` | Passed; compile-only |
-| `apps/usque_gui` | `flutter pub get --enforce-lockfile` | Passed with the same pinned SDK and unchanged lockfile |
-| `apps/usque_gui` | `dart format --output=none --set-exit-if-changed lib test` | Passed |
-| `apps/usque_gui` | `flutter analyze --no-pub` | Passed; no issues |
-| `apps/usque_gui` | `flutter test --no-pub test/home_zero_trust_endpoint_risk_test.dart` | Passed; 13 focused regressions |
-| `apps/usque_gui` | `flutter test --no-pub test/ui_workflow_golden_test.dart --plain-name 'ZT Home risk golden' --update-goldens` | Passed; three new Windows-pinned Home screenshots visually reviewed |
-| `apps/usque_gui` | `flutter test --no-pub` | Passed; 948 tests including all goldens |
-| `apps/usque_gui` | `& ../../tool/prepare_windows_plugin_junctions.ps1 -FlutterProject .` | Passed |
-| `apps/usque_gui` | `flutter build windows --release --no-pub --split-debug-info=build/symbols/windows` | Passed; compile-only |
+| `apps/voidline_gui` | `flutter pub get --enforce-lockfile` | Passed with the same pinned SDK and unchanged lockfile |
+| `apps/voidline_gui` | `dart format --output=none --set-exit-if-changed lib test` | Passed |
+| `apps/voidline_gui` | `flutter analyze --no-pub` | Passed; no issues |
+| `apps/voidline_gui` | `flutter test --no-pub test/home_zero_trust_endpoint_risk_test.dart` | Passed; 13 focused regressions |
+| `apps/voidline_gui` | `flutter test --no-pub test/ui_workflow_golden_test.dart --plain-name 'ZT Home risk golden' --update-goldens` | Passed; three new Windows-pinned Home screenshots visually reviewed |
+| `apps/voidline_gui` | `flutter test --no-pub` | Passed; 948 tests including all goldens |
+| `apps/voidline_gui` | `& ../../tool/prepare_windows_plugin_junctions.ps1 -FlutterProject .` | Passed |
+| `apps/voidline_gui` | `flutter build windows --release --no-pub --split-debug-info=build/symbols/windows` | Passed; compile-only |
 | Root | `python tool/check_repository_policy.py` | Passed |
 | Root | `git diff --check` | Passed |
 
@@ -127,7 +127,7 @@ phases, ordinary WARP, numeric address equivalence, unavailable metadata,
 and Persian landscape. The fake engine does not start a native VPN.
 
 The current ignored screenshot helper
-`apps/usque_gui/build/readme_screenshots_test.dart` was preserved at
+`apps/voidline_gui/build/readme_screenshots_test.dart` was preserved at
 `target/preserved-readme-screenshots/readme_screenshots_test.dart` to keep
 generated screenshot code out of GUI analysis. No tracked helper was changed.
 

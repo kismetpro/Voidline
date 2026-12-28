@@ -42,7 +42,7 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(
             json.loads(header),
             {
-                "kind": "usque-tunnel-host",
+                "kind": "voidline-tunnel-host",
                 "version": bundle.version(),
                 "source": bundle.COMMIT,
                 "protocol": 1,

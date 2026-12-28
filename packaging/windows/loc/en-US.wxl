@@ -3,24 +3,24 @@
   xmlns="http://wixtoolset.org/schemas/v4/wxl"
   Culture="en-US">
   <String
-    Id="UsqueRemoveDataTitle"
+    Id="VoidlineRemoveDataTitle"
     Value="Uninstall options" />
   <String
-    Id="UsqueRemoveDataDescription"
+    Id="VoidlineRemoveDataDescription"
     Value="Choose whether to keep data for a future reinstall." />
   <String
-    Id="UsqueRemoveDataCheckbox"
+    Id="VoidlineRemoveDataCheckbox"
     Value="Delete profiles, settings, logs, caches, and WARP identities for this Windows user." />
   <String
-    Id="UsqueRemoveDataWarning"
+    Id="VoidlineRemoveDataWarning"
     Value="This cannot be undone. Leave this option unchecked to keep local data. Other Windows users are not affected." />
   <String
-    Id="UsqueRepairTitle"
+    Id="VoidlineRepairTitle"
     Value="Repair is not supported" />
   <String
-    Id="UsqueRepairDescription"
+    Id="VoidlineRepairDescription"
     Value="Repair could interrupt privileged network recovery state. Choose Remove to uninstall Voidline, then reinstall it; user data is kept unless you explicitly select deletion. Installing a newer release is also supported." />
   <String
-    Id="UsqueRepairOk"
+    Id="VoidlineRepairOk"
     Value="OK" />
 </WixLocalization>

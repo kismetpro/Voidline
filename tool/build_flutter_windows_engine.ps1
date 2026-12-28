@@ -37,13 +37,13 @@ if ([string]::IsNullOrWhiteSpace($BuildDirectory)) {
     $BuildDirectory = Join-Path $repositoryRoot "target\flutter-engine"
 }
 $buildRoot = [IO.Path]::GetFullPath($BuildDirectory)
-$marker = Join-Path $buildRoot "usque-engine-build-root.json"
+$marker = Join-Path $buildRoot "voidline-engine-build-root.json"
 if (Test-Path -LiteralPath $buildRoot) {
     if (-not (Test-Path -LiteralPath $marker -PathType Leaf)) {
-        throw "Existing build directory has no Usque ownership marker; choose a fresh directory."
+        throw "Existing build directory has no Voidline ownership marker; choose a fresh directory."
     }
     $owner = Get-Content -LiteralPath $marker -Raw | ConvertFrom-Json
-    if ($owner.Kind -ne "usque-flutter-engine-v1" -or $owner.RecipeSha256 -ne $recipeInfo.recipe_sha256) {
+    if ($owner.Kind -ne "voidline-flutter-engine-v1" -or $owner.RecipeSha256 -ne $recipeInfo.recipe_sha256) {
         throw "Build directory belongs to a different recipe; preserve it and choose a fresh directory."
     }
 }
@@ -52,7 +52,7 @@ elseif ($Phase -eq "Build") {
 }
 else {
     New-Item -ItemType Directory -Path $buildRoot | Out-Null
-    [ordered]@{ Kind = "usque-flutter-engine-v1"; RecipeSha256 = $recipeInfo.recipe_sha256 } |
+    [ordered]@{ Kind = "voidline-flutter-engine-v1"; RecipeSha256 = $recipeInfo.recipe_sha256 } |
         ConvertTo-Json | Set-Content -LiteralPath $marker -Encoding utf8NoBOM
 }
 $checkout = Join-Path $buildRoot "flutter"

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail-closed signed-artifact manifest contract for Usque releases.
+"""Fail-closed signed-artifact manifest contract for Voidline releases.
 
 Tunnel Host validation is opt-in and offline. The protected release workflow
 opts in: it stages and publishes 16 installers and packages plus six Tunnel Host
@@ -130,7 +130,7 @@ def expected_artifact_names(
         for target in ("linux", "windows", "macos"):
             for arch in ("x86_64", "aarch64"):
                 variant = f"{target}-{arch}"
-                expected[f"usque-tunnel-host-{tag}-{variant}.utb"] = ("tunnel-host", variant)
+                expected[f"voidline-tunnel-host-{tag}-{variant}.utb"] = ("tunnel-host", variant)
     return expected
 
 
@@ -157,7 +157,7 @@ def verify_tunnel_set(directory: Path, expected: dict[str, tuple[str, str]]) -> 
     actual = {
         p.name
         for p in directory.iterdir()
-        if p.suffix.lower() == ".utb" or p.name.lower().startswith("usque-tunnel-host-")
+        if p.suffix.lower() == ".utb" or p.name.lower().startswith("voidline-tunnel-host-")
     }
     # Staging writes one SBOM beside each package. Every other sidecar is rejected.
     actual -= {f"{name}.spdx.json" for name in names}
@@ -390,7 +390,7 @@ def verify_release_version(root: Path, tag: str, android_version_code: int) -> N
     if cargo_version != expected_version:
         raise ContractError(f"Cargo workspace version {cargo_version!r} does not match {tag!r}")
 
-    pubspec_path = root / "apps" / "usque_gui" / "pubspec.yaml"
+    pubspec_path = root / "apps" / "voidline_gui" / "pubspec.yaml"
     pubspec_matches = FLUTTER_VERSION_PATTERN.findall(_read_text(pubspec_path))
     if len(pubspec_matches) != 1:
         raise ContractError(f"{pubspec_path} must contain one version name and build number")
@@ -402,7 +402,7 @@ def verify_release_version(root: Path, tag: str, android_version_code: int) -> N
             f"Android versionCode {flutter_build} does not match {android_version_code}"
         )
 
-    locale_directory = root / "apps" / "usque_gui" / "lib" / "core" / "l10n"
+    locale_directory = root / "apps" / "voidline_gui" / "lib" / "core" / "l10n"
     registry_path = locale_directory / "catalogs.dart"
     # Feature translation tables are not full catalogs. Use the app's registry,
     # while still rejecting missing files/versions and unsupported import syntax.

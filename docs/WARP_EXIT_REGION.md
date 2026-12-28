@@ -12,7 +12,7 @@ country it exits in. It is not a chain proxy:
    Tor has no direct option: its guard connections stay inside WARP.
 2. The same WARP connection then moves back to your network and talks to
    Cloudflare's official endpoint directly.
-3. The temporary server is disconnected and WARP starts carrying traffic. Usque
+3. The temporary server is disconnected and WARP starts carrying traffic. Voidline
    then checks the exit country, and reconnects through another server if it is
    not the one you chose.
 
@@ -42,7 +42,7 @@ not where traffic goes.
    **Default**, **Country** to request a country or region, and **Server** to
    use a specific helper. Open **Server sources** to manage accounts or refresh
    the list.
-3. Apply. Usque explains any temporary adjustments when enabling a region.
+3. Apply. Voidline explains any temporary adjustments when enabling a region.
    The first time you choose a country, including through a scene, the
    confirmation also explains how the exit works and which helper sources may
    be contacted. Using a manual server leaves this prompt for later. An upgrade
@@ -62,7 +62,7 @@ change the exit. It reads:
 | --- | --- |
 | Disconnected | The exit you have chosen: the requested country, the selected server, the chain exit with its source, or **Default exit**. |
 | Connecting or reconnecting to a country | **Finding an exit in** the country, the server number out of the round's limit and the time left. After a change while connected, it names the newly chosen country, not the session being replaced. |
-| Connected to a country | The requested country, marked **WARP**, above **Direct to Cloudflare WARP**. The country is checked in the background. If the exit is elsewhere, Usque reconnects through another server. |
+| Connected to a country | The requested country, marked **WARP**, above **Direct to Cloudflare WARP**. The country is checked in the background. If the exit is elsewhere, Voidline reconnects through another server. |
 | Connected through the default exit | The detected exit, marked **WARP**. |
 | Connected through a chosen server | The detected exit, marked **Manual**, above **Direct to Cloudflare WARP**. |
 | Chain proxy | The exit's country or configuration name, marked with its source, such as **VPN Gate**. Proton VPN shows the flag and city of its server, or **Automatic** until one is chosen. Connected, the measured exit IP follows, or **Exit location not confirmed** if it could not be measured. |
@@ -91,7 +91,7 @@ their settings, including a configuration's own endpoint or Proton VPN server;
 saved proxy DNS mode works only with a chain proxy, choosing **Default** changes it to
 DNS through WARP, which the confirmation states. When an exit cannot be reached
 or none leads to the chosen country, the Home error offers **Choose another exit** next to **Start
-diagnostics**, and for a region also **Use default exit and reconnect**. Usque never falls back to another country on its own.
+diagnostics**, and for a region also **Use default exit and reconnect**. Voidline never falls back to another country on its own.
 The recent list stays on the device, is cleared with app data and is not exported.
 
 ### Country
@@ -103,7 +103,7 @@ page or connection budget. Each source counts its own distinct servers.
 | Source | What counts |
 | --- | --- |
 | Built-in IPv6 | One per supported region when the physical network has IPv6 and the WARP account has a matching preset. Available for the US, Germany, Finland, the Netherlands, the UK and Malaysia. |
-| Proton VPN | Each logical server once across all ready accounts. Usque checks the selected account's permissions again when connecting. |
+| Proton VPN | Each logical server once across all ready accounts. Voidline checks the selected account's permissions again when connecting. |
 | VPN Gate | Each public IP once for supported configurations verified within 24 hours and still in the public pool. A server can qualify even if it is absent from the latest upstream list. |
 | Tor | One per country where the embedded Tor network is expected to have an exit relay; the actual relay is chosen while connecting. Requires no account or download. |
 
@@ -130,7 +130,7 @@ down, so Tor never relays the later traffic.
 
 The first session that completes its migration wins. Completed means that
 Cloudflare has acknowledged a full-sized packet sent directly from your network.
-Usque stops that helper, cancels the other attempts, waits for their cleanup and
+Voidline stops that helper, cancels the other attempts, waits for their cleanup and
 then forwards WARP traffic at once.
 
 The country is checked over the running session. Selecting Japan, for example,
@@ -151,7 +151,7 @@ may locate that IP differently; Home shows the country Cloudflare reports.
 
 ### Server
 
-Pick a helper without choosing a country. Usque measures the helper's location
+Pick a helper without choosing a country. Voidline measures the helper's location
 through its own connection. If the lookup fails, **Region unknown** is shown
 and migration continues. The session carries traffic as soon as its migration
 completes, whatever country it exits in. **Home** shows the detected WARP
@@ -161,20 +161,20 @@ for **Server region at setup**.
 
 | Selection | What happens |
 | --- | --- |
-| VPN Gate | Choose one server from the directory or favorites. Usque reaches it through temporary MASQUE. |
+| VPN Gate | Choose one server from the directory or favorites. Voidline reaches it through temporary MASQUE. |
 | Proton VPN | Choose one account and a server, or select **Automatic** across all countries available to that account. The temporary MASQUE connection keeps the long-lived chain's server preference intact. |
 | OpenVPN or WireGuard | Use an imported profile that can carry UDP to the WARP endpoint. WireGuard's allowed IPs must include that endpoint. |
 | SOCKS5 | Requires UDP ASSOCIATE and a working TCP control channel. If the proxy rejects TCP CONNECT for the lookup, its region can remain unknown. Username and password authentication sends credentials in cleartext on the SOCKS link. |
 | Tor | Choose **Automatic** or a Tor exit country. The Tor helper always connects through temporary WARP; direct connection is not offered. |
 
-Within 120 seconds Usque retries only the selected helper, at most once.
+Within 120 seconds Voidline retries only the selected helper, at most once.
 If it has been removed or changed, check the profile and choose it again.
 
 Custom servers use MASQUE by default. **Connect directly to this server** exposes
 your local network's source address to that server. For a LAN device, enter
 its literal IP address. For another program's local SOCKS5 server, use
 `localhost`, its listening port and the direct option. Give that program an
-independent upstream. Usque rejects its own listening ports and adds no
+independent upstream. Voidline rejects its own listening ports and adds no
 application bypass to fix a loop. A failed MASQUE attempt never switches to direct.
 
 ### Scope and recovery
@@ -196,7 +196,7 @@ application bypass to fix a loop. A failed MASQUE attempt never switches to dire
   or manual helper reference and applicable direct option. Observations and
   the Smart winner are ephemeral. Applying a scene keeps the global entry switches.
 - On a network change, forwarding pauses. If Wi-Fi disconnects before mobile
-  data is ready, Usque waits for a usable network without consuming helper
+  data is ready, Voidline waits for a usable network without consuming helper
   attempts. It then moves the current H3 session, resumes traffic and looks up
   the exit again. Smart starts a new round if it is now in another country.
   Manual keeps the original helper observation and updates the WARP exit country.
@@ -232,7 +232,7 @@ WARP 出口地区仍然连接 Cloudflare WARP，只改变出口所在的国家�
    已有无需重新登录且有可选服务器的 Proton 账号，或本地已有合格的 VPN Gate 公开节点，就可以直接进入。仅有内置 IPv6 端点时仍需完成引导。
 2. 在首页直接选择国家。在完整设置页的**出口**选项中，**默认**使用 WARP 分配的出口，需要指定国家或地区时选择**按国家**，
    需要固定辅助节点时选择**指定节点**。可随时在**辅助节点来源**管理账号或刷新列表。
-3. 应用更改。开启地区时，Usque 会说明临时调整的设置。第一次选择国家时（包括通过场景启用），
+3. 应用更改。开启地区时，Voidline 会说明临时调整的设置。第一次选择国家时（包括通过场景启用），
    确认框还会说明工作原理以及可能联系的辅助节点来源。先用手动节点不会跳过这条提示。从共用确认记录的旧版本
    升级后，可能会再次看到这条说明。确认后只换国家不再询问。
    取消会保留原设置和连接。已连接时，更改生效中的选项会重建会话。未连接时，按需点击**连接**。
@@ -264,7 +264,7 @@ WARP 出口地区仍然连接 Cloudflare WARP，只改变出口所在的国家�
 同一时间只有一个出口生效。选择一个出口会关闭其他出口，并保留它们的设置，包括配置各自的端点或 Proton VPN 服务器；选择**默认**不会重新启用保留的链式代理。
 如果已保存的代理 DNS 方式只适用于链式代理，选择**默认**会改为通过 WARP 解析，确认框会说明这一点。
 出口无法连接，或没有节点能到达所选国家时，首页错误提示在**开始诊断**旁提供**更换出口**，地区失败时还提供**改用默认出口并重连**。
-Usque 不会自行改用其他国家。
+Voidline 不会自行改用其他国家。
 最近使用记录只保存在本机，清除应用数据时一并清除，也不会导出。
 
 ### 按国家
@@ -290,7 +290,7 @@ Tor 辅助节点会先在临时 WARP 会话上引导 Tor 网络，再通过 Tor 
 仅用于目标 H3 握手；目标连接随后迁回本机网络，Tor 与临时载波随即断开，因此之后流量不再经过 Tor。
 
 最先完成迁移的会话胜出。完成迁移是指 Cloudflare 已确认收到从你的网络直接发出的完整大小数据包。
-Usque 断开该辅助节点，取消其余尝试并等待清理完成，随后立即放行 WARP 流量。
+Voidline 断开该辅助节点，取消其余尝试并等待清理完成，随后立即放行 WARP 流量。
 
 国家在会话运行期间核验。以日本为例，Cloudflare 的 trace 接口需返回 WARP 已启用且 `loc=JP`。
 查询地址为 `1.1.1.1`，WARP 没有 IPv4 时改用 `2606:4700:4700::1111`。查询失败时，几秒内再重复两次。结果分三种：
@@ -304,7 +304,7 @@ Usque 断开该辅助节点，取消其余尝试并等待清理完成，随后�
 
 ### 指定节点
 
-直接选择辅助节点，无需选择国家。Usque 通过辅助链查询该节点的实际出口地区。查询失败时显示**地区未知**，继续迁移。
+直接选择辅助节点，无需选择国家。Voidline 通过辅助链查询该节点的实际出口地区。查询失败时显示**地区未知**，继续迁移。
 迁移完成后会话立即承载流量，不限制出口国家。**首页**与 WARP 直连和 Smart 模式一样，显示实测的 WARP 出口国家和国旗。
 辅助节点的地区可能与最终出口不同，可在**代理 → WARP 出口地区**页面查看**辅助节点地区（建连时）**。
 
@@ -320,7 +320,7 @@ Usque 断开该辅助节点，取消其余尝试并等待清理完成，随后�
 
 自定义节点默认通过 MASQUE 连接。选择 **直连此节点** 后，对方能看到本机网络的来源地址。
 局域网设备请填写具体 IP。本机其他程序提供的 SOCKS5 请填写 `localhost` 和监听端口，并开启直连。
-该程序需有独立可用的上游。Usque 会拒绝指向自身监听端口的连接，也不会为此增加应用绕过规则。
+该程序需有独立可用的上游。Voidline 会拒绝指向自身监听端口的连接，也不会为此增加应用绕过规则。
 通过 MASQUE 连接失败时不会自动改成直连。
 
 ### 生效范围与恢复
@@ -334,7 +334,7 @@ Usque 断开该辅助节点，取消其余尝试并等待清理完成，随后�
   若原来的 CONNECT-IP 设置依赖链式代理提供解析，关闭地区模式时会改为通过 WARP 解析，不会恢复该代理。
 - 在**配置**中编辑[场景](SCENARIOS.md)，可保存 Smart 的目标地区，或手动辅助节点引用和适用的直连选项。
   场景不保存实测地区或 Smart 自动选中的节点，应用场景保留全局入口开关。
-- 换网时暂停 WARP 转发。如果 Wi-Fi 已断开而蜂窝网络尚未就绪，Usque 会等待网络恢复，期间不消耗辅助节点尝试次数。
+- 换网时暂停 WARP 转发。如果 Wi-Fi 已断开而蜂窝网络尚未就绪，Voidline 会等待网络恢复，期间不消耗辅助节点尝试次数。
   网络就绪后优先迁移原 H3 会话，恢复流量后重新查询出口。Smart 发现出口已在其他国家时开始新一轮。
   手动模式保留建连时的辅助节点位置，并更新 WARP 出口国家。查询结果不含国家时，清除旧的出口观测值。
   迁移失败、原会话丢失时重新执行完整流程，手动模式重新测量同一辅助节点。主动断开会取消恢复。本轮耗尽后需手动重新连接。

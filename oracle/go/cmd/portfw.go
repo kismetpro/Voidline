@@ -10,9 +10,9 @@ import (
 	"net/netip"
 	"time"
 
-	"github.com/Diniboy1123/usque/api"
-	"github.com/Diniboy1123/usque/config"
-	"github.com/Diniboy1123/usque/internal"
+	"github.com/kismetpro/Voidline/oracle/go/api"
+	"github.com/kismetpro/Voidline/oracle/go/config"
+	"github.com/kismetpro/Voidline/oracle/go/internal"
 	"github.com/spf13/cobra"
 	"golang.zx2c4.com/wireguard/tun/netstack"
 )
@@ -237,9 +237,9 @@ var portFwCmd = &cobra.Command{
 		}
 
 		hookEnv := map[string]string{
-			"USQUE_MODE": "portfw",
-			"USQUE_IPV4": config.AppConfig.IPv4,
-			"USQUE_IPV6": config.AppConfig.IPv6,
+			"VOIDLINE_MODE": "portfw",
+			"VOIDLINE_IPV4": config.AppConfig.IPv4,
+			"VOIDLINE_IPV6": config.AppConfig.IPv6,
 		}
 
 		tunDev, tunNet, err := netstack.CreateNetTUN(localAddresses, dnsAddrs, mtu)
@@ -417,7 +417,7 @@ func init() {
 	portFwCmd.Flags().Bool("insecure", false, "Disable endpoint certificate pinning and trust any certificate")
 	portFwCmd.Flags().Bool("always-reconnect", false, "Always reconnect after tunnel loss, even when idle (default behavior in portfw)")
 	portFwCmd.Flags().Bool("dont-always-reconnect", false, "Disable always reconnect in portfw; reconnect only when new activity arrives")
-	portFwCmd.Flags().String("on-connect", "", "Path to an executable to run after each successful tunnel connect (no args; context via USQUE_* env vars)")
-	portFwCmd.Flags().String("on-disconnect", "", "Path to an executable to run after each tunnel disconnect (no args; context via USQUE_* env vars)")
+	portFwCmd.Flags().String("on-connect", "", "Path to an executable to run after each successful tunnel connect (no args; context via VOIDLINE_* env vars)")
+	portFwCmd.Flags().String("on-disconnect", "", "Path to an executable to run after each tunnel disconnect (no args; context via VOIDLINE_* env vars)")
 	rootCmd.AddCommand(portFwCmd)
 }

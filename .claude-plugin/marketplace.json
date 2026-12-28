@@ -1,15 +1,15 @@
 {
-  "name": "usque-app",
-  "description": "Coding assistant skills for usque-app contributors.",
+  "name": "voidline-app",
+  "description": "Coding assistant skills for voidline-app contributors.",
   "owner": {
     "name": "GeorgeXie2333"
   },
   "plugins": [
     {
-      "name": "usque-app",
-      "displayName": "Usque App",
-      "source": "./plugins/usque-app",
-      "description": "Development, testing, workstation safety, and packaging skills for contributors to the usque-app repository.",
+      "name": "voidline-app",
+      "displayName": "Voidline App",
+      "source": "./plugins/voidline-app",
+      "description": "Development, testing, workstation safety, and packaging skills for contributors to the voidline-app repository.",
       "version": "0.1.0",
       "author": {
         "name": "GeorgeXie2333"
@@ -17,7 +17,7 @@
       "homepage": "https://github.com/kismetpro/Voidline",
       "category": "development",
       "keywords": [
-        "usque-app",
+        "voidline-app",
         "warp",
         "masque",
         "vpn",

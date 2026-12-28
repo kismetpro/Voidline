@@ -3,24 +3,24 @@
   xmlns="http://wixtoolset.org/schemas/v4/wxl"
   Culture="ar-SA">
   <String
-    Id="UsqueRemoveDataTitle"
+    Id="VoidlineRemoveDataTitle"
     Value="خيارات الإزالة" />
   <String
-    Id="UsqueRemoveDataDescription"
+    Id="VoidlineRemoveDataDescription"
     Value="اختر ما إذا كنت تريد الاحتفاظ بالبيانات لإعادة تثبيت لاحقة." />
   <String
-    Id="UsqueRemoveDataCheckbox"
+    Id="VoidlineRemoveDataCheckbox"
     Value="حذف الملفات الشخصية والإعدادات والسجلات وذاكرة التخزين المؤقت وهويات WARP لمستخدم Windows هذا." />
   <String
-    Id="UsqueRemoveDataWarning"
+    Id="VoidlineRemoveDataWarning"
     Value="لا يمكن التراجع عن هذا. اترك الخيار دون تحديد للاحتفاظ بالبيانات المحلية. لا يتأثر مستخدمو Windows الآخرون." />
   <String
-    Id="UsqueRepairTitle"
+    Id="VoidlineRepairTitle"
     Value="الإصلاح غير مدعوم" />
   <String
-    Id="UsqueRepairDescription"
+    Id="VoidlineRepairDescription"
     Value="قد يقطع الإصلاح حالة استرداد الشبكة المميزة. اختر إزالة لإلغاء تثبيت Voidline ثم أعد تثبيته؛ تُحفظ بيانات المستخدم ما لم تختر الحذف صراحة. تثبيت إصدار أحدث مدعوم أيضًا." />
   <String
-    Id="UsqueRepairOk"
+    Id="VoidlineRepairOk"
     Value="موافق" />
 </WixLocalization>

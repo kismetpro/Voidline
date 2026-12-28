@@ -19,7 +19,7 @@ from release_contract import ContractError
 class SigningReviewTests(unittest.TestCase):
     def setUp(self):
         self.candidate = review.Candidate(
-            "owner/usque-app", 42, 1, "v0.3.3-beta.3", "a" * 40, "b" * 40
+            "owner/voidline-app", 42, 1, "v0.3.3-beta.3", "a" * 40, "b" * 40
         )
         self.run = {
             "id": 42,
@@ -39,7 +39,7 @@ class SigningReviewTests(unittest.TestCase):
             "sha": "b" * 40,
             "tag": self.candidate.tag,
             "object": {"type": "commit", "sha": "a" * 40},
-            "message": "Usque " + self.candidate.tag + "\n",
+            "message": "Voidline " + self.candidate.tag + "\n",
         }
         self.branch = {
             "ref": "refs/heads/release/" + self.candidate.tag,
@@ -85,7 +85,7 @@ class SigningReviewTests(unittest.TestCase):
         candidate = replace(self.candidate, tag="v0.3.3")
         self.run["head_branch"] = candidate.tag
         self.tag_ref["ref"] = "refs/tags/" + candidate.tag
-        self.tag.update(tag=candidate.tag, message="Usque " + candidate.tag)
+        self.tag.update(tag=candidate.tag, message="Voidline " + candidate.tag)
         self.branch["ref"] = "refs/heads/main"
         review.verify_identity(candidate, self.run, self.tag_ref, self.tag, self.branch)
 
@@ -114,7 +114,7 @@ class SigningReviewTests(unittest.TestCase):
             "event": "workflow_dispatch",
             "path": ".github/workflows/build.yml",
             "status": "completed",
-            "repository": {"full_name": "fork/usque-app"},
+            "repository": {"full_name": "fork/voidline-app"},
         }.items():
             with self.subTest(key=key), self.assertRaises(ContractError):
                 self.verify(run={**self.run, key: value})

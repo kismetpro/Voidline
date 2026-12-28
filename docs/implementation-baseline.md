@@ -7,7 +7,7 @@ maps the later stages and checks. This baseline describes commit
 `3a032e7a56ed3078c58470790893590edbf2062b` on branch `dev`. No runtime or
 product behavior is changed by this baseline.
 
-Baseline ID: `usque-pr00-3a032e7a56ed-20260902`
+Baseline ID: `voidline-pr00-3a032e7a56ed-20260902`
 
 ## Repository and toolchains
 
@@ -68,7 +68,7 @@ locked dependencies as follows:
 ## Configuration and protocol field map
 
 `CURRENT_SCHEMA_VERSION` is `12`. The live maxima below were read from
-`proto/usque/v1/control.proto`; reserved fields remain unavailable and are not
+`proto/voidline/v1/control.proto`; reserved fields remain unavailable and are not
 counted as reusable gaps.
 
 | Type | Highest live field/value | Reserved fields | Next append-only value |
@@ -88,18 +88,18 @@ editing and must raise the configuration schema from 12 to 13 only if 12 is
 still current.
 
 The desktop Dart codec is hand-written in
-`apps/usque_gui/lib/services/control_codec.dart`; its custom writer and reader
+`apps/voidline_gui/lib/services/control_codec.dart`; its custom writer and reader
 skip wire fields explicitly rather than using generated Dart protobuf types.
 Fixed Dart wire goldens are in
-`apps/usque_gui/test/desktop_engine_client_test.dart`. Rust v1 wire snapshots
-are fixed byte constants and tests in `crates/usque-ipc/src/lib.rs`; there is no
+`apps/voidline_gui/test/desktop_engine_client_test.dart`. Rust v1 wire snapshots
+are fixed byte constants and tests in `crates/voidline-ipc/src/lib.rs`; there is no
 snapshot regeneration command, so new append-only fixtures must be reviewed
 and added explicitly.
 
 The compatibility commands are:
 
 ```text
-cargo test -p usque-ipc --all-targets --locked
+cargo test -p voidline-ipc --all-targets --locked
 buf lint
 buf format --exit-code --diff
 buf breaking --against ".git#ref=<PR base SHA>" --against-config buf.yaml
@@ -119,7 +119,7 @@ The required impact searches in plan section 3.1 were run against this commit.
 The important conclusions are:
 
 - H2 CONNECT-IP calls `h2::client::handshake` directly in
-  `crates/usque-transport/src/h2.rs`. Its send path already uses
+  `crates/voidline-transport/src/h2.rs`. Its send path already uses
   `reserve_capacity` and `poll_capacity`; it has no PING owner or explicit
   receive-window builder. `pin_refresh.rs` owns a separate H2 client that must
   not inherit future MASQUE flow-control tuning.
@@ -151,7 +151,7 @@ The important conclusions are:
   UDP/TCP sockets, and rejects responses from an old generation. No DoH or DoT
   resolver or encrypted connection pool exists.
 - Diagnostics already use the single engine framework under
-  `crates/usque-engine/src/diagnostics`. Flutter has reusable diagnostics
+  `crates/voidline-engine/src/diagnostics`. Flutter has reusable diagnostics
   models/controller/screen and a `Sparkline`, but `AppSection` currently has
   only `home`, `profiles`, `proxy`, and `settings`; Diagnostics is opened from
   Settings rather than being a top-level section.
@@ -198,7 +198,7 @@ with seven `performance.*` gates. The current list is `REQUIRED_GATES` in
 
 ## Pre-change performance evidence
 
-No `usque-performance-lab`, protected Android device, external network
+No `voidline-performance-lab`, protected Android device, external network
 observer, or Windows snapshot VM is available on this development workstation.
 The development-machine safety contract forbids manufacturing those
 environments with labels or environment variables. No raw sample or artifact

@@ -1,0 +1,268 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:voidline/core/app_strings.dart';
+import 'package:voidline/models/app_models.dart';
+import 'package:voidline/screens/advanced_settings_screen.dart';
+import 'package:voidline/screens/diagnostics_screen.dart';
+import 'package:voidline/screens/proxy_screen.dart';
+import 'package:voidline/screens/shell_screen.dart';
+import 'package:voidline/services/engine_client.dart';
+import 'package:voidline/state/app_controller.dart';
+import 'package:voidline/ui/voidline_theme.dart';
+
+import 'app_test.dart' show FakeEngineClient;
+
+Future<ByteData> _fontData(String path) => SynchronousFuture<ByteData>(
+  ByteData.sublistView(File(path).readAsBytesSync()),
+);
+
+String _fontConfigMatch(String pattern) {
+  final result = Process.runSync('fc-match', <String>[
+    '--format=%{file}',
+    pattern,
+  ]);
+  if (result.exitCode != 0) {
+    throw StateError('fc-match failed for $pattern: ${result.stderr}');
+  }
+  final path = (result.stdout as String).trim();
+  if (path.isEmpty || !File(path).existsSync()) {
+    throw StateError('fc-match returned no readable font for $pattern');
+  }
+  return path;
+}
+
+String _macFontPath(List<String> candidates) => candidates.firstWhere(
+  (path) => File(path).existsSync(),
+  orElse: () =>
+      throw StateError('Required macOS fallback font is missing: $candidates'),
+);
+
+Future<void> _loadPlatformFallbackFonts() async {
+  final fonts = switch (Platform.operatingSystem) {
+    'windows' => <(String, String)>[
+      ('Microsoft YaHei UI', r'C:\Windows\Fonts\msyh.ttc'),
+      ('Microsoft JhengHei UI', r'C:\Windows\Fonts\msjh.ttc'),
+      ('Yu Gothic UI', r'C:\Windows\Fonts\YuGothR.ttc'),
+      ('Malgun Gothic', r'C:\Windows\Fonts\malgun.ttf'),
+      ('Tahoma', r'C:\Windows\Fonts\tahoma.ttf'),
+      ('Leelawadee UI', r'C:\Windows\Fonts\LeelawUI.ttf'),
+    ],
+    'linux' => <(String, String)>[
+      ('Noto Sans CJK SC', _fontConfigMatch('Noto Sans CJK SC:lang=zh-cn')),
+      ('Noto Sans CJK TC', _fontConfigMatch('Noto Sans CJK TC:lang=zh-tw')),
+      ('Noto Sans JP', _fontConfigMatch('Noto Sans JP:lang=ja')),
+      ('Noto Sans KR', _fontConfigMatch('Noto Sans KR:lang=ko')),
+      ('Noto Naskh Arabic', _fontConfigMatch('Noto Naskh Arabic:lang=ar')),
+      ('Noto Sans Thai', _fontConfigMatch('Noto Sans Thai:lang=th')),
+    ],
+    'macos' => <(String, String)>[
+      for (final family in ['PingFang SC', 'PingFang TC', 'PingFang HK'])
+        (
+          family,
+          _macFontPath([
+            '/System/Library/Fonts/PingFang.ttc',
+            '/System/Library/PrivateFrameworks/FontServices.framework/Resources/Reserved/PingFangUI.ttc',
+          ]),
+        ),
+      ('Hiragino Sans', '/System/Library/Fonts/ヒラギノ角ゴシック W3.ttc'),
+      ('Apple SD Gothic Neo', '/System/Library/Fonts/AppleSDGothicNeo.ttc'),
+      (
+        'Geeza Pro',
+        _macFontPath([
+          '/System/Library/Fonts/Supplemental/Geeza Pro.ttc',
+          '/System/Library/Fonts/GeezaPro.ttc',
+        ]),
+      ),
+      (
+        'Thonburi',
+        _macFontPath([
+          '/System/Library/Fonts/Thonburi.ttc',
+          '/System/Library/Fonts/Supplemental/Thonburi.ttc',
+        ]),
+      ),
+    ],
+    final platform => throw UnsupportedError(
+      'Navigation fallback-font layout is not configured for $platform',
+    ),
+  };
+
+  for (final (family, path) in fonts) {
+    if (!File(path).existsSync()) {
+      throw StateError('Required $family fallback font is missing: $path');
+    }
+    await (FontLoader(family)..addFont(_fontData(path))).load();
+  }
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  // Register once before Flutter creates the first render tree. Loading
+  // fonts in a widget test schedules a relayout on its outgoing tree.
+  setUpAll(() async {
+    await (FontLoader('Manrope')
+          ..addFont(rootBundle.load('assets/fonts/Manrope-Regular.ttf'))
+          ..addFont(rootBundle.load('assets/fonts/Manrope-Medium.ttf'))
+          ..addFont(rootBundle.load('assets/fonts/Manrope-SemiBold.ttf'))
+          ..addFont(rootBundle.load('assets/fonts/Manrope-Bold.ttf')))
+        .load();
+    await _loadPlatformFallbackFonts();
+    await (FontLoader(
+      'SpaceGrotesk',
+    )..addFont(rootBundle.load('assets/fonts/SpaceGrotesk-Medium.ttf'))).load();
+  });
+
+  testWidgets('the Home settings action remains reachable in every locale', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    const safeInsets = FakeViewPadding(left: 12, right: 16, bottom: 24);
+    tester.view.viewPadding = safeInsets;
+    tester.view.padding = safeInsets;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetPadding);
+    addTearDown(tester.view.resetViewPadding);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final preferences = LocalePreference.values
+        .where((preference) => preference != LocalePreference.system)
+        .toList(growable: false);
+    final controller = AppController(MethodChannelEngineClient());
+    addTearDown(controller.dispose);
+
+    Future<void> verifyMatrix(Size size, double textScaleFactor) async {
+      tester.view.physicalSize = size;
+      tester.platformDispatcher.textScaleFactorTestValue = textScaleFactor;
+      for (final preference in preferences) {
+        controller.localePreference = preference;
+        controller.section = AppSection.home;
+        final strings = AppStrings(preference);
+        final locale = Locale(strings.languageCode);
+        await tester.pumpWidget(
+          MaterialApp(
+            key: ValueKey<String>(
+              'nav-${size.width}-$textScaleFactor-${preference.name}',
+            ),
+            theme: VoidlineTheme.light(),
+            locale: locale,
+            supportedLocales: <Locale>[locale],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            home: ShellScreen(controller: controller),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: '${preference.name} at $size × $textScaleFactor',
+        );
+        final settings = find.byKey(const ValueKey('home-settings'));
+        expect(settings.hitTestable(), findsOneWidget);
+        expect(
+          find.descendant(
+            of: settings,
+            matching: find.text(strings.get('settings')),
+          ),
+          findsOneWidget,
+        );
+        expect(tester.getSize(settings).height, greaterThanOrEqualTo(48));
+        expect(find.byType(NavigationBar), findsNothing);
+        expect(find.byType(NavigationRail), findsNothing);
+        expect(
+          tester.getSize(find.byKey(const ValueKey('shell-content'))).width,
+          size.width - 28,
+        );
+      }
+    }
+
+    await verifyMatrix(const Size(320, 800), 1);
+    await verifyMatrix(const Size(360, 800), 1.3);
+    await verifyMatrix(const Size(900, 800), 1.3);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+
+  for (final preference in LocalePreference.values.where(
+    (value) => value != LocalePreference.system,
+  )) {
+    testWidgets(
+      '${preference.name} copy fits phone settings and recovery at 200 percent',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(375, 900);
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final app = AppController(FakeEngineClient())
+          ..localePreference = preference;
+        addTearDown(app.dispose);
+        final strings = app.strings;
+        final parts = strings.catalogId.split('_');
+        final locale = Locale(
+          parts.first,
+          parts.length > 1 ? parts.last : null,
+        );
+        final rtl = const ['ar', 'fa'].contains(locale.languageCode);
+
+        Future<void> showPage(Widget page) async {
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: rtl ? VoidlineTheme.dark() : VoidlineTheme.light(),
+              locale: locale,
+              supportedLocales: [locale],
+              localizationsDelegates: GlobalMaterialLocalizations.delegates,
+              home: Scaffold(body: page),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(
+            Directionality.of(tester.element(find.byType(page.runtimeType))),
+            rtl ? TextDirection.rtl : TextDirection.ltr,
+          );
+          expect(tester.takeException(), isNull);
+        }
+
+        Future<void> verifyReadable(String text) async {
+          final target = find.text(text);
+          expect(target, findsOneWidget);
+          await tester.ensureVisible(target);
+          await tester.pumpAndSettle();
+          final paragraph = tester.renderObject<RenderParagraph>(target);
+          expect(paragraph.didExceedMaxLines, isFalse, reason: text);
+          expect(tester.takeException(), isNull);
+        }
+
+        await showPage(ProxyScreen(controller: app));
+        await verifyReadable(strings.get('proxy_auth_help'));
+        await verifyReadable(strings.get('proxy_auth_apply'));
+        await verifyReadable(strings.get('proxy_password_hint'));
+        expect(
+          find.byKey(const ValueKey('proxy-auth-apply')).hitTestable(),
+          findsOneWidget,
+        );
+
+        app.sharedNetwork = app.activeProfile.copyWith(
+          dataPlane: DataPlaneMode.l4Proxy,
+        );
+        await showPage(AdvancedSettingsScreen(controller: app));
+        await verifyReadable(strings.get('l4_unsupported'));
+
+        app.lastError = strings.windowsRecoveryError(
+          'WINDOWS_RECOVERY_BLOCKED',
+          details: 'Wintun',
+        );
+        await showPage(DiagnosticsScreen(controller: app));
+        await verifyReadable(app.lastError!);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
+}

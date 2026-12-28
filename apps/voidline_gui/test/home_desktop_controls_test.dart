@@ -1,0 +1,478 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:voidline/models/app_models.dart';
+import 'package:voidline/services/engine_client.dart';
+import 'package:voidline/state/app_controller.dart';
+import 'package:voidline/ui/components.dart';
+import 'package:voidline/ui/voidline_theme.dart';
+import 'package:voidline/widgets/home_desktop_controls.dart';
+
+import 'app_test.dart' show FakeEngineClient;
+
+class _ControlsEngine extends FakeEngineClient {
+  final edits = <(VoidlineProfile, List<String>)>[];
+  final operationIds = <String>[];
+  Completer<void>? saveBarrier;
+  Object? saveFailure;
+  Object? queryFailure;
+  NetworkSettingsApplyStatus applyStatus = NetworkSettingsApplyStatus.deferred;
+  String? applyError;
+
+  @override
+  Future<EngineCapabilities?> getCapabilities() async => EngineCapabilities(
+    tlsFingerprints: TlsFingerprint.values,
+    networkSettingsApplication: true,
+    automaticEndpoints: true,
+  );
+
+  @override
+  Future<NetworkSettingsState> saveNetworkSettings(
+    String operationId,
+    String accountId,
+    VoidlineProfile values,
+    List<String> changedFields,
+  ) async {
+    edits.add((values, List.of(changedFields)));
+    operationIds.add(operationId);
+    await saveBarrier?.future;
+    if (saveFailure case final failure?) throw failure;
+    final result = await super.saveNetworkSettings(
+      operationId,
+      accountId,
+      values,
+      changedFields,
+    );
+    return settingsState = NetworkSettingsState(
+      sourceEpoch: result.sourceEpoch,
+      sequence: result.sequence,
+      operationId: operationId,
+      storedProfile: result.storedProfile,
+      sharedNetwork: result.sharedNetwork,
+      persisted: true,
+      status: applyStatus,
+      errorCode: applyError,
+      deferredFields: applyStatus == NetworkSettingsApplyStatus.deferred
+          ? changedFields
+          : const [],
+    );
+  }
+
+  @override
+  Future<NetworkSettingsState> getNetworkSettingsState() async {
+    if (queryFailure case final failure?) throw failure;
+    return super.getNetworkSettingsState();
+  }
+}
+
+Future<AppController> _app(
+  WidgetTester tester,
+  _ControlsEngine engine, {
+  VoidlineProfile? profile,
+  double width = 320,
+  double scale = 1,
+  LocalePreference locale = LocalePreference.english,
+  Brightness brightness = Brightness.light,
+}) async {
+  SharedPreferences.setMockInitialValues({'update_checks_enabled': false});
+  engine.legacyProfilesImported = true;
+  engine.storedProfiles = [profile ?? VoidlineProfile.defaultProfile()];
+  final app = AppController(engine);
+  await app.initialize();
+  app.localePreference = locale;
+  addTearDown(app.dispose);
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: brightness == Brightness.light
+          ? VoidlineTheme.light()
+          : VoidlineTheme.dark(),
+      home: MediaQuery(
+        data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+        child: Scaffold(
+          body: SingleChildScrollView(
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: width,
+                child: HomeDesktopControls(controller: app),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return app;
+}
+
+Finder _toggle(String kind) => find.byKey(ValueKey('home-$kind-switch'));
+
+void main() {
+  testWidgets('TUN saves only its field and waits for confirmation', (
+    tester,
+  ) async {
+    final engine = _ControlsEngine();
+    final original = VoidlineProfile.defaultProfile().copyWith(
+      mtu: 1400,
+      endpointPort: 8443,
+      proxy: const ProxySettings(httpPort: 9090, systemProxy: true),
+    );
+    final app = await _app(tester, engine, profile: original);
+    // The compact switcher no longer uses a scrolling list surface.
+    expect(find.byType(ContentList), findsNothing);
+    expect(tester.getSize(_toggle('tun')).height, greaterThan(0));
+    engine.saveBarrier = Completer();
+    await tester.tap(_toggle('tun'));
+    await tester.pump();
+    expect(engine.edits, hasLength(1));
+    expect(engine.edits.single.$2, ['frontends.tunnel']);
+    expect(engine.edits.single.$1.frontends.tunnel, isFalse);
+    expect(engine.edits.single.$1.mtu, 1400);
+    expect(engine.edits.single.$1.endpointPort, 8443);
+    expect(engine.edits.single.$1.proxy.httpPort, 9090);
+    expect(engine.edits.single.$1.proxy.systemProxy, isTrue);
+    expect(tester.widget<Switch>(_toggle('tun')).value, isTrue);
+    expect(tester.widget<Switch>(_toggle('tun')).onChanged, isNull);
+    expect(tester.widget<Switch>(_toggle('system-proxy')).onChanged, isNull);
+    engine.saveBarrier!.complete();
+    await tester.pumpAndSettle();
+    expect(app.activeProfile.frontends.tunnel, isFalse);
+    expect(tester.widget<Switch>(_toggle('tun')).value, isFalse);
+    expect(engine.calls, isNot(contains('connect')));
+    expect(engine.calls, isNot(contains('retry')));
+    expect(engine.calls, isNot(contains('disconnect')));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('system proxy preserves listeners and requires HTTP', (
+    tester,
+  ) async {
+    final engine = _ControlsEngine();
+    final defaults = VoidlineProfile.defaultProfile();
+    final profile = defaults.copyWith(
+      frontends: defaults.frontends.copyWith(http: true, socks5: true),
+      proxy: const ProxySettings(httpPort: 9090, socksPort: 1180),
+    );
+    final app = await _app(tester, engine, profile: profile);
+    expect(find.text(app.strings.get('home_tun_hint')), findsOneWidget);
+    expect(
+      find.text(app.strings.get('home_system_proxy_hint')),
+      findsOneWidget,
+    );
+    await tester.tap(_toggle('system-proxy'));
+    await tester.pumpAndSettle();
+    expect(engine.edits.single.$2, ['proxy.system_proxy']);
+    expect(app.activeProfile.proxy.systemProxy, isTrue);
+    expect(app.activeProfile.proxy.httpPort, 9090);
+    expect(app.activeProfile.proxy.socksPort, 1180);
+    await tester.pumpWidget(const SizedBox());
+
+    final blockedEngine = _ControlsEngine();
+    final blocked = await _app(
+      tester,
+      blockedEngine,
+      profile: profile.copyWith(
+        frontends: profile.frontends.copyWith(http: false),
+      ),
+    );
+    expect(tester.widget<Switch>(_toggle('system-proxy')).onChanged, isNull);
+    expect(blockedEngine.edits, isEmpty);
+    expect(
+      find.text(blocked.strings.get('home_system_proxy_hint')),
+      findsNothing,
+    );
+    for (final key in ['home_tun_hint', 'home_system_proxy_requires_http']) {
+      final hint = find.text(blocked.strings.get(key));
+      expect(hint, findsOneWidget);
+      final element = hint.evaluate().single;
+      expect(element.findAncestorWidgetOfExactType<ActionRow>(), isNull);
+      expect(element.findAncestorWidgetOfExactType<TextButton>(), isNull);
+    }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('save rejection retains switch; application failure is visible', (
+    tester,
+  ) async {
+    final engine = _ControlsEngine();
+    final app = await _app(tester, engine);
+    engine.saveFailure = const EngineException(
+      'NETWORK_SETTINGS_SAVE_FAILED',
+      'failed',
+    );
+    await tester.tap(_toggle('tun'));
+    await tester.pumpAndSettle();
+    expect(app.activeProfile.frontends.tunnel, isTrue);
+    expect(tester.widget<Switch>(_toggle('tun')).value, isTrue);
+    expect(find.text(app.strings.get('settings_save_failed')), findsOneWidget);
+    engine.saveFailure = null;
+    engine.applyStatus = NetworkSettingsApplyStatus.failed;
+    await tester.tap(_toggle('tun'));
+    await tester.pumpAndSettle();
+    expect(app.activeProfile.frontends.tunnel, isFalse);
+    expect(find.text(app.strings.get('settings_failed')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('home-controls-reconnect')),
+      findsOneWidget,
+    );
+    expect(find.text(app.strings.get('settings_applied')), findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  for (final phase in [
+    ConnectionPhase.connected,
+    ConnectionPhase.degraded,
+    ConnectionPhase.disconnected,
+  ]) {
+    for (final withError in [true, false]) {
+      testWidgets(
+        'deferred save feedback ${phase.name} (with error: $withError)',
+        (tester) async {
+          final engine = _ControlsEngine()
+            ..current = EngineSnapshot(phase: phase)
+            ..applyError = withError
+                ? 'NETWORK_SETTINGS_SYSTEM_PROXY_BUSY'
+                : null;
+          final defaults = VoidlineProfile.defaultProfile();
+          final app = await _app(
+            tester,
+            engine,
+            profile: defaults.copyWith(
+              frontends: defaults.frontends.copyWith(http: true, socks5: true),
+            ),
+          );
+          await tester.tap(_toggle('system-proxy'));
+          await tester.pumpAndSettle();
+          expect(app.activeProfile.proxy.systemProxy, isTrue);
+          expect(engine.edits.single.$2, ['proxy.system_proxy']);
+          expect(
+            find.text(app.strings.get('settings_deferred')),
+            withError && phase != ConnectionPhase.disconnected
+                ? findsOneWidget
+                : findsNothing,
+          );
+          expect(
+            find.byKey(const ValueKey('home-controls-reconnect')),
+            findsNothing,
+          );
+          expect(engine.calls, isNot(contains('retry')));
+          expect(engine.calls, isNot(contains('connect')));
+          await tester.pumpWidget(const SizedBox());
+        },
+        variant: TargetPlatformVariant.only(TargetPlatform.windows),
+      );
+    }
+  }
+
+  testWidgets(
+    'successful external settings save clears the home rejection message',
+    (tester) async {
+      final engine = _ControlsEngine();
+      final app = await _app(tester, engine);
+      engine.saveFailure = const EngineException(
+        'NETWORK_SETTINGS_SAVE_FAILED',
+        'failed',
+      );
+      await tester.tap(_toggle('tun'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(app.strings.get('settings_save_failed')),
+        findsOneWidget,
+      );
+      engine.saveFailure = null;
+      expect(
+        await app.saveNetwork(
+          app.activeProfile.copyWith(mtu: 1400),
+          changedFields: const ['mtu'],
+        ),
+        isTrue,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('home-controls-error')), findsNothing);
+      expect(app.activeProfile.frontends.tunnel, isTrue);
+      expect(engine.edits, hasLength(2));
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
+  testWidgets(
+    'confirmed external save clears a local capability-check fallback',
+    (tester) async {
+      final engine = _ControlsEngine();
+      final app = await _app(tester, engine);
+      expect(
+        await app.saveNetwork(
+          app.activeProfile.copyWith(mtu: 1300),
+          changedFields: const ['mtu'],
+        ),
+        isTrue,
+      );
+      await tester.pumpAndSettle();
+      final previousSettings = app.networkSettings.state!;
+      app.engineCapabilities = const EngineCapabilities(
+        tlsFingerprints: TlsFingerprint.values,
+        networkSettingsApplication: true,
+      );
+      await tester.tap(_toggle('tun'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(app.strings.get('endpoint_unsupported')),
+        findsOneWidget,
+      );
+      expect(engine.edits, hasLength(1));
+      app.networkSettings.accept(
+        NetworkSettingsState(
+          sourceEpoch: previousSettings.sourceEpoch,
+          sequence: ++engine.settingsSequence,
+          operationId: previousSettings.operationId,
+          sharedNetwork: app.activeProfile,
+          persisted: true,
+          status: NetworkSettingsApplyStatus.applied,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text(app.strings.get('endpoint_unsupported')),
+        findsOneWidget,
+      );
+      app.engineCapabilities = await engine.getCapabilities();
+      expect(
+        await app.saveNetwork(
+          app.activeProfile.copyWith(mtu: 1400),
+          changedFields: const ['mtu'],
+        ),
+        isTrue,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('home-controls-error')), findsNothing);
+      expect(app.activeProfile.frontends.tunnel, isTrue);
+      expect(engine.edits, hasLength(2));
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
+  testWidgets(
+    'ambiguous save disables shortcuts and refresh never replays it',
+    (tester) async {
+      final engine = _ControlsEngine();
+      final app = await _app(tester, engine);
+      engine.saveFailure = const EngineException(
+        'ENGINE_REQUEST_TIMEOUT',
+        'timeout',
+      );
+      engine.queryFailure = const EngineException(
+        'ENGINE_IPC_UNAVAILABLE',
+        'offline',
+      );
+      await tester.tap(_toggle('tun'));
+      await tester.pumpAndSettle();
+      expect(find.text(app.strings.get('settings_unknown')), findsOneWidget);
+      expect(tester.widget<Switch>(_toggle('tun')).onChanged, isNull);
+      expect(tester.widget<Switch>(_toggle('system-proxy')).onChanged, isNull);
+      expect(engine.edits, hasLength(1));
+      engine.queryFailure = null;
+      engine.settingsState = NetworkSettingsState(
+        sourceEpoch: engine.settingsEpoch,
+        sequence: ++engine.settingsSequence,
+        operationId: engine.operationIds.single,
+        persisted: true,
+        sharedNetwork: app.activeProfile.copyWith(
+          frontends: app.activeProfile.frontends.copyWith(tunnel: false),
+        ),
+        status: NetworkSettingsApplyStatus.deferred,
+      );
+      await tester.tap(find.byKey(const ValueKey('home-controls-refresh')));
+      await tester.pumpAndSettle();
+      expect(engine.edits, hasLength(1));
+      expect(app.activeProfile.frontends.tunnel, isFalse);
+      expect(tester.widget<Switch>(_toggle('tun')).onChanged, isNotNull);
+      expect(find.byKey(const ValueKey('home-controls-error')), findsNothing);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
+  testWidgets(
+    'busy, transition, recovery and applying states disable shortcuts',
+    (tester) async {
+      final engine = _ControlsEngine();
+      engine.saveBarrier = Completer();
+      final app = await _app(tester, engine);
+      for (final snapshot in [
+        const EngineSnapshot(phase: ConnectionPhase.preparing),
+        const EngineSnapshot(phase: ConnectionPhase.disconnecting),
+        const EngineSnapshot(
+          phase: ConnectionPhase.error,
+          errorCode: 'WINDOWS_RECOVERY_BLOCKED',
+        ),
+      ]) {
+        engine.current = snapshot;
+        await app.refreshSnapshot();
+        await tester.pumpAndSettle();
+        for (final kind in ['tun', 'system-proxy']) {
+          expect(tester.widget<Switch>(_toggle(kind)).onChanged, isNull);
+        }
+      }
+      engine.current = const EngineSnapshot();
+      await app.refreshSnapshot();
+      app.busy = true;
+      app.networkSettings.accept(
+        const NetworkSettingsState(sourceEpoch: 'busy', sequence: 1),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.widget<Switch>(_toggle('tun')).onChanged, isNull);
+      app.busy = false;
+      app.networkSettings.accept(
+        const NetworkSettingsState(
+          sourceEpoch: 'busy',
+          sequence: 2,
+          status: NetworkSettingsApplyStatus.applying,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.widget<Switch>(_toggle('tun')).onChanged, isNull);
+      app.networkSettings.supported = false;
+      app.networkSettings.accept(
+        const NetworkSettingsState(sourceEpoch: 'busy', sequence: 3),
+      );
+      await tester.pumpAndSettle();
+      for (final kind in ['tun', 'system-proxy']) {
+        expect(tester.widget<Switch>(_toggle(kind)).onChanged, isNull);
+      }
+      expect(engine.edits, isEmpty);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
+  testWidgets(
+    'open layout, 200 percent text and keyboard work in both themes',
+    (tester) async {
+      for (final locale in [
+        LocalePreference.english,
+        LocalePreference.simplifiedChinese,
+      ]) {
+        for (final brightness in Brightness.values) {
+          final engine = _ControlsEngine();
+          await _app(
+            tester,
+            engine,
+            width: 240,
+            scale: 2,
+            locale: locale,
+            brightness: brightness,
+          );
+          expect(find.byType(Card), findsNothing);
+          expect(find.byType(Panel), findsNothing);
+          expect(tester.takeException(), isNull);
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.sendKeyEvent(LogicalKeyboardKey.space);
+          await tester.pumpAndSettle();
+          expect(engine.edits.single.$2, ['frontends.tunnel']);
+          expect(tester.takeException(), isNull);
+          await tester.pumpWidget(const SizedBox());
+        }
+      }
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+}

@@ -72,7 +72,7 @@ DELETE = "Delete"
 # Core limits: rules per kind and UTF-8 bytes of all targets together.
 RULES_PER_KIND = 4096
 TARGET_BUDGET = 384 * 1024
-CONFIG = "no_backup/usque_config/profiles-v2.json"
+CONFIG = "no_backup/voidline_config/profiles-v2.json"
 HANDOFF_DIRECTORY = "no_backup/ipc-handoff"
 BACK = "Back"
 RETRY = "Retry"
@@ -229,7 +229,7 @@ def network_summary(dumpsys: str, owner_uid: int) -> list[dict]:
                 "type": state.group(1) if state else None,
                 "state": state.group(2) if state else None,
                 "transports": sorted(_transports(line)),
-                "owned_by_usque": owner is not None and int(owner.group(1)) == owner_uid,
+                "owned_by_voidline": owner is not None and int(owner.group(1)) == owner_uid,
                 "uid_field": (
                     "ranges"
                     if UID_RANGES.search(line)
@@ -463,12 +463,12 @@ class Device:
 
         for _ in range(4):
             output = self.shell(
-                "uiautomator dump --compressed /data/local/tmp/usque-ui.xml",
+                "uiautomator dump --compressed /data/local/tmp/voidline-ui.xml",
                 timeout=40,
                 check=False,
             )
             if "dumped to" in output:
-                xml_text = self.shell("cat /data/local/tmp/usque-ui.xml", timeout=20)
+                xml_text = self.shell("cat /data/local/tmp/voidline-ui.xml", timeout=20)
                 self.last_dump = xml_text
                 return parse_nodes(xml_text)
             time.sleep(1.5)
@@ -925,7 +925,7 @@ class Device:
 
         request = (
             f"GET /cdn-cgi/trace HTTP/1.1\\r\\nHost: {host}\\r\\n"
-            "User-Agent: usque-android-e2e\\r\\nConnection: close\\r\\n\\r\\n"
+            "User-Agent: voidline-android-e2e\\r\\nConnection: close\\r\\n\\r\\n"
         )
         # Keep stdin open so nc reads the reply before the server closes.
         family = "-4 " if ipv4 else ""

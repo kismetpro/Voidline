@@ -20,29 +20,29 @@ Thanks for helping. This project changes DNS, routes, credentials, and leak prev
 
 On a normal development machine, do not:
 
-- install a generated MSI or use `usque-update.exe` to start an upgrade;
-- run `usque-uninstall.exe` against a live ProductCode;
+- install a generated MSI or use `voidline-update.exe` to start an upgrade;
+- run `voidline-uninstall.exe` against a live ProductCode;
 - start Windows VPN mode or create a TUN/Wintun session;
 - apply WFP filters, routes, interface DNS, or system-proxy changes;
-- run `usque-agent --recover-state`, `--emergency-remove-kill-switch`, or the engine `--purge-user-data` just to test a build;
+- run `voidline-agent --recover-state`, `--emergency-remove-kill-switch`, or the engine `--purge-user-data` just to test a build;
 - install or exercise a release APK on a personal or shared Android device;
-- invoke `usque-reliability-runner`, provision its protected labels, or set `USQUE_ISOLATED_SNAPSHOT_VM=1` as a workstation workaround.
+- invoke `voidline-reliability-runner`, provision its protected labels, or set `VOIDLINE_ISOLATED_SNAPSHOT_VM=1` as a workstation workaround.
 
 Windows VPN, recovery, upgrade, and uninstall tests need a snapshot VM with another way in. Android VPN lifecycle tests need a dedicated device or isolated emulator.
 
 Keep the protected environments distinct:
 
-- `usque-snapshot-vm`: Windows install, upgrade, connected uninstall, crash
+- `voidline-snapshot-vm`: Windows install, upgrade, connected uninstall, crash
   recovery, platform-state restoration, and Wintun lifecycle.
-- `usque-linux-snapshot-vm`: Linux package install/upgrade/removal, TUN,
+- `voidline-linux-snapshot-vm`: Linux package install/upgrade/removal, TUN,
   nftables, DNS, multi-user ownership, reboot and session recovery. Require a
   snapshot and independent management channel; never substitute the Windows
   environment flag or a workstation label for isolation.
-- `usque-android-device`: Android device, Doze, process, Always-on, Lockdown,
+- `voidline-android-device`: Android device, Doze, process, Always-on, Lockdown,
   reboot, upgrade, and TV lifecycle.
-- `usque-network-observer`: externally observed IPv4, IPv6, DNS, Kill Switch,
+- `voidline-network-observer`: externally observed IPv4, IPv6, DNS, Kill Switch,
   route, endpoint, and direct-rule leak behavior.
-- `usque-performance-lab`: controlled repeated resource and performance
+- `voidline-performance-lab`: controlled repeated resource and performance
   sampling.
 
 A label or environment variable alone is not proof of isolation. Windows
@@ -51,7 +51,7 @@ channel; Android tests require a dedicated device or isolated emulator. Detailed
 runner and evidence contracts are in
 [docs/RELIABILITY_TESTING.md](docs/RELIABILITY_TESTING.md).
 
-These are safe on a development machine: SOCKS5 and HTTP loopback tests, compile-only builds, MSI table/ICE checks, `usque-agent --validate-only`, and `usque-uninstall --dry-run` without a live ProductCode.
+These are safe on a development machine: SOCKS5 and HTTP loopback tests, compile-only builds, MSI table/ICE checks, `voidline-agent --validate-only`, and `voidline-uninstall --dry-run` without a live ProductCode.
 
 How the Windows package uninstalls and when it deletes user data is in [docs/INSTALLATION.md](docs/INSTALLATION.md). Local Windows build traps (MSVC, CMake, Ninja, libclang) are covered under [Windows Rust and MSI authoring](#windows-rust-and-msi-authoring).
 
@@ -69,7 +69,7 @@ instruction files from published documents.
 - Ruff `0.16.0`, PSScriptAnalyzer `1.25.0`, Buf `1.72.0`, actionlint `1.7.12`
 - WiX `5.0.2` via the checked-in .NET tool manifest
 
-Flutter and Android SDK paths come from `apps/usque_gui/android/local.properties`
+Flutter and Android SDK paths come from `apps/voidline_gui/android/local.properties`
 (`flutter.sdk` and `sdk.dir`). Use that Flutter SDK's `bin` directory for the
 `flutter` and `dart` commands below; do not assume a global installation is
 correct. Verify `flutter --version` against the version and full commit pinned
@@ -212,11 +212,11 @@ TUN and is excluded from production builds.
 
 ```shell
 python tool/check_openvpn_sources.py
-cargo clippy -p usque-openvpn --all-targets --features interop-test --locked -- -D warnings
-cargo test -p usque-openvpn --features interop-test --locked
+cargo clippy -p voidline-openvpn --all-targets --features interop-test --locked -- -D warnings
+cargo test -p voidline-openvpn --features interop-test --locked
 ```
 
-Changes under `companions/cloudflared` or `crates/usque-engine/src/tunnel_host`
+Changes under `companions/cloudflared` or `crates/voidline-engine/src/tunnel_host`
 also run the connector tests and start a real connector inside the Engine's
 sandbox. These commands need Go 1.27.5, use no credentials and register no
 tunnel. The Rust test is ignored in the generic suite. See the
@@ -227,16 +227,16 @@ python -m unittest discover -s companions/cloudflared -p "test_*.py"
 python companions/cloudflared/build.py test
 python companions/cloudflared/build.py vet
 python companions/cloudflared/build.py build
-USQUE_TUNNEL_HOST_IMAGE="$PWD/companions/cloudflared/.build/usque-cloudflared" \
-  cargo test --locked -p usque-engine --lib a_real_connector_starts -- --ignored
+VOIDLINE_TUNNEL_HOST_IMAGE="$PWD/companions/cloudflared/.build/voidline-cloudflared" \
+  cargo test --locked -p voidline-engine --lib a_real_connector_starts -- --ignored
 ```
 
 ### Flutter and Dart
 
-Analyzer settings live in `apps/usque_gui/analysis_options.yaml`.
+Analyzer settings live in `apps/voidline_gui/analysis_options.yaml`.
 
 ```shell
-cd apps/usque_gui
+cd apps/voidline_gui
 flutter pub get --enforce-lockfile
 dart format --output=none --set-exit-if-changed lib test
 flutter analyze --no-pub
@@ -276,7 +276,7 @@ Linux preview changes additionally require a debug compile with the pinned SDK:
 flutter build linux --debug --no-pub -t lib/main_preview.dart
 ```
 
-Run this from `apps/usque_gui` after the Flutter checks above. The preview uses
+Run this from `apps/voidline_gui` after the Flutter checks above. The preview uses
 an in-memory engine and does not establish native Linux VPN support or replace
 Windows validation.
 
@@ -284,7 +284,7 @@ Windows validation.
 
 Linux desktop changes require the Rust and Flutter sections above, both the
 independent preview debug compile and the production compile below. Run the
-Flutter command from `apps/usque_gui` with the verified SDK:
+Flutter command from `apps/voidline_gui` with the verified SDK:
 
 ```shell
 flutter build linux --release --no-pub -t lib/main.dart
@@ -294,7 +294,7 @@ From the repository root, compile the real sidecars and run the Linux package
 contract fixtures. These commands do not install a package or change networking:
 
 ```shell
-cargo build --release --locked -p usque-engine -p usque-agent -p usque-update
+cargo build --release --locked -p voidline-engine -p voidline-agent -p voidline-update
 python -m unittest discover -s tool -p "test_linux_package.py" -v
 ```
 
@@ -306,18 +306,18 @@ After the production compile, build and run the fixtures below for the host
 architecture:
 
 ```shell
-cmake --build apps/usque_gui/build/linux/x64/release --target usque_linux_socket_test
-apps/usque_gui/build/linux/x64/release/runner/usque_linux_socket_test
-cmake --build apps/usque_gui/build/linux/x64/release --target usque_proton_verification_test
-apps/usque_gui/build/linux/x64/release/runner/usque_proton_verification_test
-cmake --build apps/usque_gui/build/linux/x64/release --target usque_proton_resource_test
-apps/usque_gui/build/linux/x64/release/runner/usque_proton_resource_test
-cmake --build apps/usque_gui/build/linux/x64/release --target usque_linux_preferences_test
-apps/usque_gui/build/linux/x64/release/runner/usque_linux_preferences_test
-cmake --build apps/usque_gui/build/linux/x64/release --target usque_linux_startup_io_test usque_nm_dns_fixture
-apps/usque_gui/build/linux/x64/release/runner/usque_linux_startup_io_test
-USQUE_NM_DNS_FIXTURE="$PWD/apps/usque_gui/build/linux/x64/release/runner/usque_nm_dns_fixture" \
-  cargo test --locked -p usque-agent --lib private_network_manager_bus -- --ignored
+cmake --build apps/voidline_gui/build/linux/x64/release --target voidline_linux_socket_test
+apps/voidline_gui/build/linux/x64/release/runner/voidline_linux_socket_test
+cmake --build apps/voidline_gui/build/linux/x64/release --target voidline_proton_verification_test
+apps/voidline_gui/build/linux/x64/release/runner/voidline_proton_verification_test
+cmake --build apps/voidline_gui/build/linux/x64/release --target voidline_proton_resource_test
+apps/voidline_gui/build/linux/x64/release/runner/voidline_proton_resource_test
+cmake --build apps/voidline_gui/build/linux/x64/release --target voidline_linux_preferences_test
+apps/voidline_gui/build/linux/x64/release/runner/voidline_linux_preferences_test
+cmake --build apps/voidline_gui/build/linux/x64/release --target voidline_linux_startup_io_test voidline_nm_dns_fixture
+apps/voidline_gui/build/linux/x64/release/runner/voidline_linux_startup_io_test
+VOIDLINE_NM_DNS_FIXTURE="$PWD/apps/voidline_gui/build/linux/x64/release/runner/voidline_nm_dns_fixture" \
+  cargo test --locked -p voidline-agent --lib private_network_manager_bus -- --ignored
 ```
 
 The startup I/O fixture holds storage and socket workers for two seconds while
@@ -328,7 +328,7 @@ the system bus. The Rust test is ignored in the generic suite and must be run
 explicitly with the compiled fixture above. It requires `dbus-daemon` and `busctl`.
 
 Use the `arm64` directory on a native arm64 host. The exact test target is defined
-in `apps/usque_gui/linux/runner/CMakeLists.txt`; no desktop session or VPN is
+in `apps/voidline_gui/linux/runner/CMakeLists.txt`; no desktop session or VPN is
 started by these fixtures.
 
 Both native Ubuntu 22.04 builds in
@@ -354,7 +354,7 @@ and checks the arm64-v8a library without copying JNI output:
 Then run the Flutter configuration and Kotlin checks from the repository root:
 
 ```shell
-cd apps/usque_gui
+cd apps/voidline_gui
 flutter pub get --enforce-lockfile
 flutter build apk --debug --config-only --no-pub
 
@@ -479,12 +479,12 @@ matching host architecture; a cross-architecture test is recorded as `not_run`.
 ```
 
 Pass `-PythonPath` when Python 3.10+ is not on PATH. To inspect only simulated
-pages, add `-Preview` and open the separate `usque-setup-preview.exe`; it cannot
+pages, add `-Preview` and open the separate `voidline-setup-preview.exe`; it cannot
 enter Burn or execute installation actions, even without command-line flags.
 For the Rust uninstall preview, initialize the native environment through the
 Windows Rust helper, then use `cargo build --locked --release --target
-x86_64-pc-windows-msvc -p usque-uninstall --features preview --bin
-usque-uninstall-preview`. The preview binary is not enabled by default or
+x86_64-pc-windows-msvc -p voidline-uninstall --features preview --bin
+voidline-uninstall-preview`. The preview binary is not enabled by default or
 included in the application payload. Never substitute the real installed
 uninstaller for a preview.
 
@@ -492,8 +492,8 @@ The complete inert MSI matrix can be run using the same helper as CI. Use a new
 empty output directory per run; none of its MSI/EXE artifacts are executed.
 
 ```powershell
-& ./tool/test_windows_installer_authoring.ps1 -Variant x64-v2 -BootstrapperPath target/bootstrapper-x64-v2/usque-setup.exe -OutputDirectory target/installer-authoring-x64-v2
-& ./tool/test_windows_installer_authoring.ps1 -Variant arm64 -BootstrapperPath target/bootstrapper-arm64/usque-setup.exe -OutputDirectory target/installer-authoring-arm64
+& ./tool/test_windows_installer_authoring.ps1 -Variant x64-v2 -BootstrapperPath target/bootstrapper-x64-v2/voidline-setup.exe -OutputDirectory target/installer-authoring-x64-v2
+& ./tool/test_windows_installer_authoring.ps1 -Variant arm64 -BootstrapperPath target/bootstrapper-arm64/voidline-setup.exe -OutputDirectory target/installer-authoring-arm64
 ```
 
 An explicitly inert matching-architecture PE can test the authoring when a
@@ -542,7 +542,7 @@ source builds use the following source-build section. Do not substitute a
 build-only command for format, analysis, and tests:
 
 ```powershell
-Set-Location apps/usque_gui
+Set-Location apps/voidline_gui
 $engineRoot = (Resolve-Path ../../target/release-engine/engine-x64).Path
 $engineSource = (Resolve-Path "$engineRoot/flutter/engine/src").Path
 $engineArguments = @("--local-engine-src-path=$engineSource", "--local-engine=host_release", "--local-engine-host=host_release")
@@ -565,10 +565,10 @@ the global Android SDK CMake 3.22 cannot load the Visual Studio 18 generator;
 Flutter selects Visual Studio's bundled CMake instead.
 
 ```powershell
-cmake --build apps/usque_gui/build/windows/x64 --config Release --target usque_proton_verification_test
-& ./apps/usque_gui/build/windows/x64/tests/Release/usque_proton_verification_test.exe
-cmake --build apps/usque_gui/build/windows/x64 --config Release --target usque_proton_webview_test
-& ./apps/usque_gui/build/windows/x64/tests/Release/usque_proton_webview_test.exe
+cmake --build apps/voidline_gui/build/windows/x64 --config Release --target voidline_proton_verification_test
+& ./apps/voidline_gui/build/windows/x64/tests/Release/voidline_proton_verification_test.exe
+cmake --build apps/voidline_gui/build/windows/x64 --config Release --target voidline_proton_webview_test
+& ./apps/voidline_gui/build/windows/x64/tests/Release/voidline_proton_webview_test.exe
 ```
 
 Use the `arm64` directory for a Windows arm64 build. This fixture tests synthetic
@@ -576,7 +576,7 @@ handoff/message parsing, challenge binding and bounds; it does not open a
 WebView, authenticate an account or establish VPN behavior. It supplements the
 complete platform gates above.
 
-The separate `usque_proton_webview_test` requires the installed Evergreen
+The separate `voidline_proton_webview_test` requires the installed Evergreen
 WebView2 runtime. It exercises the production verification session with a real
 cross-origin iframe at `verify-api.proton.me`, intercepting all requests with
 synthetic HTTPS documents. It checks automatic closure, a queued result followed
@@ -643,7 +643,7 @@ Plan at least 40 GiB of free space for a fresh source build with x64 engine test
 The Windows workflows use `create-build-directory` in
 `tool/flutter_windows_engine.py` to select a sufficiently large volume under
 `RUNNER_TEMP` or `LOCALAPPDATA`. They export the fresh owned directory as
-`USQUE_FLUTTER_ENGINE_ROOT` for all later engine inputs. Insufficient capacity is
+`VOIDLINE_FLUTTER_ENGINE_ROOT` for all later engine inputs. Insufficient capacity is
 an explicit preparation failure; no global tool directories are removed.
 
 For ARM64, build with `-Architecture arm64` and use `host_release_arm64` for
@@ -678,7 +678,7 @@ Windows Rust, Flutter and runner checks above.
 Create a local validation MSI only when explicitly requested, after fresh Rust
 and Flutter release artifacts from the same working tree pass all applicable
 checks. Pass the current SemVer shared by `Cargo.toml` and
-`apps/usque_gui/pubspec.yaml`; `tool/build_windows_local_validation.ps1`
+`apps/voidline_gui/pubspec.yaml`; `tool/build_windows_local_validation.ps1`
 otherwise copies whatever artifacts already exist.
 
 The local packaging script temporarily creates and trusts a self-signed
@@ -720,7 +720,7 @@ Do not bump `oracle/go/go.mod`, `go.sum`, or archived source in a routine depend
 - For Gradle, also update verification metadata on purpose:
 
 ```shell
-cd apps/usque_gui/android
+cd apps/voidline_gui/android
 ./gradlew --no-daemon :app:dependencies --write-locks
 ./gradlew --no-daemon --write-verification-metadata sha256 help
 ```

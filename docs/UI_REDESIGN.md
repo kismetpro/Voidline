@@ -8,13 +8,13 @@ instrument design system with a Material 3 Expressive architecture.
 The previous frontend theme, motion tokens and shared component primitives
 were deleted:
 
-- `apps/usque_gui/lib/core/usque_theme.dart` (custom Material 2/3 hybrid
+- `apps/voidline_gui/lib/core/voidline_theme.dart` (custom Material 2/3 hybrid
   palette and typography)
-- `apps/usque_gui/lib/core/usque_motion.dart` (bespoke page transitions)
-- `apps/usque_gui/lib/widgets/common.dart` (the old page frame, panels,
+- `apps/voidline_gui/lib/core/voidline_motion.dart` (bespoke page transitions)
+- `apps/voidline_gui/lib/widgets/common.dart` (the old page frame, panels,
   flat lists and rows)
 
-The replacement lives under `apps/usque_gui/lib/ui/`:
+The replacement lives under `apps/voidline_gui/lib/ui/`:
 
 - `voidline_theme.dart`: Material 3 Expressive palette, typography, shapes,
   component themes and the `VoidlineThemeScope` bridge.
@@ -61,10 +61,10 @@ engine recipe.
   the built-in blue theme intact.
 - **Brand and logo**: the mark is a vector lightning-shaped "V" — sharp
   forward-leaning strokes that read as both the Voidline initial and a speed
-  bolt. `VoidlineLogoMark` in `lib/widgets/usque_logo.dart` owns the shared
+  bolt. `VoidlineLogoMark` in `lib/widgets/voidline_logo.dart` owns the shared
   vector path (`pathData`) and `buildPath()`; `assets/branding/voidline-logo.svg`
   and `assets/branding/voidline-mark.svg` export the same geometry with
-  `currentColor`. `UsqueLogo` paints the mark inside a circular gradient badge
+  `currentColor`. `VoidlineLogo` paints the mark inside a circular gradient badge
   derived from the active `ColorScheme` (primary into a tint of tertiary), so
   the glyph colour follows both the blue palette and Monet dynamic colour.
   `python3 tool/generate_brand_assets.py` derives the Android vector adaptive and

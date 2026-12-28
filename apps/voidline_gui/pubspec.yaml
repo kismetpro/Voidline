@@ -1,0 +1,77 @@
+name: voidline
+description: "Voidline: a native, unofficial Consumer WARP client powered by Rust."
+publish_to: 'none'
+version: 0.0.2+2
+
+environment:
+  sdk: ^3.12.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  lucide_icons_flutter:
+    path: ../../third_party/lucide_icons_flutter-3.1.19
+  flutter_svg: 2.6.0
+  dynamic_color: 2.1.0
+  shared_preferences: ^2.5.6
+  shared_preferences_platform_interface: 2.4.2
+  url_launcher: ^6.3.3
+  # Windows installers use the lock for the attested engine. Other builds
+  # resolve the newer Flutter SDK from the primary pubspec.lock.
+  material_ui: ^1.2.0
+  material_3_expressive: ^1.1.2
+  material_expressive:
+    path: ../../third_party/material_expressive-0.10.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/branding/voidline-logo.svg
+    - assets/branding/voidline-mark.svg
+    - assets/branding/voidline-ui-icon.png
+    - assets/branding/voidline-ui-icon-dark.png
+    - assets/licenses/vpngate.txt
+    - assets/licenses/boringtun.txt
+    - assets/licenses/curve25519-dalek.txt
+    - assets/licenses/x25519-dalek.txt
+    - assets/licenses/wgcf.txt
+    - assets/licenses/proton-srp.txt
+    - assets/licenses/cloudflared.txt
+    - assets/icons/openvpn.svg
+    - assets/icons/wireguard.svg
+    - assets/icons/warp-wireguard.svg
+    - assets/icons/proton-vpn.svg
+    - assets/licenses/flagpedia.txt
+    - assets/flags/w80/
+  fonts:
+    - family: SpaceGrotesk
+      fonts:
+        - asset: assets/fonts/SpaceGrotesk-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/SpaceGrotesk-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/SpaceGrotesk-Bold.ttf
+          weight: 700
+    - family: Manrope
+      fonts:
+        - asset: assets/fonts/Manrope-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Manrope-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Manrope-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Manrope-Bold.ttf
+          weight: 700
+    - family: IBMPlexMono
+      fonts:
+        - asset: assets/fonts/IBMPlexMono-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/IBMPlexMono-Medium.ttf
+          weight: 500

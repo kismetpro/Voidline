@@ -36,12 +36,12 @@ runs:
         java-version: '17'
         cache: ${{ inputs.profile != 'clippy' && 'gradle' || '' }}
         cache-dependency-path: |
-          apps/usque_gui/pubspec.lock
-          apps/usque_gui/android/**/*.gradle.kts
-          apps/usque_gui/android/gradle.properties
-          apps/usque_gui/android/gradle/wrapper/gradle-wrapper.properties
-          apps/usque_gui/android/app/gradle.lockfile
-          apps/usque_gui/android/gradle/verification-metadata.xml
+          apps/voidline_gui/pubspec.lock
+          apps/voidline_gui/android/**/*.gradle.kts
+          apps/voidline_gui/android/gradle.properties
+          apps/voidline_gui/android/gradle/wrapper/gradle-wrapper.properties
+          apps/voidline_gui/android/app/gradle.lockfile
+          apps/voidline_gui/android/gradle/verification-metadata.xml
     - name: Install pinned Android SDK components
       shell: bash
       run: |

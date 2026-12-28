@@ -20,7 +20,7 @@ on:
         options: [none, host, arm64-v8a, armeabi-v7a, x86_64]
         default: none
       focus:
-        description: Optional package for rust=test or file for test_dart (usque-core or test/app_test.dart)
+        description: Optional package for rust=test or file for test_dart (voidline-core or test/app_test.dart)
         type: string
         default: ''
       cloud_build:
@@ -206,7 +206,7 @@ jobs:
         run: |
           cargo build --workspace --locked --timings
           cp target/cargo-timings/cargo-timing.html "$RUNNER_TEMP/"
-          tar -C target/debug -czf "$RUNNER_TEMP/rust-debug.tar.gz" usque-agent usque-engine usque-update
+          tar -C target/debug -czf "$RUNNER_TEMP/rust-debug.tar.gz" voidline-agent voidline-engine voidline-update
       - name: Upload debug helpers and compiler timings
         if: matrix.task == 'build'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -235,19 +235,19 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-flutter
       - name: Resolve locked packages
-        working-directory: apps/usque_gui
+        working-directory: apps/voidline_gui
         run: flutter --suppress-analytics pub get --enforce-lockfile
       - name: Format
         if: matrix.task == 'analyze'
-        working-directory: apps/usque_gui
+        working-directory: apps/voidline_gui
         run: dart format --output=none --set-exit-if-changed lib test
       - name: Analyze
         if: ${{ !cancelled() && matrix.task == 'analyze' }}
-        working-directory: apps/usque_gui
+        working-directory: apps/voidline_gui
         run: flutter --suppress-analytics analyze --no-pub
       - name: Test widget shard
         if: startsWith(matrix.task, 'test-')
-        working-directory: apps/usque_gui
+        working-directory: apps/voidline_gui
         env:
           TASK: ${{ matrix.task }}
         run: |
@@ -255,7 +255,7 @@ jobs:
             --total-shards=4 --shard-index="${TASK#test-}" --reporter expanded
       - name: Run a single widget test file
         if: matrix.task == 'focused'
-        working-directory: apps/usque_gui
+        working-directory: apps/voidline_gui
         env:
           TEST_FILE: ${{ inputs.focus }}
         run: |
@@ -263,7 +263,7 @@ jobs:
           flutter --suppress-analytics test --no-pub --exclude-tags golden --reporter expanded "$TEST_FILE"
       - name: Compare reviewed Linux golden images
         if: matrix.task == 'linux-golden'
-        working-directory: apps/usque_gui
+        working-directory: apps/voidline_gui
         run: |
           test "$(uname -m)" = x86_64
           flutter --suppress-analytics test --no-pub --tags linux-golden
@@ -272,13 +272,13 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: linux-golden-differences
-          path: apps/usque_gui/test/failures/**
+          path: apps/voidline_gui/test/failures/**
           compression-level: 0
           if-no-files-found: ignore
           retention-days: 7
       - name: Compile the isolated Linux UI preview
         if: matrix.task == 'preview'
-        working-directory: apps/usque_gui
+        working-directory: apps/voidline_gui
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends clang cmake ninja-build pkg-config libgtk-3-dev xvfb xauth xdotool imagemagick dbus-x11 libgl1-mesa-dri
@@ -289,7 +289,7 @@ jobs:
         run: xvfb-run -a -s '-screen 0 1600x1000x24' dbus-run-session -- bash tool/ci_preview.sh
       - name: Archive the runnable preview
         if: matrix.task == 'preview' && inputs.cloud_build
-        run: tar -C apps/usque_gui/build/linux/x64/debug -czf "$RUNNER_TEMP/preview/preview.tar.gz" bundle
+        run: tar -C apps/voidline_gui/build/linux/x64/debug -czf "$RUNNER_TEMP/preview/preview.tar.gz" bundle
       - name: Upload the screenshot and preview diagnostics
         if: ${{ !cancelled() && matrix.task == 'preview' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -312,17 +312,17 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-flutter
       - name: Resolve locked packages
-        working-directory: apps/usque_gui
+        working-directory: apps/voidline_gui
         run: flutter --suppress-analytics pub get --enforce-lockfile
       - name: Compare reviewed golden images
-        working-directory: apps/usque_gui
+        working-directory: apps/voidline_gui
         run: flutter --suppress-analytics test --no-pub --tags golden
       - name: Preserve Windows golden differences
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-golden-differences
-          path: apps/usque_gui/test/failures/**
+          path: apps/voidline_gui/test/failures/**
           compression-level: 0
           if-no-files-found: ignore
           retention-days: 7
@@ -343,11 +343,11 @@ jobs:
         with:
           abi: ${{ env.ANDROID_TASK == 'host' && 'all' || env.ANDROID_TASK }}
       - name: Resolve locked Flutter packages
-        working-directory: apps/usque_gui
+        working-directory: apps/voidline_gui
         run: flutter --suppress-analytics pub get --enforce-lockfile
       - name: Run Android unit tests and lint
         if: env.ANDROID_TASK == 'host'
-        working-directory: apps/usque_gui
+        working-directory: apps/voidline_gui
         run: |
           flutter --suppress-analytics build apk --debug --config-only --no-pub
           cd android
@@ -355,12 +355,12 @@ jobs:
           ./gradlew --no-daemon --stacktrace :app:ktlintCheck :app:testDebugUnitTest :app:lintDebug
       - name: Build and verify an isolated debug APK with JNI
         if: env.ANDROID_TASK != 'host'
-        working-directory: apps/usque_gui
+        working-directory: apps/voidline_gui
         env:
-          USQUE_ANDROID_APPLICATION_ID: io.github.kismetpro.voidline.preview
-          USQUE_ANDROID_ABI: ${{ env.ANDROID_TASK }}
+          VOIDLINE_ANDROID_APPLICATION_ID: io.github.kismetpro.voidline.preview
+          VOIDLINE_ANDROID_ABI: ${{ env.ANDROID_TASK }}
         run: |
-          case "$USQUE_ANDROID_ABI" in
+          case "$VOIDLINE_ANDROID_ABI" in
             arm64-v8a) target=android-arm64 ;;
             armeabi-v7a) target=android-arm ;;
             x86_64) target=android-x64 ;;
@@ -368,17 +368,17 @@ jobs:
           esac
           flutter --suppress-analytics build apk --debug --no-pub --target-platform "$target"
           apk=build/app/outputs/flutter-apk/app-debug.apk
-          unzip -Z1 "$apk" | grep -Fx "lib/$USQUE_ANDROID_ABI/libusque_android.so"
+          unzip -Z1 "$apk" | grep -Fx "lib/$VOIDLINE_ANDROID_ABI/libvoidline_android.so"
           sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?}}"
           "$sdk/build-tools/36.0.0/apksigner" verify "$apk"
           "$sdk/build-tools/36.0.0/aapt2" dump badging "$apk" > "$RUNNER_TEMP/apk-info"
-          grep -F "package: name='$USQUE_ANDROID_APPLICATION_ID'" "$RUNNER_TEMP/apk-info"
+          grep -F "package: name='$VOIDLINE_ANDROID_APPLICATION_ID'" "$RUNNER_TEMP/apk-info"
       - name: Upload debug APK
         if: env.ANDROID_TASK != 'host'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-debug-${{ env.ANDROID_TASK }}
-          path: apps/usque_gui/build/app/outputs/flutter-apk/app-debug.apk
+          path: apps/voidline_gui/build/app/outputs/flutter-apk/app-debug.apk
           compression-level: 0
           if-no-files-found: error
           retention-days: 3
@@ -387,7 +387,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-reports
-          path: apps/usque_gui/build/app/reports/
+          path: apps/voidline_gui/build/app/reports/
           if-no-files-found: ignore
           retention-days: 3
 
@@ -410,16 +410,16 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-flutter
       - name: Resolve locked packages
-        working-directory: apps/usque_gui
+        working-directory: apps/voidline_gui
         run: flutter --suppress-analytics pub get --enforce-lockfile
       - name: Regenerate native golden images
-        working-directory: apps/usque_gui
+        working-directory: apps/voidline_gui
         run: flutter --suppress-analytics test --no-pub --tags ${{ matrix.tag }} --update-goldens
       - name: Upload native golden images
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: goldens-${{ matrix.platform }}
-          path: apps/usque_gui/test/goldens/${{ matrix.directory }}*.png
+          path: apps/voidline_gui/test/goldens/${{ matrix.directory }}*.png
           compression-level: 0
           if-no-files-found: error
           retention-days: 7
@@ -439,15 +439,15 @@ jobs:
       - uses: ./.github/actions/setup-android
 
       - name: Resolve locked Flutter packages
-        working-directory: apps/usque_gui
+        working-directory: apps/voidline_gui
         run: flutter --suppress-analytics pub get --enforce-lockfile
 
       - name: Generate Android local build configuration
-        working-directory: apps/usque_gui
+        working-directory: apps/voidline_gui
         run: flutter --suppress-analytics build apk --debug --config-only --no-pub
 
       - name: Regenerate Gradle dependency lockfile and verification metadata
-        working-directory: apps/usque_gui/android
+        working-directory: apps/voidline_gui/android
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon --write-verification-metadata sha256 :app:dependencies --write-locks
@@ -457,7 +457,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gradle-lockfile
-          path: apps/usque_gui/android/app/gradle.lockfile
+          path: apps/voidline_gui/android/app/gradle.lockfile
           if-no-files-found: ignore
           retention-days: 7
 
@@ -466,12 +466,12 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gradle-verification-metadata
-          path: apps/usque_gui/android/gradle/verification-metadata.xml
+          path: apps/voidline_gui/android/gradle/verification-metadata.xml
           if-no-files-found: ignore
           retention-days: 7
 
       - name: Verify Android unit tests, ktlint, and lint
-        working-directory: apps/usque_gui/android
+        working-directory: apps/voidline_gui/android
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon :app:ktlintCheck :app:testDebugUnitTest :app:lintDebug
@@ -491,14 +491,14 @@ jobs:
       - uses: ./.github/actions/setup-flutter
 
       - name: Resolve packages
-        working-directory: apps/usque_gui
+        working-directory: apps/voidline_gui
         run: flutter --suppress-analytics pub get
 
       - name: Upload pubspec.lock
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pubspec-lock
-          path: apps/usque_gui/pubspec.lock
+          path: apps/voidline_gui/pubspec.lock
           if-no-files-found: error
           retention-days: 7
 
@@ -517,11 +517,11 @@ jobs:
       - uses: ./.github/actions/setup-flutter
 
       - name: Resolve locked packages
-        working-directory: apps/usque_gui
+        working-directory: apps/voidline_gui
         run: flutter --suppress-analytics pub get --enforce-lockfile
 
       - name: Format Dart
-        working-directory: apps/usque_gui
+        working-directory: apps/voidline_gui
         run: dart format lib test
 
       - name: Upload dart format patch

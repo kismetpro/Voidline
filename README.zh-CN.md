@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/usque-readme-banner-dark.png">
-    <img src="assets/branding/usque-readme-banner.png" alt="Voidline — 兼容 Cloudflare® WARP® 服务的非官方客户端" width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/voidline-readme-banner-dark.png">
+    <img src="assets/branding/voidline-readme-banner.png" alt="Voidline — 兼容 Cloudflare® WARP® 服务的非官方客户端" width="100%">
   </picture>
 </p>
 
@@ -47,15 +47,15 @@
     <td align="center" valign="top">
       <p><strong>Windows</strong></p>
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/usque-windows-home-dark.png">
-        <img src="assets/screenshots/usque-windows-home.png" alt="Voidline Windows 首页" width="720">
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/voidline-windows-home-dark.png">
+        <img src="assets/screenshots/voidline-windows-home.png" alt="Voidline Windows 首页" width="720">
       </picture>
     </td>
     <td align="center" valign="top">
       <p><strong>Android</strong></p>
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/usque-android-connect-dark.gif">
-        <img src="assets/screenshots/usque-android-connect.gif" alt="Voidline Android 连接过程" width="280">
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/voidline-android-connect-dark.gif">
+        <img src="assets/screenshots/voidline-android-connect.gif" alt="Voidline Android 连接过程" width="280">
       </picture>
     </td>
   </tr>
@@ -83,32 +83,32 @@
   <tr>
     <td align="center" valign="top" width="25%">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/usque-gallery-scenes-dark.png">
-        <img src="assets/screenshots/usque-gallery-scenes.png" alt="配置页的场景列表" width="200">
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/voidline-gallery-scenes-dark.png">
+        <img src="assets/screenshots/voidline-gallery-scenes.png" alt="配置页的场景列表" width="200">
       </picture>
       <br><strong>场景</strong>
       <br><sub>切换已保存的网络配置</sub>
     </td>
     <td align="center" valign="top" width="25%">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/usque-gallery-chain-dark.png">
-        <img src="assets/screenshots/usque-gallery-chain.png" alt="使用 WireGuard 出口的链式代理" width="200">
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/voidline-gallery-chain-dark.png">
+        <img src="assets/screenshots/voidline-gallery-chain.png" alt="使用 WireGuard 出口的链式代理" width="200">
       </picture>
       <br><strong>链式代理</strong>
       <br><sub>OpenVPN、WireGuard 与代理出口</sub>
     </td>
     <td align="center" valign="top" width="25%">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/usque-gallery-routing-dark.png">
-        <img src="assets/screenshots/usque-gallery-routing.png" alt="带分流规则的分流设置" width="200">
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/voidline-gallery-routing-dark.png">
+        <img src="assets/screenshots/voidline-gallery-routing.png" alt="带分流规则的分流设置" width="200">
       </picture>
       <br><strong>分流设置</strong>
       <br><sub>按规则直连、拦截或代理</sub>
     </td>
     <td align="center" valign="top" width="25%">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/usque-gallery-quality-dark.png">
-        <img src="assets/screenshots/usque-gallery-quality.png" alt="网络质量页面" width="200">
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/voidline-gallery-quality-dark.png">
+        <img src="assets/screenshots/voidline-gallery-quality.png" alt="网络质量页面" width="200">
       </picture>
       <br><strong>网络质量</strong>
       <br><sub>延迟、丢包与吞吐量</sub>
@@ -123,20 +123,20 @@
 ```mermaid
 flowchart LR
   apps["应用与系统流量"]
-  usque(["Voidline"])
+  voidline(["Voidline"])
   warp["WARP"]
   chain["可选链式出口<br/>OpenVPN · WireGuard<br/>Proton VPN · VPN Gate<br/>HTTP · SOCKS5"]
   local["当前网络"]
   net(("互联网"))
 
-  apps -->|"VPN/TUN<br/>SOCKS5 · HTTP"| usque
-  usque -->|"MASQUE<br/>HTTP/3 · HTTP/2"| warp
+  apps -->|"VPN/TUN<br/>SOCKS5 · HTTP"| voidline
+  voidline -->|"MASQUE<br/>HTTP/3 · HTTP/2"| warp
   warp --> net
   warp -.-> chain -.-> net
-  usque -.->|"直连规则"| local -.-> net
+  voidline -.->|"直连规则"| local -.-> net
 
   classDef brand fill:#0056D2,stroke:#0056D2,color:#ffffff
-  class usque brand
+  class voidline brand
 ```
 
 ## 下载
@@ -160,7 +160,7 @@ Windows x64 需要支持 **x86-64-v2** 的 CPU；ARM64 Windows 使用原生 ARM6
 > **不要绕过安全警告。** 1.0 之前的 Windows、macOS 和 Android 安装包均使用项目自行管理的固定自签名证书：Windows 可能显示“未知发布者”警告，macOS DMG 未经 Apple 公证，Android 安装包也不通过 Google Play 分发。请勿通过关闭杀毒软件、Gatekeeper、防火墙或导入非官方安装包证书来绕过警告。
 
 - **升级会单向迁移配置。** v0.3.2 和 v0.3.3 使用配置 schema 26（由 v0.3.1 的 schema 24 迁移而来），v0.3.4 迁移至 schema 27，v0.3.5 迁移至 schema 28，v0.3.6-beta.1 / v0.4.0 经 schema 29 迁移至 schema 30（v0.3.5 及更早客户端无法读取）。重新安装旧版不会逆转迁移，升级前请先查看[配置兼容性](docs/INSTALLATION.md#configuration-compatibility-when-upgrading)并备份设置。
-- **Linux：** 安装 RPM / deb 时会启用 `voidline-agent.service`，之后普通用户可直接开启 TUN，无需每次输入 sudo 密码。AppImage 首次安装后台服务仍需管理员授权。此版本使用独立的 `voidline` 包和配置目录，不覆盖上游 `usque`，旧账号需手动导入。凭据依赖已解锁的 Secret Service 钥匙串。参阅 [Linux 桌面指南](docs/LINUX_DESKTOP.md#install-and-start)。
+- **Linux：** 安装 RPM / deb 时会启用 `voidline-agent.service`，之后普通用户可直接开启 TUN，无需每次输入 sudo 密码。AppImage 首次安装后台服务仍需管理员授权。此版本使用独立的 `voidline` 包和配置目录，不覆盖上游客户端，旧账号需手动导入。凭据依赖已解锁的 Secret Service 钥匙串。参阅 [Linux 桌面指南](docs/LINUX_DESKTOP.md#install-and-start)。
 - **更新**下载需要用户确认，安装通过平台安装程序完成，不会未经确认自动安装。
 - 升级、卸载、恢复及 Android 开发者验证说明见[安装指南](docs/INSTALLATION.md)，官方签名身份见[代码签名策略](docs/CODE_SIGNING.md)。
 
@@ -303,7 +303,7 @@ Zero Trust 端点初始使用注册地址。在高级网络设置中选择 **编
 | 原生 Proton 游客／账号准备 | [Proton VPN 使用指南与当前限制](docs/PROTON_VPN.md) |
 | 本地网络质量检查 | [Network Doctor](docs/network-doctor.md) |
 | 安全地构建和测试改动 | [贡献指南](CONTRIBUTING.md) |
-| 使用 Codex 或 Claude Code 参与开发 | [Voidline App 开发技能](plugins/usque-app/README.md) |
+| 使用 Codex 或 Claude Code 参与开发 | [Voidline App 开发技能](plugins/voidline-app/README.md) |
 | 实现与验证状态 | [实现进度](docs/IMPLEMENTATION.md) |
 | 维护正式发布 | [发布流程](docs/RELEASE.md) |
 
@@ -313,7 +313,7 @@ Zero Trust 端点初始使用注册地址。在高级网络设置中选择 **编
 
 本项目源码采用 [MIT 许可证](LICENSE.md)，上游 Usque 代码保留其 [MIT 声明](UPSTREAM_LICENSE.md)。第三方组件保留各自许可证。可选的[链式代理](docs/CHAIN_PROXY.md)内嵌 OpenVPN 3 Core（MPL-2.0）和 Mbed TLS（Apache-2.0）。对应源码、补丁和许可文本保存在 `third_party`；应用中的 VPN Gate 页面可查看原生依赖许可声明。WireGuard 使用 BoringTun 0.7.1（BSD-3-Clause），本地 SVG 图标使用 flutter_svg 2.5.1（MIT）；相应声明已纳入应用许可证列表。
 
-独立 Proton SRP 实现参考 Proton go-srp（MIT）；其[版权声明与完整许可](apps/usque_gui/assets/licenses/proton-srp.txt)保留在源码、测试向量及应用许可证列表中。
+独立 Proton SRP 实现参考 Proton go-srp（MIT）；其[版权声明与完整许可](apps/voidline_gui/assets/licenses/proton-srp.txt)保留在源码、测试向量及应用许可证列表中。
 
 ---
 

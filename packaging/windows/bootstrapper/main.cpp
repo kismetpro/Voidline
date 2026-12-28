@@ -30,7 +30,7 @@
 #include <thread>
 #include <vector>
 
-namespace usque::setup {
+namespace voidline::setup {
 namespace {
 constexpr UINT kEvent = WM_APP + 20;
 constexpr UINT_PTR kPreviewTimer = 19;
@@ -155,7 +155,7 @@ class Application final : public CBootstrapperApplicationBase {
   STDMETHODIMP OnDetectRelatedMsiPackage(LPCWSTR package, LPCWSTR, LPCWSTR,
                                        BOOL, LPCWSTR, BOOTSTRAPPER_RELATED_OPERATION operation,
                                        BOOL* cancel) override {
-    if (std::wstring_view(package) == L"UsqueMsi") {
+    if (std::wstring_view(package) == L"VoidlineMsi") {
       detection_.related_product = true;
       detection_.newer_product |= operation == BOOTSTRAPPER_RELATED_OPERATION_DOWNGRADE;
     }
@@ -165,7 +165,7 @@ class Application final : public CBootstrapperApplicationBase {
 
   STDMETHODIMP OnDetectPackageComplete(LPCWSTR package, HRESULT result,
                                       BOOTSTRAPPER_PACKAGE_STATE state, BOOL) override {
-    if (std::wstring_view(package) == L"UsqueMsi" && SUCCEEDED(result)) {
+    if (std::wstring_view(package) == L"VoidlineMsi" && SUCCEEDED(result)) {
       detection_.exact_product = state == BOOTSTRAPPER_PACKAGE_STATE_PRESENT;
       detection_.newer_product |= state == BOOTSTRAPPER_PACKAGE_STATE_SUPERSEDED;
     }
@@ -386,17 +386,17 @@ class Application final : public CBootstrapperApplicationBase {
     rich_edit_ = LoadLibraryW(L"Msftedit.dll");
     culture_ = CultureForWindows();
     if (!preview_) {
-      const auto persisted = Variable(L"UsqueMsiTransform");
+      const auto persisted = Variable(L"VoidlineMsiTransform");
       if (persisted.starts_with(L"transforms\\") && persisted.ends_with(L".mst")) {
         const auto candidate = persisted.substr(11, persisted.size() - 15);
         if (IsKnownCulture(candidate)) culture_ = candidate;
       }
-      installed_folder_ = RegistryString(HKEY_LOCAL_MACHINE, L"Software\\Usque", L"InstallLocation");
-      current_version_ = RegistryString(HKEY_LOCAL_MACHINE, L"Software\\Usque", L"DisplayVersion");
-      target_version_ = Variable(L"UsqueDisplayVersion");
+      installed_folder_ = RegistryString(HKEY_LOCAL_MACHINE, L"Software\\Voidline", L"InstallLocation");
+      current_version_ = RegistryString(HKEY_LOCAL_MACHINE, L"Software\\Voidline", L"DisplayVersion");
+      target_version_ = Variable(L"VoidlineDisplayVersion");
     }
     folder_ = installed_folder_;
-    if (folder_.empty()) folder_ = Variable(L"UsqueInstallFolder");
+    if (folder_.empty()) folder_ = Variable(L"VoidlineInstallFolder");
     if (folder_.empty()) {
       wchar_t program_files[MAX_PATH]{};
       GetEnvironmentVariableW(L"ProgramW6432", program_files, MAX_PATH);
@@ -409,7 +409,7 @@ class Application final : public CBootstrapperApplicationBase {
     cls.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     cls.hIcon = LoadIconW(cls.hInstance, MAKEINTRESOURCEW(1));
     cls.hIconSm = cls.hIcon;
-    cls.lpszClassName = L"UsqueBootstrapperWindow";
+    cls.lpszClassName = L"VoidlineBootstrapperWindow";
     RegisterClassExW(&cls);
     const HWND hwnd = CreateWindowExW(WS_EX_CONTROLPARENT, cls.lpszClassName,
       L("setup_title").c_str(), WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN | WS_VSCROLL,
@@ -1260,10 +1260,10 @@ class Application final : public CBootstrapperApplicationBase {
     if (action == BOOTSTRAPPER_ACTION_INSTALL) {
       folder_ = ReadControl(C(folder_edit));
       if (!ValidInstallFolder(folder_)) { Fail(E_INVALIDARG, "invalid_folder"); return; }
-      HRESULT hr = m_pEngine->SetVariableString(L"UsqueInstallFolder", folder_.c_str(), FALSE);
+      HRESULT hr = m_pEngine->SetVariableString(L"VoidlineInstallFolder", folder_.c_str(), FALSE);
       if (FAILED(hr)) { Fail(hr); return; }
       const auto transform = culture_ == L"en-US" ? L"" : L"transforms\\" + culture_ + L".mst";
-      hr = m_pEngine->SetVariableString(L"UsqueMsiTransform", transform.c_str(), FALSE);
+      hr = m_pEngine->SetVariableString(L"VoidlineMsiTransform", transform.c_str(), FALSE);
       if (FAILED(hr)) { Fail(hr); return; }
     }
     const HRESULT result = m_pEngine->Plan(action);
@@ -1272,7 +1272,7 @@ class Application final : public CBootstrapperApplicationBase {
 
   void Detected(HRESULT result) {
     if (FAILED(result)) { Fail(result); return; }
-    const auto code = RegistryString(HKEY_LOCAL_MACHINE, L"Software\\Usque", L"ProductCode");
+    const auto code = RegistryString(HKEY_LOCAL_MACHINE, L"Software\\Voidline", L"ProductCode");
     detection_.installed_product = !code.empty() && MsiQueryProductStateW(code.c_str()) == INSTALLSTATE_DEFAULT;
     mode_ = SelectMode(detection_);
     if (requested_action_ == BOOTSTRAPPER_ACTION_REPAIR || requested_action_ == BOOTSTRAPPER_ACTION_MODIFY) {
@@ -1300,10 +1300,10 @@ class Application final : public CBootstrapperApplicationBase {
   void DelegateUninstall() {
     if (preview_) { page_ = Page::complete; action_ = BOOTSTRAPPER_ACTION_UNINSTALL; Render(); return; }
     if (!UninstallDelegationAllowed()) { Fail(E_ACCESSDENIED, "elevated_options", true); return; }
-    const auto folder = RegistryString(HKEY_LOCAL_MACHINE, L"Software\\Usque", L"InstallLocation");
+    const auto folder = RegistryString(HKEY_LOCAL_MACHINE, L"Software\\Voidline", L"InstallLocation");
     if (!ValidInstallFolder(folder)) { Fail(E_INVALIDARG, "uninstall_helper_failed", true); return; }
     DWORD error = 0;
-    const auto helper = (std::filesystem::path(folder) / L"usque-uninstall.exe").wstring();
+    const auto helper = (std::filesystem::path(folder) / L"voidline-uninstall.exe").wstring();
     // The uninstall window opens where this window is, so the hand-off does
     // not jump. The helper clamps the origin to that monitor's work area.
     RECT frame{}; GetWindowRect(window_.load(), &frame);
@@ -1326,7 +1326,7 @@ class Application final : public CBootstrapperApplicationBase {
     Render();
   }
 
-  std::wstring GuiPath() const { return (std::filesystem::path(folder_) / L"usque.exe").wstring(); }
+  std::wstring GuiPath() const { return (std::filesystem::path(folder_) / L"voidline.exe").wstring(); }
 
   void QueryOptions() {
     if (worker_.joinable()) worker_.join();
@@ -2090,13 +2090,13 @@ class Application final : public CBootstrapperApplicationBase {
   HMODULE rich_edit_ = nullptr;
   COLORREF background_color_ = kLightTokens.canvas, text_color_ = kLightTokens.ink;
 };
-}  // namespace usque::setup
+}  // namespace voidline::setup
 
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
-  using namespace usque::setup;
+  using namespace voidline::setup;
   int count = 0;
   LPWSTR* args = CommandLineToArgvW(GetCommandLineW(), &count);
-#ifdef USQUE_PREVIEW_ONLY
+#ifdef VOIDLINE_PREVIEW_ONLY
   const bool preview = true;
 #else
   const bool preview = count >= 2 && std::wstring_view(args[1]) == L"--preview";

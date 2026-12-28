@@ -5,7 +5,7 @@ param(
     [ValidateSet("build", "test", "clippy")]
     [string]$CargoAction = "build",
     # Optional scoped iteration; omission retains the complete documented gates.
-    [ValidatePattern('^usque-[a-z0-9-]+$')]
+    [ValidatePattern('^voidline-[a-z0-9-]+$')]
     [string]$Package,
     # Run one ignored library test by its exact name, reusing the workspace test build.
     [ValidatePattern('^[a-z0-9_]+(::[a-z0-9_]+)+$')]
@@ -111,7 +111,7 @@ if ($null -eq $resourceCompiler) {
 $previousRcPath = $env:RC_PATH
 $env:RC_PATH = $resourceCompiler.Source
 
-$localProperties = Join-Path $repositoryRoot "apps\usque_gui\android\local.properties"
+$localProperties = Join-Path $repositoryRoot "apps\voidline_gui\android\local.properties"
 $sdkRoot = $null
 $cmakeExecutable = $null
 $ninjaExecutable = $null
@@ -236,10 +236,10 @@ try {
                 "--locked",
                 "--release",
                 "--target", $platform.RustTarget,
-                "--package", "usque-agent",
-                "--package", "usque-engine",
-                "--package", "usque-update",
-                "--package", "usque-uninstall"
+                "--package", "voidline-agent",
+                "--package", "voidline-engine",
+                "--package", "voidline-update",
+                "--package", "voidline-uninstall"
             )
         }
         "test" {

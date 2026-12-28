@@ -499,7 +499,7 @@ BSSL_NAMESPACE_END
 
 using namespace bssl;
 
-void USQUE_SSL_CTX_set_aes_cipher_preference(SSL_CTX *ctx) {
+void VOIDLINE_SSL_CTX_set_aes_cipher_preference(SSL_CTX *ctx) {
   // The existing per-context preference affects TLS cipher ordering and ECH
   // GREASE AEAD selection, never the crypto implementation's CPU dispatch.
   bssl::SSL_CTX_set_aes_hw_override_for_testing(ctx, true);
@@ -537,7 +537,7 @@ ssl_ctx_st::ssl_ctx_st(const SSL_METHOD *ssl_method)
       signed_cert_timestamps_enabled(false),
       channel_id_enabled(false),
       grease_enabled(false),
-      usque_chrome155_extensions(false),
+      voidline_chrome155_extensions(false),
       permute_extensions(false),
       allow_unknown_alpn_protos(false),
       false_start_allowed_without_alpn(false),
@@ -2935,8 +2935,8 @@ void SSL_CTX_set_grease_enabled(SSL_CTX *ctx, int enabled) {
   ctx->grease_enabled = !!enabled;
 }
 
-void USQUE_SSL_CTX_set_chrome155_extensions(SSL_CTX *ctx, int enabled) {
-  ctx->usque_chrome155_extensions = !!enabled;
+void VOIDLINE_SSL_CTX_set_chrome155_extensions(SSL_CTX *ctx, int enabled) {
+  ctx->voidline_chrome155_extensions = !!enabled;
 }
 
 void SSL_CTX_set_permute_extensions(SSL_CTX *ctx, int enabled) {

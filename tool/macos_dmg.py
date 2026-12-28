@@ -29,7 +29,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "packaging/macos/dmg"
-APP_ICONSET = ROOT / "apps/usque_gui/macos/Runner/Assets.xcassets/AppIcon.appiconset"
+APP_ICONSET = ROOT / "apps/voidline_gui/macos/Runner/Assets.xcassets/AppIcon.appiconset"
 REQUIREMENTS = "tool/macos_dmg_requirements.lock"
 
 APP = "Voidline.app"
@@ -433,7 +433,7 @@ def create_disk_image(
         raise ValueError("The staged disk-image volume must contain only Voidline.app")
     if "/" in volume_name or ":" in volume_name or not volume_name.strip():
         raise ValueError("Invalid disk-image volume name")
-    work = Path(tempfile.mkdtemp(prefix=".usque-dmg-", dir=image.parent))
+    work = Path(tempfile.mkdtemp(prefix=".voidline-dmg-", dir=image.parent))
     try:
         (volume / APPLICATIONS).symlink_to("/Applications")
         stage_assets(volume, work)

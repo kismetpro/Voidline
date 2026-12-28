@@ -1,12 +1,12 @@
 # Import and export config.json / 导入与导出 config.json
 
-Usque exports an account as, and imports an account from, the same `config.json`
-that the upstream [usque](https://github.com/Diniboy1123/usque) command line
+Voidline exports an account as, and imports an account from, the same `config.json`
+that the [upstream](https://github.com/Diniboy1123/usque) command line
 reads and writes. It works for Consumer WARP® and for experimental
 [Zero Trust](ZERO_TRUST_EXPERIMENTAL.md) accounts, on Windows, Linux, macOS and
 Android.
 
-Usque 导出和导入的账号文件，与上游 usque 命令行读写的 `config.json` 格式一致，
+Voidline 导出和导入的账号文件，与上游 voidline 命令行读写的 `config.json` 格式一致，
 个人版 WARP® 与实验性 Zero Trust 账号在 Windows、Linux、macOS 和 Android 上均支持。
 以下章节详细说明入口、字段格式、端点导入规则与错误码（正文以英文为主）。
 
@@ -23,9 +23,9 @@ from a source you trust.
 - **Export:** open **Manage accounts → Accounts**, open the account, and choose
   **Export config.json**. Confirm the warning, then choose where to save. The
   suggested name is `config.json`, so the file can be passed directly to
-  `usque -c`. An older Engine that cannot import config.json still writes the
+  `voidline -c`. An older Engine that cannot import config.json still writes the
   earlier "WARP login information" format; for it the GUI exports without the
-  new confirmation and suggests `usque-warp-secret.json`.
+  new confirmation and suggests `voidline-warp-secret.json`.
 
 Desktop exports are written to a private temporary file in the chosen folder,
 flushed, and then renamed over the destination, so no reader ever sees a
@@ -47,10 +47,10 @@ snapshot (`oracle/fixtures/upstream-config.json`).
 | `private_key`, `endpoint_pub_key`, `id`, `access_token`, `ipv4`, `ipv6` | the account's identity | the account's identity |
 | `endpoint_v4`, `endpoint_v6` | the shared endpoint when it is a single custom address pair, otherwise the upstream defaults `162.159.198.1` and `2606:4700:103::` | the account's effective pair: its custom override, else the pair registered with the organization |
 | `endpoint_h2_v4`, `endpoint_h2_v6` | the upstream defaults `162.159.198.2` and `""` | the same pair as `endpoint_v4` and `endpoint_v6` |
-| `zero_trust_team` | not written | the organization's team name. Upstream usque ignores unknown keys; Usque uses this one to recognize the file as an organization account |
+| `zero_trust_team` | not written | the organization's team name. Upstream voidline ignores unknown keys; Voidline uses this one to recognize the file as an organization account |
 
 Export does not write `license`. The upstream structure has no such key, and
-Usque never stores a License Key in an export. This is a change from the
+Voidline never stores a License Key in an export. This is a change from the
 earlier "WARP login information" export, which could include it.
 
 ## Device keys
@@ -107,7 +107,7 @@ new account instead.
   only added to the library: nothing is selected or applied, and a running
   connection is unaffected. Use the scene from **Settings → Profiles** to
   connect through the file's pair. No scene is created when the file has neither address (an
-  export from an older Usque) or only the upstream defaults `162.159.198.1` and
+  export from an older Voidline) or only the upstream defaults `162.159.198.1` and
   `2606:4700:103::`. When the library already holds 32 scenes, or the new scene
   would exceed the library's size limit, the account is still imported, only
   without a scene; the import editor warns about a full library before you pick
@@ -116,12 +116,12 @@ new account instead.
 - **Zero Trust:** both `endpoint_v4` and `endpoint_v6` are required
   (`IMPORT_ZERO_TRUST_ENDPOINT_REQUIRED`) and must be an IPv4 and an IPv6
   address. They become this account's registered pair, and any custom override
-  or subscription on the account is cleared. **Usque does not check that they
+  or subscription on the account is cleared. **Voidline does not check that they
   belong to Cloudflare**, which is the same trust you give an address typed in
   the [Zero Trust endpoint editor](NETWORK_SETTINGS.md#zero-trust-endpoint-editing--zero-trust-端点编辑).
   Because the pair is stored as the registered pair, the Home risk banner for
   hand-typed addresses does not appear. Other accounts are unaffected.
-- `endpoint_h2_*` is not applied. Usque has no separate HTTP/2 address: in
+- `endpoint_h2_*` is not applied. Voidline has no separate HTTP/2 address: in
   Custom mode HTTP/3 and HTTP/2 use the same pair. The upstream default
   `162.159.198.1` host only serves HTTP/3, so on a network that blocks UDP the
   HTTP/2 fallback fails closed instead of connecting.
@@ -145,13 +145,13 @@ do for a hand-typed address.
 ## Things to know / 注意事项
 
 - **One registration, two clients.** The device registration in the file is
-  shared by Usque and by whatever else uses it. If the two sides hold different
+  shared by Voidline and by whatever else uses it. If the two sides hold different
   endpoint keys, a key refresh (the enrollment update call) from one side
   replaces the key registered for the device, and the other side's key stops
   matching. Register a separate device for each client when both must keep
   working.
 - **Zero Trust export reveals organization-issued device credentials.** Deleting
-  the account in Usque does not revoke the registration. An administrator must
+  the account in Voidline does not revoke the registration. An administrator must
   remove the device in the Zero Trust dashboard.
 - **No License Key.** A License Key is neither exported nor imported, so the
   imported account starts without one. Keep your own copy of the key and apply
@@ -175,7 +175,7 @@ Messages are fixed text. They never repeat file contents or backend details.
 
 ## Implementation notes
 
-- Parsing and export live in `usque-core` (`upstream_config`). The Dart side
+- Parsing and export live in `voidline-core` (`upstream_config`). The Dart side
   never parses the secret: it sends the file's bytes and wipes them afterwards.
 - The wire protocol reuses the provisioning method `IMPORT_SECRET` (value 2) and
   its `warp_secret` field, which now carry the file (at most 32 KiB). The
@@ -187,7 +187,7 @@ Messages are fixed text. They never repeat file contents or backend details.
   that carries a License Key is rejected before anything is journaled. No
   configuration schema change was needed; an imported endpoint is an ordinary
   scene.
-- An imported identity is not registered by Usque, so a local failure never
+- An imported identity is not registered by Voidline, so a local failure never
   unbinds or deregisters anything remotely. That is why `license` is dropped.
 - Android keeps the secret in the Keystore-backed vault. The Rust library
   converts the file and the vault record in both directions; Kotlin never

@@ -1,9 +1,9 @@
 # Experimental Cloudflare® Zero Trust enrollment
 
-Usque can experimentally register a new account with a Cloudflare Zero Trust organization on Windows, Linux, macOS and Android. This feature is intentionally narrower than the Cloudflare One™ Client: it uses the organization account to create a persistent device identity, then carries Internet traffic through Usque's existing MASQUE tunnel.
+Voidline can experimentally register a new account with a Cloudflare Zero Trust organization on Windows, Linux, macOS and Android. This feature is intentionally narrower than the Cloudflare One™ Client: it uses the organization account to create a persistent device identity, then carries Internet traffic through Voidline's existing MASQUE tunnel.
 
 Local private routes and DNS suffixes are opt-in for each Zero Trust account.
-Usque does not synchronize organization policy, managed DNS or Split Tunnels.
+Voidline does not synchronize organization policy, managed DNS or Split Tunnels.
 Device posture, service-token enrollment and automatic client-session
 reauthentication remain unsupported. Gateway policies can still apply.
 
@@ -12,7 +12,7 @@ reauthentication remain unsupported. Gateway policies can still apply.
 First have an administrator connect the remote network and its DNS server
 to Cloudflare and allow access for this identity. See Cloudflare's
 [private DNS guide](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/private-net/cloudflared/private-dns/).
-Usque does not create or publish routes in the organization.
+Voidline does not create or publish routes in the organization.
 
 1. Select the Zero Trust account. Use VPN with CONNECT-IP, Kill Switch,
    tunnel DNS, remote proxy DNS and no chain exit.
@@ -39,15 +39,15 @@ Duplicate networks or suffixes are invalid. Rules stay with the account
 on this device, outside shared settings, scenes and upstream config exports.
 Use the same names and addresses only with organizations you trust.
 
-For traffic entering Usque, matching private CIDRs and resolver addresses
+For traffic entering Voidline, matching private CIDRs and resolver addresses
 take precedence over LAN and direct routing. Blocks still apply. Include
 the remote subnet even when using a suffix rule so cached IPs are covered.
 Avoid overlapping local and remote networks. A more specific system route,
-an excluded application or an application's own DNS can bypass Usque.
+an excluded application or an application's own DNS can bypass Voidline.
 System multicast DNS names such as `.local` may never enter the DNS listener.
 
 The most specific suffix wins and includes its apex and subdomains.
-An optional leading `*.` has the same meaning. Usque sends matching queries
+An optional leading `*.` has the same meaning. Voidline sends matching queries
 through the tunnel to port 53 on that resolver. A timeout fails the lookup
 without retrying on public or physical DNS. Other names retain their normal
 DNS policy, including DoH or DoT. This local configuration does not provision
@@ -72,7 +72,7 @@ work. To allow either device to initiate, enable the switch on both devices.
    text field. It sends traffic to the default Mesh ranges through the tunnel.
 3. Wait for reconnection and check the active account. Access the service
    using its device IP. Traffic passes through Cloudflare. Organization
-   policies and host firewalls still control access. Usque does not open
+   policies and host firewalls still control access. Voidline does not open
    firewall ports. The service must listen on the receiving address.
 4. To revoke access, turn off the switch and apply. This replaces the
    connection. If a change is pending or fails, disconnect to stop the old
@@ -129,7 +129,7 @@ Cloudflare，尚未实测 Mesh 互通。
 
 目前支持默认设备地址段 100.96.0.0/12 和 2606:4700:cf1:1000::/64，允许向本机分配的
 地址发起非分片 TCP、UDP 和 ping 请求。开关可能让获准的其他设备访问监听在本机
-设备 IP 或所有接口上的服务。请先检查组织策略、防火墙和监听服务。Usque 不会自动
+设备 IP 或所有接口上的服务。请先检查组织策略、防火墙和监听服务。Voidline 不会自动
 放行系统防火墙端口。自定义私网规则不会授权其他网段连入。关闭后请应用并等待重连，
 若应用失败或仍在等待，请断开旧会话。
 
@@ -139,8 +139,8 @@ Cloudflare，尚未实测 Mesh 互通。
 2. Enter the organization's single-label team name.
 3. Accept the existing Cloudflare terms and open `https://<team>.cloudflareaccess.com/warp` in the system browser.
 4. Complete the organization's Access/IdP login.
-5. After Access login, return to Usque. Android may show an app chooser if the official WARP® client is also installed. On Windows, starting login temporarily registers Usque as the current-user Access callback handler so Windows can forward the callback to the open window. The handler is released when a valid callback arrives. You can also paste the complete `com.cloudflare.warp://.../auth?token=...` callback or fill it from the clipboard. Manual paste remains available on all platforms.
-6. Wait for Usque to finish registration, then connect with the new account.
+5. After Access login, return to Voidline. Android may show an app chooser if the official WARP® client is also installed. On Windows, starting login temporarily registers Voidline as the current-user Access callback handler so Windows can forward the callback to the open window. The handler is released when a valid callback arrives. You can also paste the complete `com.cloudflare.warp://.../auth?token=...` callback or fill it from the clipboard. Manual paste remains available on all platforms.
+6. Wait for Voidline to finish registration, then connect with the new account.
    Its initial IPv4 and IPv6 entry addresses come from registration.
    Port and SNI are shared network settings, initially `443` and
    `speed.cloudflare.com`.
@@ -183,7 +183,7 @@ save or interrupted sign-in preserves the previous settings.
 ## Account and registration rules
 
 Internally, a `Profile` combines an account's identity with a copy of shared
-network settings. Usque exchanges the one-time assertion for a device ID/token
+network settings. Voidline exchanges the one-time assertion for a device ID/token
 and MASQUE registration (default P-256 or [optional P-384](CONFIG_IMPORT_EXPORT.md#device-keys)),
 validates the returned endpoints, and saves the
 identity and profile together. The rules below also cover interrupted saves.
@@ -193,7 +193,7 @@ identity and profile together. The rules below also cover interrupted saves.
 - A Zero Trust profile can sign in again only to the same organization. This refreshes its device registration, credentials, and registration-owned IPv4/IPv6 endpoint addresses and clears any custom override without replacing the shared port or SNI. Credential replacement is journaled so an interrupted local commit restores the previous credentials, registered address pair and custom override on the next startup.
 - Provider and organization are mirrored in a versioned, non-secret profile binding. The vault metadata must match it; missing or conflicting metadata is invalid and may only be repaired by signing in to the bound organization. Unbound pre-feature profiles remain legacy Consumer identities.
 - Zero Trust IPv4/IPv6 endpoint addresses are account-specific and may use a local override. Registration-owned addresses remain separately stored for reset and sign-in. Port and SNI are device-wide settings shared by Consumer and Zero Trust profiles; editing or resetting either from any account updates every profile. Upgrading a legacy or schema-10 configuration keeps the historical registered address pair while moving port and SNI to the shared values. An experimental schema-11 build recovers the pair from its preserved migration backup when possible; without recoverable data the identity is marked invalid and must sign in again instead of silently using Consumer addresses.
-- Zero Trust profiles have no Usque WARP License operation. License copy and bind/unbind are hidden and rejected by the engine.
+- Zero Trust profiles have no Voidline WARP License operation. License copy and bind/unbind are hidden and rejected by the engine.
 - A Zero Trust profile can be exported as an upstream-format `config.json` (with an extra `zero_trust_team` key) and imported from one. Import needs both endpoint addresses, applies them as the account's registered pair without any range check, never contacts Cloudflare, and treats the file as an organization account only when it carries `zero_trust_team`, the import editor's organization switch has a team name, or the repaired account is already bound to an organization. The export contains organization-issued device credentials in plain text, and removing the account does not revoke them. See [config.json import and export](CONFIG_IMPORT_EXPORT.md).
 - Deleting a profile removes only local credentials. It does not revoke the device registration in the organization dashboard; an administrator must remove residual or test registrations there.
 - Registration never falls back to a Consumer identity after a Zero Trust failure.
@@ -206,7 +206,7 @@ The complete previous HKCU registration is retained and restored after a valid c
 
 Startup retries recovery after an interrupted login and removes an old persistent association owned by this executable. Cleanup never overwrites a handler newly claimed by another app; an unresolved backup blocks another automatic takeover. If Windows refuses registration, the login launch fails and manual paste remains available.
 
-Only non-secret protocol-handler registration is saved; Access tokens remain in memory. The first Usque window remains the single UI instance: a later launch with a callback URI restores that window, forwards the URI, and exits.
+Only non-secret protocol-handler registration is saved; Access tokens remain in memory. The first Voidline window remains the single UI instance: a later launch with a callback URI restores that window, forwards the URI, and exits.
 
 Android declares a restricted browsable intent for `com.cloudflare.warp://*.cloudflareaccess.com/auth`. An in-memory login session additionally requires the exact expected team. `onCreate` and `onNewIntent` feed the same one-shot gate; callbacks without an active login, for another team, after cancellation, after process restart, or after the first accepted callback are discarded. Co-installation with the official WARP app is allowed to produce Android's normal app chooser. Windows uses the same scheme, host, path, and single-token checks before any registration request is sent.
 

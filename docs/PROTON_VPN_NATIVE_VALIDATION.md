@@ -16,7 +16,7 @@ documented in the [protocol reference](PROTON_VPN_PROTOCOL.md).
 | Baseline commit | `cf4c4c517649ed2e8f194c8217e0fb7f8714d5a2` |
 | Tested source commit / complete working-tree manifest | Uncommitted working tree; 5,504 entries; manifest SHA-256 `2cb1f3ee595ac05d50e8fac88a8e901e1b71ac829ea908a3fcc1056d6a9ac012` |
 | OS, architecture and toolchain versions | WSL2 Linux `6.18.33.2`, x86_64; Rust/Cargo `1.97.1`; Flutter `3.44.7` / `84fc5cbb223bc12f83d65b647ff8a56caf779ffd`; Dart `3.12.2`; Java `17.0.20.1`; Android NDK `29.0.14206865`, SDK CMake `3.22.1`; Python `3.14.4`, Ruff `0.16.0`, Buf `1.72.0`, Node `22.22.1` |
-| Final command log and sanitized evidence identity | Local `/tmp/usque-proton-*` logs; ordinary tests use synthetic credentials only, no raw live account or challenge evidence |
+| Final command log and sanitized evidence identity | Local `/tmp/voidline-proton-*` logs; ordinary tests use synthetic credentials only, no raw live account or challenge evidence |
 
 The baseline alone does not identify this candidate. The source-manifest digest
 below includes the uncommitted implementation and fixtures. A partial targeted
@@ -34,8 +34,8 @@ emulator, real browser challenge or live VPN session was used for these checks.
 | `cargo fmt --all --check` | passed | Final source |
 | `cargo clippy --workspace --all-targets --locked -- -D warnings` | passed | Includes production and test paths; existing generated BoringSSL binding warnings remain dependency warnings |
 | `cargo test --workspace --all-targets --locked` | passed | 1,752 passed, 0 failed, 3 intentionally ignored; final repeated run recorded below |
-| `cargo check -p usque-transport --locked --no-default-features` | passed | Default/WireGuard paths also compiled by workspace checks |
-| `cargo check -p usque-android --locked --no-default-features` | passed | No new disabled-feature warnings |
+| `cargo check -p voidline-transport --locked --no-default-features` | passed | Default/WireGuard paths also compiled by workspace checks |
+| `cargo check -p voidline-android --locked --no-default-features` | passed | No new disabled-feature warnings |
 | Proton SRP/key/certificate tests | passed | Workspace suite: MIT vectors, malformed signature/parameters, chain/key/time checks |
 | Proton API/workflow tests | passed | Synthetic HTTP only; exact HV retry, cleanup, cancellation before commit, offline local forget and polling after catalogue errors |
 | Proton runtime/local-agent/renewal tests | passed | Memory TCP/mTLS, 1,216-byte MTU and segmented certificate chain, framing/status, fragments, rotation and cancellation |
@@ -57,7 +57,7 @@ emulator, real browser challenge or live VPN session was used for these checks.
 
 ### Source and evidence identity
 
-The local manifest is `/tmp/usque-proton-native-source-manifest.json` (1,079,565
+The local manifest is `/tmp/voidline-proton-native-source-manifest.json` (1,079,565
 bytes). It covers the sorted union of `git ls-files -z` and
 `git ls-files --others --exclude-standard -z`, preserving each relative path,
 regular-file SHA-256/length/executable flag, symlink target, or tracked deletion.
@@ -67,15 +67,15 @@ UTF-8 JSON with sorted keys, compact separators, ASCII escapes and one final
 newline. Ignored local SDKs, credentials, JNI libraries and build outputs are
 outside this source identity. The manifest was retained locally, not uploaded.
 
-Final local logs include `/tmp/usque-proton-rust-tests-final-exact.log`,
-`/tmp/usque-proton-clippy-final.log`,
-`/tmp/usque-proton-linux-rust-release-final.log`,
-`/tmp/usque-proton-android-rust-final.log`,
-`/tmp/usque-proton-android-tests-exact.log`,
-`/tmp/usque-proton-python-tests-final.log`,
-`/tmp/usque-proton-flutter-widgets-final.log`,
-`/tmp/usque-proton-flutter-goldens-compare-final.log`, and
-`/tmp/usque-proton-aggregate-final.log`. These are local validation output,
+Final local logs include `/tmp/voidline-proton-rust-tests-final-exact.log`,
+`/tmp/voidline-proton-clippy-final.log`,
+`/tmp/voidline-proton-linux-rust-release-final.log`,
+`/tmp/voidline-proton-android-rust-final.log`,
+`/tmp/voidline-proton-android-tests-exact.log`,
+`/tmp/voidline-proton-python-tests-final.log`,
+`/tmp/voidline-proton-flutter-widgets-final.log`,
+`/tmp/voidline-proton-flutter-goldens-compare-final.log`, and
+`/tmp/voidline-proton-aggregate-final.log`. These are local validation output,
 not release or protected-lab evidence. Windows compilation/goldens and live
 acceptance remain unverified regardless of these deterministic results.
 
@@ -86,9 +86,9 @@ toolchains and the temporary locked Python environment:
 cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --all-targets --locked
-cargo check -p usque-transport --locked --no-default-features
-cargo check -p usque-android --locked --no-default-features
-cargo build --release --locked -p usque-engine -p usque-agent -p usque-update
+cargo check -p voidline-transport --locked --no-default-features
+cargo check -p voidline-android --locked --no-default-features
+cargo build --release --locked -p voidline-engine -p voidline-agent -p voidline-update
 pwsh -NoProfile -File tool/build_android_rust.ps1 -AbiFilter arm64-v8a -CargoAction clippy
 pip install ruff==0.16.0
 ruff check tool
@@ -102,7 +102,7 @@ python tool/check_repository_policy.py
 git diff --check
 ```
 
-From `apps/usque_gui`:
+From `apps/voidline_gui`:
 
 ```shell
 flutter pub get --enforce-lockfile
@@ -115,7 +115,7 @@ flutter build linux --release --no-pub -t lib/main.dart
 flutter build apk --debug --config-only --no-pub
 ```
 
-From `apps/usque_gui/android`, with `USQUE_ANDROID_ABI=arm64-v8a` for the final
+From `apps/voidline_gui/android`, with `VOIDLINE_ANDROID_ABI=arm64-v8a` for the final
 JNI compile-only dependency of the Kotlin gates:
 
 ```shell
@@ -153,16 +153,16 @@ system-network path remain the documented limitations below.
 Additional pure native policy targets are available after configuring the runner:
 
 ```shell
-cmake --build apps/usque_gui/build/linux/x64/release --target usque_proton_verification_test
-apps/usque_gui/build/linux/x64/release/runner/usque_proton_verification_test
+cmake --build apps/voidline_gui/build/linux/x64/release --target voidline_proton_verification_test
+apps/voidline_gui/build/linux/x64/release/runner/voidline_proton_verification_test
 ```
 
 Use `arm64` on a native Linux arm64 host. After the complete Windows runner
 gates, run the matching pure policy fixture from the repository root:
 
 ```powershell
-cmake --build apps/usque_gui/build/windows/x64 --config Release --target usque_proton_verification_test
-& ./apps/usque_gui/build/windows/x64/tests/Release/usque_proton_verification_test.exe
+cmake --build apps/voidline_gui/build/windows/x64 --config Release --target voidline_proton_verification_test
+& ./apps/voidline_gui/build/windows/x64/tests/Release/voidline_proton_verification_test.exe
 ```
 
 Use the `arm64` directory for Windows arm64. These targets supplement the
@@ -180,8 +180,8 @@ page CSP or server acceptance. Record their harness/source identity if used.
 | Windows WebView2 SDK | Microsoft.Web.WebView2 `1.0.4258.31`; headers/static loader only, installed runtime required |
 | SDK package SHA-256 | `56f7f4b8bf9aee4b8efefbbdd4f67d5f74ebd1b100ed0806da71bf76af481aa9` |
 | SDK digest provenance | Fixed bytes retrieved from the official HTTPS NuGet package; no independent official SHA-512 verification was obtained |
-| SDK build policy | Hash-checked CMake extraction, optional local `USQUE_WEBVIEW2_NUPKG` still requires the same hash; no browser runtime installation |
-| SDK license | [Microsoft notice](../apps/usque_gui/windows/runner/WebView2-LICENSE.txt), installed with the Windows payload |
+| SDK build policy | Hash-checked CMake extraction, optional local `VOIDLINE_WEBVIEW2_NUPKG` still requires the same hash; no browser runtime installation |
+| SDK license | [Microsoft notice](../apps/voidline_gui/windows/runner/WebView2-LICENSE.txt), installed with the Windows payload |
 | Linux WebView | Dynamic system WebKitGTK 4.1/4.0; mandatory ephemeral context and required API symbols, otherwise unavailable |
 | Android WebView | App-default system WebView profile, normal open/close cookie and WebStorage cleanup; no ephemeral/process-death cleanup claim; per-job one-use message port |
 
@@ -241,7 +241,7 @@ the repository's isolation rules; its absence is never a pass.
 
 Date: 2026-10-19. Baseline: `8f23987f9699cb20be1bf3c7355d4a4c45c52ff2` plus
 the uncommitted changes. The complete local source manifest is
-`/tmp/usque-proton-android-alignment-source-manifest.json`: 5,509 entries,
+`/tmp/voidline-proton-android-alignment-source-manifest.json`: 5,509 entries,
 1,086,111 bytes, SHA-256
 `b0193fed9a6751e5b5e5053ea014f6c4234f9dbb5252b64198be6ba08ba32692`.
 It covers the sorted union of tracked and nonignored untracked files, including
@@ -273,9 +273,9 @@ distinct from a 9001 challenge; errors show an allowlisted failed step and
 numeric codes without raw response bodies.
 
 The commands below completed with the repository's pinned SDKs. Flutter commands
-run in `apps/usque_gui`; Gradle commands run in its `android` directory; other
+run in `apps/voidline_gui`; Gradle commands run in its `android` directory; other
 commands run at the repository root. Local logs use the
-`/tmp/usque-proton-align-` prefix.
+`/tmp/voidline-proton-align-` prefix.
 
 | Exact check | Result |
 | --- | --- |
@@ -318,7 +318,7 @@ source is identified by the canonical version-1 manifest SHA-256
 (5,509 entries; 1,086,115 bytes). It covers tracked and nonignored untracked
 files with regular-file hashes, lengths and executable flags, plus symlink
 targets; only this validation document is excluded to avoid recursion. The
-local manifest is `/tmp/usque-proton-captcha-cancel-source-manifest.json`.
+local manifest is `/tmp/voidline-proton-captcha-cancel-source-manifest.json`.
 
 The user reported that Android stayed in the foreground, the official puzzle
 completed, and the window immediately disappeared with `Setup cancelled`.
@@ -344,10 +344,10 @@ success delivery; they pass with this change. They do not reproduce the
 user's actual WebView callback sequence or establish that its cause is fixed.
 
 The final commands completed with the repository's pinned toolchains. Flutter
-commands run in `apps/usque_gui`, Gradle in its `android` directory, and all
+commands run in `apps/voidline_gui`, Gradle in its `android` directory, and all
 other commands at the repository root. The existing optional PoC virtual
 environment supplies HTTPX for the complete Python suite. Local logs use the
-`/tmp/usque-proton-captcha-cancel-` prefix.
+`/tmp/voidline-proton-captcha-cancel-` prefix.
 
 | Exact check | Result |
 | --- | --- |
@@ -388,7 +388,7 @@ source is identified by canonical version-1 manifest SHA-256
 (5,509 entries; 1,086,115 bytes), using the same tracked/nonignored source,
 symlink and executable-bit coverage above. Only this validation document is
 excluded. The local manifest is
-`/tmp/usque-proton-login-401-source-manifest.json`.
+`/tmp/voidline-proton-login-401-source-manifest.json`.
 
 The user's Android screenshot showed `Start sign-in` / HTTP 401 / API 401
 about 1–2 seconds after submitting credentials, before any human-verification
@@ -444,15 +444,15 @@ its sanitized result SHA-256 is
 ### Final workstation checks
 
 Commands run from the repository root except Flutter commands in
-`apps/usque_gui` and Gradle commands in its `android` directory. Logs use the
-`/tmp/usque-proton-login-401-` prefix. No Dart or Kotlin source changed.
+`apps/voidline_gui` and Gradle commands in its `android` directory. Logs use the
+`/tmp/voidline-proton-login-401-` prefix. No Dart or Kotlin source changed.
 
 | Exact check | Result |
 | --- | --- |
 | `cargo fmt --all --check` | passed |
 | `cargo clippy --workspace --all-targets --locked -- -D warnings` | passed |
 | `cargo test --workspace --all-targets --locked` | passed: 1,771 tests; 3 existing ignores |
-| `cargo test -p usque-transport --features wireguard --locked proton_vpn:: -- --nocapture` | passed: 65 Proton tests |
+| `cargo test -p voidline-transport --features wireguard --locked proton_vpn:: -- --nocapture` | passed: 65 Proton tests |
 | `pwsh -NoProfile -File tool/build_android_rust.ps1 -AbiFilter arm64-v8a -CargoAction clippy` | passed |
 | `flutter pub get --enforce-lockfile` | passed |
 | `flutter build apk --debug --config-only --no-pub` | passed |
@@ -479,7 +479,7 @@ Baseline: `0c8151b567d4041e76a3d924e54104ca13b37e2e`. The final edited
 source has 5,510 entries in the canonical version-1 manifest (1,086,302 bytes),
 SHA-256 `0e83ed8a5b4b0e327ccc5abf6a54484ec6cb67f40e5bb6c530be6d44f03392d8`.
 Only this validation document is excluded. The manifest remains local at
-`/tmp/usque-proton-directory-buffer-source-manifest.json`; its contents were
+`/tmp/voidline-proton-directory-buffer-source-manifest.json`; its contents were
 verified after the checks. No Kotlin, native window, request-identity or
 authentication protocol code changed in this candidate.
 
@@ -531,7 +531,7 @@ HTTP 200 / API 1000; no token or UID was printed or persisted.
 | Same saved directory through old production collector | `no_free_wireguard_nodes` |
 | Same saved directory through edited production collector | 200 compatible free candidates (the existing output cap) |
 
-The offline comparison compiled each collector with the real `usque-core`
+The offline comparison compiled each collector with the real `voidline-core`
 validation and local locked dependency artifacts. Only the unused configuration
 function's crypto argument was stubbed; collection performed no network or
 connection. The local directory SHA-256 is
@@ -541,15 +541,15 @@ clientconfig SHA-256 is
 The sanitized guest result SHA-256 is
 `a9bb50366be2f60bff5c807f1ae1f14762badb1a7518ee57100632905d2e36b0`.
 Raw directory snapshots and temporary probe/harness files remain local under
-`/tmp/usque-proton-`; they are not publication evidence or tracked artifacts.
+`/tmp/voidline-proton-`; they are not publication evidence or tracked artifacts.
 The collector comparison proves compatibility with this response, not binary
 logical status/load processing, Android routing, or WireGuard/agent acceptance.
 
 ### Final workstation checks
 
 Commands use the pinned toolchains in CONTRIBUTING. Flutter commands ran in
-`apps/usque_gui`, Gradle in its `android` subdirectory, and other commands at
-the repository root. Logs have the `/tmp/usque-proton-directory-buffer-` prefix.
+`apps/voidline_gui`, Gradle in its `android` subdirectory, and other commands at
+the repository root. Logs have the `/tmp/voidline-proton-directory-buffer-` prefix.
 An initial analyzer run rejected an unnecessary test import; the import was
 restricted and the complete Flutter matrix rerun. Initial Linux compile
 invocations from the repository root were rejected for missing pubspec; both
@@ -560,7 +560,7 @@ were rerun successfully from the GUI directory.
 | `cargo fmt --all --check` | passed |
 | `cargo clippy --workspace --all-targets --locked -- -D warnings` | passed |
 | `cargo test --workspace --all-targets --locked` | passed: 1,775 tests; 3 existing ignores |
-| `cargo test -p usque-transport --features wireguard --locked proton_vpn:: -- --nocapture` | passed: 69 tests |
+| `cargo test -p voidline-transport --features wireguard --locked proton_vpn:: -- --nocapture` | passed: 69 tests |
 | `flutter pub get --enforce-lockfile` | passed |
 | `dart format --output=none --set-exit-if-changed lib test` | passed: 265 files unchanged |
 | `flutter analyze --no-pub` | passed: no issues |
@@ -568,9 +568,9 @@ were rerun successfully from the GUI directory.
 | `flutter test --no-pub --tags linux-golden` | passed: 19 tests; no baseline changes |
 | `flutter build linux --debug --no-pub -t lib/main_preview.dart` | passed |
 | `flutter build linux --release --no-pub -t lib/main.dart` | passed |
-| `cargo build --release --locked -p usque-engine -p usque-agent -p usque-update` | passed |
-| `cmake --build apps/usque_gui/build/linux/x64/release --target usque_linux_socket_test` and `apps/usque_gui/build/linux/x64/release/runner/usque_linux_socket_test` | passed |
-| `cmake --build apps/usque_gui/build/linux/x64/release --target usque_proton_verification_test` and `apps/usque_gui/build/linux/x64/release/runner/usque_proton_verification_test` | passed |
+| `cargo build --release --locked -p voidline-engine -p voidline-agent -p voidline-update` | passed |
+| `cmake --build apps/voidline_gui/build/linux/x64/release --target voidline_linux_socket_test` and `apps/voidline_gui/build/linux/x64/release/runner/voidline_linux_socket_test` | passed |
+| `cmake --build apps/voidline_gui/build/linux/x64/release --target voidline_proton_verification_test` and `apps/voidline_gui/build/linux/x64/release/runner/voidline_proton_verification_test` | passed |
 | `python3 -m unittest discover -s tool -p test_linux_package.py -v` | passed: 19 tests; 1 existing skip |
 | `pwsh -NoProfile -File tool/build_android_rust.ps1 -AbiFilter arm64-v8a -CargoAction clippy` | passed |
 | `flutter build apk --debug --config-only --no-pub` | passed |
@@ -598,7 +598,7 @@ acceptance.
 | Candidate identity | Value |
 | --- | --- |
 | Baseline | `717b83f913351d750d66081a3d569afa6504cf44` |
-| Complete source identity | Uncommitted working tree, 5,511 entries; version-1 manifest `/tmp/usque-proton-lifecycle-source-manifest.json`, 1,086,486 bytes, SHA-256 `765730c3012a1b9a1cff5d394846719ec977e3a66ec706b14af1a110f5735067` |
+| Complete source identity | Uncommitted working tree, 5,511 entries; version-1 manifest `/tmp/voidline-proton-lifecycle-source-manifest.json`, 1,086,486 bytes, SHA-256 `765730c3012a1b9a1cff5d394846719ec977e3a66ec706b14af1a110f5735067` |
 | Manifest scope | Sorted tracked/unignored source union, regular-file hashes/size/executable bit, symlink targets and deletions; only this validation record excluded to avoid recursion; ignored SDKs, JNI libraries and build output excluded |
 | Toolchains | Same pinned Linux x86_64 Rust 1.97.1, Flutter 3.44.7 / `84fc5cbb223bc12f83d65b647ff8a56caf779ffd`, NDK 29.0.14206865 and SDK CMake 3.22.1 as above |
 
@@ -613,13 +613,13 @@ that artifact and the public Core snapshot remain in the protocol reference.
 | `bash tool/dev.sh check rust` | passed; exact format, workspace Clippy and locked workspace/all-target tests; 1,792 passed, 3 intentionally ignored |
 | Proton tests within the workspace | passed; 83 transport tests, including lazy certificates, fresh peer resolution, 401-only recovery, known/unknown refresh results, key/UID binding, cancellation, grouped accounts and retained cleanup ownership |
 | Core encrypted-store tests within the workspace | passed; v1 compatibility, v2 deferred certificates, metadata/size bounds, complete encrypted catalogues and cleanup-only capabilities |
-| `cargo check -p usque-transport --locked --no-default-features` and `cargo check -p usque-android --locked --no-default-features` | passed |
+| `cargo check -p voidline-transport --locked --no-default-features` and `cargo check -p voidline-android --locked --no-default-features` | passed |
 | `bash tool/dev.sh check flutter` | passed; locked pub resolution, Dart format/analyze, 1,153 widgets passed with 1 existing skip, 19 Linux goldens passed |
 | Final Linux node-picker fixture | regenerated with the documented Linux-only command, visually reviewed with the two other changed Proton images, then `flutter test --no-pub --tags linux-golden`: 19 passed; final Dart format and analysis passed |
 | `bash tool/dev.sh check android` | passed; fixed-NDK arm64 Clippy, Flutter debug configuration, Kotlin lint/unit and Android lint; 477 unit tests, no failures/errors/skips |
 | Final Android Rust check | `pwsh -NoProfile -File tool/build_android_rust.ps1 -AbiFilter arm64-v8a -CargoAction clippy`: passed on final production source |
 | Linux GUI debug preview and production release | both documented `flutter build linux ... --no-pub` commands passed; no application started |
-| Linux production sidecars | `cargo build --release --locked -p usque-engine -p usque-agent -p usque-update`: passed |
+| Linux production sidecars | `cargo build --release --locked -p voidline-engine -p voidline-agent -p voidline-update`: passed |
 | Linux native fixtures | both documented CMake targets built and both executables passed: authenticated fake socket and Proton verification policy |
 | Linux package contract | `python -m unittest discover -s tool -p "test_linux_package.py" -v`: 19 passed, 1 skipped for unavailable desktop-file-utils; no installation |
 | Aggregate source checks | `bash tool/dev.sh check static`: passed, including exact `pwsh -NoProfile -File tool/check_source.ps1`, repository policy, actionlint and whitespace checks |
@@ -629,13 +629,13 @@ The Flutter wrapper ran the full widget suite before the final screenshot fixtur
 was changed from the retired setup-node prompt to the new local server picker.
 Only that tagged fixture changed afterward; all 19 Linux goldens, Dart format and
 analysis were rerun. Windows screenshots were not updated on Linux.
-Local logs are `/tmp/usque-proton-rust-complete.log`,
-`/tmp/usque-proton-flutter-gates.log`, `/tmp/usque-proton-golden-final.log`,
-`/tmp/usque-proton-android-gates.log`,
-`/tmp/usque-proton-android-clippy-exact-final.log`,
-`/tmp/usque-proton-static-final.log`, `/tmp/usque-proton-linux-sidecars-final.log`,
-`/tmp/usque-proton-linux-preview.log`, `/tmp/usque-proton-linux-release.log`,
-`/tmp/usque-proton-linux-native.log` and `/tmp/usque-proton-linux-package.log`.
+Local logs are `/tmp/voidline-proton-rust-complete.log`,
+`/tmp/voidline-proton-flutter-gates.log`, `/tmp/voidline-proton-golden-final.log`,
+`/tmp/voidline-proton-android-gates.log`,
+`/tmp/voidline-proton-android-clippy-exact-final.log`,
+`/tmp/voidline-proton-static-final.log`, `/tmp/voidline-proton-linux-sidecars-final.log`,
+`/tmp/voidline-proton-linux-preview.log`, `/tmp/voidline-proton-linux-release.log`,
+`/tmp/voidline-proton-linux-native.log` and `/tmp/voidline-proton-linux-package.log`.
 These remain local workstation evidence, not protected-runner or release evidence.
 
 ### Bounded HTTPS experiment and offline directory replay
@@ -648,7 +648,7 @@ issuance, token refresh, repeated scopes/permission/certificate issuance and
 owned-session deletion each returned HTTP 200 / API 1000. Both certificates
 matched the generated key. Cleanup was confirmed; no tokens, UID, private key or
 certificate were recorded. The sanitized numeric report is
-`/tmp/usque-proton-lifecycle-probe-20261019-result.json`.
+`/tmp/voidline-proton-lifecycle-probe-20261019-result.json`.
 
 This probe did not require a puzzle and cannot reproduce or resolve the user's
 12087, validate a real account login, or establish native WireGuard/agent
@@ -707,7 +707,7 @@ sources were also reverified. This audit made no new guest or account API reques
 
 The complete tracked/unignored source inventory, excluding only this validation
 record to avoid self-reference, is
-`/tmp/usque-proton-connection-source-manifest.json`: version 1, 5,513 entries,
+`/tmp/voidline-proton-connection-source-manifest.json`: version 1, 5,513 entries,
 1,086,896 bytes, SHA-256
 `fdbdb7208c4740ed36f68d3d4f13646fe39c245e667389f9b4540b622f8ae0df`.
 Entries record path, content length/hash and executable bit, or symlink target
@@ -743,7 +743,7 @@ cannot select WARP identity or endpoint-pin remediation.
 ### Workstation checks
 
 Pinned toolchains and exact CONTRIBUTING commands were used. Flutter commands
-ran in `apps/usque_gui`, Gradle commands in its `android` subdirectory. Wrappers
+ran in `apps/voidline_gui`, Gradle commands in its `android` subdirectory. Wrappers
 `bash tool/dev.sh check rust`, `flutter`, `android` and `static` execute their
 respective exact commands below. The final Kotlin checks were repeated after the
 status-bridge change. Intermediate runs found strict Clippy/style findings and a
@@ -759,8 +759,8 @@ final Rust evidence is the separate `rust-confirmed` log.
 | `cargo fmt --all --check` | passed |
 | `cargo clippy --workspace --all-targets --locked -- -D warnings` | passed |
 | `cargo test --workspace --all-targets --locked` | passed: 1,806 tests; 3 existing ignores |
-| `cargo check -p usque-transport --locked --no-default-features` | passed |
-| `cargo check -p usque-android --locked --no-default-features` | passed |
+| `cargo check -p voidline-transport --locked --no-default-features` | passed |
+| `cargo check -p voidline-android --locked --no-default-features` | passed |
 | `flutter pub get --enforce-lockfile` | passed |
 | `dart format --output=none --set-exit-if-changed lib test` | passed |
 | `flutter analyze --no-pub` | passed |
@@ -768,9 +768,9 @@ final Rust evidence is the separate `rust-confirmed` log.
 | `flutter test --no-pub --tags linux-golden` | passed: 19 tests; baselines unchanged |
 | `flutter build linux --debug --no-pub -t lib/main_preview.dart` | passed |
 | `flutter build linux --release --no-pub -t lib/main.dart` | passed |
-| `cargo build --release --locked -p usque-engine -p usque-agent -p usque-update` | passed |
-| `cmake --build apps/usque_gui/build/linux/x64/release --target usque_linux_socket_test` and `apps/usque_gui/build/linux/x64/release/runner/usque_linux_socket_test` | passed |
-| `cmake --build apps/usque_gui/build/linux/x64/release --target usque_proton_verification_test` and `apps/usque_gui/build/linux/x64/release/runner/usque_proton_verification_test` | passed |
+| `cargo build --release --locked -p voidline-engine -p voidline-agent -p voidline-update` | passed |
+| `cmake --build apps/voidline_gui/build/linux/x64/release --target voidline_linux_socket_test` and `apps/voidline_gui/build/linux/x64/release/runner/voidline_linux_socket_test` | passed |
+| `cmake --build apps/voidline_gui/build/linux/x64/release --target voidline_proton_verification_test` and `apps/voidline_gui/build/linux/x64/release/runner/voidline_proton_verification_test` | passed |
 | `python -m unittest discover -s tool -p "test_linux_package.py" -v` | passed: 19 tests; 1 existing skip (desktop-file-utils unavailable) |
 | `pwsh -NoProfile -File tool/build_android_rust.ps1 -AbiFilter arm64-v8a -CargoAction clippy` | passed |
 | `flutter build apk --debug --config-only --no-pub` | passed |
@@ -781,8 +781,8 @@ final Rust evidence is the separate `rust-confirmed` log.
 | Windows Rust/Flutter/runner/golden gates | **not_run**: Linux workstation |
 | Real Android device/TV, Proton/WARP/WireGuard/agent tunnel, expiry/revocation and protected leak/lifecycle checks | **not_run**: no isolated device or protected environment; no emulator installed |
 
-Final logs use the `/tmp/usque-proton-connection-` and
-`/tmp/usque-proton-kotlin-` prefixes. They are local workstation evidence, not
+Final logs use the `/tmp/voidline-proton-connection-` and
+`/tmp/voidline-proton-kotlin-` prefixes. They are local workstation evidence, not
 protected-runner or release evidence. Memory peers verify initial recovery,
 closed admission through restriction/recovery, matching bouncing, server trust
 failure separation, same-key expiry renewal, new-key persistence/restart,
@@ -817,7 +817,7 @@ platform restoration remain **not_run**.
 Baseline: `48a73e17ee6d6f88c785ace58974ca80bb9b762e`. The user requested that
 Proton public APIs follow the current system network and applicable VPN instead
 of an explicitly owned WARP underlay. The user also explicitly chose strict
-system routing when Usque itself owns an unavailable VPN: API requests may fail
+system routing when Voidline itself owns an unavailable VPN: API requests may fail
 in that situation; no self-VPN exception or physical-network bypass is added.
 This replaces the earlier control-plane routing design, not the WireGuard or
 local-agent data-plane contract.
@@ -825,7 +825,7 @@ local-agent data-plane contract.
 ### Source identity and behavior
 
 The complete tracked/unignored inventory is
-`/tmp/usque-proton-system-network-source-manifest.json`: version 1, 5,515 entries,
+`/tmp/voidline-proton-system-network-source-manifest.json`: version 1, 5,515 entries,
 1,087,275 bytes, SHA-256
 `8aaab799ceaf9f5ebb2c8deccee6736769528a371e6d5c7f9e30c5708d78ed93`.
 It excludes only this validation record to avoid self-reference, plus ignored
@@ -833,7 +833,7 @@ SDKs, build/JNI output, logs and local private configuration. Entries bind file
 content, executable bits, symlinks and deletions. It is verified again before
 committing.
 
-The shared [system HTTPS client](../crates/usque-transport/src/proton_vpn/system_http.rs)
+The shared [system HTTPS client](../crates/voidline-transport/src/proton_vpn/system_http.rs)
 uses ordinary OS sockets, system DNS and supported environment proxy settings.
 Guest/account setup, permissions, directories, certificates, token recovery,
 renewal and session revocation all use it. Manager setup no longer starts or
@@ -854,7 +854,7 @@ still apply. The verification window continues using the normal platform path.
 The actual exit is still WARP → WireGuard → Proton; local-agent mTLS and business
 admission remain inside that tunnel. No routing, firewall, DNS, system proxy or
 platform protection policy is changed. If the OS routes an API call into an
-unavailable Usque VPN, it can time out. The UI now asks the user to check the
+unavailable Voidline VPN, it can time out. The UI now asks the user to check the
 current network/VPN instead of a WARP account. This accepted limitation is
 recorded in the [product guide](PROTON_VPN.md).
 
@@ -862,7 +862,7 @@ recorded in the [product guide](PROTON_VPN.md).
 
 The pinned CONTRIBUTING commands ran through `bash tool/dev.sh check rust`,
 `flutter`, `android` and `static`; the additional compile/fixture commands below
-also completed. Flutter commands ran in `apps/usque_gui`, Gradle commands in
+also completed. Flutter commands ran in `apps/voidline_gui`, Gradle commands in
 its `android` directory. The initial loopback test run was blocked by sandbox
 socket restrictions and rerun with loopback access. Test findings corrected TLS
 error classification through an io::Error wrapper and removed Android fields
@@ -873,8 +873,8 @@ used only by the deleted WARP snapshot check. No check was suppressed.
 | `cargo fmt --all --check` | passed |
 | `cargo clippy --workspace --all-targets --locked -- -D warnings` | passed |
 | `cargo test --workspace --all-targets --locked` | passed: 1,811 tests; 3 existing ignores |
-| `cargo check -p usque-transport --locked --no-default-features` | passed |
-| `cargo check -p usque-android --locked --no-default-features` | passed |
+| `cargo check -p voidline-transport --locked --no-default-features` | passed |
+| `cargo check -p voidline-android --locked --no-default-features` | passed |
 | `flutter pub get --enforce-lockfile` | passed |
 | `dart format --output=none --set-exit-if-changed lib test` | passed |
 | `flutter analyze --no-pub` | passed |
@@ -882,9 +882,9 @@ used only by the deleted WARP snapshot check. No check was suppressed.
 | `flutter test --no-pub --tags linux-golden` | passed: 19 tests; baselines unchanged |
 | `flutter build linux --debug --no-pub -t lib/main_preview.dart` | passed |
 | `flutter build linux --release --no-pub -t lib/main.dart` | passed |
-| `cargo build --release --locked -p usque-engine -p usque-agent -p usque-update` | passed |
-| `cmake --build apps/usque_gui/build/linux/x64/release --target usque_linux_socket_test` and `apps/usque_gui/build/linux/x64/release/runner/usque_linux_socket_test` | passed |
-| `cmake --build apps/usque_gui/build/linux/x64/release --target usque_proton_verification_test` and `apps/usque_gui/build/linux/x64/release/runner/usque_proton_verification_test` | passed |
+| `cargo build --release --locked -p voidline-engine -p voidline-agent -p voidline-update` | passed |
+| `cmake --build apps/voidline_gui/build/linux/x64/release --target voidline_linux_socket_test` and `apps/voidline_gui/build/linux/x64/release/runner/voidline_linux_socket_test` | passed |
+| `cmake --build apps/voidline_gui/build/linux/x64/release --target voidline_proton_verification_test` and `apps/voidline_gui/build/linux/x64/release/runner/voidline_proton_verification_test` | passed |
 | `python -m unittest discover -s tool -p "test_linux_package.py" -v` | passed: 19 tests; 1 existing skip (desktop-file-utils unavailable) |
 | `pwsh -NoProfile -File tool/build_android_rust.ps1 -AbiFilter arm64-v8a -CargoAction clippy` | passed |
 | `flutter build apk --debug --config-only --no-pub` | passed |
@@ -895,7 +895,7 @@ used only by the deleted WARP snapshot check. No check was suppressed.
 | Windows Rust/Flutter/runner/golden gates | **not_run**: Linux workstation |
 | Real Android device/TV, active-VPN routing, live guest/account verification, complete Proton tunnel, expiry/recovery and protected lifecycle/leak checks | **not_run**: no isolated device or protected environment; no emulator installed |
 
-Logs use `/tmp/usque-proton-system-network-`. Loopback TLS tests cover normal
+Logs use `/tmp/voidline-proton-system-network-`. Loopback TLS tests cover normal
 OS connections without a WARP identity, preserved identity headers and error
 bodies, redirects, declared/streamed size limits, compression rejection,
 cancellation/timeout socket cleanup, untrusted certificates and wrong hostnames.
@@ -920,7 +920,7 @@ connection lifecycle only; interactive account management retains that policy.
 ### Source identity and routing boundary
 
 The complete tracked/unignored source inventory is
-`/tmp/usque-proton-warp-runtime-source-manifest.json`: version 1, 5,517 entries,
+`/tmp/voidline-proton-warp-runtime-source-manifest.json`: version 1, 5,517 entries,
 1,087,651 bytes, SHA-256
 `a9078f6f3c665c20cdefee81daca7c3f0b4c0232d9d885fb33894636a1446b14`.
 It excludes only this validation record to avoid self-reference, plus ignored
@@ -930,12 +930,12 @@ before committing.
 
 Source inspection found that connection preparation constructed `SystemHttp`
 after the final traffic gate had closed. On Android, ordinary API sockets can
-then be captured by Usque's own unavailable VPN, including when WARP itself is
+then be captured by Voidline's own unavailable VPN, including when WARP itself is
 already healthy. A generic transport error alone does not establish this as
 the user's only connection failure.
 
 Connection preparation now receives `warp_internal_network()` explicitly and
-constructs the private [WARP HTTP adapter](../crates/usque-transport/src/proton_vpn/warp_http.rs).
+constructs the private [WARP HTTP adapter](../crates/voidline-transport/src/proton_vpn/warp_http.rs).
 Session/permission checks, fresh directory lookup, certificate issuance and
 the entire runtime lease's renewal, token recovery, retired-session cleanup
 and agent authorization recovery use that WARP handle. Its DNS and TCP remain
@@ -970,8 +970,8 @@ memory networks/private dialers; existing HTTPS tests use loopback only.
 | `cargo fmt --all --check` | passed |
 | `cargo clippy --workspace --all-targets --locked -- -D warnings` | passed |
 | `cargo test --workspace --all-targets --locked` | passed: 1,816 tests; 3 existing ignores |
-| `cargo check -p usque-transport --locked --no-default-features` | passed |
-| `cargo check -p usque-android --locked --no-default-features` | passed |
+| `cargo check -p voidline-transport --locked --no-default-features` | passed |
+| `cargo check -p voidline-android --locked --no-default-features` | passed |
 | `pwsh -NoProfile -File tool/build_android_rust.ps1 -AbiFilter arm64-v8a -CargoAction clippy` | passed |
 | `flutter pub get --enforce-lockfile` | passed |
 | `flutter build apk --debug --config-only --no-pub` | passed |
@@ -987,7 +987,7 @@ private dialer, no system fallback on failure, stream/packet generation changes,
 unavailable/cancelled WARP and requests, and the distinction between blocked
 application traffic and the surviving explicit WARP control handle. Existing
 session rotation, certificate renewal and agent recovery tests still pass.
-Logs use `/tmp/usque-proton-warp-runtime-`, with `-final.log` for the final Rust,
+Logs use `/tmp/voidline-proton-warp-runtime-`, with `-final.log` for the final Rust,
 Android and aggregate checks. No Dart, GUI runner or packaging source changed;
 their separate widget/golden/build matrices were not rerun.
 
@@ -1002,7 +1002,7 @@ real Proton WireGuard/local-agent connection.
 
 Baseline: `730824993ebac65e22fb9f1302f2feb59e894bdf`, plus the changes in
 this record. The complete tracked/unignored source manifest is
-`/tmp/usque-proton-feature-source-manifest.json`: version 1, 5,519 entries,
+`/tmp/voidline-proton-feature-source-manifest.json`: version 1, 5,519 entries,
 1,009,511 bytes, SHA-256
 `c7148a27e7c9799191533ecdb38570f1c1b99b4bb9561054812fe81625ff8d4d`.
 It excludes only this validation document to avoid self-reference; ignored
@@ -1044,13 +1044,13 @@ revoked both the Proton session and temporary WARP registration. Its encrypted
 temporary credential directory was removed. Interface, IPv4/IPv6 route/rule and
 resolver comparisons were unchanged. No TUN, host DNS, route, firewall or
 system-proxy mutation was performed. The sanitized local log is
-`/tmp/usque-proton-feature-live-result.jsonl`, SHA-256
+`/tmp/voidline-proton-feature-live-result.jsonl`, SHA-256
 `ac51af904bc9d034d6e83b7ea59e6d7c01f7e9a3ca8a8e36ee0c7301a7f92634`.
 
 ### Checks
 
 Commands start at the repository root, except Flutter commands in
-`apps/usque_gui` and Gradle commands in its `android` directory. The Linux
+`apps/voidline_gui` and Gradle commands in its `android` directory. The Linux
 `rust` and `android` wrappers ran the corresponding exact CONTRIBUTING commands.
 
 | Command | Result |
@@ -1058,8 +1058,8 @@ Commands start at the repository root, except Flutter commands in
 | `cargo fmt --all --check` | passed |
 | `cargo clippy --workspace --all-targets --locked -- -D warnings` | passed |
 | `cargo test --workspace --all-targets --locked` | passed: 1,820 tests; 3 existing ignores |
-| `cargo test -p usque-transport --features wireguard --locked --offline proton_vpn::local_agent::tests -- --nocapture` | passed: 20 tests |
-| `cargo build -p usque-engine --example proton_live_probe --locked --offline` | passed; disposable source removed from worktree afterward |
+| `cargo test -p voidline-transport --features wireguard --locked --offline proton_vpn::local_agent::tests -- --nocapture` | passed: 20 tests |
+| `cargo build -p voidline-engine --example proton_live_probe --locked --offline` | passed; disposable source removed from worktree afterward |
 | `target/debug/examples/proton_live_probe` | passed: live userspace connection and final HTTPS |
 | `pwsh -NoProfile -File tool/build_android_rust.ps1 -AbiFilter arm64-v8a -CargoAction clippy` | passed |
 | `flutter pub get --enforce-lockfile` | passed |
@@ -1070,7 +1070,7 @@ Commands start at the repository root, except Flutter commands in
 | Windows Rust/platform gates | **not_run**: Linux workstation |
 | Android device/TV and APK lifecycle; independent leak/performance checks | **not_run**: no isolated device or protected environment |
 
-Rust and Android logs use `/tmp/usque-proton-feature-`. Memory regressions cover
+Rust and Android logs use `/tmp/voidline-proton-feature-`. Memory regressions cover
 omitted/default/different preference echoes, selected-label binding, explicit
 jail, certificate errors and revocation. The live result establishes one native
 userspace connection, not Android VPN lifecycle, observed exit IP, leak safety
@@ -1097,7 +1097,7 @@ Candidate identification:
   `81f9876ca0e089aec87e773e271dfcc70307049de263d0ab7e945d80da934218`.
 - Probe binary SHA-256:
   `da4633fdb350b980192ad730abce3449820fb06d596cb2efd83baf3b970d89c8`.
-  Built with `cargo build -p usque-engine --example proton_live_probe --locked
+  Built with `cargo build -p voidline-engine --example proton_live_probe --locked
   --offline`; the disposable example source was removed before workspace checks.
 
 The probe registered one new synthetic Android-context guest and one temporary
@@ -1180,8 +1180,8 @@ Validation commands and results for this candidate:
   `./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug` from the directories
   required by `CONTRIBUTING.md`. Unchanged Kotlin unit/static outputs were reused
   where Gradle reported `UP-TO-DATE`; this was not an Android device test.
-- `cargo check -p usque-transport --no-default-features --locked` and
-  `cargo check -p usque-android --no-default-features --locked`: **passed**.
+- `cargo check -p voidline-transport --no-default-features --locked` and
+  `cargo check -p voidline-android --no-default-features --locked`: **passed**.
 - `python3 tool/check_repository_policy.py` and `git diff --check`: **passed**.
 - Windows, physical Android/emulator, protected runners, external leak observation,
   controlled performance sampling, packaging and installation: **not_run**.
@@ -1251,19 +1251,19 @@ and Flutter pins. These are workstation checks, not protected-runner evidence.
 | `flutter pub get --enforce-lockfile`; `dart format --output=none --set-exit-if-changed lib test`; `flutter analyze --no-pub` | passed | Verified SDK; no dependency drift |
 | Windows `flutter test --no-pub` | passed | 1,293 passed, 19 platform skips; fake Engine |
 | `tool/prepare_windows_plugin_junctions.ps1 -FlutterProject .`; `flutter build windows --release --no-pub --split-debug-info=build/symbols/windows` | passed | Final native runner compiled |
-| Windows CMake `usque_proton_verification_test` build and executable | passed | Handoff versions, proxy bounds and existing challenge/result policy |
-| Windows CMake `usque_proton_webview_test` build and executable | passed | Seven real WebView2 scenarios: HTTP/CONNECT, wrong proxy realm, forged preflight proof, and four existing bridge/close/origin/challenge cases |
+| Windows CMake `voidline_proton_verification_test` build and executable | passed | Handoff versions, proxy bounds and existing challenge/result policy |
+| Windows CMake `voidline_proton_webview_test` build and executable | passed | Seven real WebView2 scenarios: HTTP/CONNECT, wrong proxy realm, forged preflight proof, and four existing bridge/close/origin/challenge cases |
 | `flutter build apk --debug --config-only --no-pub` | passed | Configuration only; no release APK or device installation |
 | `gradlew --no-daemon :app:ktlintCheck` | passed | Pinned Kotlin formatter |
 | `gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug` | passed | 491 unit tests, zero failures/errors/skips; debug JNI prerequisites compiled |
 | Linux `cargo clippy --workspace --all-targets --locked -- -D warnings` | passed | Generated dependency warnings remained non-first-party; no source check was weakened |
 | Linux `cargo test --workspace --all-targets --locked` | passed | 1,912 passed, 4 ignored |
-| Linux `cargo build --release --locked -p usque-engine -p usque-agent -p usque-update` | passed | Compile-only sidecars |
+| Linux `cargo build --release --locked -p voidline-engine -p voidline-agent -p voidline-update` | passed | Compile-only sidecars |
 | Linux `flutter test --no-pub --exclude-tags golden` | passed | 1,201 passed, 1 platform skip |
 | Linux `flutter test --no-pub --tags linux-golden` | passed | 19 exact bitmap comparisons; no baselines changed |
 | Linux `flutter build linux --debug --no-pub -t lib/main_preview.dart`; `flutter build linux --release --no-pub -t lib/main.dart` | passed | Both preview and production runner; final WebKit symbol correction rebuilt |
 | Linux CMake socket, Proton policy, preferences, startup-I/O and NetworkManager fixture targets | passed | Corresponding inert executables completed; no system networking changed |
-| `USQUE_NM_DNS_FIXTURE=... cargo test --locked -p usque-agent --lib private_network_manager_bus -- --ignored` | passed | One explicitly selected private D-Bus test; synthetic NetworkManager only |
+| `VOIDLINE_NM_DNS_FIXTURE=... cargo test --locked -p voidline-agent --lib private_network_manager_bus -- --ignored` | passed | One explicitly selected private D-Bus test; synthetic NetworkManager only |
 | `python -m unittest discover -s tool -p "test_linux_package.py" -v` | passed | 20 tests, one skip; no package installation |
 | `pwsh -NoProfile -File tool/check_source.ps1` | passed | Complete aggregate gate, after supported Windows native initialization |
 | `buf lint`; `buf format --exit-code --diff` | passed | Append-only capability field 52 |
@@ -1309,7 +1309,7 @@ or mutation-delivery rules:
 
 - Desktop capability decoding now reads protobuf field 52. A framed wire test
   covers both an enabled modern engine and a legacy response with no field.
-- The probe namespace is now `<nonce>.usque-proton-proxy.invalid` on Rust,
+- The probe namespace is now `<nonce>.voidline-proton-proxy.invalid` on Rust,
   Android and desktop. Android's network security configuration denies cleartext
   by default and allows only that reserved namespace. The host test checks the
   manifest/configuration linkage and generated probe hosts; it is not a device
@@ -1350,13 +1350,13 @@ Cargo cache. Logs and generated artifacts remain ignored local files.
 | `gradlew.bat --no-daemon :app:ktlintCheck`; `gradlew.bat --no-daemon :app:testDebugUnitTest :app:lintDebug` | passed; 492 JUnit tests, no failures |
 | Windows `dart format --output=none --set-exit-if-changed lib test`; `flutter analyze --no-pub`; `flutter test --no-pub` | passed; 1,295 tests, 19 skipped |
 | `prepare_windows_plugin_junctions.ps1 -FlutterProject .`; `flutter build windows --release --no-pub --split-debug-info=build/symbols/windows` | passed |
-| Windows `cmake --build apps/usque_gui/build/windows/x64 --config Release --target usque_proton_webview_test usque_proton_verification_test`, followed by both executables | passed; policy fixture and 14 WebView2 cases |
+| Windows `cmake --build apps/voidline_gui/build/windows/x64 --config Release --target voidline_proton_webview_test voidline_proton_verification_test`, followed by both executables | passed; policy fixture and 14 WebView2 cases |
 | Linux `cargo clippy --workspace --all-targets --locked -- -D warnings`; `cargo test --workspace --all-targets --locked` | passed; 1,913 tests, four ignored |
-| Linux `cargo build --release --locked -p usque-engine -p usque-agent -p usque-update` | passed |
+| Linux `cargo build --release --locked -p voidline-engine -p voidline-agent -p voidline-update` | passed |
 | Linux locked pub resolution, format and analyzer checks; `flutter test --no-pub --exclude-tags golden`; `flutter test --no-pub --tags linux-golden` | passed; 1,203 widget tests, one skip; 19 goldens |
 | Linux `flutter build linux --debug --no-pub -t lib/main_preview.dart`; `flutter build linux --release --no-pub -t lib/main.dart` | passed |
 | Linux CMake socket, Proton policy/resource, preferences, startup-I/O and NetworkManager fixtures | passed; resource fixture covers network/TLS errors, policy exclusions and stale callbacks |
-| `USQUE_NM_DNS_FIXTURE=... cargo test --locked -p usque-agent --lib private_network_manager_bus -- --ignored`; `python -m unittest discover -s tool -p "test_linux_package.py" -v` | passed; one private D-Bus test; 20 package tests, one skip |
+| `VOIDLINE_NM_DNS_FIXTURE=... cargo test --locked -p voidline-agent --lib private_network_manager_bus -- --ignored`; `python -m unittest discover -s tool -p "test_linux_package.py" -v` | passed; one private D-Bus test; 20 package tests, one skip |
 | `pwsh -NoProfile -File tool/check_source.ps1` | passed |
 | `python tool/check_repository_policy.py`; `git diff --check` | passed |
 
@@ -1412,11 +1412,11 @@ The server-name cache is bounded and contains only display metadata.
 | `build_android_rust.ps1 -AbiFilter arm64-v8a -CargoAction clippy` | passed |
 | `flutter build apk --debug --config-only --no-pub`; `gradlew.bat --no-daemon :app:ktlintCheck`; `gradlew.bat --no-daemon :app:testDebugUnitTest :app:lintDebug` | passed; 493 JUnit tests, no failures |
 | Linux `cargo clippy --workspace --all-targets --locked -- -D warnings`; `cargo test --workspace --all-targets --locked` | passed; 1,916 tests, four ignored |
-| Linux `cargo build --release --locked -p usque-engine -p usque-agent -p usque-update` | passed |
+| Linux `cargo build --release --locked -p voidline-engine -p voidline-agent -p voidline-update` | passed |
 | Linux locked pub resolution, Dart format, `flutter analyze --no-pub`, `flutter test --no-pub --exclude-tags golden`; `flutter test --no-pub --tags linux-golden` | passed; 1,207 widget tests, one skip; 19 goldens |
 | `flutter build linux --debug --no-pub -t lib/main_preview.dart`; `flutter build linux --release --no-pub -t lib/main.dart` | passed |
 | Linux CMake socket, Proton policy/resource, preferences and startup-I/O fixtures from `CONTRIBUTING.md` | passed |
-| `USQUE_NM_DNS_FIXTURE=... cargo test --locked -p usque-agent --lib private_network_manager_bus -- --ignored`; `python -m unittest discover -s tool -p "test_linux_package.py" -v` | passed; one private D-Bus test; 20 package tests, one skip |
+| `VOIDLINE_NM_DNS_FIXTURE=... cargo test --locked -p voidline-agent --lib private_network_manager_bus -- --ignored`; `python -m unittest discover -s tool -p "test_linux_package.py" -v` | passed; one private D-Bus test; 20 package tests, one skip |
 | `pwsh -NoProfile -File tool/check_source.ps1` | passed |
 | `python tool/check_repository_policy.py`; `git diff --check` | passed |
 
@@ -1444,8 +1444,8 @@ The following audit commands passed with the checksum-verified Windows build of
 OSV Scanner 2.3.8 and the same inputs and policy as CI:
 
 ```powershell
-python tool/export_gradle_runtime_sbom.py apps/usque_gui/android/app/gradle.lockfile target/proton-ci-android-runtime.cdx.json
-target/osv-scanner-windows-amd64-2.3.8.exe scan --format json --output-file target/proton-ci-osv-shipping.json --config osv-scanner.toml -L Cargo.lock -L apps/usque_gui/pubspec.lock -L target/proton-ci-android-runtime.cdx.json
+python tool/export_gradle_runtime_sbom.py apps/voidline_gui/android/app/gradle.lockfile target/proton-ci-android-runtime.cdx.json
+target/osv-scanner-windows-amd64-2.3.8.exe scan --format json --output-file target/proton-ci-osv-shipping.json --config osv-scanner.toml -L Cargo.lock -L apps/voidline_gui/pubspec.lock -L target/proton-ci-android-runtime.cdx.json
 target/osv-scanner-windows-amd64-2.3.8.exe scan --format json --output-file target/proton-ci-osv-oracle.json --config osv-scanner.toml -L oracle/go/go.mod
 python tool/check_osv_results.py --shipping target/proton-ci-osv-shipping.json --oracle target/proton-ci-osv-oracle.json --config osv-scanner.toml
 ```

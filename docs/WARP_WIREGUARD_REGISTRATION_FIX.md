@@ -95,7 +95,7 @@ cargo fmt --all --check
 & ./tool/build_android_rust.ps1 -AbiFilter arm64-v8a -CargoAction clippy
 ```
 
-From `apps/usque_gui`:
+From `apps/voidline_gui`:
 
 ```powershell
 flutter pub get --enforce-lockfile
@@ -107,7 +107,7 @@ flutter build windows --release --no-pub
 flutter build apk --debug --config-only --no-pub
 ```
 
-From `apps/usque_gui/android`:
+From `apps/voidline_gui/android`:
 
 ```powershell
 .\gradlew.bat --no-daemon :app:ktlintCheck
@@ -118,7 +118,7 @@ The aggregate ran from the root with the pinned tools on PATH after the
 Windows helper initialized its native environment in the same shell:
 
 ```powershell
-& ./tool/build_windows_rust_release.ps1 -Variant x64-v2 -CargoAction clippy -Package usque-transport
+& ./tool/build_windows_rust_release.ps1 -Variant x64-v2 -CargoAction clippy -Package voidline-transport
 pwsh -NoProfile -File tool/check_source.ps1
 python -X utf8 tool/check_repository_policy.py
 git diff --check
@@ -128,7 +128,7 @@ git diff --check
 
 | Validation | Status and reason |
 | --- | --- |
-| Live Cloudflare® registration, generated-profile traffic and endpoint scanning | `not_run`: no dedicated MASQUE test configuration supplied through `USQUE_LIVE_CONFIG`; fixtures do not prove live service compatibility |
+| Live Cloudflare® registration, generated-profile traffic and endpoint scanning | `not_run`: no dedicated MASQUE test configuration supplied through `VOIDLINE_LIVE_CONFIG`; fixtures do not prove live service compatibility |
 | Android/TV disconnected registration and scanning on device, process/Doze/Lockdown recovery | `not_run`: no dedicated device or isolated emulator |
 | Windows VPN/Wintun, platform changes and restoration | `not_run`: requires the isolated snapshot VM and independent management channel |
 | Externally observed IPv4/IPv6/DNS leak behavior | `not_run`: requires the network-observer environment |

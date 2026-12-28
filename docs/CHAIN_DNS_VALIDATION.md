@@ -122,10 +122,10 @@ sanitized timings, counts, the candidate digest and test-executable hash.
 
 The ignored live entry point is
 `chain_dns_live_tests::live_wireguard_dns_through_loopback_socks_without_tun`.
-It requires explicit `USQUE_LIVE_CONFIG` (enrolled app settings) and
-`USQUE_LIVE_WIREGUARD` (temporary configuration) environment variables.
-`USQUE_LIVE_WARP_ONLY=1` enables the separate WARP-only control;
-`USQUE_LIVE_TRANSPORT=h3` or `h2` selects the outer transport.
+It requires explicit `VOIDLINE_LIVE_CONFIG` (enrolled app settings) and
+`VOIDLINE_LIVE_WIREGUARD` (temporary configuration) environment variables.
+`VOIDLINE_LIVE_WARP_ONLY=1` enables the separate WARP-only control;
+`VOIDLINE_LIVE_TRANSPORT=h3` or `h2` selects the outer transport.
 Neither variable permits TUN. Do not enable the unrelated live tests as a group.
 
 In a fresh PowerShell process, initialize MSVC/Ninja/libclang with the Windows
@@ -133,7 +133,7 @@ helper, set `RUSTFLAGS=-C target-cpu=x86-64-v2` for subsequent Cargo commands,
 then compile with:
 
 ```powershell
-cargo test -p usque-engine live_wireguard_dns_through_loopback_socks_without_tun --locked --no-run
+cargo test -p voidline-engine live_wireguard_dns_through_loopback_socks_without_tun --locked --no-run
 ```
 
 Run only the resulting engine **library test executable**, with the exact test
