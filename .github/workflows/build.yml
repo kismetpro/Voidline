@@ -320,9 +320,10 @@ jobs:
               if ($LASTEXITCODE -ne 0) { throw "A fresh engine build directory with at least 40 GiB free is required." }
               $engineDirectory = ($selectionText -join "`n" | ConvertFrom-Json).path
               $runEngineTests = "${{ matrix.flutter_arch }}" -eq "x64"
+              $jobs = [Math]::Min(4, [Environment]::ProcessorCount)
               & ./tool/build_flutter_windows_engine.ps1 `
                 -Architecture "${{ matrix.flutter_arch }}" `
-                -BuildDirectory $engineDirectory -Jobs 2 -RunTests:$runEngineTests `
+                -BuildDirectory $engineDirectory -Jobs $jobs -RunTests:$runEngineTests `
                 -Python "${{ steps.python.outputs.python-path }}"
             }
           }
