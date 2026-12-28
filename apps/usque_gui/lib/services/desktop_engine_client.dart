@@ -1193,7 +1193,15 @@ class DesktopEngineClient
   Future<EngineSnapshot> snapshot() {
     return _serialized(() async {
       final response = await _request(10, Uint8List(0));
-      final snapshot = response.snapshot ?? const EngineSnapshot();
+      final snapshot = response.snapshot;
+      if (snapshot == null) {
+        // Status reads also confirm shutdown and update safety. An empty
+        // envelope is not evidence of a disconnected session.
+        throw const EngineException(
+          'ENGINE_IPC_INVALID_RESPONSE',
+          'The Engine did not return a status snapshot.',
+        );
+      }
       _observeSnapshot(snapshot);
       return snapshot;
     });

@@ -453,6 +453,79 @@ void main() {
     variant: TargetPlatformVariant.only(TargetPlatform.macOS),
   );
 
+  const asyncCleanupPlatforms = TargetPlatformVariant({
+    TargetPlatform.windows,
+    TargetPlatform.linux,
+  });
+
+  testWidgets(
+    'Quit waits for asynchronous restoration without replaying Stop',
+    (tester) async {
+      final engine = _CleanupEngine()
+        ..current = const EngineSnapshot(phase: ConnectionPhase.connected);
+      final app = AppController(engine);
+      addTearDown(app.dispose);
+      await app.initialize();
+      final bridge = PlatformShellBridge(app);
+      addTearDown(bridge.dispose);
+      var acknowledged = false;
+      final quit = _requestQuit(tester).then((reply) {
+        acknowledged = true;
+        return reply;
+      });
+      await tester.pump();
+      engine.current = const EngineSnapshot(pendingCleanup: true);
+      engine.attempts.single.complete(
+        const EngineSnapshot(phase: ConnectionPhase.disconnecting),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(acknowledged, isFalse);
+      expect(app.snapshot.pendingCleanup, isTrue);
+      engine.current = const EngineSnapshot();
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(await quit, {'cleanup_complete': true});
+      expect(engine.attempts, hasLength(1));
+    },
+    variant: asyncCleanupPlatforms,
+  );
+
+  testWidgets(
+    'Quit does not acknowledge a failed or unconfirmed desktop Stop',
+    (tester) async {
+      final engine = _CleanupEngine()
+        ..current = const EngineSnapshot(phase: ConnectionPhase.connected);
+      final app = AppController(engine);
+      addTearDown(app.dispose);
+      await app.initialize();
+      final failure = expectLater(
+        app.disconnectForExit(),
+        throwsA(isA<EngineException>()),
+      );
+      await tester.pump();
+      engine.attempts.single.completeError(
+        const EngineException('DISCONNECT_CLEANUP_UNCONFIRMED', 'private'),
+      );
+      await failure;
+      expect(app.lastError, app.strings.get('disconnect_cleanup_failed'));
+      final denied = expectLater(
+        app.disconnectForExit(),
+        throwsA(isA<EngineException>()),
+      );
+      await tester.pump();
+      engine.attempts.last.complete(
+        const EngineSnapshot(
+          phase: ConnectionPhase.error,
+          errorCode: 'DISCONNECT_CLEANUP_FAILED',
+        ),
+      );
+      await denied;
+      expect(app.needsDisconnectCleanup, isTrue);
+      expect(app.connectionActionEnabled, isTrue);
+    },
+    variant: asyncCleanupPlatforms,
+  );
+
   testWidgets('an empty RPC reply cannot manufacture a cleanup confirmation', (
     tester,
   ) async {
@@ -465,6 +538,16 @@ void main() {
       ),
     );
     addTearDown(client.dispose);
+    await expectLater(
+      client.snapshot(),
+      throwsA(
+        isA<EngineException>().having(
+          (error) => error.code,
+          'code',
+          'ENGINE_IPC_INVALID_RESPONSE',
+        ),
+      ),
+    );
     await expectLater(
       client.disconnect(),
       throwsA(

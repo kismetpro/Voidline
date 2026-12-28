@@ -1699,6 +1699,8 @@ class AppController extends ChangeNotifier {
         !_userDisconnectedThisSession &&
         activeProfile.autoConnect &&
         identityState(activeProfile.id) == ProfileIdentityState.ready &&
+        _exitCleanup == null &&
+        !snapshot.pendingCleanup &&
         !hasPendingConnectionStart &&
         !needsDisconnectCleanup &&
         !canDisconnectProtectedError &&
@@ -2653,29 +2655,57 @@ class AppController extends ChangeNotifier {
     // Account and network edits share a queue above the Engine's RPC queue.
     // Drain already queued edits before the final stop can overtake them.
     await flushProfileWrites();
-    final requiresCleanupConfirmation =
-        defaultTargetPlatform == TargetPlatform.macOS;
-    // A disconnected snapshot can still have a startup rollback or proxy
-    // restoration pending. macOS Disconnect acknowledges completed cleanup,
-    // so always ask the Engine rather than trusting the cached phase.
-    if (requiresCleanupConfirmation ||
-        snapshot.phase != ConnectionPhase.disconnected) {
-      try {
-        snapshot = await _engine.disconnect();
-        _notifyListeners();
-        if (requiresCleanupConfirmation &&
-            (snapshot.phase != ConnectionPhase.disconnected ||
-                snapshot.errorCode != null)) {
-          throw const EngineException(
-            'DISCONNECT_CLEANUP_FAILED',
-            'Disconnection cleanup has not completed. Retry Disconnect before quitting.',
-          );
+    final mac = defaultTargetPlatform == TargetPlatform.macOS;
+    final asyncCleanup =
+        defaultTargetPlatform == TargetPlatform.windows ||
+        defaultTargetPlatform == TargetPlatform.linux;
+    // macOS may have a durable proxy rollback even with an idle snapshot.
+    // Do not launch a new sidecar just to close an idle Windows/Linux window.
+    if (!mac &&
+        snapshot.phase == ConnectionPhase.disconnected &&
+        !snapshot.pendingCleanup &&
+        _pendingConnection == null) {
+      return;
+    }
+    try {
+      var reply = await _engine.disconnect();
+      // On Windows/Linux the ordinary Stop receipt can mean the data plane
+      // has stopped while restoration is still running. Only Quit waits for
+      // that work, and it never replays the mutating Disconnect request.
+      if (asyncCleanup) {
+        const limit = Duration(seconds: 15);
+        const interval = Duration(milliseconds: 150);
+        final deadline = Stopwatch()..start();
+        while (reply.phase == ConnectionPhase.disconnecting ||
+            (reply.phase == ConnectionPhase.disconnected &&
+                reply.pendingCleanup)) {
+          snapshot = reply;
+          _notifyListeners();
+          await Future<void>.delayed(interval);
+          final remaining = limit - deadline.elapsed;
+          if (remaining <= Duration.zero) {
+            throw const EngineException(
+              'DISCONNECT_CLEANUP_UNCONFIRMED',
+              'Cleanup timed out.',
+            );
+          }
+          reply = await _engine.snapshot().timeout(remaining);
         }
-      } on Object {
-        if (requiresCleanupConfirmation) rethrow;
-        // The native disconnect path is fail-fast; exit must not leave the UI
-        // alive indefinitely if the cleanup acknowledgement is unavailable.
       }
+      snapshot = reply;
+      _notifyListeners();
+      if ((mac || asyncCleanup) &&
+          (reply.phase != ConnectionPhase.disconnected ||
+              reply.pendingCleanup ||
+              reply.errorCode != null)) {
+        throw const EngineException(
+          'DISCONNECT_CLEANUP_FAILED',
+          'Disconnection cleanup has not completed. Retry Disconnect before quitting.',
+        );
+      }
+    } on Object {
+      if (asyncCleanup) lastError = strings.get('disconnect_cleanup_failed');
+      if (mac || asyncCleanup) rethrow;
     }
   }
 
