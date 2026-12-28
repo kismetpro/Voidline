@@ -6,7 +6,13 @@ import unittest
 from datetime import date
 from pathlib import Path
 
-from check_osv_results import classify_vulnerability, summarize, validate_exceptions
+from check_osv_results import (
+    classify_vulnerability,
+    maintenance_review,
+    resolved_rust_packages,
+    summarize,
+    validate_exceptions,
+)
 
 
 class SeverityTests(unittest.TestCase):
@@ -33,6 +39,30 @@ class SeverityTests(unittest.TestCase):
 
 
 class ExceptionTests(unittest.TestCase):
+    def test_maintenance_reviews_require_exact_advisory_version_and_live_metadata(self):
+        expiry = date(2027, 3, 28)
+        for identifier, name, version in (
+            ("RUSTSEC-2024-0436", "paste", "1.0.15"),
+            ("RUSTSEC-2026-0542", "humantime", "2.4.0"),
+        ):
+            package = f"{name}@{version}"
+            affected = {
+                "package": {"name": name, "ecosystem": "crates.io"},
+                "database_specific": {"informational": "unmaintained"},
+            }
+            advisory = {"id": identifier, "affected": [affected]}
+            self.assertEqual(expiry, maintenance_review(package, advisory, expiry))
+            self.assertIsNone(maintenance_review(package, advisory, date(2027, 3, 29)))
+            self.assertIsNone(maintenance_review(f"{name}@1.0.0", advisory, expiry))
+            for change in (
+                {"id": "NEW"},
+                {"affected": []},
+                {"affected": [dict(affected, database_specific={})]},
+                {"severity": [{"score": 9.8}]},
+                {"aliases": ["CVE-2026-12345"]},
+            ):
+                self.assertIsNone(maintenance_review(package, advisory | change, expiry))
+
     def test_rejects_expired_exception(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             config = Path(directory) / "osv-scanner.toml"
@@ -57,6 +87,52 @@ class ExceptionTests(unittest.TestCase):
 
 
 class SummaryTests(unittest.TestCase):
+    def rust_report(self, package, vulnerability, resolved, source="Cargo.lock"):
+        name, version = package.split("@")
+        entry = {
+            "package": {"name": name, "version": version},
+            "vulnerabilities": [vulnerability],
+        }
+        result = {"source": {"path": source}, "packages": [entry]}
+        with tempfile.TemporaryDirectory() as directory:
+            report = Path(directory) / "report.json"
+            report.write_text(json.dumps({"results": [result]}), encoding="utf-8")
+            return summarize(report, "Shipping", True, resolved=resolved)
+
+    def test_inactive_lock_entry_requires_complete_cargo_resolution(self):
+        metadata = {
+            "workspace_members": ["transport"],
+            "packages": [
+                {"id": "transport", "name": "voidline-transport", "version": "0.0.2"},
+                {"id": "bigint", "name": "crypto-bigint", "version": "0.7.12"},
+            ],
+            "resolve": {
+                "nodes": [
+                    {"id": "transport", "dependencies": ["bigint"]},
+                    {"id": "bigint", "dependencies": []},
+                ]
+            },
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "cargo.json"
+            path.write_text(json.dumps(metadata), encoding="utf-8")
+            resolved = resolved_rust_packages(path)
+            metadata["resolve"]["nodes"].pop()
+            path.write_text(json.dumps(metadata), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "incomplete"):
+                resolved_rust_packages(path)
+
+        package = "crypto-bigint@0.5.5"
+        advisory = {"id": "RUSTSEC-2026-0387"}
+        lines, blocked = self.rust_report(package, advisory, resolved)
+        self.assertFalse(blocked)
+        self.assertTrue(any("Locked only (inactive)" in line for line in lines))
+        for graph in (None, set(), resolved | {package}):
+            self.assertTrue(self.rust_report(package, advisory, graph)[1])
+        self.assertTrue(self.rust_report(package, {"id": "NEW"}, resolved)[1])
+        self.assertTrue(self.rust_report("crypto-bigint@0.5.4", advisory, resolved)[1])
+        self.assertTrue(self.rust_report(package, advisory, resolved, "pubspec.lock")[1])
+
     def test_low_is_summary_only_and_unknown_blocks(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             report = Path(directory) / "report.json"

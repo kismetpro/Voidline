@@ -495,6 +495,14 @@ jobs:
           chmod 0755 "$RUNNER_TEMP/osv-scanner"
           "$RUNNER_TEMP/osv-scanner" --version
 
+      - uses: ./.github/actions/setup-rust
+        with:
+          scope: audit
+          cache: 'false'
+
+      - name: Resolve all workspace features for every target
+        run: cargo metadata --locked --all-features --format-version 1 > "$RUNNER_TEMP/cargo-metadata.json"
+
       - name: Scan shipping lockfiles
         run: |
           set -euo pipefail
@@ -536,6 +544,7 @@ jobs:
         run: |
           python tool/check_osv_results.py \
             --shipping "$RUNNER_TEMP/osv-shipping.json" \
+            --cargo-metadata "$RUNNER_TEMP/cargo-metadata.json" \
             --oracle "$RUNNER_TEMP/osv-oracle.json" \
             --config osv-scanner.toml
 

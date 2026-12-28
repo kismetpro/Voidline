@@ -23,6 +23,60 @@ LABEL_ALIASES = {
     "CRITICAL": "critical",
 }
 
+# Weak features of typed-index-collections, serde_with and ssh-key-fork-arti
+# can leave these versions in Cargo.lock. Require fresh resolution evidence
+# before treating any of them as absent from the build.
+OPTIONAL_RUST_PACKAGES = {
+    ("RUSTSEC-2025-0141", "bincode@2.0.1"),
+    ("RUSTSEC-2026-0543", "chrono@0.4.46"),
+    ("RUSTSEC-2026-0387", "crypto-bigint@0.5.5"),
+}
+
+# Arti 0.49 uses paste for macro expansion and humantime for configuration.
+# Revisit both at the next Arti update. Keep these maintenance notices visible
+# and check the live RustSec classification before accepting either review.
+MAINTENANCE_REVIEWS = {
+    ("RUSTSEC-2024-0436", "paste@1.0.15"): date(2027, 3, 28),
+    ("RUSTSEC-2026-0542", "humantime@2.4.0"): date(2027, 3, 28),
+}
+
+
+def resolved_rust_packages(path: Path) -> set[str]:
+    """Read cargo metadata --locked --all-features without a platform filter."""
+    metadata = json.loads(path.read_text(encoding="utf-8"))
+    packages = {item["id"]: item for item in metadata["packages"]}
+    nodes = {node["id"]: node["dependencies"] for node in metadata["resolve"]["nodes"]}
+    members = set(metadata["workspace_members"])
+    dependencies = {dep for deps in nodes.values() for dep in deps}
+    if (members | dependencies) != packages.keys() or nodes.keys() != packages.keys():
+        raise ValueError("incomplete Cargo dependency resolution")
+    if not any(packages[key]["name"] == "voidline-transport" for key in members):
+        raise ValueError("expected the Voidline workspace")
+    if not any(packages[key]["name"] == "crypto-bigint" for key in dependencies):
+        raise ValueError("missing workspace crypto-bigint dependency")
+    return {f"{item['name']}@{item['version']}" for item in packages.values()}
+
+
+def maintenance_review(package: str, advisory: dict[str, Any], today: date) -> date | None:
+    expiry = MAINTENANCE_REVIEWS.get((advisory.get("id"), package))
+    if not expiry or today > expiry or advisory.get("severity") or advisory.get("aliases"):
+        return None
+    affected = advisory.get("affected", [])
+    if len(affected) != 1:
+        return None
+    crate = affected[0].get("package", {})
+    info = affected[0].get("database_specific", {})
+    if (
+        crate.get("ecosystem") != "crates.io"
+        or crate.get("name") != package.split("@")[0]
+        or info.get("informational") != "unmaintained"
+        or info.get("categories")
+        or info.get("cvss")
+        or info.get("severity")
+    ):
+        return None
+    return expiry
+
 
 def _round_up_tenth(value: float) -> float:
     return math.ceil(value * 10.0 - 1e-10) / 10.0
@@ -159,7 +213,9 @@ def _vulnerabilities(data: dict[str, Any]) -> Iterable[tuple[str, str, dict[str,
                     yield str(source_path), name, vulnerability
 
 
-def summarize(path: Path, heading: str, blocking: bool) -> tuple[list[str], bool]:
+def summarize(
+    path: Path, heading: str, blocking: bool, *, resolved: set[str] | None = None
+) -> tuple[list[str], bool]:
     """Create Markdown summary lines and return whether blocking findings exist."""
 
     data = json.loads(path.read_text(encoding="utf-8"))
@@ -181,6 +237,16 @@ def summarize(path: Path, heading: str, blocking: bool) -> tuple[list[str], bool
         has_findings = True
         severity, score = classify_vulnerability(vulnerability)
         display = severity.title() + (f" ({score:.1f})" if score is not None else "")
+        if Path(source).name == "Cargo.lock" and resolved and severity == "unknown":
+            if (identifier, package) in OPTIONAL_RUST_PACKAGES and package not in resolved:
+                display = "Locked only (inactive)"
+                severity = "inactive"
+            elif package in resolved:
+                expiry = maintenance_review(package, vulnerability, date.today())
+                if expiry:
+                    display = f"Unmaintained (review through {expiry})"
+                    severity = "maintenance"
+                    print(f"::warning::{identifier} {package} is unmaintained, review by {expiry}")
         lines.append(f"| {display} | `{identifier}` | `{package}` | `{source}` |")
         if blocking and severity in {"high", "critical", "unknown"}:
             has_blockers = True
@@ -205,6 +271,7 @@ def _write_summary(lines: list[str]) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--shipping", type=Path, required=True)
+    parser.add_argument("--cargo-metadata", type=Path)
     parser.add_argument("--oracle", type=Path)
     parser.add_argument("--config", type=Path, default=Path("osv-scanner.toml"))
     arguments = parser.parse_args()
@@ -215,7 +282,10 @@ def main() -> int:
             print(f"OSV_POLICY_ERROR: {error}", file=sys.stderr)
         return 1
 
-    lines, has_blockers = summarize(arguments.shipping, "Shipping dependency scan", True)
+    resolved = resolved_rust_packages(arguments.cargo_metadata) if arguments.cargo_metadata else None
+    lines, has_blockers = summarize(
+        arguments.shipping, "Shipping dependency scan", True, resolved=resolved
+    )
     if arguments.oracle:
         oracle_lines, _ = summarize(arguments.oracle, "Archived Go oracle scan", False)
         lines.extend(oracle_lines)
