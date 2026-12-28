@@ -1771,8 +1771,17 @@ impl DataPlaneRuntime {
         self.cancel_immediately();
         if let Some(mut gate) = self.gate.take() {
             gate.driver.cancel();
-            gate.frontend.shutdown().await;
-            gate.driver.shutdown().await;
+            // Both sides have already received cancellation and own separate
+            // task trees. Join their cleanup together, while keeping the
+            // underlying runtime shutdown after the Gate has been released.
+            let GateRuntime {
+                frontend,
+                driver,
+                ..
+            } = *gate;
+            let mut frontend = frontend;
+            let mut driver = driver;
+            let (_, _) = tokio::join!(frontend.shutdown(), driver.shutdown());
         }
         match &mut self.inner {
             RuntimeInner::ConnectIp(r) => r.shutdown().await,
