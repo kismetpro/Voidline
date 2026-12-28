@@ -61,10 +61,16 @@ HOST_LIBRARIES = frozenset(
 DESKTOP_FALLBACKS = frozenset(
     {"libwayland-client.so.0", "libwayland-cursor.so.0", "libwayland-egl.so.1", "libepoxy.so.0"}
 )
-SERVICE_FILES = (
-    "usr/lib/voidline/usque-agent",
+# Fedora labels /usr/lib as library data. A systemd daemon belongs under
+# libexec so that the distribution applies its normal service transition.
+AGENT_FILE = "usr/libexec/voidline/usque-agent"
+SERVICE_EXECUTABLES = (
+    AGENT_FILE,
     "usr/lib/voidline/usque-engine",
     "usr/lib/voidline/usque-update",
+)
+SERVICE_FILES = (
+    *SERVICE_EXECUTABLES,
     "usr/lib/systemd/system/voidline-agent.service",
     "usr/share/polkit-1/actions/io.github.kismetpro.voidline.policy",
 )
@@ -152,26 +158,29 @@ def inspect_elf(path: Path, architecture: str) -> dict[str, object]:
     return {"path": path.name, "needed": re.findall(r"\(NEEDED\).*\[([^]]+)\]", dynamic)}
 
 
-def inspect_bundle(directory: Path, architecture: str) -> list[dict[str, object]]:
+def inspect_bundle(root: Path, architecture: str) -> list[dict[str, object]]:
+    directory = root / "usr/lib/voidline"
+    agent = root / AGENT_FILE
     required = [
         directory / name
         for name in (
             "usque",
             "usque-engine",
-            "usque-agent",
             "usque-update",
             "lib/libflutter_linux_gtk.so",
             "lib/libapp.so",
             "data/icudtl.dat",
         )
     ]
-    if not all(path.is_file() and not path.is_symlink() for path in required):
+    if not all(path.is_file() and not path.is_symlink() for path in [agent, *required]):
         raise ValueError("Linux release bundle is incomplete")
+    if not agent.stat().st_mode & stat.S_IXUSR or (directory / "usque-agent").exists():
+        raise ValueError("Linux Agent must be an executable under libexec only")
     if (directory / "usque_ui_preview").exists() or (
         directory / "data/flutter_assets/kernel_blob.bin"
     ).exists():
         raise ValueError("Preview/debug content must not enter a production package")
-    reports = []
+    reports = [inspect_elf(agent, architecture)]
     for path in sorted(directory.rglob("*")):
         if path.is_symlink():
             if not path.resolve().is_relative_to(directory.resolve()):
@@ -466,7 +475,7 @@ def inspect_archive(root: Path, archive: Path, architecture: str, package_format
             raise ValueError("Unsupported package archive")
         if payload_inventory(extracted) != expected:
             raise ValueError(f"{package_format} content differs from staged input")
-        inspect_bundle(extracted / "usr/lib/voidline", architecture)
+        inspect_bundle(extracted, architecture)
 
 
 def write(path: Path, text: str, mode: int = 0o644) -> None:
@@ -537,7 +546,7 @@ if "{version}" != "0.0.0" and installed_version > release_version("{version}"):
     raise SystemExit("Voidline version rollback is not supported")
 PY
   /usr/lib/voidline/usque-update --prepare-remove
-elif [ -e /usr/lib/voidline/usque-agent ]; then
+elif [ -e /{AGENT_FILE} ] || [ -e /usr/lib/voidline/usque-agent ]; then
   echo 'Unrecognized Voidline installation; refusing to overwrite it.' >&2
   exit 1
 fi
@@ -797,9 +806,9 @@ def build(args: argparse.Namespace) -> None:
         root = temporary / "root"
         payload = root / "usr/lib/voidline"
         shutil.copytree(args.bundle, payload)
-        for name in ("usque-engine", "usque-agent", "usque-update"):
-            install_file(args.rust / name, payload / name, 0o755)
-        report = inspect_bundle(payload, args.architecture)
+        for target in SERVICE_EXECUTABLES:
+            install_file(args.rust / Path(target).name, root / target, 0o755)
+        report = inspect_bundle(root, args.architecture)
         write(
             args.output / f"linux-{args.architecture}-elf.json", json.dumps(report, indent=2) + "\n"
         )
@@ -873,7 +882,7 @@ def build(args: argparse.Namespace) -> None:
         )
         if payload_inventory(extracted_appdir) != payload_inventory(appdir):
             raise ValueError("AppImage content differs from staged input")
-        inspect_bundle(extracted_appdir / "usr/lib/voidline", args.architecture)
+        inspect_bundle(extracted_appdir, args.architecture)
         check_appimage_search_path(extracted_appdir / "usr/lib/voidline")
         # Only AppImage needs the service bootstrap manifests at its root.
         (root / "linux-service-manifest.json").unlink()

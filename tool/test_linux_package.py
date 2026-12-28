@@ -80,6 +80,35 @@ class LinuxPackageTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 linux_package.inspect_bundle(Path(directory), "amd64")
 
+    def test_bundle_checks_libexec_agent_instead_of_library_copy(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            payload = root / "usr/lib/voidline"
+            for name in (
+                "usque",
+                "usque-engine",
+                "usque-update",
+                "lib/libflutter_linux_gtk.so",
+                "lib/libapp.so",
+                "data/icudtl.dat",
+            ):
+                linux_package.write(payload / name, "fixture")
+            agent = root / linux_package.AGENT_FILE
+            old = payload / "usque-agent"
+            linux_package.write(old, "fixture", 0o755)
+            with self.assertRaisesRegex(ValueError, "incomplete"):
+                linux_package.inspect_bundle(root, "amd64")
+            linux_package.write(agent, "fixture", 0o755)
+            with self.assertRaisesRegex(ValueError, "libexec"):
+                linux_package.inspect_bundle(root, "amd64")
+            old.unlink()
+            with patch.object(linux_package, "inspect_elf") as inspect:
+                linux_package.inspect_bundle(root, "amd64")
+                inspect.assert_called_once_with(agent, "amd64")
+            agent.chmod(0o644)
+            with self.assertRaisesRegex(ValueError, "libexec"):
+                linux_package.inspect_bundle(root, "amd64")
+
     def test_library_closure_records_every_distribution_source_and_excludes_host_glibc(
         self,
     ) -> None:
@@ -405,7 +434,11 @@ class LinuxPackageTests(unittest.TestCase):
 
     def test_host_install_provisions_a_separate_tun_service(self) -> None:
         unit = (linux_package.ROOT / "packaging/linux/voidline-agent.service").read_text()
-        self.assertIn("ExecStart=/usr/lib/voidline/usque-agent --service", unit)
+        self.assertEqual(linux_package.AGENT_FILE, "usr/libexec/voidline/usque-agent")
+        self.assertIn(linux_package.AGENT_FILE, linux_package.SERVICE_EXECUTABLES)
+        self.assertIn(linux_package.AGENT_FILE, linux_package.SERVICE_FILES)
+        self.assertIn(f"ExecStart=/{linux_package.AGENT_FILE} --service", unit)
+        self.assertNotIn("SELinuxContext=", unit)
         self.assertIn("DeviceAllow=/dev/net/tun rw", unit)
         self.assertIn("NoNewPrivileges=yes", unit)
         self.assertIn("RuntimeDirectory=voidline", unit)

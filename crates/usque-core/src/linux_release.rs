@@ -15,10 +15,17 @@ pub const MAX_MANIFEST_BYTES: usize = 64 * 1024;
 pub const MAX_PACKAGE_BYTES: u64 = 512 * 1024 * 1024;
 pub const PROTOCOL_VERSION: u32 = 3;
 pub const INSTALL_FORMATS: [&str; 3] = ["AppImage", "deb", "rpm"];
-pub const SERVICE_FILES: [&str; 5] = [
-    "usr/lib/voidline/usque-agent",
+pub const AGENT_PATH: &str = "/usr/libexec/voidline/usque-agent";
+pub const SERVICE_EXECUTABLES: [&str; 3] = [
+    // Signed manifest entries are relative to the installation root.
+    AGENT_PATH.split_at(1).1,
     "usr/lib/voidline/usque-engine",
     "usr/lib/voidline/usque-update",
+];
+pub const SERVICE_FILES: [&str; 5] = [
+    SERVICE_EXECUTABLES[0],
+    SERVICE_EXECUTABLES[1],
+    SERVICE_EXECUTABLES[2],
     "usr/lib/systemd/system/voidline-agent.service",
     "usr/share/polkit-1/actions/io.github.kismetpro.voidline.policy",
 ];

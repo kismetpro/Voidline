@@ -48,7 +48,7 @@ pub(crate) fn observe() -> Observation {
         ostree: Path::new("/run/ostree-booted").try_exists().ok(),
         installation,
         compatible_record,
-        agent_file: present("/usr/lib/voidline/usque-agent", |m| {
+        agent_file: present(linux_release::AGENT_PATH, |m| {
             m.is_file() && m.mode() & 0o022 == 0 && m.mode() & 0o111 != 0
         }),
         runtime_directory,

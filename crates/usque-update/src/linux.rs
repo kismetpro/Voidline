@@ -91,7 +91,7 @@ pub fn run() -> Result<(), Error> {
         require_root()?;
         let record = linux_release::read_install_record()?.ok_or(Error::Installation)?;
         record.validate()?;
-        root_command("/usr/lib/voidline/usque-agent", &["--validate-only"])?;
+        root_command(linux_release::AGENT_PATH, &["--validate-only"])?;
         return maintain_existing(true, false, false);
     }
     if args.prepare_remove || args.remove_service {
@@ -309,7 +309,7 @@ fn recover_service(
     // A package manager may have restarted the old unit after a failed
     // pre-removal hook. Its live Agent owns the same lock as --recover-state.
     run("/usr/bin/systemctl", &["stop", AGENT_SERVICE])?;
-    run("/usr/lib/voidline/usque-agent", &["--recover-state"])?;
+    run(linux_release::AGENT_PATH, &["--recover-state"])?;
     if restart {
         run("/usr/bin/systemctl", &["start", AGENT_SERVICE])?;
     }
@@ -544,7 +544,7 @@ fn publish_service(
 ) -> Result<(), Error> {
     let staging = transaction.stage_path();
     for (index, entry) in manifest.entries.iter().enumerate() {
-        let mode = if entry.name.starts_with("usr/lib/voidline/") {
+        let mode = if linux_release::SERVICE_EXECUTABLES.contains(&entry.name.as_str()) {
             0o755
         } else {
             0o644
@@ -728,7 +728,7 @@ mod tests {
                     ["stop" | "start", "voidline-agent.service"] => {
                         assert_eq!(program, "/usr/bin/systemctl");
                     }
-                    ["--recover-state"] => assert_eq!(program, "/usr/lib/voidline/usque-agent"),
+                    ["--recover-state"] => assert_eq!(program, "/usr/libexec/voidline/usque-agent"),
                     _ => panic!("unexpected service operation"),
                 }
                 calls.push(args[0].to_owned());

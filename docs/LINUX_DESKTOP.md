@@ -63,6 +63,17 @@ setcap on the GUI/Engine, or a desktop-wide DNS permission. Installing the
 service does not connect a VPN. A standalone AppImage still requires explicit
 approval to install the service. Repair and package changes are privileged.
 
+### SELinux hosts
+
+The systemd unit starts `/usr/libexec/voidline/usque-agent` directly. On
+Fedora, installing the daemon under `/usr/lib` instead can label it `lib_t`
+and leave it in the `init_t` domain, which cannot open `/dev/net/tun`.
+If the audit log reports that denial, install the corrected package and check
+`systemctl show voidline-agent.service -p ExecStart` and
+`matchpathcon -V /usr/libexec/voidline/usque-agent`. Restarting an old unit
+alone does not change its executable label. Keep SELinux enforcing; no local
+policy exception, `setcap` or permission change to `/dev/net/tun` is needed.
+
 ### Moving from a package named usque
 
 The `voidline` package has its own Agent, installation record, configuration
@@ -106,9 +117,14 @@ can perform account and local-proxy work without copying a service into the
 system. Use **Background service → Install service** in setup or
 Settings to authorize the privileged service installation. Cancelled
 authorization leaves the action available to retry. The installed service runs
-from `/usr/lib/voidline`, never the temporary AppImage mount. Restart Usque after
-installing or repairing the service so the desktop selects the matching,
-trusted Engine from that fixed directory.
+from `/usr/libexec/voidline`, never the temporary AppImage mount. Restart
+Voidline after installing or repairing the service so the desktop selects the
+matching trusted Engine from `/usr/lib/voidline`.
+
+If a previous AppImage installed its Agent under `/usr/lib/voidline`, remove
+that service using the old version while disconnected, then install the new
+service from the verified AppImage. The old helper's signed file allowlist
+does not include the new `libexec` path.
 
 AppImage service setup requires the host nftables utility, systemd D-Bus tools
 and libsecret runtime library. Install the distribution packages `nftables`,

@@ -5,7 +5,7 @@ Before=network.target
 
 [Service]
 Type=simple
-ExecStart=/usr/lib/voidline/usque-agent --service
+ExecStart=/usr/libexec/voidline/usque-agent --service
 Restart=always
 RestartSec=2
 TimeoutStopSec=30
