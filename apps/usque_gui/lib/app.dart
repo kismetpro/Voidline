@@ -53,7 +53,10 @@ class _UsqueBootstrapState extends State<UsqueBootstrap>
     with WidgetsBindingObserver {
   late final AppController controller;
   late final PlatformShellBridge shellBridge;
-  bool _waitingForFirstShow = defaultTargetPlatform == TargetPlatform.windows;
+  bool _waitingForFirstShow =
+      defaultTargetPlatform == TargetPlatform.windows ||
+      defaultTargetPlatform == TargetPlatform.macOS ||
+      defaultTargetPlatform == TargetPlatform.linux;
 
   @override
   void initState() {
@@ -65,8 +68,7 @@ class _UsqueBootstrapState extends State<UsqueBootstrap>
     controller.noteSystemLocale(
       WidgetsBinding.instance.platformDispatcher.locale,
     );
-    if (defaultTargetPlatform == TargetPlatform.windows ||
-        defaultTargetPlatform == TargetPlatform.macOS) {
+    if (_waitingForFirstShow) {
       // The native visibility query also covers an initially hidden --background
       // launch, before Flutter has received any window lifecycle transition.
       controller.setUiVisible(false);
@@ -142,7 +144,7 @@ class _UsqueBootstrapState extends State<UsqueBootstrap>
           uiVisible: controller.uiVisible,
         ),
         builder: (context, view) {
-          // A Windows tray launch needs the controller and platform bridge,
+          // A desktop tray launch needs the controller and platform bridge,
           // but no tabs yet. Once opened, retain navigation and unsaved edits
           // across subsequent hides.
           if (view.uiVisible) _waitingForFirstShow = false;

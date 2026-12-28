@@ -57,6 +57,29 @@ class _DesktopEngine extends EventEngineClient {
   }
 }
 
+class _PendingPreferences extends _DesktopEngine {
+  final reading = Completer<void>();
+  final preferences = Completer<PlatformPreferences>();
+  final trayWrite = Completer<void>();
+  final loginWrite = Completer<void>();
+  int loginWrites = 0;
+
+  @override
+  Future<PlatformPreferences> platformPreferences() {
+    reading.complete();
+    return preferences.future;
+  }
+
+  @override
+  Future<void> setCloseToTray(bool enabled) => trayWrite.future;
+
+  @override
+  Future<void> setStartOnBoot(bool enabled) {
+    loginWrites++;
+    return loginWrite.future;
+  }
+}
+
 const _channel = MethodChannel('io.github.kismetpro.voidline/engine');
 
 Future<void> _nativeVisibility(WidgetTester tester, bool visible) {
@@ -77,6 +100,66 @@ void main() {
       'onboarding_complete': true,
       'update_checks_enabled': false,
     });
+  });
+
+  test(
+    'a lost tray overrides stale startup preferences and pending writes',
+    () async {
+      final engine = _PendingPreferences();
+      final app = AppController(engine);
+      addTearDown(app.dispose);
+      final startup = app.initialize();
+      await engine.reading.future;
+      app.noteTrayAvailability(false);
+      engine.preferences.complete(const PlatformPreferences());
+      await startup;
+      expect(app.trayAvailable, isFalse);
+      expect(app.closeToTray, isFalse);
+      app.noteTrayAvailability(true, closeToTray: false);
+      final saving = app.setCloseToTray(true);
+      expect(app.closeToTrayBusy, isTrue);
+      expect(app.closeToTray, isFalse);
+      app.noteTrayAvailability(false);
+      engine.trayWrite.complete();
+      await saving;
+      expect(app.closeToTray, isFalse);
+      expect(app.closeToTrayBusy, isFalse);
+      app.noteTrayAvailability(true, closeToTray: true);
+      expect(app.closeToTray, isTrue);
+    },
+  );
+
+  test(
+    'login startup changes only after a single successful native write',
+    () async {
+      final engine = _PendingPreferences();
+      final app = AppController(engine);
+      addTearDown(app.dispose);
+      engine.preferences.complete(const PlatformPreferences());
+      await app.initialize();
+      final saving = app.setStartOnBoot(true);
+      await app.setStartOnBoot(true);
+      expect(engine.loginWrites, 1);
+      expect(app.startOnBootBusy, isTrue);
+      expect(app.startOnBoot, isFalse);
+      engine.loginWrite.complete();
+      await saving;
+      expect(app.startOnBoot, isTrue);
+      expect(app.startOnBootBusy, isFalse);
+      expect(engine.calls, isNot(contains('connect')));
+    },
+  );
+
+  test('background startup never toggles off a live connection', () async {
+    final engine = _DesktopEngine()
+      ..current = const EngineSnapshot(phase: ConnectionPhase.connected);
+    final app = AppController(engine);
+    addTearDown(app.dispose);
+    await app.initialize();
+    await app.connectOrDisconnect(background: true);
+    expect(engine.calls, isNot(contains('disconnect')));
+    expect(engine.calls, isNot(contains('connect')));
+    expect(app.snapshot.isConnected, isTrue);
   });
 
   testWidgets('hidden desktop retains control events and user operations', (

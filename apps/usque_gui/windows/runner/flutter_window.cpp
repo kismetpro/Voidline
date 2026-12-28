@@ -218,6 +218,7 @@ constexpr UINT kTrayDisconnectExit = 41003;
 constexpr UINT kTrayTunnel = 41005;
 constexpr UINT kTraySystemProxy = 41006;
 constexpr UINT kTrayStopTunnelHosts = 41007;
+constexpr UINT kTraySettings = 41008;
 constexpr wchar_t kCloseToTrayValue[] = L"CloseToTray";
 std::atomic<uint64_t> g_engine_event_generation = 0;
 const UINT kTaskbarCreated = ::RegisterWindowMessageW(L"TaskbarCreated");
@@ -721,7 +722,9 @@ bool FlutterWindow::OnCreate() {
           preferences[flutter::EncodableValue("start_on_boot")] =
               flutter::EncodableValue(usque::shell::IsStartOnLoginEnabled());
           preferences[flutter::EncodableValue("close_to_tray")] =
-              flutter::EncodableValue(close_to_tray_);
+              flutter::EncodableValue(close_to_tray_ && tray_icon_added_);
+          preferences[flutter::EncodableValue("tray_available")] =
+              flutter::EncodableValue(tray_icon_added_);
           result->Success(flutter::EncodableValue(preferences));
           return;
         }
@@ -796,6 +799,10 @@ bool FlutterWindow::OnCreate() {
             return;
           }
           const bool enabled = std::get<bool>(iterator->second);
+          if (enabled && call.method_name() == "setCloseToTray" && !tray_icon_added_) {
+            result->Error("TRAY_UNAVAILABLE", "The notification area is unavailable.");
+            return;
+          }
           const bool saved = call.method_name() == "setStartOnBoot"
                                  ? usque::shell::SetStartOnLogin(enabled)
                                  : WriteCloseToTray(enabled);
@@ -851,6 +858,7 @@ bool FlutterWindow::OnCreate() {
                    std::get<bool>(iterator->second);
           };
           assign_label(tray_open_, "open");
+          assign_label(tray_settings_, "settings");
           assign_label(tray_connect_, "connect");
           assign_label(tray_disconnect_, "disconnect");
           assign_label(tray_exit_, "disconnect_exit");
@@ -981,7 +989,7 @@ bool FlutterWindow::OnCreate() {
 
   RememberNormalBounds();
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
-    if (start_hidden_) return;
+    if (start_hidden_ && tray_icon_added_) return;
     if (pending_maximize_) {
       pending_maximize_ = false;
       ::ShowWindow(GetHandle(), SW_SHOWMAXIMIZED);
@@ -1185,6 +1193,9 @@ void FlutterWindow::ShowTrayMenu() {
   ::AppendMenuW(menu, MF_STRING | MF_DISABLED, 0, tray_status_.c_str());
   ::AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
   ::AppendMenuW(menu, MF_STRING, kTrayOpen, tray_open_.c_str());
+  if (!tray_settings_.empty()) {
+    ::AppendMenuW(menu, MF_STRING, kTraySettings, tray_settings_.c_str());
+  }
   ::AppendMenuW(menu,
                 MF_STRING |
                     (tray_connection_enabled_ ? MF_ENABLED : MF_GRAYED),
@@ -1225,6 +1236,9 @@ void FlutterWindow::ShowTrayMenu() {
   ::DestroyMenu(menu);
   if (command == kTrayOpen) {
     ShowAndActivate();
+  } else if (command == kTraySettings && engine_channel_) {
+    ShowAndActivate();
+    engine_channel_->InvokeMethod("openSettings", nullptr);
   } else if (command == kTrayToggle && tray_connection_enabled_) {
     InvokeTrayCommand("toggle", false);
   } else if (command == kTrayTunnel) {
@@ -1245,15 +1259,28 @@ void FlutterWindow::InvokeTrayCommand(const std::string& command,
   engine_channel_->InvokeMethod(
       "trayCommand", std::make_unique<flutter::EncodableValue>(command),
       std::make_unique<flutter::MethodResultFunctions<flutter::EncodableValue>>(
-          [this, exit_on_success](const flutter::EncodableValue*) {
-            if (exit_on_success) {
-              force_exit_ = true;
-              ::PostMessageW(GetHandle(), WM_CLOSE, 0, 0);
+          [this, exit_on_success](const flutter::EncodableValue* reply) {
+            if (!exit_on_success) return;
+            const auto* map = reply ? std::get_if<flutter::EncodableMap>(reply) : nullptr;
+            if (map) {
+              const auto it = map->find(flutter::EncodableValue("cleanup_complete"));
+              const bool* complete = it == map->end() ? nullptr : std::get_if<bool>(&it->second);
+              if (complete && *complete) {
+                force_exit_ = true;
+                ::PostMessageW(GetHandle(), WM_CLOSE, 0, 0);
+                return;
+              }
             }
+            exit_pending_ = false;
+            ShowAndActivate();
           },
-          [this](const std::string&, const std::string&,
-                 const flutter::EncodableValue*) { exit_pending_ = false; },
-          [this]() { exit_pending_ = false; }));
+          [this, exit_on_success](const std::string&, const std::string&,
+                 const flutter::EncodableValue*) {
+            if (exit_on_success) { exit_pending_ = false; ShowAndActivate(); }
+          },
+          [this, exit_on_success]() {
+            if (exit_on_success) { exit_pending_ = false; ShowAndActivate(); }
+          }));
 }
 
 void FlutterWindow::RequestDisconnectAndExit() {
@@ -1344,6 +1371,16 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     // Explorer restarted and forgot the icon; the cached images stay valid.
     tray_icon_added_ = false;
     AddTrayIcon();
+    if (engine_channel_) {
+      flutter::EncodableMap availability;
+      availability[flutter::EncodableValue("available")] =
+          flutter::EncodableValue(tray_icon_added_);
+      availability[flutter::EncodableValue("close_to_tray")] =
+          flutter::EncodableValue(tray_icon_added_ && close_to_tray_);
+      engine_channel_->InvokeMethod("trayAvailabilityChanged",
+          std::make_unique<flutter::EncodableValue>(availability));
+    }
+    if (!tray_icon_added_ && !::IsWindowVisible(hwnd)) ShowAndActivate();
     return 0;
   }
 
@@ -1428,7 +1465,7 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       if (force_exit_) {
         break;
       }
-      if (close_to_tray_) {
+      if (close_to_tray_ && tray_icon_added_) {
         ::ShowWindow(hwnd, SW_HIDE);
         return 0;
       }

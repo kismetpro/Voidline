@@ -10,6 +10,7 @@ inline constexpr int kUsqueDefaultWindowHeight = 800;
 
 void usque_register_desktop_shell(GtkApplication* application, GtkWindow* window,
                                    FlBinaryMessenger* messenger);
+void usque_desktop_background_start();
 void usque_desktop_open_uri(const char* uri);
 
 #endif

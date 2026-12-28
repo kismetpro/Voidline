@@ -16,6 +16,7 @@ class PlatformShellBridge {
   PlatformShellBridge(this._controller) {
     _channel.setMethodCallHandler(_handleMethod);
     if (defaultTargetPlatform == TargetPlatform.windows ||
+        defaultTargetPlatform == TargetPlatform.linux ||
         defaultTargetPlatform == TargetPlatform.macOS) {
       unawaited(_readWindowVisibility());
     }

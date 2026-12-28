@@ -83,10 +83,12 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   const DWORD mutex_status = ::GetLastError();
   const auto forwarded_callback =
       ExtractZeroTrustCallbackArgument(command_line_arguments);
+  const bool start_hidden = !forwarded_callback.has_value() &&
+                            HasArgument(command_line_arguments, "--background");
   if (mutex_status == ERROR_ALREADY_EXISTS) {
     HWND existing =
         ::FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW", L"Voidline");
-    if (existing != nullptr) {
+    if (existing != nullptr && !start_hidden) {
       // SW_RESTORE would also un-maximize a window hidden in the tray.
       ::ShowWindow(existing, ::IsIconic(existing) ? SW_RESTORE : SW_SHOW);
       ::SetForegroundWindow(existing);
@@ -98,9 +100,6 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     ::CoUninitialize();
     return EXIT_SUCCESS;
   }
-
-  const bool start_hidden =
-      HasArgument(command_line_arguments, "--background");
 
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 

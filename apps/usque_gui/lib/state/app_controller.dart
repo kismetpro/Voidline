@@ -1562,11 +1562,14 @@ class AppController extends ChangeNotifier {
       // A launcher shortcut is optional and must not block initialization.
     }
     try {
+      final revision = _trayRevision;
       final platformPreferences = await _engine.platformPreferences();
       if (_disposed || dataGeneration != _dataGeneration) return;
       startOnBoot = platformPreferences.startOnBoot;
-      closeToTray = platformPreferences.closeToTray;
-      trayAvailable = platformPreferences.trayAvailable;
+      if (revision == _trayRevision) {
+        trayAvailable = platformPreferences.trayAvailable;
+        closeToTray = trayAvailable && platformPreferences.closeToTray;
+      }
       hideFromRecents = platformPreferences.hideFromRecents;
       hideFromRecentsKnown = true;
     } on Object {

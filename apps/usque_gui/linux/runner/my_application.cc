@@ -25,6 +25,12 @@ G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 // Called when first Flutter frame received.
 static void first_frame_cb(MyApplication* self, FlView* view) {
   usque_startup_mark(2);
+#ifndef USQUE_PREVIEW
+  if (g_strcmp0(self->dart_entrypoint_arguments[0], "--background") == 0) {
+    usque_desktop_background_start();
+    return;
+  }
+#endif
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
 }
 
@@ -115,6 +121,11 @@ static gboolean my_application_local_command_line(GApplication* application,
     return TRUE;
   }
 
+  if (g_application_get_is_remote(application) &&
+      g_strcmp0((*arguments)[1], "--background") == 0) {
+    *exit_status = 0;
+    return TRUE;
+  }
   if ((*arguments)[1] != nullptr && g_str_has_prefix((*arguments)[1], "com.cloudflare.warp://")) {
     g_autoptr(GFile) uri = g_file_new_for_uri((*arguments)[1]);
     GFile* files[] = {uri};

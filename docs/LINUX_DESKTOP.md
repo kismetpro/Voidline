@@ -118,7 +118,7 @@ system. Use **Background service → Install service** in setup or
 Settings to authorize the privileged service installation. Cancelled
 authorization leaves the action available to retry. The installed service runs
 from `/usr/libexec/voidline`, never the temporary AppImage mount. Restart
-Voidline after installing or repairing the service so the desktop selects the
+Voidline after installing the service so the desktop selects the
 matching trusted Engine from `/usr/lib/voidline`.
 
 If a previous AppImage installed its Agent under `/usr/lib/voidline`, remove
@@ -143,8 +143,7 @@ Without FUSE, extract the verified AppImage as the normal user and start
 `squashfs-root/AppRun`. It exports the same application directory used for the
 service payload. Automatic replacement of an extracted directory is not an
 AppImage update: download and verify the new image, extract it to a new
-directory and use the service repair/install flow when a version mismatch is
-reported.
+directory and use **Install service** when a version mismatch is reported.
 
 Do not mix AppImage service installations, deb and rpm. The protected
 `/etc/voidline/install.json` record identifies the format, architecture, protocol,
@@ -177,8 +176,16 @@ native desktop responsiveness without a matching real-session check.
 Configuration, cache and logs use the user's XDG directories. The GUI and
 Engine communicate in a private `0700` directory below `XDG_RUNTIME_DIR`, with
 `0600` sockets and authenticated peer credentials. Another user cannot use that
-control channel. Login autostart is a current-user desktop entry; auto-connect
-occurs only after the application starts and credentials are available.
+control channel. **Settings → Application** has three independent preferences:
+
+- Login startup creates a current-user desktop entry with `--background`.
+  If the tray host is not ready soon after launch, the window opens instead.
+  Re-enable an older login entry to add the background flag.
+- Auto-connect is opt-in for the current account. Changing it does not start
+  a connection. At startup it waits for credentials and the Engine snapshot;
+  an existing session or pending cleanup is never toggled off.
+- Closing to the tray keeps the Engine running. Use **Disconnect and exit**
+  to stop it. If cleanup is not confirmed, the window reopens.
 
 Start Voidline as the desktop user, not as root or with `sudo`. The Agent rejects
 an Engine running as root, so the window reports this, or a session without an
@@ -358,7 +365,7 @@ with the official key.
 | --- | --- |
 | IPC peer/FD ownership, frame limits, stale operations and multi-user conflicts | Deterministic tests with temporary sockets and injected backends |
 | Recovery ordering, corrupt journals, DNS/proxy external changes | Deterministic failure injection; native restoration still needs an isolated VM |
-| Keyring cancellation, tray loss, service repair UX and signed updates | Unit/widget/native socket fixtures; desktop-session integration is separate |
+| Keyring cancellation, tray loss, service installation UX and signed updates | Unit/widget/native socket fixtures; desktop-session integration is separate |
 | amd64 and arm64 × AppImage/deb/rpm | Native baseline builds and package inspections for both architectures |
 | Real installation, upgrade, uninstall, crash, reboot, sleep and network changes | `usque-linux-snapshot-vm`, with snapshot and independent management channel |
 | IPv4/IPv6/DNS/Kill Switch/DIRECT leak claims | Independent network observer and the exact candidate |

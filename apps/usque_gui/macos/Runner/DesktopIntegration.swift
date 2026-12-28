@@ -1,5 +1,6 @@
 import AuthenticationServices
 import Cocoa
+import CoreServices
 import FlutterMacOS
 import ServiceManagement
 import UniformTypeIdentifiers
@@ -56,6 +57,19 @@ final class DesktopIntegration: NSObject, NSWindowDelegate, UNUserNotificationCe
     }
     channel.setMethodCallHandler { [weak self] call, result in self?.handle(call, result: result) }
     installStatusItem()
+    observers.append(NotificationCenter.default.addObserver(
+      forName: NSApplication.didFinishLaunchingNotification, object: NSApp, queue: .main
+    ) { [weak self] _ in
+      // SMAppService launches the main bundle without custom arguments. Never
+      // mistake an ordinary Dock/Finder launch for a login item.
+      guard let self, self.trayAvailable,
+        let event = NSAppleEventManager.shared().currentAppleEvent,
+        event.eventID == AEEventID(kAEOpenApplication),
+        event.paramDescriptor(forKeyword: AEKeyword(keyAEPropData))?.enumCodeValue == OSType(keyAELaunchedAsLogInItem)
+      else { return }
+      self.window?.orderOut(nil)
+      self.publishVisibility()
+    })
     localizeMainMenu()
     installSettingsMenu()
     UNUserNotificationCenter.current().delegate = self
@@ -73,6 +87,8 @@ final class DesktopIntegration: NSObject, NSWindowDelegate, UNUserNotificationCe
     for observer in observers { NotificationCenter.default.removeObserver(observer) }
     if let statusItem { NSStatusBar.system.removeStatusItem(statusItem) }
   }
+
+  private var trayAvailable: Bool { statusItem?.isVisible == true && statusItem?.button != nil }
 
   var visible: Bool { window?.isVisible == true && window?.isMiniaturized != true && !NSApp.isHidden }
 
@@ -120,7 +136,7 @@ final class DesktopIntegration: NSObject, NSWindowDelegate, UNUserNotificationCe
   }
 
   func windowShouldClose(_ sender: NSWindow) -> Bool {
-    if defaults.bool(forKey: closePreference), statusItem != nil {
+    if defaults.bool(forKey: closePreference), trayAvailable {
       sender.orderOut(nil)
       publishVisibility()
     } else {
@@ -192,12 +208,16 @@ final class DesktopIntegration: NSObject, NSWindowDelegate, UNUserNotificationCe
     case "platformPreferences":
       result([
         "start_on_boot": SMAppService.mainApp.status == .enabled,
-        "close_to_tray": defaults.bool(forKey: closePreference),
-        "tray_available": statusItem != nil,
+        "close_to_tray": trayAvailable && defaults.bool(forKey: closePreference),
+        "tray_available": trayAvailable,
         "login_approval_required": SMAppService.mainApp.status == .requiresApproval,
       ])
     case "setCloseToTray":
       guard let enabled = values?["enabled"] as? Bool else { invalid(result); return }
+      guard !enabled || trayAvailable else {
+        result(FlutterError(code: "TRAY_UNAVAILABLE", message: nil, details: nil))
+        return
+      }
       defaults.set(enabled, forKey: closePreference)
       result(nil)
     case "setStartOnBoot":
@@ -211,10 +231,13 @@ final class DesktopIntegration: NSObject, NSWindowDelegate, UNUserNotificationCe
         }
       }
       do {
-        if enabled && SMAppService.mainApp.status != .enabled { try SMAppService.mainApp.register() }
-        else if !enabled && SMAppService.mainApp.status != .notRegistered { try SMAppService.mainApp.unregister() }
+        let status = SMAppService.mainApp.status
+        if enabled && status != .enabled && status != .requiresApproval { try SMAppService.mainApp.register() }
+        else if !enabled && status != .notRegistered { try SMAppService.mainApp.unregister() }
         if enabled && SMAppService.mainApp.status == .requiresApproval {
           result(FlutterError(code: "MACOS_LOGIN_APPROVAL_REQUIRED", message: text("Approve Voidline in Login Items, then retry."), details: nil))
+        } else if (SMAppService.mainApp.status == .enabled) != enabled {
+          throw CocoaError(.fileWriteUnknown)
         } else { result(nil) }
       } catch {
         result(FlutterError(code: "MACOS_LOGIN_ITEM_FAILED", message: text("macOS could not change the login item. Retry in System Settings."), details: nil))
@@ -348,6 +371,7 @@ final class DesktopIntegration: NSObject, NSWindowDelegate, UNUserNotificationCe
     menu.addItem(status)
     menu.addItem(.separator())
     menu.addItem(item(tray.open, #selector(openWindow)))
+    menu.addItem(item(tray.settings, #selector(openSettings)))
     let connection = item(tray.connected ? tray.disconnect : tray.connect, #selector(toggleConnection))
     connection.isEnabled = tray.connectionEnabled
     menu.addItem(connection)

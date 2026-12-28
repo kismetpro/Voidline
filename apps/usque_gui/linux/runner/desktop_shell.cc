@@ -53,6 +53,10 @@ struct Shell {
   bool tray_available = false;
   bool watcher_present = false;
   bool close_to_tray = false;
+  bool quit_pending = false;
+  bool tray_registered = false;
+  guint watcher_generation = 0;
+  guint host_query = 0;
   UsqueTrayActivation tray_activation;
 #ifdef USQUE_XDG_ACTIVATION
   UsqueWaylandActivation wayland_activation;
@@ -180,7 +184,10 @@ std::string autostart_path() {
 bool start_on_boot() {
   g_autoptr(GKeyFile) file = g_key_file_new();
   return g_key_file_load_from_file(file, autostart_path().c_str(), G_KEY_FILE_NONE, nullptr) &&
-         !g_key_file_get_boolean(file, "Desktop Entry", "Hidden", nullptr);
+         g_key_file_has_key(file, "Desktop Entry", "Exec", nullptr) &&
+         !g_key_file_get_boolean(file, "Desktop Entry", "Hidden", nullptr) &&
+         (!g_key_file_has_key(file, "Desktop Entry", "X-GNOME-Autostart-enabled", nullptr) ||
+          g_key_file_get_boolean(file, "Desktop Entry", "X-GNOME-Autostart-enabled", nullptr));
 }
 
 bool trusted_file(const char* path, bool executable = false) {
@@ -219,21 +226,29 @@ bool compatible_record(FlValue* record) {
          trusted_file("/usr/lib/voidline/usque-engine", true);
 }
 
+void show_window(Shell* self, const std::string& activation = {});
+
 void quit_finished(GObject* source, GAsyncResult* result, gpointer data) {
-  // Engine owns privileged cleanup. Closing the GUI also triggers parent-death
-  // recovery if the explicit disconnect acknowledgement was lost.
+  auto* self = static_cast<Shell*>(data);
   g_autoptr(FlMethodResponse) response = fl_method_channel_invoke_method_finish(
       FL_METHOD_CHANNEL(source), result, nullptr);
-  (void)response;
-  quit_after_preferences(G_APPLICATION(data));
+  if (response && FL_IS_METHOD_SUCCESS_RESPONSE(response) &&
+      boolean(fl_method_success_response_get_result(FL_METHOD_SUCCESS_RESPONSE(response)),
+              "cleanup_complete")) {
+    quit_after_preferences(G_APPLICATION(self->application));
+    return;
+  }
+  self->quit_pending = false;
+  show_window(self);
 }
 void tray_command(Shell* self, const char* command) {
+  if (self->quit_pending) return;
+  self->quit_pending = strcmp(command, "disconnectAndExit") == 0;
   g_autoptr(FlValue) argument = fl_value_new_string(command);
   fl_method_channel_invoke_method(self->channel, "trayCommand", argument, nullptr,
-      strcmp(command, "disconnectAndExit") == 0 ? quit_finished : nullptr,
-      strcmp(command, "disconnectAndExit") == 0 ? self->application : nullptr);
+      self->quit_pending ? quit_finished : nullptr, self);
 }
-void show_window(Shell* self, const std::string& activation = {}) {
+void show_window(Shell* self, const std::string& activation) {
   gtk_widget_show(GTK_WIDGET(self->window));
 #ifdef USQUE_XDG_ACTIVATION
   if (!activation.empty() && self->wayland_activation.Activate(self->window, activation)) return;
@@ -260,9 +275,9 @@ GVariant* menu_properties(Shell* self, int id) {
     const char* key = id == 1 ? "open" : id == 2 ?
         (boolean(self->tray, "connected") ? "disconnect" : "connect") :
         id == 3 ? "tunnel_label" : id == 4 ? "system_proxy_label" :
-        id == 6 ? "stop_tunnel_hosts" : "disconnect_exit";
+        id == 6 ? "stop_tunnel_hosts" : id == 7 ? "settings" : "disconnect_exit";
     g_variant_builder_add(&properties, "{sv}", "label", g_variant_new_string(string(self->tray, key, "Voidline")));
-    bool enabled = id == 1 || id == 5 || id == 6 ||
+    bool enabled = id == 1 || id == 5 || id == 6 || id == 7 ||
         (id == 2 && boolean(self->tray, "connection_enabled")) ||
         (id != 2 && boolean(self->tray, "outputs_enabled") &&
             (id != 3 || boolean(self->tray, "tunnel") || boolean(self->tray, "tunnel_available")) &&
@@ -282,7 +297,7 @@ GVariant* menu_layout(Shell* self, int id, int depth) {
   GVariantBuilder children;
   g_variant_builder_init(&children, G_VARIANT_TYPE("av"));
   if (id == 0 && depth != 0) {
-    for (int child : {1, 2, 3, 4, 6, 5}) {
+    for (int child : {1, 7, 2, 3, 4, 6, 5}) {
       g_variant_builder_add(&children, "v", menu_layout(self, child, 0));
     }
   }
@@ -324,18 +339,21 @@ GVariant* tray_pixmap(Shell* self) {
 }
 
 bool menu_event(Shell* self, const char* sender, int id, const char* event) {
-  if (id < 0 || id > 6) return false;
+  if (id < 0 || id > 7) return false;
   const auto now = UsqueTrayActivation::Clock::now();
   if (id == 0 && strcmp(event, "opened") == 0) self->tray_activation.MenuOpened(sender, now);
   if (id == 0 && strcmp(event, "closed") == 0) self->tray_activation.MenuClosed(sender, now);
   if (strcmp(event, "clicked") != 0) return true;
   auto activation = self->tray_activation.Take(sender, now, UsqueTrayActivation::Action::Menu);
-  if (id == 1) show_window(self, activation);
+  if (id == 1 || id == 7) show_window(self, activation);
+  if (id == 7) fl_method_channel_invoke_method(self->channel, "openSettings", nullptr, nullptr, nullptr, nullptr);
   if (id == 2 && boolean(self->tray, "connection_enabled")) tray_command(self, "toggle");
   if (id == 3 && boolean(self->tray, "outputs_enabled") &&
       (boolean(self->tray, "tunnel") || boolean(self->tray, "tunnel_available")))
     tray_command(self, "toggleTunnel");
-  if (id == 4 && boolean(self->tray, "outputs_enabled")) tray_command(self, "toggleSystemProxy");
+  if (id == 4 && boolean(self->tray, "outputs_enabled") &&
+      (boolean(self->tray, "system_proxy") || boolean(self->tray, "system_proxy_available")))
+    tray_command(self, "toggleSystemProxy");
   if (id == 5) tray_command(self, "disconnectAndExit");
   if (id == 6) tray_command(self, "stopTunnelHosts");
   return true;
@@ -365,13 +383,13 @@ void dbus_method(GDBusConnection*, const gchar* sender, const gchar*, const gcha
     gint32 parent, depth;
     g_variant_get_child(args, 0, "i", &parent);
     g_variant_get_child(args, 1, "i", &depth);
-    if (parent < 0 || parent > 5) parent = 0;
+    if (parent < 0 || parent > 7) parent = 0;
     g_dbus_method_invocation_return_value(invocation, g_variant_new("(u@(ia{sv}av))",
         self->revision, menu_layout(self, parent, depth)));
   } else if (strcmp(method, "GetGroupProperties") == 0) {
     GVariantBuilder items;
     g_variant_builder_init(&items, G_VARIANT_TYPE("a(ia{sv})"));
-    for (int id = 0; id <= 6; ++id)
+    for (int id = 0; id <= 7; ++id)
       g_variant_builder_add(&items, "(i@a{sv})", id, menu_properties(self, id));
     g_dbus_method_invocation_return_value(invocation, g_variant_new("(@a(ia{sv}))", g_variant_builder_end(&items)));
   } else if (strcmp(method, "AboutToShow") == 0) {
@@ -473,19 +491,23 @@ constexpr const char* kTrayXml = R"xml(<node>
 // AppIndicator extension releases the watcher on every screen lock, so a lost
 // host must suspend the preference rather than clear it for the session.
 void publish_availability(Shell* self, bool available) {
+  const bool lost = self->tray_available && !available;
   self->tray_available = available;
-  if (!available) {
+  if (lost) {
     self->tray_activation.Clear();
-    show_window(self);
+    if (!gtk_widget_get_visible(GTK_WIDGET(self->window))) show_window(self);
   }
   g_autoptr(FlValue) value = fl_value_new_map();
   put(value, "available", fl_value_new_bool(available));
   put(value, "close_to_tray", fl_value_new_bool(available && self->close_to_tray));
   fl_method_channel_invoke_method(self->channel, "trayAvailabilityChanged", value, nullptr, nullptr, nullptr);
 }
+struct TrayRequest { Shell* owner; guint generation; };
 void tray_host_checked(GObject* object, GAsyncResult* result, gpointer data) {
-  auto* self = static_cast<Shell*>(data);
+  std::unique_ptr<TrayRequest> request(static_cast<TrayRequest*>(data));
+  auto* self = request->owner;
   g_autoptr(GVariant) reply = g_dbus_connection_call_finish(G_DBUS_CONNECTION(object), result, nullptr);
+  if (request->generation != self->host_query || !self->tray_registered) return;
   bool available = false;
   if (reply != nullptr && self->watcher_present) {
     g_autoptr(GVariant) wrapped = g_variant_get_child_value(reply, 0);
@@ -495,15 +517,20 @@ void tray_host_checked(GObject* object, GAsyncResult* result, gpointer data) {
   publish_availability(self, available);
 }
 void check_tray_host(Shell* self) {
+  if (!self->tray_registered) return;
   g_dbus_connection_call(self->bus, "org.kde.StatusNotifierWatcher", "/StatusNotifierWatcher",
       "org.freedesktop.DBus.Properties", "Get",
       g_variant_new("(ss)", "org.kde.StatusNotifierWatcher", "IsStatusNotifierHostRegistered"),
-      G_VARIANT_TYPE("(v)"), G_DBUS_CALL_FLAGS_NONE, 5000, nullptr, tray_host_checked, self);
+      G_VARIANT_TYPE("(v)"), G_DBUS_CALL_FLAGS_NONE, 5000, nullptr, tray_host_checked,
+      new TrayRequest{self, ++self->host_query});
 }
 void tray_registered(GObject* object, GAsyncResult* result, gpointer data) {
-  auto* self = static_cast<Shell*>(data);
+  std::unique_ptr<TrayRequest> request(static_cast<TrayRequest*>(data));
+  auto* self = request->owner;
   g_autoptr(GVariant) reply = g_dbus_connection_call_finish(G_DBUS_CONNECTION(object), result, nullptr);
-  if (reply != nullptr && self->watcher_present) check_tray_host(self);
+  if (request->generation != self->watcher_generation) return;
+  self->tray_registered = reply != nullptr && self->watcher_present;
+  if (self->tray_registered) check_tray_host(self);
   else publish_availability(self, false);
 }
 void watcher_appeared(GDBusConnection* connection, const gchar*, const gchar*, gpointer data) {
@@ -512,10 +539,13 @@ void watcher_appeared(GDBusConnection* connection, const gchar*, const gchar*, g
   g_dbus_connection_call(connection, "org.kde.StatusNotifierWatcher", "/StatusNotifierWatcher",
       "org.kde.StatusNotifierWatcher", "RegisterStatusNotifierItem",
       g_variant_new("(s)", "/StatusNotifierItem"), nullptr, G_DBUS_CALL_FLAGS_NONE,
-      5000, nullptr, tray_registered, data);
+      5000, nullptr, tray_registered, new TrayRequest{self, ++self->watcher_generation});
 }
 void watcher_vanished(GDBusConnection*, const gchar*, gpointer data) {
   auto* self = static_cast<Shell*>(data);
+  ++self->watcher_generation;
+  ++self->host_query;
+  self->tray_registered = false;
   self->watcher_present = false;
   publish_availability(self, false);
 }
@@ -736,13 +766,13 @@ void method_call(FlMethodChannel*, FlMethodCall* call, gpointer data) {
         put(state, "socket_missing", fl_value_new_bool(true));
       }
       const bool compatible = compatible_record(record);
-      const bool can_repair = record != nullptr && trusted_file("/usr/lib/voidline/usque-update", true);
-      const bool installed_appimage = can_repair && strcmp(string(record, "format"), "appimage") == 0;
+      const bool installed_appimage = record != nullptr &&
+          strcmp(string(record, "format"), "appimage") == 0 &&
+          trusted_file("/usr/lib/voidline/usque-update", true);
       put(state, "installed", fl_value_new_bool(record != nullptr));
       put(state, "compatible", fl_value_new_bool(compatible));
       put(state, "can_install", fl_value_new_bool(!ostree && appimage_bundle &&
           (record == nullptr || (installed_appimage && !compatible))));
-      put(state, "can_repair", fl_value_new_bool(can_repair));
       return state;
     });
   } else if (strcmp(method, "linuxEngineExecutable") == 0) {
@@ -751,6 +781,9 @@ void method_call(FlMethodChannel*, FlMethodCall* call, gpointer data) {
     return compatible_record(record)
         ? fl_value_new_string("/usr/lib/voidline/usque-engine") : fl_value_new_null();
     });
+  } else if (strcmp(method, "getWindowVisibility") == 0) {
+    g_autoptr(FlValue) visible = fl_value_new_bool(gtk_widget_get_mapped(GTK_WIDGET(self->window)));
+    success(call, visible);
   } else if (strcmp(method, "platformPreferences") == 0) {
     after_files(self, call, [self, call] { read_async(call, [] {
     FlValue* prefs = fl_value_new_map();
@@ -770,8 +803,14 @@ void method_call(FlMethodChannel*, FlMethodCall* call, gpointer data) {
     g_key_file_set_boolean(self->preferences, "Window", "close-to-tray", enabled);
     g_object_ref(call);
     save_preferences(self, [self, call, enabled](bool ok) {
-      if (!ok) fail(call, "PREFERENCE_SAVE_FAILED", "The window preference could not be saved.");
-      else { self->close_to_tray = enabled; success(call); }
+      if (!ok) {
+        g_key_file_set_boolean(self->preferences, "Window", "close-to-tray", self->close_to_tray);
+        fail(call, "PREFERENCE_SAVE_FAILED", "The window preference could not be saved.");
+      } else {
+        self->close_to_tray = enabled;
+        publish_availability(self, self->tray_available);
+        success(call);
+      }
       g_object_unref(call);
     });
     });
@@ -796,7 +835,7 @@ void method_call(FlMethodChannel*, FlMethodCall* call, gpointer data) {
       if (*p == '%') quoted += '%';
       quoted += *p;
     }
-    quoted += "\"";
+    quoted += "\" --background";
     g_autoptr(GKeyFile) file = g_key_file_new();
     g_key_file_set_string(file, "Desktop Entry", "Type", "Application");
     g_key_file_set_string(file, "Desktop Entry", "Name", "Voidline");
@@ -940,7 +979,9 @@ void load_shell_files(Shell* self) {
         self->icon = files->icon ? GDK_PIXBUF(g_object_ref(files->icon)) : nullptr;
         self->shared_preferences = std::make_unique<UsqueLinuxPreferencesStore>(
             g_get_user_data_dir(), APPLICATION_ID, "voidline");
-        self->close_to_tray = files->valid && g_key_file_get_boolean(self->preferences, "Window", "close-to-tray", nullptr);
+        self->close_to_tray = files->valid &&
+            (!g_key_file_has_key(self->preferences, "Window", "close-to-tray", nullptr) ||
+             g_key_file_get_boolean(self->preferences, "Window", "close-to-tray", nullptr));
         self->files_ready = true;
         if (!self->window_touched) {
           restore_window_size(self);
@@ -972,6 +1013,17 @@ void load_shell_files(Shell* self) {
   });
 }
 }  // namespace
+
+void usque_desktop_background_start() {
+  // At login the notifier host may register after the first Flutter frame.
+  // Never hide a window that the user has already opened in the meantime.
+  g_timeout_add(2500, [](gpointer data) -> gboolean {
+    auto* self = static_cast<Shell*>(data);
+    if (!self->tray_available && !self->quit_pending &&
+        !gtk_widget_get_visible(GTK_WIDGET(self->window))) show_window(self);
+    return G_SOURCE_REMOVE;
+  }, shell);
+}
 
 void usque_desktop_open_uri(const char* uri) {
   if (shell == nullptr || shell->team.empty() || uri == nullptr || strlen(uri) > 65536) return;
@@ -1019,6 +1071,14 @@ void usque_register_desktop_shell(GtkApplication* application, GtkWindow* window
       "io.github.kismetpro.voidline/engine", FL_METHOD_CODEC(codec));
   fl_method_channel_set_method_call_handler(shell->channel, method_call, shell, nullptr);
   usque_register_engine_events(messenger);
+  for (const char* signal : {"map", "unmap"}) {
+    g_signal_connect_after(window, signal, G_CALLBACK(+[](GtkWidget* widget, gpointer data) {
+      auto* self = static_cast<Shell*>(data);
+      g_autoptr(FlValue) visible = fl_value_new_bool(gtk_widget_get_mapped(widget));
+      fl_method_channel_invoke_method(self->channel, "windowVisibilityChanged", visible,
+                                      nullptr, nullptr, nullptr);
+    }), shell);
+  }
   g_autoptr(GSimpleAction) show = g_simple_action_new("show-window", nullptr);
   g_signal_connect(show, "activate", G_CALLBACK(+[](GSimpleAction*, GVariant*, gpointer data) {
     show_window(static_cast<Shell*>(data));
