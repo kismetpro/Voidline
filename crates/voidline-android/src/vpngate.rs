@@ -67,7 +67,18 @@ pub(crate) fn reset_catalogue() -> bool {
 
 pub(crate) fn cancel_refresh() -> bool {
     #[cfg(feature = "wireguard")]
-    if !crate::warp_wireguard::stop() || !crate::proton_vpn::stop() {
+    let providers_stopped = std::thread::scope(|scope| {
+        // WARP generation and Proton account work use separate managers. Join
+        // both stop requests together so one provider cannot add its full
+        // cleanup budget after the other has already finished.
+        let warp = scope.spawn(crate::warp_wireguard::stop);
+        let proton = scope.spawn(crate::proton_vpn::stop);
+        let warp_stopped = warp.join().unwrap_or(false);
+        let proton_stopped = proton.join().unwrap_or(false);
+        warp_stopped && proton_stopped
+    });
+    #[cfg(feature = "wireguard")]
+    if !providers_stopped {
         return false;
     }
     let Some(controller) = CATALOGUE.get() else {

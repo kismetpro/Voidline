@@ -4428,10 +4428,17 @@ fn stop_engine_confirmed() -> bool {
     let stopped = android_runtime::stop();
     #[cfg(not(target_os = "android"))]
     let stopped = true;
-    // Cancelled downloads return promptly; join them so none outlives the
-    // stopped session (their commits are epoch-checked regardless).
-    endpoint_subscriptions::join_in_flight_downloads();
-    vpngate::cancel_refresh() && stopped
+    // These helpers are independent of the stopped runtime. Join them
+    // together so a cancelled download and a catalogue/provider job do not
+    // add their cleanup waits linearly. Their commits remain epoch-checked.
+    let auxiliary_stopped = std::thread::scope(|scope| {
+        let downloads = scope.spawn(endpoint_subscriptions::join_in_flight_downloads);
+        let catalogue = scope.spawn(vpngate::cancel_refresh);
+        let downloads_stopped = downloads.join().is_ok();
+        let catalogue_stopped = catalogue.join().unwrap_or(false);
+        downloads_stopped && catalogue_stopped
+    });
+    auxiliary_stopped && stopped
 }
 
 fn cancel_engine() {
