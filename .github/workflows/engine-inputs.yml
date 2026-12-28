@@ -1,0 +1,34 @@
+name: Review Windows engine inputs
+on:
+  push:
+    branches: [batch/development-01]
+    paths: [.github/workflows/engine-inputs.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  pins:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prepare the Windows build compatibility patch for review
+        run: |
+          set -euo pipefail
+          src=engine/src/flutter/impeller/entity/geometry/line_geometry.cc
+          patch=tool/fixtures/flutter_windows_engine/windows-build-tools.patch
+          rev=$(jq -r .engine_commit tool/flutter_windows_engine_manifest.json)
+          upstream="$RUNNER_TEMP/flutter"
+          git init -q "$upstream"
+          git -C "$upstream" fetch --no-tags --depth=1 https://github.com/flutter/flutter.git "$rev"
+          git -C "$upstream" checkout -q --detach "$rev"
+          git -C "$upstream" grep -nE '(^|[[:space:]])(std::)?modf\(' -- 'engine/src/flutter/*.cc' || :
+          sed -i 's/^  std::modf(x, \&whole);$/  static_cast<void>(std::modf(x, \&whole));/' "$upstream/$src"
+          git -C "$upstream" diff --no-prefix -- "$src"
+          git -C "$upstream" diff -- "$src" | tail -n +3 | tee -a "$patch"
+          git -C "$upstream" restore -- "$src"
+          git -C "$upstream" apply "$GITHUB_WORKSPACE/$patch"
+          sha256sum "$patch" "$upstream/$src"
