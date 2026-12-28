@@ -14,6 +14,48 @@ WORKFLOWS = ROOT / ".github/workflows"
 
 
 class CloudTaskTests(unittest.TestCase):
+    def test_batch_builds_and_tests_only_the_changed_components(self):
+        docs = dev_plan.change_plan(["docs/guide.md"], batch=True)
+        self.assertTrue(docs["policy"])
+        self.assertEqual((docs["rust"], docs["flutter"], docs["android"]), ([], [], "none"))
+        ui = dev_plan.change_plan(["apps/voidline_gui/lib/app.dart"], batch=True)
+        self.assertEqual(ui["flutter"], dev_plan.full_plan()["flutter"])
+        self.assertFalse(ui["windows"])
+        self.assertEqual(ui["rust"], [])
+        windows = dev_plan.change_plan(["apps/voidline_gui/windows/runner/main.cpp"], batch=True)
+        self.assertTrue(windows["windows"])
+        rust = dev_plan.change_plan(["crates/voidline-engine/src/lib.rs"], batch=True)
+        self.assertEqual(rust["rust"], ["clippy", "test", "build"])
+        self.assertEqual(rust["flutter"], [])
+        both = dev_plan.change_plan(None, batch=True)
+        self.assertEqual(both["rust"], rust["rust"])
+        self.assertEqual(both["flutter"], ui["flutter"])
+        self.assertEqual(both["android"], "arm64-v8a")
+
+    def test_android_batch_fans_out_but_ready_pr_keeps_its_host_gate(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "changed-paths").write_bytes(b"apps/voidline_gui/android/app/main.kt\0")
+            for event, expected in (
+                ("push", ["arm64-v8a", "host"]),
+                ("pull_request", ["host"]),
+                ("workflow_dispatch", ["arm64-v8a"]),
+            ):
+                output = root / event
+                env = {
+                    "GITHUB_REF": "refs/heads/batch/mobile",
+                    "GITHUB_EVENT_NAME": event,
+                    "GITHUB_OUTPUT": str(output),
+                    "GITHUB_STEP_SUMMARY": str(root / "summary"),
+                    "RUNNER_TEMP": directory,
+                    "DEV_INPUTS": '{"android":"arm64-v8a"}',
+                }
+                with patch.dict(os.environ, env):
+                    dev_plan.main()
+                values = dict(line.split("=", 1) for line in output.read_text().splitlines())
+                self.assertEqual(json.loads(values["android_tasks"]), expected)
+                self.assertEqual(values["android"], expected[0])
+
     def test_fast_pushes_do_not_require_unrelated_toolchains(self):
         for path, rust, flutter, android in (
             ("docs/guide.md", False, False, "none"),
@@ -94,6 +136,7 @@ class CloudTaskTests(unittest.TestCase):
             (root / "changed-paths").write_bytes(b"crates/old\0apps/voidline_gui/bad\nname.dart\0")
             env = {
                 "GITHUB_EVENT_NAME": "push",
+                "GITHUB_REF": "refs/heads/feat/example",
                 "GITHUB_OUTPUT": str(root / "output"),
                 "GITHUB_STEP_SUMMARY": str(root / "summary"),
                 "RUNNER_TEMP": directory,
