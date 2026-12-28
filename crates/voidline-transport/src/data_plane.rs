@@ -1774,11 +1774,7 @@ impl DataPlaneRuntime {
             // Both sides have already received cancellation and own separate
             // task trees. Join their cleanup together, while keeping the
             // underlying runtime shutdown after the Gate has been released.
-            let GateRuntime {
-                frontend,
-                driver,
-                ..
-            } = *gate;
+            let GateRuntime { frontend, driver, .. } = *gate;
             let mut frontend = frontend;
             let mut driver = driver;
             let (_, _) = tokio::join!(frontend.shutdown(), driver.shutdown());

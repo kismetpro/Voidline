@@ -1458,9 +1458,7 @@ impl DialIdentity {
                     }
                 }
                 Err(error) if self.refreshed => {
-                    if !self.retry_helper(&error)
-                        && !self.retry_socket_protection(profile, &error)
-                    {
+                    if !self.retry_helper(&error) && !self.retry_socket_protection(profile, &error) {
                         return Err(error.pin_retry_failed(telemetry, configured_carrier(profile)));
                     }
                     wait_for_pin_retry_settle(telemetry).await?;
@@ -1496,9 +1494,7 @@ impl DialIdentity {
     }
 }
 
-async fn wait_for_pin_retry_settle(
-    telemetry: &ConnectionTelemetry,
-) -> Result<(), TransportError> {
+async fn wait_for_pin_retry_settle(telemetry: &ConnectionTelemetry) -> Result<(), TransportError> {
     // A regional attempt owns helper and MASQUE leases that may be released
     // just after the failed handshake. Let the platform retire them before the
     // refreshed identity opens the replacement path.

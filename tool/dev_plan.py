@@ -47,9 +47,8 @@ def change_plan(
             "policy": True,
             "rust": ["clippy", "test", "build"] if rust else [],
             "flutter": ["analyze", *WIDGETS, "linux-golden", "preview"] if flutter else [],
-            "windows": flutter and any(
-                path.startswith("apps/voidline_gui/windows/") for path in paths or []
-            ),
+            "windows": flutter
+            and any(path.startswith("apps/voidline_gui/windows/") for path in paths or []),
             "android": "arm64-v8a" if android else "none",
         }
     return {
