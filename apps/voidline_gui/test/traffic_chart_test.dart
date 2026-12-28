@@ -64,11 +64,32 @@ void main() {
         of: find.byType(TrafficChart),
         matching: find.byType(CustomPaint),
       );
-      expect(paint, isNot(paints..line()));
-      if (download.any((value) => (value ?? 0) > 0)) {
-        expect(paint, paints..rrect());
+      final hasSamples = [...download, ...upload].any(
+        (sample) => sample != null,
+      );
+      final hasAdjacentSamples = (download.length > 1 &&
+              download.asMap().keys.any(
+                (index) => index > 0 &&
+                    download[index] != null &&
+                    download[index - 1] != null,
+              )) ||
+          (upload.length > 1 &&
+              upload.asMap().keys.any(
+                (index) => index > 0 &&
+                    upload[index] != null &&
+                    upload[index - 1] != null,
+              ));
+      if (hasSamples) {
+        expect(paint, paints..line());
       } else {
-        expect(paint, isNot(paints..rrect()));
+        expect(paint, isNot(paints..line()));
+      }
+      if (hasAdjacentSamples) {
+        expect(paint, paints..path());
+      } else if (hasSamples) {
+        expect(paint, paints..circle());
+      } else {
+        expect(paint, isNot(paints..path()));
       }
       expect(tester.takeException(), isNull);
     });
