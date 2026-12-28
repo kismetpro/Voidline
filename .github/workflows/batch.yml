@@ -1,0 +1,60 @@
+name: Batch regression
+run-name: Batch regression · ${{ github.head_ref }} · ${{ github.event.pull_request.head.sha }}
+
+on:
+  pull_request:
+    branches: [main, dev]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: batch-regression-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  ci:
+    if: &ready-batch >-
+      !cancelled() && !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      startsWith(github.head_ref, 'batch/')
+    uses: ./.github/workflows/ci.yml
+
+  # CI already runs the native Linux packages and macOS DMG fixtures.
+  build:
+    if: *ready-batch
+    permissions:
+      contents: read
+      actions: read
+      attestations: read
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [android, windows]
+    uses: ./.github/workflows/build.yml
+    with:
+      platform: ${{ matrix.platform }}
+
+  report:
+    needs: [ci, build]
+    if: *ready-batch
+    uses: ./.github/workflows/batch-history.yml
+    with:
+      jobs: ${{ toJSON(needs) }}
+
+  gate:
+    name: Batch / gate
+    needs: [ci, build]
+    if: *ready-batch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require CI and both platform builds
+        env:
+          CI_RESULT: ${{ needs.ci.result }}
+          BUILD_RESULT: ${{ needs.build.result }}
+        run: |
+          test "$CI_RESULT" = success
+          test "$BUILD_RESULT" = success

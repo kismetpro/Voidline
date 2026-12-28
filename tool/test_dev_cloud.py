@@ -152,6 +152,22 @@ class CloudTaskTests(unittest.TestCase):
 
 
 class CloudWorkflowTests(unittest.TestCase):
+    def test_batch_regression_is_limited_to_ready_same_repo_batches(self):
+        workflow = (WORKFLOWS / "batch.yml").read_text()
+        self.assertIn("  pull_request:", workflow)
+        self.assertIn("!github.event.pull_request.draft", workflow)
+        same_repo = "github.event.pull_request.head.repo.full_name == github.repository"
+        self.assertIn(same_repo, workflow)
+        self.assertIn("startsWith(github.head_ref, 'batch/')", workflow)
+        self.assertIn("uses: ./.github/workflows/ci.yml", workflow)
+        self.assertIn("uses: ./.github/workflows/build.yml", workflow)
+        self.assertIn("platform: [android, windows]", workflow)
+        self.assertIn("fail-fast: false", workflow)
+        self.assertIn('test "$CI_RESULT" = success', workflow)
+        self.assertIn('test "$BUILD_RESULT" = success', workflow)
+        self.assertNotIn("release.yml", workflow)
+        self.assertNotIn("secrets: inherit", workflow)
+
     def test_widget_shards_cover_every_index_and_ci_gates_linux(self):
         shards = list(range(len(dev_plan.WIDGETS)))
         self.assertEqual(dev_plan.WIDGETS, [f"test-{index}" for index in shards])
@@ -165,7 +181,8 @@ class CloudWorkflowTests(unittest.TestCase):
         self.assertIn('"$FLUTTER_LINUX"', gate)
 
     def test_debug_workflows_have_no_release_credentials_or_write_permissions(self):
-        for filename in ("dev.yml", "build.yml", "android-e2e.yml"):
+        files = ("dev.yml", "build.yml", "android-e2e.yml", "batch.yml", "batch-history.yml")
+        for filename in files:
             workflow = (WORKFLOWS / filename).read_text()
             self.assertNotIn("secrets.", workflow)
             self.assertNotIn(": write", workflow)

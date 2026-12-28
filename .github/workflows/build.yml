@@ -1,6 +1,11 @@
 name: Build
 
 on:
+  workflow_call:
+    inputs:
+      platform:
+        type: string
+        required: true
   workflow_dispatch:
     inputs:
       platform:

@@ -67,7 +67,7 @@ def job_details(repository: str, run: dict) -> list[dict]:
             ],
         }
         for job in result["jobs"]
-        if job["name"] != "Batch history"
+        if not job["name"].endswith("Batch history")
     ]
 
 
@@ -93,7 +93,7 @@ def collect(commits: list[str]) -> dict:
             "id": current,
             "attempt": int(os.environ["GITHUB_RUN_ATTEMPT"]),
             "sha": source,
-            "workflow": "Dev",
+            "workflow": os.environ.get("GITHUB_WORKFLOW", "Dev"),
             "event": os.environ["GITHUB_EVENT_NAME"],
             "status": "snapshot",
         }
@@ -146,7 +146,7 @@ def render(report: dict, root: str) -> str:
         "## Batch history",
         f"Source `{report['source']}` · Tested `{report['tested']}`",
         "",
-        "Snapshot of this Dev run before report upload",
+        "Snapshot of this run before report upload",
         "",
         " · ".join(f"{label(key)} **{status}**" for key, status in report["current_jobs"].items()),
         "",
