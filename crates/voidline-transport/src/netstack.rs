@@ -1458,7 +1458,8 @@ impl DialIdentity {
                     }
                 }
                 Err(error) if self.refreshed => {
-                    if !self.retry_helper(&error) && !self.retry_socket_protection(profile, &error) {
+                    if !self.retry_helper(&error) && !self.retry_socket_protection(profile, &error)
+                    {
                         return Err(error.pin_retry_failed(telemetry, configured_carrier(profile)));
                     }
                     wait_for_pin_retry_settle(telemetry).await?;
