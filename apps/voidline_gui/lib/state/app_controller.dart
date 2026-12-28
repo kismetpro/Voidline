@@ -1061,6 +1061,16 @@ class AppController extends ChangeNotifier {
     _lostObservationIntent = null;
     _snapshot = value;
     _settleLocalStop();
+    // Android acknowledges Stop before native cleanup finishes. A missed
+    // final event must not leave Home waiting for the next stream heartbeat.
+    if (_pollAndroidStop) {
+      _startPolling();
+    } else if (previous.phase == ConnectionPhase.disconnecting &&
+        defaultTargetPlatform == TargetPlatform.android &&
+        _engine.supportsSnapshotEvents &&
+        !snapshotStreamDegraded) {
+      _stopPolling();
+    }
     if (previous.phase != ConnectionPhase.disconnected ||
         previous.pendingCleanup) {
       _recheckIdleTunnelSupport();
@@ -2489,7 +2499,7 @@ class AppController extends ChangeNotifier {
         if (snapshot.phase == ConnectionPhase.disconnected &&
             !snapshotStreamDegraded) {
           _stopPolling();
-        } else if (!_engine.supportsSnapshotEvents || snapshotStreamDegraded) {
+        } else {
           _startPolling(force: snapshotStreamDegraded);
         }
       },
@@ -4850,16 +4860,23 @@ class AppController extends ChangeNotifier {
     }
   }
 
+  bool get _pollAndroidStop =>
+      defaultTargetPlatform == TargetPlatform.android &&
+      snapshot.phase == ConnectionPhase.disconnecting &&
+      _pendingConnection?.awaitingStopReply != true;
+
   void _startPolling({bool force = false}) {
     if (_disposed || !_observationVisible) return;
-    if (_engine.supportsSnapshotEvents && !force) {
+    if (_engine.supportsSnapshotEvents && !force && !_pollAndroidStop) {
       return;
     }
     if (_snapshotTimer != null) {
       return;
     }
     _snapshotTimer = Timer.periodic(
-      const Duration(seconds: 1),
+      _pollAndroidStop
+          ? const Duration(milliseconds: 300)
+          : const Duration(seconds: 1),
       (_) => unawaited(refreshSnapshot(silent: true)),
     );
   }
@@ -4928,7 +4945,7 @@ class AppController extends ChangeNotifier {
     _snapshotReconnectTimer = null;
     snapshotStreamDegraded = false;
     quality.markStreamUnavailable(false);
-    _stopPolling();
+    if (!_pollAndroidStop) _stopPolling();
     diagnostics.handleEngineEvent(event);
     if (wasDegraded) {
       unawaited(diagnostics.restore(silent: true));
