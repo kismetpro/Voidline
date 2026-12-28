@@ -60,7 +60,7 @@ void main() {
         expect(traffic.right, moreOrLessEquals(outputs.right, epsilon: 0.5));
         for (final (title, hint) in [
           ('TUN', 'home_tun_hint'),
-          ('System proxy', 'home_system_proxy_requires_http'),
+          ('System proxy', 'home_system_proxy_hint'),
         ]) {
           expect(
             tester.getTopLeft(find.text(app.strings.get(hint))).dx,
