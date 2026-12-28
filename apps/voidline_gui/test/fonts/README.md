@@ -39,7 +39,7 @@ fixtures to particular strings.
 | `NotoNaskhArabic-Regular.ttf` | `6f0a92031367b2f5a2078fe9d24f3433122b61a0bad57c423aad8f3c39aa2e6e` |
 | `NotoNaskhArabic-Bold.ttf` | `04017b0ccdd1156dcde3bc386734c1b03165261762f16a025c8afc9088ae76e9` |
 | `NotoNaskhArabic-OFL.txt` | `a783ea143e23dc0374b472b79d3b76a369e57a28eb599d19535073c0a4b3aa4d` |
-| `MissingFamily.ttf` | `dc5c8578f5f46765ab2764558d910c48e3b36c0841db30e58b5e89bd33890ee9` |
+| `MissingFamily.ttf` | `2d8e514b1f7bd2357d06520538de36b6ea3e04f79b5b194900d7655cad1cba8a` |
 
 ## Unavailable-family simulation
 

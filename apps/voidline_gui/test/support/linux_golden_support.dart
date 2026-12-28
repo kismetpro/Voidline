@@ -45,7 +45,7 @@ Future<void> loadLinuxGoldenFonts() async {
   // No Noto glyphs are registered under Windows/macOS or other absent names.
   final missingFamily = await _fixtureData(
     'MissingFamily.ttf',
-    'dc5c8578f5f46765ab2764558d910c48e3b36c0841db30e58b5e89bd33890ee9',
+    '2d8e514b1f7bd2357d06520538de36b6ea3e04f79b5b194900d7655cad1cba8a',
   );
   for (final family in {
     ...VoidlineFonts.fallback,

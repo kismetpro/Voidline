@@ -44,17 +44,20 @@ class TileControlPolicyTest {
     @Test
     fun uiAndCleanupRepliesRetainTheFullSnapshot() {
         val full = mapOf("phase" to "error", "pending_cleanup" to true, "direct_dns_configuration" to "invalid")
-        listOf(VoidlineVpnService.MSG_SNAPSHOT, VoidlineVpnService.MSG_DISCONNECT, VoidlineVpnService.MSG_CLEAR_ALL_DATA)
-            .forEach { request ->
-                val reply =
-                    TileControlPolicy.snapshotFor(
-                        request,
-                        tileSnapshot = { error("UI and cleanup replies need the full snapshot") },
-                        fullSnapshot = { full },
-                    )
-                assertSame(full, reply)
-                assertEquals(true, reply["pending_cleanup"])
-                assertEquals("invalid", reply["direct_dns_configuration"])
-            }
+        listOf(
+            VoidlineVpnService.MSG_SNAPSHOT,
+            VoidlineVpnService.MSG_DISCONNECT,
+            VoidlineVpnService.MSG_CLEAR_ALL_DATA,
+        ).forEach { request ->
+            val reply =
+                TileControlPolicy.snapshotFor(
+                    request,
+                    tileSnapshot = { error("UI and cleanup replies need the full snapshot") },
+                    fullSnapshot = { full },
+                )
+            assertSame(full, reply)
+            assertEquals(true, reply["pending_cleanup"])
+            assertEquals("invalid", reply["direct_dns_configuration"])
+        }
     }
 }
