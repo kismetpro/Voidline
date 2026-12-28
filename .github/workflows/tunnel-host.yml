@@ -68,7 +68,7 @@ jobs:
       matrix:
         include:
           - arch: arm64
-            runner: macos-15
+            runner: ${{ vars.CI_MACOS_ARM64 == 'macos-26' && 'macos-26' || 'macos-15' }}
           - arch: x86_64
             runner: macos-15-intel
     steps:
@@ -82,16 +82,18 @@ jobs:
         with:
           go-version: '1.27.5'
           cache: false
+      - uses: ./.github/actions/setup-rust
+        with:
+          scope: macos-connector
       - name: Start the connector inside the Engine sandbox and read a real certificate
         env:
           CARGO_PROFILE_TEST_DEBUG: '0'
         run: |
           set -euo pipefail
           test "$(uname -m)" = "${{ matrix.arch }}"
-          rustup toolchain install 1.97.1 --profile minimal
           python3 companions/cloudflared/build.py build --output "$RUNNER_TEMP/connector"
           USQUE_TUNNEL_HOST_IMAGE="$RUNNER_TEMP/connector" \
-            cargo +1.97.1 test --locked --no-default-features -p usque-engine --lib \
+            cargo test --locked --no-default-features -p usque-engine --lib \
             tunnel_host::component::tests:: -- --include-ignored --color=never | tee "$RUNNER_TEMP/result.txt"
           for name in a_real_connector_starts_inside_the_platform_sandbox reads_the_signing_certificate_of_a_signed_file; do
             grep -Fx "test tunnel_host::component::tests::$name ... ok" "$RUNNER_TEMP/result.txt"

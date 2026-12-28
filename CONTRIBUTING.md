@@ -92,9 +92,9 @@ or isolated checks in the matrix below.
 ## Branches, commits, and pull requests
 
 Storage-constrained checkouts use the cloud-first loop in
-[Development workflow](docs/DEV_WORKFLOW.md): run only `python3 tool/dev_local.py`
-locally, push a topic branch, and let GitHub Actions run Rust, Flutter, golden,
-and build checks. Do not run full Cargo/Flutter builds on a small workstation.
+[Development workflow](docs/DEV_WORKFLOW.md): push a topic branch for
+automatic scoped checks or run `bash tool/cloud.sh dev` to watch the full Dev
+suite on GitHub Actions. `python3 tool/dev_local.py` is optional. Do not run full Cargo/Flutter builds on a small workstation.
 
 1. For dependency updates, branch from an up-to-date `dev` and target `dev`. Other pull requests branch from and target `main`. Long-lived local branches are fine; keep the target branch current before merging.
 2. Leave unrelated formatting and generated-file noise out of the change.

@@ -29,7 +29,7 @@ jobs:
       RUSTFLAGS: ${{ matrix.architecture == 'amd64' && '-C target-cpu=x86-64' || '' }}
       CFLAGS: ${{ matrix.architecture == 'amd64' && '-march=x86-64 -mtune=generic' || '' }}
       CXXFLAGS: ${{ matrix.architecture == 'amd64' && '-march=x86-64 -mtune=generic' || '' }}
-    strategy:
+    strategy: &native
       fail-fast: false
       matrix:
         include:
@@ -59,23 +59,17 @@ jobs:
           sudo apt-get "${apt_options[@]}" -o APT::Update::Error-Mode=any update
           sudo apt-get "${apt_options[@]}" install --yes --no-install-recommends clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev liblzma-dev libstdc++-12-dev libclang-dev rpm libarchive-tools squashfs-tools desktop-file-utils openssl
 
-      - name: Install locked Rust toolchain
-        run: |
-          rustup toolchain install 1.97.1 --profile minimal --component clippy,rustfmt
-          rustup target add --toolchain 1.97.1 "${{ matrix.rust_target }}"
+      - uses: ./.github/actions/setup-rust
+        with:
+          scope: linux-22-packages
+          targets: ${{ matrix.rust_target }}
+          cache: ${{ !inputs.release }}
 
-      - name: Install exact Flutter revision
-        run: |
-          set -euo pipefail
-          flutter_root="$RUNNER_TEMP/flutter"
-          git init "$flutter_root"
-          git -C "$flutter_root" remote add origin https://github.com/flutter/flutter.git
-          git -C "$flutter_root" fetch --depth 1 origin \
-            "refs/tags/$FLUTTER_VERSION:refs/tags/$FLUTTER_VERSION"
-          git -C "$flutter_root" checkout --detach "refs/tags/$FLUTTER_VERSION"
-          test "$(git -C "$flutter_root" rev-parse HEAD)" = "$FLUTTER_COMMIT"
-          echo "$flutter_root/bin" >> "$GITHUB_PATH"
-          echo "flutter.sdk=$flutter_root" > apps/usque_gui/android/local.properties
+      - uses: ./.github/actions/setup-flutter
+        with:
+          cache: ${{ !inputs.release }}
+      - name: Set Flutter SDK for native tooling
+        run: echo "flutter.sdk=$RUNNER_TEMP/flutter" > apps/usque_gui/android/local.properties
 
       - name: Compile and test native Rust without system mutations
         run: |
@@ -113,12 +107,14 @@ jobs:
           retention-days: 14
 
       - name: Build real desktop and separate debug preview
+        env:
+          RELEASE_BUILD: ${{ inputs.release }}
         working-directory: apps/usque_gui
         run: |
           flutter --suppress-analytics pub get --enforce-lockfile
           dart format --output=none --set-exit-if-changed lib test
           flutter analyze --no-pub
-          flutter test --no-pub --exclude-tags golden
+          if [[ "$RELEASE_BUILD" == true ]]; then flutter test --no-pub --exclude-tags golden; fi
           flutter build linux --debug --no-pub -t lib/main_preview.dart
           flutter build linux --release --no-pub -t lib/main.dart
           cmake --build "build/linux/${{ matrix.flutter_arch }}/release" --target usque_linux_socket_test
@@ -171,6 +167,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ inputs.release && 'usque-release' || 'usque-build' }}-linux-${{ matrix.architecture }}
+          compression-level: 0
           if-no-files-found: error
           path: |
             ${{ runner.temp }}/linux-packages/*.AppImage
@@ -180,3 +177,20 @@ jobs:
             ${{ runner.temp }}/linux-packages/*.manifest.json.sig
             ${{ runner.temp }}/linux-packages/*-elf.json
             ${{ runner.temp }}/linux-packages/TEST-IDENTITY-DO-NOT-PUBLISH
+
+  widgets:
+    name: Linux ${{ matrix.architecture }} native widgets
+    if: ${{ !inputs.release }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy: *native
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-flutter
+      - name: Test the native Linux baseline in parallel with packaging
+        working-directory: apps/usque_gui
+        run: |
+          flutter --suppress-analytics pub get --enforce-lockfile
+          flutter --suppress-analytics test --no-pub --exclude-tags golden --reporter expanded

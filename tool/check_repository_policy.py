@@ -181,7 +181,11 @@ def validate_action_pins(root: Path) -> list[str]:
     workflows = root / ".github" / "workflows"
     if not workflows.is_dir():
         return [".github/workflows: directory is missing"]
-    for path in sorted((*workflows.glob("*.yml"), *workflows.glob("*.yaml"))):
+    actions = root / ".github" / "actions"
+    manifests = [*workflows.glob("*.yml"), *workflows.glob("*.yaml")]
+    manifests.extend(actions.rglob("action.yml"))
+    manifests.extend(actions.rglob("action.yaml"))
+    for path in sorted(manifests):
         text = path.read_text(encoding="utf-8")
         for action, reference in ACTION_PATTERN.findall(text):
             if action.startswith(("./", "docker://")):

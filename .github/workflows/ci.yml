@@ -15,6 +15,7 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
+  RUST_BACKTRACE: "1"
   CMAKE_GENERATOR: Ninja
   FLUTTER_COMMIT: fd84ba6db81a704a5cc59ea539c3ecc244c930b3
   FLUTTER_VERSION: 3.50.4
@@ -42,7 +43,7 @@ jobs:
       matrix:
         include:
           - arch: arm64
-            runner: macos-15
+            runner: ${{ vars.CI_MACOS_ARM64 == 'macos-26' && 'macos-26' || 'macos-15' }}
           - arch: x86_64
             runner: macos-15-intel
     env:
@@ -60,6 +61,9 @@ jobs:
       - name: Check native signing and keychain cleanup before the full build
         timeout-minutes: 3
         run: bash tool/sign_macos_release.sh "$ARCH" fixture fixture-probe
+      - uses: ./.github/actions/setup-rust
+        with:
+          scope: macos-dmg
       - run: bash tool/build_macos_release_app.sh "$ARCH"
       - name: Install Go for the Cloudflare Tunnel connector
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -99,18 +103,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version: 1.26.4
-          check-latest: false
-          cache: false
-
-      - name: Install pinned actionlint
-        run: go install github.com/rhysd/actionlint/cmd/actionlint@914e7df21a07ef503a81201c76d2b11c789d3fca # v1.7.12
-
       - name: Lint workflows
-        run: actionlint -no-color
+        uses: ./.github/actions/workflow-lint
+
+      - name: Lint cloud development scripts
+        run: shellcheck tool/cloud.sh tool/ci_preview.sh
 
       - name: Validate repository policy
         run: python tool/check_repository_policy.py
@@ -119,47 +116,48 @@ jobs:
         run: python tool/check_openvpn_sources.py
 
   rust:
-    name: Rust format, lint, and tests
+    name: Rust · ${{ matrix.task }}
     needs: promotion
     if: *run-ci
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [clippy, test, vendored]
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      - name: Install pinned Rust toolchain
-        run: |
-          rustup toolchain install 1.97.1 --profile minimal --component clippy,rustfmt
-          rustup default 1.97.1
-
-      - name: Verify formatting
+      - uses: ./.github/actions/setup-rust
+        with:
+          scope: workspace-${{ matrix.task }}
+      - name: Check Rust formatting and lint all targets
+        if: matrix.task == 'clippy'
         run: |
           cargo fmt --all --check
-          rustfmt \
-            --edition 2021 \
-            --check third_party/boring-sys-4.22.0/build/main.rs
-
-      - name: Lint
-        run: cargo clippy --workspace --all-targets --locked -- -D warnings
-
-      - name: Test
-        run: cargo test --workspace --all-targets --locked
-
-      - name: Verify in-memory OpenVPN TLS and data channel
-        run: |
+          rustfmt --edition 2021 --check third_party/boring-sys-4.22.0/build/main.rs
+          cargo clippy --workspace --all-targets --locked -- -D warnings
           cargo clippy -p usque-openvpn --all-targets --features interop-test --locked -- -D warnings
+      - name: Test workspace and in-memory OpenVPN TLS and data channel
+        if: matrix.task == 'test'
+        run: |
+          cargo test --workspace --all-targets --locked --no-fail-fast
           cargo test -p usque-openvpn --features interop-test --locked
 
       - name: Test pinned quiche recovery and BBRv3 independently
+        if: matrix.task == 'vendored'
+        env:
+          CARGO_TARGET_DIR: ${{ github.workspace }}/target
         run: |
           cargo test --manifest-path third_party/quiche-0.30.2/Cargo.toml --locked --lib
           cargo test --manifest-path third_party/quiche-0.30.2/Cargo.toml --locked --lib --features qlog recovery::gcongestion::bbr3::
           cargo test --manifest-path third_party/quiche-0.30.2/Cargo.toml --locked --lib --features congestion_window_unchecked_available bbr3_and_unchecked_keep_independent_recovery
 
       - name: Test pinned userspace TCP patches independently
+        if: matrix.task == 'vendored'
+        env:
+          CARGO_TARGET_DIR: ${{ github.workspace }}/target
         run: |
           cargo test --manifest-path third_party/smoltcp-0.14.0/Cargo.toml --locked --lib
           cargo test --manifest-path third_party/ts_netstack_smoltcp-0.7.1/Cargo.toml --locked --lib --tests --features std,tokio
@@ -174,7 +172,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
           persist-credentials: false
 
       - name: Install Python
@@ -184,7 +182,6 @@ jobs:
 
       - name: Install and verify Ruff 0.16.0
         run: |
-          python -m pip install --upgrade pip
           python -m pip install "ruff==0.16.0"
           test "$(ruff --version)" = "ruff 0.16.0"
 
@@ -266,50 +263,28 @@ jobs:
             --against-config buf.yaml
 
   android-host:
-    name: Android host unit tests and lint
+    name: Android · ${{ matrix.task }}
     needs: promotion
     if: *run-ci
     runs-on: ubuntu-24.04
     timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [clippy, host]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Install Java
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      - uses: ./.github/actions/setup-android
         with:
-          distribution: temurin
-          java-version: "17"
-
-      - name: Install Flutter from pinned commit
-        run: |
-          mkdir -p "$RUNNER_TEMP/flutter"
-          git -C "$RUNNER_TEMP/flutter" init
-          git -C "$RUNNER_TEMP/flutter" remote add origin https://github.com/flutter/flutter.git
-          git -C "$RUNNER_TEMP/flutter" fetch --depth 1 origin \
-            "refs/tags/$FLUTTER_VERSION:refs/tags/$FLUTTER_VERSION"
-          git -C "$RUNNER_TEMP/flutter" checkout --detach "refs/tags/$FLUTTER_VERSION"
-          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = "$FLUTTER_COMMIT"
-          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
-
-      - name: Install pinned Rust and Android toolchains
-        run: |
-          rustup toolchain install 1.97.1 --profile minimal --component clippy
-          rustup default 1.97.1
-          rustup target add aarch64-linux-android
-          android_sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
-          test -n "$android_sdk"
-          sdkmanager="$android_sdk/cmdline-tools/latest/bin/sdkmanager"
-          test -x "$sdkmanager"
-          "$sdkmanager" \
-            "platforms;android-36" \
-            "build-tools;36.0.0" \
-            "ndk;29.0.14206865" \
-            "cmake;3.22.1"
+          abi: ${{ matrix.task == 'clippy' && 'arm64-v8a' || 'all' }}
+          profile: ${{ matrix.task == 'clippy' && 'clippy' || 'debug' }}
 
       - name: Clippy Android Rust (arm64-v8a lib)
+        if: matrix.task == 'clippy'
         shell: pwsh
         run: |
           Set-StrictMode -Version Latest
@@ -317,45 +292,66 @@ jobs:
           & ./tool/build_android_rust.ps1 -CargoAction clippy
 
       - name: Resolve locked Flutter packages
+        if: matrix.task == 'host'
         working-directory: apps/usque_gui
         run: flutter --suppress-analytics pub get --enforce-lockfile
 
       - name: Generate Android local build configuration
+        if: matrix.task == 'host'
         working-directory: apps/usque_gui
         run: flutter --suppress-analytics build apk --debug --config-only --no-pub
 
       - name: Run Android application unit tests, ktlint, and lint
+        if: matrix.task == 'host'
         working-directory: apps/usque_gui/android
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon :app:ktlintCheck :app:testDebugUnitTest :app:lintDebug
+          ./gradlew --no-daemon --stacktrace :app:ktlintCheck :app:testDebugUnitTest :app:lintDebug
+
+      - name: Preserve failing Android reports
+        if: failure() && matrix.task == 'host'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-host-reports
+          path: apps/usque_gui/build/app/reports/
+          if-no-files-found: ignore
+          retention-days: 7
 
   flutter:
-    name: Flutter analysis, widgets and Linux golden images
+    name: Flutter widgets · shard ${{ matrix.shard }}
+    needs: promotion
+    if: *run-ci
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-flutter
+      - name: Resolve locked packages
+        working-directory: apps/usque_gui
+        run: flutter --suppress-analytics pub get --enforce-lockfile
+      - name: Run widget and unit tests
+        working-directory: apps/usque_gui
+        run: |
+          flutter --suppress-analytics test --no-pub --exclude-tags golden \
+            --total-shards=4 --shard-index=${{ matrix.shard }} --reporter expanded
+
+  flutter-linux:
+    name: Flutter analysis, Linux goldens and preview
     needs: promotion
     if: *run-ci
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      - name: Install Flutter from pinned commit
-        run: |
-          mkdir -p "$RUNNER_TEMP/flutter"
-          git -C "$RUNNER_TEMP/flutter" init
-          git -C "$RUNNER_TEMP/flutter" remote add origin https://github.com/flutter/flutter.git
-          git -C "$RUNNER_TEMP/flutter" fetch --depth 1 origin \
-            "refs/tags/$FLUTTER_VERSION:refs/tags/$FLUTTER_VERSION"
-          git -C "$RUNNER_TEMP/flutter" checkout --detach "refs/tags/$FLUTTER_VERSION"
-          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
-
-      - name: Verify Flutter revision
-        run: |
-          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = "$FLUTTER_COMMIT"
-          flutter --suppress-analytics --version
+      - uses: ./.github/actions/setup-flutter
 
       - name: Resolve locked packages
         working-directory: apps/usque_gui
@@ -368,10 +364,6 @@ jobs:
       - name: Analyze
         working-directory: apps/usque_gui
         run: flutter --suppress-analytics analyze --no-pub
-
-      - name: Test
-        working-directory: apps/usque_gui
-        run: flutter --suppress-analytics test --no-pub --exclude-tags golden
 
       - name: Compare reviewed Linux golden images
         working-directory: apps/usque_gui
@@ -411,24 +403,14 @@ jobs:
 
       # Custom-font rasterization is host-dependent. These reviewed baselines
       # were generated on Windows; comparison remains exact (no tolerance).
-      - name: Install Flutter from pinned commit
+      - uses: ./.github/actions/setup-flutter
+      - name: Verify Flutter revision
         shell: pwsh
         run: |
-          Set-StrictMode -Version Latest
-          $ErrorActionPreference = "Stop"
-          $flutter = Join-Path $env:RUNNER_TEMP "flutter"
-          git init $flutter
-          git -C $flutter remote add origin https://github.com/flutter/flutter.git
-          $tagRef = "refs/tags/$($env:FLUTTER_VERSION)"
-          git -C $flutter fetch --depth 1 origin "$($tagRef):$($tagRef)"
-          git -C $flutter checkout --detach $tagRef
-          if ((git -C $flutter rev-parse HEAD) -ne $env:FLUTTER_COMMIT) {
+          if ((git -C "$env:RUNNER_TEMP/flutter" rev-parse HEAD) -ne $env:FLUTTER_COMMIT) {
             throw "Flutter revision mismatch."
           }
-          (Join-Path $flutter "bin") | Out-File -FilePath $env:GITHUB_PATH -Append
-
-      - name: Verify Flutter revision
-        run: flutter --suppress-analytics --version
+          flutter --suppress-analytics --version
 
       - name: Resolve locked packages
         working-directory: apps/usque_gui
@@ -437,6 +419,16 @@ jobs:
       - name: Compare reviewed golden images
         working-directory: apps/usque_gui
         run: flutter --suppress-analytics test --no-pub --tags golden
+
+      - name: Preserve Windows golden differences
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-golden-differences
+          path: apps/usque_gui/test/failures/**
+          compression-level: 0
+          if-no-files-found: ignore
+          retention-days: 7
 
   go-oracle:
     name: Archived Go oracle
@@ -448,7 +440,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
           persist-credentials: false
 
       - name: Install Go
@@ -638,6 +629,7 @@ jobs:
       - tooling-quality
       - android-host
       - flutter
+      - flutter-linux
       - flutter-goldens
       - go-oracle
       - security-audit
@@ -658,6 +650,7 @@ jobs:
           TOOLING: ${{ needs.tooling-quality.result }}
           ANDROID_HOST: ${{ needs.android-host.result }}
           FLUTTER: ${{ needs.flutter.result }}
+          FLUTTER_LINUX: ${{ needs.flutter-linux.result }}
           FLUTTER_GOLDENS: ${{ needs.flutter-goldens.result }}
           GO_ORACLE: ${{ needs.go-oracle.result }}
           SECURITY_AUDIT: ${{ needs.security-audit.result }}
@@ -679,6 +672,7 @@ jobs:
             "$TOOLING" \
             "$ANDROID_HOST" \
             "$FLUTTER" \
+            "$FLUTTER_LINUX" \
             "$FLUTTER_GOLDENS" \
             "$GO_ORACLE" \
             "$SECURITY_AUDIT" \

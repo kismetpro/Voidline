@@ -107,6 +107,17 @@ class RepositoryPolicyTests(unittest.TestCase):
             self.assertEqual(1, len(errors))
             self.assertIn("missing or case-mismatched", errors[0])
 
+    def test_composite_actions_also_require_pinned_dependencies(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / ".github/workflows").mkdir(parents=True)
+            action = root / ".github/actions/toolchain/action.yml"
+            action.parent.mkdir(parents=True)
+            action.write_text("runs:\n  steps:\n    - uses: actions/cache@v6\n", encoding="utf-8")
+            errors = validate_action_pins(root)
+            self.assertEqual(len(errors), 1)
+            self.assertIn(".github/actions/toolchain/action.yml", errors[0])
+
     def test_requires_full_action_sha(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

@@ -1,0 +1,37 @@
+name: Set up Rust dependencies
+description: Use the repository compiler, only the required targets and a scoped dependency cache
+inputs:
+  scope:
+    description: Build profile and platform family
+    required: true
+  targets:
+    description: Comma-separated extra rustup targets
+    default: ''
+  cache:
+    description: Restore and save dependency builds for non-release jobs
+    default: 'true'
+runs:
+  using: composite
+  steps:
+    - name: Install pinned host toolchain
+      shell: bash
+      env:
+        TARGETS: ${{ inputs.targets }}
+      run: |
+        set -euo pipefail
+        toolchain=$(sed -nE 's/^channel = "([0-9.]+)".*/\1/p' rust-toolchain.toml)
+        [[ "$toolchain" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+        args=(--profile minimal --component clippy --component rustfmt)
+        if [[ -n "$TARGETS" ]]; then
+          IFS=, read -ra triples <<< "$TARGETS"
+          for target in "${triples[@]}"; do args+=(--target "$target"); done
+        fi
+        rustup toolchain install "$toolchain" "${args[@]}"
+        echo "RUSTUP_TOOLCHAIN=$toolchain" >> "$GITHUB_ENV"
+    - name: Restore Cargo dependencies, not workspace binaries
+      if: inputs.cache == 'true'
+      uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      with:
+        shared-key: ${{ runner.os }}-${{ runner.arch }}-${{ inputs.scope }}
+        cache-bin: 'false'
+        save-if: ${{ github.event_name != 'pull_request' }}

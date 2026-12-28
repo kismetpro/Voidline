@@ -1,0 +1,107 @@
+"""Select the Dev jobs without running a compiler or evaluating user commands."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+from pathlib import Path
+
+WIDGETS = [f"test-{index}" for index in range(4)]
+ARTIFACTS = ("update_goldens", "format_dart", "update_pub_lock", "update_android_lock")
+ABIS = ("arm64-v8a", "armeabi-v7a", "x86_64")
+
+
+def full_plan() -> dict:
+    return {
+        "policy": True,
+        "rust": ["clippy", "test"],
+        "flutter": ["analyze", *WIDGETS, "linux-golden", "preview"],
+        "windows": True,
+    }
+
+
+def change_plan(paths: list[str] | None, *, pull_request: bool = False) -> dict:
+    rust = flutter = android = paths is None
+    for path in paths or []:
+        if path.startswith(("apps/usque_gui/android/", "tool/build_android_")):
+            android = True
+        elif path.startswith("crates/usque-android/"):
+            android = rust = True
+        elif path.startswith(("apps/usque_gui/", "third_party/material_", "third_party/lucide_")):
+            flutter = True
+        elif path.startswith(("crates/", "Cargo.", "rust-toolchain.", "third_party/")):
+            rust = True
+        elif path.startswith(("docs/", "fastlane/", "tool/")) or path.endswith(".md"):
+            continue
+        else:
+            rust = flutter = android = True
+    if pull_request:
+        return {**full_plan(), "android": "host" if android else "none"}
+    return {
+        "policy": True,
+        "rust": ["clippy"] if rust else [],
+        "flutter": ["analyze", "preview"] if flutter else [],
+        "android": "arm64-v8a" if android else "none",
+    }
+
+
+def manual_plan(inputs: dict) -> dict:
+    rust = inputs.get("rust", "none")
+    android = inputs.get("android", "none")
+    if rust not in ("none", "check", "clippy", "test", "build"):
+        raise ValueError("Choose a supported Rust task")
+    if android not in ("none", "host", *ABIS):
+        raise ValueError("Choose a supported Android task")
+    focus = inputs.get("focus", "")
+    if focus:
+        if rust == "test" and not inputs.get("test_dart"):
+            if not re.fullmatch(r"usque-[a-z0-9-]+", focus):
+                raise ValueError("Rust focus must be a workspace package such as usque-core")
+        elif inputs.get("test_dart") and rust != "test":
+            if not re.fullmatch(r"test/(?:[\w-]+/)*[\w-]+_test\.dart", focus):
+                raise ValueError("Flutter focus must be a path such as test/app_test.dart")
+        else:
+            raise ValueError("Select exactly one of rust=test and test_dart when using focus")
+    rust_tasks = [] if rust == "none" else [rust]
+    flutter = []
+    if inputs.get("cloud_build"):
+        if "build" not in rust_tasks:
+            rust_tasks.append("build")
+        flutter.append("preview")
+    if inputs.get("analyze_dart"):
+        flutter.append("analyze")
+    if inputs.get("test_dart"):
+        flutter.extend(["focused"] if focus else WIDGETS)
+    if not rust_tasks and not flutter and android == "none" and not any(map(inputs.get, ARTIFACTS)):
+        return full_plan()
+    return {"rust": rust_tasks, "flutter": flutter, "android": android}
+
+
+def main() -> None:
+    event = os.environ["GITHUB_EVENT_NAME"]
+    inputs = json.loads(os.environ.get("DEV_INPUTS") or "{}") or {}
+    if event == "workflow_dispatch":
+        plan = manual_plan(inputs)
+    else:
+        changes = Path(os.environ["RUNNER_TEMP"]) / "changed-paths"
+        paths = (
+            changes.read_bytes().decode(errors="replace").split("\0")[:-1]
+            if changes.exists()
+            else None
+        )
+        plan = change_plan(paths, pull_request=event == "pull_request")
+    plan.update({key: True for key in ARTIFACTS if inputs.get(key)})
+    with Path(os.environ["GITHUB_OUTPUT"]).open("a") as output:
+        for name, value in plan.items():
+            print(f"{name}={value if isinstance(value, str) else json.dumps(value)}", file=output)
+    with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a") as summary:
+        print("### Dev tasks", file=summary)
+        for name, value in plan.items():
+            if value and value != "none":
+                label = ", ".join(value) if isinstance(value, list) else value
+                print(f"- {name}: {label}", file=summary)
+
+
+if __name__ == "__main__":
+    main()

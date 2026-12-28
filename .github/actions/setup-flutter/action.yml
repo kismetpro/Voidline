@@ -1,0 +1,31 @@
+name: Set up Flutter
+description: Verify the pinned framework and reuse SDK downloads and hosted Pub packages
+inputs:
+  cache:
+    description: Use the non-release download cache
+    default: 'true'
+runs:
+  using: composite
+  steps:
+    - name: Verify the Flutter release tag before using the SDK
+      shell: bash
+      run: |
+        set -euo pipefail
+        sdk="$RUNNER_TEMP/flutter"
+        git init -q "$sdk"
+        git -C "$sdk" remote add origin https://github.com/flutter/flutter.git
+        git -C "$sdk" fetch --quiet --depth 1 origin "refs/tags/$FLUTTER_VERSION:refs/tags/$FLUTTER_VERSION"
+        git -C "$sdk" checkout -q --detach "refs/tags/$FLUTTER_VERSION"
+        test "$(git -C "$sdk" rev-parse HEAD)" = "$FLUTTER_COMMIT"
+        echo "$sdk/bin" >> "$GITHUB_PATH"
+        echo "PUB_CACHE=$RUNNER_TEMP/voidline-pub" >> "$GITHUB_ENV"
+    - name: Restore SDK downloads and hosted packages
+      if: inputs.cache == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ${{ runner.temp }}/flutter/bin/cache
+          ${{ runner.temp }}/voidline-pub/hosted
+          ${{ runner.temp }}/voidline-pub/hosted-hashes
+        key: flutter-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.FLUTTER_COMMIT }}-${{ hashFiles('apps/usque_gui/pubspec.lock') }}
+        restore-keys: flutter-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.FLUTTER_COMMIT }}-

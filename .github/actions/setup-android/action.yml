@@ -1,0 +1,52 @@
+name: Set up Android
+description: Install only the selected JNI targets and reuse locked Gradle dependencies
+inputs:
+  abi:
+    description: Android ABI or all for strict multi-ABI validation
+    default: all
+  profile:
+    description: Separate debug and release compiler caches
+    default: debug
+runs:
+  using: composite
+  steps:
+    - name: Select JNI targets
+      id: jni
+      shell: bash
+      env:
+        ABI: ${{ inputs.abi }}
+      run: |
+        case "$ABI" in
+          arm64-v8a) targets=aarch64-linux-android ;;
+          armeabi-v7a) targets=armv7-linux-androideabi ;;
+          x86_64) targets=x86_64-linux-android ;;
+          all) targets=aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android ;;
+          *) exit 1 ;;
+        esac
+        echo "targets=$targets" >> "$GITHUB_OUTPUT"
+    - uses: ./.github/actions/setup-rust
+      with:
+        scope: android-ndk29-${{ inputs.abi }}-${{ inputs.profile }}
+        targets: ${{ steps.jni.outputs.targets }}
+    - uses: ./.github/actions/setup-flutter
+      if: inputs.profile != 'clippy'
+    - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with:
+        distribution: temurin
+        java-version: '17'
+        cache: ${{ inputs.profile != 'clippy' && 'gradle' || '' }}
+        cache-dependency-path: |
+          apps/usque_gui/pubspec.lock
+          apps/usque_gui/android/**/*.gradle.kts
+          apps/usque_gui/android/gradle.properties
+          apps/usque_gui/android/gradle/wrapper/gradle-wrapper.properties
+          apps/usque_gui/android/app/gradle.lockfile
+          apps/usque_gui/android/gradle/verification-metadata.xml
+    - name: Install pinned Android SDK components
+      shell: bash
+      run: |
+        set -euo pipefail
+        sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?}}"
+        "$sdk/cmdline-tools/latest/bin/sdkmanager" \
+          'platforms;android-36' 'build-tools;36.0.0' 'ndk;29.0.14206865' 'cmake;3.22.1'
+        echo 'GRADLE_OPTS=-Dorg.gradle.caching=true -Dorg.gradle.parallel=true' >> "$GITHUB_ENV"

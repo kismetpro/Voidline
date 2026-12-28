@@ -1,0 +1,124 @@
+from __future__ import annotations
+
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import dev_plan
+
+ROOT = Path(__file__).resolve().parent.parent
+WORKFLOWS = ROOT / ".github/workflows"
+
+
+class CloudTaskTests(unittest.TestCase):
+    def test_fast_pushes_do_not_require_unrelated_toolchains(self):
+        for path, rust, flutter, android in (
+            ("docs/guide.md", False, False, "none"),
+            ("tool/test_example.py", False, False, "none"),
+            ("apps/usque_gui/lib/app.dart", False, True, "none"),
+            ("apps/usque_gui/android/app/build.gradle.kts", False, False, "arm64-v8a"),
+            ("crates/usque-core/src/lib.rs", True, False, "none"),
+            ("crates/usque-android/src/lib.rs", True, False, "arm64-v8a"),
+            ("proto/new.proto", True, True, "arm64-v8a"),
+        ):
+            with self.subTest(path=path):
+                plan = dev_plan.change_plan([path])
+                self.assertTrue(plan["policy"])
+                self.assertEqual(bool(plan["rust"]), rust)
+                self.assertEqual(bool(plan["flutter"]), flutter)
+                self.assertEqual(plan["android"], android)
+
+    def test_missing_base_is_conservative_and_pr_never_drops_full_checks(self):
+        plan = dev_plan.change_plan(None)
+        self.assertEqual(plan["rust"], ["clippy"])
+        self.assertIn("preview", plan["flutter"])
+        self.assertEqual(plan["android"], "arm64-v8a")
+        for paths in (None, ["README.md"], ["apps/usque_gui/android/gradle.properties"]):
+            plan = dev_plan.change_plan(paths, pull_request=True)
+            for job, tasks in dev_plan.full_plan().items():
+                self.assertEqual(plan[job], tasks)
+            self.assertEqual(plan["android"], "none" if paths == ["README.md"] else "host")
+
+    def test_defaults_and_combined_dispatch_have_no_duplicate_builds(self):
+        self.assertEqual(dev_plan.manual_plan({}), dev_plan.full_plan())
+        plan = dev_plan.manual_plan(
+            {
+                "cloud_build": True,
+                "rust": "build",
+                "android": "x86_64",
+                "test_dart": True,
+                "analyze_dart": True,
+                "update_goldens": True,
+            }
+        )
+        self.assertEqual(plan["rust"], ["build"])
+        self.assertEqual(plan["android"], "x86_64")
+        self.assertCountEqual(plan["flutter"], ["preview", "analyze", *dev_plan.WIDGETS])
+        for task in dev_plan.ARTIFACTS:
+            plan = dev_plan.manual_plan({task: True})
+            self.assertEqual((plan["rust"], plan["flutter"]), ([], []))
+
+    def test_focus_only_accepts_a_package_or_a_relative_test_path(self):
+        plan = dev_plan.manual_plan({"test_dart": True, "focus": "test/ui/home_test.dart"})
+        self.assertEqual(plan["flutter"], ["focused"])
+        plan = dev_plan.manual_plan({"rust": "test", "focus": "usque-core"})
+        self.assertEqual(plan["rust"], ["test"])
+        for inputs in (
+            {"focus": "test/app_test.dart"},
+            {"test_dart": True, "focus": "test/../outside_test.dart"},
+            {"test_dart": True, "focus": "--update-goldens"},
+            {"rust": "test", "focus": "usque-core --release"},
+            {"rust": "test", "test_dart": True, "focus": "usque-core"},
+            {"android": "all"},
+            {"rust": "unknown"},
+        ):
+            with self.subTest(inputs=inputs), self.assertRaises(ValueError):
+                dev_plan.manual_plan(inputs)
+
+    def test_github_outputs_support_deleted_files_and_embedded_newlines(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "changed-paths").write_bytes(b"crates/old\0apps/usque_gui/bad\nname.dart\0")
+            env = {
+                "GITHUB_EVENT_NAME": "push",
+                "GITHUB_OUTPUT": str(root / "output"),
+                "GITHUB_STEP_SUMMARY": str(root / "summary"),
+                "RUNNER_TEMP": directory,
+                "DEV_INPUTS": "null",
+            }
+            with patch.dict(os.environ, env):
+                dev_plan.main()
+            output = (root / "output").read_text()
+            values = dict(line.split("=", 1) for line in output.splitlines())
+            self.assertEqual(json.loads(values["rust"]), ["clippy"])
+            self.assertIn("analyze", json.loads(values["flutter"]))
+            self.assertNotIn("name.dart", output)
+
+
+class CloudWorkflowTests(unittest.TestCase):
+    def test_widget_shards_cover_every_index_and_ci_gates_linux(self):
+        shards = list(range(len(dev_plan.WIDGETS)))
+        self.assertEqual(dev_plan.WIDGETS, [f"test-{index}" for index in shards])
+        ci = (WORKFLOWS / "ci.yml").read_text()
+        self.assertIn(f"shard: {shards}", ci)
+        for workflow in (ci, (WORKFLOWS / "dev.yml").read_text()):
+            self.assertIn(f"--total-shards={len(shards)} --shard-index=", workflow)
+        gate = ci.split("\n  gate:\n", 1)[1]
+        self.assertIn("      - flutter-linux\n", gate)
+        self.assertIn("needs.flutter-linux.result", gate)
+        self.assertIn('"$FLUTTER_LINUX"', gate)
+
+    def test_debug_workflows_have_no_release_credentials_or_write_permissions(self):
+        for filename in ("dev.yml", "build.yml", "android-e2e.yml"):
+            workflow = (WORKFLOWS / filename).read_text()
+            self.assertNotIn("secrets.", workflow)
+            self.assertNotIn(": write", workflow)
+        linux = (WORKFLOWS / "linux.yml").read_text()
+        self.assertEqual(linux.count("cache: ${{ !inputs.release }}"), 2)
+        for filename in ("release.yml", "voidline-release.yml"):
+            workflow = (WORKFLOWS / filename).read_text()
+            self.assertNotIn("./.github/actions/setup-", workflow)
+            self.assertNotIn("actions/cache@", workflow)

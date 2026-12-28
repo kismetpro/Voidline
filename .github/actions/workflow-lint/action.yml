@@ -1,0 +1,21 @@
+name: Workflow lint
+description: Reuse a pinned actionlint binary across read-only checks
+runs:
+  using: composite
+  steps:
+    - id: binary
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/lint/actionlint
+        key: actionlint-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.github/actions/workflow-lint/action.yml') }}
+    - if: steps.binary.outputs.cache-hit != 'true'
+      uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      with:
+        go-version: 1.26.4
+        check-latest: false
+        cache: false
+    - if: steps.binary.outputs.cache-hit != 'true'
+      shell: bash
+      run: GOBIN="$RUNNER_TEMP/lint" go install github.com/rhysd/actionlint/cmd/actionlint@914e7df21a07ef503a81201c76d2b11c789d3fca
+    - shell: bash
+      run: '"$RUNNER_TEMP/lint/actionlint" -no-color'

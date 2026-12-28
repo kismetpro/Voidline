@@ -148,7 +148,7 @@ def main() -> int:
         return 1
 
     print("Local checks passed.")
-    print("Rust/Flutter build and debug run on GitHub Actions: open a PR or dispatch Dev.")
+    print("Push a topic branch for cloud checks, or run: bash tool/cloud.sh dev")
     return 0
 
 
