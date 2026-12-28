@@ -68,66 +68,71 @@ impl ControlService {
     ) -> tokio::task::JoinHandle<Result<(), ControlServiceError>> {
         let service = self.clone();
         tokio::spawn(async move {
-            let mut owners = service.disconnect_owners.lock().await;
-            while let Some(owner) = owners.front_mut() {
-                #[cfg(target_os = "linux")]
-                let cleaning = owner.runtime.linux_cleanup_operations();
-                // Borrow the retained runtime across the await. Cancellation
-                // or panic cannot drop its transaction identity with the task.
-                let result = Box::pin(owner.runtime.shutdown_with_authorization(interactive)).await;
-                #[cfg(target_os = "linux")]
-                if result.is_ok() && owner.runtime.is_vpn() {
-                    service.linux_platform.lock().await.retire(cleaning);
+            let result = service.drain_shutdown_owners(interactive).await;
+            // status_snapshot uses try_lock on the owners. Wake subscribers only
+            // after releasing it, on both successful and failed restoration.
+            service.disconnect_updates.send_replace(());
+            result
+        })
+    }
+
+    async fn drain_shutdown_owners(&self, interactive: bool) -> Result<(), ControlServiceError> {
+        let mut owners = self.disconnect_owners.lock().await;
+        while let Some(owner) = owners.front_mut() {
+            #[cfg(target_os = "linux")]
+            let cleaning = owner.runtime.linux_cleanup_operations();
+            // Borrow the retained runtime across the await. Cancellation
+            // or panic cannot drop its transaction identity with the task.
+            let result = Box::pin(owner.runtime.shutdown_with_authorization(interactive)).await;
+            #[cfg(target_os = "linux")]
+            if result.is_ok() && owner.runtime.is_vpn() {
+                self.linux_platform.lock().await.retire(cleaning);
+            }
+            if let Some(generation) = owner.evidence_generation
+                && let Some(evidence) = self.retained_connection_evidence.lock().await.as_mut()
+                && evidence.session_generation == generation
+            {
+                evidence.timeline = owner.runtime.connection_timeline();
+                evidence.cleanup_status = if result.is_ok() {
+                    "shutdown_returned"
+                } else {
+                    "shutdown_failed"
+                };
+            }
+            if let Err(error) = result {
+                let message = error.as_structured_error().message;
+                owner.last_error = Some(message.clone());
+                let error = ControlServiceError::DisconnectCleanup(message);
+                self.disconnect_cleanup_failed
+                    .store(true, std::sync::atomic::Ordering::Release);
+                if owner.runtime.is_vpn() {
+                    self.state
+                        .lock()
+                        .await
+                        .update_safety_state(KillSwitchState::Error, LockdownState::NotSupported);
                 }
-                if let Some(generation) = owner.evidence_generation
-                    && let Some(evidence) =
-                        service.retained_connection_evidence.lock().await.as_mut()
-                    && evidence.session_generation == generation
-                {
-                    evidence.timeline = owner.runtime.connection_timeline();
-                    evidence.cleanup_status = if result.is_ok() {
-                        "shutdown_returned"
-                    } else {
-                        "shutdown_failed"
-                    };
-                }
-                if let Err(error) = result {
-                    let message = error.as_structured_error().message;
-                    owner.last_error = Some(message.clone());
-                    let error = ControlServiceError::DisconnectCleanup(message);
-                    service
-                        .disconnect_cleanup_failed
-                        .store(true, std::sync::atomic::Ordering::Release);
-                    if owner.runtime.is_vpn() {
-                        service.state.lock().await.update_safety_state(
-                            KillSwitchState::Error,
-                            LockdownState::NotSupported,
-                        );
-                    }
-                    service.mark_connection_error(&error).await;
-                    return Err(error);
-                }
-                let previous_error = owner.last_error.take();
-                // Holding the same queue lock means this removes only the
-                // owner just confirmed; a late task never clears a successor.
-                owners.pop_front();
-                if owners.is_empty() {
-                    service
-                        .disconnect_cleanup_failed
-                        .store(false, std::sync::atomic::Ordering::Release);
-                }
-                if let Some(message) = previous_error {
-                    let expected =
-                        connection_error_for(&ControlServiceError::DisconnectCleanup(message));
-                    let mut state = service.state.lock().await;
-                    if state.snapshot().error.as_ref() == Some(&expected) {
-                        state.transition(ConnectionPhase::Disconnecting)?;
-                        state.transition(ConnectionPhase::Disconnected)?;
-                    }
+                self.mark_connection_error(&error).await;
+                return Err(error);
+            }
+            let previous_error = owner.last_error.take();
+            // Holding the same queue lock means this removes only the
+            // owner just confirmed; a late task never clears a successor.
+            owners.pop_front();
+            if owners.is_empty() {
+                self.disconnect_cleanup_failed
+                    .store(false, std::sync::atomic::Ordering::Release);
+            }
+            if let Some(message) = previous_error {
+                let expected =
+                    connection_error_for(&ControlServiceError::DisconnectCleanup(message));
+                let mut state = self.state.lock().await;
+                if state.snapshot().error.as_ref() == Some(&expected) {
+                    state.transition(ConnectionPhase::Disconnecting)?;
+                    state.transition(ConnectionPhase::Disconnected)?;
                 }
             }
-            Ok(())
-        })
+        }
+        Ok(())
     }
 
     pub(crate) async fn await_disconnect_cleanup(&self) -> Result<(), ControlServiceError> {

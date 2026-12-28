@@ -551,7 +551,7 @@ class AppController extends ChangeNotifier {
       (!busy ||
           snapshot.isTransitional ||
           _pendingConnection?.intent == _connectionIntent) &&
-      snapshot.phase != ConnectionPhase.disconnecting &&
+      (snapshot.phase != ConnectionPhase.disconnecting || stoppingLocally) &&
       snapshot.errorCode != 'WINDOWS_RECOVERY_BLOCKED';
 
   /// True while the Home and tray output shortcuts must not start a save.
@@ -697,6 +697,37 @@ class AppController extends ChangeNotifier {
   }
 
   _ConnectionCommand? _pendingConnection;
+  int? _localStopIntent;
+  bool _restartAfterStop = false;
+  bool get stoppingLocally => _localStopIntent == _connectionIntent;
+  bool get restartQueued => stoppingLocally && _restartAfterStop;
+
+  // A tap during teardown changes the requested state immediately. Do not
+  // submit a concurrent Start or hide failed DNS/route/descriptor cleanup.
+  void _settleLocalStop() {
+    if (!stoppingLocally || _pendingConnection != null) return;
+    if (snapshot.phase == ConnectionPhase.disconnecting) return;
+    final restart = _restartAfterStop;
+    _localStopIntent = null;
+    _restartAfterStop = false;
+    if (!restart || snapshot.phase != ConnectionPhase.disconnected) return;
+    final intent = _connectionIntent;
+    scheduleMicrotask(() {
+      if (intent == _connectionIntent &&
+          !_disposed &&
+          !_clearing &&
+          _exitCleanup == null &&
+          snapshot.phase == ConnectionPhase.disconnected &&
+          !snapshot.pendingCleanup &&
+          snapshot.errorCode == null &&
+          !snapshot.tunnelInterfacePresent &&
+          snapshot.killSwitchState != 'active' &&
+          snapshot.killSwitchState != 'error') {
+        unawaited(_startConnection(retry: false));
+      }
+    });
+  }
+
   bool _verifyConnectionErrorsAfterCancel = false;
   int? _proxyCleanupIntent;
   bool get hasPendingConnectionStart {
@@ -1028,6 +1059,7 @@ class AppController extends ChangeNotifier {
     }
     _lostObservationIntent = null;
     _snapshot = value;
+    _settleLocalStop();
     if (previous.phase != ConnectionPhase.disconnected ||
         previous.pendingCleanup) {
       _recheckIdleTunnelSupport();
@@ -2391,13 +2423,19 @@ class AppController extends ChangeNotifier {
           snapshot.tunnelInterfacePresent ||
           needsDisconnectCleanup);
 
-  bool get connectionActionDisconnects =>
-      snapshot.isConnected ||
-      snapshot.isTransitional ||
-      hasPendingConnectionStart ||
-      canDisconnectProtectedError;
+  bool get connectionActionDisconnects => stoppingLocally
+      ? restartQueued
+      : snapshot.isConnected ||
+            snapshot.isTransitional ||
+            hasPendingConnectionStart ||
+            canDisconnectProtectedError;
 
   Future<void> disconnect() async {
+    if (stoppingLocally) {
+      _restartAfterStop = false;
+      _notifyListeners();
+      return;
+    }
     if (_exitCleanup != null ||
         snapshot.phase == ConnectionPhase.disconnecting) {
       return;
@@ -2418,6 +2456,8 @@ class AppController extends ChangeNotifier {
     );
     if (retryingProxyCleanup) _proxyCleanupIntent = stop.intent;
     _pendingConnection = stop;
+    _localStopIntent = stop.intent;
+    _restartAfterStop = false;
     _dismissedConnectionErrorKey = null;
     snapshot = EngineSnapshot(
       phase: ConnectionPhase.disconnecting,
@@ -2448,6 +2488,13 @@ class AppController extends ChangeNotifier {
 
   Future<void> connectOrDisconnect({bool background = false}) async {
     if (!connectionActionEnabled) return;
+    if (stoppingLocally) {
+      if (!background) {
+        _restartAfterStop = !_restartAfterStop;
+        _notifyListeners();
+      }
+      return;
+    }
     if (snapshot.isConnected ||
         snapshot.isTransitional ||
         hasPendingConnectionStart ||
@@ -2673,7 +2720,9 @@ class AppController extends ChangeNotifier {
         next,
         observeQuality: uiObservation == _uiObservationGeneration,
       );
-      if (!snapshot.isConnected && !snapshotStreamDegraded) {
+      if (!snapshot.isConnected &&
+          !snapshot.isTransitional &&
+          !snapshotStreamDegraded) {
         _stopPolling();
       }
       // Ordinary bootstrap keeps its existing polling policy. A visibility
@@ -3825,6 +3874,7 @@ class AppController extends ChangeNotifier {
       if (connectionCommand != null &&
           identical(_pendingConnection, connectionCommand)) {
         _pendingConnection = null;
+        _settleLocalStop();
       }
       _pendingOperations.remove(completion);
       completion.complete();

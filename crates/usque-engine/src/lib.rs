@@ -201,6 +201,7 @@ pub struct ControlServiceState {
     macos_probe_cache: macos_agent::ProbeCache,
     #[cfg(target_os = "macos")]
     macos_detaching: Arc<std::sync::atomic::AtomicBool>,
+    disconnect_updates: watch::Sender<()>,
     disconnect_cleanup: Mutex<Option<tokio::task::JoinHandle<Result<(), ControlServiceError>>>>,
     disconnect_owners: Arc<Mutex<std::collections::VecDeque<disconnect_cleanup::ShutdownOwner>>>,
     disconnect_cleanup_failed: std::sync::atomic::AtomicBool,
@@ -766,6 +767,7 @@ impl ControlService {
                 macos_proxy_context,
                 #[cfg(target_os = "macos")]
                 macos_detaching: Arc::new(std::sync::atomic::AtomicBool::new(false)),
+                disconnect_updates: watch::channel(()).0,
                 disconnect_cleanup: Mutex::new(None),
                 disconnect_owners: Arc::default(),
                 disconnect_cleanup_failed: std::sync::atomic::AtomicBool::new(false),
@@ -3950,16 +3952,17 @@ impl ControlService {
                 state.transition(ConnectionPhase::Disconnected)?.clone()
             }
         };
+        // Restore routes and DNS in parallel with non-critical catalogue I/O.
+        // Error paths publish the original failure before explicitly starting
+        // this queue, so cleanup uncertainty still takes precedence.
+        if !defer_cleanup {
+            self.start_queued_shutdown().await;
+        }
         self.publish_settings_runtime(None, None).await;
         let retained =
             usque_core::scenarios::retained_vpn_gate_selections(&*self.config.read().await);
         let store = usque_core::vpngate::CatalogueStore::new(&self.cache_dir);
         let _ = tokio::task::spawn_blocking(move || store.retain_selections(&retained)).await;
-        // Error paths finish publishing their original failure first, then
-        // explicitly start this queue so cleanup uncertainty takes precedence.
-        if !defer_cleanup {
-            self.start_queued_shutdown().await;
-        }
         Ok(snapshot)
     }
 

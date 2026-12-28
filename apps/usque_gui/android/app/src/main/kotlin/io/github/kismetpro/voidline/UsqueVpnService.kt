@@ -2193,6 +2193,11 @@ class UsqueVpnService : VpnService() {
         terminalFailure: ConnectionFailure? = null,
     ) {
         if (snapshotState.clearing) return
+        val previousLogContext = currentLogContext()
+        val generation = advanceConnectionGeneration()
+        // Withdraw starts and stop forwarding before synchronous recovery storage I/O.
+        NativeEngine.cancel()
+        closeQuietly(tunnel.getAndSet(null))
         sessionNetworkRecovery.cancel()
         accountHandoff.disconnect()
         diagnosticProbes.cancel()
@@ -2206,8 +2211,6 @@ class UsqueVpnService : VpnService() {
             }
         lastTunIdentity.set(null)
         pendingTunRestart = TunRestartDecision.TEARDOWN
-        val previousLogContext = currentLogContext()
-        val generation = advanceConnectionGeneration()
         settingsApplication.cancel()
         runtimeReconfigureInFlight = false
         networkMonitor.bumpGeneration()
@@ -2216,9 +2219,6 @@ class UsqueVpnService : VpnService() {
         nativeRuntimeActive.set(false)
         val stopTicket = beginNativeStop(previousLogContext)
         stopStatusTask()
-        NativeEngine.cancel()
-        val descriptor = tunnel.getAndSet(null)
-        closeQuietly(descriptor)
         // Keep the session transitional until the worker has released all FDs.
         snapshotState.beginDisconnect(failure)
         submitNativeStop(stopTicket) { confirmed ->

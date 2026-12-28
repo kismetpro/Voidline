@@ -25,6 +25,8 @@ typedef _HeroView = ({
   bool busy,
   bool canAct,
   bool pendingConnectionStart,
+  bool stoppingLocally,
+  bool restartQueued,
   String? errorCode,
   bool canDisconnectProtectedError,
   bool needsDisconnectCleanup,
@@ -43,6 +45,8 @@ _HeroView _heroView(AppController controller) => (
   busy: controller.busy,
   canAct: controller.connectionActionEnabled,
   pendingConnectionStart: controller.hasPendingConnectionStart,
+  stoppingLocally: controller.stoppingLocally,
+  restartQueued: controller.restartQueued,
   errorCode: controller.snapshot.errorCode,
   canDisconnectProtectedError: controller.canDisconnectProtectedError,
   needsDisconnectCleanup: controller.needsDisconnectCleanup,
@@ -127,7 +131,9 @@ class HomeConnectionHero extends StatelessWidget {
     final primaryRetry = error && !recoveryBlocked && view.identityReady;
     final retryCleanup = error && view.needsDisconnectCleanup;
     final action = strings.get(
-      pendingStart
+      view.stoppingLocally
+          ? (view.restartQueued ? 'cancel' : 'connect')
+          : pendingStart
           ? 'cancel'
           : retryCleanup
           ? 'retry_disconnect'
@@ -150,15 +156,25 @@ class HomeConnectionHero extends StatelessWidget {
       fade: false,
       child: ConnectionRing(
         phase: view.phase,
-        presentation: chainStatus.drivesHome ? presentation : null,
+        presentation: view.stoppingLocally
+            ? ConnectionPresentation.of(
+                view.restartQueued
+                    ? ConnectionPhase.preparing
+                    : ConnectionPhase.disconnected,
+              )
+            : chainStatus.drivesHome
+            ? presentation
+            : null,
         accentColor: accent,
-        busy: view.busy,
+        busy: view.busy && !view.stoppingLocally,
         actionLabel: action,
         semanticLabel: '${strings.get('connection_status')}: $status',
         size: size,
         compactControl: compact,
         onPressed: !canAct
             ? null
+            : view.stoppingLocally
+            ? controller.connectOrDisconnect
             : pendingStart || retryCleanup
             ? controller.disconnect
             : primaryRetry

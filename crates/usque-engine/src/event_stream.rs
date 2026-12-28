@@ -43,6 +43,7 @@ where
     let mut subscription_probe_progress = service.subscribe_endpoint_subscription_probe_progress();
     let mut diagnostics = service.subscribe_diagnostics();
     let mut quality_updates = service.subscribe_network_quality();
+    let mut disconnect_updates = service.disconnect_updates.subscribe();
     let mut settings_updates = service.settings_tx.subscribe();
     let mut tunnel_updates = service.tunnels.active.subscribe();
     // A resubscribing client may have missed the last host stopping.
@@ -71,23 +72,14 @@ where
                     payload: Some(event_envelope::Payload::NetworkSettingsChanged(Box::new(service.network_settings_state().await))),
                 }).await?;
             }
+            changed = disconnect_updates.changed() => {
+                if changed.is_err() { return Ok(()); }
+                write_state(&mut stream, &service).await?;
+            }
             _ = ticker.tick() => {
-                let snapshot = service.event_snapshot().await;
-                // A snapshot is intentionally emitted every second even when the
-                // state is unchanged. Besides keeping UI rates current, the write is
-                // the liveness check for this strictly one-way pipe.
-                write_event(
-                    &mut stream,
-                    EventEnvelope {
-                        sequence: service.next_event_sequence(),
-                        payload: Some(event_envelope::Payload::StateChanged(Box::new(
-                            v1::StateChanged {
-                                snapshot: Some(snapshot),
-                            },
-                        ))),
-                    },
-                )
-                .await?;
+                // Keep rates and liveness on the heartbeat. Shutdown receipts
+                // must not wait for it or accelerate telemetry sampling.
+                write_state(&mut stream, &service).await?;
                 if let Some(snapshot) = quality_gate.take_periodic(Instant::now()) {
                     write_network_quality_event(&mut stream, &service, snapshot).await?;
                 }
@@ -157,6 +149,25 @@ where
             }
         }
     }
+}
+
+async fn write_state(
+    writer: &mut (impl AsyncWrite + Unpin),
+    service: &ControlService,
+) -> io::Result<()> {
+    let snapshot = service.event_snapshot().await;
+    write_event(
+        writer,
+        EventEnvelope {
+            sequence: service.next_event_sequence(),
+            payload: Some(event_envelope::Payload::StateChanged(Box::new(
+                v1::StateChanged {
+                    snapshot: Some(snapshot),
+                },
+            ))),
+        },
+    )
+    .await
 }
 
 async fn write_diagnostic_snapshot(
@@ -391,6 +402,36 @@ mod tests {
         assert_eq!(snapshot.findings.len(), expected.findings.len());
         drop(client);
         let _ = timeout(Duration::from_secs(2), task).await.unwrap();
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn shutdown_receipt_wakes_subscriber_before_next_heartbeat() {
+        let service = service();
+        let profile = service.config_snapshot().await.active_profile().unwrap();
+        service
+            .install_test_session(profile, false, 0)
+            .await
+            .unwrap();
+        let (mut client, server) = duplex(128 * 1024);
+        let task = tokio::spawn(handle_event_stream(server, service.clone()));
+        while !matches!(
+            read_event(&mut client).await.unwrap().payload,
+            Some(event_envelope::Payload::StateChanged(_))
+        ) {}
+        service.disconnect().await.unwrap();
+        let phase = timeout(SNAPSHOT_INTERVAL / 2, async {
+            loop {
+                if let Some(event_envelope::Payload::StateChanged(state)) =
+                    read_event(&mut client).await.unwrap().payload
+                {
+                    break state.snapshot.unwrap().phase;
+                }
+            }
+        })
+        .await
+        .expect("shutdown must not wait for the periodic snapshot");
+        assert_eq!(phase, v1::ConnectionPhase::Disconnected as i32);
+        task.abort();
     }
 
     #[tokio::test]

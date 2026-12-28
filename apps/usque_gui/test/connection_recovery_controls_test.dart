@@ -1044,6 +1044,43 @@ void main() {
     );
   }
 
+  for (final finish in ['clean', 'cancel', 'failure']) {
+    test('Stop leaves Connect usable during cleanup: $finish', () async {
+      final engine = _RecoveryControlsEngine()
+        ..snapshotReply = const EngineSnapshot(phase: ConnectionPhase.connected)
+        ..pendingDisconnect = Completer<EngineSnapshot>();
+      final app = await engine.openController();
+      final stop = app.connectOrDisconnect();
+      expect(engine.disconnectCalls, 1);
+      expect(app.connectionActionEnabled, isTrue);
+      expect(app.connectionActionDisconnects, isFalse);
+      await app.connectOrDisconnect();
+      expect(app.restartQueued, isTrue);
+      engine.pendingDisconnect!.complete(
+        const EngineSnapshot(phase: ConnectionPhase.disconnecting),
+      );
+      await stop;
+      expect(engine.calls, isNot(contains('connect')));
+      if (finish == 'cancel') await app.connectOrDisconnect();
+      engine.emit(
+        finish == 'failure'
+            ? const EngineSnapshot(
+                phase: ConnectionPhase.error,
+                errorCode: 'DISCONNECT_CLEANUP_FAILED',
+              )
+            : const EngineSnapshot(),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(engine.disconnectCalls, 1);
+      expect(
+        engine.calls.where((e) => e == 'connect'),
+        hasLength(finish == 'clean' ? 1 : 0),
+      );
+      expect(app.restartQueued, isFalse);
+      expect(app.needsDisconnectCleanup, finish == 'failure');
+    });
+  }
+
   test(
     'a newer status event wins over a pending Disconnect confirmation read',
     () async {
