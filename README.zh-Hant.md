@@ -179,7 +179,7 @@ Android 引導只申請可選通知權限，連線需要 VPN 輸出時才申請�
 | HTTP 代理 | 為支援它的應用程式提供本機 HTTP 代理，也支援透過 CONNECT 存取 HTTPS。 |
 | 系統代理（Windows/Linux；macOS 需安裝背景服務） | 將 Windows、GNOME/KDE/Cinnamon/DDE 或 macOS（已安裝背景服務時）的代理設定指向 Voidline；需同時啟用 HTTP 代理。 |
 
-Windows、Linux、Android（以及安裝背景服務後的 macOS）預設僅開啟 VPN/TUN；SOCKS5 代理、HTTP 代理和系統代理預設關閉。開啟的出口共用一條 WARP 連線，可以同時使用。全部關閉後，WARP 連線仍會保持，但不再承載任何應用程式流量。每個帳戶單獨儲存認證資料，一次只能使用一個帳戶連線；網路設定由所有帳戶共享。
+Windows、Linux、Android（以及安裝背景服務後的 macOS）預設開啟 VPN/TUN 和本機 HTTP 代理；SOCKS5 代理和系統代理預設關閉。開啟的出口共用一條 WARP 連線，可以同時使用。全部關閉後，WARP 連線仍會保持，但不再承載任何應用程式流量。每個帳戶單獨儲存認證資料，一次只能使用一個帳戶連線；網路設定由所有帳戶共享。
 
 ## 功能詳解
 
@@ -274,7 +274,7 @@ Zero Trust 帳號可在進階網路設定中啟用私人 CIDR 和依網域分流
 | TUN MTU | `1280` |
 | 備用 DNS | `1.1.1.1`、`2606:4700:4700::1111` |
 | SOCKS5 | `127.0.0.1:1080`、`[::1]:1080` |
-| HTTP 代理 | `127.0.0.1:8080`、`[::1]:8080` |
+| HTTP 代理 | `127.0.0.1:18643`、`[::1]:18643` |
 
 <details>
 <summary><strong>代理、端點與擁塞控制的修改何時生效</strong></summary>

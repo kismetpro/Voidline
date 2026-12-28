@@ -1008,7 +1008,8 @@ void main() {
       expect(profile.sni, 'speed.cloudflare.com');
       expect(profile.mtu, 1280);
       expect(profile.proxy.socksPort, 1080);
-      expect(profile.proxy.httpPort, 8080);
+      expect(profile.proxy.httpPort, 18643);
+      expect(profile.proxy.httpListeners, ['127.0.0.1:18643', '[::1]:18643']);
       expect(profile.killSwitch, isFalse);
       expect(profile.proxy.exposesLan, isFalse);
       expect(profile.proxy.dnsMode, ProxyDnsMode.remote);
@@ -1016,20 +1017,21 @@ void main() {
       expect(profile.proxy.dnsIpv6, '2606:4700:4700::1111');
       expect(profile.frontends.tunnel, isTrue);
       expect(profile.frontends.socks5, isFalse);
-      expect(profile.frontends.http, isFalse);
+      expect(profile.frontends.http, isTrue);
       expect(profile.proxy.systemProxy, isFalse);
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }
   });
 
-  test('Android profile output defaults disable local proxies', () {
+  test('Android defaults enable TUN and loopback HTTP only', () {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     try {
       final profile = UsqueProfile.defaultProfile();
       expect(profile.frontends.tunnel, isTrue);
       expect(profile.frontends.socks5, isFalse);
-      expect(profile.frontends.http, isFalse);
+      expect(profile.frontends.http, isTrue);
+      expect(profile.proxy.httpListeners, ['127.0.0.1:18643', '[::1]:18643']);
       expect(profile.proxy.systemProxy, isFalse);
     } finally {
       debugDefaultTargetPlatformOverride = null;
@@ -5054,7 +5056,7 @@ void main() {
       expect(find.text('Device traffic'), findsNothing);
       expect(controller.activeProfile.frontends.tunnel, isTrue);
       expect(controller.activeProfile.frontends.socks5, isFalse);
-      expect(controller.activeProfile.frontends.http, isFalse);
+      expect(controller.activeProfile.frontends.http, isTrue);
       expect(controller.activeProfile.proxy.systemProxy, isFalse);
       expect(controller.activeProfile.autoConnect, isFalse);
 
@@ -5069,7 +5071,10 @@ void main() {
       await toggle('SOCKS5 proxy');
       expect(controller.activeProfile.frontends.socks5, isTrue);
 
+      await toggle('HTTP proxy');
+      expect(controller.activeProfile.frontends.http, isFalse);
       await toggle('System proxy');
+      expect(controller.activeProfile.proxy.systemProxy, isFalse);
       await toggle('HTTP proxy');
       expect(controller.activeProfile.frontends.http, isTrue);
 

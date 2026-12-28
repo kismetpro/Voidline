@@ -322,7 +322,7 @@ fn previews_bind_configuration_runtime_and_resources() {
 fn activation_includes_changes_pending_in_running_session() {
     let mut config = AppConfig::default();
     let mut ctx = context(&config);
-    ctx.applied_profile.as_mut().unwrap().frontends.http = true;
+    ctx.applied_profile.as_mut().unwrap().frontends.http = false;
     let scenario = save(&mut config, ScenarioSettings::default(), None);
     let response = command(
         &mut config,

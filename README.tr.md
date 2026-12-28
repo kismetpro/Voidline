@@ -179,7 +179,7 @@ Android kurulumu yalnızca isteğe bağlı bildirim izni ister. VPN yetkilendirm
 | HTTP proxy | CONNECT üzerinden HTTPS dahil olmak üzere uyumlu uygulamalara yerel bir HTTP proxy'si sağlar. |
 | Sistem proxy'si (Windows/Linux; arka plan servisi kurulu macOS) | Windows, GNOME/KDE/Cinnamon/DDE veya macOS (arka plan servisi kuruluysa) proxy ayarlarını Voidline'nin HTTP proxy'sine yönlendirir; HTTP çıkışı etkin olmalıdır. |
 
-VPN/TUN (Windows, Linux, Android ve arka plan servisi kurulduktan sonra macOS'ta) varsayılan olarak etkindir; SOCKS5 proxy, HTTP proxy ve sistem proxy'si varsayılan olarak kapalıdır. Etkin çıkışlar tek bir WARP bağlantısını paylaşır ve birlikte çalışabilir. Tüm çıkışları kapatmak WARP bağlantısını açık tutar ancak hiçbir uygulama trafiği bunu kullanmaz. Her hesap kendi kimlik bilgilerini saklar; aynı anda yalnızca bir hesap bağlanır. Ağ ayarları tüm hesaplar tarafından paylaşılır.
+VPN/TUN (Windows, Linux, Android ve arka plan servisi kurulduktan sonra macOS'ta) ve yerel HTTP proxy varsayılan olarak etkindir; SOCKS5 proxy ve sistem proxy'si varsayılan olarak kapalıdır. Etkin çıkışlar tek bir WARP bağlantısını paylaşır ve birlikte çalışabilir. Tüm çıkışları kapatmak WARP bağlantısını açık tutar ancak hiçbir uygulama trafiği bunu kullanmaz. Her hesap kendi kimlik bilgilerini saklar; aynı anda yalnızca bir hesap bağlanır. Ağ ayarları tüm hesaplar tarafından paylaşılır.
 
 ## Özellikler
 
@@ -272,7 +272,7 @@ Resmi macOS paketleri (macOS 13 ve üzeri için Apple Silicon `arm64` ve Intel `
 | TUN MTU | `1280` |
 | Geri dönüş DNS'i | `1.1.1.1`, `2606:4700:4700::1111` |
 | SOCKS5 | `127.0.0.1:1080`, `[::1]:1080` |
-| HTTP proxy | `127.0.0.1:8080`, `[::1]:8080` |
+| HTTP proxy | `127.0.0.1:18643`, `[::1]:18643` |
 
 <details>
 <summary><strong>Proxy, uç nokta ve tıkanıklık kontrolü değişiklikleri nasıl uygulanır</strong></summary>

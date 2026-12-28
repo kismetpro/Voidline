@@ -1848,7 +1848,7 @@ fn android_profile_to_core(source: AndroidProfile) -> Result<Profile, String> {
             http: frontends.http,
         })
         .unwrap_or_else(|| match mode {
-            OperatingMode::Vpn => FrontendSettings::android_default(),
+            OperatingMode::Vpn => FrontendSettings::tunnel_only(),
             OperatingMode::Socks5 => FrontendSettings {
                 tunnel: false,
                 socks5: true,

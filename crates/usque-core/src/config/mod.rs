@@ -57,6 +57,7 @@ pub const MAX_PROXY_AUTH_BYTES: usize = 255;
 pub const DEFAULT_ENDPOINT_V4: Ipv4Addr = Ipv4Addr::new(162, 159, 198, 2);
 pub const DEFAULT_ENDPOINT_V6: Ipv6Addr = Ipv6Addr::new(0x2606, 0x4700, 0x0103, 0, 0, 0, 0, 2);
 pub const DEFAULT_PORT: u16 = 443;
+const DEFAULT_HTTP_PROXY_PORT: u16 = 18643;
 pub const DEFAULT_SNI: &str = "speed.cloudflare.com";
 pub const DEFAULT_MTU: u16 = 1280;
 pub const DEFAULT_DNS_V4: Ipv4Addr = Ipv4Addr::new(1, 1, 1, 1);
@@ -640,7 +641,7 @@ pub struct Profile {
     pub mode: OperatingMode,
     /// Independently selectable local consumers of the one active MASQUE
     /// channel. `mode` remains serialized only for v1 wire/config migration.
-    #[serde(default)]
+    #[serde(default = "FrontendSettings::tunnel_only")]
     pub frontends: FrontendSettings,
     pub transport: TransportPolicy,
     /// ClientHello preset for the WARP MASQUE connection, on both H2 and H3.
@@ -1035,27 +1036,28 @@ impl FrontendSettings {
         }
     }
 
-    pub const fn windows_default() -> Self {
+    /// Legacy VPN profiles may contain dormant non-loopback HTTP listeners.
+    /// Never activate those implicitly when reading pre-frontend settings.
+    pub const fn tunnel_only() -> Self {
         Self {
             tunnel: true,
             socks5: false,
             http: false,
         }
+    }
+
+    pub const fn windows_default() -> Self {
+        Self::platform_default()
     }
 
     pub const fn android_default() -> Self {
-        Self {
-            tunnel: true,
-            socks5: false,
-            http: false,
-        }
+        Self::platform_default()
     }
 
     pub const fn platform_default() -> Self {
-        if cfg!(target_os = "android") {
-            Self::android_default()
-        } else {
-            Self::windows_default()
+        Self {
+            http: true,
+            ..Self::tunnel_only()
         }
     }
 
@@ -1558,8 +1560,8 @@ impl Default for ProxySettings {
                 SocketAddr::new(Ipv6Addr::LOCALHOST.into(), 1080),
             ],
             http_listeners: vec![
-                SocketAddr::from(([127, 0, 0, 1], 8080)),
-                SocketAddr::new(Ipv6Addr::LOCALHOST.into(), 8080),
+                SocketAddr::from(([127, 0, 0, 1], DEFAULT_HTTP_PROXY_PORT)),
+                SocketAddr::new(Ipv6Addr::LOCALHOST.into(), DEFAULT_HTTP_PROXY_PORT),
             ],
             system_proxy: false,
             udp_idle_timeout_seconds: 60,
@@ -2104,12 +2106,8 @@ mod tests {
                 .iter()
                 .map(ToString::to_string)
                 .collect::<Vec<_>>(),
-            fixture["http_listeners"]
-                .as_array()
-                .expect("http_listeners")
-                .iter()
-                .map(|value| value.as_str().expect("HTTP listener").to_owned())
-                .collect::<Vec<_>>()
+            // Voidline deliberately differs from the frozen first-beta oracle.
+            ["127.0.0.1:18643", "[::1]:18643"]
         );
         assert_eq!(profile.mode, OperatingMode::Vpn);
         assert_eq!(profile.frontends, FrontendSettings::platform_default());
@@ -2137,23 +2135,30 @@ mod tests {
     }
 
     #[test]
-    fn platform_frontend_defaults_disable_local_proxies() {
+    fn platform_frontend_defaults_enable_tunnel_and_http_only() {
+        let expected = FrontendSettings {
+            tunnel: true,
+            socks5: false,
+            http: true,
+        };
+        assert_eq!(FrontendSettings::windows_default(), expected);
+        assert_eq!(FrontendSettings::android_default(), expected);
+        let mut profile = Profile {
+            frontends: FrontendSettings::tunnel_only(),
+            ..Profile::default()
+        };
+        profile.proxy.http_listeners = vec!["127.0.0.1:8080".parse().unwrap()];
+        let saved = serde_json::to_value(&profile).unwrap();
+        let mut restored: Profile = serde_json::from_value(saved).unwrap();
+        assert!(!restored.frontends.http);
+        assert_eq!(restored.proxy.http_listeners, profile.proxy.http_listeners);
+        restored.reset_network_defaults();
+        assert_eq!(restored.frontends, expected);
         assert_eq!(
-            FrontendSettings::windows_default(),
-            FrontendSettings {
-                tunnel: true,
-                socks5: false,
-                http: false,
-            }
+            restored.proxy.http_listeners,
+            ProxySettings::default().http_listeners
         );
-        assert_eq!(
-            FrontendSettings::android_default(),
-            FrontendSettings {
-                tunnel: true,
-                socks5: false,
-                http: false,
-            }
-        );
+        assert!(!restored.proxy.system_proxy);
     }
 
     #[test]

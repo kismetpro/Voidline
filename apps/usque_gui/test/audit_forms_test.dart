@@ -312,16 +312,16 @@ void main() {
         workflowHost(app, home: ProxyScreen(controller: app)),
       );
       final custom = find.byKey(const ValueKey('socks-listener-addresses'));
-      await tester.enterText(custom, '[0:0:0:0:0:0:0:1]:8080');
+      await tester.enterText(custom, '[0:0:0:0:0:0:0:1]:18643');
       await tester.pump();
       apply(tester);
       await tester.pumpAndSettle();
       expect(engine.saves, 0);
       expect(
-        find.text('HTTP already uses port 8080 on this address.'),
+        find.text('HTTP already uses port 18643 on this address.'),
         findsOneWidget,
       );
-      await tester.enterText(custom, '[::2]:8080');
+      await tester.enterText(custom, '[::2]:18643');
       await tester.pumpAndSettle();
       apply(tester);
       await tester.pumpAndSettle();
@@ -374,8 +374,8 @@ void main() {
         for (final editable in fields) {
           expect(editable.widget.textDirection, TextDirection.ltr);
           final expected =
-              editable.widget.controller.text.contains('[::1]:8080')
-              ? '127.0.0.1:8080, [::1]:8080'
+              editable.widget.controller.text.contains('[::1]:18643')
+              ? '127.0.0.1:18643, [::1]:18643'
               : listeners.join(', ');
           editable.selectAll(SelectionChangedCause.toolbar);
           editable.copySelection(SelectionChangedCause.toolbar);

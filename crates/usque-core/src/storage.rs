@@ -709,7 +709,7 @@ fn migrate_legacy(config: &mut LegacyStoredConfig) -> Result<(), StoreError> {
             }
             5 => {
                 for profile in &mut config.profiles {
-                    profile.frontends = FrontendSettings::platform_default();
+                    profile.frontends = FrontendSettings::tunnel_only();
                     profile.mode = OperatingMode::legacy_platform_default();
                     profile.auto_connect = false;
                     profile.proxy.system_proxy = false;
@@ -1470,7 +1470,7 @@ mod tests {
     }
 
     #[test]
-    fn schema_six_applies_platform_frontend_defaults() {
+    fn schema_six_preserves_legacy_tunnel_only_defaults() {
         let directory = tempfile::tempdir().unwrap();
         let store = ConfigStore::new(directory.path().join("config.json"));
         let mut legacy = fat_legacy(1);
@@ -1483,7 +1483,7 @@ mod tests {
 
         assert_eq!(migrated.schema_version, CURRENT_SCHEMA_VERSION);
         assert_eq!(profile.mode, OperatingMode::Vpn);
-        assert_eq!(profile.frontends, FrontendSettings::platform_default());
+        assert_eq!(profile.frontends, FrontendSettings::tunnel_only());
         assert!(!profile.proxy.system_proxy);
         let backup: serde_json::Value =
             serde_json::from_slice(&fs::read(store.backup_path()).unwrap()).unwrap();
@@ -1522,6 +1522,7 @@ mod tests {
         let profiles = migrated.runtime_profiles();
 
         assert!(!profiles[0].auto_connect);
+        assert!(!profiles[0].frontends.http);
         assert!(
             profiles[0]
                 .proxy

@@ -623,7 +623,7 @@ class _ProxyScreenState extends State<ProxyScreen> {
               errorMaxLines: 3,
               hintText: socks5
                   ? '127.0.0.1:1080\n[::1]:1081'
-                  : '127.0.0.1:8080\n[::1]:8081',
+                  : const ProxySettings().httpListeners.join('\n'),
             ),
             validator: (_) => _validateListeners(socks5 ? 0 : 1),
           )

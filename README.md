@@ -179,7 +179,7 @@ Android setup requests only optional notifications. VPN authorization is request
 | HTTP proxy | Give compatible applications a local HTTP proxy, including HTTPS through CONNECT. |
 | System proxy (Windows/Linux; macOS with background service) | Point Windows, GNOME/KDE/Cinnamon/DDE or macOS (when the background service is installed) proxy settings at Voidline's HTTP proxy; HTTP output must be enabled. |
 
-VPN/TUN (on Windows, Linux, Android, and macOS once its background service is installed) is enabled by default; SOCKS5, HTTP and the system proxy are off by default. Enabled outputs share one WARP connection and can run together. Turning off every output keeps the WARP connection open, but no app traffic uses it. Each account stores its own credentials; only one account connects at a time. Network settings are shared by all accounts.
+The local HTTP proxy and VPN/TUN (on Windows, Linux, Android, and macOS once its background service is installed) are enabled by default; SOCKS5 and the system proxy are off by default. Enabled outputs share one WARP connection and can run together. Turning off every output keeps the WARP connection open, but no app traffic uses it. Each account stores its own credentials; only one account connects at a time. Network settings are shared by all accounts.
 
 ## Features
 
@@ -275,7 +275,7 @@ Official macOS packages (Apple Silicon `arm64` and Intel `x86_64` DMGs on macOS 
 | TUN MTU | `1280` |
 | Fallback DNS | `1.1.1.1`, `2606:4700:4700::1111` |
 | SOCKS5 | `127.0.0.1:1080`, `[::1]:1080` |
-| HTTP proxy | `127.0.0.1:8080`, `[::1]:8080` |
+| HTTP proxy | `127.0.0.1:18643`, `[::1]:18643` |
 
 <details>
 <summary><strong>How proxy, endpoint and congestion-control changes apply</strong></summary>

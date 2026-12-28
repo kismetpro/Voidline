@@ -1056,14 +1056,10 @@ class FrontendSettings {
   });
 
   const FrontendSettings.windowsDefault()
-    : tunnel = true,
-      socks5 = false,
-      http = false;
+    : this(tunnel: true, socks5: false, http: true);
 
   const FrontendSettings.androidDefault()
-    : tunnel = true,
-      socks5 = false,
-      http = false;
+    : this(tunnel: true, socks5: false, http: true);
 
   final bool tunnel;
   final bool socks5;
@@ -1095,13 +1091,15 @@ class FrontendSettings {
 }
 
 class ProxySettings {
+  static const defaultHttpPort = 18643;
+
   const ProxySettings({
     this.socksIpv4 = '127.0.0.1',
     this.socksIpv6 = '::1',
     this.socksPort = 1080,
     this.httpIpv4 = '127.0.0.1',
     this.httpIpv6 = '::1',
-    this.httpPort = 8080,
+    this.httpPort = defaultHttpPort,
     this.dnsMode = ProxyDnsMode.remote,
     this.dnsIpv4 = '1.1.1.1',
     this.dnsIpv6 = '2606:4700:4700::1111',
