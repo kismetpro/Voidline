@@ -61,7 +61,9 @@ class CloudDispatchTests(unittest.TestCase):
     def test_only_follow_the_returned_run_on_origin(self):
         result, calls = self.invoke("dev", "tooling=true")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("workflow run dev.yml -R example/project --ref ci/test -f tooling=true", calls)
+        self.assertIn(
+            "workflow run dev.yml -R example/project --ref ci/test -f tooling=true", calls
+        )
         self.assertIn("run view 123 -R example/project", calls)
         self.assertIn("run watch 123 -R example/project", calls)
         self.assertNotIn("run list", calls)
