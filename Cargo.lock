@@ -1589,7 +1589,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -3044,7 +3044,7 @@ version = "0.50.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7957b9740744892f114936ab4a57b3f487491bbeafaf8083688b16841a4240e5"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -3824,7 +3824,7 @@ dependencies = [
  "once_cell",
  "socket2",
  "tracing",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -4981,7 +4981,7 @@ dependencies = [
  "getrandom 0.4.4",
  "once_cell",
  "rustix",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -6457,318 +6457,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "voidline-agent"
-version = "0.0.2"
-dependencies = [
- "async-trait",
- "bytes",
- "clap",
- "core-foundation",
- "ipnet",
- "libc",
- "security-framework",
- "serde",
- "serde_json",
- "sha2 0.11.3",
- "socket2",
- "tempfile",
- "thiserror 2.0.24",
- "tokio",
- "tracing",
- "tracing-subscriber",
- "voidline-core",
- "voidline-ipc",
- "voidline-platform",
- "uuid",
- "windows-sys 0.61.2",
- "winresource",
-]
-
-[[package]]
-name = "voidline-android"
-version = "0.0.2"
-dependencies = [
- "async-trait",
- "bytes",
- "ipnet",
- "jni",
- "libc",
- "libloading 0.9.1",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
- "tokio-util",
- "tracing",
- "voidline-core",
- "voidline-geo",
- "voidline-transport",
- "uuid",
- "zeroize",
-]
-
-[[package]]
-name = "voidline-core"
-version = "0.0.2"
-dependencies = [
- "async-trait",
- "base64 0.23.1",
- "bytes",
- "flate2",
- "futures",
- "ipnet",
- "jiff 1.1.1",
- "libc",
- "p256 0.14.0",
- "p384 0.14.0",
- "proptest",
- "reqwest",
- "ring",
- "rustls",
- "sec1 0.8.1",
- "serde",
- "serde_json",
- "sha2 0.11.3",
- "subtle",
- "tempfile",
- "thiserror 2.0.24",
- "tokio",
- "tokio-util",
- "voidline-geo",
- "voidline-http-body",
- "uuid",
- "windows-sys 0.61.2",
- "zeroize",
-]
-
-[[package]]
-name = "voidline-engine"
-version = "0.0.2"
-dependencies = [
- "async-trait",
- "base64 0.23.1",
- "bytes",
- "clap",
- "core-foundation",
- "ipnet",
- "libc",
- "p256 0.14.0",
- "reqwest",
- "ring",
- "serde",
- "serde_json",
- "sha2 0.11.3",
- "tempfile",
- "thiserror 2.0.24",
- "tokio",
- "tokio-rustls",
- "tokio-util",
- "tracing",
- "tracing-subscriber",
- "voidline-agent",
- "voidline-core",
- "voidline-geo",
- "voidline-ipc",
- "voidline-macos-runtime",
- "voidline-platform",
- "voidline-transport",
- "uuid",
- "windows-sys 0.61.2",
- "zeroize",
-]
-
-[[package]]
-name = "voidline-geo"
-version = "0.0.2"
-dependencies = [
- "bytes",
- "futures",
- "http",
- "ipnet",
- "proptest",
- "prost",
- "regex",
- "reqwest",
- "sha2 0.11.3",
- "tempfile",
- "thiserror 2.0.24",
- "tokio",
- "voidline-http-body",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "voidline-http-body"
-version = "0.0.2"
-dependencies = [
- "brotli-decompressor",
- "flate2",
- "futures",
- "http",
- "proptest",
- "tokio",
- "zeroize",
-]
-
-[[package]]
-name = "voidline-ipc"
-version = "0.0.2"
-dependencies = [
- "bytes",
- "libc",
- "prost",
- "prost-build",
- "protoc-bin-vendored",
- "serde",
- "thiserror 2.0.24",
-]
-
-[[package]]
-name = "voidline-macos-runtime"
-version = "0.0.2"
-dependencies = [
- "async-trait",
- "bytes",
- "serde",
- "serde_json",
- "sha2 0.11.3",
- "tempfile",
- "thiserror 2.0.24",
- "tokio",
- "tokio-util",
- "voidline-core",
- "voidline-geo",
- "voidline-transport",
- "uuid",
- "zeroize",
-]
-
-[[package]]
-name = "voidline-openvpn"
-version = "0.0.2"
-dependencies = [
- "bytes",
- "cmake",
- "thiserror 2.0.24",
- "tokio",
- "zeroize",
-]
-
-[[package]]
-name = "voidline-platform"
-version = "0.0.2"
-dependencies = [
- "async-trait",
- "core-foundation",
- "libc",
- "libloading 0.9.1",
- "ring",
- "security-framework",
- "serde",
- "sha2 0.11.3",
- "tempfile",
- "thiserror 2.0.24",
- "tokio",
- "uuid",
- "windows-sys 0.61.2",
- "zeroize",
-]
-
-[[package]]
-name = "voidline-protocol"
-version = "0.0.2"
-dependencies = [
- "bytes",
- "proptest",
- "serde",
- "serde_json",
- "thiserror 2.0.24",
-]
-
-[[package]]
-name = "voidline-transport"
-version = "0.0.2"
-dependencies = [
- "arti-client",
- "async-trait",
- "base64 0.23.1",
- "bcrypt",
- "boring",
- "boring-sys",
- "boringtun",
- "brotli-decompressor",
- "bytes",
- "crypto-bigint 0.7.12",
- "curve25519-dalek",
- "foreign-types",
- "futures",
- "h2",
- "http",
- "http-body-util",
- "hyper",
- "hyper-util",
- "libc",
- "p256 0.14.0",
- "proptest",
- "quiche",
- "reqwest",
- "rustls",
- "serde",
- "serde_json",
- "sha2 0.11.3",
- "smoltcp",
- "socket2",
- "subtle",
- "tempfile",
- "thiserror 2.0.24",
- "tokio",
- "tokio-boring",
- "tokio-rustls",
- "tokio-util",
- "tor-geoip",
- "tor-rtcompat",
- "tracing",
- "ts_netstack_smoltcp",
- "voidline-core",
- "voidline-geo",
- "voidline-openvpn",
- "voidline-platform",
- "voidline-protocol",
- "uuid",
- "webpki-roots",
- "windows-sys 0.61.2",
- "zeroize",
-]
-
-[[package]]
-name = "voidline-uninstall"
-version = "0.0.2"
-dependencies = [
- "cc",
- "serde_json",
- "thiserror 2.0.24",
- "voidline-platform",
- "windows-sys 0.61.2",
- "winresource",
-]
-
-[[package]]
-name = "voidline-update"
-version = "0.0.2"
-dependencies = [
- "clap",
- "libc",
- "serde",
- "serde_json",
- "sha2 0.11.3",
- "tempfile",
- "thiserror 2.0.24",
- "voidline-core",
- "voidline-platform",
- "windows-sys 0.61.2",
-]
-
-[[package]]
 name = "utf8_iter"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6835,6 +6523,318 @@ name = "void"
 version = "1.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6a02e4885ed3bc0f2de90ea6dd45ebcbb66dacffe03547fadbb0eeae2770887d"
+
+[[package]]
+name = "voidline-agent"
+version = "0.0.2"
+dependencies = [
+ "async-trait",
+ "bytes",
+ "clap",
+ "core-foundation",
+ "ipnet",
+ "libc",
+ "security-framework",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "socket2",
+ "tempfile",
+ "thiserror 2.0.24",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+ "uuid",
+ "voidline-core",
+ "voidline-ipc",
+ "voidline-platform",
+ "windows-sys 0.101.0",
+ "winresource",
+]
+
+[[package]]
+name = "voidline-android"
+version = "0.0.2"
+dependencies = [
+ "async-trait",
+ "bytes",
+ "ipnet",
+ "jni",
+ "libc",
+ "libloading 0.9.1",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "uuid",
+ "voidline-core",
+ "voidline-geo",
+ "voidline-transport",
+ "zeroize",
+]
+
+[[package]]
+name = "voidline-core"
+version = "0.0.2"
+dependencies = [
+ "async-trait",
+ "base64 0.23.1",
+ "bytes",
+ "flate2",
+ "futures",
+ "ipnet",
+ "jiff 1.1.1",
+ "libc",
+ "p256 0.14.0",
+ "p384 0.14.0",
+ "proptest",
+ "reqwest",
+ "ring",
+ "rustls",
+ "sec1 0.8.1",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "subtle",
+ "tempfile",
+ "thiserror 2.0.24",
+ "tokio",
+ "tokio-util",
+ "uuid",
+ "voidline-geo",
+ "voidline-http-body",
+ "windows-sys 0.101.0",
+ "zeroize",
+]
+
+[[package]]
+name = "voidline-engine"
+version = "0.0.2"
+dependencies = [
+ "async-trait",
+ "base64 0.23.1",
+ "bytes",
+ "clap",
+ "core-foundation",
+ "ipnet",
+ "libc",
+ "p256 0.14.0",
+ "reqwest",
+ "ring",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tempfile",
+ "thiserror 2.0.24",
+ "tokio",
+ "tokio-rustls",
+ "tokio-util",
+ "tracing",
+ "tracing-subscriber",
+ "uuid",
+ "voidline-agent",
+ "voidline-core",
+ "voidline-geo",
+ "voidline-ipc",
+ "voidline-macos-runtime",
+ "voidline-platform",
+ "voidline-transport",
+ "windows-sys 0.101.0",
+ "zeroize",
+]
+
+[[package]]
+name = "voidline-geo"
+version = "0.0.2"
+dependencies = [
+ "bytes",
+ "futures",
+ "http",
+ "ipnet",
+ "proptest",
+ "prost",
+ "regex",
+ "reqwest",
+ "sha2 0.11.3",
+ "tempfile",
+ "thiserror 2.0.24",
+ "tokio",
+ "voidline-http-body",
+ "windows-sys 0.101.0",
+]
+
+[[package]]
+name = "voidline-http-body"
+version = "0.0.2"
+dependencies = [
+ "brotli-decompressor",
+ "flate2",
+ "futures",
+ "http",
+ "proptest",
+ "tokio",
+ "zeroize",
+]
+
+[[package]]
+name = "voidline-ipc"
+version = "0.0.2"
+dependencies = [
+ "bytes",
+ "libc",
+ "prost",
+ "prost-build",
+ "protoc-bin-vendored",
+ "serde",
+ "thiserror 2.0.24",
+]
+
+[[package]]
+name = "voidline-macos-runtime"
+version = "0.0.2"
+dependencies = [
+ "async-trait",
+ "bytes",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tempfile",
+ "thiserror 2.0.24",
+ "tokio",
+ "tokio-util",
+ "uuid",
+ "voidline-core",
+ "voidline-geo",
+ "voidline-transport",
+ "zeroize",
+]
+
+[[package]]
+name = "voidline-openvpn"
+version = "0.0.2"
+dependencies = [
+ "bytes",
+ "cmake",
+ "thiserror 2.0.24",
+ "tokio",
+ "zeroize",
+]
+
+[[package]]
+name = "voidline-platform"
+version = "0.0.2"
+dependencies = [
+ "async-trait",
+ "core-foundation",
+ "libc",
+ "libloading 0.9.1",
+ "ring",
+ "security-framework",
+ "serde",
+ "sha2 0.11.3",
+ "tempfile",
+ "thiserror 2.0.24",
+ "tokio",
+ "uuid",
+ "windows-sys 0.101.0",
+ "zeroize",
+]
+
+[[package]]
+name = "voidline-protocol"
+version = "0.0.2"
+dependencies = [
+ "bytes",
+ "proptest",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.24",
+]
+
+[[package]]
+name = "voidline-transport"
+version = "0.0.2"
+dependencies = [
+ "arti-client",
+ "async-trait",
+ "base64 0.23.1",
+ "bcrypt",
+ "boring",
+ "boring-sys",
+ "boringtun",
+ "brotli-decompressor",
+ "bytes",
+ "crypto-bigint 0.7.12",
+ "curve25519-dalek",
+ "foreign-types",
+ "futures",
+ "h2",
+ "http",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "libc",
+ "p256 0.14.0",
+ "proptest",
+ "quiche",
+ "reqwest",
+ "rustls",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "smoltcp",
+ "socket2",
+ "subtle",
+ "tempfile",
+ "thiserror 2.0.24",
+ "tokio",
+ "tokio-boring",
+ "tokio-rustls",
+ "tokio-util",
+ "tor-geoip",
+ "tor-rtcompat",
+ "tracing",
+ "ts_netstack_smoltcp",
+ "uuid",
+ "voidline-core",
+ "voidline-geo",
+ "voidline-openvpn",
+ "voidline-platform",
+ "voidline-protocol",
+ "webpki-roots",
+ "windows-sys 0.101.0",
+ "zeroize",
+]
+
+[[package]]
+name = "voidline-uninstall"
+version = "0.0.2"
+dependencies = [
+ "cc",
+ "serde_json",
+ "thiserror 2.0.24",
+ "voidline-platform",
+ "windows-sys 0.101.0",
+ "winresource",
+]
+
+[[package]]
+name = "voidline-update"
+version = "0.0.2"
+dependencies = [
+ "clap",
+ "libc",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tempfile",
+ "thiserror 2.0.24",
+ "voidline-core",
+ "voidline-platform",
+ "windows-sys 0.101.0",
+]
 
 [[package]]
 name = "wait-timeout"
@@ -7025,7 +7025,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
