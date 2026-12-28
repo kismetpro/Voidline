@@ -100,26 +100,19 @@ class SummaryTests(unittest.TestCase):
             return summarize(report, "Shipping", True, resolved=resolved)
 
     def test_inactive_lock_entry_requires_complete_cargo_resolution(self):
-        metadata = {
-            "workspace_members": ["transport"],
-            "packages": [
-                {"id": "transport", "name": "voidline-transport", "version": "0.0.2"},
-                {"id": "bigint", "name": "crypto-bigint", "version": "0.7.12"},
-            ],
-            "resolve": {
-                "nodes": [
-                    {"id": "transport", "dependencies": ["bigint"]},
-                    {"id": "bigint", "dependencies": []},
-                ]
-            },
-        }
         with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "cargo.json"
-            path.write_text(json.dumps(metadata), encoding="utf-8")
-            resolved = resolved_rust_packages(path)
-            metadata["resolve"]["nodes"].pop()
-            path.write_text(json.dumps(metadata), encoding="utf-8")
+            path = Path(directory) / "cargo-tree.txt"
+            path.write_text("voidline-transport v0.0.2 (/repo)\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "incomplete"):
+                resolved_rust_packages(path)
+            path.write_text(
+                "voidline-transport v0.0.2 (/repo)\ncrypto-bigint v0.7.12 (*)\n",
+                encoding="utf-8",
+            )
+            resolved = resolved_rust_packages(path)
+            self.assertIn("crypto-bigint@0.7.12", resolved)
+            path.write_text("malformed\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "unexpected"):
                 resolved_rust_packages(path)
 
         package = "crypto-bigint@0.5.5"

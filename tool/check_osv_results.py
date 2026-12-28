@@ -42,19 +42,20 @@ MAINTENANCE_REVIEWS = {
 
 
 def resolved_rust_packages(path: Path) -> set[str]:
-    """Read cargo metadata --locked --all-features without a platform filter."""
-    metadata = json.loads(path.read_text(encoding="utf-8"))
-    packages = {item["id"]: item for item in metadata["packages"]}
-    nodes = {node["id"]: node["dependencies"] for node in metadata["resolve"]["nodes"]}
-    members = set(metadata["workspace_members"])
-    dependencies = {dep for deps in nodes.values() for dep in deps}
-    if (members | dependencies) != packages.keys() or nodes.keys() != packages.keys():
+    """Read the flat cargo tree including all targets and workspace features."""
+    packages = set()
+    names = set()
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line or line in {"[build-dependencies]", "[dev-dependencies]"}:
+            continue
+        fields = line.split()
+        if len(fields) < 2 or not fields[1].startswith("v"):
+            raise ValueError(f"unexpected cargo tree entry: {line}")
+        names.add(fields[0])
+        packages.add(f"{fields[0]}@{fields[1][1:]}")
+    if not {"voidline-transport", "crypto-bigint"} <= names:
         raise ValueError("incomplete Cargo dependency resolution")
-    if not any(packages[key]["name"] == "voidline-transport" for key in members):
-        raise ValueError("expected the Voidline workspace")
-    if not any(packages[key]["name"] == "crypto-bigint" for key in dependencies):
-        raise ValueError("missing workspace crypto-bigint dependency")
-    return {f"{item['name']}@{item['version']}" for item in packages.values()}
+    return packages
 
 
 def maintenance_review(package: str, advisory: dict[str, Any], today: date) -> date | None:
@@ -271,7 +272,7 @@ def _write_summary(lines: list[str]) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--shipping", type=Path, required=True)
-    parser.add_argument("--cargo-metadata", type=Path)
+    parser.add_argument("--cargo-tree", type=Path)
     parser.add_argument("--oracle", type=Path)
     parser.add_argument("--config", type=Path, default=Path("osv-scanner.toml"))
     arguments = parser.parse_args()
@@ -282,7 +283,7 @@ def main() -> int:
             print(f"OSV_POLICY_ERROR: {error}", file=sys.stderr)
         return 1
 
-    resolved = resolved_rust_packages(arguments.cargo_metadata) if arguments.cargo_metadata else None
+    resolved = resolved_rust_packages(arguments.cargo_tree) if arguments.cargo_tree else None
     lines, has_blockers = summarize(
         arguments.shipping, "Shipping dependency scan", True, resolved=resolved
     )

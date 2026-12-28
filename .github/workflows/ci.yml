@@ -501,7 +501,11 @@ jobs:
           cache: 'false'
 
       - name: Resolve all workspace features for every target
-        run: cargo metadata --locked --all-features --format-version 1 > "$RUNNER_TEMP/cargo-metadata.json"
+        run: |
+          set -euo pipefail
+          cargo tree --locked --workspace --all-features --target all --edges normal,build,dev \
+            --color never --prefix none --format '{p}' | sort -u > "$RUNNER_TEMP/cargo-tree.txt"
+          grep -E '^(crypto-bigint|bincode|chrono|paste|humantime|ssh-key-fork-arti|serde_with|typed-index-collections) ' "$RUNNER_TEMP/cargo-tree.txt"
 
       - name: Scan shipping lockfiles
         run: |
@@ -544,7 +548,7 @@ jobs:
         run: |
           python tool/check_osv_results.py \
             --shipping "$RUNNER_TEMP/osv-shipping.json" \
-            --cargo-metadata "$RUNNER_TEMP/cargo-metadata.json" \
+            --cargo-tree "$RUNNER_TEMP/cargo-tree.txt" \
             --oracle "$RUNNER_TEMP/osv-oracle.json" \
             --config osv-scanner.toml
 
