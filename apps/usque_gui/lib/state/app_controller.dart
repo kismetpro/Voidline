@@ -785,7 +785,10 @@ class AppController extends ChangeNotifier {
   bool updateChecksEnabled = true;
   bool dynamicColorEnabled = true;
   bool startOnBoot = false;
+  bool startOnBootBusy = false;
   bool closeToTray = true;
+  bool closeToTrayBusy = false;
+  int _trayRevision = 0;
   bool trayAvailable = true;
   int activeTunnelHosts = 0;
   int _tunnelObservation = 0;
@@ -1000,10 +1003,8 @@ class AppController extends ChangeNotifier {
   Future<LinuxServiceState> getLinuxServiceState() =>
       (_engine as LinuxServiceClient).getLinuxServiceState();
 
-  Future<void> maintainLinuxService({required bool install}) async {
-    await (_engine as LinuxServiceClient).maintainLinuxService(
-      install: install,
-    );
+  Future<void> installLinuxService() async {
+    await (_engine as LinuxServiceClient).installLinuxService();
     await _refreshCapabilities();
   }
 
@@ -1695,6 +1696,10 @@ class AppController extends ChangeNotifier {
         !_userDisconnectedThisSession &&
         activeProfile.autoConnect &&
         identityState(activeProfile.id) == ProfileIdentityState.ready &&
+        !hasPendingConnectionStart &&
+        !needsDisconnectCleanup &&
+        !canDisconnectProtectedError &&
+        snapshot.errorCode != 'WINDOWS_RECOVERY_BLOCKED' &&
         !snapshot.isConnected &&
         !snapshot.isTransitional;
   }
@@ -2499,7 +2504,8 @@ class AppController extends ChangeNotifier {
         snapshot.isTransitional ||
         hasPendingConnectionStart ||
         needsDisconnectCleanup) {
-      await disconnect();
+      // A login launch may join an existing session. It is never a stop request.
+      if (!background) await disconnect();
       return;
     }
     await _startConnection(retry: false, background: background);
@@ -4124,15 +4130,17 @@ class AppController extends ChangeNotifier {
       _engine.getAppIcon(packageName);
 
   Future<void> setStartOnBoot(bool value) async {
-    final previous = startOnBoot;
-    startOnBoot = value;
+    if (startOnBootBusy || value == startOnBoot) return;
+    startOnBootBusy = true;
     _notifyListeners();
     try {
       await _engine.setStartOnBoot(value);
+      startOnBoot = value;
     } on Object catch (error) {
-      startOnBoot = previous;
       lastError = userFacingError(strings, error);
-      _notifyListeners();
+    } finally {
+      startOnBootBusy = false;
+      if (!_disposed) _notifyListeners();
     }
   }
 
@@ -4190,6 +4198,7 @@ class AppController extends ChangeNotifier {
   /// changing the saved preference; [closeToTray] restores the effective value
   /// reported by the native shell when a host returns.
   void noteTrayAvailability(bool available, {bool? closeToTray}) {
+    _trayRevision++;
     trayAvailable = available;
     if (!available) {
       this.closeToTray = false;
@@ -4200,15 +4209,18 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> setCloseToTray(bool value) async {
-    final previous = closeToTray;
-    closeToTray = value;
+    if (closeToTrayBusy || !trayAvailable || value == closeToTray) return;
+    final revision = _trayRevision;
+    closeToTrayBusy = true;
     _notifyListeners();
     try {
       await _engine.setCloseToTray(value);
+      if (revision == _trayRevision) closeToTray = value;
     } on Object catch (error) {
-      closeToTray = previous;
       lastError = userFacingError(strings, error);
-      _notifyListeners();
+    } finally {
+      closeToTrayBusy = false;
+      if (!_disposed) _notifyListeners();
     }
   }
 

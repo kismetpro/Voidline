@@ -130,47 +130,30 @@ class _MacosServiceSectionState extends State<MacosServiceSection> {
     if (mounted) setState(() => _working = false);
   }
 
-  Widget _button(
-    MacosServiceAction action, {
-    required bool enabled,
-    required bool prominent,
-  }) {
+  Widget _button(MacosServiceAction action, {required bool enabled}) {
     final (key, label, icon) = switch (action) {
       MacosServiceAction.install => (
         'install',
         'macos_service_install',
         LucideIcons.shieldCheck,
       ),
-      MacosServiceAction.repair => (
-        'install',
-        'macos_service_repair',
-        LucideIcons.wrench,
-      ),
       MacosServiceAction.recover => (
         'recover',
         'macos_service_restore',
         LucideIcons.rotateCcw,
       ),
-      MacosServiceAction.uninstall => throw StateError(
-        'Uninstall is a menu action',
-      ),
+      MacosServiceAction.repair || MacosServiceAction.uninstall =>
+        throw StateError('Not a setup or network recovery action'),
     };
     final buttonKey = ValueKey('macos-service-$key');
     final onPressed = enabled ? () => _maintain(action) : null;
     final text = Text(widget.controller.strings.get(label));
-    return prominent
-        ? FilledButton.icon(
-            key: buttonKey,
-            onPressed: onPressed,
-            icon: Icon(icon),
-            label: text,
-          )
-        : OutlinedButton.icon(
-            key: buttonKey,
-            onPressed: onPressed,
-            icon: Icon(icon),
-            label: text,
-          );
+    return FilledButton.icon(
+      key: buttonKey,
+      onPressed: onPressed,
+      icon: Icon(icon),
+      label: text,
+    );
   }
 
   @override
@@ -186,11 +169,7 @@ class _MacosServiceSectionState extends State<MacosServiceSection> {
         controller.snapshot.isConnected || controller.snapshot.isTransitional;
     final busy = _working || controller.macosServiceBusy || _reading;
     final enabled = !busy && !connected && state?.canMaintain == true;
-    final primary = !installed
-        ? MacosServiceAction.install
-        : recovery && !incompatible
-        ? MacosServiceAction.recover
-        : MacosServiceAction.repair;
+    final needsInstall = !installed || incompatible;
 
     String? networkStatus;
     if (recovery || state?.protectionRetained == true) {
@@ -276,19 +255,19 @@ class _MacosServiceSectionState extends State<MacosServiceSection> {
                     const SizedBox(height: 6),
                     Text(networkStatus, style: theme.textTheme.bodyMedium),
                   ],
-                  const SizedBox(height: 6),
-                  Text(
-                    strings.get(
-                      !state.canMaintain
-                          ? 'macos_service_helper_missing'
-                          : installed
-                          ? 'macos_service_admin_hint'
-                          : 'macos_service_install_hint',
+                  if (!state.canMaintain || needsInstall) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      strings.get(
+                        !state.canMaintain
+                            ? 'macos_service_helper_missing'
+                            : 'macos_service_install_hint',
+                      ),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
                     ),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
+                  ],
                 ],
                 if (busy) ...[
                   const SizedBox(height: 8),
@@ -328,19 +307,10 @@ class _MacosServiceSectionState extends State<MacosServiceSection> {
                     runSpacing: 8,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      _button(
-                        primary,
-                        enabled: enabled,
-                        prominent: !installed || incompatible || recovery,
-                      ),
+                      if (needsInstall)
+                        _button(MacosServiceAction.install, enabled: enabled),
                       if (recovery)
-                        _button(
-                          incompatible
-                              ? MacosServiceAction.recover
-                              : MacosServiceAction.repair,
-                          enabled: enabled,
-                          prominent: false,
-                        ),
+                        _button(MacosServiceAction.recover, enabled: enabled),
                       if (installed && !widget.onboarding)
                         PopupMenuButton<MacosServiceAction>(
                           key: const ValueKey('macos-service-more'),

@@ -17,8 +17,7 @@ const kLinuxDesktopCatalogs = <String, Map<String, String>>{
     'linux_service_dependencies':
         "Install systemd, nftables and libsecret-1 using your system package manager, then retry. Your login session also needs a Secret Service keyring.",
     'linux_service_title': 'Background service',
-    'linux_service_installed':
-        'Installed. Restart Voidline after installing or repairing the service.',
+    'linux_service_installed': 'Installed',
     'linux_service_install_hint':
         'Verify the AppImage signature before approving administrator access. Installing the service enables VPN support but does not connect a VPN.',
     'linux_service_reinstall':
@@ -50,7 +49,7 @@ const kLinuxDesktopCatalogs = <String, Map<String, String>>{
     'linux_service_dependencies':
         "请使用系统软件包管理器安装 systemd、nftables 和 libsecret-1，然后重试。登录会话还需要支持 Secret Service 的钥匙串。",
     'linux_service_title': '后台服务',
-    'linux_service_installed': '已安装。安装或修复服务后，请重新启动 Voidline。',
+    'linux_service_installed': '已安装',
     'linux_service_install_hint':
         '授予管理员权限前，请验证 AppImage 签名。安装服务可提供 VPN 支持，但不会连接 VPN。',
     'linux_service_reinstall': '请安装或重新安装匹配版本的 Voidline 软件包以恢复后台服务。',
@@ -78,7 +77,7 @@ const kLinuxDesktopCatalogs = <String, Map<String, String>>{
     'linux_service_dependencies':
         "請使用系統套件管理員安裝 systemd、nftables 和 libsecret-1，然後重試。登入工作階段還需要支援 Secret Service 的鑰匙圈。",
     'linux_service_title': '背景服務',
-    'linux_service_installed': '已安裝。安裝或修復服務後，請重新啟動 Voidline。',
+    'linux_service_installed': '已安裝',
     'linux_service_install_hint':
         '授予管理員權限前，請驗證 AppImage 簽章。安裝服務可提供 VPN 支援，但不會連線 VPN。',
     'linux_service_reinstall': '請安裝或重新安裝相符版本的 Voidline 套件以還原背景服務。',
@@ -106,7 +105,7 @@ const kLinuxDesktopCatalogs = <String, Map<String, String>>{
     'linux_service_dependencies':
         "請使用系統套件管理員安裝 systemd、nftables 和 libsecret-1，然後重試。登入工作階段還需要支援 Secret Service 的鑰匙圈。",
     'linux_service_title': '背景服務',
-    'linux_service_installed': '已安裝。安裝或修復服務後，請重新啟動 Voidline。',
+    'linux_service_installed': '已安裝',
     'linux_service_install_hint':
         '授予管理員權限前，請驗證 AppImage 簽署。安裝服務可提供 VPN 支援，但不會連線 VPN。',
     'linux_service_reinstall': '請安裝或重新安裝相符版本的 Voidline 套件以還原背景服務。',
@@ -138,7 +137,7 @@ const kLinuxDesktopCatalogs = <String, Map<String, String>>{
     'linux_service_dependencies':
         "システムのパッケージマネージャーで systemd、nftables、libsecret-1 をインストールして再試行してください。ログインセッションには Secret Service 対応のキーリングも必要です。",
     'linux_service_title': 'バックグラウンドサービス',
-    'linux_service_installed': 'インストール済み。サービスのインストールや修復後は Voidline を再起動してください。',
+    'linux_service_installed': 'インストール済み',
     'linux_service_install_hint':
         '管理者権限を許可する前に AppImage の署名を検証してください。サービスのインストールで VPN が利用可能になりますが、VPN には接続しません。',
     'linux_service_reinstall':
@@ -171,7 +170,7 @@ const kLinuxDesktopCatalogs = <String, Map<String, String>>{
     'linux_service_dependencies':
         "시스템 패키지 관리자로 systemd, nftables, libsecret-1을 설치한 후 다시 시도하세요. 로그인 세션에는 Secret Service 키링도 필요합니다.",
     'linux_service_title': '백그라운드 서비스',
-    'linux_service_installed': '설치됨. 서비스를 설치하거나 복구한 후 Voidline를 다시 시작하세요.',
+    'linux_service_installed': '설치됨',
     'linux_service_install_hint':
         '관리자 권한을 허용하기 전에 AppImage 서명을 확인하세요. 서비스 설치는 VPN 지원을 활성화하지만 VPN에 연결하지는 않습니다.',
     'linux_service_reinstall': '일치하는 Voidline 패키지를 설치하거나 다시 설치하여 서비스를 복원하세요.',
@@ -206,8 +205,7 @@ const kLinuxDesktopCatalogs = <String, Map<String, String>>{
     'linux_service_dependencies':
         "Instala systemd, nftables y libsecret-1 con el gestor de paquetes del sistema y vuelve a intentarlo. Tu sesión también necesita un llavero Secret Service.",
     'linux_service_title': 'Servicio en segundo plano',
-    'linux_service_installed':
-        'Instalado. Reinicia Voidline después de instalar o reparar el servicio.',
+    'linux_service_installed': 'Instalado',
     'linux_service_install_hint':
         'Verifica la firma de AppImage antes de conceder acceso de administrador. Instalar el servicio habilita VPN, pero no lo conecta.',
     'linux_service_reinstall':
@@ -245,8 +243,7 @@ const kLinuxDesktopCatalogs = <String, Map<String, String>>{
     'linux_service_dependencies':
         "Instale systemd, nftables e libsecret-1 com o gerenciador de pacotes do sistema e tente novamente. Sua sessão também precisa de um chaveiro Secret Service.",
     'linux_service_title': 'Serviço em segundo plano',
-    'linux_service_installed':
-        'Instalado. Reinicie o Voidline após instalar ou reparar o serviço.',
+    'linux_service_installed': 'Instalado',
     'linux_service_install_hint':
         'Verifique a assinatura do AppImage antes de autorizar acesso de administrador. Instalar o serviço habilita VPN, mas não conecta a VPN.',
     'linux_service_reinstall':
@@ -284,8 +281,7 @@ const kLinuxDesktopCatalogs = <String, Map<String, String>>{
     'linux_service_dependencies':
         "Installez systemd, nftables et libsecret-1 avec le gestionnaire de paquets du système, puis réessayez. Votre session nécessite aussi un trousseau Secret Service.",
     'linux_service_title': 'Service en arrière-plan',
-    'linux_service_installed':
-        'Installé. Redémarrez Voidline après installation ou réparation du service.',
+    'linux_service_installed': 'Installé',
     'linux_service_install_hint':
         'Vérifiez la signature AppImage avant de donner les droits administrateur. Le service permet le VPN sans établir de connexion.',
     'linux_service_reinstall':
@@ -323,8 +319,7 @@ const kLinuxDesktopCatalogs = <String, Map<String, String>>{
     'linux_service_dependencies':
         "Installeer systemd, nftables en libsecret-1 via de pakketbeheerder en probeer opnieuw. Je sessie heeft ook een Secret Service-sleutelbos nodig.",
     'linux_service_title': 'Achtergrondservice',
-    'linux_service_installed':
-        'Geïnstalleerd. Herstart Voidline na installatie of reparatie van de service.',
+    'linux_service_installed': 'Geïnstalleerd',
     'linux_service_install_hint':
         'Controleer de AppImage-handtekening voordat je beheerderstoegang toestaat. De service maakt VPN mogelijk zonder verbinding te maken.',
     'linux_service_reinstall':
@@ -361,8 +356,7 @@ const kLinuxDesktopCatalogs = <String, Map<String, String>>{
     'linux_service_dependencies':
         "Sistem paket yöneticisiyle systemd, nftables ve libsecret-1 yükleyip yeniden deneyin. Oturumunuz ayrıca Secret Service anahtarlığı gerektirir.",
     'linux_service_title': 'Arka plan hizmeti',
-    'linux_service_installed':
-        'Kurulu. Hizmeti kurduktan veya onardıktan sonra Voidline uygulamasını yeniden başlatın.',
+    'linux_service_installed': 'Kurulu',
     'linux_service_install_hint':
         'Yönetici erişimine izin vermeden önce AppImage imzasını doğrulayın. Hizmet kurulumu VPN desteğini etkinleştirir ancak VPN bağlantısı başlatmaz.',
     'linux_service_reinstall':
@@ -399,8 +393,7 @@ const kLinuxDesktopCatalogs = <String, Map<String, String>>{
     'linux_service_dependencies':
         "Установите systemd, nftables и libsecret-1 через системный менеджер пакетов и повторите попытку. Для сеанса также нужно хранилище ключей Secret Service.",
     'linux_service_title': 'Фоновая служба',
-    'linux_service_installed':
-        'Установлена. После установки или восстановления службы перезапустите Voidline.',
+    'linux_service_installed': 'Установлена',
     'linux_service_install_hint':
         'Проверьте подпись AppImage перед предоставлением прав администратора. Установка службы добавляет поддержку VPN, но не подключает VPN.',
     'linux_service_reinstall':
@@ -437,8 +430,7 @@ const kLinuxDesktopCatalogs = <String, Map<String, String>>{
     'linux_service_dependencies':
         "systemd، nftables و libsecret-1 را با مدیر بستهٔ سیستم نصب کنید و دوباره تلاش کنید. نشست ورود شما به دسته‌کلید Secret Service نیز نیاز دارد.",
     'linux_service_title': 'سرویس پس‌زمینه',
-    'linux_service_installed':
-        'نصب شده است. پس از نصب یا ترمیم سرویس، Voidline را دوباره اجرا کنید.',
+    'linux_service_installed': 'نصب شده است',
     'linux_service_install_hint':
         'پیش از تأیید دسترسی مدیر، امضای AppImage را بررسی کنید. نصب سرویس پشتیبانی VPN را فعال می‌کند ولی به VPN متصل نمی‌شود.',
     'linux_service_reinstall':
@@ -475,8 +467,7 @@ const kLinuxDesktopCatalogs = <String, Map<String, String>>{
     'linux_service_dependencies':
         "ثبّت systemd وnftables وlibsecret-1 باستخدام مدير حزم النظام، ثم أعد المحاولة. تحتاج جلسة تسجيل الدخول أيضًا إلى مخزن مفاتيح يدعم Secret Service.",
     'linux_service_title': 'خدمة الخلفية',
-    'linux_service_installed':
-        'مثبّتة. أعد تشغيل Voidline بعد تثبيت الخدمة أو إصلاحها.',
+    'linux_service_installed': 'مثبّتة',
     'linux_service_install_hint':
         'تحقق من توقيع AppImage قبل منح صلاحيات المسؤول. يتيح تثبيت الخدمة دعم VPN لكنه لا يتصل به.',
     'linux_service_reinstall':
@@ -514,8 +505,7 @@ const kLinuxDesktopCatalogs = <String, Map<String, String>>{
     'linux_service_dependencies':
         "Installiere systemd, nftables und libsecret-1 mit der Paketverwaltung und versuche es erneut. Deine Sitzung benötigt außerdem einen Secret-Service-Schlüsselbund.",
     'linux_service_title': 'Hintergrunddienst',
-    'linux_service_installed':
-        'Installiert. Starte Voidline nach der Installation oder Reparatur des Dienstes neu.',
+    'linux_service_installed': 'Installiert',
     'linux_service_install_hint':
         'Prüfe die AppImage-Signatur, bevor du Administratorrechte erlaubst. Die Dienstinstallation ermöglicht VPN, stellt aber keine Verbindung her.',
     'linux_service_reinstall':
@@ -553,8 +543,7 @@ const kLinuxDesktopCatalogs = <String, Map<String, String>>{
     'linux_service_dependencies':
         "Instal systemd, nftables, dan libsecret-1 melalui pengelola paket sistem, lalu coba lagi. Sesi login juga memerlukan keyring Secret Service.",
     'linux_service_title': 'Layanan latar belakang',
-    'linux_service_installed':
-        'Terpasang. Mulai ulang Voidline setelah memasang atau memperbaiki layanan.',
+    'linux_service_installed': 'Terpasang',
     'linux_service_install_hint':
         'Verifikasi tanda tangan AppImage sebelum menyetujui akses administrator. Pemasangan layanan mengaktifkan dukungan VPN tanpa menghubungkan VPN.',
     'linux_service_reinstall':
@@ -592,8 +581,7 @@ const kLinuxDesktopCatalogs = <String, Map<String, String>>{
     'linux_service_dependencies':
         "Installa systemd, nftables e libsecret-1 con il gestore pacchetti di sistema, poi riprova. La sessione richiede anche un portachiavi Secret Service.",
     'linux_service_title': 'Servizio in background',
-    'linux_service_installed':
-        'Installato. Riavvia Voidline dopo aver installato o riparato il servizio.',
+    'linux_service_installed': 'Installato',
     'linux_service_install_hint':
         'Verifica la firma AppImage prima di autorizzare i privilegi amministrativi. Il servizio abilita il supporto VPN senza connettersi.',
     'linux_service_reinstall':
@@ -630,8 +618,7 @@ const kLinuxDesktopCatalogs = <String, Map<String, String>>{
     'linux_service_dependencies':
         "Zainstaluj systemd, nftables i libsecret-1 za pomocą systemowego menedżera pakietów i spróbuj ponownie. Sesja wymaga też magazynu kluczy Secret Service.",
     'linux_service_title': 'Usługa w tle',
-    'linux_service_installed':
-        'Zainstalowana. Uruchom ponownie Voidline po instalacji lub naprawie usługi.',
+    'linux_service_installed': 'Zainstalowana',
     'linux_service_install_hint':
         'Sprawdź podpis AppImage przed przyznaniem praw administratora. Instalacja usługi umożliwia VPN, ale nie nawiązuje połączenia.',
     'linux_service_reinstall':
@@ -668,8 +655,7 @@ const kLinuxDesktopCatalogs = <String, Map<String, String>>{
     'linux_service_dependencies':
         "ติดตั้ง systemd, nftables และ libsecret-1 ผ่านตัวจัดการแพ็กเกจของระบบ แล้วลองอีกครั้ง เซสชันเข้าสู่ระบบต้องมีพวงกุญแจที่รองรับ Secret Service ด้วย",
     'linux_service_title': 'บริการเบื้องหลัง',
-    'linux_service_installed':
-        'ติดตั้งแล้ว เริ่ม Voidline ใหม่หลังจากติดตั้งหรือซ่อมแซมบริการ',
+    'linux_service_installed': 'ติดตั้งแล้ว',
     'linux_service_install_hint':
         'ตรวจสอบลายเซ็น AppImage ก่อนอนุญาตสิทธิ์ผู้ดูแลระบบ การติดตั้งบริการเปิดใช้การรองรับ VPN แต่ไม่เชื่อมต่อ VPN',
     'linux_service_reinstall':
@@ -706,8 +692,7 @@ const kLinuxDesktopCatalogs = <String, Map<String, String>>{
     'linux_service_dependencies':
         "Установіть systemd, nftables і libsecret-1 через системний менеджер пакунків і повторіть спробу. Сеанс також потребує сховища ключів Secret Service.",
     'linux_service_title': 'Фонова служба',
-    'linux_service_installed':
-        'Установлено. Перезапустіть Voidline після встановлення або відновлення служби.',
+    'linux_service_installed': 'Установлено',
     'linux_service_install_hint':
         'Перевірте підпис AppImage перед наданням прав адміністратора. Установлення служби додає підтримку VPN, але не підключає VPN.',
     'linux_service_reinstall':
@@ -744,8 +729,7 @@ const kLinuxDesktopCatalogs = <String, Map<String, String>>{
     'linux_service_dependencies':
         "Cài systemd, nftables và libsecret-1 bằng trình quản lý gói hệ thống rồi thử lại. Phiên đăng nhập cũng cần kho khóa hỗ trợ Secret Service.",
     'linux_service_title': 'Dịch vụ nền',
-    'linux_service_installed':
-        'Đã cài đặt. Khởi động lại Voidline sau khi cài đặt hoặc sửa dịch vụ.',
+    'linux_service_installed': 'Đã cài đặt',
     'linux_service_install_hint':
         'Xác minh chữ ký AppImage trước khi cấp quyền quản trị. Cài dịch vụ cho phép hỗ trợ VPN nhưng không kết nối VPN.',
     'linux_service_reinstall':

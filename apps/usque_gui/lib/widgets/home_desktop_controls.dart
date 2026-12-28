@@ -237,7 +237,7 @@ class _HomeDesktopControlsState extends State<HomeDesktopControls> {
               strings.get(
                 !view.systemProxySupported
                     ? defaultTargetPlatform == TargetPlatform.macOS
-                          ? 'macos_proxy_unavailable'
+                          ? 'macos_proxy_agent_required'
                           : 'linux_proxy_unavailable'
                     : !view.http && !view.systemProxy
                     ? 'home_system_proxy_requires_http'
@@ -269,11 +269,29 @@ class _HomeDesktopControlsState extends State<HomeDesktopControls> {
                   children: [
                     for (var index = 0; index < controls.length; index++) ...[
                       if (index > 0)
-                        Divider(
-                          height: 1,
-                          color: VoidlineTokens.of(context).hairline,
-                        ),
-                      controls[index],
+                        if (widget.fill)
+                          const SizedBox(height: VoidlineSpace.xs)
+                        else
+                          Divider(
+                            height: 1,
+                            color: VoidlineTokens.of(context).hairline,
+                          ),
+                      if (widget.fill)
+                        Material(
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.surfaceContainerLowest,
+                          borderRadius: BorderRadius.circular(
+                            VoidlineRadii.card,
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            child: controls[index],
+                          ),
+                        )
+                      else
+                        controls[index],
                     ],
                   ],
                 );
@@ -402,6 +420,10 @@ class _OutputControl extends StatelessWidget {
     return MergeSemantics(
       child: InkWell(
         onTap: change == null ? null : () => change(!value),
+        mouseCursor: change == null
+            ? SystemMouseCursors.basic
+            : SystemMouseCursors.click,
+        hoverColor: theme.colorScheme.primary.withValues(alpha: .08),
         canRequestFocus: false,
         excludeFromSemantics: true,
         borderRadius: BorderRadius.circular(VoidlineRadii.card - 4),

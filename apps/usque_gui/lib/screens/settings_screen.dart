@@ -126,7 +126,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
       );
     }
 
-    final groups = <Widget>[
+    final wide =
+        desktop &&
+        MediaQuery.sizeOf(context).width >= 1044 &&
+        MediaQuery.textScalerOf(context).scale(14) <= 19 &&
+        query.isEmpty;
+    final autoConnect = setting(
+      ['auto_connect'],
+      ContentSection(
+        padding: RowInsets.tile,
+        child: SwitchListTile(
+          key: const ValueKey('settings-auto-connect'),
+          contentPadding: EdgeInsets.zero,
+          secondary: const RowLeadingIcon(LucideIcons.zap),
+          title: Text(strings.get('auto_connect')),
+          value: controller.activeProfile.autoConnect,
+          onChanged: desktop && controller.networkShortcutsLocked
+              ? null
+              : (value) => controller.updateNetwork(
+                  controller.activeProfile.copyWith(autoConnect: value),
+                  changedFields: const ['auto_connect'],
+                ),
+        ),
+      ),
+    );
+    final networkGroups = <Widget>[
       group(strings.get('profiles'), [
         link(
           LinkRow(
@@ -169,22 +193,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
       ]),
       group(strings.get('connection_protection_group'), [
-        setting(
-          ['auto_connect'],
-          ContentSection(
-            padding: RowInsets.tile,
-            child: SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              secondary: const RowLeadingIcon(LucideIcons.zap),
-              title: Text(strings.get('auto_connect')),
-              value: controller.activeProfile.autoConnect,
-              onChanged: (value) => controller.updateNetwork(
-                controller.activeProfile.copyWith(autoConnect: value),
-                changedFields: const ['auto_connect'],
-              ),
-            ),
-          ),
-        ),
+        if (!desktop) autoConnect,
         setting(
           [
             'kill_switch',
@@ -312,182 +321,184 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
       ]),
-      group(strings.get('appearance_group'), [
-        setting(
-          ['theme', 'theme_system', 'theme_light', 'theme_dark'],
-          ContentSection(
-            padding: RowInsets.row,
-            child: _SettingRow(
-              icon: LucideIcons.sunMoon,
-              title: strings.get('theme'),
-              control: _Picker<ThemePreference>(
-                semanticLabel: strings.get('theme'),
-                value: controller.themePreference,
-                values: ThemePreference.values,
-                onChanged: (value) =>
-                    _savePreference(controller.setTheme(value)),
-                labelOf: (value) => strings.get(switch (value) {
-                  ThemePreference.system => 'theme_system',
-                  ThemePreference.light => 'theme_light',
-                  ThemePreference.dark => 'theme_dark',
-                }),
-              ),
+    ];
+    final appearance = group(strings.get('appearance_group'), [
+      setting(
+        ['theme', 'theme_system', 'theme_light', 'theme_dark'],
+        ContentSection(
+          padding: RowInsets.row,
+          child: _SettingRow(
+            icon: LucideIcons.sunMoon,
+            title: strings.get('theme'),
+            control: _Picker<ThemePreference>(
+              semanticLabel: strings.get('theme'),
+              value: controller.themePreference,
+              values: ThemePreference.values,
+              onChanged: (value) => _savePreference(controller.setTheme(value)),
+              labelOf: (value) => strings.get(switch (value) {
+                ThemePreference.system => 'theme_system',
+                ThemePreference.light => 'theme_light',
+                ThemePreference.dark => 'theme_dark',
+              }),
             ),
           ),
         ),
+      ),
+      setting(
+        ['dynamic_color', 'dynamic_color_help'],
+        ContentSection(
+          padding: RowInsets.tile,
+          child: SwitchListTile(
+            key: const ValueKey('settings-dynamic-color-row'),
+            contentPadding: EdgeInsets.zero,
+            secondary: const RowLeadingIcon(LucideIcons.palette),
+            title: Text(strings.get('dynamic_color')),
+
+            value: controller.dynamicColorEnabled,
+            onChanged: controller.setDynamicColorEnabled,
+          ),
+        ),
+      ),
+      setting(
+        ['language'],
+        ContentSection(
+          padding: RowInsets.row,
+          child: _SettingRow(
+            icon: LucideIcons.languages,
+            title: strings.get('language'),
+            control: _Picker<LocalePreference>(
+              semanticLabel: strings.get('language'),
+              value: controller.localePreference,
+              values: LocalePreference.pickerOrder,
+              onChanged: (value) =>
+                  _savePreference(controller.setLocale(value)),
+              labelOf: (value) => strings.get(value.languageLabelKey),
+            ),
+          ),
+        ),
+      ),
+    ]);
+    final application = group(strings.get('application_group'), [
+      setting(
+        ['start_on_boot'],
+        ContentSection(
+          padding: RowInsets.tile,
+          child: SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            secondary: const RowLeadingIcon(LucideIcons.power),
+            title: Text(strings.get('start_on_boot')),
+
+            value: controller.startOnBoot,
+            onChanged: controller.startOnBootBusy
+                ? null
+                : controller.setStartOnBoot,
+          ),
+        ),
+      ),
+      if (android)
         setting(
-          ['dynamic_color', 'dynamic_color_help'],
+          ['hide_from_recents', 'hide_from_recents_help'],
           ContentSection(
             padding: RowInsets.tile,
-            child: SwitchListTile(
-              key: const ValueKey('settings-dynamic-color-row'),
-              contentPadding: EdgeInsets.zero,
-              secondary: const RowLeadingIcon(LucideIcons.palette),
-              title: Text(strings.get('dynamic_color')),
-
-              value: controller.dynamicColorEnabled,
-              onChanged: controller.setDynamicColorEnabled,
-            ),
-          ),
-        ),
-        setting(
-          ['language'],
-          ContentSection(
-            padding: RowInsets.row,
-            child: _SettingRow(
-              icon: LucideIcons.languages,
-              title: strings.get('language'),
-              control: _Picker<LocalePreference>(
-                semanticLabel: strings.get('language'),
-                value: controller.localePreference,
-                values: LocalePreference.pickerOrder,
-                onChanged: (value) =>
-                    _savePreference(controller.setLocale(value)),
-                labelOf: (value) => strings.get(value.languageLabelKey),
-              ),
-            ),
-          ),
-        ),
-      ]),
-      group(strings.get('application_group'), [
-        if (controller.supportsMacosServiceMaintenance)
-          setting([
-            'macos_service_title',
-          ], MacosServiceSection(controller: controller)),
-        if (controller.supportsLinuxServiceMaintenance)
-          setting([
-            'linux_service_title',
-          ], LinuxServiceSection(controller: controller)),
-        setting(
-          ['start_on_boot'],
-          ContentSection(
-            padding: RowInsets.tile,
-            child: SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              secondary: const RowLeadingIcon(LucideIcons.power),
-              title: Text(strings.get('start_on_boot')),
-
-              value: controller.startOnBoot,
-              onChanged: controller.setStartOnBoot,
-            ),
-          ),
-        ),
-        if (android)
-          setting(
-            ['hide_from_recents', 'hide_from_recents_help'],
-            ContentSection(
-              padding: RowInsets.tile,
-              children: [
-                SwitchListTile(
-                  key: const ValueKey('settings-hide-recents'),
-                  contentPadding: EdgeInsets.zero,
-                  secondary: const RowLeadingIcon(LucideIcons.layers3),
-                  title: Text(strings.get('hide_from_recents')),
-                  subtitle: controller.recentsSettingsError
-                      ? Text(strings.get('hide_recents_failed'))
-                      : !controller.hideFromRecentsKnown
-                      ? Text(strings.get('hide_recents_loading'))
-                      : null,
-                  value: controller.hideFromRecents,
-                  onChanged: controller.canSetHideFromRecents
-                      ? controller.setHideFromRecents
-                      : null,
-                ),
-                if (controller.recentsSettingsError)
-                  Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: TextButton(
-                      key: const ValueKey('settings-recents-retry'),
-                      onPressed: controller.canRefreshRecents
-                          ? controller.refreshHideFromRecents
-                          : null,
-                      child: Text(strings.get('retry')),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        if (desktop)
-          setting(
-            ['close_to_tray'],
-            ContentSection(
-              padding: RowInsets.tile,
-              child: SwitchListTile(
+            children: [
+              SwitchListTile(
+                key: const ValueKey('settings-hide-recents'),
                 contentPadding: EdgeInsets.zero,
-                secondary: const RowLeadingIcon(LucideIcons.panelTopClose),
-                title: Text(strings.get('close_to_tray')),
-                subtitle: controller.trayAvailable
-                    ? null
-                    : Text(strings.get('linux_tray_unavailable')),
-                value: controller.closeToTray,
-                onChanged: controller.trayAvailable
-                    ? controller.setCloseToTray
+                secondary: const RowLeadingIcon(LucideIcons.layers3),
+                title: Text(strings.get('hide_from_recents')),
+                subtitle: controller.recentsSettingsError
+                    ? Text(strings.get('hide_recents_failed'))
+                    : !controller.hideFromRecentsKnown
+                    ? Text(strings.get('hide_recents_loading'))
+                    : null,
+                value: controller.hideFromRecents,
+                onChanged: controller.canSetHideFromRecents
+                    ? controller.setHideFromRecents
                     : null,
               ),
-            ),
-          ),
-        if (android)
-          link(
-            LinkRow(
-              icon: LucideIcons.panelTop,
-              title: strings.get('add_quick_settings_tile'),
-
-              onTap: controller.requestAddQuickSettingsTile,
-            ),
-          ),
-      ]),
-      group(strings.get('updates'), [
-        setting(
-          ['check_updates', 'check_now', 'update_startup_description'],
-          ContentSection(
-            padding: RowInsets.tile.copyWith(bottom: 12),
-            children: <Widget>[
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                secondary: const RowLeadingIcon(LucideIcons.bell),
-                title: Text(strings.get('check_updates')),
-
-                value: controller.updateChecksEnabled,
-                onChanged: (value) =>
-                    _savePreference(controller.setUpdateChecks(value)),
-              ),
-              const SizedBox(height: 6),
-              UpdatePanel(controller: controller),
+              if (controller.recentsSettingsError)
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: TextButton(
+                    key: const ValueKey('settings-recents-retry'),
+                    onPressed: controller.canRefreshRecents
+                        ? controller.refreshHideFromRecents
+                        : null,
+                    child: Text(strings.get('retry')),
+                  ),
+                ),
             ],
           ),
         ),
-        link(
-          LinkRow(
-            key: const ValueKey('settings-about'),
-            icon: LucideIcons.info,
-            title: MaterialLocalizations.of(
-              context,
-            ).aboutListTileTitle('Voidline'),
-            onTap: () => _open(context, AboutScreen(controller: controller)),
+      if (desktop) autoConnect,
+      if (desktop)
+        setting(
+          ['close_to_tray'],
+          ContentSection(
+            padding: RowInsets.tile,
+            child: SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              secondary: const RowLeadingIcon(LucideIcons.panelTopClose),
+              title: Text(strings.get('close_to_tray')),
+              subtitle: controller.trayAvailable
+                  ? null
+                  : Text(strings.get('linux_tray_unavailable')),
+              value: controller.closeToTray,
+              onChanged: controller.trayAvailable && !controller.closeToTrayBusy
+                  ? controller.setCloseToTray
+                  : null,
+            ),
           ),
         ),
-      ]),
-    ];
+      if (controller.supportsMacosServiceMaintenance)
+        setting([
+          'macos_service_title',
+        ], MacosServiceSection(controller: controller)),
+      if (controller.supportsLinuxServiceMaintenance)
+        setting([
+          'linux_service_title',
+        ], LinuxServiceSection(controller: controller)),
+      if (android)
+        link(
+          LinkRow(
+            icon: LucideIcons.panelTop,
+            title: strings.get('add_quick_settings_tile'),
+
+            onTap: controller.requestAddQuickSettingsTile,
+          ),
+        ),
+    ]);
+    final updates = group(strings.get('updates'), [
+      setting(
+        ['check_updates', 'check_now', 'update_startup_description'],
+        ContentSection(
+          padding: RowInsets.tile.copyWith(bottom: 12),
+          children: <Widget>[
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              secondary: const RowLeadingIcon(LucideIcons.bell),
+              title: Text(strings.get('check_updates')),
+
+              value: controller.updateChecksEnabled,
+              onChanged: (value) =>
+                  _savePreference(controller.setUpdateChecks(value)),
+            ),
+            const SizedBox(height: 6),
+            UpdatePanel(controller: controller),
+          ],
+        ),
+      ),
+      link(
+        LinkRow(
+          key: const ValueKey('settings-about'),
+          icon: LucideIcons.info,
+          title: MaterialLocalizations.of(
+            context,
+          ).aboutListTileTitle('Voidline'),
+          onTap: () => _open(context, AboutScreen(controller: controller)),
+        ),
+      ),
+    ]);
     return PageShortcut(
       activator: primaryDesktopShortcut(LogicalKeyboardKey.keyF),
       onInvoke: _find,
@@ -515,7 +526,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ],
               ),
-        contentWidth: 880,
+        contentWidth: desktop ? 1280 : 880,
         actions: [
           SizedBox(
             width: 400,
@@ -586,10 +597,39 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
             RowTileTheme(
               key: const ValueKey('settings-groups'),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: groups,
-              ),
+              child: desktop
+                  ? LayoutBuilder(
+                      builder: (context, constraints) {
+                        final width = wide
+                            ? (constraints.maxWidth - VoidlineSpace.l) / 2
+                            : constraints.maxWidth;
+                        // Stable column subtrees preserve drafts and service operations
+                        // when a search or a window resize collapses the two panes.
+                        Widget pane(Iterable<Widget> children) => SizedBox(
+                          width: width,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: children.toList(),
+                          ),
+                        );
+                        return Wrap(
+                          spacing: VoidlineSpace.l,
+                          children: [
+                            pane(networkGroups),
+                            pane([application, appearance, updates]),
+                          ],
+                        );
+                      },
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        ...networkGroups,
+                        appearance,
+                        application,
+                        updates,
+                      ],
+                    ),
             ),
             if (!found)
               Semantics(

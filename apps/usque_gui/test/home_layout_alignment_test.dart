@@ -40,22 +40,29 @@ void main() {
   );
 
   testWidgets(
-    'desktop session, quick controls and traffic stack in full-width cards',
+    'desktop quick controls share the session row only on wide windows',
     (tester) async {
       for (final size in const [Size(1020, 688), Size(1280, 900)]) {
         final app = await _home(tester, size);
         Rect card(Finder child) => tester.getRect(
           find.ancestor(of: child, matching: find.byType(Panel)).first,
         );
+        expect(find.text(app.strings.get('auto_connect')), findsNothing);
         final session = card(find.byType(ConnectionRing));
         final outputs = card(find.byType(HomeDesktopControls));
         final traffic = tester.getRect(
           find.byKey(const ValueKey('home-traffic')),
         );
-        expect(outputs.top, greaterThan(session.bottom));
+        if (size.width >= 1044) {
+          expect(outputs.left, greaterThan(session.right));
+          expect(outputs.top, closeTo(session.top, .5));
+          expect(outputs.bottom, closeTo(session.bottom, .5));
+        } else {
+          expect(outputs.top, greaterThan(session.bottom));
+          expect(outputs.left, closeTo(session.left, .5));
+          expect(outputs.right, closeTo(session.right, .5));
+        }
         expect(traffic.top, greaterThan(outputs.bottom));
-        expect(outputs.left, moreOrLessEquals(session.left, epsilon: 0.5));
-        expect(outputs.right, moreOrLessEquals(session.right, epsilon: 0.5));
         expect(traffic.left, moreOrLessEquals(session.left, epsilon: 0.5));
         expect(traffic.right, moreOrLessEquals(outputs.right, epsilon: 0.5));
         for (final (title, hint) in [

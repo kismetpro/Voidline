@@ -6,8 +6,7 @@ import '../services/engine_client.dart';
 import '../state/app_controller.dart';
 import '../ui/components.dart';
 
-/// Explicit maintenance only. Merely opening this section never installs,
-/// repairs, starts a service, or connects a VPN.
+/// Observe the packaged service. Only a verified AppImage can offer setup.
 class LinuxServiceSection extends StatefulWidget {
   const LinuxServiceSection({required this.controller, super.key});
 
@@ -31,7 +30,11 @@ class _LinuxServiceSectionState extends State<LinuxServiceSection> {
   Future<void> _refresh() async {
     try {
       final state = await widget.controller.getLinuxServiceState();
-      if (mounted) setState(() => _state = state);
+      if (mounted)
+        setState(() {
+          _state = state;
+          _error = null;
+        });
     } on Object catch (error) {
       if (mounted) setState(() => _error = error);
     }
@@ -39,13 +42,13 @@ class _LinuxServiceSectionState extends State<LinuxServiceSection> {
 
   Future<void> _maintain() async {
     final state = _state;
-    if (_busy || state == null) return;
+    if (_busy || state == null || !state.canInstall || state.ostree) return;
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      await widget.controller.maintainLinuxService(install: state.canInstall);
+      await widget.controller.installLinuxService();
       await _refresh();
     } on Object catch (error) {
       // Retain the observed state and action after cancellation/failure so a
@@ -60,13 +63,13 @@ class _LinuxServiceSectionState extends State<LinuxServiceSection> {
   Widget build(BuildContext context) {
     final strings = widget.controller.strings;
     final state = _state;
-    final needsDeployment = state != null && state.ostree && !state.compatible;
-    final actionable =
-        state != null &&
-        !needsDeployment &&
-        (state.canInstall || state.compatible && state.canRepair);
+    final actionable = state != null && !state.ostree && state.canInstall;
     return ContentSection(
       icon: LucideIcons.shieldCheck,
+      padding: const EdgeInsets.symmetric(
+        horizontal: RowInsets.horizontal,
+        vertical: 10,
+      ),
       title: strings.get('linux_service_title'),
       subtitle: strings.get(switch (state) {
         LinuxServiceState(ostree: true, compatible: false) =>
@@ -101,13 +104,7 @@ class _LinuxServiceSectionState extends State<LinuxServiceSection> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(LucideIcons.shieldCheck),
-              label: Text(
-                strings.get(
-                  state.canInstall
-                      ? 'linux_service_install'
-                      : 'linux_service_repair',
-                ),
-              ),
+              label: Text(strings.get('linux_service_install')),
             ),
         ],
       ),

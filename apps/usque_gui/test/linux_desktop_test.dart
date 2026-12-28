@@ -29,14 +29,12 @@ import 'ui_workflow_test.dart' show WorkflowEngine, pumpWorkflow, workflowHost;
 class _ServiceEngine extends FakeEngineClient implements LinuxServiceClient {
   LinuxServiceState state = const LinuxServiceState(canInstall: true);
   int attempts = 0;
-  bool? lastInstall;
 
   @override
   Future<LinuxServiceState> getLinuxServiceState() async => state;
 
   @override
-  Future<void> maintainLinuxService({required bool install}) async {
-    lastInstall = install;
+  Future<void> installLinuxService() async {
     attempts++;
     if (attempts == 1) {
       throw const EngineException(
@@ -44,11 +42,7 @@ class _ServiceEngine extends FakeEngineClient implements LinuxServiceClient {
         'cancelled',
       );
     }
-    state = const LinuxServiceState(
-      installed: true,
-      compatible: true,
-      canRepair: true,
-    );
+    state = const LinuxServiceState(installed: true, compatible: true);
   }
 }
 
@@ -702,8 +696,9 @@ void main() {
       await tester.tap(action);
       await tester.pumpAndSettle();
       expect(engine.attempts, 2);
+      expect(action, findsNothing);
       expect(
-        find.text(controller.strings.get('linux_service_repair')),
+        find.text(controller.strings.get('linux_service_installed')),
         findsOneWidget,
       );
     },
@@ -714,11 +709,7 @@ void main() {
     (tester) async {
       final engine = _ServiceEngine()
         ..attempts = 1
-        ..state = const LinuxServiceState(
-          installed: true,
-          canInstall: true,
-          canRepair: true,
-        );
+        ..state = const LinuxServiceState(installed: true, canInstall: true);
       final controller = AppController(engine);
       addTearDown(controller.dispose);
       await tester.pumpWidget(
@@ -733,7 +724,7 @@ void main() {
       );
       await tester.tap(find.byKey(const ValueKey('linux-service-maintain')));
       await tester.pumpAndSettle();
-      expect(engine.lastInstall, isTrue);
+      expect(engine.attempts, 2);
     },
   );
 

@@ -259,10 +259,19 @@ class HomeTrafficCard extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         ExcludeSemantics(
-                          child: Icon(
-                            LucideIcons.activity,
-                            size: 16,
-                            color: muted,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.secondaryContainer,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.all(9),
+                              child: Icon(
+                                LucideIcons.activity,
+                                size: 18,
+                                color: theme.colorScheme.onSecondaryContainer,
+                              ),
+                            ),
                           ),
                         ),
                         const SizedBox(width: VoidlineSpace.xs),
@@ -321,19 +330,20 @@ class HomeTrafficCard extends StatelessWidget {
               ),
             );
           } else if (wideRow) {
+            final spacious = constraints.maxWidth >= 960;
             grid = IntrinsicHeight(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  Expanded(child: downloadTile),
+                  Expanded(flex: spacious ? 5 : 1, child: downloadTile),
                   const SizedBox(width: VoidlineSpace.xs),
-                  Expanded(child: uploadTile),
+                  Expanded(flex: spacious ? 5 : 1, child: uploadTile),
                   const SizedBox(width: VoidlineSpace.xs),
-                  Expanded(child: totalTile),
+                  Expanded(flex: spacious ? 4 : 1, child: totalTile),
                   const SizedBox(width: VoidlineSpace.xs),
-                  Expanded(child: protocolTile),
+                  Expanded(flex: spacious ? 4 : 1, child: protocolTile),
                   const SizedBox(width: VoidlineSpace.xs),
-                  Expanded(child: exitIpTile),
+                  Expanded(flex: spacious ? 5 : 1, child: exitIpTile),
                 ],
               ),
             );

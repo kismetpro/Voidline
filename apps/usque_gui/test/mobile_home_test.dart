@@ -164,12 +164,12 @@ void main() {
     variant: TargetPlatformVariant.only(TargetPlatform.windows),
   );
 
-  testWidgets('desktop Home keeps full-width sections as the window resizes', (
+  testWidgets('desktop Home reflows without losing quick controls on resize', (
     tester,
   ) async {
     final fixture = _Fixture()..sample(1);
     await _show(tester, fixture, size: const Size(1100, 900));
-    for (final width in [1100.0, 1179.0, 1180.0, 1280.0]) {
+    for (final width in [1100.0, 960.0, 1180.0, 1600.0]) {
       tester.view.physicalSize = Size(width, 900);
       await tester.pumpAndSettle();
       final reason = 'width=$width';
@@ -181,9 +181,15 @@ void main() {
       final controls = tester.getRect(
         find.byKey(const ValueKey('home-desktop-controls')),
       );
-      expect(controls.top, greaterThan(hero.bottom), reason: reason);
-      expect(controls.left, closeTo(hero.left, 0.5), reason: reason);
-      expect(controls.right, closeTo(hero.right, 0.5), reason: reason);
+      if (width == 960) {
+        expect(controls.top, greaterThan(hero.bottom), reason: reason);
+        expect(controls.left, closeTo(hero.left, 0.5), reason: reason);
+        expect(controls.right, closeTo(hero.right, 0.5), reason: reason);
+      } else {
+        expect(controls.top, closeTo(hero.top, .5), reason: reason);
+        expect(controls.left, greaterThan(hero.right), reason: reason);
+        expect(controls.bottom, closeTo(hero.bottom, .5), reason: reason);
+      }
     }
     expect(tester.takeException(), isNull);
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
@@ -214,7 +220,7 @@ void main() {
         moreOrLessEquals(tester.getRect(find.byType(PageFrame)).bottom - 34),
       );
 
-      tester.view.physicalSize = const Size(1200, 600);
+      tester.view.physicalSize = const Size(1200, 440);
       await tester.pumpAndSettle();
       expect(tester.getSize(chart).height, 96);
       expect(page().maxScrollExtent, greaterThan(0));

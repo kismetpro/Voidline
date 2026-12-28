@@ -193,7 +193,6 @@ class LinuxServiceState {
     this.installed = false,
     this.compatible = false,
     this.canInstall = false,
-    this.canRepair = false,
   });
 
   factory LinuxServiceState.fromMap(Map<Object?, Object?> map) =>
@@ -204,7 +203,6 @@ class LinuxServiceState {
         installed: map['installed'] == true,
         compatible: map['compatible'] == true,
         canInstall: map['ostree'] != true && map['can_install'] == true,
-        canRepair: map['can_repair'] == true,
       );
 
   final bool ostree;
@@ -213,12 +211,11 @@ class LinuxServiceState {
   final bool installed;
   final bool compatible;
   final bool canInstall;
-  final bool canRepair;
 }
 
 abstract interface class LinuxServiceClient {
   Future<LinuxServiceState> getLinuxServiceState();
-  Future<void> maintainLinuxService({required bool install});
+  Future<void> installLinuxService();
 }
 
 enum MacosServiceAction { install, repair, recover, uninstall }

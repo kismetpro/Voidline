@@ -415,7 +415,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('macos-service-install')));
+      expect(find.byKey(const ValueKey('macos-service-install')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('macos-service-recover')));
       await tester.pumpAndSettle();
       final oldAction = find.text(
         'The operation did not complete. You can retry.',
@@ -449,7 +450,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(app.lastError, 'unrelated error');
-      expect(engine.actions, [MacosServiceAction.repair]);
+      expect(engine.actions, [MacosServiceAction.recover]);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.macOS),
   );
@@ -727,14 +728,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(
-      tester
-          .widget<OutlinedButton>(
-            find.byKey(const ValueKey('macos-service-install')),
-          )
-          .onPressed,
-      isNull,
-    );
+    expect(find.byKey(const ValueKey('macos-service-install')), findsNothing);
     expect(
       tester
           .widget<FilledButton>(

@@ -78,7 +78,7 @@ class LocalProxyOutputs extends StatelessWidget {
                       strings.get(
                         !controller.systemProxyOutputSupported
                             ? defaultTargetPlatform == TargetPlatform.macOS
-                                  ? 'macos_proxy_unavailable'
+                                  ? 'macos_proxy_agent_required'
                                   : 'linux_proxy_unavailable'
                             : !frontends.http && !systemProxy
                             ? 'home_system_proxy_requires_http'

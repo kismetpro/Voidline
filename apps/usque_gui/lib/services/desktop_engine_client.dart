@@ -86,7 +86,7 @@ class DesktopEngineClient
       );
 
   @override
-  Future<void> maintainLinuxService({required bool install}) async {
+  Future<void> installLinuxService() async {
     if (!Platform.isLinux) {
       throw const EngineException(
         'LINUX_SERVICE_UNAVAILABLE',
@@ -94,32 +94,27 @@ class DesktopEngineClient
       );
     }
     final state = await getLinuxServiceState();
-    if (install && state.ostree) {
+    if (state.ostree) {
       throw const EngineException(
         'LINUX_OSTREE_MANAGED',
         'The system deployment owns the background service.',
       );
     }
     final bundle = Platform.environment['APPDIR'];
-    if (install &&
-            (!state.canInstall || bundle == null || !bundle.startsWith('/')) ||
-        !install && !state.canRepair) {
+    if (!state.canInstall || bundle == null || !bundle.startsWith('/')) {
       throw const EngineException(
         'LINUX_SERVICE_UNAVAILABLE',
         'Reinstall the application package.',
       );
     }
-    final helper = install && !state.installed
+    final helper = !state.installed
         ? '$bundle/usr/lib/voidline/usque-update'
         : '/usr/lib/voidline/usque-update';
     final result = await Process.run('/usr/bin/pkexec', [
       helper,
-      if (install) ...[
-        '--install-service',
-        '--bundle',
-        bundle!,
-      ] else
-        '--repair-service',
+      '--install-service',
+      '--bundle',
+      bundle,
     ], runInShell: false);
     if (result.exitCode != 0) {
       if (result.stderr.toString().contains(

@@ -114,6 +114,9 @@ class HomeScreen extends StatelessWidget {
         showHeading:
             defaultTargetPlatform != TargetPlatform.windows &&
             defaultTargetPlatform != TargetPlatform.macOS,
+        contentWidth: desktopShortcutsSupported
+            ? 1360
+            : PageFrame.maxContentWidth,
         fillViewport: true,
         child: SetupEntranceTransition(
           child: _DesktopHome(
@@ -158,31 +161,57 @@ class _DesktopHome extends StatelessWidget {
     builder: (context, constraints) {
       final width = constraints.maxWidth;
       final largeText = MediaQuery.textScalerOf(context).scale(14) > 21;
-      final ring = !largeText && width >= 620
+      final split = desktopShortcutsSupported && !largeText && width >= 980;
+      final ring = split
+          ? (width * .17).clamp(176.0, 224.0)
+          : !largeText && width >= 620
           ? (width >= 760 ? 224.0 : 184.0)
           : null;
+      final hero = Panel(
+        key: const ValueKey('home-desktop-hero'),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 22),
+        radius: VoidlineRadii.hero,
+        gradient: Theme.of(context).colorScheme.heroGradient,
+        child: Center(
+          child: HomeConnectionHero(
+            controller: controller,
+            strings: strings,
+            ringSize: ring,
+          ),
+        ),
+      );
+      final controls = Panel(
+        key: const ValueKey('home-desktop-controls'),
+        padding: EdgeInsets.all(split ? 10 : 4),
+        radius: split ? VoidlineRadii.hero : VoidlineRadii.card,
+        color: split ? Theme.of(context).colorScheme.surfaceContainerLow : null,
+        child: Center(
+          child: HomeDesktopControls(controller: controller, fill: split),
+        ),
+      );
       return FillColumn(
-        maxLastExtent: _maxTrafficExtent,
+        maxLastExtent: split ? 680 : _maxTrafficExtent,
         children: [
           ...header,
-          Panel(
-            key: const ValueKey('home-desktop-hero'),
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 22),
-            radius: VoidlineRadii.hero,
-            gradient: Theme.of(context).colorScheme.heroGradient,
-            child: HomeConnectionHero(
-              controller: controller,
-              strings: strings,
-              ringSize: ring,
-            ),
-          ),
-          const SizedBox(height: _cardGap),
-          Panel(
-            key: const ValueKey('home-desktop-controls'),
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-            child: HomeDesktopControls(controller: controller),
-          ),
-          const SizedBox(height: _cardGap),
+          if (split)
+            Table(
+              columnWidths: const {
+                0: FlexColumnWidth(3),
+                1: FixedColumnWidth(VoidlineSpace.m),
+                2: FlexColumnWidth(2),
+              },
+              defaultVerticalAlignment:
+                  TableCellVerticalAlignment.intrinsicHeight,
+              children: [
+                TableRow(children: [hero, const SizedBox.shrink(), controls]),
+              ],
+            )
+          else ...[
+            hero,
+            const SizedBox(height: _cardGap),
+            controls,
+          ],
+          SizedBox(height: split ? VoidlineSpace.m : _cardGap),
           HomeTrafficCard(controller: controller),
         ],
       );

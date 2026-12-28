@@ -61,7 +61,6 @@ class _LinuxGoldenEngine extends FakeEngineClient
   LinuxServiceState service = const LinuxServiceState(
     installed: true,
     compatible: true,
-    canRepair: true,
   );
   bool cancelMaintenance = false;
   int maintenanceCalls = 0;
@@ -147,7 +146,7 @@ class _LinuxGoldenEngine extends FakeEngineClient
   Future<LinuxServiceState> getLinuxServiceState() async => service;
 
   @override
-  Future<void> maintainLinuxService({required bool install}) async {
+  Future<void> installLinuxService() async {
     maintenanceCalls++;
     if (cancelMaintenance) {
       throw const EngineException(
@@ -210,7 +209,7 @@ enum _Scene {
   homeError,
   homeLargeText,
   serviceInstall,
-  serviceRepair,
+  serviceInstalled,
   serviceMismatch,
   serviceCancelled,
   trayUnavailable,
@@ -434,8 +433,8 @@ const _fixtures = <_Fixture>[
     scale: 1,
   ),
   (
-    scene: _Scene.serviceRepair,
-    name: 'settings_service_repair_zh_dark',
+    scene: _Scene.serviceInstalled,
+    name: 'settings_service_installed_zh_dark',
     size: Size(1280, 1000),
     locale: LocalePreference.simplifiedChinese,
     dark: true,
@@ -677,7 +676,7 @@ void _configure(
   };
   switch (fixture.scene) {
     case _Scene.serviceInstall:
-    case _Scene.serviceRepair:
+    case _Scene.serviceInstalled:
     case _Scene.serviceMismatch:
     case _Scene.serviceCancelled:
     case _Scene.trayUnavailable:
@@ -984,7 +983,7 @@ void main() {
           // Settings may have several groups ahead of the system service.
           // Frame that group before testing its controls and capturing it.
           if (fixture.scene == _Scene.serviceInstall ||
-              fixture.scene == _Scene.serviceRepair ||
+              fixture.scene == _Scene.serviceInstalled ||
               fixture.scene == _Scene.serviceMismatch ||
               fixture.scene == _Scene.serviceCancelled) {
             await Scrollable.ensureVisible(
@@ -1026,9 +1025,13 @@ void main() {
                 find.text(app.strings.get('linux_service_install')),
                 findsOneWidget,
               );
-            case _Scene.serviceRepair:
+            case _Scene.serviceInstalled:
               expect(
-                find.text(app.strings.get('linux_service_repair')),
+                find.byKey(const ValueKey('linux-service-maintain')),
+                findsNothing,
+              );
+              expect(
+                find.text(app.strings.get('linux_service_installed')),
                 findsOneWidget,
               );
             case _Scene.serviceMismatch:
@@ -1174,7 +1177,7 @@ void main() {
           await _settle(tester, fixture);
           if ({
             _Scene.serviceInstall,
-            _Scene.serviceRepair,
+            _Scene.serviceInstalled,
             _Scene.serviceMismatch,
             _Scene.serviceCancelled,
             _Scene.onboardingPermissions,

@@ -103,6 +103,40 @@ void main() {
     expect(top(autoConnect), lessThan(routing));
   });
 
+  testWidgets(
+    'desktop startup preferences stay together in the settings pane',
+    (tester) async {
+      final app = await pumpWorkflow(
+        tester,
+        WorkflowEngine(),
+        section: AppSection.settings,
+        size: const Size(1360, 900),
+      );
+      Rect tile(String key) => tester.getRect(
+        find.widgetWithText(SwitchListTile, app.strings.get(key)),
+      );
+      final login = tile('start_on_boot');
+      final automatic = tile('auto_connect');
+      final close = tile('close_to_tray');
+      expect(
+        automatic.left,
+        greaterThan(
+          tester.getRect(find.byKey(const ValueKey('settings-accounts'))).right,
+        ),
+      );
+      expect(automatic.left, login.left);
+      expect(automatic.left, close.left);
+      expect(automatic.top, greaterThan(login.top));
+      expect(automatic.bottom, lessThanOrEqualTo(close.top));
+      expect(tester.takeException(), isNull);
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.windows,
+      TargetPlatform.linux,
+      TargetPlatform.macOS,
+    }),
+  );
+
   testWidgets('Settings hosts profile and proxy configuration rows', (
     tester,
   ) async {

@@ -27,6 +27,7 @@ void main() {
   for (final (name, download, upload) in [
     ('empty', const <int?>[], const <int?>[]),
     ('gaps only', const <int?>[null, null], const <int?>[null]),
+    ('zero rates', const <int?>[0, 0, 0], const <int?>[0, 0]),
     ('one sample', const <int?>[null, 1200], const <int?>[null, 300]),
     (
       'gapped series',
@@ -59,6 +60,16 @@ void main() {
       );
       expect(tester.getSize(find.byType(TrafficChart)).height, 96);
       expect(find.bySemanticsLabel(name), findsOneWidget);
+      final paint = find.descendant(
+        of: find.byType(TrafficChart),
+        matching: find.byType(CustomPaint),
+      );
+      expect(paint, isNot(paints..line()));
+      if (download.any((value) => (value ?? 0) > 0)) {
+        expect(paint, paints..rrect());
+      } else {
+        expect(paint, isNot(paints..rrect()));
+      }
       expect(tester.takeException(), isNull);
     });
   }

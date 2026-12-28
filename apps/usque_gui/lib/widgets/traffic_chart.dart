@@ -5,10 +5,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../ui/voidline_theme.dart';
 
-/// Download and upload history drawn over one shared scale, so the two
-/// directions compare honestly. The top guide names the scale; missing
-/// samples stay gaps and an empty window draws only its baseline.
-class TrafficChart extends StatelessWidget {
+/// Each time slot has a pair of rounded columns on a shared rate scale. Missing
+/// samples keep their time slot, and zero has no ink (not even a baseline).
+class TrafficChart extends StatefulWidget {
   const TrafficChart({
     required this.download,
     required this.upload,
@@ -23,8 +22,6 @@ class TrafficChart extends StatelessWidget {
   final List<int?> upload;
   final Color downloadColor;
   final Color uploadColor;
-
-  /// Minimum height; a stretched parent can make the chart taller.
   final double height;
   final String? semanticLabel;
 
@@ -33,29 +30,40 @@ class TrafficChart extends StatelessWidget {
       upload.every((sample) => sample == null);
 
   @override
+  State<TrafficChart> createState() => _TrafficChartState();
+}
+
+class _TrafficChartState extends State<TrafficChart> {
+  double? _hoverX;
+
+  @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final tokens = VoidlineTokens.of(context);
+    final colors = Theme.of(context).colorScheme;
     return Semantics(
-      label: semanticLabel,
+      label: widget.semanticLabel,
       image: true,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: height),
-        child: CustomPaint(
-          size: Size(double.infinity, height),
-          painter: _TrafficChartPainter(
-            download: download,
-            upload: upload,
-            downloadColor: downloadColor,
-            uploadColor: uploadColor,
-            guide: tokens.hairline,
-            background: theme.colorScheme.sheet,
-            labelStyle: VoidlineTheme.readout(
-              context,
-              size: 11,
-              color: theme.colorScheme.onSurfaceVariant,
+      child: MouseRegion(
+        onHover: (event) => setState(() => _hoverX = event.localPosition.dx),
+        onExit: (_) => setState(() => _hoverX = null),
+        child: RepaintBoundary(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: widget.height),
+            child: CustomPaint(
+              size: Size(double.infinity, widget.height),
+              painter: _TrafficChartPainter(
+                download: widget.download,
+                upload: widget.upload,
+                downloadColor: widget.downloadColor,
+                uploadColor: widget.uploadColor,
+                labelStyle: VoidlineTheme.readout(
+                  context,
+                  size: 11,
+                  color: colors.onSurfaceVariant,
+                ),
+                textDirection: Directionality.of(context),
+                hoverX: _hoverX,
+              ),
             ),
-            textDirection: Directionality.of(context),
           ),
         ),
       ),
@@ -63,8 +71,7 @@ class TrafficChart extends StatelessWidget {
   }
 }
 
-/// Rounds [peak] up to 1, 2 or 5 times a power of ten so the top guide reads
-/// as a plain value.
+/// Rounds [peak] up to 1, 2 or 5 times a power of ten.
 @visibleForTesting
 int trafficScaleCeiling(int peak) {
   if (peak <= 1) return 1;
@@ -100,201 +107,89 @@ class _TrafficChartPainter extends CustomPainter {
     required this.upload,
     required this.downloadColor,
     required this.uploadColor,
-    required this.guide,
-    required this.background,
     required this.labelStyle,
     required this.textDirection,
+    required this.hoverX,
   });
 
   final List<int?> download;
   final List<int?> upload;
   final Color downloadColor;
   final Color uploadColor;
-  final Color guide;
-  final Color background;
   final TextStyle labelStyle;
   final TextDirection textDirection;
-
-  /// Room above the plot for the scale label.
-  static const double _labelBand = 18;
+  final double? hoverX;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final guidePaint = Paint()
-      ..strokeWidth = 1
-      ..color = guide.withValues(alpha: 0.65);
-    var peak = 0;
-    for (final sample in [...download, ...upload]) {
-      if (sample != null && sample > peak) peak = sample;
-    }
-    final empty =
-        download.every((sample) => sample == null) &&
-        upload.every((sample) => sample == null);
-    final plot = Rect.fromLTRB(0, _labelBand, size.width, size.height - 1);
-    final baseline = plot.bottom.roundToDouble() + 0.5;
-    final top = plot.top.roundToDouble() + 0.5;
-    final middle = ((plot.top + plot.bottom) / 2).roundToDouble() + 0.5;
-
-    if (empty) {
-      // Only the baseline: the card's note explains the empty window.
-      canvas.drawLine(
-        Offset(0, baseline),
-        Offset(size.width, baseline),
-        guidePaint,
-      );
-      return;
+    final count = math.max(download.length, upload.length);
+    if (count == 0 || size.width <= 0 || size.height < 24) return;
+    final readings = download.followedBy(upload).whereType<int>();
+    if (readings.isEmpty) return;
+    final peak = readings.fold<int>(0, math.max);
+    final scale = trafficScaleCeiling(peak);
+    final slot = size.width / count;
+    final selected = hoverX == null
+        ? null
+        : (hoverX! / slot).floor().clamp(0, count - 1).toInt();
+    // Histories end at the same instant, even if one started later.
+    int? sample(List<int?> values, int index) {
+      final i = index - (count - values.length);
+      return i < 0 ? null : values[i];
     }
 
-    final scale = trafficScaleCeiling(math.max(peak, 1));
-    _dashed(canvas, top, size.width, guidePaint);
-    _dashed(canvas, middle, size.width, guidePaint);
-    canvas.drawLine(
-      Offset(0, baseline),
-      Offset(size.width, baseline),
-      guidePaint,
-    );
+    String rate(int? value) => value == null ? '—' : trafficScaleLabel(value);
+    final text = selected == null
+        ? rate(peak == 0 ? 0 : scale)
+        : '↓ ${rate(sample(download, selected))}    ↑ ${rate(sample(upload, selected))}';
     final label = TextPainter(
-      text: TextSpan(text: trafficScaleLabel(scale), style: labelStyle),
-      textDirection: textDirection,
+      text: TextSpan(text: text, style: labelStyle),
+      textDirection: TextDirection.ltr,
       maxLines: 1,
+      ellipsis: '…',
     )..layout(maxWidth: size.width);
-    label.paint(
-      canvas,
-      Offset(
-        textDirection == TextDirection.rtl ? size.width - label.width : 0,
-        math.max(0, top - label.height - 3),
-      ),
-    );
+    final labelX = selected == null
+        ? (textDirection == TextDirection.rtl ? size.width - label.width : 0.0)
+        : ((selected + .5) * slot - label.width / 2).clamp(
+            0.0,
+            size.width - label.width,
+          );
+    label.paint(canvas, Offset(labelX, 0));
+    final top = label.height + 4;
+    label.dispose();
+    final bottom = size.height - 4;
+    if (top >= bottom || peak == 0) return;
 
-    // The larger download area sits behind the upload line.
-    _series(canvas, plot, download, scale, downloadColor);
-    _series(canvas, plot, upload, scale, uploadColor);
-  }
-
-  void _series(
-    Canvas canvas,
-    Rect plot,
-    List<int?> samples,
-    int scale,
-    Color color,
-  ) {
-    if (samples.isEmpty) return;
-    final step = samples.length > 1
-        ? plot.width / (samples.length - 1)
-        : plot.width;
-    final segments = <List<Offset>>[];
-    var segment = <Offset>[];
-    for (var i = 0; i < samples.length; i++) {
-      final sample = samples[i];
-      if (sample == null) {
-        if (segment.isNotEmpty) segments.add(segment);
-        segment = <Offset>[];
-        continue;
-      }
-      final y = plot.bottom - (sample / scale).clamp(0.0, 1.0) * plot.height;
-      segment.add(Offset(i * step, y));
-    }
-    if (segment.isNotEmpty) segments.add(segment);
-
-    final stroke = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.4
-      ..strokeJoin = StrokeJoin.round
-      ..strokeCap = StrokeCap.round
-      ..color = color;
-    final fill = Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: <Color>[
-          color.withValues(alpha: 0.22),
-          color.withValues(alpha: 0),
-        ],
-      ).createShader(plot);
-    for (final points in segments) {
-      if (points.length == 1) {
-        canvas.drawCircle(points.single, 2, Paint()..color = color);
-        continue;
-      }
-      final line = _monotone(points);
-      final area = Path.from(line)
-        ..lineTo(points.last.dx, plot.bottom)
-        ..lineTo(points.first.dx, plot.bottom)
-        ..close();
-      canvas
-        ..drawPath(area, fill)
-        ..drawPath(line, stroke);
-    }
-
-    // Mark the latest reading when it is current.
-    if (samples.last != null && segments.isNotEmpty) {
-      final last = segments.last.last;
-      canvas
-        ..drawCircle(last, 7, Paint()..color = color.withValues(alpha: 0.18))
-        ..drawCircle(last, 4.5, Paint()..color = background)
-        ..drawCircle(last, 3.2, Paint()..color = color);
-    }
-  }
-
-  /// Monotone cubic (Fritsch–Carlson) through [points]: smooth, and never
-  /// overshoots a sample, so a curve cannot dip below zero or invent a peak.
-  static Path _monotone(List<Offset> points) {
-    final path = Path()..moveTo(points.first.dx, points.first.dy);
-    final n = points.length;
-    if (n == 2) return path..lineTo(points.last.dx, points.last.dy);
-    final secants = List<double>.generate(n - 1, (i) {
-      final dx = points[i + 1].dx - points[i].dx;
-      return dx == 0 ? 0 : (points[i + 1].dy - points[i].dy) / dx;
-    });
-    final tangents = List<double>.filled(n, 0);
-    tangents[0] = secants.first;
-    tangents[n - 1] = secants.last;
-    for (var i = 1; i < n - 1; i++) {
-      tangents[i] = secants[i - 1] * secants[i] <= 0
-          ? 0
-          : (secants[i - 1] + secants[i]) / 2;
-    }
-    for (var i = 0; i < n - 1; i++) {
-      if (secants[i] == 0) {
-        tangents[i] = 0;
-        tangents[i + 1] = 0;
-        continue;
-      }
-      final a = tangents[i] / secants[i];
-      final b = tangents[i + 1] / secants[i];
-      final s = a * a + b * b;
-      if (s > 9) {
-        final tau = 3 / math.sqrt(s);
-        tangents[i] = tau * a * secants[i];
-        tangents[i + 1] = tau * b * secants[i];
+    final width = math.min(slot * .36, 10.0);
+    final radius = Radius.circular(width / 2);
+    void series(List<int?> values, Color color, double side) {
+      final paint = Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [color, color.withValues(alpha: .55)],
+        ).createShader(Rect.fromLTRB(0, top, size.width, bottom));
+      final focus = Paint()..color = color;
+      for (var i = 0; i < count; i++) {
+        final value = sample(values, i);
+        if (value == null || value <= 0) continue;
+        final height = (bottom - top) * (value / scale);
+        final x = (i + .5) * slot + side * width * .6;
+        final rect = Rect.fromLTWH(
+          x - width / 2,
+          bottom - height,
+          width,
+          height,
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(rect, radius),
+          i == selected ? focus : paint,
+        );
       }
     }
-    for (var i = 0; i < n - 1; i++) {
-      final p0 = points[i];
-      final p1 = points[i + 1];
-      final h = (p1.dx - p0.dx) / 3;
-      path.cubicTo(
-        p0.dx + h,
-        p0.dy + tangents[i] * h,
-        p1.dx - h,
-        p1.dy - tangents[i + 1] * h,
-        p1.dx,
-        p1.dy,
-      );
-    }
-    return path;
-  }
 
-  static void _dashed(Canvas canvas, double y, double width, Paint paint) {
-    const dash = 3.0;
-    const gap = 4.0;
-    for (var x = 0.0; x < width; x += dash + gap) {
-      canvas.drawLine(
-        Offset(x, y),
-        Offset(math.min(x + dash, width), y),
-        paint,
-      );
-    }
+    series(download, downloadColor, -1);
+    series(upload, uploadColor, 1);
   }
 
   @override
@@ -303,8 +198,7 @@ class _TrafficChartPainter extends CustomPainter {
       !listEquals(old.upload, upload) ||
       old.downloadColor != downloadColor ||
       old.uploadColor != uploadColor ||
-      old.guide != guide ||
-      old.background != background ||
+      old.hoverX != hoverX ||
       old.labelStyle != labelStyle ||
       old.textDirection != textDirection;
 }
