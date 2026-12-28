@@ -7,8 +7,61 @@ Git. Bash and an authenticated GitHub CLI are optional for remote orchestration.
 本地只读写源码、测试、文档和工作流，查看 Git 差异、提交推送、管理 PR、调度和查看云端任务。
 依赖解析、代码生成、格式化、语法检查、测试、调试、预览、编译、构建与打包都在 GitHub Actions 执行。
 无需安装本地 SDK，也不在本机运行项目、检查脚本或生成的安装包。
-缺少验证步骤时，在同一开发分支修改或新增工作流，推送后查看该提交的结果。
+缺少验证步骤时，在同一开发分支修改或新增工作流。连续开发期间只推送，集中调试时再查看结果。
 不要提交密钥、运行日志、SDK、编译缓存或安装包。
+
+## Continuous development / 多功能连续开发
+
+Use one `batch/<topic>` branch for a series of changes. Commit and push each
+feature, UI adjustment, removal or fix immediately. Keep any PR in draft
+until the batch is ready for integrated testing. Pushes run independently.
+Review the batch history and open the ready PR when the debugging phase begins.
+
+1. 新批次从最新的 `origin/main` 建立 `batch/<主题>`。若依赖待合并的自动化分支，
+   从已包含该工作流的提交建立分支，记录依赖和起点。批次中途沿用同一个分支。
+2. 每项 UI 调整、缺陷修复、功能增加或移除各自提交，立即推送。开发阶段保留分支或草稿 PR。
+   推送后直接继续下一项，不手动调度、查看、等待或重跑检查，也不因失败中断开发。
+3. 收到“可以调试了”再查看报告，按失败步骤分组，先处理多个提交重复出现的原因。
+   核对当前代码是否仍有问题，补齐未覆盖的必要检查。历史失败可能已由后续提交解决。
+4. 在原分支提交修复并开正式 PR，或把草稿转为待审核。正式批次 PR 自动运行整批回归。
+   后续推送会更新集成检查，合并前确认最新提交上的适用检查和审核意见。
+
+~~~shell
+git fetch origin
+git switch --no-track -c batch/desktop origin/main
+git rev-parse HEAD
+
+# Repeat after each independent change
+git add -- <paths>
+git diff --cached
+git commit -m "fix(ui): keep the selected profile visible"
+git push --set-upstream origin HEAD
+~~~
+
+### Automatic tasks / 自动任务
+
+| 阶段 | GitHub Actions 自动执行的内容 |
+| --- | --- |
+| 每次批次推送 | Dev 按推送差异选择任务。检查仓库策略、工作流、脚本及改动文件。不同推送独立运行，保留各次结果。 |
+| Rust | 格式、Clippy、工作区测试、Linux 调试程序与编译耗时报告。 |
+| Flutter | 分析、四组组件测试、Linux 截图对比、预览截图与调试包。Windows 原生目录变动时增加 Windows 截图对比。 |
+| Android | 宿主单元测试和静态检查与 ARM64 调试 APK 并行运行。Rust JNI 改动也会触发 Rust 任务。 |
+| 同仓库正式批次 PR | Dev、PR Check、CodeQL 和 [Batch regression](../.github/workflows/batch.yml)。后者复用 CI（含 Linux 打包和 macOS DMG 验证）及 Windows、Android Build，汇总到 `Batch / gate`。 |
+
+按每次 push 的最终 SHA 记录运行。一次推送包含多个提交时，中间提交可能没有单独的运行。
+提交频繁时，GitHub 会根据运行器容量排队。调试包只保存在 Actions，不自动发布、部署或使用正式签名密钥。
+
+### Batch history / 集中排查
+
+在相关 Dev 或 Batch regression 运行的 **Summary → Batch history** 查看失败任务和步骤。
+按时间核对首次出现和后续重复的提交，点任务链接看具体日志。产物
+`batch-<源提交 SHA>-<运行次数>` 保留 30 天，包含 `history.md` 和 `history.json`。
+报告收集任务状态、步骤名和链接，不复制日志。它不能替代合并检查。
+
+范围为目标分支之外的源提交，按仓库、分支和 SHA 匹配最近 500 条运行记录。
+最多展开最近 20 条失败运行和本次运行的任务。并发运行可能晚于报告完成，
+没有匹配记录不表示通过。进入调试阶段后可用 `bash tool/cloud.sh dev tooling=true`
+刷新报告，也可以直接核对对应的运行。以最新源提交和 PR 实测合并提交为准。
 
 ## Git workflow / 分支、提交和 PR
 
@@ -21,9 +74,8 @@ Git. Bash and an authenticated GitHub CLI are optional for remote orchestration.
    git switch --no-track -c feat/example origin/main
    ```
 
-2. 一个分支解决一个主题。按范围选择 `feat/`、`fix/`、`ci/`、`docs/` 或 `chore/` 等前缀。
+2. 多功能连续开发使用上面的 `batch/` 流程。单项工作按范围选择 `feat/`、`fix/`、`ci/`、`docs/` 或 `chore/` 等前缀。
    只暂存相关文件，使用 [Conventional Commits](../CONTRIBUTING.md#branches-commits-and-pull-requests)。
-   每次推送后从 GitHub Actions 查看该提交的任务。
 
    ```shell
    git diff
@@ -31,10 +83,9 @@ Git. Bash and an authenticated GitHub CLI are optional for remote orchestration.
    git diff --cached
    git commit -m "feat(ui): describe the change"
    git push --set-upstream origin HEAD
-   bash tool/cloud.sh status
    ```
 
-3. 在 `origin` 开 PR，按模板记录改动范围、验证结果和未验证项。迭代时可以用草稿，
+3. 集中调试时在 `origin` 开 PR，按模板记录改动范围、验证结果和未验证项。迭代时可以用草稿，
    准备好后转为非草稿。修复失败时在原分支追加提交。主线有新提交时先同步再复查，
    避免强推共享历史。
 
@@ -64,7 +115,8 @@ Git. Bash and an authenticated GitHub CLI are optional for remote orchestration.
 | 手动 CI 或 Build | CI 执行跨平台检查。Build 支持单平台编译，完整编译选择 `platform=all`。 |
 | 推送 `main`、`dev` 或 `release/**` | CI 和 CodeQL 自动运行。只有可核对的同一 SHA 的 `dev` 推送结果才允许复用。 |
 
-同分支连续推送会取消旧任务。已有非草稿 PR 时优先执行 PR 套件，推送任务会省略重复检查。
+普通开发分支连续推送会取消旧任务，`batch/` 分支的独立推送保留历史任务。
+已有非草稿 PR 时优先执行 PR 套件，推送任务会省略重复检查。
 草稿 PR 的分支推送仍做快速检查。Dependabot 分支依靠 PR 检查。
 无法取得比较基线时，Dev 会警告并扩大自动任务范围，差异检查记作未运行。
 
@@ -74,7 +126,7 @@ Git. Bash and an authenticated GitHub CLI are optional for remote orchestration.
 
 ### Dispatch and status / 调度和状态
 
-在 GitHub **Actions → Dev → Run workflow** 选择已推送的分支，或使用以下命令。
+进入调试阶段后，在 GitHub **Actions → Dev → Run workflow** 选择已推送的分支，或使用以下命令。
 每行是一个独立操作，按需选择。
 
 ```shell

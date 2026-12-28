@@ -103,9 +103,11 @@ or isolated checks in the matrix below.
    `main`, including dependency updates. Keep the branch up to date before merging.
 2. Leave unrelated formatting and generated-file noise out of the change.
 3. Add or update tests before opening the pull request.
-4. Push the branch to `origin`. Inspect the automatic checks with
-   `bash tool/cloud.sh status`. Fill in the PR template with the source SHA,
-   run links, results, and any skipped or outstanding checks.
+4. Push each change to `origin`. For consecutive changes use a
+   [batch branch](docs/DEV_WORKFLOW.md#continuous-development--多功能连续开发)
+   and keep any PR in draft. Review the automatic checks together in the
+   debugging phase. Fill in the PR template with the source SHA, run links,
+   results, and any skipped or outstanding checks.
 5. Use a Conventional Commit-style title, for example `fix(android): reconnect HTTP proxy after network change`.
 6. Resolve review threads and verify required checks on the latest commit.
    Confirm the PR's `Dev / gate` and `PR Check / gate`, then verify CI and

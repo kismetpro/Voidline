@@ -36,8 +36,10 @@ The owner can bypass the ruleset. Bypass must not be used to publish a release t
 
 These are ruleset targets. Verify the actual repository settings separately.
 Ready PRs run PR Check, Dev and CodeQL automatically. Dev records the source
-and tested merge commits. CI runs automatically on main after merge. Build
-is manual. For required pre-merge CI and Build checks, dispatch both on the
+and tested merge commits. Ready same-repository `batch/` PRs also run
+`Batch / gate` with reusable CI and Android and Windows builds. CI runs
+automatically on main after merge. Where separate pre-merge `CI / gate`
+and `Build / gate` checks are required, dispatch both on the
 current topic branch with `bash tool/cloud.sh ci` and
 `bash tool/cloud.sh build platform=all`. A single-platform build reports
 only its own platform. See the [Git workflow](DEV_WORKFLOW.md).
