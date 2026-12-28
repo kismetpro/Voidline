@@ -494,11 +494,21 @@ void main() {
       final cancelling = app.connectOrDisconnect();
       await tester.pump();
       expect(engine.attempts, hasLength(1));
-      expect(app.connectionActionEnabled, isFalse);
+      // The menu is immediately available again, but neither toggling the
+      // desired state nor cancelling it may race the native stop receipt.
+      expect(app.connectionActionEnabled, isTrue);
+      expect(app.connectionActionDisconnects, isFalse);
+      await app.connectOrDisconnect();
+      expect(app.connectionActionDisconnects, isTrue);
+      await app.disconnect();
+      expect(app.restartQueued, isFalse);
+      expect(engine.attempts, hasLength(1));
+      expect(engine.calls, isNot(contains('connect')));
       engine.attempts.single.complete(
         const EngineSnapshot(phase: ConnectionPhase.disconnected),
       );
       await cancelling;
+      expect(engine.calls, isNot(contains('connect')));
       app.dispose();
     },
     variant: TargetPlatformVariant.only(TargetPlatform.macOS),
