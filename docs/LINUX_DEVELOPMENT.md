@@ -1,18 +1,11 @@
 # Linux and WSL development / Linux 与 WSL 开发
 
-For a storage-constrained checkout, prefer the lightweight local checks and
-GitHub Actions build loop in [Development workflow](DEV_WORKFLOW.md). The full
-native Linux toolchain below is optional when Rust and Flutter run in CI.
+Follow the [development workflow](DEV_WORKFLOW.md). Use Linux or WSL for
+source edits and Git operations. The toolchain instructions below are a
+reference for Linux runners. Windows builds and goldens run in separate jobs.
 
-Use the Linux checkout for editing, Rust tests, Flutter widget and Linux golden
-tests, Android compile/static checks and an interactive UI preview. These commands
-use Linux tools without reading or synchronizing a Windows checkout. Windows
-builds and golden comparisons remain separate required checks in the existing
-CI jobs.
-
-日常编辑、单元测试、Android 编译检查和界面预览可以全部在 Linux/WSL 内完成，
-无需 Windows 仓库或 Windows 开发工具。Windows 构建和 golden 检查仍由对应 CI
-执行；本地未执行时记录为 `not_run`。
+本地 Linux/WSL 只用于编辑、Git 操作和查看云端结果。下文是运行器环境参考。
+测试、编译、静态检查和预览都在 GitHub Actions 执行。
 
 ## Set up the tools / 工具准备
 

@@ -6,6 +6,12 @@
 
 Thanks for helping. This project changes DNS, routes, credentials, and leak prevention, so keep diffs small, say what the security impact is, and test the paths you touch.
 
+Follow the [GitHub Actions development workflow](docs/DEV_WORKFLOW.md).
+Use the workstation for source edits, Git, PR management and cloud logs.
+All project commands in this guide are runner recipes. Run dependency
+resolution, formatting, tests, debugging, previews, compilation and packaging
+on GitHub Actions. Extend a workflow on your topic branch if a step is missing.
+
 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) applies. Report vulnerabilities privately as in [SECURITY.md](SECURITY.md). Do not put exploit details or credentials in a public Issue.
 
 ## Before writing code
@@ -51,7 +57,9 @@ channel; Android tests require a dedicated device or isolated emulator. Detailed
 runner and evidence contracts are in
 [docs/RELIABILITY_TESTING.md](docs/RELIABILITY_TESTING.md).
 
-These are safe on a development machine: SOCKS5 and HTTP loopback tests, compile-only builds, MSI table/ICE checks, `voidline-agent --validate-only`, and `voidline-uninstall --dry-run` without a live ProductCode.
+Use ordinary hosted runners for SOCKS5 and HTTP loopback tests, compile-only
+builds, MSI table/ICE checks, `voidline-agent --validate-only`, and
+`voidline-uninstall --dry-run` without a live ProductCode.
 
 How the Windows package uninstalls and when it deletes user data is in [docs/INSTALLATION.md](docs/INSTALLATION.md). Local Windows build traps (MSVC, CMake, Ninja, libclang) are covered under [Windows Rust and MSI authoring](#windows-rust-and-msi-authoring).
 
@@ -64,7 +72,7 @@ instruction files from published documents.
 ## Toolchains
 
 - Rust `1.97.1`, always with `--locked`
-- Flutter `3.44.7` (commit `84fc5cbb223bc12f83d65b647ff8a56caf779ffd`)
+- Dev and CI use Flutter `3.50.4` (commit `fd84ba6db81a704a5cc59ea539c3ecc244c930b3`). Windows release builds keep their separately pinned engine.
 - Android NDK `29.0.14206865` and SDK CMake `3.22.1`
 - Ruff `0.16.0`, PSScriptAnalyzer `1.25.0`, Buf `1.72.0`, actionlint `1.7.12`
 - WiX `5.0.2` via the checked-in .NET tool manifest
@@ -73,7 +81,7 @@ Flutter and Android SDK paths come from `apps/voidline_gui/android/local.propert
 (`flutter.sdk` and `sdk.dir`). Use that Flutter SDK's `bin` directory for the
 `flutter` and `dart` commands below; do not assume a global installation is
 correct. Verify `flutter --version` against the version and full commit pinned
-in [CI](.github/workflows/ci.yml) before resolving packages. On a new machine,
+in [CI](.github/workflows/ci.yml) before resolving packages. On a new runner,
 install the pinned SDKs and create this local path file first. Use PowerShell 7
 for the PowerShell helpers. The Windows helper additionally needs Visual Studio
 C++ Build Tools and the Windows SDK; it selects the native build environment.
@@ -91,23 +99,23 @@ or isolated checks in the matrix below.
 
 ## Branches, commits, and pull requests
 
-Storage-constrained checkouts use the cloud-first loop in
-[Development workflow](docs/DEV_WORKFLOW.md): push a topic branch for
-automatic scoped checks or run `bash tool/cloud.sh dev` to watch the full Dev
-suite on GitHub Actions. `python3 tool/dev_local.py` is optional. Do not run full Cargo/Flutter builds on a small workstation.
-
-1. For dependency updates, branch from an up-to-date `dev` and target `dev`. Other pull requests branch from and target `main`. Long-lived local branches are fine; keep the target branch current before merging.
+1. Create a short-lived topic branch from the current `origin/main` and target
+   `main`, including dependency updates. Keep the branch up to date before merging.
 2. Leave unrelated formatting and generated-file noise out of the change.
 3. Add or update tests before opening the pull request.
-4. Fill in the pull request template and list tests you did not run.
+4. Push the branch to `origin`. Inspect the automatic checks with
+   `bash tool/cloud.sh status`. Fill in the PR template with the source SHA,
+   run links, results, and any skipped or outstanding checks.
 5. Use a Conventional Commit-style title, for example `fix(android): reconnect HTTP proxy after network change`.
-6. Resolve review threads and rerun required checks after the last change.
+6. Resolve review threads and verify required checks on the latest commit.
+   Confirm the PR's `Dev / gate` and `PR Check / gate`, then verify CI and
+   CodeQL again on the squash commit after merge.
 
-Accepted types: `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `build`, `ci`, `chore`, `revert`. The project squash-merges. Commits do not need `Signed-off-by`.
+The project squash-merges and accepts `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `build`, `ci`, `chore`, `deps` and `revert`. Commits do not need `Signed-off-by`.
 
 ## Required checks by change scope
 
-Run every applicable section, starting each code block at the repository root
+Run every applicable section on Actions, starting each code block at the repository root
 unless it specifies another directory. Record exact commands, results, and
 anything not run. The [CI](.github/workflows/ci.yml) and compile-only
 [Build](.github/workflows/build.yml) workflows define the hosted gates.

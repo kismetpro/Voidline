@@ -1,59 +1,85 @@
-# Voidline cloud-first development workflow
+# Voidline development on GitHub Actions / 云端开发流程
 
-This repository is developed with a **small local footprint** and **GitHub
-Actions for Rust and Flutter compilation**. Do not install full Rust or Flutter
-toolchains or run full Cargo builds on a storage-constrained workstation.
+Edit source files locally, use Git for version control, and use GitHub Actions
+for every project command. The only workstation tools needed are an editor and
+Git. Bash and an authenticated GitHub CLI are optional for remote orchestration.
 
-本仓库采用“本地轻量修改 + 云端编译调试”的开发模式。不要在磁盘紧张的开发机上
-安装完整 Rust/Flutter 工具链或执行全量 Cargo 编译。
+本地只读写源码、测试、文档和工作流，查看 Git 差异、提交推送、管理 PR、调度和查看云端任务。
+依赖解析、代码生成、格式化、语法检查、测试、调试、预览、编译、构建与打包都在 GitHub Actions 执行。
+无需安装本地 SDK，也不在本机运行项目、检查脚本或生成的安装包。
+缺少验证步骤时，在同一开发分支修改或新增工作流，推送后查看该提交的结果。
+不要提交密钥、运行日志、SDK、编译缓存或安装包。
 
-## Local loop / 本地开发
+## Git workflow / 分支、提交和 PR
 
-Optional local checks (no SDK required):
+1. 先用 `git status --short --branch` 确认工作区，用 `git remote get-url origin` 确认目标仓库。
+   保留已有工作，在 `origin/main` 最新提交上建立短期分支。依赖更新也以默认分支为目标。
+   `upstream` 仅供对照上游代码。
 
-```shell
-python3 tool/dev_local.py
-```
+   ```shell
+   git fetch origin
+   git switch --no-track -c feat/example origin/main
+   ```
 
-The helper checks repository policy, embedded-source notices, changed Python /
-JSON / YAML syntax, and whitespace against `origin/main`. It never invokes Cargo
-or Flutter. Optional fast tooling tests:
+2. 一个分支解决一个主题。按范围选择 `feat/`、`fix/`、`ci/`、`docs/` 或 `chore/` 等前缀。
+   只暂存相关文件，使用 [Conventional Commits](../CONTRIBUTING.md#branches-commits-and-pull-requests)。
+   每次推送后从 GitHub Actions 查看该提交的任务。
 
-```shell
-python3 -m unittest discover -s tool -p "test_dev_local.py" -v
-```
+   ```shell
+   git diff
+   git add -- <paths>
+   git diff --cached
+   git commit -m "feat(ui): describe the change"
+   git push --set-upstream origin HEAD
+   bash tool/cloud.sh status
+   ```
 
-Do not run these locally unless you intentionally accept the disk cost:
+3. 在 `origin` 开 PR，按模板记录改动范围、验证结果和未验证项。迭代时可以用草稿，
+   准备好后转为非草稿。修复失败时在原分支追加提交。主线有新提交时先同步再复查，
+   避免强推共享历史。
 
-- `cargo build`, `cargo test`, `cargo clippy`, or `tool/dev.sh check rust`
-- `flutter build`, `flutter test`, `flutter pub get`, or `tool/dev.sh preview`
-- platform packaging or installer builds
+   ```shell
+   gh pr create -R kismetpro/Voidline --base main --head "$(git branch --show-current)"
+   gh pr checks <number> -R kismetpro/Voidline --watch
+   ```
 
-If an ignored `target/` or `apps/voidline_gui/build/` directory is ever created,
-remove it with `cargo clean` / `rm -rf apps/voidline_gui/build` before it fills the
-disk. Never commit build outputs, SDKs, `.toolchains/`, or `local.properties`.
+4. 确认 PR 的最新源提交、测试合并提交、审核和所有适用的检查。获准合并后使用 squash，
+   将合并操作绑定到已核对的源提交。不要直接推送 `main`。合并后单独核对新的 `main` SHA
+   和对应的 CI、CodeQL 结果。不要复用 PR 上的状态来宣布主线通过。
+
+   ```shell
+   gh pr merge <number> -R kismetpro/Voidline --squash --match-head-commit "$(git rev-parse HEAD)"
+   git switch main
+   git pull --ff-only origin main
+   bash tool/cloud.sh status
+   ```
 
 ## Cloud checks and debug builds / 云端编译与调试
 
-日常只需要 Git 和编辑器。首次将工作流合入默认分支后，推送开发分支即可在 GitHub
-的 **Actions → Dev** 看检查、日志和产物。使用网页的 **Run workflow** 时，务必选中
-已推送的分支；未提交的内容不会上传。可选的命令行入口需要 Bash 和已登录的新版
-GitHub CLI，不需要本地 SDK，也不会替你提交、推送或更改分支。
-
 | 触发方式 | 执行内容 |
 | --- | --- |
-| 推送普通开发分支 | 检查仓库与工具；Rust 改动跑 Clippy，界面改动做分析并启动 Linux 预览，Android 改动编译 ARM64 调试 APK。未知路径或无法比较时扩大检查范围。 |
-| 非草稿 PR → `main` 或 `dev` | 完整 Dev：Rust 格式、Clippy、测试；Flutter 分析、四组单元/组件测试、Linux 和 Windows 截图对比、Linux 预览。涉及 Android 时增加宿主测试。PR Check 负责标题、链接和工作流检查。 |
-| 手动 Dev | 不勾选任务时运行完整 Dev 基础套件。指定任务只运行选择项，允许组合，不必等待无关平台。 |
-| 推送 `main`、`dev` 或 `release/**` | 完整 CI 和 CodeQL；只有相同提交已通过可验证的 dev 检查时才允许复用。Dev 或按平台编译不能替代 CI 门禁。 |
+| 推送普通开发分支 | Dev 检查提交差异、Python、JSON、YAML、仓库策略和工具。Rust 改动跑 Clippy，界面改动做分析和 Linux 预览，Android 改动编译 ARM64 调试 APK。 |
+| 非草稿 PR → `main` 或 `dev` | `Dev / gate` 汇总策略、Rust 格式与 Clippy、Rust 测试、Flutter 分析、四组组件测试、Linux 和 Windows 截图对比、Linux 预览，以及按需执行的 Android 宿主测试。`PR Check / gate` 检查标题、仓库策略和工作流。CodeQL 单独运行。 |
+| 手动 Dev | 不选任务时运行完整 Dev 基础套件。指定任务只运行选择项，允许组合。 |
+| 手动 CI 或 Build | CI 执行跨平台检查。Build 支持单平台编译，完整编译选择 `platform=all`。 |
+| 推送 `main`、`dev` 或 `release/**` | CI 和 CodeQL 自动运行。只有可核对的同一 SHA 的 `dev` 推送结果才允许复用。 |
 
-同一开发分支的连续推送会取消旧任务。有活跃 PR 时用 PR 套件代替重复的推送检查；
-草稿 PR 仍可在分支推送时快速检查。Dependabot 分支不运行推送版 Dev。
+同分支连续推送会取消旧任务。已有非草稿 PR 时优先执行 PR 套件，推送任务会省略重复检查。
+草稿 PR 的分支推送仍做快速检查。Dependabot 分支依靠 PR 检查。
+无法取得比较基线时，Dev 会警告并扩大自动任务范围，差异检查记作未运行。
 
-### One-command dispatch / 一条命令运行并跟踪
+`Dev / gate` 只汇总非草稿 PR。选择性调试或单平台成功只覆盖所选任务。
+若要求 `CI / gate` 或 `Build / gate`，合并前必须对同一提交分别调度完整 CI 和完整 Build。
+[GitHub 治理说明](GITHUB_GOVERNANCE.md) 列出规则目标，实际保护以仓库设置为准。
+
+### Dispatch and status / 调度和状态
+
+在 GitHub **Actions → Dev → Run workflow** 选择已推送的分支，或使用以下命令。
+每行是一个独立操作，按需选择。
 
 ```shell
-# After committing and pushing the current branch:
+bash tool/cloud.sh status
+bash tool/cloud.sh dev tooling=true
 bash tool/cloud.sh dev rust=check
 bash tool/cloud.sh dev rust=test focus=voidline-core
 bash tool/cloud.sh dev analyze_dart=true test_dart=true
@@ -62,89 +88,62 @@ bash tool/cloud.sh dev cloud_build=true
 bash tool/cloud.sh dev android=arm64-v8a
 bash tool/cloud.sh dev android=host
 bash tool/cloud.sh build platform=linux
+bash tool/cloud.sh build platform=all
 bash tool/cloud.sh ci
 ```
 
-The helper targets the GitHub repository in `origin`, not the upstream fork. It
-requires a clean tree and matching remote HEAD. It follows the dispatch URL,
-prints the artifact command and fetches failed logs on error. It never guesses
-which run is yours by listing the latest run. Stopping the watcher does not cancel
-cloud execution. Use the Actions page to cancel, inspect timings or rerun failed jobs.
+`status` lists runs for the current branch and committed HEAD without dispatching.
+It never includes uncommitted edits. Use `gh pr checks` for PR checks and the Dev
+gate summary for the tested merge SHA. A dispatch requires a clean tree and a
+matching branch on `origin`. The helper verifies the returned run ID against the
+repository, branch, event and commit before following it. Stopping the watcher
+leaves the hosted run active.
 
-- `rust`: `check`, `clippy`, `test`, `build`. The optional `focus` takes one Rust package
-  or one relative Flutter test path; choose just one test type when using it.
-- `cloud_build=true` runs the Rust debug build and Linux UI preview in parallel.
-  Download `rust-debug-linux-x64` for the helpers and Cargo timing report, or
-  `linux-preview` for the screenshot, process log and runnable `preview.tar.gz`.
-  The preview runs on Xvfb using a simulated engine, not a live VPN. Normal
-  preview checks upload only the screenshot and log. Extract the tarball on a
-  compatible Linux x64 desktop and run `./bundle/voidline_ui_preview`.
-- `android=host` runs Kotlin checks, Android unit tests and lint. Use `arm64-v8a`,
-  `armeabi-v7a` or `x86_64` for a single-ABI debug APK. The build checks the
-  JNI library, signature and separate `io.github.kismetpro.voidline.preview` ID.
-  The disposable debug key can change on each runner; uninstall only the preview
-  app if an older debug signature conflicts. Do not publish these artifacts.
-- Manual **Build** accepts `platform=android`, `linux`, `windows` or `all` (default).
-  Single-platform runs check only their requested outputs. Only the default
-  complete build reports `Build / gate`. Network acceptance remains opt-in.
+- `tooling=true` selects repository policy, changed sources, workflow lint, Ruff,
+  ShellCheck and fast tooling tests. On a topic branch it compares with the
+  default branch. On the default branch it uses the previous commit.
+- `rust` accepts `check`, `clippy`, `test`, `build` and `format`. Use `focus`
+  with one Rust package or one Flutter test file and only one test type.
+- `cloud_build=true` runs a Rust debug build and Linux preview in parallel.
+  Inspect `rust-debug-linux-x64` for helpers and compiler timings and
+  `linux-preview` for a screenshot, process log and debug bundle. The hosted
+  Xvfb preview uses a simulated engine. It provides no live VPN evidence.
+- `android=host` runs Kotlin checks, unit tests and lint. Choose `arm64-v8a`,
+  `armeabi-v7a` or `x86_64` for an isolated debug APK with a disposable key and
+  application ID `io.github.kismetpro.voidline.preview`. Do not publish it.
+- Build accepts `android`, `linux`, `windows` or `all`. Real network tests,
+  device registration, signing and publishing each require separate scope.
+
+### Debugging and evidence / 排错与结果核对
+
+记录仓库、分支、完整 SHA、运行链接、任务范围和结果。分别列出通过、失败、运行中、
+已取消、跳过和未运行的检查。首次失败先看对应步骤的日志。改了代码就推送新提交，
+只有临时基础设施问题才在原提交重跑。工作流缺少所需信息时，加入有范围限制的测试、
+脱敏日志或短期保留的调试产物。不要向 PR 注入签名凭据或开放远程终端。
+
+```shell
+gh run view <run-id> -R kismetpro/Voidline --json headSha,headBranch,event,status,conclusion,jobs
+gh run view <run-id> -R kismetpro/Voidline --log-failed
+gh run rerun <run-id> -R kismetpro/Voidline --failed
+```
 
 ### Maintenance and artifacts / 云端维护与产物
 
 ```shell
+bash tool/cloud.sh dev rust=format
+bash tool/cloud.sh dev format_dart=true
 bash tool/cloud.sh dev update_pub_lock=true
 bash tool/cloud.sh dev update_android_lock=true
-bash tool/cloud.sh dev format_dart=true
 bash tool/cloud.sh dev update_goldens=true
-
-# Direct CLI equivalent for this fork, including review/download examples:
-gh workflow run dev.yml -R kismetpro/Voidline --ref <branch> -f android=arm64-v8a
-gh run view <run-id> -R kismetpro/Voidline --log-failed
-gh run download <run-id> -R kismetpro/Voidline -n android-debug-arm64-v8a -D /tmp/voidline-apk
-gh run download <run-id> -R kismetpro/Voidline -n goldens-linux -D /tmp/voidline-goldens/linux
-gh run download <run-id> -R kismetpro/Voidline -n goldens-windows -D /tmp/voidline-goldens/windows
 ```
 
-Review generated lockfiles, patches and all three platform golden sets before
-committing. A clean formatting run succeeds without a patch. Dev keeps debug
-artifacts for three days and golden or maintenance artifacts for seven days.
-
-Non-release jobs reuse pinned Rust dependencies by platform and task, Flutter
-SDK downloads by OS/architecture and verified revision, hosted Pub files by
-lockfile, and Gradle downloads/build cache by dependency inputs. Cache misses
-still run normal locked builds. The signed release jobs do not consume these
-caches. No hosted command opens a remote shell or uploads signing material.
-
-Compare the same task on the same runner class in **Actions → Jobs**. Separate
-queue time from execution time, compare cold and warm runs, and use the longest
-parallel job rather than the sum. More parallel jobs can use more runner minutes.
+Review `rust-format-patch`, `dart-format-patch`, lockfile changes and refreshed
+goldens before adding the intended source changes to Git. A clean formatting
+run produces no patch. Dev keeps debug artifacts for three days and maintenance
+artifacts for seven days. Signed releases use a separate workflow and do not
+consume development build caches.
 
 If GitHub cancels the ARM64 DMG fixture and connector jobs before assigning a
 runner, a maintainer can set the repository Actions variable `CI_MACOS_ARM64` to
 `macos-26` for a subsequent run. Remove it to return to `macos-15`. This changes
-the hosted image, not the runner quota; it does not affect signing or golden
-baselines. Other values cannot select a custom runner.
-
-## Git workflow / Git 工作流
-
-1. Sync `main`: `git switch main && git pull --ff-only`.
-2. Create a topic branch: `git switch -c feat/<topic>` (or `fix/`, `chore/`,
-   `docs/`, `ci/`).
-3. Edit locally and optionally run `python3 tool/dev_local.py`.
-4. Commit with a Conventional Commit message, push, and open a PR:
-   ```shell
-   git add <files>
-   git commit -m "feat(ui): ..."
-   git push -u origin HEAD
-   gh pr create -R kismetpro/Voidline --fill
-   ```
-5. Wait for Dev checks to pass; use `cloud_build` / golden artifacts when
-   needed. Keep the branch current with `git rebase origin/main` if required.
-6. Squash-merge and delete the branch, then sync:
-   ```shell
-   gh pr merge -R kismetpro/Voidline --squash --delete-branch
-   git switch main && git pull --ff-only
-   ```
-
-Keep internal identifiers, package IDs, data directories, and service names
-stable unless a change explicitly includes their migration and tests; user-facing
-branding changes do not require renaming internal `voidline` code symbols.
+the hosted image and leaves the runner quota, signing and golden baselines intact.

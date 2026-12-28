@@ -27,12 +27,20 @@ The ruleset on `~DEFAULT_BRANCH` must require:
 - no mandatory approving review while there is only one maintainer with write access;
 - `CODEOWNERS` for routing; required code-owner review only after a second maintainer is available;
 - the branch up to date before merge;
-- status checks `PR Check / gate`, `CI / gate`, and `Build / gate`;
+- status checks `PR Check / gate`, `Dev / gate`, `CI / gate`, and `Build / gate`;
 - review conversations resolved;
 - squash merge only, with linear history;
 - no force pushes and no branch deletion.
 
 The owner can bypass the ruleset. Bypass must not be used to publish a release that failed signing, provenance, or artifact checks.
+
+These are ruleset targets. Verify the actual repository settings separately.
+Ready PRs run PR Check, Dev and CodeQL automatically. Dev records the source
+and tested merge commits. CI runs automatically on main after merge. Build
+is manual. For required pre-merge CI and Build checks, dispatch both on the
+current topic branch with `bash tool/cloud.sh ci` and
+`bash tool/cloud.sh build platform=all`. A single-platform build reports
+only its own platform. See the [Git workflow](DEV_WORKFLOW.md).
 
 ## Release tags and environments
 
@@ -64,6 +72,7 @@ publication prerequisite.
 ## Pull requests from outside
 
 - A fork pull request gets a read-only token, cannot read secrets, and cannot upload an installable package.
-- Dependency Review runs on public pull requests.
+- Dependency Review runs on public pull requests when the repository variable
+  `DEPENDENCY_REVIEW_ENABLED` is set to `true`.
 - Only packages published by the approved tag workflow are official; the
   checked-in workflow accepts only the reviewed `v0.4.1` tag.
