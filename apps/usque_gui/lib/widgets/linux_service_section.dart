@@ -30,11 +30,12 @@ class _LinuxServiceSectionState extends State<LinuxServiceSection> {
   Future<void> _refresh() async {
     try {
       final state = await widget.controller.getLinuxServiceState();
-      if (mounted)
+      if (mounted) {
         setState(() {
           _state = state;
           _error = null;
         });
+      }
     } on Object catch (error) {
       if (mounted) setState(() => _error = error);
     }

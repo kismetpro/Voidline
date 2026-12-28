@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -194,17 +195,9 @@ class _DesktopHome extends StatelessWidget {
         children: [
           ...header,
           if (split)
-            Table(
-              columnWidths: const {
-                0: FlexColumnWidth(3),
-                1: FixedColumnWidth(VoidlineSpace.m),
-                2: FlexColumnWidth(2),
-              },
-              defaultVerticalAlignment:
-                  TableCellVerticalAlignment.intrinsicHeight,
-              children: [
-                TableRow(children: [hero, const SizedBox.shrink(), controls]),
-              ],
+            _SessionRow(
+              direction: Directionality.of(context),
+              children: [hero, controls],
             )
           else ...[
             hero,
@@ -217,6 +210,93 @@ class _DesktopHome extends StatelessWidget {
       );
     },
   );
+}
+
+/// Match the two cards without fixing their height. A tight second layout
+/// would isolate the cells from their parent, so a newly added Retry button
+/// or save error could overflow instead of growing the row.
+class _SessionRow extends MultiChildRenderObjectWidget {
+  const _SessionRow({required this.direction, required super.children});
+
+  final TextDirection direction;
+
+  @override
+  _RenderSessionRow createRenderObject(BuildContext context) =>
+      _RenderSessionRow(direction);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderSessionRow renderObject,
+  ) {
+    renderObject.direction = direction;
+  }
+}
+
+class _SessionParentData extends ContainerBoxParentData<RenderBox> {}
+
+class _RenderSessionRow extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _SessionParentData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _SessionParentData> {
+  _RenderSessionRow(this._direction);
+
+  TextDirection _direction;
+  set direction(TextDirection value) {
+    if (value == _direction) return;
+    _direction = value;
+    markNeedsLayout();
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _SessionParentData) {
+      child.parentData = _SessionParentData();
+    }
+  }
+
+  @override
+  void performLayout() {
+    assert(childCount == 2);
+    final hero = firstChild!;
+    final controls = lastChild!;
+    final width = constraints.maxWidth;
+    final space = width - VoidlineSpace.m;
+    final heroWidth = space * 3 / 5;
+    final controlsWidth = space - heroWidth;
+    void measure(RenderBox card, double width, [double minHeight = 0]) {
+      card.layout(
+        BoxConstraints(minWidth: width, maxWidth: width, minHeight: minHeight),
+        parentUsesSize: true,
+      );
+    }
+
+    measure(hero, heroWidth);
+    measure(controls, controlsWidth);
+    if (hero.size.height < controls.size.height) {
+      measure(hero, heroWidth, controls.size.height);
+    } else if (controls.size.height < hero.size.height) {
+      measure(controls, controlsWidth, hero.size.height);
+    }
+    final rtl = _direction == TextDirection.rtl;
+    (hero.parentData! as _SessionParentData).offset = Offset(
+      rtl ? width - heroWidth : 0,
+      0,
+    );
+    (controls.parentData! as _SessionParentData).offset = Offset(
+      rtl ? 0 : width - controlsWidth,
+      0,
+    );
+    size = constraints.constrain(Size(width, hero.size.height));
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) =>
+      defaultPaint(context, offset);
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
 }
 
 class _HomeAdvisoryNotices extends StatelessWidget {
