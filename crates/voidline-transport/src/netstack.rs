@@ -1411,6 +1411,7 @@ struct DialIdentity {
     current: Arc<MasqueTlsIdentity>,
     refreshed: bool,
     retried_helper: bool,
+    retried_socket_protection: bool,
 }
 
 impl DialIdentity {
@@ -1419,6 +1420,7 @@ impl DialIdentity {
             current: Arc::new(identity.clone().with_fingerprint(profile.tls_fingerprint)),
             refreshed: false,
             retried_helper: false,
+            retried_socket_protection: false,
         }
     }
 
@@ -1451,18 +1453,17 @@ impl DialIdentity {
                     self.current = Arc::new(checked_refresh(profile, &self.current, next)?);
                     self.refreshed = true;
                     telemetry.begin_pin_retry();
+                    if profile.active_region().is_some() {
+                        wait_for_pin_retry_settle(telemetry).await?;
+                    }
                 }
                 Err(error) if self.refreshed => {
-                    if !self.retry_helper(&error) {
+                    if !self.retry_helper(&error)
+                        && !self.retry_socket_protection(profile, &error)
+                    {
                         return Err(error.pin_retry_failed(telemetry, configured_carrier(profile)));
                     }
-                    // The previous helper was joined by connect_round. Give a
-                    // replacement path time to settle before opening a new one.
-                    tokio::select! {
-                        biased;
-                        _ = telemetry.startup_cancelled() => return Err(TransportError::TunnelClosed),
-                        _ = sleep(voidline_core::recovery::TRANSPORT_RACE_DELAY) => {}
-                    }
+                    wait_for_pin_retry_settle(telemetry).await?;
                 }
                 Err(error) => return Err(error),
             }
@@ -1481,6 +1482,30 @@ impl DialIdentity {
         }
         self.retried_helper = true;
         true
+    }
+
+    fn retry_socket_protection(&mut self, profile: &Profile, error: &TransportError) -> bool {
+        if self.retried_socket_protection
+            || profile.active_region().is_none()
+            || !matches!(error, TransportError::SocketProtection(_))
+        {
+            return false;
+        }
+        self.retried_socket_protection = true;
+        true
+    }
+}
+
+async fn wait_for_pin_retry_settle(
+    telemetry: &ConnectionTelemetry,
+) -> Result<(), TransportError> {
+    // A regional attempt owns helper and MASQUE leases that may be released
+    // just after the failed handshake. Let the platform retire them before the
+    // refreshed identity opens the replacement path.
+    tokio::select! {
+        biased;
+        _ = telemetry.startup_cancelled() => Err(TransportError::TunnelClosed),
+        _ = sleep(voidline_core::recovery::TRANSPORT_RACE_DELAY) => Ok(()),
     }
 }
 

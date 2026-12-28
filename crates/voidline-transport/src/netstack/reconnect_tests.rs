@@ -322,6 +322,32 @@ fn replacement_helper_keeps_the_refreshed_pin_and_never_retries_policy_failures(
 }
 
 #[test]
+fn regional_pin_retry_allows_one_transient_socket_protection_failure() {
+    let key = voidline_core::MasqueKeyPair::generate();
+    let identity = MasqueTlsIdentity::new(
+        key.private_sec1_der().unwrap(),
+        &key.public_spki_der().unwrap(),
+        "172.16.0.2".parse().unwrap(),
+        "2001:db8::2".parse().unwrap(),
+    )
+    .unwrap();
+    let mut profile = Profile::default();
+    profile.exit_region = Some(Box::new(voidline_core::exit_region::ExitRegionSettings {
+        enabled: true,
+        country: "JP".into(),
+        helper_source: None,
+        node: None,
+        custom: None,
+        direct: false,
+    }));
+    let mut dial = DialIdentity::new(&profile, &identity);
+    dial.refreshed = true;
+    let error = TransportError::SocketProtection("transient".into());
+    assert!(dial.retry_socket_protection(&profile, &error));
+    assert!(!dial.retry_socket_protection(&profile, &error));
+}
+
+#[test]
 fn superseded_region_attempt_cannot_hide_security_or_cleanup_failures() {
     use crate::exit_region::RegionError;
     assert!(region_interrupted(
