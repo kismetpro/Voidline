@@ -397,12 +397,19 @@ mod tests {
         };
         let caps = first_caps.capabilities.unwrap();
         assert!(caps.chain_profile_import && !caps.vpn);
-        let state = read_event(&mut events).await;
+        let mut state = read_event(&mut events).await;
         assert!(state.sequence > first.sequence);
-        assert!(matches!(
-            state.payload,
-            Some(event_envelope::Payload::StateChanged(_))
-        ));
+        // The initial tunnel count and the first heartbeat can both be ready.
+        if let Some(event_envelope::Payload::TunnelStatusChanged(status)) = &state.payload {
+            assert_eq!(status.active_hosts, 0);
+            let previous = state.sequence;
+            state = read_event(&mut events).await;
+            assert!(state.sequence > previous);
+        }
+        let Some(event_envelope::Payload::StateChanged(update)) = state.payload else {
+            panic!("expected the first state snapshot");
+        };
+        assert!(update.snapshot.is_some());
         task.abort();
         let _ = task.await;
         assert!(!path.exists());
