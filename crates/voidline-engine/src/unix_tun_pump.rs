@@ -195,7 +195,6 @@ pub(crate) async fn run_pump<T: PumpTransport, F: TunFraming>(
         if let Some(bytes) = completed_write {
             batch.completed(bytes);
         }
-        let mut invalid = None;
         let drained = drain_ready_packets(
             &mut outbound,
             &mut batch,
@@ -212,26 +211,18 @@ pub(crate) async fn run_pump<T: PumpTransport, F: TunFraming>(
                 };
                 // On Linux the write ran the local stack's processing of this
                 // packet; the frames it released are already queued.
-                if written.is_ok()
-                    && invalid.is_none()
-                    && let Err(error) = fill_from_device(
-                        &mut stage,
-                        device,
-                        &framing,
-                        &mut inbound,
-                        cancel,
-                        after_write,
-                    )
-                {
-                    invalid = Some(error);
-                }
-                written
+                written?;
+                fill_from_device(
+                    &mut stage,
+                    device,
+                    &framing,
+                    &mut inbound,
+                    cancel,
+                    after_write,
+                )
             },
             None::<fn(ReadyWriteEvent)>,
         );
-        if let Some(error) = invalid {
-            return Err(error);
-        }
         match drained {
             Ok(ReadyDrainStop::Budget) => tokio::task::yield_now().await,
             Ok(_) => {}
@@ -710,6 +701,52 @@ mod tests {
         .unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::InvalidData);
         assert!(stage.is_empty());
+    }
+
+    #[tokio::test]
+    async fn an_invalid_reply_stops_the_current_download_batch() {
+        // Simulate a device that synchronously queues a malformed reply to a write.
+        struct ReplyOnWrite(UnixDatagram);
+        impl TunFraming for ReplyOnWrite {
+            const MAX_FRAME: usize = RawFraming::MAX_FRAME;
+            const WRITE_QUEUES_REPLIES: bool = true;
+
+            fn decode<'a>(&self, _: &'a [u8]) -> io::Result<&'a [u8]> {
+                Err(io::ErrorKind::InvalidData.into())
+            }
+
+            fn encode<'a>(&self, packet: &'a [u8]) -> io::Result<Cow<'a, [u8]>> {
+                self.0.send(&[0])?;
+                Ok(Cow::Borrowed(packet))
+            }
+        }
+
+        let (fd, peer) = UnixDatagram::pair().unwrap();
+        fd.set_nonblocking(true).unwrap();
+        peer.set_nonblocking(true).unwrap();
+        // SAFETY: uniquely owned nonblocking test socket.
+        let device = unsafe { AsyncFd::register(OwnedFd::from(fd)) }.unwrap();
+        drop(device.writable().await.unwrap());
+        let (upload, _uploaded) = mpsc::channel(1);
+        let (download, receive) = mpsc::channel(2);
+        for id in 1..=2 {
+            download.try_send(Bytes::from(ipv4(id, 20))).unwrap();
+        }
+        let queue = Queue {
+            upload,
+            download: receive,
+            batches: Arc::default(),
+        };
+        let framing = ReplyOnWrite(peer.try_clone().unwrap());
+        let result = run_pump(queue, &device, framing, &CancellationToken::new()).await;
+        assert_eq!(result.unwrap_err().kind(), io::ErrorKind::InvalidData);
+        let mut packet = [0; 20];
+        assert_eq!(peer.recv(&mut packet).unwrap(), 20);
+        assert_eq!(packet[4], 1);
+        assert_eq!(
+            peer.recv(&mut packet).unwrap_err().kind(),
+            io::ErrorKind::WouldBlock
+        );
     }
 
     #[tokio::test]
