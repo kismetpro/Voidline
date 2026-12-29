@@ -591,6 +591,41 @@ async fn failed_gate_connect_and_retry_start_a_new_warp_session_with_the_saved_t
 }
 
 #[tokio::test]
+async fn missing_pinned_node_ends_preparing_on_a_single_connect() {
+    let directory = tempfile::tempdir().unwrap();
+    let service = ControlService::open_with_vault(
+        ConfigStore::new(directory.path().join("config.json")),
+        Arc::new(crate::tests::MemoryVault::default()),
+    )
+    .unwrap();
+    let selection = gate_catalogue(&service).remove(0);
+    let mut profile = service.config_snapshot().await.active_profile().unwrap();
+    profile.frontends.tunnel = false;
+    profile.frontends.socks5 = true;
+    profile.proxy.system_proxy = false;
+    profile.canonicalize_mode();
+    profile.vpn_gate.enabled = true;
+    profile.vpn_gate.selection = Some(selection.clone());
+    let id = profile.id;
+    assert!(service.upsert_profile(profile).await.unwrap().chain_enabled());
+    let identity = crate::tests::test_identity(IdentityProvider::Consumer, None);
+    service.persist_identity(id, &identity, None).await.unwrap();
+    std::fs::remove_file(service.cache_dir.join("vpngate/selected").join(format!(
+        "{}-{}.json",
+        &selection.server_id[3..],
+        selection.config_sha256,
+    )))
+    .unwrap();
+
+    let error = service.connect(id).await.unwrap_err();
+    assert!(matches!(error, ControlServiceError::VpnGate(_)));
+    let snapshot = service.state.lock().await.snapshot().clone();
+    assert_eq!(snapshot.phase, ConnectionPhase::Error);
+    assert_eq!(snapshot.error, Some(connection_error_for(&error)));
+    assert!(service.data_plane.lock().await.is_none());
+}
+
+#[tokio::test]
 async fn failed_gate_switch_keeps_saved_target_and_disconnects_when_snapshot_is_missing() {
     let (_directory, service, mut profile, selections) = failed_gate_session().await;
     // Model a healthy old connection before selecting the missing new snapshot.

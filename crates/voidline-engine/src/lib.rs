@@ -3172,8 +3172,19 @@ impl ControlService {
         };
         let ads_rule_revision = geo_policy.ads_revision().unwrap_or_default().to_owned();
         let ads_unavailable = profile.routing.ads_enabled && geo_policy.ads_revision().is_none();
-        let selected_gate = self.prepare_gate_selection(&profile)?;
-        let identity = self.bind_region_identity(identity, &profile)?;
+        let exit = self.prepare_gate_selection(&profile).and_then(|selection| {
+            self.bind_region_identity(identity, &profile)
+                .map(|identity| (selection, identity))
+        });
+        let (selected_gate, identity) = match exit {
+            Ok(exit) => exit,
+            Err(error) => {
+                if !startup_cancel.is_cancelled() {
+                    self.mark_connection_error(&error).await;
+                }
+                return Err(error);
+            }
+        };
         if !profile.geo_direct_countries.is_empty() && !geo_policy.is_enabled() {
             let error = ControlServiceError::GeoRules(
                 "the configured GeoIP/GeoSite cache is missing or invalid".to_owned(),
