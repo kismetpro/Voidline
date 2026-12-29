@@ -269,7 +269,7 @@ impl ActiveRuntime {
     }
 
     pub(crate) fn protection_committed(&self) -> bool {
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "linux"))]
         if let Self::Vpn(runtime) = self {
             return runtime.protection_committed();
         }

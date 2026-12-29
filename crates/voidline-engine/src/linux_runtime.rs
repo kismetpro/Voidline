@@ -157,6 +157,31 @@ pub(crate) struct ReplacementTarget<'a> {
     profile: &'a Profile,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ConnectionCommit {
+    Source,
+    Pending,
+    Target,
+}
+
+impl ConnectionCommit {
+    async fn preflight(
+        &mut self,
+        agent: &LinuxAgentClient,
+        profile: &Profile,
+    ) -> io::Result<(agent_v1::AgentCapabilities, u64)> {
+        // A previous commit belongs to the source until this attempt commits.
+        // Even a failed capabilities query must preserve that distinction.
+        if *self == Self::Target {
+            *self = Self::Source;
+        }
+        let caps = agent.capabilities().await?;
+        validate_capabilities(&caps, profile)?;
+        let state = agent.state().await?;
+        Ok((caps, state.journal_generation))
+    }
+}
+
 pub(crate) struct LinuxVpnRuntime {
     tunnel: DataPlaneRuntime,
     telemetry: voidline_transport::ConnectionTelemetry,
@@ -177,7 +202,7 @@ pub(crate) struct LinuxVpnRuntime {
     retained: bool,
     replacement_target: Option<Uuid>,
     replacement_source: Option<Uuid>,
-    target_committed: bool,
+    commit: ConnectionCommit,
     connected_tun_probe_supported: bool,
 }
 impl std::ops::Deref for LinuxVpnRuntime {
@@ -415,7 +440,7 @@ impl LinuxVpnRuntime {
             retained: false,
             replacement_target: None,
             replacement_source: None,
-            target_committed: true,
+            commit: ConnectionCommit::Target,
             connected_tun_probe_supported: caps.connected_endpoint_probe_leases,
         };
         let rollbacks = startup.rollbacks.clone();
@@ -525,7 +550,10 @@ impl LinuxVpnRuntime {
         self.replacement_target.is_some()
     }
     pub(crate) fn target_committed(&self) -> bool {
-        self.target_committed
+        self.commit == ConnectionCommit::Target
+    }
+    pub(crate) fn protection_committed(&self) -> bool {
+        self.commit != ConnectionCommit::Pending
     }
     pub(crate) fn requires_agent_reattach(&self) -> bool {
         false
@@ -736,6 +764,7 @@ impl LinuxVpnRuntime {
             operation: target,
             profile,
         } = replacement;
+        let (caps, generation) = self.commit.preflight(&self.agent, profile).await?;
         let registration = self
             .plan
             .control_api_candidates
@@ -744,9 +773,6 @@ impl LinuxVpnRuntime {
             .collect::<Result<Vec<std::net::SocketAddr>, _>>()
             .map_err(error)?;
         let mut plan = desktop_tunnel_plan::tunnel_plan(profile, &identity, &registration, true);
-        let caps = self.agent.capabilities().await?;
-        validate_capabilities(&caps, profile)?;
-        let state = self.agent.state().await?;
         self.tunnel.quiesce_final();
         if let Some(proxy) = &mut self.system_proxy {
             proxy.shutdown().await?;
@@ -759,9 +785,9 @@ impl LinuxVpnRuntime {
         self.replacement_target = Some(target);
         let source = *self.replacement_source.get_or_insert(self.operation);
         self.retained = true;
-        self.target_committed = false;
+        self.commit = ConnectionCommit::Pending;
         self.agent
-            .replace(source, target, plan.clone(), state.journal_generation)
+            .replace(source, target, plan.clone(), generation)
             .await?;
         self.operation = target;
         let protector =
@@ -798,7 +824,7 @@ impl LinuxVpnRuntime {
             })?;
             let io = tunnel.attach_tun().map_err(io::Error::other)?;
             self.agent.commit(target).await?;
-            self.target_committed = true;
+            self.commit = ConnectionCommit::Target;
             self.packets_cancel = self.cancel.child_token();
             self.packet_task = Some(spawn_packet_pump(
                 io,
@@ -1312,6 +1338,24 @@ mod tests {
             "completed"
         );
         worker.join().unwrap();
+    }
+
+    #[tokio::test]
+    async fn failed_replacement_preflight_keeps_the_applied_profile() {
+        for (mut commit, expected) in [
+            (ConnectionCommit::Target, ConnectionCommit::Source),
+            (ConnectionCommit::Source, ConnectionCommit::Source),
+            (ConnectionCommit::Pending, ConnectionCommit::Pending),
+        ] {
+            let (agent, worker) = agent_script(vec![(
+                agent_request::Payload::GetCapabilities(agent_v1::GetCapabilitiesRequest {}),
+                AgentReply::Rejected,
+            )]);
+            assert!(commit.preflight(&agent, &Profile::default()).await.is_err());
+            assert_eq!(commit, expected);
+            drop(agent);
+            worker.join().unwrap();
+        }
     }
 
     #[tokio::test]
