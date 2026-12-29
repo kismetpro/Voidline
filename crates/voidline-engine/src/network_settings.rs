@@ -931,6 +931,7 @@ fn to_proto(state: &NetworkSettingsState) -> v1::NetworkSettingsState {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tokio::sync::oneshot;
     use voidline_core::{CongestionControlAlgorithm, storage::ConfigStore};
 
     #[test]
@@ -1296,11 +1297,28 @@ mod tests {
         assert!(!service.store.load().unwrap().network.proxy.system_proxy);
     }
 
+    async fn pause_proxy_failure(
+        service: &ControlService,
+        failures: u32,
+    ) -> (oneshot::Receiver<()>, oneshot::Sender<()>) {
+        let (entered, started) = oneshot::channel();
+        let (release, released) = oneshot::channel();
+        let mut active = service.data_plane.lock().await;
+        let crate::active_runtime::ActiveRuntime::Harness(runtime) =
+            &mut active.as_mut().unwrap().runtime
+        else {
+            panic!("harness")
+        };
+        runtime.system_proxy_failures = failures;
+        runtime.system_proxy_failure_pause = Some((entered, released));
+        (started, release)
+    }
+
     async fn pause_failing_proxy_enable(
         service: &ControlService,
         queued: bool,
         failures: u32,
-    ) -> (Profile, String, tokio::sync::oneshot::Sender<()>) {
+    ) -> (Profile, String, oneshot::Sender<()>) {
         let mut profile = service.config_snapshot().await.active_profile().unwrap();
         profile.frontends.http = true;
         profile.proxy.system_proxy = false;
@@ -1308,18 +1326,7 @@ mod tests {
             .install_test_session(profile.clone(), true, 0)
             .await
             .unwrap();
-        let (entered, started) = tokio::sync::oneshot::channel();
-        let (release, released) = tokio::sync::oneshot::channel();
-        {
-            let mut active = service.data_plane.lock().await;
-            let crate::active_runtime::ActiveRuntime::Harness(runtime) =
-                &mut active.as_mut().unwrap().runtime
-            else {
-                panic!("harness")
-            };
-            runtime.system_proxy_failures = failures;
-            runtime.system_proxy_failure_pause = Some((entered, released));
-        }
+        let (started, release) = pause_proxy_failure(service, failures).await;
         let lifecycle = if queued {
             Some(service.mutation_lock.lock().await)
         } else {
@@ -2135,6 +2142,126 @@ mod tests {
                 }
             );
         }
+    }
+
+    #[tokio::test]
+    async fn failed_hot_listener_change_restores_saved_and_live_profiles_separately() {
+        for failures in [1, 2] {
+            let (_directory, service) = service();
+            let mut live = service.config_snapshot().await.active_profile().unwrap();
+            live.frontends.http = true;
+            service
+                .install_test_session(live.clone(), true, 0)
+                .await
+                .unwrap();
+            let mut saved = live.clone();
+            saved.congestion_control = CongestionControlAlgorithm::Reno;
+            let receipt = service
+                .save_network_settings(request(&saved, &["congestion_control"]))
+                .await
+                .unwrap();
+            assert_eq!(receipt.apply_status, 4);
+            {
+                let mut active = service.data_plane.lock().await;
+                let crate::active_runtime::ActiveRuntime::Harness(runtime) =
+                    &mut active.as_mut().unwrap().runtime
+                else {
+                    panic!("harness")
+                };
+                runtime.http_bind_failures = failures;
+            }
+
+            let mut target = saved.clone();
+            target.proxy.http_listeners[0].set_port(18081);
+            let occupied = target.proxy.http_listeners[0];
+            target.routing.rules.push(voidline_core::RoutingRule {
+                id: uuid::Uuid::new_v4(),
+                kind: voidline_core::RoutingMatch::Domain,
+                target: "unpublished.test".into(),
+                action: voidline_core::RoutingAction::Reject,
+            });
+            let error = service
+                .reconfigure_active_profile(target)
+                .await
+                .unwrap_err();
+            assert!(matches!(
+                error,
+                ControlServiceError::Transport(
+                    voidline_transport::TransportError::HttpProxyListener { address, .. }
+                ) if address == occupied
+            ));
+            let state = service.network_settings_state().await;
+            assert_eq!(state.operation_id, receipt.operation_id);
+            assert_eq!(state.persisted, Some(true));
+            assert_eq!(state.apply_status, 4);
+            assert_eq!(state.stored_profile, receipt.stored_profile);
+            assert_eq!(
+                service.config_snapshot().await.active_profile(),
+                Some(saved.clone())
+            );
+            assert_eq!(service.store.load().unwrap().active_profile(), Some(saved));
+            if failures == 2 {
+                assert!(state.applied_profile.is_none());
+                assert!(state.session_id.is_empty());
+                assert!(service.data_plane.lock().await.is_none());
+                service.await_disconnect_cleanup().await.unwrap();
+                continue;
+            }
+            assert_eq!(state.applied_profile, Some(profile_to_proto(&live)));
+            assert_eq!(state.session_id, receipt.session_id);
+            assert_eq!(state.deferred_fields, ["congestion_control"]);
+            let active = service.data_plane.lock().await;
+            let active = active.as_ref().unwrap();
+            assert_eq!(active.profile, live);
+            let crate::active_runtime::ActiveRuntime::Harness(runtime) = &active.runtime else {
+                panic!("harness")
+            };
+            assert!(runtime.listeners.contains(&live.proxy.http_listeners[0]));
+            assert!(!runtime.listeners.contains(&occupied));
+            assert_eq!(runtime.traffic_policy_updates, 0);
+            assert_eq!(
+                runtime.routing_policy.route_host("unpublished.test"),
+                voidline_transport::GeoRoute::Tunnel
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn hot_listener_rollback_cannot_overwrite_a_newer_port_save() {
+        let (_directory, service) = service();
+        let live = service.config_snapshot().await.active_profile().unwrap();
+        service
+            .install_test_session(live.clone(), true, 0)
+            .await
+            .unwrap();
+        let (started, release) = pause_proxy_failure(&service, 1).await;
+        let mut target = live.clone();
+        target.proxy.http_listeners[0].set_port(18081);
+        let mut newer = live.clone();
+        newer.proxy.http_listeners[0].set_port(18082);
+        // Pause after the listener replacement, before its proxy update fails.
+        let reconfigure = Box::pin(service.reconfigure_active_profile(target));
+        let save = async {
+            tokio::time::timeout(std::time::Duration::from_secs(2), started)
+                .await
+                .unwrap()
+                .unwrap();
+            let receipt = service
+                .save_network_settings(request(&newer, &["proxy.http_listeners"]))
+                .await
+                .unwrap();
+            release.send(()).unwrap();
+            receipt
+        };
+        let (result, receipt) = tokio::join!(reconfigure, save);
+        assert!(result.is_err());
+        let state = service.network_settings_state().await;
+        assert_eq!(state.operation_id, receipt.operation_id);
+        assert_eq!(state.persisted, Some(true));
+        assert_eq!(state.apply_status, 4);
+        assert_eq!(state.applied_profile, Some(profile_to_proto(&live)));
+        assert_eq!(state.stored_profile, Some(profile_to_proto(&newer)));
+        assert_eq!(service.store.load().unwrap().active_profile(), Some(newer));
     }
 
     #[tokio::test]

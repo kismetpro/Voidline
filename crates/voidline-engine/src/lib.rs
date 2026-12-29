@@ -5555,6 +5555,17 @@ impl ControlService {
         profile: Profile,
         routing_present: bool,
     ) -> Result<Profile, ControlServiceError> {
+        self.write_client_profile_locked(profile, routing_present, |_| Ok(()))
+            .await
+            .map(|(stored, ())| stored)
+    }
+
+    async fn write_client_profile_locked<T: Send + 'static>(
+        &self,
+        profile: Profile,
+        routing_present: bool,
+        before_write: impl FnOnce(&AppConfig) -> Result<T, ControlServiceError> + Send + 'static,
+    ) -> Result<(Profile, T), ControlServiceError> {
         if let Some(node) = profile.active_region().and_then(|r| r.node.clone()) {
             self.pin_gate_settings(&voidline_core::vpngate::VpnGateSettings {
                 enabled: true,
@@ -5579,13 +5590,14 @@ impl ControlService {
                     ConfigError::RoutingUpgradeRequired,
                 ));
             }
+            let previous = before_write(latest)?;
             let stored = latest
                 .upsert_runtime_profile(profile)
                 .map_err(ControlServiceError::configuration)?;
             if latest.active_profile_id.is_none() {
                 latest.active_profile_id = Some(stored.id);
             }
-            Ok(stored)
+            Ok((stored, previous))
         })
         .await
     }

@@ -83,6 +83,7 @@ pub(crate) struct HarnessRuntime {
     socks5_listeners: Vec<SocketAddr>,
     http_listeners: Vec<SocketAddr>,
     pub(crate) reconfigure_count: u32,
+    pub(crate) http_bind_failures: u32,
     pub(crate) attach_count: u32,
     pub(crate) detach_count: u32,
     system_proxy: bool,
@@ -148,6 +149,7 @@ impl HarnessRuntime {
             socks5_listeners,
             http_listeners,
             reconfigure_count: 0,
+            http_bind_failures: 0,
             attach_count: 0,
             detach_count: 0,
             system_proxy: profile.frontends.http && profile.proxy.system_proxy,
@@ -956,7 +958,21 @@ impl ActiveRuntime {
                     .map_err(map_platform_vpn_error)?;
             }
             #[cfg(test)]
-            Self::Harness(runtime) => runtime.reconfigure_frontends(profile),
+            Self::Harness(runtime) => {
+                if runtime.http_bind_failures > 0
+                    && profile.frontends.http
+                    && let Some(&address) = profile.proxy.http_listeners.first()
+                {
+                    runtime.http_bind_failures -= 1;
+                    return Err(ControlServiceError::Transport(
+                        voidline_transport::TransportError::HttpProxyListener {
+                            address,
+                            source: std::io::ErrorKind::AddrInUse.into(),
+                        },
+                    ));
+                }
+                runtime.reconfigure_frontends(profile);
+            }
         }
         self.apply_system_proxy(profile).await?;
         Ok(())

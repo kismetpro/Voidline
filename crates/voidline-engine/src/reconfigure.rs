@@ -163,8 +163,16 @@ impl ControlService {
         } else {
             Some(self.prepare_hot_routing_update(&profile).await?)
         };
-        let applied = self
-            .upsert_client_profile_locked(profile, routing_present)
+        // The live session can differ from disk (e.g. a deferred congestion
+        // algorithm). Capture the durable rollback target in the write itself.
+        let id = profile.id;
+        let (applied, saved) = self
+            .write_client_profile_locked(profile, routing_present, move |latest| {
+                latest
+                    .runtime_profile(id)
+                    .map(Box::new)
+                    .ok_or(ControlServiceError::ProfileNotFound(id))
+            })
             .await?;
         let mut applied_result = match class {
             ReconfigureClass::HotTrafficPolicy => Ok(()),
@@ -232,8 +240,7 @@ impl ControlService {
                     Ok(snapshot) => snapshot,
                     Err(error) => {
                         self.clear_windows_connection_intent().await;
-                        let _ = self
-                            .upsert_client_profile_locked(previous, routing_present)
+                        self.rollback_hot_profile(*saved, applied, routing_present)
                             .await;
                         return Err(error);
                     }
@@ -254,8 +261,7 @@ impl ControlService {
             if detach_committed {
                 self.apply_hot_profile_state(&applied).await;
             } else {
-                let _ = self
-                    .upsert_client_profile_locked(previous, routing_present)
+                self.rollback_hot_profile(*saved, applied, routing_present)
                     .await;
             }
             return Err(error);
@@ -278,6 +284,30 @@ impl ControlService {
             profile: Some(profile_to_proto(&applied)),
             snapshot: Some(self.snapshot_with_quality_to_proto(&snapshot)),
         })
+    }
+
+    async fn rollback_hot_profile(
+        &self,
+        saved: Profile,
+        mut applied: Profile,
+        routing_present: bool,
+    ) {
+        // Compare against the serialized form. The listener password only
+        // exists in memory and a later save must not be rolled back.
+        applied.proxy.auth_password = None;
+        let result = self
+            .write_client_profile_locked(saved, routing_present, move |latest| {
+                if latest.runtime_profile(applied.id).as_ref() != Some(&applied) {
+                    return Err(ControlServiceError::InvalidRequest(
+                        "profile changed during hot update".into(),
+                    ));
+                }
+                Ok(())
+            })
+            .await;
+        if result.is_err() {
+            tracing::warn!("could not restore the saved profile after a failed hot update");
+        }
     }
 
     pub(crate) async fn hot_update_traffic_policy(
