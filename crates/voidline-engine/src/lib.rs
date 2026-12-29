@@ -12243,6 +12243,32 @@ mod tests {
             .active_profile()
             .unwrap();
         assert!(!persisted.frontends.tunnel);
+        assert!(persisted.proxy.system_proxy);
+        let settings = service.network_settings_state().await;
+        assert!(settings.applied_profile.is_none());
+        let live = service.session_profile.lock().await.clone().unwrap();
+        assert!(!live.frontends.tunnel);
+        assert!(!live.proxy.system_proxy);
+        assert_eq!(live.mode, OperatingMode::Socks5);
+
+        // Retrying the saved target must actually acquire the missing lease.
+        service.reconfigure_active_profile(persisted).await.unwrap();
+        let plane = service.data_plane.lock().await;
+        let active = plane.as_ref().unwrap();
+        let ActiveRuntime::Harness(runtime) = &active.runtime else {
+            panic!("harness");
+        };
+        assert_eq!(runtime.detach_count, 1);
+        assert_eq!(runtime.system_proxy_apply_count, 1);
+        assert!(active.profile.proxy.system_proxy);
+        assert!(!active.profile.frontends.tunnel);
+        let proxy = active
+            .runtime
+            .frontend_statuses(active.frontends)
+            .into_iter()
+            .find(|output| output.kind == FrontendKind::SystemProxy)
+            .unwrap();
+        assert_eq!(proxy.phase, voidline_core::FrontendPhase::Active);
     }
 
     #[tokio::test]

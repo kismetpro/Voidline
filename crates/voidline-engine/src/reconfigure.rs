@@ -474,7 +474,21 @@ impl ControlService {
                 let detached = !profile.frontends.tunnel && !runtime.is_vpn();
                 active.runtime = runtime;
                 if detached {
+                    // The VPN is already gone, but starting the standalone
+                    // proxy failed. A retry must apply the missing lease,
+                    // not attempt to detach the same tunnel again.
                     active.frontends.tunnel = false;
+                    active.profile.frontends.tunnel = false;
+                    active.profile.proxy.system_proxy = false;
+                    active.profile.canonicalize_mode();
+                    let live = active.profile.clone();
+                    let generation = active.session_generation;
+                    *data_plane = Some(active);
+                    drop(data_plane);
+                    *self.session_profile.lock().await = Some(live.clone());
+                    self.publish_settings_runtime(None, Some(generation)).await;
+                    self.apply_hot_profile_state(&live).await;
+                    return Err(error);
                 }
                 let previous = active.profile.clone();
                 let rollback_failed = if profile.frontends.tunnel && !active.runtime.is_vpn() {
@@ -487,10 +501,8 @@ impl ControlService {
                 };
                 *data_plane = Some(active);
                 drop(data_plane);
-                if !detached {
-                    self.finish_failed_hot_update(&previous, &error, rollback_failed)
-                        .await;
-                }
+                self.finish_failed_hot_update(&previous, &error, rollback_failed)
+                    .await;
                 Err(error)
             }
         }

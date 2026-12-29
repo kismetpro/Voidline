@@ -1154,6 +1154,7 @@ impl ActiveRuntime {
             }
             harness.set_tunnel(profile.frontends.tunnel);
             if harness.fail_after_detach && !harness.vpn {
+                harness.system_proxy = false;
                 return Err((
                     Self::Harness(harness),
                     ControlServiceError::InvalidRequest(
