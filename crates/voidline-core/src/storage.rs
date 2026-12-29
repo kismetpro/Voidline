@@ -898,7 +898,20 @@ fn replace_file(source: &Path, destination: &Path) -> io::Result<()> {
 
 #[cfg(windows)]
 fn replace_file(source: &Path, destination: &Path) -> io::Result<()> {
+    replace_windows_file(source, destination, std::thread::sleep)
+}
+
+#[cfg(windows)]
+fn replace_windows_file(
+    source: &Path,
+    destination: &Path,
+    mut wait: impl FnMut(std::time::Duration),
+) -> io::Result<()> {
     use std::os::windows::ffi::OsStrExt;
+    use std::time::Duration;
+    use windows_sys::Win32::Foundation::{
+        ERROR_ACCESS_DENIED, ERROR_LOCK_VIOLATION, ERROR_SHARING_VIOLATION,
+    };
     use windows_sys::Win32::Storage::FileSystem::{
         MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH, MoveFileExW,
     };
@@ -913,19 +926,31 @@ fn replace_file(source: &Path, destination: &Path) -> io::Result<()> {
         .encode_wide()
         .chain(std::iter::once(0))
         .collect();
-    // SAFETY: source and destination are null-terminated wide paths that outlive
-    // the synchronous MoveFileExW call.
-    let result = unsafe {
-        MoveFileExW(
-            source.as_ptr(),
-            destination.as_ptr(),
-            MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH,
-        )
-    };
-    if result == 0 {
-        Err(io::Error::last_os_error())
-    } else {
-        Ok(())
+    // A reader can temporarily deny delete sharing. Retry just the rename
+    // under the writer lock, reusing the already flushed temporary file.
+    let mut delays = [10, 30, 60, 100].into_iter();
+    loop {
+        // SAFETY: both null-terminated paths outlive the synchronous call.
+        let result = unsafe {
+            MoveFileExW(
+                source.as_ptr(),
+                destination.as_ptr(),
+                MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH,
+            )
+        };
+        if result != 0 {
+            return Ok(());
+        }
+        let error = io::Error::last_os_error();
+        if matches!(
+            error.raw_os_error().map(|code| code as u32),
+            Some(ERROR_ACCESS_DENIED | ERROR_SHARING_VIOLATION | ERROR_LOCK_VIOLATION)
+        ) && let Some(delay) = delays.next()
+        {
+            wait(Duration::from_millis(delay));
+        } else {
+            return Err(error);
+        }
     }
 }
 
@@ -974,6 +999,41 @@ impl From<crate::network_settings::SettingsError> for StoreError {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(windows)]
+    #[test]
+    fn windows_replacement_retries_only_while_delete_sharing_is_denied() {
+        use std::fs;
+        use std::os::windows::fs::OpenOptionsExt;
+        use windows_sys::Win32::Storage::FileSystem::FILE_SHARE_READ;
+
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("config.json");
+        let temporary = directory.path().join("pending");
+        fs::write(&path, b"previous").unwrap();
+        fs::write(&temporary, b"next").unwrap();
+        let reader = fs::OpenOptions::new()
+            .read(true)
+            .share_mode(FILE_SHARE_READ)
+            .open(&path)
+            .unwrap();
+
+        let mut waits = Vec::new();
+        let error = super::replace_windows_file(&temporary, &path, |delay| waits.push(delay))
+            .unwrap_err();
+        assert!(matches!(error.raw_os_error(), Some(5 | 32 | 33)));
+        assert_eq!(waits.len(), 4);
+        assert_eq!(fs::read(&path).unwrap(), b"previous");
+        assert_eq!(fs::read(&temporary).unwrap(), b"next");
+
+        let mut blocker = Some(reader);
+        super::replace_windows_file(&temporary, &path, |_| drop(blocker.take())).unwrap();
+        assert!(blocker.is_none());
+        assert_eq!(fs::read(&path).unwrap(), b"next");
+        let missing = super::replace_windows_file(&temporary, &path, |_| panic!("unexpected retry"))
+            .unwrap_err();
+        assert_eq!(missing.kind(), std::io::ErrorKind::NotFound);
+    }
+
     #[test]
     fn schema_25_migrates_without_a_preset_and_schema_26_preserves_region() {
         let directory = tempfile::tempdir().unwrap();
