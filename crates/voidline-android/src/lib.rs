@@ -2001,8 +2001,8 @@ enum AndroidConfigCommand {
         endpoint_ipv6: Option<String>,
         #[serde(default)]
         entitlement: Option<ConsumerEntitlement>,
-        /// The endpoint pair of an imported Consumer `config.json`, applied to
-        /// the shared endpoint. Zero Trust uses `endpoint_ipv4/6` above.
+        /// The optional pair of an imported Consumer `config.json`, saved as
+        /// a scene. Zero Trust uses `endpoint_ipv4/6` above.
         #[serde(default)]
         consumer_endpoint_ipv4: Option<String>,
         #[serde(default)]
@@ -2106,6 +2106,22 @@ fn validate_android_routing_client(
     {
         return Err("ROUTING_UPGRADE_REQUIRED".into());
     }
+    Ok(())
+}
+
+/// Legacy migration can preserve managed addresses before a provider is
+/// bound. Leaving them on a Consumer identity would select the Zero Trust
+/// tier and override the shared endpoint even when the file carried no pair.
+fn clear_legacy_managed_endpoints(
+    config: &mut AppConfig,
+    profile_id: uuid::Uuid,
+) -> Result<(), String> {
+    let account = config
+        .account_mut(profile_id)
+        .ok_or_else(|| "profile does not exist".to_owned())?;
+    account.managed_endpoint_ips = None;
+    account.zero_trust_endpoint_override = None;
+    account.zero_trust_subscription_id = None;
     Ok(())
 }
 
@@ -2305,6 +2321,7 @@ fn apply_profile_command(config_path: &str, request_json: &str) -> Result<String
                     if endpoint_ipv4.is_some() || endpoint_ipv6.is_some() {
                         return Err("Consumer initial identity has managed endpoints".into());
                     }
+                    clear_legacy_managed_endpoints(&mut config, profile_id)?;
                     // The new identity's tier, or none when it is unknown: a
                     // tier left from an earlier identity never carries over.
                     config.set_consumer_entitlement(profile_id, entitlement);
@@ -2676,9 +2693,7 @@ fn apply_profile_command(config_path: &str, request_json: &str) -> Result<String
                 // save. Rewriting the shared network from the profile it carries
                 // would rebind or drop a subscription: that profile was rendered
                 // for the account's previous tier, not the one just verified.
-                if config.account(profile_id).is_none() {
-                    return Err("profile does not exist".to_owned());
-                }
+                clear_legacy_managed_endpoints(&mut config, profile_id)?;
             } else {
                 config
                     .upsert_runtime_profile(profile)
@@ -5686,6 +5701,66 @@ mod tests {
 
         assert_eq!(endpoint_of(&file), before);
         assert!(ConfigStore::new(&file).load().unwrap().scenarios.is_empty());
+    }
+
+    #[test]
+    fn consumer_import_without_endpoints_drops_managed_ips_from_an_unbound_legacy_profile() {
+        use serde_json::{Value, json};
+
+        for first_run in [true, false] {
+            let directory = tempfile::tempdir().unwrap();
+            let file = directory.path().join("profiles-v2.json");
+            let path = file.to_str().unwrap();
+            let store = ConfigStore::new(&file);
+            let send = |request: Value| -> Value {
+                let response = apply_profile_command(path, &request.to_string()).unwrap();
+                serde_json::from_str(&response).unwrap()
+            };
+            let id = voidline_core::DEFAULT_PROFILE_ID;
+            let mut legacy: Value = serde_json::from_str(&valid_profile_json()).unwrap();
+            legacy["id"] = json!(id);
+            legacy["endpoint_v4"] = json!("162.159.197.2");
+            legacy["endpoint_v6"] = json!("2606:4700:102::2");
+            let catalog = send(json!({
+                "command": "import_legacy_profiles", "profiles": [legacy], "active_profile_id": id,
+            }));
+            let before = store.load().unwrap();
+            assert!(!before.identity_bindings.contains_key(&id));
+            assert!(before.account(id).unwrap().managed_endpoint_ips.is_some());
+
+            // Kotlin omits both consumer_endpoint fields for an older export.
+            if first_run {
+                let operation = uuid::Uuid::new_v4();
+                send(json!({
+                    "command": "begin_initial_identity", "profile_id": id,
+                    "operation_id": operation, "method": "register", "owner_epoch": uuid::Uuid::new_v4(),
+                }));
+                send(json!({
+                    "command": "finish_initial_identity", "profile_id": id,
+                    "operation_id": operation, "phase": "completed", "entitlement": "free",
+                }));
+            } else {
+                for command in ["begin_identity_replacement", "arm_identity_replacement"] {
+                    send(json!({"command": command, "profile_id": id}));
+                }
+                send(json!({
+                    "command": "commit_identity_replacement", "profile": catalog["profiles"][0],
+                    "identity_provider": "consumer", "entitlement": "free",
+                }));
+            }
+
+            let after = store.load().unwrap();
+            assert_eq!(after.network, before.network);
+            assert!(after.scenarios.is_empty());
+            assert_eq!(
+                after.runtime_profile(id).unwrap().endpoint,
+                before.network.endpoint
+            );
+            assert_eq!(
+                after.account_tier(id),
+                Some(voidline_core::EndpointPresetTier::Free)
+            );
+        }
     }
 
     #[test]
