@@ -4743,7 +4743,7 @@ impl ControlService {
         };
 
         let is_zero_trust = provisioned.registered_zero_trust_remotely();
-        let _identity_lease = self.identity_execution_lease().await?;
+        let _identity_lease = self.identity_commit_lease(is_zero_trust).await?;
         let _mutation = self.mutation_lock.lock().await;
         if let Err(error) = self.ensure_profile_exists(profile_id).await {
             return Err(Self::after_zero_trust_registration(error, is_zero_trust));
@@ -4818,7 +4818,7 @@ impl ControlService {
         let identity_provider = provisioned.identity().provider().clone();
         let effects = provisioned.commit_effects();
 
-        let _identity_lease = self.identity_execution_lease().await?;
+        let _identity_lease = self.identity_commit_lease(is_zero_trust).await?;
         let _mutation = self.mutation_lock.lock().await;
         let mut pending = self.config.read().await.clone();
         if pending
@@ -5369,6 +5369,15 @@ impl ControlService {
         } else {
             Err(ControlServiceError::IdentityOperationUnsupported)
         }
+    }
+
+    async fn identity_commit_lease(
+        &self,
+        zero_trust_registered: bool,
+    ) -> Result<std::fs::File, ControlServiceError> {
+        self.identity_execution_lease()
+            .await
+            .map_err(|error| Self::after_zero_trust_registration(error, zero_trust_registered))
     }
 
     fn after_zero_trust_registration(
@@ -11358,6 +11367,18 @@ mod tests {
             recovered.account(profile_id).unwrap().managed_endpoint_ips,
             Some(old_ips)
         );
+    }
+
+    #[tokio::test]
+    async fn commit_lease_failure_reports_only_completed_remote_zero_trust_registration() {
+        let (_dir, _vault, service) = state_audit_fixture();
+        let lock = service.store.path().with_extension("initial-identity.lock");
+        std::fs::create_dir(lock).unwrap();
+        let local = service.identity_commit_lease(false).await.unwrap_err();
+        let remote = service.identity_commit_lease(true).await.unwrap_err();
+        assert!(matches!(local, ControlServiceError::Persistence(_)));
+        assert!(matches!(remote, ControlServiceError::ZeroTrustLocalCommit));
+        assert!(!remote.as_structured_error().retryable);
     }
 
     #[tokio::test]
