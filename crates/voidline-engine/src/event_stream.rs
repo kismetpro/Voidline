@@ -80,7 +80,17 @@ where
                 // Keep rates and liveness on the heartbeat. Shutdown receipts
                 // must not wait for it or accelerate telemetry sampling.
                 write_state(&mut stream, &service).await?;
-                if let Some(snapshot) = quality_gate.take_periodic(Instant::now()) {
+                // The source can change while write_state waits for the runtime.
+                // Never follow a full snapshot with an older pending reading.
+                let now = Instant::now();
+                let urgent = if quality_gate.is_enabled()
+                    && quality_updates.has_changed().unwrap_or(false)
+                {
+                    quality_gate.observe_latest(&mut quality_updates, now)
+                } else {
+                    None
+                };
+                if let Some(snapshot) = urgent.or_else(|| quality_gate.take_periodic(now)) {
                     write_network_quality_event(&mut stream, &service, snapshot).await?;
                 }
                 write_diagnostic_snapshot(&mut stream, &service, &mut diagnostic_revision).await?;
@@ -89,10 +99,8 @@ where
                 if changed.is_err() {
                     return Ok(());
                 }
-                let snapshot = crate::network_quality::snapshot_to_proto(
-                    &quality_updates.borrow_and_update().clone(),
-                );
-                if let Some(snapshot) = quality_gate.observe(snapshot, Instant::now()) {
+                let now = Instant::now();
+                if let Some(snapshot) = quality_gate.observe_latest(&mut quality_updates, now) {
                     write_network_quality_event(&mut stream, &service, snapshot).await?;
                 }
             }
@@ -217,6 +225,15 @@ impl NetworkQualityEventGate {
 
     fn is_enabled(&self) -> bool {
         self.last_observed.is_some()
+    }
+
+    fn observe_latest(
+        &mut self,
+        updates: &mut tokio::sync::watch::Receiver<voidline_transport::NetworkQualitySnapshot>,
+        now: Instant,
+    ) -> Option<v1::NetworkQualitySnapshot> {
+        let latest = updates.borrow_and_update().clone();
+        self.observe(crate::network_quality::snapshot_to_proto(&latest), now)
     }
 
     fn observe(
@@ -402,6 +419,65 @@ mod tests {
         assert_eq!(snapshot.findings.len(), expected.findings.len());
         drop(client);
         let _ = timeout(Duration::from_secs(2), task).await.unwrap();
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn resubscribe_does_not_send_old_quality_after_a_new_connection_snapshot() {
+        use voidline_core::{AddressFamily, Transport};
+        use voidline_transport::{NetworkQualitySampler, NetworkQualityTelemetry};
+
+        let service = service();
+        let profile = service.config_snapshot().await.active_profile().unwrap();
+        service
+            .install_test_session(profile, false, 0)
+            .await
+            .unwrap();
+        let live = || {
+            let quality = NetworkQualityTelemetry::default();
+            quality.begin_connection(Transport::Http3, AddressFamily::Ipv4);
+            NetworkQualitySampler::new(quality).sample()
+        };
+        let (sender, source) = tokio::sync::watch::channel(live());
+        service.install_network_quality_source(source).await;
+
+        // Let the new stream cache the old reading and block in status_snapshot.
+        let state = service.state.lock().await;
+        let (mut client, server) = duplex(128 * 1024);
+        let task = tokio::spawn(handle_event_stream(server, service.clone()));
+        tokio::time::sleep(SNAPSHOT_INTERVAL / 2).await;
+        assert!(service.data_plane.try_lock().is_err());
+
+        let mut relayed = service.subscribe_network_quality();
+        let next = live();
+        let expected = next.connection_id.unwrap().0.to_string();
+        sender.send_replace(next);
+        timeout(SNAPSHOT_INTERVAL, relayed.changed())
+            .await
+            .unwrap()
+            .unwrap();
+        drop(state);
+
+        let (snapshot, quality) = timeout(SNAPSHOT_INTERVAL / 2, async {
+            let mut snapshot = None;
+            loop {
+                match read_event(&mut client).await.unwrap().payload {
+                    Some(event_envelope::Payload::StateChanged(state)) => snapshot = state.snapshot,
+                    Some(event_envelope::Payload::NetworkQualityUpdated(quality)) => {
+                        break (snapshot.unwrap(), quality.snapshot.unwrap());
+                    }
+                    _ => {}
+                }
+            }
+        })
+        .await
+        .expect("the first heartbeat must deliver state and quality");
+        task.abort();
+        assert_eq!(snapshot.phase, v1::ConnectionPhase::Connected as i32);
+        assert_eq!(
+            snapshot.network_quality.unwrap().connection_instance_id,
+            expected
+        );
+        assert_eq!(quality.connection_instance_id, expected);
     }
 
     #[tokio::test(start_paused = true)]
