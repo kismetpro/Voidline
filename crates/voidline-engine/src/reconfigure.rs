@@ -11,7 +11,7 @@ impl ControlService {
         &self,
         profile: Profile,
     ) -> Result<v1::ReconfigureResult, ControlServiceError> {
-        self.reconfigure_client_profile(profile, true).await
+        Box::pin(self.reconfigure_client_profile(profile, true)).await
     }
 
     pub(crate) async fn reconfigure_client_profile(
@@ -87,9 +87,10 @@ impl ControlService {
             | ReconfigureClass::HotSystemProxy
             | ReconfigureClass::HotVpnGate
             | ReconfigureClass::HotTunnelAttach => {
-                return self
-                    .commit_hot(profile, previous, class, routing_present)
-                    .await;
+                // Tunnel transitions own a whole runtime. Keep that future out
+                // of the dispatcher and retry frames on Windows worker stacks.
+                let update = self.commit_hot(profile, previous, class, routing_present);
+                return Box::pin(update).await;
             }
             ReconfigureClass::ColdReconnect => {}
         }

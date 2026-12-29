@@ -1637,9 +1637,9 @@ impl ControlService {
                         ConfigError::RoutingUpgradeRequired,
                     ));
                 }
-                let result = self
-                    .reconfigure_client_profile(profile_from_proto(source)?, routing_present)
-                    .await?;
+                let profile = profile_from_proto(source)?;
+                let update = self.reconfigure_client_profile(profile, routing_present);
+                let result = Box::pin(update).await?;
                 Ok(control_response::Payload::Reconfigure(Box::new(result)))
             }
             control_request::Payload::CopyLicenseKey(request) => {
