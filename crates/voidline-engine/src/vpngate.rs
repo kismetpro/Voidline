@@ -114,10 +114,15 @@ impl ControlService {
             .unwrap_or_else(|error| error.into_inner()) = Default::default();
     }
 
-    /// A fresh explicit request may start after a completed cancellation.
-    /// Internal retries never reset the user's stop signal.
+    #[cfg(any(windows, target_os = "linux", target_os = "macos", test))]
     pub(crate) async fn gate_connection_request(&self) -> CancellationToken {
         let mut cancellation = self.gate_startup_cancel.lock().await;
+        Self::renew_gate_token(&mut cancellation)
+    }
+
+    /// A fresh explicit request may start after a completed cancellation.
+    /// Internal retries never reset the user's stop signal.
+    pub(super) fn renew_gate_token(cancellation: &mut CancellationToken) -> CancellationToken {
         if cancellation.is_cancelled() {
             *cancellation = CancellationToken::new();
         }

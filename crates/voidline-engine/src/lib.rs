@@ -1403,7 +1403,7 @@ impl ControlService {
                     } else if self.stop_generation.load(Ordering::SeqCst) != stop_generation {
                         Ok(self.state.lock().await.snapshot().clone())
                     } else {
-                        self.connect(id).await
+                        self.connect_at(id, stop_generation).await
                     }
                 };
                 #[cfg(target_os = "macos")]
@@ -1428,7 +1428,7 @@ impl ControlService {
                 } else if self.stop_generation.load(Ordering::SeqCst) != stop_generation {
                     self.state.lock().await.snapshot().clone()
                 } else {
-                    self.retry().await?
+                    self.retry_at(stop_generation).await?
                 };
                 Ok(control_response::Payload::Status(Box::new(
                     self.snapshot_with_quality_to_proto(&snapshot),
@@ -2790,9 +2790,20 @@ impl ControlService {
         self.windows_recovery_notify.notify_waiters();
     }
 
+    #[cfg(test)]
     async fn connect(&self, profile_id: Uuid) -> Result<ConnectionSnapshot, ControlServiceError> {
-        self.retire_continuous_startup().await;
-        let startup_cancel = self.gate_connection_request().await;
+        self.connect_at(profile_id, self.stop_generation.load(Ordering::SeqCst))
+            .await
+    }
+
+    async fn connect_at(
+        &self,
+        profile_id: Uuid,
+        stop_generation: u64,
+    ) -> Result<ConnectionSnapshot, ControlServiceError> {
+        let Some(startup_cancel) = self.prepare_single_startup(stop_generation).await else {
+            return Ok(self.state.lock().await.snapshot().clone());
+        };
         let _mutation = self.mutation_lock.lock().await;
         if startup_cancel.is_cancelled() {
             return Ok(self.state.lock().await.snapshot().clone());
@@ -3979,9 +3990,19 @@ impl ControlService {
         Ok(snapshot)
     }
 
+    #[cfg(test)]
     async fn retry(&self) -> Result<ConnectionSnapshot, ControlServiceError> {
-        self.retire_continuous_startup().await;
-        let startup_cancel = self.gate_connection_request().await;
+        self.retry_at(self.stop_generation.load(Ordering::SeqCst))
+            .await
+    }
+
+    async fn retry_at(
+        &self,
+        stop_generation: u64,
+    ) -> Result<ConnectionSnapshot, ControlServiceError> {
+        let Some(startup_cancel) = self.prepare_single_startup(stop_generation).await else {
+            return Ok(self.state.lock().await.snapshot().clone());
+        };
         self.settings_intent.fetch_add(1, Ordering::SeqCst);
         let _mutation = self.mutation_lock.lock().await;
         if startup_cancel.is_cancelled() {

@@ -81,8 +81,20 @@ impl ControlService {
     /// Startup may own an unpublished platform guard while the mutation lock is
     /// released. Join it before teardown acquires that lock or deletes state.
     pub(super) async fn retire_continuous_startup(&self) {
+        self.retire_startup(None).await;
+    }
+
+    async fn retire_startup(&self, stop_generation: Option<u64>) {
         let mut retirement = self.join_retiring_startup().await;
-        let retiring = self.continuous_connection.lock().await.take();
+        let retiring = {
+            let mut owner = self.continuous_connection.lock().await;
+            // A request queued before Stop must not retire a later user intent.
+            let current = self.stop_generation.load(Ordering::SeqCst);
+            if stop_generation.is_some_and(|seen| seen != current) {
+                return;
+            }
+            owner.take()
+        };
         if let Some(intent) = retiring {
             intent.cancellation.cancel();
             *retirement = Some(tokio::spawn(async move {
@@ -94,6 +106,21 @@ impl ControlService {
             retirement.take();
         }
     }
+
+    pub(super) async fn prepare_single_startup(
+        &self,
+        stop_generation: u64,
+    ) -> Option<CancellationToken> {
+        self.retire_startup(Some(stop_generation)).await;
+        // Stop can run during the join. Check while holding the token lock so
+        // a subsequent Stop is guaranteed to cancel the token we return.
+        let mut token = self.gate_startup_cancel.lock().await;
+        if self.stop_generation.load(Ordering::SeqCst) != stop_generation {
+            return None;
+        }
+        Some(Self::renew_gate_token(&mut token))
+    }
+
     pub(super) async fn profile_starting(&self, profile_id: Uuid) -> bool {
         self.continuous_connection
             .lock()
@@ -615,6 +642,65 @@ mod tests {
                 service.state.lock().await.snapshot().phase,
                 ConnectionPhase::Disconnected
             );
+        }
+    }
+
+    #[tokio::test]
+    async fn stop_during_startup_retirement_invalidates_single_connect_and_retry() {
+        for retry in [false, true] {
+            let directory = tempfile::tempdir().unwrap();
+            let service = ControlService::open_with_vault(
+                ConfigStore::new(directory.path().join("config.json")),
+                Arc::new(crate::tests::MemoryVault::default()),
+            )
+            .unwrap();
+            let id = service.config_snapshot().await.active_profile_id.unwrap();
+            let generation = service.stop_generation.load(Ordering::SeqCst);
+            let cancellation = service.gate_startup_cancel.lock().await.clone();
+            let (release, waiting) = tokio::sync::oneshot::channel();
+            *service.continuous_connection.lock().await = Some(ConnectionIntent {
+                enabled: true,
+                profile_id: id,
+                cancellation: cancellation.clone(),
+                wake: Arc::new(tokio::sync::Notify::new()),
+                #[cfg(target_os = "macos")]
+                macos_agent_dial: Default::default(),
+                task: AbortOnDropHandle::new(tokio::spawn(async move {
+                    waiting.await.unwrap();
+                })),
+            });
+            let payload = if retry {
+                control_request::Payload::Retry(v1::RetryRequest { continuous: false })
+            } else {
+                control_request::Payload::Connect(v1::ConnectRequest {
+                    profile_id: id.to_string(),
+                    continuous: false,
+                    background: true,
+                })
+            };
+            let mut queued = Box::pin(service.handle_payload(payload));
+            tokio::select! {
+                _ = &mut queued => panic!("request skipped retirement"),
+                _ = cancellation.cancelled() => {}
+                _ = tokio::time::sleep(Duration::from_secs(3)) => panic!("retirement did not start"),
+            }
+            assert!(service.continuous_retirement.try_lock().is_err());
+            service.signal_stop().await;
+            release.send(()).unwrap();
+            queued.await.unwrap();
+            assert!(service.gate_startup_cancel.lock().await.is_cancelled());
+            assert_eq!(
+                service.state.lock().await.snapshot().phase,
+                ConnectionPhase::Disconnected
+            );
+            assert!(service.data_plane.lock().await.is_none());
+
+            // A stale waiter must also leave a newer continuous intent alone.
+            let _mutation = service.mutation_lock.lock().await;
+            service.connect_continuously(id).await.unwrap();
+            assert!(service.prepare_single_startup(generation).await.is_none());
+            assert!(service.continuous_requested(id).await);
+            service.retire_continuous_startup().await;
         }
     }
 
