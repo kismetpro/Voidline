@@ -759,14 +759,16 @@ mod tests {
         .await
         .unwrap();
         assert!(!shutdown.is_finished());
+        let stop_generation = service.stop_generation.load(Ordering::SeqCst);
         for explicit_retry in [false, true] {
-            let next = service.accept_continuous(profile_id, None, explicit_retry);
+            let next = service.accept_continuous(profile_id, None, explicit_retry, stop_generation);
             assert!(
                 tokio::time::timeout(Duration::from_millis(50), next)
                     .await
                     .is_err()
             );
             assert!(service.continuous_connection.lock().await.is_none());
+            assert_eq!(service.stop_generation.load(Ordering::SeqCst), stop_generation);
         }
         release.send(()).unwrap();
         tokio::time::timeout(Duration::from_secs(2), shutdown)
