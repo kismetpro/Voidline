@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Keep the signing identity within one packaging step on the hosted runner.
 set -euo pipefail
+package_umask=$(umask)
 umask 077
 export -n LINUX_SIGNING_KEY_BASE64
 key=$(mktemp "$RUNNER_TEMP/voidline-signing.XXXXXXXX")
@@ -18,6 +19,8 @@ case "$1" in
     ;;
   *) exit 2 ;;
 esac
+# Keep the key private while letting archive tools preserve normal payload modes.
+umask "$package_umask"
 version="$(python3 -c 'import re,pathlib; print(re.search(r"(?ms)^\[workspace\.package\].*?^version = \"([^\"]+)\"", pathlib.Path("Cargo.toml").read_text())[1])')"
 python3 tool/linux_package.py \
   --bundle "apps/voidline_gui/build/linux/$2/release/bundle" \

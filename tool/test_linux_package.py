@@ -17,6 +17,30 @@ import release_contract
 
 
 class LinuxPackageTests(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == "linux", "Linux packaging fixture")
+    def test_signing_umask_is_scoped_to_the_key(self) -> None:
+        script = linux_package.ROOT / "tool/package_linux_build.sh"
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "tool").mkdir()
+            (root / "Cargo.toml").write_text('[workspace.package]\nversion = "1.2.3"\n')
+            (root / "tool/linux_package.py").write_text(
+                "import sys\n"
+                "from pathlib import Path\n"
+                "key = Path(sys.argv[sys.argv.index('--signing-key') + 1])\n"
+                "assert key.stat().st_mode & 0o777 == 0o600\n"
+                "Path('payload').touch()\n"
+            )
+            subprocess.run(  # noqa: S603
+                ["/bin/bash", script, "false", "x64", "x86_64-unknown-linux-gnu", "amd64"],
+                cwd=root,
+                env={**os.environ, "RUNNER_TEMP": directory},
+                umask=0o022,
+                check=True,
+            )
+            self.assertEqual((root / "payload").stat().st_mode & 0o777, 0o644)
+            self.assertEqual(list(root.glob("voidline-signing.*")), [])
+
     @unittest.skipUnless(
         shutil.which("update-desktop-database"), "desktop-file-utils required for MIME fixture"
     )
