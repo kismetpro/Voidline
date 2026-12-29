@@ -86,6 +86,29 @@ fn query(id: u16, name: &str, kind: u16) -> Vec<u8> {
     bytes
 }
 
+fn sample_rcode(request: &[u8], response: &[u8]) -> Result<u8, &'static str> {
+    voidline_transport::validate_dns_exchange(request, response).map_err(|_| "DNS response")?;
+    if response[2] & 0x02 != 0 {
+        return Err("truncated DNS response");
+    }
+    Ok(response[3] & 15)
+}
+
+#[test]
+fn dns_samples_require_a_complete_reply_to_the_original_question() {
+    let request = query(1, "example.com", 1);
+    let mut response = request.clone();
+    response[2] |= 0x80;
+    assert_eq!(sample_rcode(&request, &response), Ok(0));
+    response[3] = 3;
+    assert_eq!(sample_rcode(&request, &response), Ok(3));
+    assert!(sample_rcode(&query(1, "example.org", 1), &response).is_err());
+    assert!(sample_rcode(&query(1, "example.com", 28), &response).is_err());
+    assert!(sample_rcode(&request, &response[..12]).is_err());
+    response[2] |= 0x02;
+    assert!(sample_rcode(&request, &response).is_err());
+}
+
 async fn sample_dns(proxy: SocketAddr, servers: &[IpAddr]) -> bool {
     let mut valid = 0;
     let mut domain_connected = 0;
@@ -159,13 +182,7 @@ async fn sample_dns(proxy: SocketAddr, servers: &[IpAddr]) -> bool {
                         };
                         response.get(header..length).ok_or("UDP length")?.to_vec()
                     };
-                    if response.len() < 12
-                        || response[..2] != request[..2]
-                        || response[2] & 0x80 == 0
-                    {
-                        return Err("DNS response");
-                    }
-                    Ok::<_, &str>(response[3] & 15)
+                    sample_rcode(&request, &response)
                 })
                 .await;
                 let rcode = result.as_ref().ok().and_then(|v| v.as_ref().ok()).copied();
