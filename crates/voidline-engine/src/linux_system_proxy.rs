@@ -297,11 +297,18 @@ impl Transaction {
         transaction.journal = Some(Journal {
             version: 1,
             desktop,
-            changes,
+            changes: Vec::with_capacity(changes.len()),
         });
-        transaction.persist()?;
-        let journal = transaction.journal.as_ref().ok_or_else(failed)?;
-        for change in &journal.changes {
+        for change in changes {
+            // Only claim the next key just before writing it. A later key
+            // may independently acquire the desired value during startup.
+            let journal = transaction.journal.as_mut().ok_or_else(failed)?;
+            journal.changes.push(change.clone());
+            if let Err(error) = transaction.persist() {
+                let journal = transaction.journal.as_mut().ok_or_else(failed)?;
+                journal.changes.pop();
+                return Err(error);
+            }
             transaction
                 .backend
                 .write(desktop, &change.key, Some(&change.applied))?;
@@ -712,16 +719,20 @@ mod tests {
     struct FakeBackend {
         values: Mutex<BTreeMap<String, String>>,
         fail_key: Option<String>,
+        edit_on_failure: Option<(&'static str, &'static str)>,
     }
     impl Backend for FakeBackend {
         fn read(&self, _: Desktop, key: &str, _: bool) -> io::Result<Option<String>> {
             Ok(self.values.lock().unwrap().get(key).cloned())
         }
         fn write(&self, _: Desktop, key: &str, value: Option<&str>) -> io::Result<()> {
+            let mut values = self.values.lock().unwrap();
             if self.fail_key.as_deref() == Some(key) {
+                if let Some((name, value)) = self.edit_on_failure {
+                    values.insert(name.into(), value.into());
+                }
                 return Err(failed());
             }
-            let mut values = self.values.lock().unwrap();
             if let Some(value) = value {
                 values.insert(key.into(), value.into());
             } else {
@@ -758,6 +769,7 @@ mod tests {
         let backend = Arc::new(FakeBackend {
             values: Mutex::new(BTreeMap::from([("http.host".into(), "'prior'".into())])),
             fail_key: None,
+            edit_on_failure: None,
         });
         let mut transaction = Transaction::start(
             path.clone(),
@@ -786,6 +798,7 @@ mod tests {
         let backend = Arc::new(FakeBackend {
             values: Mutex::default(),
             fail_key: None,
+            edit_on_failure: None,
         });
         let mut transaction = Transaction::start(
             path.clone(),
@@ -814,6 +827,7 @@ mod tests {
             let backend = Arc::new(FakeBackend {
                 values: Mutex::new(BTreeMap::new()),
                 fail_key: Some(key),
+                edit_on_failure: None,
             });
             assert!(
                 Transaction::start(
@@ -830,12 +844,39 @@ mod tests {
         }
     }
     #[test]
+    fn second_write_failure_preserves_an_external_edit_to_an_unattempted_key() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("journal");
+        let backend = Arc::new(FakeBackend {
+            values: Mutex::new(BTreeMap::from([("http.host".into(), "'prior'".into())])),
+            fail_key: Some("http.port".into()),
+            edit_on_failure: Some(("mode", "'manual'")),
+        });
+        assert!(
+            Transaction::start(
+                path.clone(),
+                Arc::new(TestCipher),
+                backend.clone(),
+                Desktop::Gnome,
+                "127.0.0.1:8080".parse().unwrap()
+            )
+            .is_err()
+        );
+        let values = backend.values.lock().unwrap();
+        assert_eq!(values["http.host"], "'prior'");
+        assert_eq!(values["mode"], "'manual'");
+        assert!(!values.contains_key("http.port"));
+        assert!(!path.exists());
+    }
+
+    #[test]
     fn a_second_engine_cannot_take_over_a_live_proxy_journal() {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("journal");
         let backend = Arc::new(FakeBackend {
             values: Mutex::new(BTreeMap::new()),
             fail_key: None,
+            edit_on_failure: None,
         });
         let transaction = Transaction::start(
             path.clone(),
@@ -948,6 +989,7 @@ mod tests {
                 ("http.host".into(), "'prior'".into()),
             ])),
             fail_key: None,
+            edit_on_failure: None,
         });
         let mut transaction = Transaction::start(
             path.clone(),
