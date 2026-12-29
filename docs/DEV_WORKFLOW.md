@@ -51,6 +51,11 @@ git push --set-upstream origin HEAD
 按每次 push 的最终 SHA 记录运行。一次推送包含多个提交时，中间提交可能没有单独的运行。
 提交频繁时，GitHub 会根据运行器容量排队。调试包只保存在 Actions，不自动发布、部署或使用正式签名密钥。
 
+根目录的 [.env.example](../.env.example) 只列出空的签名变量名。本地需要测试配置时，用
+`install -m 600 .env.example .env` 创建新文件，已有 `.env` 时保留原文件。
+`.env` 由 Git 忽略，应用和调试构建均不自动加载它。正式签名材料只在
+[发布维护流程](RELEASE.md#signing-inputs) 中从加密备份导入 GitHub。
+
 ### Batch history / 集中排查
 
 在相关 Dev 或 Batch regression 运行的 **Summary → Batch history** 查看失败任务和步骤。

@@ -410,6 +410,24 @@ the current `main` commit and signing approval. Draft staging needs a separate
 | `USQUE_ANDROID_KEY_PASSWORD` | Release key password |
 | `LINUX_SIGNING_KEY_BASE64` | Base64 of the fixed Ed25519 PEM key matching the checked-in Linux public key |
 
+Use the empty [template](../.env.example) as the list of names. On the isolated
+release maintenance host, restore the nine values from the encrypted backup
+into a mode-0600 `.env` on a private memory-backed volume outside the checkout.
+Keep Base64 values on a single line. Check all nine names, nonempty values and
+the backed-up identities before importing. An empty template can overwrite
+working credentials. Run from the private volume with shell tracing disabled.
+
+~~~sh
+gh secret set -R kismetpro/Voidline --env release-signing --env-file .env
+gh secret list -R kismetpro/Voidline --env release-signing --json name,updatedAt
+~~~
+
+Discard the temporary volume after import. GitHub returns only metadata.
+When migrating repository secrets, verify all nine environment entries and
+the original identities at the next approved signing before removing the
+repository copies. Repository secrets remain available outside the protected
+environment until removal. Keep signing credentials out of `release-publish`.
+
 These non-secret variables come from the repository or the same environments:
 
 | Name | Required value |

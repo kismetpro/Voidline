@@ -21,10 +21,29 @@
 go.work
 go.work.sum
 
-# env file
+# Local credentials and private connection profiles
 .env
 .env.*
-!.env.example
+!/.env.example
+*.env
+.envrc
+.netrc
+.npmrc
+.pypirc
+.git-credentials
+credentials.json
+service-account*.json
+id_rsa
+id_dsa
+id_ecdsa
+id_ed25519
+*.key
+*.pem
+*.p8
+*.pkcs8
+*.pkcs12
+*.b64
+*.ovpn
 
 # Voidline specific
 /AGENTS.md
@@ -77,7 +96,7 @@ Thumbs.db
 
 # Platform-local build configuration and signing material
 **/android/local.properties
-**/android/key.properties
+key.properties
 **/android/app/src/main/jniLibs/
 **/*.jks
 **/*.keystore
