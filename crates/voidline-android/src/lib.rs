@@ -2171,6 +2171,17 @@ fn apply_profile_command(config_path: &str, request_json: &str) -> Result<String
     }
     let command: AndroidConfigCommand = serde_json::from_str(request_json)
         .map_err(|error| format!("invalid profile-store command: {error}"))?;
+    // Flutter refreshes the catalog with an empty import, including after
+    // reset. It must neither stop a provider job nor consume the migration.
+    let command = match command {
+        AndroidConfigCommand::ImportLegacyProfiles {
+            profiles,
+            active_profile_id,
+        } if profiles.is_empty() && active_profile_id.trim().is_empty() => {
+            AndroidConfigCommand::ListProfiles
+        }
+        other => other,
+    };
     let provider_mutation = matches!(
         &command,
         AndroidConfigCommand::ClearAllData
@@ -6361,6 +6372,17 @@ mod tests {
     fn rust_profile_store_imports_flutter_data_only_once() {
         let directory = tempfile::tempdir().unwrap();
         let config_path = directory.path().join("voidline_config/profiles-v2.json");
+        let path = config_path.to_str().unwrap();
+        let refresh = apply_profile_command(
+            path,
+            r#"{"command":"import_legacy_profiles","profiles":[],"active_profile_id":""}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            refresh,
+            apply_profile_command(path, r#"{"command":"list_profiles"}"#).unwrap()
+        );
+        assert!(!config_path.exists());
         let profile: serde_json::Value = serde_json::from_str(&valid_profile_json()).unwrap();
         let import = serde_json::json!({
             "command": "import_legacy_profiles",

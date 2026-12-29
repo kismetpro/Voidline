@@ -5719,11 +5719,13 @@ impl ControlService {
         } else {
             Some(parse_profile_id(&request.active_profile_id)?)
         };
-        // An already migrated configuration needs no mutation lease. In
-        // particular, background keyring recovery must not serialize this read.
+        // Flutter also sends an empty request to refresh the catalog, even
+        // just after a reset. A read must not consume the one-time migration.
         {
             let config = self.config.read().await;
-            if config.preferences.profiles_migrated_from_flutter {
+            if config.preferences.profiles_migrated_from_flutter
+                || (profiles.is_empty() && active_profile_id.is_none())
+            {
                 return Ok(profile_list_to_proto(&config));
             }
         }
@@ -9539,6 +9541,29 @@ mod tests {
                 .expect("read identity")
                 .is_none()
         );
+    }
+
+    #[tokio::test]
+    async fn empty_catalog_refresh_after_reset_keeps_the_next_migration_available() {
+        let (_dir, _vault, service) = state_audit_fixture();
+        service.clear_all_data(true).await.unwrap();
+        let before = service.store.load().unwrap();
+        assert!(!before.preferences.profiles_migrated_from_flutter);
+        let response = service
+            .handle_payload(control_request::Payload::ImportLegacyProfiles(
+                v1::ImportLegacyProfilesRequest::default(),
+            ))
+            .await
+            .unwrap();
+        let control_response::Payload::ProfileList(catalog) = response else {
+            panic!("missing refreshed catalog");
+        };
+        assert_eq!(
+            catalog.active_profile_id,
+            before.active_profile_id.unwrap().to_string()
+        );
+        assert_eq!(catalog.identity_statuses.len(), 1);
+        assert_eq!(service.store.load().unwrap(), before);
     }
 
     #[tokio::test]
