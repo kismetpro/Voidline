@@ -104,7 +104,11 @@ impl ProviderControl for IsolatedControl {
         _: Arc<dyn CredentialBroker>,
     ) -> Result<Reply, String> {
         if matches!(&request.command, Command::Replace { .. }) {
-            if self.evidence.reject_next_replace.swap(false, Ordering::SeqCst) {
+            if self
+                .evidence
+                .reject_next_replace
+                .swap(false, Ordering::SeqCst)
+            {
                 return Err("isolated_replace_rejected".into());
             }
             let pause = self.evidence.pause_replacement.lock().await.take();
@@ -500,12 +504,23 @@ async fn successful_provider_retry_clears_the_previous_replacement_failure() {
             unreachable!()
         };
         evidence.reject_next_replace.store(true, Ordering::SeqCst);
-        assert!(runtime.replace(&profile, &identity, None, &cancel).await.is_err());
+        assert!(
+            runtime
+                .replace(&profile, &identity, None, &cancel)
+                .await
+                .is_err()
+        );
         assert_eq!(runtime.failure().as_deref(), Some("macos_replace_failed"));
         assert!(runtime.protection_active());
 
-        runtime.replace(&profile, &identity, None, &cancel).await.unwrap();
-        assert_eq!(runtime.session.config_revision, previous.config_revision + 1);
+        runtime
+            .replace(&profile, &identity, None, &cancel)
+            .await
+            .unwrap();
+        assert_eq!(
+            runtime.session.config_revision,
+            previous.config_revision + 1
+        );
         assert!(runtime.failure().is_none());
     }
     service.disconnect_confirmed().await.unwrap();
