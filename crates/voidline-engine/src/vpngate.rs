@@ -17,6 +17,15 @@ pub(crate) struct FetchTask {
     cancellation: CancellationToken,
 }
 
+impl FetchTask {
+    async fn cancel_current(running: &mut Option<Self>) {
+        if let Some(job) = running.take() {
+            job.cancellation.cancel();
+            let _ = job.task.await;
+        }
+    }
+}
+
 #[cfg(any(target_os = "linux", test))]
 fn linux_gate_error(reason: GateFailure, underlay: RuntimeHealth) -> ControlServiceError {
     use voidline_transport::TransportError;
@@ -608,10 +617,7 @@ impl ControlService {
     }
     pub(crate) async fn cancel_gate_refresh(&self) {
         let mut running = self.gate_fetch_task.lock().await;
-        if let Some(job) = running.take() {
-            job.cancellation.cancel();
-            let _ = job.task.await;
-        }
+        FetchTask::cancel_current(&mut running).await;
     }
     pub(crate) async fn list_vpn_gate(
         &self,
@@ -778,7 +784,6 @@ impl ControlService {
                 .map_err(|_| error(DirectoryError::CacheIo))?
                 .map_err(error);
         }
-        self.cancel_gate_refresh().await;
         self.start_gate_job(Some(request)).await
     }
     async fn start_gate_job(
@@ -786,7 +791,11 @@ impl ControlService {
         node_request: Option<NodeRequest>,
     ) -> Result<(), ControlServiceError> {
         let mut running = self.gate_fetch_task.lock().await;
-        if running.as_ref().is_some_and(|job| !job.task.is_finished()) {
+        // Only directory refreshes can coalesce. Keep the slot until the new
+        // node operation has published its ID or admission has failed.
+        if node_request.is_some() {
+            FetchTask::cancel_current(&mut running).await;
+        } else if running.as_ref().is_some_and(|job| !job.task.is_finished()) {
             return Ok(());
         }
         // The normal lifecycle cancels this job before waiting on the lock.

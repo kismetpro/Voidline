@@ -282,6 +282,29 @@ async fn stale_and_malformed_epoch_reject_before_cache_or_worker_mutation() {
 }
 
 #[tokio::test]
+async fn queued_refresh_cannot_take_the_slot_before_node_admission() {
+    let (_directory, service) = fixture();
+    let node = request("", "prepare");
+    let expected = node.operation_id.clone();
+    // Queue both users of the FIFO mutex before unlocking. Observe exactly
+    // what a refresh queued behind the node would see. The empty catalogue
+    // makes preparation stop locally before any configuration download.
+    let slot = service.gate_fetch_task.lock().await;
+    let (result, observed, ()) = tokio::join!(
+        biased;
+        service.vpn_gate_node(node),
+        async {
+            let _slot = service.gate_fetch_task.lock().await;
+            service.gate_directory.node_progress().operation_id
+        },
+        async { drop(slot) },
+    );
+    result.unwrap();
+    service.cancel_gate_refresh().await;
+    assert_eq!(observed, expected);
+}
+
+#[tokio::test]
 async fn queued_cleanup_rechecks_epoch_after_owner_reset_before_cancelling_work() {
     let (_directory, service) = fixture();
     let old = service.settings.lock().await.source_epoch;
