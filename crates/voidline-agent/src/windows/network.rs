@@ -632,7 +632,7 @@ fn select_current_physical_route(
     let mut selected_rank = None;
     for route in routes {
         let interface_luid = luid_value(route.InterfaceLuid);
-        if !managed.physical(interface_luid) || route.Loopback || route.ValidLifetime == 0 {
+        if !managed.physical(interface_luid) || route.Loopback != 0 || route.ValidLifetime == 0 {
             continue;
         }
         let (prefix, _) = ip_from_sockaddr(&route.DestinationPrefix.Prefix)?;
@@ -657,7 +657,7 @@ fn select_current_physical_route(
         let Some(interface) = interfaces.get(&interface_luid).copied().flatten() else {
             continue;
         };
-        if !interface.Connected || interface.InterfaceIndex == 0 || interface.NlMtu == 0 {
+        if interface.Connected == 0 || interface.InterfaceIndex == 0 || interface.NlMtu == 0 {
             continue;
         }
         managed.verify_physical_row(
@@ -2172,7 +2172,7 @@ mod tests {
             Family: family,
             InterfaceLuid: luid(interface_luid),
             InterfaceIndex: interface_luid as u32,
-            Connected: true,
+            Connected: 1,
             NlMtu: 1_500,
             Metric: 10,
             ..MIB_IPINTERFACE_ROW::default()
@@ -2257,7 +2257,7 @@ mod tests {
     #[test]
     fn physical_route_observation_excludes_tun_owned_bypass_and_disconnected_interfaces() {
         let mut loopback = observed_route("203.0.113.9/32", 12, 0);
-        loopback.Loopback = true;
+        loopback.Loopback = u8::MAX;
         let routes = [
             observed_route("128.0.0.0/1", 7, 0),
             observed_route("203.0.113.9/32", 9, 0),
@@ -2281,7 +2281,7 @@ mod tests {
             &owned,
             |interface_luid, family| {
                 let mut interface = observed_interface(interface_luid, family);
-                interface.Connected = interface_luid != 11;
+                interface.Connected = u8::from(interface_luid != 11);
                 Ok(interface)
             },
         )

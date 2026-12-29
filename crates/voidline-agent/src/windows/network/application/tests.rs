@@ -141,7 +141,7 @@ fn existing_routes_duplicate_rows_and_reused_interfaces_deny_a_source_pair() {
         DestinationPrefix: prefix_from_network(net),
         NextHop: sockaddr_from_ip(unspecified(net)),
         ValidLifetime: u32::MAX,
-        Loopback: true,
+        Loopback: 1,
         ..Default::default()
     };
     let valid = [
@@ -174,7 +174,9 @@ fn existing_routes_duplicate_rows_and_reused_interfaces_deny_a_source_pair() {
     assert!(validate_routes(&valid[..1], pair, 11, 7, true).is_err());
     assert!(validate_routes(&[valid[0], valid[1], valid[1]], pair, 11, 7, true).is_err());
     let mut changed = valid;
-    changed[1].Loopback = false;
+    changed[1].Loopback = u8::MAX;
+    assert!(validate_routes(&changed, pair, 11, 7, true).is_ok());
+    changed[1].Loopback = 0;
     assert!(validate_routes(&changed, pair, 11, 7, true).is_err());
 }
 

@@ -53,7 +53,7 @@ pub(super) fn links() -> io::Result<Vec<Link>> {
     };
     let mut result = Vec::new();
     for row in rows {
-        if row.DadState != IpDadStatePreferred || row.SkipAsSource || row.InterfaceIndex == 0 {
+        if row.DadState != IpDadStatePreferred || row.SkipAsSource != 0 || row.InterfaceIndex == 0 {
             continue;
         }
         let Some(address) = ip(&row.Address) else {

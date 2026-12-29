@@ -234,11 +234,11 @@ impl SourceInstallation {
         for family in [AF_INET, AF_INET6] {
             let row = get_interface(self.luid, family)?;
             if row.InterfaceIndex != self.index
-                || row.WeakHostSend
-                || row.WeakHostReceive
-                || row.ForwardingEnabled
-                || !row.Connected
-                || row.DisableDefaultRoutes
+                || row.WeakHostSend != 0
+                || row.WeakHostReceive != 0
+                || row.ForwardingEnabled != 0
+                || row.Connected == 0
+                || row.DisableDefaultRoutes != 0
             {
                 return Err(NetworkError::AdapterIdentity);
             }
@@ -270,7 +270,7 @@ impl SourceInstallation {
         for ip in addresses(self.labels) {
             self.verify_interface()?;
             let mut row = address_row(self.luid, host_network(ip))?;
-            row.SkipAsSource = true;
+            row.SkipAsSource = 1;
             // SAFETY: row contains the verified LUID and one derived host address.
             check("CreateUnicastIpAddressEntry (application)", unsafe {
                 CreateUnicastIpAddressEntry(&row)
@@ -306,7 +306,7 @@ impl SourceInstallation {
             && luid_value(row.InterfaceLuid) == self.luid
             && row.InterfaceIndex == self.index
             && row.OnLinkPrefixLength == host_network(ip).prefix_len()
-            && row.SkipAsSource
+            && row.SkipAsSource != 0
             && row.PrefixOrigin == IpPrefixOriginManual
             && row.SuffixOrigin == IpSuffixOriginManual)
     }
@@ -467,7 +467,7 @@ fn validate_routes(
             || network != host_network(ip)
             || route.InterfaceIndex != index
             || luid_value(route.InterfaceLuid) != luid
-            || !route.Loopback
+            || route.Loopback == 0
         {
             return Err(NetworkError::AddressConflict);
         }
