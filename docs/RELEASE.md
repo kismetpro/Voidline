@@ -392,7 +392,11 @@ previously published tags and records remain immutable.
 
 ## Signing inputs
 
-The `release-signing` environment holds these secrets:
+Both release workflows use the same nine Actions secrets in `release-signing`.
+The `USQUE_ANDROID_` prefix preserves the original GitHub secret names. The APK
+step maps them to `VOIDLINE_ANDROID_` variables for Gradle. Manual builds require
+the current `main` commit and signing approval. Draft staging needs a separate
+`release-publish` approval.
 
 | Name | Meaning |
 | --- | --- |
@@ -400,10 +404,10 @@ The `release-signing` environment holds these secrets:
 | `WINDOWS_SIGNING_PFX_PASSWORD` | PFX password |
 | `MACOS_SIGNING_P12_BASE64` | Base64 of the encrypted project self-signed identity |
 | `MACOS_SIGNING_P12_PASSWORD` | PKCS#12 password |
-| `ANDROID_RELEASE_KEYSTORE_BASE64` | Base64 of the fixed Android release keystore |
-| `ANDROID_RELEASE_STORE_PASSWORD` | Keystore password |
-| `ANDROID_RELEASE_KEY_ALIAS` | Release key alias |
-| `ANDROID_RELEASE_KEY_PASSWORD` | Release key password |
+| `USQUE_ANDROID_KEYSTORE_BASE64` | Base64 of the fixed Android release keystore |
+| `USQUE_ANDROID_STORE_PASSWORD` | Keystore password |
+| `USQUE_ANDROID_KEY_ALIAS` | Release key alias |
+| `USQUE_ANDROID_KEY_PASSWORD` | Release key password |
 | `LINUX_SIGNING_KEY_BASE64` | Base64 of the fixed Ed25519 PEM key matching the checked-in Linux public key |
 
 These non-secret variables come from the repository or the same environments:
@@ -415,7 +419,14 @@ These non-secret variables come from the repository or the same environments:
 
 Keep encrypted offline backups of all four platform signing identities. Pre-1.0 packages use these fixed project identities. A v1.0.0 signing change is a separate release.
 
-The Windows job imports the private identity only into the runner user's personal certificate store. It does not add the certificate to Root or TrustedPublisher. It records the imported identity before checking the fingerprint or locating SignTool, so those failures still reach cleanup. Verification accepts the expected untrusted-root result and checks the DER SHA-256 fingerprint. An `always()` step removes both the certificate and its private key with `-DeleteKey`; its `finally` block deletes the temporary PFX even if certificate removal fails. Cleanup errors fail the job. The workflow never re-signs the official Wintun DLL. The Android job deletes its temporary keystore afterward.
+The Windows job imports the private identity into the runner user's personal
+certificate store, records the thumbprint for cleanup and deletes the temporary
+PFX. Verification accepts the expected untrusted-root result and checks the
+DER SHA-256 fingerprint. An `always()` step removes the certificate and private
+key with `-DeleteKey` and retries PFX cleanup before upload. Cleanup errors fail
+the job. The official Wintun DLL retains its original signature. The signed APK
+step creates a private temporary keystore after dependency resolution and
+removes it on exit, including failed builds.
 
 Android builds verify the Gradle 9.5.1 distribution against its published SHA-256, use the checked-in `app/gradle.lockfile`, and check resolved artifacts against `gradle/verification-metadata.xml`. Updating an Android dependency means reviewing and regenerating both files by hand. CI and release jobs must not use `--write-locks` or `--write-verification-metadata`.
 

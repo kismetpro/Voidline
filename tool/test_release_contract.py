@@ -610,15 +610,39 @@ class ReleaseWorkflowPolicyTests(unittest.TestCase):
         for job in (windows, macos):
             self.assertNotIn("LINUX_SIGNING_KEY", job)
             self.assertIn("name: voidline-connector-", job)
-        # Building the connector must not see the Windows signing identity.
-        build = windows.split("- name: Build the Cloudflare Tunnel connector", 1)[1]
-        build = build.split("- name:", 1)[0]
-        self.assertIn('WINDOWS_SIGNING_PFX_BASE64: ""', build)
-        self.assertIn('WINDOWS_SIGNING_PFX_PASSWORD: ""', build)
+        self.assertLess(
+            windows.index("Remove signing identity from runner"),
+            windows.index("name: voidline-connector-windows"),
+        )
         self.assertLess(
             windows.index("signed connector did not start"),
             windows.index("name: voidline-connector-windows"),
         )
+
+    def test_credentials_are_confined_to_approved_signing_steps(self) -> None:
+        manual_path = Path(__file__).resolve().parents[1] / ".github/workflows/voidline-release.yml"
+        manual = manual_path.read_text(encoding="utf-8")
+        self.assertIn("github.ref == 'refs/heads/main'", manual)
+        self.assertIn("environment: release-publish", manual.split("\n  stage:\n")[1])
+        for workflow in (self.workflow, manual):
+            for name in ("android", "windows", "macos", "linux"):
+                job = workflow.split(f"\n  {name}:\n", 1)[1]
+                job = re.split(r"\n  [\w-]+:\n", job, maxsplit=1)[0]
+                self.assertIn("needs: release-gate", job)
+                if "uses: ./.github/workflows/linux.yml" in job:
+                    continue
+                self.assertIn("environment: release-signing", job)
+                header, *steps = job.split("\n      - ")
+                self.assertNotIn("secrets.", header)
+                protected = [step for step in steps if "secrets." in step]
+                self.assertEqual(len(protected), 1, name)
+                if name == "android":
+                    self.assertEqual(protected[0].count("secrets.USQUE_ANDROID_"), 4)
+                    self.assertIn("source ../../tool/android_release_signing.sh", protected[0])
+                    self.assertNotIn("$GITHUB_ENV", protected[0])
+                if name == "windows":
+                    self.assertIn("Import-PfxCertificate", protected[0])
+                    self.assertIn("Remove-Item -LiteralPath $pfx -Force", protected[0])
 
     def test_signing_batch_retains_per_platform_protection_and_separate_publish(self) -> None:
         for name in ("windows", "android", "macos"):

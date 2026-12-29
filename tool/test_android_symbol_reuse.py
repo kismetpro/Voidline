@@ -24,6 +24,16 @@ SYMBOLS = {f"app.{abi}.symbols" for abi in ("android-arm", "android-arm64", "and
 COMPILER = r"""
 fixture_calls=0
 export VOIDLINE_ANDROID_KEY_ALIAS=fixture
+unset VOIDLINE_ANDROID_KEYSTORE_BASE64
+if [[ $FIXTURE_WORKFLOW == release.yml ]]; then
+  export VOIDLINE_ANDROID_KEYSTORE_BASE64=Zml4dHVyZQ==
+  export VOIDLINE_ANDROID_STORE_PASSWORD=fixture-store
+  export VOIDLINE_ANDROID_KEY_PASSWORD=fixture-password
+  case "$FIXTURE_MODE" in
+    missing-password) unset VOIDLINE_ANDROID_KEY_PASSWORD ;;
+    invalid-store) VOIDLINE_ANDROID_KEYSTORE_BASE64='Zml4!' ;;
+  esac
+fi
 openssl() { printf '%s\n' 'fixture-only'; }
 keytool() {
   test "$VOIDLINE_ANDROID_STORE_PASSWORD" = fixture-only
@@ -32,6 +42,8 @@ keytool() {
   touch "$VOIDLINE_ANDROID_KEYSTORE"
 }
 flutter() {
+  test -f "$VOIDLINE_ANDROID_KEYSTORE"
+  test -z "${VOIDLINE_ANDROID_KEYSTORE_BASE64+x}"
   fixture_calls=$((fixture_calls + 1))
   local output=''
   for argument in "$@"; do
@@ -73,15 +85,29 @@ class AndroidSymbolReuseTests(unittest.TestCase):
                 "-c",
                 COMPILER + workflow_script(filename, WORKFLOWS[filename]),
             ],
-            cwd=root,
-            env={**os.environ, "RUNNER_TEMP": root.as_posix(), "FIXTURE_MODE": mode},
+            cwd=ROOT / "apps/voidline_gui",
+            env={
+                **os.environ,
+                "RUNNER_TEMP": root.as_posix(),
+                "FIXTURE_MODE": mode,
+                "FIXTURE_WORKFLOW": filename,
+            },
             capture_output=True,
             text=True,
             timeout=30,
             check=False,
         )
         self.assertFalse((root / "voidline-build-only.jks").exists())
+        self.assertFalse(list(root.glob("voidline-release.*")))
         return root, result
+
+    def test_bad_release_inputs_stop_before_compilation(self):
+        for mode in ("missing-password", "invalid-store"):
+            with self.subTest(mode=mode):
+                root, result = self.run_workflow("release.yml", mode)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertFalse((root / "compiler-inputs.txt").exists())
+                self.assertNotIn("fixture-store", result.stdout + result.stderr)
 
     def test_reuse_keeps_both_symbol_snapshots_and_excludes_other_files(self):
         for filename in WORKFLOWS:

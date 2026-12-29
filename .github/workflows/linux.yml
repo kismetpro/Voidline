@@ -21,6 +21,7 @@ env:
 jobs:
   packages:
     name: Linux ${{ matrix.architecture }} AppImage deb rpm
+    if: ${{ !inputs.release || (github.repository == 'kismetpro/Voidline' && github.event_name == 'push' && github.ref_type == 'tag') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 180
     environment: ${{ inputs.release && 'release-signing' || '' }}

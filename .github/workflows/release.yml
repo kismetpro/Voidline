@@ -33,6 +33,7 @@ jobs:
 
   release-gate:
     name: Validate protected release inputs
+    if: github.repository == 'kismetpro/Voidline'
     runs-on: ubuntu-24.04
     permissions:
       actions: read
@@ -143,8 +144,6 @@ jobs:
       # The patched Windows engine and its framework must be upgraded together.
       FLUTTER_COMMIT: 84fc5cbb223bc12f83d65b647ff8a56caf779ffd
       FLUTTER_VERSION: 3.44.7
-      WINDOWS_SIGNING_PFX_BASE64: ${{ secrets.WINDOWS_SIGNING_PFX_BASE64 }}
-      WINDOWS_SIGNING_PFX_PASSWORD: ${{ secrets.WINDOWS_SIGNING_PFX_PASSWORD }}
       WINDOWS_SIGNER_SHA256: ${{ vars.WINDOWS_SIGNER_SHA256 }}
       WINDOWS_TIMESTAMP_URL: http://timestamp.digicert.com
     steps:
@@ -157,9 +156,6 @@ jobs:
       - name: Install pinned Python
         id: python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        env:
-          WINDOWS_SIGNING_PFX_BASE64: ""
-          WINDOWS_SIGNING_PFX_PASSWORD: ""
         with:
           python-version: "3.12.10"
 
@@ -194,18 +190,12 @@ jobs:
 
       - name: Install Go for the Cloudflare Tunnel connector
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        env:
-          WINDOWS_SIGNING_PFX_BASE64: ""
-          WINDOWS_SIGNING_PFX_PASSWORD: ""
         with:
           go-version: '1.27.5'
           cache: false
 
       - name: Build the Cloudflare Tunnel connector
         shell: pwsh
-        env:
-          WINDOWS_SIGNING_PFX_BASE64: ""
-          WINDOWS_SIGNING_PFX_PASSWORD: ""
         run: |
           $directory = Join-Path $env:RUNNER_TEMP "connector"
           New-Item -ItemType Directory -Path $directory | Out-Null
@@ -217,8 +207,6 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          WINDOWS_SIGNING_PFX_BASE64: ""
-          WINDOWS_SIGNING_PFX_PASSWORD: ""
         run: |
           python tool/flutter_windows_engine.py verify-framework "$env:VOIDLINE_FLUTTER_ROOT"
           if ($LASTEXITCODE -ne 0) { throw "Flutter framework and engine recipe differ." }
@@ -300,6 +288,9 @@ jobs:
 
       - name: Import protected signing identity
         shell: pwsh
+        env:
+          WINDOWS_SIGNING_PFX_BASE64: ${{ secrets.WINDOWS_SIGNING_PFX_BASE64 }}
+          WINDOWS_SIGNING_PFX_PASSWORD: ${{ secrets.WINDOWS_SIGNING_PFX_PASSWORD }}
         run: |
           if (
             [string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_PFX_BASE64) -or
@@ -334,6 +325,7 @@ jobs:
           # Record cleanup state before fingerprint or SignTool checks can fail.
           "VOIDLINE_CERT_THUMBPRINT=$($certificate.Thumbprint)" |
             Out-File $env:GITHUB_ENV -Append
+          Remove-Item -LiteralPath $pfx -Force
 
           $sha = [Security.Cryptography.SHA256]::Create()
           try {
@@ -364,7 +356,6 @@ jobs:
             Select-Object -First 1
           if ($null -eq $signTool) { throw "SignTool was not found." }
 
-          "VOIDLINE_PFX_PATH=$pfx" | Out-File $env:GITHUB_ENV -Append
           "VOIDLINE_SIGNTOOL=$($signTool.FullName)" |
             Out-File $env:GITHUB_ENV -Append
 
@@ -404,9 +395,6 @@ jobs:
 
       - name: Sign the connector and check that it still starts
         shell: pwsh
-        env:
-          WINDOWS_SIGNING_PFX_BASE64: ""
-          WINDOWS_SIGNING_PFX_PASSWORD: ""
         run: |
           $connector = Join-Path $env:RUNNER_TEMP "connector/voidline-connector-windows-${{ matrix.variant }}.exe"
           & $env:VOIDLINE_SIGNTOOL sign `
@@ -423,14 +411,6 @@ jobs:
             -AllowPinnedUntrustedRoot | Out-Null
           python companions/cloudflared/check.py $connector
           if ($LASTEXITCODE -ne 0) { throw "The signed connector did not start." }
-
-      - name: Keep the signed connector for the job that signs all six package headers
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: voidline-connector-windows-${{ matrix.variant }}
-          path: ${{ runner.temp }}/connector
-          if-no-files-found: error
-          retention-days: 14
 
       - name: Build, inspect, and ICE-validate MSI language set
         shell: pwsh
@@ -571,24 +551,6 @@ jobs:
             -VerifyAuthenticode `
             -AllowPinnedUntrustedRoot | Out-Null
 
-      - name: Attest Windows build provenance
-        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
-        with:
-          subject-path: |
-            ${{ runner.temp }}/windows-release/*.msi
-            ${{ runner.temp }}/windows-release/*.exe
-            ${{ runner.temp }}/flutter-symbol-archives/windows-engine-${{ matrix.variant }}/engine-restore.json
-
-      - name: Upload signed Windows release candidate
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: voidline-release-windows-${{ matrix.variant }}
-          path: |
-            ${{ runner.temp }}/windows-release/*.msi
-            ${{ runner.temp }}/windows-release/*.exe
-          if-no-files-found: error
-          retention-days: 14
-
       - name: Remove signing identity from runner
         if: always()
         shell: pwsh
@@ -609,6 +571,32 @@ jobs:
             }
           }
 
+      - name: Keep the signed connector for the job that signs all six package headers
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: voidline-connector-windows-${{ matrix.variant }}
+          path: ${{ runner.temp }}/connector
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Attest Windows build provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            ${{ runner.temp }}/windows-release/*.msi
+            ${{ runner.temp }}/windows-release/*.exe
+            ${{ runner.temp }}/flutter-symbol-archives/windows-engine-${{ matrix.variant }}/engine-restore.json
+
+      - name: Upload signed Windows release candidate
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: voidline-release-windows-${{ matrix.variant }}
+          path: |
+            ${{ runner.temp }}/windows-release/*.msi
+            ${{ runner.temp }}/windows-release/*.exe
+          if-no-files-found: error
+          retention-days: 14
+
   android:
     name: Android and Android TV
     needs: release-gate
@@ -621,10 +609,6 @@ jobs:
       attestations: write
       artifact-metadata: write
     env:
-      VOIDLINE_ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
-      VOIDLINE_ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_STORE_PASSWORD }}
-      VOIDLINE_ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
-      VOIDLINE_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
       ANDROID_SIGNER_SHA256: ${{ vars.ANDROID_SIGNER_SHA256 }}
     steps:
       - name: Checkout exact tag
@@ -669,25 +653,6 @@ jobs:
             "ndk;29.0.14206865" \
             "cmake;3.22.1"
 
-      - name: Restore protected Android signing identity
-        shell: bash
-        run: |
-          set -euo pipefail
-          for value in \
-            "$VOIDLINE_ANDROID_KEYSTORE_BASE64" \
-            "$VOIDLINE_ANDROID_STORE_PASSWORD" \
-            "$VOIDLINE_ANDROID_KEY_ALIAS" \
-            "$VOIDLINE_ANDROID_KEY_PASSWORD"; do
-            test -n "$value" || {
-              echo "::error::Protected Android signing secrets are missing."
-              exit 1
-            }
-          done
-          keystore="$RUNNER_TEMP/voidline-release.keystore"
-          printf '%s' "$VOIDLINE_ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore"
-          chmod 600 "$keystore"
-          echo "VOIDLINE_ANDROID_KEYSTORE=$keystore" >> "$GITHUB_ENV"
-
       - name: Resolve locked Flutter packages
         working-directory: apps/voidline_gui
         run: flutter --suppress-analytics pub get --enforce-lockfile
@@ -696,8 +661,14 @@ jobs:
         working-directory: apps/voidline_gui
         env:
           VOIDLINE_ANDROID_ABI: all
+          VOIDLINE_ANDROID_KEYSTORE_BASE64: ${{ secrets.USQUE_ANDROID_KEYSTORE_BASE64 }}
+          VOIDLINE_ANDROID_STORE_PASSWORD: ${{ secrets.USQUE_ANDROID_STORE_PASSWORD }}
+          VOIDLINE_ANDROID_KEY_ALIAS: ${{ secrets.USQUE_ANDROID_KEY_ALIAS }}
+          VOIDLINE_ANDROID_KEY_PASSWORD: ${{ secrets.USQUE_ANDROID_KEY_PASSWORD }}
+          GRADLE_OPTS: -Dorg.gradle.daemon=false -Dorg.gradle.caching=false -Dorg.gradle.configuration-cache=false
         run: |
           set -euo pipefail
+          source ../../tool/android_release_signing.sh
           symbol_root="$RUNNER_TEMP/flutter-symbols-android"
           mkdir -p "$symbol_root/split" "$symbol_root/universal"
           # Keep the compiler input path stable so packaging can reuse AOT work.
@@ -866,13 +837,6 @@ jobs:
           path: ${{ runner.temp }}/android-release/*.apk
           if-no-files-found: error
           retention-days: 14
-
-      - name: Remove Android signing material
-        if: always()
-        run: |
-          if [[ -n "${VOIDLINE_ANDROID_KEYSTORE:-}" && -f "$VOIDLINE_ANDROID_KEYSTORE" ]]; then
-            rm -f -- "$VOIDLINE_ANDROID_KEYSTORE"
-          fi
 
   macos:
     name: macOS ${{ matrix.arch }}
