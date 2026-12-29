@@ -489,6 +489,91 @@ void main() {
     },
   );
 
+  for (final delayed in ['start_probe', 'cancel_probe', 'remote']) {
+    test('deleting a subscription retires its $delayed probe', () async {
+      final engine = SubscriptionTestEngine();
+      addTearDown(engine.closeEvents);
+      if (delayed == 'remote') {
+        engine.activeProbeId = 'remote-probe';
+        engine.activeProbeSubId = 'sub-free-a';
+      }
+      final pending = Completer<Map<String, Object?>>();
+      final controller = EndpointSubscriptionsController((request) async {
+        if (request['action'] == delayed) return pending.future;
+        if (request['action'] == 'delete') {
+          engine.subscriptions.removeWhere((sub) => sub['id'] == request['id']);
+          return engine.catalogPayload();
+        }
+        return engine.endpointSubscriptionCommand(request);
+      });
+      addTearDown(controller.dispose);
+      controller.setCapabilities(await engine.getCapabilities());
+      await controller.refresh();
+      Future<void>? cancel;
+      final start = delayed == 'remote'
+          ? null
+          : controller.startProbe('sub-free-a');
+      final probeId = controller.runningProbeId;
+      expect(probeId, isNotNull);
+      if (delayed == 'cancel_probe') {
+        await start;
+        cancel = controller.cancelProbe();
+      }
+      final beforeDelete = engine.catalogPayload();
+      final deleted = await controller.deleteSubscription(
+        id: 'sub-free-a',
+        expectedRevision: 'rev-1',
+      );
+      expect(deleted.ok, isTrue);
+      expect(controller.probeRunning, isFalse);
+      pending.complete(beforeDelete);
+      await start;
+      await cancel;
+      expect(controller.catalog?.byId('sub-free-a'), isNull);
+      expect(controller.catalog?.byId('sub-free-b'), isNotNull);
+      for (final state in ['running', 'cancelled']) {
+        controller.acceptProbeProgress({
+          'probe_id': probeId,
+          'subscription_id': 'sub-free-a',
+          'state': state,
+          'results': [
+            {'endpoint_id': 'ep-1', 'status': 'reachable', 'rtt_ms': 23},
+          ],
+        });
+        expect(controller.probeRunning, isFalse);
+        expect(controller.activeProbeProgress, isNull);
+        expect(controller.probeResultsFor('sub-free-a'), isEmpty);
+      }
+    });
+  }
+
+  test('deleting another subscription preserves a pending probe', () async {
+    final engine = SubscriptionTestEngine();
+    addTearDown(engine.closeEvents);
+    final pending = Completer<Map<String, Object?>>();
+    final controller = EndpointSubscriptionsController((request) async {
+      if (request['action'] == 'start_probe') return pending.future;
+      if (request['action'] == 'delete') {
+        engine.subscriptions.removeWhere((sub) => sub['id'] == request['id']);
+      }
+      return engine.catalogPayload();
+    });
+    addTearDown(controller.dispose);
+    controller.setCapabilities(await engine.getCapabilities());
+    await controller.refresh();
+    final start = controller.startProbe('sub-free-b');
+    final previous = engine.catalogPayload();
+    final deleted = await controller.deleteSubscription(
+      id: 'sub-free-a',
+      expectedRevision: 'rev-1',
+    );
+    expect(deleted.ok, isTrue);
+    pending.complete(previous);
+    await start;
+    expect(controller.catalog?.byId('sub-free-a'), isNull);
+    expect(controller.runningProbeSubscriptionId, 'sub-free-b');
+  });
+
   for (final delayed in ['start_probe', 'cancel_probe']) {
     test('late $delayed preserves a probe after an account switch', () async {
       final pending = Completer<Map<String, Object?>>();

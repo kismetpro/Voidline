@@ -421,11 +421,23 @@ class EndpointSubscriptionsController extends ChangeNotifier {
           'id': id,
           'expected_revision': expectedRevision,
         });
-        _probeResults.remove(id);
-        if (activeProbeProgress?.subscriptionId == id) {
-          activeProbeProgress = null;
-        }
+        final previous = catalog;
         _acceptCatalog(reply, expectedGen: gen);
+        // The event stream and probe replies can trail the delete reply.
+        // A draining remote probe may be visible in either snapshot.
+        _probeResults.remove(id);
+        for (final snapshot in [previous, catalog]) {
+          if (snapshot?.activeProbeId case final probeId?
+              when snapshot?.activeProbeSubscriptionId == id) {
+            _retireProbe(probeId);
+          }
+        }
+        if (activeProbeProgress case final progress?
+            when progress.subscriptionId == id) {
+          _retireProbe(progress.probeId);
+          activeProbeProgress = null;
+          lastProbeErrorCode = null;
+        }
         if (onMutationApplied != null && gen == _generation && !_disposed) {
           // The Engine has confirmed the mutation. Refreshing accounts,
           // settings and scenes must not keep the control busy: on Android
@@ -617,6 +629,7 @@ class EndpointSubscriptionsController extends ChangeNotifier {
     final gen = _generation;
     final probeId = _newUuidV4();
     final revision = ++_probeRevision;
+    final beforeStart = catalog;
     _pendingProbeStartId = probeId;
     // The Engine replaces a running probe; its late events are stale.
     if (runningProbeId case final previous?) _retireProbe(previous);
@@ -656,7 +669,9 @@ class EndpointSubscriptionsController extends ChangeNotifier {
       });
       // A paged reply can still describe the previous account after a
       // replacement probe has started. Its catalogue would retire that probe.
-      if (revision == _probeRevision && !_retiredProbeIds.contains(probeId)) {
+      if (revision == _probeRevision &&
+          !_retiredProbeIds.contains(probeId) &&
+          identical(catalog, beforeStart)) {
         _acceptCatalog(reply, expectedGen: gen);
       }
       _notify();
@@ -684,6 +699,7 @@ class EndpointSubscriptionsController extends ChangeNotifier {
     if (probeId == null) return;
     final gen = _generation;
     final revision = ++_probeRevision;
+    final beforeCancel = catalog;
     // Even if the request fails, this probe is no longer shown as running.
     _retireProbe(probeId);
     try {
@@ -691,7 +707,9 @@ class EndpointSubscriptionsController extends ChangeNotifier {
         'action': 'cancel_probe',
         'probe_id': probeId,
       });
-      if (revision == _probeRevision) _acceptCatalog(reply, expectedGen: gen);
+      if (revision == _probeRevision && identical(catalog, beforeCancel)) {
+        _acceptCatalog(reply, expectedGen: gen);
+      }
     } on Object {
       // Cancellation is best-effort.
     } finally {
