@@ -2049,12 +2049,7 @@ impl ControlService {
             }
         }
         let mut snapshot = state.snapshot().clone();
-        if snapshot.phase == ConnectionPhase::Disconnected
-            && self
-                .disconnect_owners
-                .try_lock()
-                .map_or(true, |owners| !owners.is_empty())
-        {
+        if snapshot.phase == ConnectionPhase::Disconnected && self.has_shutdown_owner() {
             snapshot.phase = ConnectionPhase::Disconnecting;
         }
         #[cfg(target_os = "linux")]
@@ -2088,11 +2083,8 @@ impl ControlService {
         {
             // A reconnect can still own the old proxy lease while its shutdown
             // worker restores preferences.
-            let handoff_cleanup = snapshot.phase == ConnectionPhase::Reconnecting
-                && self
-                    .disconnect_owners
-                    .try_lock()
-                    .map_or(true, |owners| !owners.is_empty());
+            let handoff_cleanup =
+                snapshot.phase == ConnectionPhase::Reconnecting && self.has_shutdown_owner();
             let orphan = data_plane.is_none() && !replacing && !handoff_cleanup;
             drop(state);
             drop(data_plane);
@@ -3854,8 +3846,8 @@ impl ControlService {
                 }
             }
         }
-        #[cfg(all(target_os = "linux", not(test)))]
-        if retry_cleanup && self.disconnect_owners.lock().await.is_empty() {
+        #[cfg(target_os = "linux")]
+        if retry_cleanup && !self.has_shutdown_owner() {
             self.recover_linux_orphan_on_disconnect().await?;
         }
         // Auxiliary failures must never prevent the actual stop.
