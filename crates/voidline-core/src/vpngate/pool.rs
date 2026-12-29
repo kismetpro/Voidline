@@ -512,10 +512,7 @@ impl CatalogueStore {
         if !approved_url(source) {
             return Err(DirectoryError::InvalidDirectory);
         }
-        if let Ok(Some((previous, ..))) = self.load_pool() {
-            pool.index.not_older_than(&previous.index)?;
-        }
-        atomic_json(
+        let file = stage_json(
             &self.directory.join("pool-cache.json"),
             &PoolCache {
                 version: 2,
@@ -526,6 +523,25 @@ impl CatalogueStore {
                 fetched_at_unix_ms: time,
                 skip_raw,
             },
-        )
+        )?;
+        self.publish_pool(&pool.index, file)
+    }
+
+    pub(super) fn publish_pool(
+        &self,
+        index: &PoolIndex,
+        file: tempfile::NamedTempFile,
+    ) -> Result<(), DirectoryError> {
+        // Manual and automatic refreshes have separate downloader locks.
+        // Serialize the final comparison and rename across both writers.
+        let _writer = favorites::STORE_WRITE
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        if let Ok(Some((previous, ..))) = self.load_pool() {
+            index.not_older_than(&previous.index)?;
+        }
+        file.persist(self.directory.join("pool-cache.json"))
+            .map_err(|_| DirectoryError::CacheIo)?;
+        Ok(())
     }
 }

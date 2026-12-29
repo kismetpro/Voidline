@@ -786,6 +786,15 @@ fn bounded_read(path: &Path, max: usize) -> std::io::Result<Vec<u8>> {
     Ok(bytes)
 }
 fn atomic_json(path: &Path, value: &impl Serialize) -> Result<(), DirectoryError> {
+    stage_json(path, value)?
+        .persist(path)
+        .map_err(|_| DirectoryError::CacheIo)?;
+    Ok(())
+}
+fn stage_json(
+    path: &Path,
+    value: &impl Serialize,
+) -> Result<tempfile::NamedTempFile, DirectoryError> {
     let parent = path.parent().ok_or(DirectoryError::CacheIo)?;
     std::fs::create_dir_all(parent).map_err(|_| DirectoryError::CacheIo)?;
     let mut file = tempfile::NamedTempFile::new_in(parent).map_err(|_| DirectoryError::CacheIo)?;
@@ -793,6 +802,5 @@ fn atomic_json(path: &Path, value: &impl Serialize) -> Result<(), DirectoryError
     file.flush()
         .and_then(|_| file.as_file().sync_all())
         .map_err(|_| DirectoryError::CacheIo)?;
-    file.persist(path).map_err(|_| DirectoryError::CacheIo)?;
-    Ok(())
+    Ok(file)
 }
