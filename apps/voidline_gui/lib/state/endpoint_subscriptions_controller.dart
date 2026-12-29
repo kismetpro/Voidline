@@ -458,6 +458,22 @@ class EndpointSubscriptionsController extends ChangeNotifier {
     });
   }
 
+  void _acceptDownloadCatalog(
+    int generation,
+    EndpointSubscriptionCatalog? previous,
+    Map<String, Object?> reply,
+  ) {
+    if (_disposed || generation != _generation) return;
+    // Downloads run outside the mutation queue. Their replies can include
+    // a subscription already deleted by a faster command. Read back the
+    // current catalog so we also retain any newly downloaded endpoints.
+    if (!identical(catalog, previous)) {
+      observeSettings();
+      return;
+    }
+    _acceptCatalog(reply, expectedGen: generation);
+  }
+
   Future<({bool ok, String? errorCode})> refreshSubscription(String id) async {
     if (_disposed || !supported) {
       return (ok: false, errorCode: 'SUBSCRIPTION_UNAVAILABLE');
@@ -466,12 +482,13 @@ class EndpointSubscriptionsController extends ChangeNotifier {
     _localRefreshingIds.add(id);
     errorCode = null;
     _notify();
+    final previous = catalog;
     try {
       final reply = await _dispatch(gen, <String, Object?>{
         'action': 'refresh',
         'id': id,
       });
-      _acceptCatalog(reply, expectedGen: gen);
+      _acceptDownloadCatalog(gen, previous, reply);
       return (ok: true, errorCode: null);
     } on Object catch (error) {
       final code = _errorCode(error);
@@ -488,13 +505,13 @@ class EndpointSubscriptionsController extends ChangeNotifier {
   Future<void> cancelRefresh(String id) async {
     if (_disposed || !supported) return;
     final gen = _generation;
+    final previous = catalog;
     try {
       final reply = await _dispatch(gen, <String, Object?>{
         'action': 'cancel_refresh',
         'id': id,
       });
-      // A reply from before Clear All Data must not restore that catalogue.
-      _acceptCatalog(reply, expectedGen: gen);
+      _acceptDownloadCatalog(gen, previous, reply);
     } on Object {
       // Cancellation is best-effort.
     } finally {

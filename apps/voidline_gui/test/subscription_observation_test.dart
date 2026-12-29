@@ -178,6 +178,43 @@ void main() {
     },
   );
 
+  for (final delayed in ['refresh', 'cancel_refresh']) {
+    test('a late $delayed reply cannot undo a subscription deletion', () async {
+      final engine = SubscriptionTestEngine();
+      addTearDown(engine.closeEvents);
+      final pending = Completer<Map<String, Object?>>();
+      final controller = EndpointSubscriptionsController((request) async {
+        if (request['action'] == delayed) return pending.future;
+        if (request['action'] == 'delete') {
+          engine.subscriptions.removeWhere((sub) => sub['id'] == request['id']);
+        }
+        return engine.catalogPayload();
+      })..setCapabilities(_supported);
+      addTearDown(controller.dispose);
+      await controller.refresh();
+      final older = engine.catalogPayload();
+      final download = delayed == 'refresh'
+          ? controller.refreshSubscription('sub-free-b')
+          : controller.cancelRefresh('sub-free-b');
+      final deleted = await controller.deleteSubscription(
+        id: 'sub-free-a',
+        expectedRevision: 'rev-1',
+      );
+      expect(deleted.ok, isTrue);
+      final seen = <String?>[];
+      controller.addListener(() {
+        seen.add(controller.catalog?.byId('sub-free-a')?.id);
+      });
+      engine.subscriptions.first['revision'] = 'rev-2';
+      pending.complete(older);
+      await download;
+      await Future<void>.delayed(Duration.zero);
+      expect(seen, isNotEmpty);
+      expect(seen, isNot(contains('sub-free-a')));
+      expect(controller.catalog?.byId('sub-free-b')?.revision, 'rev-2');
+    });
+  }
+
   test(
     'capability loss retires the old result and queued observation',
     () async {
