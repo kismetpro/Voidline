@@ -195,6 +195,25 @@ jobs:
           python -m unittest discover -s tool -p "test_check_repository_policy.py" -v
           python -m unittest discover -s tool -p "test_check_openvpn_sources.py" -v
 
+  macos-engine:
+    name: Rust · macOS Engine fixtures
+    needs: plan
+    if: github.event_name == 'workflow_dispatch' && inputs.rust == 'test' && inputs.focus == 'voidline-engine'
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-rust
+        with:
+          scope: macos-engine-tests
+      - name: Test isolated macOS Agent, provider, IPC and logging fixtures
+        run: |
+          cargo test --locked -p voidline-engine --lib -- \
+            macos_agent:: macos_agent_runtime:: macos_ipc:: macos_parity_tests:: \
+            macos_rpc:: macos_runtime:: logging::tests::
+
   rust:
     name: Rust · ${{ matrix.task }}
     needs: plan
@@ -471,7 +490,7 @@ jobs:
           esac
 
   batch-report:
-    needs: [plan, policy, rust, flutter, windows-goldens, android, gate]
+    needs: [plan, policy, rust, macos-engine, flutter, windows-goldens, android, gate]
     if: >-
       always() && !cancelled() && !github.event.deleted &&
       ((github.event_name == 'push' && startsWith(github.ref, 'refs/heads/batch/') &&

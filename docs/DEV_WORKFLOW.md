@@ -170,6 +170,8 @@ leaves the hosted run active.
   default branch. On the default branch it uses the previous commit.
 - `rust` accepts `check`, `clippy`, `test`, `build` and `format`. Use `focus`
   with one Rust package or one Flutter test file and only one test type.
+  `rust=test focus=voidline-engine` runs the Linux package tests and a parallel
+  macOS job for isolated Agent, provider, IPC, parity and logging fixtures.
 - `cloud_build=true` runs a Rust debug build and Linux preview in parallel.
   Inspect `rust-debug-linux-x64` for helpers and compiler timings and
   `linux-preview` for a screenshot, process log and debug bundle. The hosted

@@ -152,6 +152,18 @@ class CloudTaskTests(unittest.TestCase):
 
 
 class CloudWorkflowTests(unittest.TestCase):
+    def test_focused_engine_tests_include_native_macos_fixtures(self):
+        workflow = (WORKFLOWS / "dev.yml").read_text()
+        job = workflow.split("\n  macos-engine:\n", 1)[1].split("\n  rust:", 1)[0]
+        self.assertIn("github.event_name == 'workflow_dispatch'", job)
+        self.assertIn("inputs.rust == 'test' && inputs.focus == 'voidline-engine'", job)
+        self.assertIn("runs-on: macos-", job)
+        self.assertIn("cargo test --locked -p voidline-engine --lib", job)
+        self.assertIn("macos_runtime::", job)
+        self.assertIn("logging::tests::", job)
+        self.assertIn("persist-credentials: false", job)
+        self.assertNotIn("secrets.", job)
+
     def test_patch_version_job_only_uploads_workspace_inputs(self):
         workflow = (WORKFLOWS / "dev.yml").read_text()
         job = workflow.split("\n  prepare-patch-release:\n", 1)[1]
