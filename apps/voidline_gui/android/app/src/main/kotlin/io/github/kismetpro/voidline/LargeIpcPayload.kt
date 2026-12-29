@@ -118,6 +118,16 @@ internal object LargeIpcPayload {
         handoffs.forEach { it.file.delete() }
     }
 
+    /** Reject a delivered request without loading its potentially large string. */
+    fun discardString(
+        directory: File,
+        key: String,
+        getExtra: (String) -> String?,
+    ) {
+        val name = getExtra(key + NAME_SUFFIX) ?: return
+        if (namePattern.matches(name)) File(directory, name).delete()
+    }
+
     /**
      * Puts [value] inline or as a handoff. The caller must [discard] the
      * returned handoff if the message is never delivered.
