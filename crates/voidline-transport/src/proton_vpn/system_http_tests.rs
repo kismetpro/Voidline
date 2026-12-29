@@ -148,7 +148,10 @@ async fn peer_with_timeout(
         let Ok(mut tls) = tokio_rustls::TlsAcceptor::from(config).accept(socket).await else {
             return Vec::new();
         };
-        assert_eq!(tls.get_ref().1.alpn_protocol(), Some(b"http/1.1".as_slice()));
+        assert_eq!(
+            tls.get_ref().1.alpn_protocol(),
+            Some(b"http/1.1".as_slice())
+        );
         let mut input = Vec::new();
         while input.len() < 4096 && !input.windows(4).any(|chunk| chunk == b"\r\n\r\n") {
             let mut byte = [0];

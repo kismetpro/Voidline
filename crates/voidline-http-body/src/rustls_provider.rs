@@ -52,7 +52,10 @@ mod tests {
     #[test]
     fn reqwest_uses_explicit_tls_and_advertises_both_http_versions() {
         let config = super::http_client_config().unwrap();
-        assert_eq!(config.alpn_protocols, [b"h2".to_vec(), b"http/1.1".to_vec()]);
+        assert_eq!(
+            config.alpn_protocols,
+            [b"h2".to_vec(), b"http/1.1".to_vec()]
+        );
         super::http_client_builder().unwrap().build().unwrap();
         assert!(webpki_client_config().unwrap().alpn_protocols.is_empty());
     }

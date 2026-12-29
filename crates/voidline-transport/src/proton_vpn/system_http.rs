@@ -40,7 +40,8 @@ fn builder(mut tls: rustls::ClientConfig) -> ClientBuilder {
 
 impl SystemHttp {
     pub fn new() -> Result<Self, Failure> {
-        let tls = crate::webpki_client_config().map_err(|_| Failure::new("api_transport_failed"))?;
+        let tls =
+            crate::webpki_client_config().map_err(|_| Failure::new("api_transport_failed"))?;
         Ok(Self {
             client: builder(tls)
                 .build()
