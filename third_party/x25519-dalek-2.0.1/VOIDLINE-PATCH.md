@@ -9,7 +9,9 @@ included. The illustrative image from the package archive is omitted.
 [Upstream source](https://github.com/dalek-cryptography/curve25519-dalek/tree/4ac84dd0668b1d2e51654fcdffe4ae6a687bef00/x25519-dalek)
 
 Voidline changes the normalized `Cargo.toml` dependency constraint to
-`curve25519-dalek = "=5.1.0"`, the release that fixes RUSTSEC-2026-0620.
+`curve25519-dalek = "~5.1.0"`. The lower bound includes the fix for
+RUSTSEC-2026-0620. Both manifests allow 5.1 patch releases, with the
+reviewed version pinned in the workspace lockfile.
 Voidline and BoringTun's X25519 wrapper resolve to this single Curve25519 version
 while keeping BoringTun's X25519 2.x API and `rand_core` 0.6 integration.
 The wrapper's key generation, zeroization, and cryptographic source remain

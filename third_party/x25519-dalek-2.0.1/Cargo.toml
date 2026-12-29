@@ -61,7 +61,7 @@ name = "x25519"
 harness = false
 
 [dependencies.curve25519-dalek]
-version = "=5.1.0"
+version = "~5.1.0"
 default-features = false
 
 [dependencies.rand_core]

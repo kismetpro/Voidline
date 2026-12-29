@@ -807,7 +807,7 @@ The explicit clear-all-data workflow removes these objects after disconnecting.
 | Component | Pin / purpose | License |
 | --- | --- | --- |
 | [BoringTun](https://docs.rs/crate/boringtun/0.7.1) | `=0.7.1`, Rust protocol API, default features disabled | BSD-3-Clause |
-| [X25519 Dalek](../third_party/x25519-dalek-2.0.1/VOIDLINE-PATCH.md) | `2.0.1` wrapper with a manifest-only override to resolve `curve25519-dalek =5.1.0` | BSD-3-Clause |
+| [X25519 Dalek](../third_party/x25519-dalek-2.0.1/VOIDLINE-PATCH.md) | `2.0.1` wrapper with a manifest-only override to resolve `curve25519-dalek ~5.1.0` | BSD-3-Clause |
 | OpenVPN 3 Core + Mbed TLS | Existing embedded native bridge; TCP and UDP | OpenVPN 3 Core used under MPL-2.0 (offered as AGPL-3.0-only or MPL-2.0); Mbed TLS used under Apache-2.0; see [native source notices](VPN_GATE.md#sources-licenses-and-validation) |
 | [flutter_svg](https://pub.dev/packages/flutter_svg/versions/2.5.1) | `2.5.1`, local SVG assets | MIT |
 | smoltcp | `=0.14.0`, 16 KiB transmit fragmentation buffer and eight IPv4 reassembly slots | 0BSD |
