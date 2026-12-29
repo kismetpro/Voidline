@@ -87,6 +87,8 @@ pub(crate) struct HarnessRuntime {
     pub(crate) attach_count: u32,
     pub(crate) detach_count: u32,
     system_proxy: bool,
+    #[cfg(windows)]
+    pub(crate) standalone_proxy: Option<crate::windows_agent::WindowsSystemProxyGuard>,
     pub(crate) system_proxy_apply_count: u32,
     pub(crate) system_proxy_failures: u32,
     pub(crate) system_proxy_failure_pause: Option<(
@@ -153,6 +155,8 @@ impl HarnessRuntime {
             attach_count: 0,
             detach_count: 0,
             system_proxy: profile.frontends.http && profile.proxy.system_proxy,
+            #[cfg(windows)]
+            standalone_proxy: None,
             system_proxy_apply_count: 0,
             system_proxy_failures: 0,
             system_proxy_failure_pause: None,
@@ -1114,8 +1118,33 @@ impl ActiveRuntime {
         profile: &Profile,
         #[cfg(windows)] device: &crate::windows_agent::WindowsDeviceOwner,
     ) -> Result<Self, (Self, ControlServiceError)> {
+        if profile.frontends.tunnel == self.is_vpn() {
+            return Ok(self);
+        }
+
+        #[cfg(windows)]
+        let mut runtime = self;
+        #[cfg(not(windows))]
+        let runtime = self;
+        #[cfg(windows)]
+        if profile.frontends.tunnel {
+            // Rollback and Disconnect must be able to retry an unconfirmed
+            // Restore using the original standalone operation ID.
+            let slot = match &mut runtime {
+                Self::Proxy(proxy) => &mut proxy.system_proxy,
+                #[cfg(test)]
+                Self::Harness(harness) => &mut harness.standalone_proxy,
+                Self::Vpn(_) => return Ok(runtime),
+            };
+            if let Err(error) =
+                crate::windows_agent::WindowsSystemProxyGuard::shutdown_slot(slot).await
+            {
+                return Err((runtime, map_platform_vpn_error(error)));
+            }
+        }
+
         #[cfg(test)]
-        if let Self::Harness(mut harness) = self {
+        if let Self::Harness(mut harness) = runtime {
             if profile.frontends.tunnel && harness.fail_attach {
                 harness.system_proxy = false;
                 return Err((
@@ -1135,23 +1164,19 @@ impl ActiveRuntime {
             return Ok(Self::Harness(harness));
         }
 
-        if profile.frontends.tunnel == self.is_vpn() {
-            return Ok(self);
-        }
-
         #[cfg(windows)]
         {
             return if profile.frontends.tunnel {
-                attach_vpn(self, profile, device).await
+                attach_vpn(runtime, profile, device).await
             } else {
-                detach_vpn(self, profile).await
+                detach_vpn(runtime, profile).await
             };
         }
 
         #[cfg(not(windows))]
         {
             Err((
-                self,
+                runtime,
                 ControlServiceError::OperatingModeUnavailable(voidline_core::OperatingMode::Vpn),
             ))
         }
@@ -1195,20 +1220,6 @@ async fn attach_vpn(
     let ActiveRuntime::Proxy(proxy) = runtime else {
         return Ok(runtime);
     };
-    let mut proxy = *proxy;
-    #[cfg(windows)]
-    if let Some(mut guard) = proxy.system_proxy.take()
-        && let Err(error) = guard.shutdown().await
-    {
-        let masque = proxy.runtime.into_data_plane();
-        return Err((
-            ActiveRuntime::Proxy(Box::new(ActiveProxyRuntime {
-                runtime: ProxyRuntime::from_data_plane(masque),
-                system_proxy: None,
-            })),
-            map_platform_vpn_error(error),
-        ));
-    }
     let masque = proxy.runtime.into_data_plane();
     match crate::windows_agent::WindowsVpnRuntime::attach_existing(profile, masque, device).await {
         Ok(vpn) => Ok(ActiveRuntime::Vpn(Box::new(vpn))),
