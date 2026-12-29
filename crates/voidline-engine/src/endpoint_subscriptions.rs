@@ -256,8 +256,23 @@ impl EndpointSubscriptionRuntime {
         drop(self.physical_downloads.write().await);
     }
 
+    async fn register_download(
+        &self,
+        id: Uuid,
+        started_epoch: u64,
+    ) -> Result<(u64, CancellationToken), ControlServiceError> {
+        let mut registry = self.refresh_cancels.lock().await;
+        if self.store_epoch.current() != started_epoch {
+            return Err(SubscriptionError::Cancelled.into());
+        }
+        Ok(registry.register(id))
+    }
+
     pub(crate) async fn cancel_active_tasks_and_clear(&self) -> Result<(), ControlServiceError> {
-        self.refresh_cancels.lock().await.cancel_all();
+        // A pending catalog read must not register between cancellation and
+        // epoch retirement, even if it already has a copy of the old URL.
+        let mut registry = self.refresh_cancels.lock().await;
+        registry.cancel_all();
         if let Some(session) = self.active_probe.lock().await.take() {
             session.cancel.cancel();
         }
@@ -266,6 +281,7 @@ impl EndpointSubscriptionRuntime {
         tokio::task::spawn_blocking(move || epoch.retire(|| store.clear()))
             .await
             .map_err(|err| ControlServiceError::PersistenceWorker(err.to_string()))??;
+        drop(registry);
         Ok(())
     }
 }
@@ -768,10 +784,8 @@ impl ControlService {
 
         let (ticket, cancel) = self
             .endpoint_subscriptions
-            .refresh_cancels
-            .lock()
-            .await
-            .register(id);
+            .register_download(id, started_epoch)
+            .await?;
 
         let url = current.url;
         let fetched = self.fetch_and_parse_subscription(&url, &cancel).await;
@@ -1045,19 +1059,17 @@ impl ControlService {
     ) -> Result<DesktopSubscriptionList, ControlServiceError> {
         let name = validate_subscription_name(&name)?;
         let url = validate_subscription_url(&url)?;
+        let epoch = self.endpoint_subscriptions.store_epoch.clone();
+        let started_epoch = epoch.current();
         if self.load_catalog().await?.subscriptions.len() >= MAX_ENDPOINT_SUBSCRIPTIONS {
             return Err(SubscriptionError::Limit.into());
         }
 
         let id = Uuid::new_v4();
-        let epoch = self.endpoint_subscriptions.store_epoch.clone();
-        let started_epoch = epoch.current();
         let (ticket, cancel) = self
             .endpoint_subscriptions
-            .refresh_cancels
-            .lock()
-            .await
-            .register(id);
+            .register_download(id, started_epoch)
+            .await?;
         let fetched = self.fetch_and_parse_subscription(&url, &cancel).await;
         self.endpoint_subscriptions
             .refresh_cancels
@@ -1121,6 +1133,7 @@ impl ControlService {
         } = params;
         let name = validate_subscription_name(&name)?;
         let url = validate_subscription_url(&url)?;
+        let started_epoch = self.endpoint_subscriptions.store_epoch.current();
         let existing = self
             .load_catalog()
             .await?
@@ -1132,15 +1145,11 @@ impl ControlService {
             return Err(SubscriptionError::StaleRevision.into());
         }
 
-        let epoch = self.endpoint_subscriptions.store_epoch.clone();
-        let started_epoch = epoch.current();
         let parsed = if existing.url != url {
             let (ticket, cancel) = self
                 .endpoint_subscriptions
-                .refresh_cancels
-                .lock()
-                .await
-                .register(id);
+                .register_download(id, started_epoch)
+                .await?;
             let result = self.fetch_and_parse_subscription(&url, &cancel).await;
             self.endpoint_subscriptions
                 .refresh_cancels
@@ -2847,6 +2856,65 @@ mod tests {
             ))
         ));
         assert!(epoch.commit(epoch.current(), || Ok(())).is_ok());
+    }
+
+    #[tokio::test]
+    async fn clear_retires_an_add_waiting_to_register_its_download() {
+        let (_dir, service) = service_fixture();
+        // Even a regression cannot reach the network in this phase.
+        service
+            .state
+            .lock()
+            .await
+            .transition(ConnectionPhase::Preparing)
+            .unwrap();
+        let runtime = &service.endpoint_subscriptions;
+        // Pause clear after it cancels downloads but before epoch retirement.
+        let probe = runtime.active_probe.lock().await;
+        let clear = runtime.cancel_active_tasks_and_clear();
+        tokio::pin!(clear);
+        tokio::select! {
+            biased;
+            _ = &mut clear => panic!("clear must wait for the active probe slot"),
+            _ = std::future::ready(()) => {}
+        }
+        let add = service.add_subscription(
+            "Pending".into(),
+            "https://example.com/pending.txt".into(),
+            EndpointPresetTier::Free,
+            SubscriptionRefreshInterval::Off,
+        );
+        tokio::pin!(add);
+        tokio::select! {
+            biased;
+            _ = &mut add => panic!("add must wait for the catalog or registration"),
+            _ = std::future::ready(()) => {}
+        }
+        drop(probe);
+        clear.await.unwrap();
+        assert!(matches!(
+            add.await,
+            Err(ControlServiceError::EndpointSubscription(
+                SubscriptionError::Cancelled
+            ))
+        ));
+        assert!(runtime.refresh_cancels.lock().await.ids().is_empty());
+        assert!(!runtime.store.path().exists());
+
+        // A request started after clear can still reach route selection.
+        assert!(matches!(
+            service
+                .add_subscription(
+                    "New".into(),
+                    "https://example.com/new.txt".into(),
+                    EndpointPresetTier::Free,
+                    SubscriptionRefreshInterval::Off,
+                )
+                .await,
+            Err(ControlServiceError::EndpointSubscription(
+                SubscriptionError::ProtectedPathUnavailable
+            ))
+        ));
     }
 
     #[tokio::test]
