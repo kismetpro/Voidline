@@ -8,9 +8,11 @@ from pathlib import Path
 from unittest.mock import patch
 
 from check_repository_policy import (
+    PUBLIC_BLOBS,
     validate_action_pins,
     validate_markdown,
     validate_pr_title,
+    validate_tracked_credentials,
 )
 
 
@@ -24,6 +26,49 @@ class PullRequestTitleTests(unittest.TestCase):
     def test_rejects_unstructured_and_draft_titles(self) -> None:
         self.assertTrue(validate_pr_title("Reconnect the proxy"))
         self.assertTrue(validate_pr_title("WIP: fix(android): reconnect proxy"))
+
+
+class TrackedCredentialTests(unittest.TestCase):
+    def check_index(self, entries: dict[str, str], mode: str = "100644") -> list[str]:
+        index = "".join(f"{mode} {blob} 0\t{path}\0" for path, blob in entries.items())
+        with (
+            patch("check_repository_policy.shutil.which", return_value="git"),
+            patch("check_repository_policy.subprocess.run") as run,
+        ):
+            run.return_value = subprocess.CompletedProcess([], 0, stdout=index.encode())
+            return validate_tracked_credentials(Path.cwd())
+
+    def test_only_reviewed_files_with_exact_contents_are_allowed(self) -> None:
+        self.assertEqual([], self.check_index({**PUBLIC_BLOBS, "src/main.rs": "a" * 40}))
+        for path in PUBLIC_BLOBS:
+            with self.subTest(path=path):
+                errors = self.check_index({**PUBLIC_BLOBS, path: "b" * 40})
+                self.assertEqual(len(errors), 1)
+                self.assertIn(path, errors[0])
+
+    def test_requires_regular_tracked_template(self) -> None:
+        self.assertTrue(self.check_index({}))
+        template = {".env.example": PUBLIC_BLOBS[".env.example"]}
+        self.assertTrue(self.check_index(template, mode="120000"))
+
+    def test_force_added_private_paths_are_rejected_even_with_a_known_blob(self) -> None:
+        for path in (
+            ".env",
+            "app/.env.local",
+            "app/.env.example",
+            "dev.env",
+            "android/local.properties",
+            "app/key.properties",
+            "release/signing.PFX",
+            "backup/keystore.jks",
+            "tests/copy.key",
+            "backup/id_ed25519",
+            "private\nfile.ovpn",
+        ):
+            with self.subTest(path=path):
+                errors = self.check_index({**PUBLIC_BLOBS, path: PUBLIC_BLOBS[".env.example"]})
+                self.assertEqual(len(errors), 1)
+                self.assertNotIn("\n", errors[0])
 
 
 class RepositoryPolicyTests(unittest.TestCase):
