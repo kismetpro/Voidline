@@ -2003,8 +2003,7 @@ mod tests {
             };
             assert_eq!(
                 consumer_entitlement(&unlimited),
-                ConsumerEntitlement::WarpPlus,
-                "{account_type}"
+                ConsumerEntitlement::WarpPlus
             );
         }
     }
