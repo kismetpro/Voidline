@@ -239,6 +239,8 @@ pub struct ControlServiceState {
     /// WARP exit region progress for the current connection. Local UI only.
     region_status: std::sync::Mutex<watch::Receiver<Option<voidline_transport::RegionProgress>>>,
     gate_supervisor: Mutex<Option<AbortOnDropHandle<()>>>,
+    /// Stop also invalidates requests still waiting to register a startup token.
+    stop_generation: AtomicU64,
     gate_startup_cancel: Mutex<tokio_util::sync::CancellationToken>,
     continuous_connection: Mutex<Option<continuous_connection::ConnectionIntent>>,
     proton_selection: std::sync::Mutex<voidline_core::proton_vpn::ConnectionSelection>,
@@ -783,6 +785,7 @@ impl ControlService {
                 gate_status: watch::channel(Default::default()).0,
                 region_status: std::sync::Mutex::new(watch::channel(None).1),
                 gate_supervisor: Mutex::new(None),
+                stop_generation: AtomicU64::new(0),
                 gate_startup_cancel: Mutex::new(tokio_util::sync::CancellationToken::new()),
                 continuous_connection: Mutex::new(None),
                 proton_selection: Default::default(),
@@ -1178,6 +1181,7 @@ impl ControlService {
     /// Stops forwarding immediately, then waits for privileged platform state
     /// to be restored before the Engine process is allowed to exit.
     async fn signal_stop(&self) {
+        self.stop_generation.fetch_add(1, Ordering::SeqCst);
         self.gate_startup_cancel.lock().await.cancel();
         // Cancel startup before waiting for publication. A status reader may
         // briefly hold this lock. Do not skip the signal and then wait on
@@ -1326,6 +1330,7 @@ impl ControlService {
         &self,
         payload: control_request::Payload,
     ) -> Result<control_response::Payload, ControlServiceError> {
+        let stop_generation = self.stop_generation.load(Ordering::SeqCst);
         #[cfg(target_os = "macos")]
         let payload = match payload {
             control_request::Payload::Retry(_)
@@ -1385,7 +1390,10 @@ impl ControlService {
                         return Err(ControlServiceError::MacSystemProxy(error));
                     }
                     if request.continuous {
-                        self.connect_continuously(id).await
+                        self.accept_continuous(id, None, false, stop_generation)
+                            .await
+                    } else if self.stop_generation.load(Ordering::SeqCst) != stop_generation {
+                        Ok(self.state.lock().await.snapshot().clone())
                     } else {
                         self.connect(id).await
                     }
@@ -1407,7 +1415,10 @@ impl ControlService {
                             "an active profile is required".to_owned(),
                         )
                     })?;
-                    self.retry_continuously(id).await?
+                    self.accept_continuous(id, None, true, stop_generation)
+                        .await?
+                } else if self.stop_generation.load(Ordering::SeqCst) != stop_generation {
+                    self.state.lock().await.snapshot().clone()
                 } else {
                     self.retry().await?
                 };

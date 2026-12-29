@@ -127,18 +127,24 @@ impl ControlService {
         }
     }
 
+    #[cfg(test)]
     pub(super) async fn connect_continuously(
         &self,
         profile_id: Uuid,
     ) -> Result<ConnectionSnapshot, ControlServiceError> {
-        self.accept_continuous(profile_id, None, false).await
+        let stop_generation = self.stop_generation.load(Ordering::SeqCst);
+        self.accept_continuous(profile_id, None, false, stop_generation)
+            .await
     }
 
+    #[cfg(test)]
     pub(super) async fn retry_continuously(
         &self,
         profile_id: Uuid,
     ) -> Result<ConnectionSnapshot, ControlServiceError> {
-        self.accept_continuous(profile_id, None, true).await
+        let stop_generation = self.stop_generation.load(Ordering::SeqCst);
+        self.accept_continuous(profile_id, None, true, stop_generation)
+            .await
     }
 
     pub(super) async fn restart_continuously(
@@ -146,15 +152,21 @@ impl ControlService {
         profile_id: Uuid,
         cancellation: CancellationToken,
     ) -> Result<ConnectionSnapshot, ControlServiceError> {
-        self.accept_continuous(profile_id, Some(cancellation), false)
-            .await
+        self.accept_continuous(
+            profile_id,
+            Some(cancellation),
+            false,
+            self.stop_generation.load(Ordering::SeqCst),
+        )
+        .await
     }
 
-    fn accept_continuous(
+    pub(super) fn accept_continuous(
         &self,
         profile_id: Uuid,
         inherited: Option<CancellationToken>,
         explicit_retry: bool,
+        stop_generation: u64,
     ) -> std::pin::Pin<
         Box<
             dyn std::future::Future<Output = Result<ConnectionSnapshot, ControlServiceError>>
@@ -185,10 +197,13 @@ impl ControlService {
             let mut owner = self.continuous_connection.lock().await;
             drop(retirement);
             let snapshot = self.state.lock().await.snapshot().clone();
-            if inherited
-                .as_ref()
-                .is_some_and(CancellationToken::is_cancelled)
-            {
+            let cancelled = || {
+                self.stop_generation.load(Ordering::SeqCst) != stop_generation
+                    || inherited
+                        .as_ref()
+                        .is_some_and(CancellationToken::is_cancelled)
+            };
+            if cancelled() {
                 return Ok(snapshot);
             }
             // A continuous Mac Agent dial already owns the protected transaction.
@@ -232,10 +247,8 @@ impl ControlService {
                 _ => 0,
             };
             let mut registered = self.gate_startup_cancel.lock().await;
-            if inherited
-                .as_ref()
-                .is_some_and(CancellationToken::is_cancelled)
-            {
+            // Once this lock is held, any later Stop will see the new token.
+            if cancelled() {
                 return Ok(snapshot);
             }
             let snapshot = {
@@ -569,6 +582,89 @@ mod tests {
             ConnectionPhase::Disconnected
         );
         assert!(service.data_plane.lock().await.is_none());
+    }
+
+    #[tokio::test]
+    async fn stop_invalidates_connects_waiting_for_provider_cleanup() {
+        for continuous in [false, true] {
+            let directory = tempfile::tempdir().unwrap();
+            let service = ControlService::open_with_vault(
+                ConfigStore::new(directory.path().join("config.json")),
+                Arc::new(crate::tests::MemoryVault::default()),
+            )
+            .unwrap();
+            let id = service.config_snapshot().await.active_profile_id.unwrap();
+            let cleanup = service.gate_fetch_task.lock().await;
+            let payload = control_request::Payload::Connect(v1::ConnectRequest {
+                profile_id: id.to_string(),
+                continuous,
+                background: true,
+            });
+            let mut queued = Box::pin(service.handle_payload(payload));
+            tokio::select! {
+                biased;
+                _ = &mut queued => panic!("connect skipped provider cleanup"),
+                _ = std::future::ready(()) => {}
+            }
+            service.signal_stop().await;
+            drop(cleanup);
+            queued.await.unwrap();
+            assert!(service.gate_startup_cancel.lock().await.is_cancelled());
+            assert!(!service.continuous_requested(id).await);
+            assert_eq!(
+                service.state.lock().await.snapshot().phase,
+                ConnectionPhase::Disconnected
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn duplicate_waiting_for_config_cannot_reconnect_after_stop() {
+        let directory = tempfile::tempdir().unwrap();
+        let service = ControlService::open_with_vault(
+            ConfigStore::new(directory.path().join("config.json")),
+            Arc::new(crate::tests::MemoryVault::default()),
+        )
+        .unwrap();
+        let id = service.config_snapshot().await.active_profile_id.unwrap();
+        let mutation = service.mutation_lock.lock().await;
+        service.connect_continuously(id).await.unwrap();
+        let first = service.gate_startup_cancel.lock().await.clone();
+
+        // The duplicate has entered preflight but cannot see the first intent yet.
+        let config = service.config.write().await;
+        let duplicate = service.connect_continuously(id);
+        tokio::pin!(duplicate);
+        tokio::select! {
+            biased;
+            _ = &mut duplicate => panic!("duplicate skipped the configuration lock"),
+            _ = std::future::ready(()) => {}
+        }
+        assert!(!first.is_cancelled());
+        let stopping = service.disconnect();
+        tokio::pin!(stopping);
+        tokio::select! {
+            result = &mut stopping => panic!("stop skipped the mutation lock: {result:?}"),
+            _ = first.cancelled() => {},
+            _ = tokio::time::sleep(Duration::from_secs(2)) => panic!("stop did not cancel startup"),
+        }
+        drop(config);
+        drop(mutation);
+        stopping.await.unwrap();
+
+        let mutation = service.mutation_lock.lock().await;
+        let stale = duplicate.await.unwrap();
+        assert_eq!(stale.phase, ConnectionPhase::Disconnected);
+        assert!(service.gate_startup_cancel.lock().await.is_cancelled());
+        assert!(!service.continuous_requested(id).await);
+        assert!(service.data_plane.lock().await.is_none());
+
+        // A new user request after Stop still owns a fresh token.
+        let fresh = service.connect_continuously(id).await.unwrap();
+        assert_eq!(fresh.phase, ConnectionPhase::Preparing);
+        assert!(service.continuous_requested(id).await);
+        service.retire_continuous_startup().await;
+        drop(mutation);
     }
 
     #[tokio::test]
