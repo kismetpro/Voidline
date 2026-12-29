@@ -164,6 +164,7 @@ class CloudWorkflowTests(unittest.TestCase):
         action = (WORKFLOWS.parent / "actions/scan-credentials/action.yml").read_text()
         self.assertIn("range=--all", action)
         self.assertIn("--redact=100", action)
+        self.assertIn('if $full == "true" then . else .[:50] end', action)
         self.assertIn("{RuleID, Commit, File, StartLine}", action)
 
     def test_focused_engine_tests_include_native_macos_fixtures(self):

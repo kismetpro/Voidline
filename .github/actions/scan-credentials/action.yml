@@ -69,8 +69,12 @@ runs:
           --report-format=json --report-path=findings.json >/dev/null 2>&1 || status=$?
         if [[ "$status" == 42 ]]; then
           echo '::error::Possible credentials in Git history. Review the indicated locations privately.'
-          jq 'length' findings.json
-          jq -ac '.[:50][] | {RuleID, Commit, File, StartLine}' findings.json
+          jq -r '"Potential matches: \(length)"' findings.json
+          # A full history review needs the locations beyond the first page.
+          jq -ac --arg full "$FULL_HISTORY" '
+            (if $full == "true" then . else .[:50] end)[] |
+            {RuleID, Commit, File, StartLine}
+          ' findings.json
         elif [[ "$status" != 0 ]]; then
           echo '::error::Gitleaks could not complete the credential scan.'
         fi
