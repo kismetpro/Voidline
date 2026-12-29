@@ -106,6 +106,12 @@ impl ControlService {
     /// node or server its predecessor used.
     pub(crate) fn reset_exit_affinity(&self) {
         self.gate_history.begin_connection();
+        // The supervisor outlives individual user connections. A new connection
+        // gets its own switch budget even when the same country is selected.
+        *self
+            .gate_switches
+            .lock()
+            .unwrap_or_else(|error| error.into_inner()) = NodeSwitches::default();
         // Replace the shared handle: an old cancelled worker cannot overwrite
         // affinity belonging to the next user connection.
         *self
@@ -138,7 +144,6 @@ impl ControlService {
             async move {
                 let mut tick = tokio::time::interval(std::time::Duration::from_secs(1));
                 tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-                let mut switches = NodeSwitches::default();
                 #[cfg(target_os = "linux")]
                 let mut retained_generation = None;
                 loop {
@@ -150,7 +155,7 @@ impl ControlService {
                     let Ok(_mutation) = service.mutation_lock.clone().try_lock_owned() else {
                         continue;
                     };
-                    service.replace_lost_country_node(&mut switches).await;
+                    service.replace_lost_country_node().await;
                     #[cfg(target_os = "linux")]
                     if let Ok(failed) = service.stop_failed_gate_locked().await
                         && let Some(generation) = failed.or(retained_generation.take())
@@ -170,7 +175,7 @@ impl ControlService {
     /// exit stays blocked until a node is admitted, and a failed replacement
     /// has already stopped the chain when this returns. Everything that is not
     /// eligible is left to the caller's normal failure path.
-    pub(crate) async fn replace_lost_country_node(&self, switches: &mut NodeSwitches) {
+    pub(crate) async fn replace_lost_country_node(&self) {
         let cancel = self.gate_startup_cancel.lock().await.clone();
         // A user stop cancels this signal before it waits for the lifecycle.
         if cancel.is_cancelled() {
@@ -200,7 +205,12 @@ impl ControlService {
         {
             return;
         }
-        if !switches.admit(std::time::Instant::now()) {
+        if !self
+            .gate_switches
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .admit(std::time::Instant::now())
+        {
             return;
         }
         if self

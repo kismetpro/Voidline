@@ -401,9 +401,7 @@ async fn only_a_lost_country_node_is_replaced() {
         })
         .await;
         let _mutation = service.mutation_lock.lock().await;
-        service
-            .replace_lost_country_node(&mut Default::default())
-            .await;
+        service.replace_lost_country_node().await;
         assert_eq!(
             with_harness(&service, |runtime| runtime.gate_replace_count).await,
             0,
@@ -418,9 +416,7 @@ async fn only_a_lost_country_node_is_replaced() {
     let (_directory, service, _, _) = failed_gate_session().await;
     lose_node(&service, GateFailureSource::ProxyNode).await;
     let _mutation = service.mutation_lock.lock().await;
-    service
-        .replace_lost_country_node(&mut Default::default())
-        .await;
+    service.replace_lost_country_node().await;
     assert_eq!(
         with_harness(&service, |runtime| runtime.gate_replace_count).await,
         0
@@ -452,9 +448,7 @@ async fn a_system_vpn_without_the_kill_switch_ends_instead_of_staying_blocked() 
             .lost_country_node();
         assert_eq!(lost, kill_switch);
         if !kill_switch {
-            service
-                .replace_lost_country_node(&mut Default::default())
-                .await;
+            service.replace_lost_country_node().await;
             assert_eq!(
                 with_harness(&service, |runtime| runtime.gate_replace_count).await,
                 0
@@ -480,9 +474,7 @@ async fn a_country_without_a_working_replacement_ends_like_any_failed_chain() {
     .await;
     lose_node(&service, GateFailureSource::ProxyNode).await;
     let _mutation = service.mutation_lock.lock().await;
-    service
-        .replace_lost_country_node(&mut Default::default())
-        .await;
+    service.replace_lost_country_node().await;
     assert!(service.data_plane.lock().await.is_none());
     service.await_disconnect_cleanup().await.unwrap();
     assert!(stopped.is_cancelled());
@@ -497,10 +489,9 @@ async fn nodes_that_keep_dropping_end_after_one_round() {
     use voidline_core::vpngate::{GateFailureSource, country::MAX_ATTEMPTS};
     let (_directory, service, _) = country_session().await;
     let _mutation = service.mutation_lock.lock().await;
-    let mut switches = Default::default();
     for attempt in 1..=MAX_ATTEMPTS + 1 {
         lose_node(&service, GateFailureSource::ProxyNode).await;
-        service.replace_lost_country_node(&mut switches).await;
+        service.replace_lost_country_node().await;
         assert_eq!(
             with_harness(&service, |runtime| runtime.gate_replace_count).await as usize,
             attempt.min(MAX_ATTEMPTS)
@@ -509,6 +500,24 @@ async fn nodes_that_keep_dropping_end_after_one_round() {
     service.stop_failed_gate_locked().await.unwrap();
     assert!(service.data_plane.lock().await.is_none());
     service.await_disconnect_cleanup().await.unwrap();
+}
+
+#[tokio::test]
+async fn new_connection_gets_a_fresh_country_switch_budget() {
+    use voidline_core::vpngate::{GateFailureSource, country::MAX_ATTEMPTS};
+    let (_directory, service, _) = country_session().await;
+    let _mutation = service.mutation_lock.lock().await;
+    for _ in 0..MAX_ATTEMPTS {
+        lose_node(&service, GateFailureSource::ProxyNode).await;
+        service.replace_lost_country_node().await;
+    }
+    service.reset_exit_affinity();
+    lose_node(&service, GateFailureSource::ProxyNode).await;
+    service.replace_lost_country_node().await;
+    assert_eq!(
+        with_harness(&service, |runtime| runtime.gate_replace_count).await as usize,
+        MAX_ATTEMPTS + 1
+    );
 }
 
 #[tokio::test]
