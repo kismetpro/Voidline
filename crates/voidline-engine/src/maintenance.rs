@@ -1135,15 +1135,16 @@ mod tests {
             ),
         );
         let detail = linux_failure::detail(&error).unwrap();
-        for detail in [
-            Some(detail),
-            None,
-            Some(LinuxFailureDetail {
-                stage: LinuxFailureStage::DnsApply as i32,
-                reason: LinuxFailureReason::Io as i32,
-                os_errno: Some(99999),
-                ..Default::default()
-            }),
+        let invalid = LinuxFailureDetail {
+            stage: LinuxFailureStage::DnsApply as i32,
+            reason: LinuxFailureReason::Io as i32,
+            os_errno: Some(99999),
+            ..Default::default()
+        };
+        for (detail, availability) in [
+            (Some(detail), "available"),
+            (None, "unavailable"),
+            (Some(invalid), "unavailable"),
         ] {
             let context = DiagnosticTransportContext {
                 startup_failure: Some(crate::connection_evidence::StartupFailureEvidence {
@@ -1170,14 +1171,15 @@ mod tests {
                 "/private-exit",
                 "192.0.2.53",
                 "raw-stderr-secret-9374",
-                "99999",
+                r#""os_errno": 99999"#,
             ] {
                 assert!(
                     !zip.contains(private),
                     "private or unbounded field exported"
                 );
             }
-            assert!(zip.contains("detail_availability"));
+            let expected = format!(r#""detail_availability": "{availability}""#);
+            assert!(zip.contains(&expected));
             assert!(zip.contains("startup_attempt"));
             assert!(zip.contains("service_at_export"));
             assert!(!zip.contains("/run/voidline/"));
