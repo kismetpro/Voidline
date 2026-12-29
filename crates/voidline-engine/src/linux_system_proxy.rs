@@ -679,21 +679,21 @@ fn kde_entry<'a>(document: &'a str, key: &str) -> io::Result<Option<&'a str>> {
     Ok(result)
 }
 fn update_kde(document: &str, key: &str, value: Option<&str>) -> io::Result<String> {
-    kde_entry(document, key)?;
+    // KConfig may repeat the group with the existing key in a later section.
+    let mut needs_insert = kde_entry(document, key)?.is_none();
     if value.is_some_and(|value| value.contains(['\r', '\n'])) {
         return Err(failed());
     }
     let mut output = String::new();
     let mut proxy = false;
     let mut found_group = false;
-    let mut written = false;
     for line in document.lines() {
         if line.trim().starts_with('[') {
-            if proxy && !written {
+            if proxy && needs_insert {
                 if let Some(value) = value {
                     output.push_str(&format!("{key}={value}\n"));
                 }
-                written = true;
+                needs_insert = false;
             }
             proxy = line.trim() == "[Proxy Settings]";
             found_group |= proxy;
@@ -702,13 +702,12 @@ fn update_kde(document: &str, key: &str, value: Option<&str>) -> io::Result<Stri
             if let Some(value) = value {
                 output.push_str(&format!("{key}={value}\n"));
             }
-            written = true;
         } else {
             output.push_str(line);
             output.push('\n');
         }
     }
-    if !written && let Some(value) = value {
+    if needs_insert && let Some(value) = value {
         if !found_group {
             output.push_str("[Proxy Settings]\n");
         }
@@ -968,6 +967,27 @@ mod tests {
         assert!(backend.values.lock().unwrap().is_empty());
         assert!(!path.exists());
     }
+    #[test]
+    fn kde_edits_target_the_existing_key_across_repeated_groups() {
+        let text = concat!(
+            "[Proxy Settings]\nNoProxyFor=local\n",
+            "[Other]\nkeep=unchanged\n",
+            "[Proxy Settings]\nhttpProxy=http://old\n",
+        );
+        let changed = update_kde(text, "httpProxy", Some("http://new")).unwrap();
+        assert_eq!(changed, text.replace("http://old", "http://new"));
+        assert_eq!(kde_entry(&changed, "httpProxy").unwrap(), Some("http://new"));
+
+        let removed = update_kde(&changed, "httpProxy", None).unwrap();
+        assert_eq!(removed, text.replace("httpProxy=http://old\n", ""));
+        let added = update_kde(&removed, "httpProxy", Some("http://new")).unwrap();
+        assert_eq!(kde_entry(&added, "httpProxy").unwrap(), Some("http://new"));
+        assert_eq!(update_kde(&added, "httpProxy", None).unwrap(), removed);
+
+        let duplicate = format!("[Proxy Settings]\nhttpProxy=duplicate\n{text}");
+        assert!(update_kde(&duplicate, "httpProxy", None).is_err());
+    }
+
     #[test]
     fn kde_edits_preserve_other_groups_and_reject_immutable_overrides() {
         let text =
