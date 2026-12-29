@@ -5727,7 +5727,10 @@ impl ControlService {
             if let Some(active) = profiles
                 .iter()
                 .find(|profile| Some(profile.id) == next.active_profile_id)
+                .or_else(|| profiles.first())
             {
+                // Resolve the fallback before copying its device-wide settings.
+                next.active_profile_id = Some(active.id);
                 if active.chain_exit.is_none()
                     && next.network.chain_exit.as_ref().is_some_and(|s| {
                         s.source != voidline_core::chain_exit::ChainSource::VpnGate
@@ -5775,9 +5778,6 @@ impl ControlService {
                     .then(|| ManagedEndpointIps::from_endpoint(&profile.endpoint));
                 next.insert_account(profile.id, profile.name, managed_endpoint_ips)
                     .map_err(ControlServiceError::configuration)?;
-            }
-            if next.active_profile().is_none() {
-                next.active_profile_id = next.profiles.first().map(|account| account.id);
             }
             next.preferences.profiles_migrated_from_flutter = true;
             self.update_config(move |latest| {
@@ -9504,6 +9504,30 @@ mod tests {
                 .preferences
                 .profiles_migrated_from_flutter
         );
+    }
+
+    #[tokio::test]
+    async fn legacy_import_without_active_id_keeps_the_fallback_accounts_network() {
+        let directory = tempfile::tempdir().unwrap();
+        let store = ConfigStore::new(directory.path().join("config.json"));
+        let service = ControlService::open(store.clone()).unwrap();
+        let mut imported = Profile {
+            id: Uuid::new_v4(),
+            ..Profile::default()
+        };
+        imported.endpoint.port = 8443;
+        service
+            .import_legacy_profiles(v1::ImportLegacyProfilesRequest {
+                profiles: vec![profile_to_proto(&imported)],
+                active_profile_id: String::new(),
+            })
+            .await
+            .unwrap();
+
+        let stored = store.load().unwrap();
+        assert_eq!(stored.active_profile_id, Some(imported.id));
+        assert_eq!(stored.network.endpoint.port, 8443);
+        assert_eq!(stored.active_profile().unwrap().endpoint.port, 8443);
     }
 
     #[tokio::test]

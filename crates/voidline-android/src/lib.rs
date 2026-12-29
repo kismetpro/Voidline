@@ -2366,7 +2366,9 @@ fn apply_profile_command(config_path: &str, request_json: &str) -> Result<String
                 if let Some(active) = incoming
                     .iter()
                     .find(|profile| Some(profile.id) == config.active_profile_id)
+                    .or_else(|| incoming.first())
                 {
+                    config.active_profile_id = Some(active.id);
                     if active.chain_exit.is_none()
                         && config.network.chain_exit.as_ref().is_some_and(|s| {
                             s.source != voidline_core::chain_exit::ChainSource::VpnGate
@@ -2397,9 +2399,6 @@ fn apply_profile_command(config_path: &str, request_json: &str) -> Result<String
                     config
                         .insert_account(profile.id, profile.name, managed_endpoint_ips)
                         .map_err(|error| error.to_string())?;
-                }
-                if config.active_profile().is_none() {
-                    config.active_profile_id = config.profiles.first().map(|account| account.id);
                 }
                 config.preferences.profiles_migrated_from_flutter = true;
                 changed = true;
@@ -6406,6 +6405,7 @@ mod tests {
         let mut profile: serde_json::Value = serde_json::from_str(&valid_profile_json()).unwrap();
         profile["id"] = serde_json::json!(imported_id);
         profile["name"] = serde_json::json!("Imported");
+        profile["endpoint_port"] = serde_json::json!(8443);
         let import = serde_json::json!({
             "command": "import_legacy_profiles",
             "profiles": [profile],
@@ -6417,12 +6417,14 @@ mod tests {
         assert_eq!(response["active_profile_id"], imported_id);
         assert_eq!(response["profiles"].as_array().unwrap().len(), 1);
         assert_eq!(response["profiles"][0]["id"], imported_id);
+        assert_eq!(response["profiles"][0]["endpoint_port"], 8443);
 
         let stored = ConfigStore::new(config_path).load().unwrap();
         assert!(stored.preferences.profiles_migrated_from_flutter);
         assert_eq!(stored.profiles.len(), 1);
         assert_eq!(stored.profiles[0].id.to_string(), imported_id);
         assert_eq!(stored.active_profile().unwrap().id.to_string(), imported_id);
+        assert_eq!(stored.network.endpoint.port, 8443);
     }
 
     #[test]
