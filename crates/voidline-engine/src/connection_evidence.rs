@@ -307,12 +307,13 @@ impl ControlService {
                     .is_some_and(|current| {
                         current.session_generation == captured.session_generation
                     })
+        } else if let Some(active) = plane.as_ref() {
+            active.session_generation == captured.session_generation
         } else {
-            plane
-                .as_ref()
-                .map(|active| active.session_generation)
-                .unwrap_or(0)
-                == captured.session_generation
+            // A connection can start and finish during platform inspection.
+            // Its retained evidence changes the scope even with no live plane.
+            captured.session_generation == 0
+                && self.retained_connection_evidence.lock().await.is_none()
         }
     }
 }
@@ -458,6 +459,8 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let service =
             ControlService::open(ConfigStore::new(directory.path().join("config.json"))).unwrap();
+        let idle = service.capture_connection_evidence().await;
+        assert!(service.evidence_capture_is_current(&idle).await);
         let profile = service.config_snapshot().await.runtime_profiles()[0].clone();
         service
             .install_test_session(profile.clone(), false, 0)
@@ -479,6 +482,9 @@ mod tests {
         service.disconnect().await.unwrap();
         service.await_disconnect_cleanup().await.unwrap();
         let terminal = service.capture_connection_evidence().await;
+        assert!(!service.evidence_capture_is_current(&idle).await);
+        assert!(!service.evidence_capture_is_current(&active).await);
+        assert!(service.evidence_capture_is_current(&terminal).await);
         assert!(terminal.retained);
         assert_eq!(terminal.session_generation, active.session_generation);
         assert_eq!(terminal.timeline.events.len(), 2);
