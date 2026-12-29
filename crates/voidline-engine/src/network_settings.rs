@@ -2091,6 +2091,58 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn account_commit_preserves_newer_zero_trust_settings_and_mesh_opt_out() {
+        let (_directory, service) = service();
+        let id = service.config_snapshot().await.active_profile_id.unwrap();
+        service
+            .update_config(move |config| {
+                config.network.kill_switch = true;
+                config.network.frontends.tunnel = true;
+                let provider = voidline_core::IdentityProvider::zero_trust("example").unwrap();
+                config.identity_bindings.insert(id, provider);
+                let account = config.account_mut(id).unwrap();
+                account.managed_endpoint_ips = Some(voidline_core::ManagedEndpointIps {
+                    ipv4: "162.159.197.2".parse().unwrap(),
+                    ipv6: "2606:4700:102::2".parse().unwrap(),
+                });
+                account.mesh_inbound = true;
+                account.zero_trust_subscription_id = Some(uuid::Uuid::new_v4());
+                Ok(())
+            })
+            .await
+            .unwrap();
+        let _lifecycle = service.mutation_lock.lock().await;
+        let mut pending = service.config_snapshot().await;
+        pending.pending_identity_creations.push(uuid::Uuid::new_v4());
+        let mut profile = pending.active_profile().unwrap();
+        profile.mesh_inbound = false;
+        profile.private_network = "10.0.0.0/8".to_owned().try_into().unwrap();
+        profile.endpoint.ipv4 = "192.0.2.42".parse().unwrap();
+        profile.endpoint.subscription_id = None;
+        let saved = service
+            .save_network_settings(request(
+                &profile,
+                &[
+                    "mesh_inbound",
+                    "private_network",
+                    "endpoint.ipv4",
+                    "endpoint.subscription_id",
+                ],
+            ))
+            .await
+            .unwrap();
+        assert_eq!(saved.persisted, Some(true));
+        service.persist(pending).await.unwrap();
+        let stored = service.store.load().unwrap();
+        assert_eq!(stored.pending_identity_creations.len(), 1);
+        let active = stored.active_profile().unwrap();
+        assert!(!active.mesh_inbound);
+        assert_eq!(active.private_network, profile.private_network);
+        assert_eq!(active.endpoint.ipv4, profile.endpoint.ipv4);
+        assert!(active.endpoint.subscription_id.is_none());
+    }
+
+    #[tokio::test]
     async fn custom_rules_hot_save_publishes_and_removes_without_replacing_the_session() {
         let (_directory, service) = service();
         let mut profile = service.config_snapshot().await.active_profile().unwrap();

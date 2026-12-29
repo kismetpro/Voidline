@@ -4888,7 +4888,7 @@ impl ControlService {
         }
         committed.set_consumer_entitlement(profile.id, entitlement);
         if let Err(error) = self
-            .persist_with_imported_scene(committed, profile_id, effects.consumer_endpoint)
+            .persist_with_imported_scene(committed, Some(profile_id), effects.consumer_endpoint)
             .await
         {
             if !error.commit_uncertain() {
@@ -5541,7 +5541,7 @@ impl ControlService {
         // written first does not, so an interrupted commit restores the
         // identity and leaves no scene for it.
         if let Err(error) = self
-            .persist_with_imported_scene(next, profile_id, consumer_endpoint)
+            .persist_with_imported_scene(next, Some(profile_id), consumer_endpoint)
             .await
         {
             if error.commit_uncertain() {
@@ -6146,12 +6146,11 @@ impl ControlService {
     /// Account operations are serialized by the lifecycle lock, but settings
     /// saves are independent. Never copy their older network snapshot back.
     async fn persist(&self, next: AppConfig) -> Result<(), ControlServiceError> {
-        self.persist_with_imported_scene(next, Uuid::nil(), None)
-            .await
+        self.persist_with_imported_scene(next, None, None).await
     }
 
     /// [`Self::persist`], plus the pair of an imported Consumer `config.json`
-    /// saved as a scene bound to `profile_id`, inside the same write. The scene
+    /// saved as a scene bound to `identity_id`, inside the same write. The scene
     /// is added to the newest stored library: template saves do not take the
     /// lifecycle lock, so the caller's snapshot may predate one. A file the
     /// library cannot take (full, or upstream defaults only) adds nothing and
@@ -6159,7 +6158,7 @@ impl ControlService {
     async fn persist_with_imported_scene(
         &self,
         mut next: AppConfig,
-        profile_id: Uuid,
+        identity_id: Option<Uuid>,
         endpoint: Option<ImportedConsumerEndpoint>,
     ) -> Result<(), ControlServiceError> {
         self.update_config(move |latest| {
@@ -6168,7 +6167,22 @@ impl ControlService {
             next.scenarios = latest.scenarios.clone();
             next.scenario_selection = latest.scenario_selection.clone();
             next.last_scenario_switch = latest.last_scenario_switch.clone();
-            if let Some(endpoint) = endpoint
+            // Field-scoped saves can also edit the account while a vault
+            // operation is pending. Only a new identity owns the endpoint reset.
+            for account in &mut next.profiles {
+                let Some(saved) = latest.account(account.id) else {
+                    continue;
+                };
+                account.private_network.clone_from(&saved.private_network);
+                account.mesh_inbound = saved.mesh_inbound;
+                if Some(account.id) != identity_id {
+                    account
+                        .zero_trust_endpoint_override
+                        .clone_from(&saved.zero_trust_endpoint_override);
+                    account.zero_trust_subscription_id = saved.zero_trust_subscription_id;
+                }
+            }
+            if let (Some(profile_id), Some(endpoint)) = (identity_id, endpoint)
                 && voidline_core::scenarios::add_imported_endpoint_scene(
                     &mut next,
                     profile_id,
