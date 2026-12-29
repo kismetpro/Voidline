@@ -4647,8 +4647,9 @@ impl ControlService {
 
         let manual_secret = Zeroizing::new(request.warp_secret);
         let license_key = Zeroizing::new(request.license_key);
-        let method = v1::IdentityProvisioningMethod::try_from(request.method)
-            .unwrap_or(v1::IdentityProvisioningMethod::Unspecified);
+        let method = v1::IdentityProvisioningMethod::try_from(request.method).map_err(|_| {
+            ControlServiceError::InvalidRequest("unsupported identity provisioning method".into())
+        })?;
         let importing = method == v1::IdentityProvisioningMethod::ImportSecret;
         if !importing && !manual_secret.is_empty() {
             return Err(ControlServiceError::InvalidRequest(
@@ -10195,6 +10196,26 @@ mod tests {
             error.as_structured_error().code,
             "DIRECT_DNS_DOT_PATH_FORBIDDEN"
         );
+    }
+
+    #[tokio::test]
+    async fn unknown_provisioning_methods_do_not_select_legacy_registration() {
+        let (_dir, _vault, service) = state_audit_fixture();
+        let id = service.config_snapshot().await.active_profile_id.unwrap();
+        for (method, expected) in [(i32::MAX, "INVALID_ARGUMENT"), (0, "INVALID_LICENSE_KEY")] {
+            let error = service
+                .provision_identity(v1::ProvisionIdentityRequest {
+                    profile_id: id.to_string(),
+                    terms_accepted: true,
+                    method,
+                    // Stop the legacy path before it can contact registration.
+                    license_key: vec![0xff],
+                    ..Default::default()
+                })
+                .await
+                .unwrap_err();
+            assert_eq!(error.as_structured_error().code, expected);
+        }
     }
 
     #[tokio::test]
