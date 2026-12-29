@@ -206,6 +206,7 @@ pub struct ControlServiceState {
     disconnect_owners: Arc<Mutex<std::collections::VecDeque<disconnect_cleanup::ShutdownOwner>>>,
     disconnect_cleanup_failed: std::sync::atomic::AtomicBool,
     continuous_retirement: Mutex<Option<tokio::task::JoinHandle<()>>>,
+    startup_proxy_auth: RwLock<()>,
     exit_probe_task: Mutex<Option<tokio::task::JoinHandle<()>>>,
     maintenance: maintenance::Maintenance,
     diagnostics: diagnostics::DiagnosticsManager,
@@ -777,6 +778,7 @@ impl ControlService {
                 disconnect_owners: Arc::default(),
                 disconnect_cleanup_failed: std::sync::atomic::AtomicBool::new(false),
                 continuous_retirement: Mutex::new(None),
+                startup_proxy_auth: RwLock::default(),
                 exit_probe_task: Mutex::new(None),
                 gate_directory: voidline_core::vpngate::DirectoryDownloader::new(
                     voidline_core::vpngate::CatalogueStore::new(&cache_dir),
@@ -3009,7 +3011,7 @@ impl ControlService {
         #[cfg(target_os = "macos")]
         let rebuilding = self.state.lock().await.snapshot().phase == ConnectionPhase::Reconnecting
             || (startup_wake.is_some() && !restart_exhausted_recovery);
-        self.attach_proxy_auth(&mut profile).await?;
+        let _startup_auth = self.prepare_startup_proxy_auth(&mut profile).await?;
 
         let continuous = self.continuous_requested(profile_id).await;
         self.gate_status.send_replace(Default::default());
@@ -5240,6 +5242,12 @@ impl ControlService {
         let _submission = self.settings_submission.lock().await;
         let _mutation = self.mutation_lock.lock().await;
         self.ensure_profile_exists(profile_id).await?;
+        // An unpublished startup already has a credential snapshot. It must
+        // reacquire mutation_lock to publish, so never wait here for its read.
+        let _auth = self
+            .startup_proxy_auth
+            .try_write()
+            .map_err(|_| ControlServiceError::ProxyAuthStartupBusy)?;
         let transaction = async {
             // Install the secret before enabling its username. A partial store
             // failure never downgrades a configured listener to anonymous auth.
@@ -5312,6 +5320,18 @@ impl ControlService {
                 .await;
         }
         Ok(())
+    }
+
+    async fn prepare_startup_proxy_auth(
+        &self,
+        profile: &mut Profile,
+    ) -> Result<tokio::sync::RwLockReadGuard<'_, ()>, ControlServiceError> {
+        // Continuous startup releases mutation_lock during the dial. Pin the
+        // shared credentials through publication, even for a cached target.
+        let guard = self.startup_proxy_auth.read().await;
+        profile.proxy.auth_username = self.config.read().await.network.proxy.auth_username.clone();
+        self.attach_proxy_auth(profile).await?;
+        Ok(guard)
     }
 
     async fn attach_proxy_auth(&self, profile: &mut Profile) -> Result<(), ControlServiceError> {
@@ -6332,6 +6352,8 @@ pub enum ControlServiceError {
     DisconnectCleanup(String),
     #[error("proxy listener authentication is invalid: {0}")]
     InvalidProxyAuth(String),
+    #[error("proxy credentials were not saved; retry when connection startup finishes")]
+    ProxyAuthStartupBusy,
     #[error(
         "Credentials were saved, but listeners could not apply them. The connection was stopped; retry to reconnect."
     )]
@@ -6396,6 +6418,7 @@ impl ControlServiceError {
             Self::InvalidDirectDnsConfiguration { code, .. } => (*code, false),
             Self::InvalidWarpDnsConfiguration { code, .. } => (*code, false),
             Self::InvalidProxyAuth(_) => ("CONFIGURATION_INVALID", false),
+            Self::ProxyAuthStartupBusy => ("PROXY_AUTH_SAVE_FAILED", true),
             Self::ProxyAuthApplyFailed => ("PROXY_AUTH_APPLY_FAILED", true),
             Self::FeatureUnavailable(_) => ("FEATURE_UNAVAILABLE", false),
             Self::ProfileNotFound(_) => ("PROFILE_NOT_FOUND", false),
@@ -11570,6 +11593,53 @@ mod tests {
                 .proxy
                 .auth_username
                 .is_none()
+        );
+    }
+
+    #[tokio::test]
+    async fn proxy_rotation_cannot_acknowledge_an_unpublished_listener_with_old_credentials() {
+        let (_dir, vault, service) = state_audit_fixture();
+        let mut target = service.config_snapshot().await.active_profile().unwrap();
+        let id = target.id;
+        let request = || v1::UpdateProxyAuthRequest {
+            profile_id: id.to_string(),
+            username: "user".into(),
+            password: b"new".to_vec(),
+            confirmed: true,
+        };
+        let startup = service
+            .prepare_startup_proxy_auth(&mut target)
+            .await
+            .unwrap();
+        let save = service.update_proxy_auth(request());
+        let error = tokio::time::timeout(Duration::from_secs(1), save)
+            .await
+            .expect("the startup needs the mutation lock to publish")
+            .unwrap_err();
+        let response = error.as_structured_error();
+        assert_eq!(response.code, "PROXY_AUTH_SAVE_FAILED");
+        assert!(response.retryable);
+        let saved = service.config_snapshot().await;
+        assert!(saved.network.proxy.auth_username.is_none());
+        assert!(
+            vault
+                .get(SHARED_NETWORK_SECRET_ID, SecretRecord::ProxyPassword)
+                .await
+                .unwrap()
+                .is_none()
+        );
+
+        drop(startup);
+        service.update_proxy_auth(request()).await.unwrap();
+        // A reconnect can reuse a pre-save target for other network settings.
+        let _startup = service
+            .prepare_startup_proxy_auth(&mut target)
+            .await
+            .unwrap();
+        assert_eq!(target.proxy.listener_auth_username(), Some("user"));
+        assert_eq!(
+            target.proxy.auth_password.as_deref().unwrap().as_slice(),
+            b"new"
         );
     }
 

@@ -498,6 +498,11 @@ session, and waits for the listener result. An application failure returns
 stays disconnected. A persistence error across the vault and configuration is
 not a success: the connection is retired and the user must save again.
 
+During desktop startup, a listener may already have loaded its credentials
+before the Engine can apply live changes. In this interval the Engine returns
+retryable `PROXY_AUTH_SAVE_FAILED` before writing either value. Retry the save
+after startup finishes or the connection stops.
+
 Android stores one encrypted shared password and serializes its migration,
 write and runtime read with a stable file lock. Account deletion retains the
 shared record; clearing credentials or all data removes it. Legacy passwords
