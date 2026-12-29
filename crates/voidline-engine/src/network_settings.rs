@@ -71,17 +71,27 @@ impl ControlService {
         let mut state = self.settings.lock().await;
         state.applied_profile = profile;
         state.session_id = generation.map(|value| value.to_string());
-        state.apply_status = if self.settings_applying.load(Ordering::SeqCst)
-            || recovering
-            || system_proxy_pending
-        {
-            ApplyStatus::Applying
-        } else if state.applied_profile.is_some() {
-            ApplyStatus::Applied
-        } else {
-            ApplyStatus::Deferred
-        };
-        state.error_code = None;
+        let applying = self.settings_applying.load(Ordering::SeqCst);
+        // A failed rollback can remove the session while a newer save already
+        // has its own result. Clear runtime evidence without reopening that save.
+        let preserve_receipt = applying
+            && !recovering
+            && state.operation_id.is_some()
+            && state.applied_profile.is_none()
+            && !matches!(
+                state.apply_status,
+                ApplyStatus::Applying | ApplyStatus::Applied
+            );
+        if !preserve_receipt {
+            state.apply_status = if applying || recovering || system_proxy_pending {
+                ApplyStatus::Applying
+            } else if state.applied_profile.is_some() {
+                ApplyStatus::Applied
+            } else {
+                ApplyStatus::Deferred
+            };
+            state.error_code = None;
+        }
         state.advance();
         self.settings_tx.send_replace(state.sequence);
     }
@@ -508,18 +518,26 @@ impl ControlService {
                             }
                             _ => ApplyStatus::Failed,
                         };
-                        service
-                            .finish_settings_error(
-                                patch.operation_id,
-                                if status == ApplyStatus::Applying {
-                                    "NETWORK_SETTINGS_PLATFORM_RECOVERY_PENDING"
-                                } else {
-                                    "NETWORK_SETTINGS_APPLY_FAILED"
-                                },
-                                status,
-                                !restored,
-                            )
-                            .await
+                        let code = if status == ApplyStatus::Applying {
+                            "NETWORK_SETTINGS_PLATFORM_RECOVERY_PENDING"
+                        } else {
+                            "NETWORK_SETTINGS_APPLY_FAILED"
+                        };
+                        if plan.class == ReconfigureClass::HotSystemProxy {
+                            // An immediate switch can also have a newer save waiting.
+                            service
+                                .finish_system_proxy_application_error(
+                                    patch.operation_id,
+                                    code,
+                                    status,
+                                    !restored,
+                                )
+                                .await;
+                        } else {
+                            service
+                                .finish_settings_error(patch.operation_id, code, status, !restored)
+                                .await;
+                        }
                     }
                 }
             });
@@ -576,19 +594,16 @@ impl ControlService {
                 .await;
             self.settings_applying.store(false, Ordering::SeqCst);
             if result.is_err() {
-                let newest = {
-                    let mut applications = self.system_proxy_applications.lock().await;
-                    applications.worker_running = false;
-                    applications.pending.take().unwrap_or(pending)
-                };
+                // Only this operation ran. Recheck any later switch against
+                // the session left by rollback before attempting it.
                 self.finish_system_proxy_application_error(
-                    newest.operation_id,
+                    pending.operation_id,
                     "NETWORK_SETTINGS_APPLY_FAILED",
                     ApplyStatus::Failed,
                     true,
                 )
                 .await;
-                return;
+                continue;
             }
             if self.settings_intent.load(Ordering::SeqCst) != pending.intent {
                 if !self.protected_chain_present().await {
@@ -688,7 +703,7 @@ impl ControlService {
         clear_confirmation: bool,
     ) {
         let mut state = self.settings.lock().await;
-        // A timed-out or cancelled worker cannot overwrite a newer save.
+        // A late failure, timeout or cancellation belongs only to this switch.
         if state.operation_id != Some(operation_id) {
             return;
         }
@@ -1279,6 +1294,125 @@ mod tests {
             Err(ControlServiceError::InvalidConfiguration(_))
         ));
         assert!(!service.store.load().unwrap().network.proxy.system_proxy);
+    }
+
+    async fn pause_failing_proxy_enable(
+        service: &ControlService,
+        queued: bool,
+        failures: u32,
+    ) -> (Profile, String, tokio::sync::oneshot::Sender<()>) {
+        let mut profile = service.config_snapshot().await.active_profile().unwrap();
+        profile.frontends.http = true;
+        profile.proxy.system_proxy = false;
+        service
+            .install_test_session(profile.clone(), true, 0)
+            .await
+            .unwrap();
+        let (entered, started) = tokio::sync::oneshot::channel();
+        let (release, released) = tokio::sync::oneshot::channel();
+        {
+            let mut active = service.data_plane.lock().await;
+            let crate::active_runtime::ActiveRuntime::Harness(runtime) =
+                &mut active.as_mut().unwrap().runtime
+            else {
+                panic!("harness")
+            };
+            runtime.system_proxy_failures = failures;
+            runtime.system_proxy_failure_pause = Some((entered, released));
+        }
+        let lifecycle = if queued {
+            Some(service.mutation_lock.lock().await)
+        } else {
+            None
+        };
+        profile.proxy.system_proxy = true;
+        let saved = service
+            .save_network_settings(request(&profile, &["proxy.system_proxy"]))
+            .await
+            .unwrap();
+        assert_eq!(saved.apply_status, 2);
+        drop(lifecycle);
+        tokio::time::timeout(std::time::Duration::from_secs(2), started)
+            .await
+            .unwrap()
+            .unwrap();
+        (profile, saved.operation_id, release)
+    }
+
+    #[tokio::test]
+    async fn late_proxy_failure_preserves_a_newer_deferred_save() {
+        for failures in [1, 2] {
+            let (_directory, service) = service();
+            let (mut profile, first, release) =
+                pause_failing_proxy_enable(&service, false, failures).await;
+            profile.mtu = 1400;
+            let newer = service
+                .save_network_settings(request(&profile, &["mtu"]))
+                .await
+                .unwrap();
+            assert_eq!(newer.apply_status, 4);
+            release.send(()).unwrap();
+            let _finished = service.mutation_lock.lock().await;
+            let state = service.network_settings_state().await;
+            assert_eq!(state.operation_id, newer.operation_id);
+            assert_eq!(state.persisted, Some(true));
+            assert!(state.persisted_operation_ids.contains(&first));
+            assert_eq!(state.stored_profile, newer.stored_profile);
+            assert_eq!(service.store.load().unwrap().network.mtu, 1400);
+            assert_eq!(state.apply_status, 4);
+            assert!(state.error_code.is_empty());
+            assert!(state.deferred_fields.contains(&"mtu".into()));
+            assert!(state.deferred_fields.contains(&"proxy.system_proxy".into()));
+            if failures == 1 {
+                assert_eq!(state.session_id, newer.session_id);
+                assert!(!state.applied_profile.unwrap().proxy.unwrap().system_proxy);
+            } else {
+                assert!(state.session_id.is_empty());
+                assert!(state.applied_profile.is_none());
+                assert!(service.data_plane.lock().await.is_none());
+            }
+        }
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn failed_proxy_enable_rechecks_the_newer_switch_after_rollback() {
+        for (queued, failures) in [(false, 1), (true, 1), (false, 2), (true, 2)] {
+            let (_directory, service) = service();
+            let (mut profile, first, release) =
+                pause_failing_proxy_enable(&service, queued, failures).await;
+            profile.proxy.system_proxy = false;
+            let newer = service
+                .save_network_settings(request(&profile, &["proxy.system_proxy"]))
+                .await
+                .unwrap();
+            assert_eq!(newer.apply_status, 2);
+            release.send(()).unwrap();
+            wait_proxy_applications(&service).await;
+            let state = service.network_settings_state().await;
+            assert_eq!(state.operation_id, newer.operation_id);
+            assert_eq!(state.persisted, Some(true));
+            assert!(state.persisted_operation_ids.contains(&first));
+            assert!(!service.store.load().unwrap().network.proxy.system_proxy);
+            if failures == 1 {
+                assert_eq!(state.apply_status, 3);
+                assert!(state.error_code.is_empty());
+                assert!(!state.applied_profile.unwrap().proxy.unwrap().system_proxy);
+                let active = service.data_plane.lock().await;
+                let crate::active_runtime::ActiveRuntime::Harness(runtime) =
+                    &active.as_ref().unwrap().runtime
+                else {
+                    panic!("harness")
+                };
+                // The failed enable, its rollback, then the new switch.
+                assert_eq!(runtime.system_proxy_apply_count, 3);
+            } else {
+                assert_eq!(state.apply_status, 4);
+                assert_eq!(state.error_code, "NETWORK_SETTINGS_CANCELLED");
+                assert!(state.session_id.is_empty());
+                assert!(state.applied_profile.is_none());
+            }
+        }
     }
 
     #[cfg(windows)]

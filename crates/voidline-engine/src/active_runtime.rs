@@ -88,6 +88,10 @@ pub(crate) struct HarnessRuntime {
     system_proxy: bool,
     pub(crate) system_proxy_apply_count: u32,
     pub(crate) system_proxy_failures: u32,
+    pub(crate) system_proxy_failure_pause: Option<(
+        tokio::sync::oneshot::Sender<()>,
+        tokio::sync::oneshot::Receiver<()>,
+    )>,
     pub(crate) fail_attach: bool,
     pub(crate) fail_after_detach: bool,
     pub(crate) gate_status: voidline_core::vpngate::GateStatus,
@@ -149,6 +153,7 @@ impl HarnessRuntime {
             system_proxy: profile.frontends.http && profile.proxy.system_proxy,
             system_proxy_apply_count: 0,
             system_proxy_failures: 0,
+            system_proxy_failure_pause: None,
             fail_attach: false,
             fail_after_detach: false,
             gate_status: Default::default(),
@@ -1074,6 +1079,10 @@ impl ActiveRuntime {
                     runtime.system_proxy_apply_count.saturating_add(1);
                 if runtime.system_proxy_failures > 0 {
                     runtime.system_proxy_failures -= 1;
+                    if let Some((entered, release)) = runtime.system_proxy_failure_pause.take() {
+                        let _ = entered.send(());
+                        let _ = release.await;
+                    }
                     return Err(ControlServiceError::PlatformVpn(
                         "injected system proxy apply failure".to_owned(),
                     ));
