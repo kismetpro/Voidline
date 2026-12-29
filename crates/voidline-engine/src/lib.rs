@@ -3575,48 +3575,28 @@ impl ControlService {
                     } else {
                         None
                     };
-                    if runtime.gate_status().stage != voidline_core::vpngate::GateStage::Error
+                    let activation = if runtime.gate_status().stage
+                        != voidline_core::vpngate::GateStage::Error
                         && !startup_cancel.is_cancelled()
-                        && let Err(error) = runtime.activate_final().await
                     {
-                        // Keep the complete macOS cleanup owner when final
-                        // activation fails after preferences were applied.
-                        // The queued shutdown retains a failed proxy guard
-                        // instead of discarding its rollback result.
-                        if profile.chain_enabled() && !startup_cancel.is_cancelled() {
-                            self.gate_status.send_replace(runtime.gate_status());
-                        }
-                        #[cfg(target_os = "macos")]
-                        self.queue_runtime_shutdown(
-                            ActiveRuntime::Proxy(Box::new(ActiveProxyRuntime {
-                                runtime,
-                                system_proxy,
-                                system_proxy_context,
-                            })),
-                            None,
-                        )
-                        .await;
-                        #[cfg(not(target_os = "macos"))]
-                        runtime.shutdown().await;
-                        #[cfg(any(windows, target_os = "linux"))]
-                        if let Some(mut guard) = system_proxy {
-                            let _ = guard.shutdown().await;
-                        }
-                        let error = ControlServiceError::Transport(error);
-                        if !startup_cancel.is_cancelled() {
-                            self.mark_connection_error(&error).await;
-                        }
-                        #[cfg(target_os = "macos")]
-                        self.start_queued_shutdown().await;
-                        return Err(error);
-                    }
-                    ActiveRuntime::Proxy(Box::new(ActiveProxyRuntime {
+                        runtime.activate_final().await
+                    } else {
+                        Ok(())
+                    };
+                    let runtime = ActiveRuntime::Proxy(Box::new(ActiveProxyRuntime {
                         runtime,
                         #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
                         system_proxy,
                         #[cfg(target_os = "macos")]
                         system_proxy_context,
-                    }))
+                    }));
+                    self.finish_proxy_activation(
+                        runtime,
+                        activation,
+                        profile.chain_enabled(),
+                        &startup_cancel,
+                    )
+                    .await?
                 }
                 Err(_) if startup_cancel.is_cancelled() => {
                     return Ok(self.state.lock().await.snapshot().clone());
@@ -4543,6 +4523,30 @@ impl ControlService {
                 Err(error)
             }
         }
+    }
+
+    async fn finish_proxy_activation(
+        &self,
+        runtime: ActiveRuntime,
+        activation: Result<(), TransportError>,
+        chain_enabled: bool,
+        startup_cancel: &tokio_util::sync::CancellationToken,
+    ) -> Result<ActiveRuntime, ControlServiceError> {
+        let Err(error) = activation else {
+            return Ok(runtime);
+        };
+        if chain_enabled && !startup_cancel.is_cancelled() {
+            self.gate_status.send_replace(runtime.gate_status());
+        }
+        // System preferences may already point at this proxy. Keep the guard
+        // with the runtime until restoration is confirmed, including on retry.
+        self.queue_runtime_shutdown(runtime, None).await;
+        let error = ControlServiceError::Transport(error);
+        if !startup_cancel.is_cancelled() {
+            self.mark_connection_error(&error).await;
+        }
+        self.start_queued_shutdown().await;
+        Err(error)
     }
 
     async fn mark_connection_error(&self, error: &ControlServiceError) {

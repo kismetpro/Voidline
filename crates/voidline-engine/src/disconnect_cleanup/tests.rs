@@ -302,6 +302,44 @@ async fn duplicate_disconnect_and_cancelled_wait_do_not_spawn_parallel_shutdown_
 }
 
 #[tokio::test]
+async fn failed_final_activation_keeps_the_proxy_owner_until_restore_succeeds() {
+    let (_directory, service) = service();
+    let profile = service.config_snapshot().await.active_profile().unwrap();
+    let mut runtime = HarnessRuntime::from_profile(&profile, false, 0);
+    runtime.shutdown_failures = 1;
+    let attempts = runtime.shutdown_attempts.clone();
+    let stop_requested = runtime.stop_requested.clone();
+    let stopped = runtime.stopped.clone();
+    let failure = voidline_core::vpngate::GateFailure::Transport;
+    runtime.gate_status.stage = voidline_core::vpngate::GateStage::Error;
+    runtime.gate_status.failure = Some(failure);
+    let result = service
+        .finish_proxy_activation(
+            ActiveRuntime::Harness(Box::new(runtime)),
+            Err(voidline_transport::TransportError::VpnGate(failure)),
+            true,
+            &CancellationToken::new(),
+        )
+        .await;
+    assert!(matches!(result, Err(ControlServiceError::Transport(_))));
+    assert!(stop_requested.is_cancelled());
+    assert_eq!(service.gate_status.borrow().failure, Some(failure));
+    assert!(matches!(
+        service.await_disconnect_cleanup().await,
+        Err(ControlServiceError::DisconnectCleanup(_))
+    ));
+    assert!(service.has_shutdown_owner());
+    assert!(!stopped.is_cancelled());
+    assert_eq!(attempts.load(Ordering::SeqCst), 1);
+
+    service.disconnect().await.unwrap();
+    service.await_disconnect_cleanup().await.unwrap();
+    assert!(stopped.is_cancelled());
+    assert_eq!(attempts.load(Ordering::SeqCst), 2);
+    assert!(!service.has_shutdown_owner());
+}
+
+#[tokio::test]
 async fn failed_startup_runtime_uses_the_same_retained_shutdown_owner_and_reports_cleanup_error() {
     let (_directory, service) = service();
     let mut profile = service.config_snapshot().await.active_profile().unwrap();
