@@ -8350,6 +8350,7 @@ mod tests {
         PublicKey,
         pkcs8::{DecodePublicKey, EncodePublicKey, LineEnding},
     };
+    use tokio::io::{AsyncRead, AsyncReadExt};
 
     use super::*;
 
@@ -10644,13 +10645,40 @@ mod tests {
         assert!(!plaintext_config.contains("transaction-license"));
     }
 
+    async fn read_http_prefix(mut stream: impl AsyncRead + Unpin) -> std::io::Result<()> {
+        let mut prefix = [0; 5];
+        tokio::time::timeout(Duration::from_secs(10), stream.read_exact(&mut prefix)).await??;
+        if &prefix != b"HTTP/" {
+            return Err(std::io::ErrorKind::InvalidData.into());
+        }
+        Ok(())
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn http_smoke_check_accepts_split_prefixes_and_rejects_incomplete_responses() {
+        use std::io::ErrorKind;
+
+        let mut split = b"HT".as_slice().chain(b"TP/1.1".as_slice());
+        read_http_prefix(&mut split).await.unwrap();
+        assert_eq!(split.read_u8().await.unwrap(), b'1');
+
+        let truncated = read_http_prefix(b"HTTP".as_slice()).await.unwrap_err();
+        assert_eq!(truncated.kind(), ErrorKind::UnexpectedEof);
+        let invalid = read_http_prefix(b"OTHER".as_slice()).await.unwrap_err();
+        assert_eq!(invalid.kind(), ErrorKind::InvalidData);
+
+        let (_writer, stalled) = tokio::io::duplex(1);
+        let timeout = read_http_prefix(stalled).await.unwrap_err();
+        assert_eq!(timeout.kind(), ErrorKind::TimedOut);
+    }
+
     /// Opt-in real-network smoke test. It deliberately exercises only the
     /// loopback SOCKS5 mode and never prepares a TUN or changes host routing.
     #[cfg(windows)]
     #[tokio::test]
     #[ignore = "requires enrolled Windows credentials and explicit VOIDLINE_LIVE_CONFIG"]
     async fn live_socks5_connects_and_relays_http_without_tun() {
-        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        use tokio::io::AsyncWriteExt;
 
         let source_config_path =
             std::env::var_os("VOIDLINE_LIVE_CONFIG").expect("VOIDLINE_LIVE_CONFIG is required");
@@ -10745,16 +10773,7 @@ mod tests {
             .write_all(b"GET / HTTP/1.1\r\nHost: example.com\r\nConnection: close\r\n\r\n")
             .await
             .expect("HTTP request");
-        let mut response = [0u8; 16];
-        let received = tokio::time::timeout(
-            std::time::Duration::from_secs(10),
-            proxy.read(&mut response),
-        )
-        .await
-        .expect("HTTP response timeout")
-        .expect("HTTP response");
-        assert!(received > 0);
-        assert!(response[..received].starts_with(b"HTTP/"));
+        read_http_prefix(&mut proxy).await.expect("HTTP response");
         drop(proxy);
 
         let mut udp_control = tokio::net::TcpStream::connect("127.0.0.1:1080")
@@ -10849,7 +10868,7 @@ mod tests {
     #[tokio::test]
     #[ignore = "requires enrolled Windows credentials and explicit VOIDLINE_LIVE_CONFIG"]
     async fn live_http_proxy_connect_and_forward_without_tun() {
-        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        use tokio::io::AsyncWriteExt;
 
         let source_config_path =
             std::env::var_os("VOIDLINE_LIVE_CONFIG").expect("VOIDLINE_LIVE_CONFIG is required");
@@ -10914,16 +10933,9 @@ mod tests {
             )
             .await
             .expect("ordinary proxy request");
-        let mut response = [0u8; 16];
-        let received = tokio::time::timeout(
-            std::time::Duration::from_secs(10),
-            forward.read(&mut response),
-        )
-        .await
-        .expect("ordinary proxy response timeout")
-        .expect("ordinary proxy response");
-        assert!(received > 0);
-        assert!(response[..received].starts_with(b"HTTP/"));
+        read_http_prefix(&mut forward)
+            .await
+            .expect("ordinary proxy response");
 
         let mut connect = tokio::net::TcpStream::connect(listener)
             .await
@@ -10946,15 +10958,9 @@ mod tests {
             .write_all(b"GET / HTTP/1.1\r\nHost: example.com\r\nConnection: close\r\n\r\n")
             .await
             .expect("request through CONNECT");
-        let received = tokio::time::timeout(
-            std::time::Duration::from_secs(10),
-            connect.read(&mut response),
-        )
-        .await
-        .expect("CONNECT tunnel response timeout")
-        .expect("CONNECT tunnel response");
-        assert!(received > 0);
-        assert!(response[..received].starts_with(b"HTTP/"));
+        read_http_prefix(&mut connect)
+            .await
+            .expect("CONNECT tunnel response");
 
         let disconnected = service
             .handle(request(
