@@ -695,7 +695,23 @@ jobs:
           for name, patch in patches.items():
               if "path" in patch and Path(patch["path"], "Cargo.toml").resolve() not in manifests:
                   sys.exit(f"Cargo dropped the local patch for {name}")
+          tracked = {"rsa", "boring-sys", "derive-deftly", "generic-array"}
+          for package in packages:
+              for dep in package["dependencies"]:
+                  if dep["name"] in tracked and dep["kind"] != "dev":
+                      print(f'{package["name"]} {package["version"]} requires {dep["name"]} {dep["req"]}')
           PY
+
+      - name: Compare published transport dependencies outside the locked workspace
+        if: matrix.target == 'cargo'
+        working-directory: ${{ runner.temp }}
+        run: |
+          for package in arti-client tor-llcrypto tor-key-forge ssh-key-fork-arti boring tokio-boring reqwest; do
+            echo "::group::$package"
+            cargo info --verbose --color never "$package" | \
+              grep -E '^(version:|rust-version:| [ +├└─]*(rsa|tor-key-forge|ssh-key-fork-arti|boring|boring-sys|rustls)@)'
+            echo "::endgroup::"
+          done
 
       - name: Select the Flutter SDK pinned for the Windows engine
         if: matrix.target == 'windows'
