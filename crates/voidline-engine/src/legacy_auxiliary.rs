@@ -89,6 +89,14 @@ pub(super) fn import_referenced(
             .chain_exit
             .iter()
             .chain(settings.iter().filter_map(|s| s.chain_exit.as_ref()))
+            .chain(
+                config
+                    .network
+                    .exit_region
+                    .iter()
+                    .chain(settings.iter().filter_map(|s| s.exit_region.as_ref()))
+                    .filter_map(|region| region.custom.as_ref()),
+            )
             .any(|s| s.profile_id == Some(id) && s.source == ChainSource::ProtonVpn)
         {
             copy_record(
@@ -240,6 +248,7 @@ mod tests {
     use uuid::Uuid;
     use voidline_core::chain_exit::ChainExitSettings;
     use voidline_core::endpoint_subscriptions::EndpointSubscriptionStore;
+    use voidline_core::exit_region::ExitRegionSettings;
 
     fn custom(root: &Path, config: &AppConfig) -> ConfigStore {
         let store = ConfigStore::new(root.join("custom.json"))
@@ -296,6 +305,52 @@ mod tests {
             fs::read(dir.path().join(&session)).unwrap(),
             b"encrypted session"
         );
+    }
+
+    #[test]
+    fn manual_proton_region_imports_its_session_from_network_or_scene() {
+        for scene_only in [false, true] {
+            let dir = tempfile::tempdir().unwrap();
+            let id = Uuid::new_v4();
+            let mut config = AppConfig::default();
+            config.network.exit_region = Some(Box::new(ExitRegionSettings {
+                enabled: true,
+                country: String::new(),
+                helper_source: None,
+                node: None,
+                custom: Some(ChainExitSettings {
+                    enabled: true,
+                    source: ChainSource::ProtonVpn,
+                    profile_id: Some(id),
+                    revision: Some(Uuid::new_v4()),
+                    ..Default::default()
+                }),
+                direct: false,
+            }));
+            if scene_only {
+                config.scenarios.push(scenarios::ConnectionScenario {
+                    id: Uuid::new_v4(),
+                    name: "Manual region".into(),
+                    revision: Uuid::new_v4(),
+                    bound_account_id: None,
+                    settings: scenarios::ScenarioSettings::from_network(&config.network),
+                });
+                config.network.exit_region = None;
+            }
+            let store = custom(dir.path(), &config);
+            let dest = store.auxiliary_config_path().parent().unwrap();
+            let session = format!("proton-vpn/{id}.sealed");
+            let other = format!("proton-vpn/{}.sealed", Uuid::new_v4());
+            fs::create_dir(dir.path().join("proton-vpn")).unwrap();
+            fs::write(dir.path().join(&session), b"region session").unwrap();
+            fs::write(dir.path().join(&other), b"unrelated").unwrap();
+            import_referenced(&store, &config, dest).unwrap();
+            assert_eq!(fs::read(dest.join(&session)).unwrap(), b"region session");
+            assert!(!dest.join(&other).exists());
+            fs::remove_file(dest.join(&session)).unwrap();
+            import_referenced(&store, &config, dest).unwrap();
+            assert!(!dest.join(&session).exists());
+        }
     }
 
     #[test]
