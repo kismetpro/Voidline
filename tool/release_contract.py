@@ -320,7 +320,7 @@ def render_release_notes(
     project = "warp-migration-engine-luajit"
     author = "FrgfA4ftfzTdfyyyr5f6tESD3"
     credit_link = f"[{project}](https://github.com/{author}/{project})"
-    issue_link = f"[#228]({repository_url}/issues/228)"
+    issue_link = "[#228](https://github.com/GeorgeXie2333/usque-app/issues/228)"
     checked_lines = []
     heading = ""
     credited = set()
@@ -335,9 +335,10 @@ def render_release_notes(
             and issue_link in line
             and credit_link in line
             and f"!{credit_link}" not in line
+            and f"!{issue_link}" not in line
         ):
             credited.add(heading)
-            line = line.replace(credit_link, "", 1)
+            line = line.replace(credit_link, "", 1).replace(issue_link, "", 1)
         checked_lines.append(line)
     external_urls = sorted(
         {

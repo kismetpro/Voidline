@@ -339,18 +339,18 @@ class ReleaseNotesContractTests(unittest.TestCase):
         rendered = self.render()
         main = rendered.split("## 📥 Downloads")[0]
         for phrase in (
-            "Choose a WARP exit country",
-            "Windows per-app routing",
-            "Choose a VPN Gate country",
-            "SOCKS5 UDP sessions survive idle periods",
-            "自选 WARP 出口国家或地区",
-            "Windows 新增分应用直连",
-            "VPN Gate 链式代理支持按国家选节点",
-            "修复 SOCKS5 UDP 会话空闲后失效的问题",
-            "v0.4.0 and earlier cannot read the new format",
+            "Follow traffic on Home",
+            "Change a chain node",
+            "Disconnect during startup",
+            "Subscription edits",
+            "首页流量图",
+            "更换链式代理节点",
+            "启动期间断开连接",
+            "编辑订阅",
+            "v0.0.2 and this release both use configuration schema 31",
         ):
             self.assertIn(phrase, main)
-        self.assertIn("/compare/v0.4.0...v9.8.7", rendered)
+        self.assertIn("/compare/v0.0.2...v9.8.7", rendered)
         self.assertIn("system-wide VPN (TUN)", rendered)
         self.assertIn("Apple notarization is unavailable", rendered)
         self.assertIn("Block connections without VPN", rendered)
@@ -471,14 +471,15 @@ class ReleaseNotesContractTests(unittest.TestCase):
         text = self.template.read_text(encoding="utf-8")
         rendered = self.render()
         self.assertEqual(rendered.count(url), 2)
-        self.assertEqual(
-            rendered.count("[#228](https://github.com/Example/Voidline/issues/228)"), 2
-        )
+        issue = "[#228](https://github.com/GeorgeXie2333/usque-app/issues/228)"
+        self.assertEqual(rendered.count(issue), 2)
         invalid = Path(self.temporary.name) / "invalid-credit.md"
         for change in (
             text.replace(url, url + "/other", 1),
             text.replace("### WARP exit regions", "### Other changes"),
             text.replace("/issues/228", "/issues/229", 1),
+            text.replace(issue, "!" + issue, 1),
+            text + f"\n{issue}\n",
             text.replace(f"@{author}", "@other", 1),
             text + f"\n[{project}]({url})\n",
         ):
