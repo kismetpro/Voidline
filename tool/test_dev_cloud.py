@@ -99,7 +99,7 @@ class CloudTaskTests(unittest.TestCase):
         self.assertEqual(plan["rust"], ["build"])
         self.assertEqual(plan["android"], "x86_64")
         self.assertCountEqual(plan["flutter"], ["preview", "analyze", *dev_plan.WIDGETS])
-        for task in dev_plan.ARTIFACTS:
+        for task in dev_plan.MANUAL_JOBS:
             plan = dev_plan.manual_plan({task: True})
             self.assertEqual((plan["rust"], plan["flutter"]), ([], []))
 
@@ -152,6 +152,20 @@ class CloudTaskTests(unittest.TestCase):
 
 
 class CloudWorkflowTests(unittest.TestCase):
+    def test_history_scan_is_manual_and_keeps_findings_on_the_runner(self):
+        workflow = (WORKFLOWS / "dev.yml").read_text()
+        job = workflow.split("\n  scan-history:\n", 1)[1].split("\n  policy:", 1)[0]
+        self.assertIn("github.event_name == 'workflow_dispatch' && inputs.scan_history", job)
+        self.assertIn("fetch-depth: 0", job)
+        self.assertIn("persist-credentials: false", job)
+        self.assertIn("full-history: 'true'", job)
+        self.assertNotIn("secrets.", job)
+        self.assertNotIn("upload-artifact", job)
+        action = (WORKFLOWS.parent / "actions/scan-credentials/action.yml").read_text()
+        self.assertIn("range=--all", action)
+        self.assertIn("--redact=100", action)
+        self.assertIn("{RuleID, Commit, File, StartLine}", action)
+
     def test_focused_engine_tests_include_native_macos_fixtures(self):
         workflow = (WORKFLOWS / "dev.yml").read_text()
         job = workflow.split("\n  macos-engine:\n", 1)[1].split("\n  rust:", 1)[0]

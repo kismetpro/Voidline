@@ -18,6 +18,10 @@ on:
         description: Run repository, Python, and workflow checks
         type: boolean
         default: false
+      scan_history:
+        description: Scan all reachable branch and tag history for credentials
+        type: boolean
+        default: false
       android:
         description: Android host checks or single-ABI debug APK
         type: choice
@@ -66,7 +70,7 @@ on:
 
 concurrency:
   # Each batch push keeps its own jobs and artifacts while newer work starts.
-  group: dev-${{ github.event_name }}-${{ github.event_name == 'push' && startsWith(github.ref, 'refs/heads/batch/') && github.run_id || github.event.pull_request.number || github.ref }}-${{ inputs.tooling }}-${{ inputs.rust }}-${{ inputs.android }}-${{ inputs.cloud_build }}-${{ inputs.analyze_dart }}-${{ inputs.test_dart }}-${{ inputs.focus }}-${{ inputs.update_goldens }}-${{ inputs.format_dart }}-${{ inputs.update_pub_lock }}-${{ inputs.update_android_lock }}-${{ inputs.upgrade_dependencies }}-${{ inputs.prepare_patch_release }}
+  group: dev-${{ github.event_name }}-${{ github.event_name == 'push' && startsWith(github.ref, 'refs/heads/batch/') && github.run_id || github.event.pull_request.number || github.ref }}-${{ inputs.tooling }}-${{ inputs.rust }}-${{ inputs.android }}-${{ inputs.cloud_build }}-${{ inputs.analyze_dart }}-${{ inputs.test_dart }}-${{ inputs.focus }}-${{ inputs.update_goldens }}-${{ inputs.format_dart }}-${{ inputs.update_pub_lock }}-${{ inputs.update_android_lock }}-${{ inputs.upgrade_dependencies }}-${{ inputs.prepare_patch_release }}-${{ inputs.scan_history }}
   cancel-in-progress: true
 
 permissions:
@@ -145,6 +149,21 @@ jobs:
         env:
           DEV_INPUTS: ${{ toJSON(inputs) }}
         run: python3 tool/dev_plan.py
+
+  scan-history:
+    name: Scan all Git history for credentials
+    needs: plan
+    if: github.event_name == 'workflow_dispatch' && inputs.scan_history
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/scan-credentials
+        with:
+          full-history: 'true'
 
   policy:
     name: Policy, Python, and workflow lint

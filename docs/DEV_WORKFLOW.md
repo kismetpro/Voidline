@@ -59,6 +59,8 @@ git push --set-upstream origin HEAD
 GitHub 推送保护会在接收提交时检查支持的密钥类型。Dev 和 CI 在推送后用
 [Gitleaks](../.github/actions/scan-credentials/action.yml) 扫描新增提交，已有正式 PR 的批次由
 PR Check 扫描整条分支。即使在后续提交中删除内容，之前的提交仍在扫描范围内。
+需要复核历史时，在 Dev 选择 `scan_history=true`，扫描完整检出中所有分支和标签可达的提交。
+日志列出扫描范围、命中总数以及前 50 项的规则、提交、路径和行号。临时报告随步骤结束删除。
 仓库策略还会检查 Git 索引中的私密文件和空模板。真实凭据一旦推送，请立即按
 [安全报告流程](../SECURITY.md) 私下通知维护者，撤销暴露的凭据并核查历史记录。
 
@@ -146,6 +148,7 @@ PR Check 扫描整条分支。即使在后续提交中删除内容，之前的�
 ```shell
 bash tool/cloud.sh status
 bash tool/cloud.sh dev tooling=true
+bash tool/cloud.sh dev scan_history=true
 bash tool/cloud.sh dev rust=check
 bash tool/cloud.sh dev rust=test focus=voidline-core
 bash tool/cloud.sh dev analyze_dart=true test_dart=true

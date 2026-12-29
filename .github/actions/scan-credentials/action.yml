@@ -1,5 +1,9 @@
-name: Scan incoming commits for credentials
-description: Check the complete push or pull request with a pinned, redacting Gitleaks binary
+name: Scan Git history for credentials
+description: Check incoming commits or all fetched refs with a pinned, redacting Gitleaks binary
+inputs:
+  full-history:
+    description: Scan all fetched branches and tags
+    default: 'false'
 runs:
   using: composite
   steps:
@@ -7,6 +11,7 @@ runs:
       env:
         BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        FULL_HISTORY: ${{ inputs.full-history }}
         GITLEAKS_CONFIG_TOML: |
           [extend]
           useDefault = true
@@ -35,7 +40,14 @@ runs:
         git_dir=$(git rev-parse --absolute-git-dir)
         test "$(git rev-parse --is-shallow-repository)" = false
         range=HEAD
-        if [[ "$BASE" =~ ^[0-9a-f]{40}$ && ! "$BASE" =~ ^0+$ ]] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+        if [[ "$FULL_HISTORY" == true ]]; then
+          git rev-parse --verify --quiet "refs/remotes/origin/$DEFAULT_BRANCH^{commit}" >/dev/null
+          range=--all
+          branches=$(git for-each-ref --format='%(objectname)' refs/remotes/origin | wc -l)
+          tags=$(git for-each-ref --format='%(objectname)' refs/tags | wc -l)
+          commits=$(git rev-list --all --count)
+          echo "Scanning $commits reachable commits across $branches remote refs and $tags tags."
+        elif [[ "$BASE" =~ ^[0-9a-f]{40}$ && ! "$BASE" =~ ^0+$ ]] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
           range="$BASE..HEAD"
         elif [[ "$GITHUB_REF" != "refs/heads/$DEFAULT_BRANCH" ]]; then
           # New branch or an unreachable pre-force-push tip. Include every non-default commit.
@@ -56,7 +68,8 @@ runs:
           --ignore-gitleaks-allow --redact=100 --no-banner --exit-code=42 \
           --report-format=json --report-path=findings.json >/dev/null 2>&1 || status=$?
         if [[ "$status" == 42 ]]; then
-          echo '::error::Possible credentials in the incoming commits. Review the indicated locations privately.'
+          echo '::error::Possible credentials in Git history. Review the indicated locations privately.'
+          jq 'length' findings.json
           jq -ac '.[:50][] | {RuleID, Commit, File, StartLine}' findings.json
         elif [[ "$status" != 0 ]]; then
           echo '::error::Gitleaks could not complete the credential scan.'
