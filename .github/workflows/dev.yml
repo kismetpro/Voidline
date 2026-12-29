@@ -227,12 +227,13 @@ jobs:
       - uses: ./.github/actions/setup-rust
         with:
           scope: macos-engine-tests
-      - name: Test isolated macOS Agent, provider, IPC and logging fixtures
+      - name: Test isolated macOS Engine, TUN and VPN Gate fixtures
         run: |
           cargo test --locked -p voidline-engine --lib -- \
             macos_agent:: macos_agent_runtime:: macos_ipc:: macos_parity_tests:: \
             macos_rpc:: macos_runtime:: macos_socket:: macos_system_proxy:: \
-            macos_tun_io:: logging::tests::
+            macos_tun_io:: logging::tests:: unix_tun_pump::tests:: \
+            vpngate::epoch_tests:: vpngate_connection_tests::
 
   rust:
     name: Rust · ${{ matrix.task }}

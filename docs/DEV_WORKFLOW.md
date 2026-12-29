@@ -178,7 +178,8 @@ leaves the hosted run active.
 - `rust` accepts `check`, `clippy`, `test`, `build` and `format`. Use `focus`
   with one Rust package or one Flutter test file and only one test type.
   `rust=test focus=voidline-engine` runs the Linux package tests and a parallel
-  macOS job for isolated Agent, provider, IPC, parity and logging fixtures.
+  macOS job for isolated Agent, provider, IPC, parity, logging, Unix TUN and
+  VPN Gate fixtures.
 - `cloud_build=true` runs a Rust debug build and Linux preview in parallel.
   Inspect `rust-debug-linux-x64` for helpers and compiler timings and
   `linux-preview` for a screenshot, process log and debug bundle. The hosted

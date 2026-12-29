@@ -188,6 +188,9 @@ class CloudWorkflowTests(unittest.TestCase):
         self.assertIn("macos_runtime::", job)
         self.assertIn("macos_system_proxy::", job)
         self.assertIn("logging::tests::", job)
+        self.assertIn("unix_tun_pump::tests::", job)
+        self.assertIn("vpngate::epoch_tests::", job)
+        self.assertIn("vpngate_connection_tests::", job)
         self.assertIn("persist-credentials: false", job)
         self.assertNotIn("secrets.", job)
 
