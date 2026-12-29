@@ -57,6 +57,57 @@ fn dial() -> Operation {
 }
 
 #[tokio::test]
+async fn cancelled_queued_tun_commit_never_reaches_the_agent() {
+    let (client, _server) = local_pair();
+    let cancel = CancellationToken::new();
+    let commit = client.commit_tun(p::MacosFence::default(), &cancel);
+    tokio::pin!(commit);
+    {
+        // Queue Commit behind a busy stream, then stop before the writer can run.
+        let _busy = client.connection.lock().unwrap();
+        let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
+        assert!(commit.as_mut().poll(&mut cx).is_pending());
+        cancel.cancel();
+    }
+    assert_eq!(commit.await.unwrap_err().kind(), io::ErrorKind::Interrupted);
+    let connection = client.connection.lock().unwrap();
+    assert_eq!(connection.as_ref().unwrap().sequence, 0);
+}
+
+#[tokio::test]
+async fn tun_commit_acknowledgement_only_activates_a_live_handoff() {
+    for stop_before_reply in [true, false] {
+        let (client, socket) = local_pair();
+        let cancel = CancellationToken::new();
+        let stop = cancel.clone();
+        let server = std::thread::spawn(move || {
+            let (id, operation) = receive_request(&socket, 1);
+            assert!(matches!(operation, Operation::Commit(_)));
+            if stop_before_reply {
+                stop.cancel();
+            }
+            send_reply(
+                &socket,
+                id,
+                p::MacosAgentResponse {
+                    failure: 0,
+                    payload: Some(Payload::Empty(p::Empty {})),
+                },
+                None,
+            );
+            socket
+        });
+        let result = client.commit_tun(p::MacosFence::default(), &cancel).await;
+        let _peer = server.join().unwrap();
+        if stop_before_reply {
+            assert_eq!(result.unwrap_err().kind(), io::ErrorKind::Interrupted);
+        } else {
+            result.unwrap();
+        }
+    }
+}
+
+#[tokio::test]
 async fn abandoning_startup_interrupts_an_unanswered_agent_dial() {
     let (client, server) = local_pair();
     let request = tokio::spawn({

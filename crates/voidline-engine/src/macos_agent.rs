@@ -13,6 +13,7 @@ use std::{
     sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
+use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 use voidline_ipc::{
     agent_v1::{
@@ -146,19 +147,29 @@ impl MacAgentClient {
         .map_err(io::Error::other)?
     }
     pub async fn request(&self, operation: Operation) -> io::Result<(Payload, Option<OwnedFd>)> {
-        self.request_since(operation, Instant::now(), None).await
+        self.request_since(operation, Instant::now(), None, None)
+            .await
     }
     async fn request_since(
         &self,
         operation: Operation,
         queued: Instant,
         released: Option<p::MacosSocketPurpose>,
+        commit_cancel: Option<CancellationToken>,
     ) -> io::Result<(Payload, Option<OwnedFd>)> {
         let connection = self.connection.clone();
         let socket = self.socket.clone();
         tokio::task::spawn_blocking(move || {
             let mut guard = connection.lock().map_err(|_| invalid())?;
             let connection = guard.as_mut().ok_or(io::ErrorKind::NotConnected)?;
+            // Stop can arrive while Commit waits behind another Agent RPC.
+            // Skip the cancelled handoff before allocating a sequence number.
+            if commit_cancel
+                .as_ref()
+                .is_some_and(CancellationToken::is_cancelled)
+            {
+                return Err(io::ErrorKind::Interrupted.into());
+            }
             let rpc = crate::macos_rpc::Rpc::begin(&operation, queued, released);
             let result = (|| {
                 connection.sequence = connection.sequence.checked_add(1).ok_or_else(invalid)?;
@@ -278,6 +289,28 @@ impl MacAgentClient {
             _ => Err(invalid()),
         }
     }
+    pub(super) async fn commit_tun(
+        &self,
+        fence: p::MacosFence,
+        cancel: &CancellationToken,
+    ) -> io::Result<()> {
+        let reply = self
+            .request_since(
+                Operation::Commit(fence),
+                Instant::now(),
+                None,
+                Some(cancel.clone()),
+            )
+            .await?;
+        // Drain an in-flight reply, but never activate a cancelled packet pump.
+        match reply {
+            (Payload::Empty(_), None) if cancel.is_cancelled() => {
+                Err(io::ErrorKind::Interrupted.into())
+            }
+            (Payload::Empty(_), None) => Ok(()),
+            _ => Err(invalid()),
+        }
+    }
     pub async fn probe_lease(&self, operation: Operation) -> io::Result<p::EndpointProbeLease> {
         match self.request(operation).await? {
             (Payload::ProbeLease(lease), None) if lease.lease_id != 0 => Ok(lease),
@@ -295,7 +328,7 @@ impl MacAgentClient {
         operation: Operation,
         queued: Instant,
     ) -> io::Result<(p::MacosDescriptor, OwnedFd)> {
-        match self.request_since(operation, queued, None).await? {
+        match self.request_since(operation, queued, None, None).await? {
             (Payload::Descriptor(info), Some(fd)) => Ok((info, fd)),
             _ => Err(invalid()),
         }
@@ -310,6 +343,7 @@ impl MacAgentClient {
                 Operation::ReleaseSocket(request),
                 Instant::now(),
                 Some(purpose),
+                None,
             )
             .await?
         {
