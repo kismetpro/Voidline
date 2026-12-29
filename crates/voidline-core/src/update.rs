@@ -151,7 +151,8 @@ impl UpdateChecker {
             ACCEPT,
             HeaderValue::from_static("application/vnd.github+json"),
         );
-        let client = Client::builder()
+        let client = crate::http_body::http_client_builder()
+            .map_err(|_| UpdateError::TlsSetup)?
             .default_headers(headers)
             .connect_timeout(Duration::from_secs(8))
             .timeout(Duration::from_secs(15))
@@ -646,6 +647,8 @@ fn compare_prerelease(
 
 #[derive(Debug, Error)]
 pub enum UpdateError {
+    #[error("could not initialize update TLS")]
+    TlsSetup,
     #[error("could not initialize or contact the GitHub update endpoint: {0}")]
     Request(#[from] reqwest::Error),
     #[error("the GitHub update endpoint returned HTTP {0}")]
@@ -668,7 +671,7 @@ impl UpdateError {
     /// Fixed, non-sensitive codes shared by desktop IPC and Android JNI.
     pub fn code(&self) -> &'static str {
         match self {
-            Self::Request(_) => "UPDATE_CHECK_NETWORK",
+            Self::Request(_) | Self::TlsSetup => "UPDATE_CHECK_NETWORK",
             Self::RateLimited => "UPDATE_CHECK_RATE_LIMITED",
             Self::HttpStatus(_) => "UPDATE_CHECK_UNAVAILABLE",
             Self::ResponseTooLarge => "UPDATE_CHECK_RESPONSE_TOO_LARGE",
@@ -832,7 +835,12 @@ mod tests {
             "UPDATE_CHECK_RESPONSE_TOO_LARGE"
         );
         assert!(!UpdateError::ResponseTooLarge.retryable());
-        let request_error = Client::new().get("https://[").build().unwrap_err();
+        let request_error = UpdateChecker::new()
+            .unwrap()
+            .client
+            .get("https://[")
+            .build()
+            .unwrap_err();
         assert!(request_error.is_builder());
         assert_eq!(
             UpdateError::Request(request_error).code(),

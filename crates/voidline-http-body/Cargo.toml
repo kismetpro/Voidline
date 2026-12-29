@@ -1,6 +1,6 @@
 [package]
 name = "voidline-http-body"
-description = "Bounded HTTP response decoding for Voidline downloads"
+description = "Shared HTTPS configuration and bounded HTTP response decoding for Voidline downloads"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,7 +11,10 @@ repository.workspace = true
 brotli-decompressor.workspace = true
 flate2.workspace = true
 http.workspace = true
+reqwest.workspace = true
+rustls.workspace = true
 tokio.workspace = true
+webpki-roots.workspace = true
 zeroize.workspace = true
 
 [dev-dependencies]

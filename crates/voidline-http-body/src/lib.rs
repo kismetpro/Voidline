@@ -1,5 +1,8 @@
-//! Bounded HTTP response bodies shared by direct and in-tunnel downloads.
+//! HTTPS client settings and bounded HTTP bodies shared by Voidline downloads.
 mod brotli;
+pub mod rustls_provider;
+
+pub use rustls_provider::http_client_builder;
 
 use brotli::BrotliDecoder;
 use flate2::write::GzDecoder;

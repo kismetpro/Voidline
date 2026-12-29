@@ -4591,7 +4591,9 @@ fn register_consumer_warp_with_license(
 fn safe_consumer_registration_error(error: &RegistrationError) -> String {
     match error {
         RegistrationError::InvalidLicenseKey => "VOIDLINE_CONSUMER_INVALID_LICENSE_KEY".to_owned(),
-        RegistrationError::Http(_) => "VOIDLINE_CONSUMER_NETWORK".to_owned(),
+        RegistrationError::Http(_) | RegistrationError::TlsSetup => {
+            "VOIDLINE_CONSUMER_NETWORK".to_owned()
+        }
         RegistrationError::Api { status, .. } => {
             format!("VOIDLINE_CONSUMER_HTTP:{}", status.as_u16())
         }
@@ -4702,7 +4704,9 @@ fn safe_zero_trust_registration_error(error: &RegistrationError) -> String {
         RegistrationError::Api { status, .. } => {
             format!("VOIDLINE_ZT_HTTP:unknown:{}", status.as_u16())
         }
-        RegistrationError::Http(_) => "VOIDLINE_ZT_NETWORK:unknown".to_owned(),
+        RegistrationError::Http(_) | RegistrationError::TlsSetup => {
+            "VOIDLINE_ZT_NETWORK:unknown".to_owned()
+        }
         RegistrationError::Identity(_) => "VOIDLINE_ZT_DIAGNOSTIC:identity_contract".to_owned(),
     }
 }

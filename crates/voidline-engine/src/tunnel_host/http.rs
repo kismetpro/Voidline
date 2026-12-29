@@ -2,7 +2,7 @@
 //! activity lease that drains before a WARP session takes ownership of networking.
 use super::{cloud, policy};
 use crate::endpoint_subscriptions::SubscriptionFetchRoute as Route;
-use reqwest::{Client, Method, Url};
+use reqwest::{Method, Url};
 use std::time::Duration;
 use tokio_util::sync::CancellationToken;
 use zeroize::Zeroizing;
@@ -137,7 +137,8 @@ async fn direct(
     body: &[u8],
     max: usize,
 ) -> Result<(u16, Option<String>, Vec<u8>), String> {
-    let client = Client::builder()
+    let client = voidline_core::http_body::http_client_builder()
+        .map_err(|_| DENIED)?
         .no_proxy()
         .https_only(true)
         .redirect(reqwest::redirect::Policy::none())

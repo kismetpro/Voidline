@@ -312,7 +312,8 @@ pub struct ConsumerRegistrationClient {
 
 impl ConsumerRegistrationClient {
     pub fn new() -> Result<Self, RegistrationError> {
-        let http = Client::builder()
+        let http = crate::http_body::http_client_builder()
+            .map_err(|_| RegistrationError::TlsSetup)?
             .connect_timeout(Duration::from_secs(10))
             .timeout(Duration::from_secs(20))
             .build()?;
@@ -328,7 +329,8 @@ impl ConsumerRegistrationClient {
 
     #[cfg(test)]
     fn with_api_root(api_root: Url) -> Result<Self, RegistrationError> {
-        let http = Client::builder()
+        let http = crate::http_body::http_client_builder()
+            .map_err(|_| RegistrationError::TlsSetup)?
             .connect_timeout(Duration::from_secs(2))
             .timeout(Duration::from_secs(5))
             .build()?;
@@ -1206,6 +1208,8 @@ pub enum RegistrationError {
     Api { status: StatusCode, message: String },
     #[error("registration network error: {0}")]
     Http(#[from] reqwest::Error),
+    #[error("could not initialize registration TLS")]
+    TlsSetup,
     #[error(transparent)]
     Identity(#[from] IdentityError),
 }
@@ -1879,7 +1883,15 @@ mod tests {
             let _ = stream.write_all(&body).await;
             let _ = stream.write_all(b"\r\n0\r\n\r\n").await;
         });
-        let response = reqwest::get(format!("http://{socket}/")).await.unwrap();
+        let response = crate::http_body::http_client_builder()
+            .unwrap()
+            .no_proxy()
+            .build()
+            .unwrap()
+            .get(format!("http://{socket}/"))
+            .send()
+            .await
+            .unwrap();
         assert!(matches!(
             bounded_response(response).await,
             Err(RegistrationError::ApiResponseTooLarge)

@@ -90,10 +90,9 @@ prost = "0.14.1"
 prost-build = "0.14.1"
 proptest = "1.8.0"
 protoc-bin-vendored = "3.2.0"
-reqwest = { version = "0.12.23", default-features = false, features = ["charset", "http2", "json", "rustls-tls", "socks", "stream"] }
-# Reqwest's rustls backend selects ring. Enabling rustls/tokio-rustls defaults
-# as well would also select aws-lc-rs, making Rustls' implicit provider choice
-# ambiguous and causing ClientConfig::builder() to panic at runtime.
+# Supply the ring provider and WebPKI roots explicitly on every Reqwest client.
+# Reqwest 0.13's default Rustls feature also pulls in aws-lc-rs.
+reqwest = { version = "0.13.6", default-features = false, features = ["charset", "http2", "json", "rustls-no-provider", "socks", "stream"] }
 rustls = { version = "0.23.43", default-features = false, features = ["logging", "ring", "std", "tls12"] }
 quiche = { version = "=0.30.2", default-features = true }
 security-framework = { version = "3.7.0", default-features = false }

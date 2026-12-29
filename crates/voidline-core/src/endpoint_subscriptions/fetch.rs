@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use futures::StreamExt;
 use reqwest::{
-    Client, StatusCode, Url,
+    StatusCode, Url,
     header::{ACCEPT, LOCATION, USER_AGENT},
     redirect::Policy,
 };
@@ -77,7 +77,8 @@ pub async fn fetch_subscription_direct(
         let (is_ip_literal, resolved) =
             resolve_public_target(raw_host, port, remaining, cancel).await?;
 
-        let mut builder = Client::builder()
+        let mut builder = crate::http_body::http_client_builder()
+            .map_err(|_| SubscriptionFetchError::Network)?
             .no_proxy()
             .redirect(Policy::none())
             .connect_timeout(CONNECT_TIMEOUT.min(remaining))
