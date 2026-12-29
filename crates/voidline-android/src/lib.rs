@@ -1865,6 +1865,13 @@ fn android_profile_to_core(source: AndroidProfile) -> Result<Profile, String> {
     let socks_ipv6: IpAddr = parse_value(&source.proxy.socks_ipv6, "SOCKS5 IPv6 listener")?;
     let http_ipv4: IpAddr = parse_value(&source.proxy.http_ipv4, "HTTP IPv4 listener")?;
     let http_ipv6: IpAddr = parse_value(&source.proxy.http_ipv6, "HTTP IPv6 listener")?;
+    let mut dns_servers = Vec::new();
+    if !source.dns_v4.is_empty() {
+        dns_servers.push(IpAddr::V4(parse_value(&source.dns_v4, "DNS IPv4")?));
+    }
+    if !source.dns_v6.is_empty() {
+        dns_servers.push(IpAddr::V6(parse_value(&source.dns_v6, "DNS IPv6")?));
+    }
     let mut profile = Profile {
         chain_exit: source.chain_exit,
         vpn_gate: source.vpn_gate,
@@ -1889,10 +1896,7 @@ fn android_profile_to_core(source: AndroidProfile) -> Result<Profile, String> {
         ip_policy,
         mtu: source.mtu,
         dns_mode,
-        dns_servers: vec![
-            parse_value(&source.dns_v4, "DNS IPv4")?,
-            parse_value(&source.dns_v6, "DNS IPv6")?,
-        ],
+        dns_servers,
         private_network: source.private_network,
         mesh_inbound: source.mesh_inbound,
         exit_region: source.exit_region,
@@ -2954,14 +2958,14 @@ fn android_profile_fields(
         .dns_servers
         .iter()
         .find(|address| address.is_ipv4())
-        .copied()
-        .unwrap_or_else(|| voidline_core::config::DEFAULT_DNS_V4.into());
+        .map(ToString::to_string)
+        .unwrap_or_default();
     let dns_ipv6 = profile
         .dns_servers
         .iter()
         .find(|address| address.is_ipv6())
-        .copied()
-        .unwrap_or_else(|| voidline_core::config::DEFAULT_DNS_V6.into());
+        .map(ToString::to_string)
+        .unwrap_or_default();
     let socks_ipv4 = listener_for_family(&profile.proxy.socks5_listeners, true);
     let socks_ipv6 = listener_for_family(&profile.proxy.socks5_listeners, false);
     let http_ipv4 = listener_for_family(&profile.proxy.http_listeners, true);
@@ -3017,8 +3021,8 @@ fn android_profile_fields(
         "zero_trust_endpoint_ready": !matches!(binding, Some(IdentityProvider::ZeroTrust { .. }))
             || managed_endpoint_ips_present,
         "mtu": profile.mtu,
-        "dns_v4": dns_ipv4.to_string(),
-        "dns_v6": dns_ipv6.to_string(),
+        "dns_v4": dns_ipv4,
+        "dns_v6": dns_ipv6,
         "dns_mode": match profile.dns_mode {
             DnsMode::Tunnel => "tunnel",
             DnsMode::LocalConfigured => "localConfigured",

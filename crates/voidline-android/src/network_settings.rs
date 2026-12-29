@@ -1123,6 +1123,77 @@ mod tests {
     }
 
     #[test]
+    fn legacy_ipv6_only_dns_can_be_repaired_with_the_default_ipv4_address() {
+        let _test = TEST_STATE.lock().unwrap();
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("profiles-v2.json");
+        let store = ConfigStore::new(&path);
+        let mut config = voidline_core::AppConfig {
+            schema_version: 30,
+            ..Default::default()
+        };
+        config.network.warp_ipv4_only = true;
+        config.network.dns_servers = vec!["2620:fe::fe".parse().unwrap()];
+        std::fs::write(&path, serde_json::to_vec(&config).unwrap()).unwrap();
+        let request = |value: Value| command(path.to_str().unwrap(), &value.to_string());
+        request(json!({"command":"reset"})).unwrap();
+        let reply = request(json!({"command":"get"})).unwrap();
+        let state: Value = serde_json::from_str(&reply).unwrap();
+        let mut values = state["stored_profile"].clone();
+        assert_eq!(values["dns_v4"], "");
+        assert_eq!(values["dns_v6"], "2620:fe::fe");
+        assert_eq!(state["shared_network_profile"]["dns_v4"], "");
+        assert_eq!(
+            crate::parse_android_profile(&values.to_string()).unwrap_err(),
+            "WARP_DNS_IPV4_REQUIRED"
+        );
+
+        values["dns_v4"] = json!("1.1.1.1");
+        request(json!({
+            "command":"save", "operation_id":Uuid::new_v4(), "account_id":values["id"],
+            "values":values, "changed_fields":["dns_servers"],
+            "phase":"disconnected", "available":false, "session_id":"dns-test"
+        }))
+        .unwrap();
+        let stored = store.load().unwrap();
+        assert!(stored.network.warp_ipv4_only);
+        let mut expected = config.network.dns_servers;
+        expected.insert(0, "1.1.1.1".parse().unwrap());
+        assert_eq!(stored.network.dns_servers, expected);
+    }
+
+    #[test]
+    fn unrelated_save_keeps_all_servers_of_a_single_dns_family() {
+        let _test = TEST_STATE.lock().unwrap();
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("profiles-v2.json");
+        let store = ConfigStore::new(&path);
+        for servers in [["2620:fe::fe", "2620:fe::9"], ["9.9.9.9", "8.8.8.8"]] {
+            let mut config = voidline_core::AppConfig::default();
+            config.network.dns_servers = servers.map(|s| s.parse().unwrap()).to_vec();
+            store.save(&config).unwrap();
+            let profile = config.active_profile().unwrap();
+            let mut values = profile_value(&profile);
+            values["mtu"] = json!(1400);
+            let parsed = crate::parse_android_profile(&values.to_string()).unwrap();
+            assert_eq!(parsed.dns_servers, [profile.dns_servers[0]]);
+            command(
+                path.to_str().unwrap(),
+                &json!({
+                    "command":"save", "operation_id":Uuid::new_v4(), "account_id":profile.id,
+                    "values":values, "changed_fields":["mtu"],
+                    "phase":"disconnected", "available":false, "session_id":"dns-test"
+                })
+                .to_string(),
+            )
+            .unwrap();
+            let stored = store.load().unwrap();
+            assert_eq!(stored.network.mtu, 1400);
+            assert_eq!(stored.network.dns_servers, profile.dns_servers);
+        }
+    }
+
+    #[test]
     fn merged_ipv4_only_dns_failure_is_definitive_and_redacted() {
         let error = voidline_core::network_settings::SettingsError::Configuration(
             voidline_core::ConfigError::WarpDnsRequiresIpv4,

@@ -12,8 +12,8 @@ internal data class AndroidVpnProfile(
     val ipPolicy: String,
     val mtu: Int,
     val dnsMode: String,
-    val dnsIpv4: Inet4Address,
-    val dnsIpv6: Inet6Address,
+    val dnsIpv4: Inet4Address?,
+    val dnsIpv6: Inet6Address?,
     val killSwitch: Boolean,
     val allowLan: Boolean,
     val bypassCidrs: List<String>,
@@ -32,7 +32,7 @@ internal data class AndroidVpnProfile(
     // ipPolicy controls only the physical MASQUE endpoint. CONNECT-IP remains
     // dual-stack regardless of which outer address family carries it.
     val dnsServers: List<InetAddress>
-        get() = listOf(dnsIpv4, dnsIpv6)
+        get() = listOfNotNull(dnsIpv4, dnsIpv6)
 
     // Keep DNS filtering ready so Ads changes never replace the VPN interface.
     val splitDnsEnabled: Boolean
@@ -96,10 +96,8 @@ internal data class AndroidVpnProfile(
                         }
                     }
                     ?: emptyList()
-            val dnsIpv4 =
-                parseNumericAddress(source.requiredString("dns_v4", 64), false) as Inet4Address
-            val dnsIpv6 =
-                parseNumericAddress(source.requiredString("dns_v6", 128), true) as Inet6Address
+            val dnsIpv4 = source.dnsAddress(ipv6 = false) as Inet4Address?
+            val dnsIpv6 = source.dnsAddress(ipv6 = true) as Inet6Address?
             val warpDnsMode = source.optJSONObject("warp_dns")?.optString("mode", "plain") ?: "plain"
             require(warpDnsMode in setOf("plain", "doh", "dot")) { "Invalid WARP DNS mode" }
             val ordinaryEncryptedDns = warpDnsMode != "plain" && !ChainProfileFields.enabled(source)
@@ -133,7 +131,8 @@ internal data class AndroidVpnProfile(
             ) {
                 "Endpoint presets require IPv6"
             }
-            val configuredDnsServers = listOf(dnsIpv4, dnsIpv6)
+            val configuredDnsServers = listOfNotNull(dnsIpv4, dnsIpv6)
+            require(configuredDnsServers.isNotEmpty()) { "Missing VPN DNS server" }
             val activeDnsServers = if (ordinaryEncryptedDns) emptyList() else configuredDnsServers
             if (endpointSelection == "custom" && endpointSubscriptionId == null) {
                 require(
@@ -247,6 +246,15 @@ internal data class VpnGateNetwork(
             return VpnGateNetwork(ipv4, ipv6, dns, mtu)
         }
     }
+}
+
+private fun JSONObject.dnsAddress(ipv6: Boolean): InetAddress? {
+    val name = if (ipv6) "dns_v6" else "dns_v4"
+    val value = getString(name)
+    if (value.isEmpty()) return null
+    val maximumLength = if (ipv6) 128 else 64
+    require(value.length <= maximumLength) { "Invalid $name" }
+    return parseNumericAddress(value.trim(), ipv6)
 }
 
 private fun JSONObject.requiredString(

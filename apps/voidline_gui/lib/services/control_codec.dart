@@ -1448,12 +1448,14 @@ VoidlineProfile _decodeProfile(_ProtoReader reader) {
     endpointSubscriptionId: endpointSubscriptionId,
     sni: sni,
     mtu: mtu,
-    dnsIpv4:
-        dnsServers.where((value) => value.contains('.')).firstOrNull ??
-        defaults.dnsIpv4,
-    dnsIpv6:
-        dnsServers.where((value) => value.contains(':')).firstOrNull ??
-        defaults.dnsIpv6,
+    // Only an omitted list gets legacy defaults. An absent family must stay
+    // empty so entering its default address counts as a DNS edit.
+    dnsIpv4: dnsServers.isEmpty
+        ? defaults.dnsIpv4
+        : dnsServers.firstWhere((ip) => !ip.contains(':'), orElse: () => ''),
+    dnsIpv6: dnsServers.isEmpty
+        ? defaults.dnsIpv6
+        : dnsServers.firstWhere((ip) => ip.contains(':'), orElse: () => ''),
     dnsMode: dnsMode,
     killSwitch: killSwitch,
     allowLan: allowLan,
