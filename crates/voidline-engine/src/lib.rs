@@ -6659,9 +6659,7 @@ fn connection_error_for(error: &ControlServiceError) -> ConnectionError {
         ControlServiceError::Vault(VaultError::InteractionRequired) => {
             ErrorCode::MacosKeychainAccessRequired
         }
-        #[cfg(target_os = "linux")]
-        ControlServiceError::Vault(VaultError::Unavailable(_)) => ErrorCode::SecureStorageFailed,
-        ControlServiceError::Vault(_) => ErrorCode::MissingCredential,
+        ControlServiceError::Vault(_) => ErrorCode::SecureStorageFailed,
         _ => ErrorCode::Internal,
     };
     let structured = error.as_structured_error();
@@ -9020,19 +9018,25 @@ mod tests {
         );
     }
 
-    #[cfg(target_os = "linux")]
     #[test]
-    fn linux_keyring_failure_keeps_the_request_error_in_connection_snapshots() {
+    fn vault_failures_keep_the_request_error_in_connection_snapshots() {
         let unavailable = ControlServiceError::Vault(VaultError::Unavailable("cancelled".into()));
+        let platform = ControlServiceError::Vault(VaultError::Platform("read failed".into()));
+        let locked = ControlServiceError::Vault(VaultError::InteractionRequired);
         let missing = ControlServiceError::MissingCredential("identity");
         for (error, expected, retryable) in [
             (unavailable, "SECURE_STORAGE_FAILED", true),
+            (platform, "SECURE_STORAGE_FAILED", false),
+            (locked, "MACOS_KEYCHAIN_ACCESS_REQUIRED", false),
             (missing, "MISSING_CREDENTIAL", false),
         ] {
             let connection = connection_error_for(&error);
             assert_eq!(error.as_structured_error().code, expected);
             assert_eq!(connection_error_wire_code(connection.code), expected);
             assert_eq!(connection.retryable, retryable);
+            let mut state = StateMachine::default();
+            let snapshot = snapshot_to_proto(state.mark_error(connection));
+            assert_eq!(snapshot.error.unwrap().code, expected);
             assert!(!continuous_connection::retry_network_error(&error));
         }
     }
