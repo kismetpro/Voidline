@@ -805,6 +805,7 @@ impl MacVpnRuntime {
                     .map_err(ControlServiceError::Transport)?;
                 self.start_polling();
                 self.frontends.activate_final();
+                self.local_failure = None;
                 Ok(())
             }
             Err(failure) => {

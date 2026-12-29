@@ -19,6 +19,7 @@ struct Evidence {
     live: AtomicUsize,
     protective: AtomicBool,
     ready: AtomicBool,
+    reject_next_replace: AtomicBool,
     flows: Mutex<Vec<voidline_transport::SystemFlowIntent>>,
     pause_replacement: Mutex<Option<(CancellationToken, CancellationToken)>>,
 }
@@ -103,6 +104,9 @@ impl ProviderControl for IsolatedControl {
         _: Arc<dyn CredentialBroker>,
     ) -> Result<Reply, String> {
         if matches!(&request.command, Command::Replace { .. }) {
+            if self.evidence.reject_next_replace.swap(false, Ordering::SeqCst) {
+                return Err("isolated_replace_rejected".into());
+            }
             let pause = self.evidence.pause_replacement.lock().await.take();
             if let Some((entered, resume)) = pause {
                 entered.cancel();
@@ -479,6 +483,32 @@ async fn status_and_retry_remain_available_during_native_replacement() {
     resume.cancel();
     service.disconnect_confirmed().await.unwrap();
     assert!(!evidence.protective.load(Ordering::SeqCst));
+}
+
+#[tokio::test]
+async fn successful_provider_retry_clears_the_previous_replacement_failure() {
+    let (_dir, service, profile, evidence, controller) = service().await;
+    evidence.ready.store(true, Ordering::SeqCst);
+    connect(&service, &profile).await;
+    connected(&service).await;
+    let identity = service.load_warp_identity(profile.id).await.unwrap();
+    let cancel = CancellationToken::new();
+    let previous = controller.snapshot().session.unwrap();
+    {
+        let mut plane = service.data_plane.lock().await;
+        let crate::ActiveRuntime::MacVpn(runtime) = &mut plane.as_mut().unwrap().runtime else {
+            unreachable!()
+        };
+        evidence.reject_next_replace.store(true, Ordering::SeqCst);
+        assert!(runtime.replace(&profile, &identity, None, &cancel).await.is_err());
+        assert_eq!(runtime.failure().as_deref(), Some("macos_replace_failed"));
+        assert!(runtime.protection_active());
+
+        runtime.replace(&profile, &identity, None, &cancel).await.unwrap();
+        assert_eq!(runtime.session.config_revision, previous.config_revision + 1);
+        assert!(runtime.failure().is_none());
+    }
+    service.disconnect_confirmed().await.unwrap();
 }
 
 #[tokio::test]
