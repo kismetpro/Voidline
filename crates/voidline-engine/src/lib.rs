@@ -7106,7 +7106,12 @@ fn profile_from_proto(source: v1::Profile) -> Result<Profile, ControlServiceErro
         exit_region: source
             .exit_region
             .map(|r| {
-                if r.node.as_ref().is_some_and(|n| !n.enabled) {
+                // A manual region node must pin a server. A country-only
+                // Gate setting has no selection and would disappear below.
+                if r.node
+                    .as_ref()
+                    .is_some_and(|n| !n.enabled || !n.country_code.is_empty())
+                {
                     return Err(ControlServiceError::configuration(
                         voidline_core::ConfigError::InvalidExitRegion,
                     ));
@@ -12217,6 +12222,39 @@ mod tests {
             &[0xb8, 3, 1]
         );
         assert!(current_capabilities().vpn_gate_epoch_requests);
+    }
+
+    #[test]
+    fn region_node_cannot_silently_turn_into_a_smart_country_request() {
+        let mut wire = profile_to_proto(&Profile::default());
+        wire.exit_region = Some(v1::ExitRegionSettings {
+            enabled: true,
+            country: "JP".into(),
+            ..Default::default()
+        });
+        let smart = profile_from_proto(wire.clone()).unwrap();
+        assert_eq!(smart.active_region().unwrap().target_country(), Some("JP"));
+
+        wire.exit_region.as_mut().unwrap().node = Some(v1::VpnGateSettings {
+            enabled: true,
+            country_code: "US".into(),
+            ..Default::default()
+        });
+        assert!(matches!(
+            profile_from_proto(wire.clone()),
+            Err(ControlServiceError::InvalidConfiguration(_))
+        ));
+
+        let region = wire.exit_region.as_mut().unwrap();
+        region.country.clear();
+        region.node = Some(v1::VpnGateSettings {
+            enabled: true,
+            server_id: format!("v1:{}", "a".repeat(64)),
+            config_sha256: "b".repeat(64),
+            ..Default::default()
+        });
+        let manual = profile_from_proto(wire.clone()).unwrap();
+        assert_eq!(profile_to_proto(&manual).exit_region, wire.exit_region);
     }
 
     #[test]
