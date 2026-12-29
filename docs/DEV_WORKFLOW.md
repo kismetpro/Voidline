@@ -56,6 +56,12 @@ git push --set-upstream origin HEAD
 `.env` 由 Git 忽略，应用和调试构建均不自动加载它。正式签名材料只在
 [发布维护流程](RELEASE.md#signing-inputs) 中从加密备份导入 GitHub。
 
+GitHub 推送保护会在接收提交时检查支持的密钥类型。Dev 和 CI 在推送后用
+[Gitleaks](../.github/actions/scan-credentials/action.yml) 扫描新增提交，已有正式 PR 的批次由
+PR Check 扫描整条分支。即使在后续提交中删除内容，之前的提交仍在扫描范围内。
+仓库策略还会检查 Git 索引中的私密文件和空模板。真实凭据一旦推送，请立即按
+[安全报告流程](../SECURITY.md) 私下通知维护者，撤销暴露的凭据并核查历史记录。
+
 ### Batch history / 集中排查
 
 在相关 Dev 或 Batch regression 运行的 **Summary → Batch history** 查看失败任务和步骤。
