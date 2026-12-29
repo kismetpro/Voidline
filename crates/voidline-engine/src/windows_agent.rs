@@ -3990,20 +3990,23 @@ impl WindowsAgentClient {
     /// The Agent state if its pipe already exists; `None` when the service is
     /// not running. Never starts the service.
     async fn get_state_if_running(&self) -> Result<Option<AgentState>, WindowsVpnError> {
-        let mut pipe = match ClientOptions::new().open(self.pipe_name.as_ref()) {
-            Ok(pipe) => pipe,
-            Err(error)
-                if error.raw_os_error().map(|value| value as u32) == Some(ERROR_FILE_NOT_FOUND) =>
-            {
-                return Ok(None);
+        // A busy Agent may idle-exit between attempts. Keep every retry
+        // observation-only, including the first one after its pipe vanishes.
+        let deadline = tokio::time::Instant::now() + AGENT_START_TIMEOUT;
+        let mut pipe = loop {
+            match ClientOptions::new().open(self.pipe_name.as_ref()) {
+                Ok(pipe) => break pipe,
+                Err(error) => match error.raw_os_error().map(|value| value as u32) {
+                    Some(ERROR_FILE_NOT_FOUND) => return Ok(None),
+                    Some(ERROR_PIPE_BUSY) => {
+                        if tokio::time::Instant::now() >= deadline {
+                            return Err(WindowsVpnError::RpcTimeout);
+                        }
+                        sleep(AGENT_START_POLL_INTERVAL).await;
+                    }
+                    _ => return Err(error.into()),
+                },
             }
-            // Running but momentarily busy: wait for a pipe instance as usual.
-            Err(error)
-                if error.raw_os_error().map(|value| value as u32) == Some(ERROR_PIPE_BUSY) =>
-            {
-                self.open_pipe().await?
-            }
-            Err(error) => return Err(error.into()),
         };
         let response = timeout(
             AGENT_RPC_TIMEOUT,
@@ -8554,6 +8557,37 @@ mod tests {
             task.await.unwrap().as_slice(),
             [agent_request::Payload::InspectPlatformState(_)]
         ));
+    }
+
+    #[tokio::test]
+    async fn read_only_state_does_not_restart_a_busy_agent_that_exits() {
+        let pipe_name = format!("{AGENT_PIPE_NAME}.test-{}", Uuid::new_v4());
+        let server = ServerOptions::new()
+            .first_pipe_instance(true)
+            .create(&pipe_name)
+            .unwrap();
+        let occupied = ClientOptions::new().open(&pipe_name).unwrap();
+        server.connect().await.unwrap();
+        let controller = Arc::new(StartingTestController {
+            pipe_name: pipe_name.clone(),
+            starts: AtomicUsize::new(0),
+            create_on_call: 1,
+            server: StdMutex::new(None),
+        });
+        let client = WindowsAgentClient::for_test_with_controller(pipe_name, controller.clone());
+        let request = client.get_state_if_running();
+        tokio::pin!(request);
+        // Poll exactly once with the only pipe occupied, then simulate idle exit.
+        tokio::select! {
+            biased;
+            _ = &mut request => panic!("a busy Agent must be retried"),
+            _ = std::future::ready(()) => {}
+        }
+        drop(occupied);
+        drop(server);
+        let result = timeout(Duration::from_secs(2), request).await;
+        assert_eq!(controller.starts.load(Ordering::Acquire), 0);
+        assert!(matches!(result, Ok(Ok(None))));
     }
 
     #[tokio::test]
