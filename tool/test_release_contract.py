@@ -624,6 +624,9 @@ class ReleaseWorkflowPolicyTests(unittest.TestCase):
         manual_path = Path(__file__).resolve().parents[1] / ".github/workflows/voidline-release.yml"
         manual = manual_path.read_text(encoding="utf-8")
         self.assertIn("github.ref == 'refs/heads/main'", manual)
+        gate = manual.split("\n  release-gate:\n", 1)[1].split("\n  android:\n", 1)[0]
+        self.assertIn("tool/release_contract.py verify-version", gate)
+        self.assertIn('--tag "$RELEASE_TAG" --android-version-code "$ANDROID_VERSION_CODE"', gate)
         self.assertIn("environment: release-publish", manual.split("\n  stage:\n")[1])
         for workflow in (self.workflow, manual):
             for name in ("android", "windows", "macos", "linux"):
@@ -773,12 +776,27 @@ class ReleaseVersionContractTests(unittest.TestCase):
             '  ANDROID_VERSION_CODE: "34"\n',
             encoding="utf-8",
         )
+        self.manual_path = self.workflow_path.with_name("voidline-release.yml")
+        self.manual_path.write_text(
+            "on:\n  workflow_dispatch:\nenv:\n"
+            "  RELEASE_TAG: v0.4.1\n"
+            '  ANDROID_VERSION_CODE: "34"\n',
+            encoding="utf-8",
+        )
 
     def tearDown(self) -> None:
         self.temporary.cleanup()
 
     def test_accepts_consistent_release_version_surfaces(self) -> None:
         release_contract.verify_release_version(self.root, "v0.4.1", 34)
+
+    def test_rejects_manual_signing_version_drift(self) -> None:
+        original = self.manual_path.read_text(encoding="utf-8")
+        for old, new in (("v0.4.1", "v0.4.2"), ('"34"', '"35"')):
+            with self.subTest(old=old):
+                self.manual_path.write_text(original.replace(old, new), encoding="utf-8")
+                with self.assertRaisesRegex(release_contract.ContractError, "voidline-release"):
+                    release_contract.verify_release_version(self.root, "v0.4.1", 34)
 
     def test_accepts_supplemental_feature_translations(self) -> None:
         (self.locale_directory / "network_quality.dart").write_text(

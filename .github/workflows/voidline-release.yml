@@ -47,6 +47,16 @@ jobs:
           tip="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
           test "$tip" = "$GITHUB_SHA"
 
+      - name: Checkout release inputs
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify release version before signing
+        run: >-
+          python3 tool/release_contract.py verify-version --root .
+          --tag "$RELEASE_TAG" --android-version-code "$ANDROID_VERSION_CODE"
+
   android:
     name: Signed Android APKs
     needs: release-gate

@@ -431,28 +431,22 @@ def verify_release_version(root: Path, tag: str, android_version_code: int) -> N
         if path.name not in catalog_files and APP_VERSION_KEY_PATTERN.search(_read_text(path)):
             raise ContractError(f"non-catalog translation table defines app_version: {path.name}")
 
-    workflow_path = root / ".github" / "workflows" / "release.yml"
-    workflow = _read_text(workflow_path)
-    workflow_tag = _single_match(RELEASE_TAG_ENV_PATTERN, workflow, "release workflow RELEASE_TAG")
-    trigger_tag = _single_match(
-        RELEASE_TAG_TRIGGER_PATTERN, workflow, "release workflow tag trigger"
-    )
-    workflow_build = int(
-        _single_match(
-            ANDROID_VERSION_CODE_ENV_PATTERN,
-            workflow,
-            "release workflow ANDROID_VERSION_CODE",
+    for name in ("release.yml", "voidline-release.yml"):
+        workflow = _read_text(root / ".github" / "workflows" / name)
+        workflow_tag = _single_match(RELEASE_TAG_ENV_PATTERN, workflow, f"{name} RELEASE_TAG")
+        if workflow_tag != tag:
+            raise ContractError(f"{name} RELEASE_TAG {workflow_tag!r} does not match {tag!r}")
+        workflow_build = _single_match(
+            ANDROID_VERSION_CODE_ENV_PATTERN, workflow, f"{name} ANDROID_VERSION_CODE"
         )
-    )
-    if workflow_tag != tag or trigger_tag != tag:
-        raise ContractError(
-            f"release workflow tags {workflow_tag!r}/{trigger_tag!r} do not match {tag!r}"
-        )
-    if workflow_build != android_version_code:
-        raise ContractError(
-            "release workflow ANDROID_VERSION_CODE "
-            f"{workflow_build} does not match {android_version_code}"
-        )
+        if int(workflow_build) != android_version_code:
+            raise ContractError(
+                f"{name} ANDROID_VERSION_CODE {workflow_build} does not match {android_version_code}"
+            )
+        if name == "release.yml":
+            trigger = _single_match(RELEASE_TAG_TRIGGER_PATTERN, workflow, f"{name} tag trigger")
+            if trigger != tag:
+                raise ContractError(f"{name} tag trigger {trigger!r} does not match {tag!r}")
 
 
 def create_manifest(
