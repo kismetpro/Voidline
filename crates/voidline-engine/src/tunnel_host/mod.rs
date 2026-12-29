@@ -82,6 +82,14 @@ struct Running {
     task: AbortOnDropHandle<()>,
     tunnel: Uuid,
 }
+struct ActiveHost(watch::Sender<u32>);
+
+impl Drop for ActiveHost {
+    fn drop(&mut self) {
+        self.0.send_modify(|n| *n = n.saturating_sub(1));
+    }
+}
+
 struct Review {
     draft: Draft,
     purpose: String,
@@ -181,6 +189,19 @@ impl Manager {
         Ok(
             json!({"epoch":epoch.unwrap_or(state.epoch),"hosts":hosts,"installed":installed,"active":*self.active.borrow()}),
         )
+    }
+
+    fn spawn_broker(
+        &self,
+        broker: impl Future<Output = ()> + Send + 'static,
+    ) -> AbortOnDropHandle<()> {
+        // A cancelled stop can drop the task handle before the first poll.
+        let active = ActiveHost(self.active.clone());
+        self.active.send_modify(|n| *n += 1);
+        AbortOnDropHandle::new(tokio::spawn(async move {
+            broker.await;
+            drop(active);
+        }))
     }
 
     pub(super) async fn shutdown(&self) {
@@ -689,22 +710,19 @@ impl ControlService {
                     verifier,
                     status,
                 };
-                let count = m.active.clone();
-                count.send_modify(|n| *n += 1);
                 let cancel = stop.clone();
-                let task = tokio::spawn(async move {
+                let task = m.spawn_broker(async move {
                     broker.run(&mut process, token, cancel).await;
                     drop(process);
                     drop(image);
                     drop(storage);
-                    count.send_modify(|n| *n = n.saturating_sub(1));
                 });
                 state.hosts.insert(
                     id,
                     Running {
                         stop,
                         status: receiver,
-                        task: AbortOnDropHandle::new(task),
+                        task,
                         tunnel,
                     },
                 );
