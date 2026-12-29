@@ -637,8 +637,7 @@ fn publish_runtime_metadata(
         warnings.push(ConnectionWarning {
             code: "LAN_EXPOSED".to_owned(),
             message: if profile.proxy.listener_auth_username().is_some() {
-                "The proxy accepts authenticated non-loopback clients."
-                    .to_owned()
+                "The proxy accepts authenticated non-loopback clients.".to_owned()
             } else {
                 "The proxy accepts non-loopback clients without username/password authentication."
                     .to_owned()
@@ -651,17 +650,15 @@ fn publish_runtime_metadata(
     ) {
         warnings.push(ConnectionWarning {
             code: "LOCAL_DNS_LEAK_RISK".to_owned(),
-            message:
-                "Proxy domain resolution is using local or system DNS outside the tunnel."
-                    .to_owned(),
+            message: "Proxy domain resolution is using local or system DNS outside the tunnel."
+                .to_owned(),
         });
     }
     if profile.frontends.tunnel && !profile.kill_switch {
         warnings.push(ConnectionWarning {
             code: "KILL_SWITCH_DISABLED".to_owned(),
-            message:
-                "Traffic may leave the physical network if the VPN data path is unavailable."
-                    .to_owned(),
+            message: "Traffic may leave the physical network if the VPN data path is unavailable."
+                .to_owned(),
         });
     }
     state.update_runtime_metadata(reconnect_count, listeners, warnings);
