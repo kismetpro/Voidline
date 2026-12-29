@@ -389,7 +389,7 @@ pub(crate) async fn write_frame<F: TunFraming>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::os::fd::{AsRawFd, FromRawFd};
+    use std::os::fd::AsRawFd;
     use std::os::unix::net::UnixDatagram;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -577,8 +577,7 @@ mod tests {
         let (fd, peer) = UnixDatagram::pair().unwrap();
         fd.set_nonblocking(true).unwrap();
         peer.set_nonblocking(true).unwrap();
-        // SAFETY: dup of a live descriptor, owned by the test for observation only.
-        let observer = unsafe { OwnedFd::from_raw_fd(libc::dup(fd.as_raw_fd())) };
+        let observer = fd.try_clone().unwrap();
         let (upload, mut uploaded) = mpsc::channel(1);
         let (_download, receive) = mpsc::channel(1);
         let batches = Arc::new(AtomicUsize::new(0));
