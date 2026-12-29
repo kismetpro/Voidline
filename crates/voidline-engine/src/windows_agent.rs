@@ -651,10 +651,9 @@ impl WindowsVpnSocketProtector {
         validate_proxy_detach_state(state)?;
         self.proxy_mode.store(true, Ordering::Release);
         self.monitor_cancel.cancel();
-        let generation = self.physical_watch.borrow().generation.saturating_add(1);
-        self.physical_watch.send_replace(PhysicalNetworkSnapshot {
-            generation,
-            availability: PhysicalNetworkAvailability::Unknown,
+        self.physical_watch.send_modify(|current| {
+            current.generation = current.generation.saturating_add(1);
+            current.availability = PhysicalNetworkAvailability::Unknown;
         });
         Ok(())
     }
@@ -854,15 +853,19 @@ impl WindowsVpnSocketProtector {
         state: &mut WindowsPhysicalState,
         availability: PhysicalNetworkAvailability,
     ) {
-        let previous = *self.physical_watch.borrow();
-        if previous.availability != availability && state.generation <= previous.generation {
-            state.generation = previous.generation.saturating_add(1);
-        }
-        let next = PhysicalNetworkSnapshot {
-            generation: state.generation,
-            availability,
-        };
         self.physical_watch.send_if_modified(|current| {
+            // An observation can already be in flight when detach cancels the
+            // monitor. Serialize its final check with the terminal Unknown.
+            if self.proxy_mode.load(Ordering::Acquire) {
+                return false;
+            }
+            if current.availability != availability && state.generation <= current.generation {
+                state.generation = current.generation.saturating_add(1);
+            }
+            let next = PhysicalNetworkSnapshot {
+                generation: state.generation,
+                availability,
+            };
             if *current == next {
                 false
             } else {
@@ -7666,8 +7669,21 @@ mod tests {
         assert!(protector.complete_proxy_detach(&state, Ok(())).is_err());
         assert_eq!(protector.egress_generation(7), Ok(Some(3)));
         state.phase = agent_v1::AgentPhase::Clean as i32;
+        let mut observations = protector.subscribe_physical_network().unwrap();
         protector.complete_proxy_detach(&state, Ok(())).unwrap();
         assert!(protector.monitor_cancel.is_cancelled());
+        assert!(observations.has_changed().unwrap());
+        let detached = *observations.borrow_and_update();
+        assert_eq!(detached.availability, PhysicalNetworkAvailability::Unknown);
+        // Resume an offline observation that passed the initial mode check
+        // before detach and reached publication only after the final update.
+        {
+            let mut physical = protector.physical.write().unwrap();
+            physical.update(None);
+            protector.publish_physical_state(&mut physical, PhysicalNetworkAvailability::Offline);
+        }
+        assert!(!observations.has_changed().unwrap());
+        assert_eq!(*observations.borrow(), detached);
         assert_eq!(protector.network_generation(), None);
         assert_eq!(
             protector.endpoint_family_available("127.0.0.1:443".parse().unwrap()),
