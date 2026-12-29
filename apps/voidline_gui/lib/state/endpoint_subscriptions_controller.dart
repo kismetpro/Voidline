@@ -27,7 +27,7 @@ class EndpointSubscriptionsController extends ChangeNotifier {
   EndpointProbeProgress? activeProbeProgress;
 
   final Map<String, Map<String, EndpointProbeResult>> _probeResults = {};
-  final Set<String> _localRefreshingIds = {};
+  final Map<String, Object> _localRefreshes = {};
   Future<void> _serial = Future<void>.value();
   Future<void>? _refreshWork;
   bool _settingsChanged = false;
@@ -61,7 +61,7 @@ class EndpointSubscriptionsController extends ChangeNotifier {
       );
 
   bool isRefreshing(String subscriptionId) =>
-      _localRefreshingIds.contains(subscriptionId) ||
+      _localRefreshes.containsKey(subscriptionId) ||
       (catalog?.refreshingSubscriptionIds.contains(subscriptionId) ?? false);
 
   /// Probes that reached a terminal state, were cancelled or were superseded.
@@ -479,7 +479,10 @@ class EndpointSubscriptionsController extends ChangeNotifier {
       return (ok: false, errorCode: 'SUBSCRIPTION_UNAVAILABLE');
     }
     final gen = _generation;
-    _localRefreshingIds.add(id);
+    // A cancellation can finish before the download it stopped. Only the
+    // current request may clear the spinner or report an error for this ID.
+    final ticket = Object();
+    _localRefreshes[id] = ticket;
     errorCode = null;
     _notify();
     final previous = catalog;
@@ -488,15 +491,23 @@ class EndpointSubscriptionsController extends ChangeNotifier {
         'action': 'refresh',
         'id': id,
       });
+      if (!identical(_localRefreshes[id], ticket)) {
+        // Cancellation is best-effort. A completed write may still be on disk.
+        if (gen == _generation) observeSettings();
+        return (ok: false, errorCode: 'SUBSCRIPTION_CANCELLED');
+      }
       _acceptDownloadCatalog(gen, previous, reply);
       return (ok: true, errorCode: null);
     } on Object catch (error) {
+      if (!identical(_localRefreshes[id], ticket)) {
+        return (ok: false, errorCode: 'SUBSCRIPTION_CANCELLED');
+      }
       final code = _errorCode(error);
       if (gen == _generation) errorCode = code;
       return (ok: false, errorCode: code);
     } finally {
-      if (gen == _generation) {
-        _localRefreshingIds.remove(id);
+      if (gen == _generation && identical(_localRefreshes[id], ticket)) {
+        _localRefreshes.remove(id);
         _notify();
       }
     }
@@ -505,18 +516,23 @@ class EndpointSubscriptionsController extends ChangeNotifier {
   Future<void> cancelRefresh(String id) async {
     if (_disposed || !supported) return;
     final gen = _generation;
+    final ticket = _localRefreshes[id];
+    bool replaced() =>
+        _localRefreshes.containsKey(id) &&
+        !identical(_localRefreshes[id], ticket);
     final previous = catalog;
     try {
       final reply = await _dispatch(gen, <String, Object?>{
         'action': 'cancel_refresh',
         'id': id,
       });
+      if (replaced()) return;
       _acceptDownloadCatalog(gen, previous, reply);
     } on Object {
       // Cancellation is best-effort.
     } finally {
-      if (gen == _generation) {
-        _localRefreshingIds.remove(id);
+      if (gen == _generation && !replaced()) {
+        _localRefreshes.remove(id);
         _notify();
       }
     }
@@ -820,7 +836,7 @@ class EndpointSubscriptionsController extends ChangeNotifier {
     _refreshWork = null;
     _settingsChanged = false;
     _fullLists = _revisionHits = _followUps = 0;
-    _localRefreshingIds.clear();
+    _localRefreshes.clear();
     _clearProbeState();
     catalog = null;
     loading = false;

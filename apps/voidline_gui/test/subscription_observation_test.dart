@@ -178,6 +178,48 @@ void main() {
     },
   );
 
+  for (final cancelFirst in [true, false]) {
+    test('refresh retry keeps progress (cancelFirst=$cancelFirst)', () async {
+      final first = Completer<Map<String, Object?>>();
+      final second = Completer<Map<String, Object?>>();
+      final cancel = Completer<Map<String, Object?>>();
+      var downloads = 0;
+      final controller = EndpointSubscriptionsController((request) async {
+        if (request['action'] == 'refresh') {
+          return ++downloads == 1 ? first.future : second.future;
+        }
+        if (request['action'] == 'cancel_refresh') return cancel.future;
+        return {'revision': 'initial', 'subscriptions': []};
+      })..setCapabilities(_supported);
+      addTearDown(controller.dispose);
+      await controller.refresh();
+      final original = controller.refreshSubscription('a');
+      final stopping = controller.cancelRefresh('a');
+      if (cancelFirst) {
+        cancel.complete({'revision': 'stopped', 'subscriptions': []});
+        await stopping;
+      } else {
+        first.complete({'revision': 'done', 'subscriptions': []});
+        await original;
+      }
+      expect(controller.isRefreshing('a'), isFalse);
+      final retry = controller.refreshSubscription('a');
+      if (cancelFirst) {
+        first.completeError(StateError('old download failed'));
+        expect((await original).errorCode, 'SUBSCRIPTION_CANCELLED');
+      } else {
+        cancel.complete({'revision': 'stopped', 'subscriptions': []});
+        await stopping;
+      }
+      expect(controller.isRefreshing('a'), isTrue);
+      expect(controller.errorCode, isNull);
+      second.complete({'revision': 'new', 'subscriptions': []});
+      expect((await retry).ok, isTrue);
+      expect(controller.catalog?.revision, 'new');
+      expect(controller.isRefreshing('a'), isFalse);
+    });
+  }
+
   for (final delayed in ['refresh', 'cancel_refresh']) {
     test('a late $delayed reply cannot undo a subscription deletion', () async {
       final engine = SubscriptionTestEngine();
