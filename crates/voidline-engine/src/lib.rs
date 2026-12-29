@@ -4270,6 +4270,13 @@ impl ControlService {
             .await?;
         for &profile_id in &pending.profiles {
             self.vault.delete_identity(profile_id).await?;
+            // Identity deletion deliberately skips proxy credentials. A
+            // failed migration can still leave per-account slots behind.
+            if profile_id != SHARED_NETWORK_SECRET_ID {
+                self.vault
+                    .delete(profile_id, SecretRecord::ProxyPassword)
+                    .await?;
+            }
         }
         self.vault
             .delete(SHARED_NETWORK_SECRET_ID, SecretRecord::ProxyPassword)
@@ -12946,6 +12953,39 @@ mod tests {
                 .unwrap()
                 .is_some()
         );
+    }
+
+    #[tokio::test]
+    async fn clear_removes_conflicting_legacy_proxy_slots_before_the_next_migration() {
+        let (_dir, vault, service) = state_audit_fixture();
+        let first = service.config_snapshot().await.active_profile().unwrap();
+        let second = Profile {
+            id: Uuid::new_v4(),
+            name: "Other".into(),
+            ..first.clone()
+        };
+        service.upsert_profile(second.clone()).await.unwrap();
+        for (id, value) in [(first.id, b"a"), (second.id, b"b")] {
+            vault
+                .put(id, SecretRecord::ProxyPassword, value)
+                .await
+                .unwrap();
+        }
+        assert!(service.migrate_shared_proxy_password().await.is_err());
+        service.clear_all_data(true).await.unwrap();
+        let store = service.store.clone();
+        drop(service);
+        let reopened = ControlService::open_with_vault(store, vault.clone()).unwrap();
+        reopened.migrate_shared_proxy_password().await.unwrap();
+        for id in [first.id, second.id, SHARED_NETWORK_SECRET_ID] {
+            assert!(
+                vault
+                    .get(id, SecretRecord::ProxyPassword)
+                    .await
+                    .unwrap()
+                    .is_none()
+            );
+        }
     }
 
     #[tokio::test]
