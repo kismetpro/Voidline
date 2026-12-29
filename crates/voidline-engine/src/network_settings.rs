@@ -853,6 +853,10 @@ impl ControlService {
             self.hot_update_traffic_policy(target).await
         };
         if let Err(error) = publication {
+            if class == ReconfigureClass::HotTunnelAttach {
+                self.record_partial_tunnel_change().await;
+                return Err(error);
+            }
             let rollback = match class {
                 ReconfigureClass::HotFrontends => self.hot_reconfigure_frontends(previous).await,
                 ReconfigureClass::HotSystemProxy => self.hot_apply_system_proxy(previous).await,
@@ -2068,6 +2072,81 @@ mod tests {
         assert!(state.deferred_fields.contains(&"congestion_control".into()));
         assert_eq!(service.store.load().unwrap().network.mtu, 1400);
         assert_eq!(service.test_harness_counts().await.unwrap().1, 1);
+    }
+
+    #[tokio::test]
+    async fn failed_policy_after_tunnel_switch_keeps_the_actual_mode_for_retry() {
+        for attach in [true, false] {
+            for whole_profile in [false, true] {
+                if whole_profile && !cfg!(windows) {
+                    // Linux and macOS use cold reconnects for whole profiles.
+                    continue;
+                }
+                let (_directory, service) = service();
+                let mut previous = service.config_snapshot().await.active_profile().unwrap();
+                previous.endpoint.selection = voidline_core::EndpointSelection::Custom;
+                previous.frontends.tunnel = !attach;
+                previous.frontends.socks5 = true;
+                previous.canonicalize_mode();
+                service
+                    .install_test_session(previous.clone(), !attach, 0)
+                    .await
+                    .unwrap();
+                let mut target = previous.clone();
+                target.frontends.tunnel = attach;
+                target.canonicalize_mode();
+                target.disable_quic = !previous.disable_quic;
+                let class = voidline_core::classify_reconfigure(&previous, &target);
+                assert_eq!(class, ReconfigureClass::HotTunnelAttach);
+                {
+                    let mut plane = service.data_plane.lock().await;
+                    let active = plane.as_mut().unwrap();
+                    let crate::ActiveRuntime::Harness(runtime) = &mut active.runtime else {
+                        panic!("harness")
+                    };
+                    runtime.fail_routing_publish = true;
+                }
+                let error = if whole_profile {
+                    service
+                        .reconfigure_active_profile(target.clone())
+                        .await
+                        .unwrap_err()
+                } else {
+                    service
+                        .execute_settings_plan(&target, &previous, class, 0)
+                        .await
+                        .unwrap_err()
+                };
+                assert!(error.to_string().contains("routing publication failed"));
+                let mut live = target.clone();
+                live.disable_quic = previous.disable_quic;
+                assert_eq!(*service.session_profile.lock().await, Some(live.clone()));
+                let settings = service.network_settings_state().await;
+                assert!(settings.applied_profile.is_none());
+                if whole_profile {
+                    let saved = service.store.load().unwrap().active_profile().unwrap();
+                    assert_eq!(saved, target);
+                }
+                {
+                    let mut plane = service.data_plane.lock().await;
+                    let active = plane.as_mut().unwrap();
+                    assert_eq!(active.runtime.is_vpn(), attach);
+                    assert_eq!(active.profile, live);
+                    let crate::ActiveRuntime::Harness(runtime) = &mut active.runtime else {
+                        panic!("harness")
+                    };
+                    assert_eq!(runtime.disable_quic, previous.disable_quic);
+                    runtime.fail_routing_publish = false;
+                }
+                assert_eq!(
+                    voidline_core::classify_reconfigure(&live, &target),
+                    ReconfigureClass::HotTrafficPolicy
+                );
+                service.reconfigure_active_profile(target).await.unwrap();
+                let (_, _, attaches, detaches, vpn) = service.test_harness_counts().await.unwrap();
+                assert_eq!((attaches + detaches, vpn), (1, attach));
+            }
+        }
     }
 
     #[tokio::test]

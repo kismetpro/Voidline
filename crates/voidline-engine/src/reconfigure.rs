@@ -187,6 +187,7 @@ impl ControlService {
                 unreachable!("commit_hot is only for in-place classes")
             }
         };
+        let tunnel_changed = class == ReconfigureClass::HotTunnelAttach && applied_result.is_ok();
         if applied_result.is_ok() {
             // Gate replacement constructs a new final frontend with these
             // rules. Its independently owned policy must prepare its own token.
@@ -220,6 +221,10 @@ impl ControlService {
             }
         }
         if let Err(error) = applied_result {
+            if tunnel_changed {
+                self.record_partial_tunnel_change().await;
+                return Err(error);
+            }
             if class == ReconfigureClass::HotVpnGate {
                 return Err(error);
             }
@@ -259,9 +264,7 @@ impl ControlService {
                     .await
                     .as_ref()
                     .is_some_and(|active| !active.runtime.is_vpn());
-            if detach_committed {
-                self.apply_hot_profile_state(&applied).await;
-            } else {
+            if !detach_committed {
                 self.rollback_hot_profile(*saved, applied, routing_present)
                     .await;
             }
@@ -479,16 +482,10 @@ impl ControlService {
                     // proxy failed. A retry must apply the missing lease,
                     // not attempt to detach the same tunnel again.
                     active.frontends.tunnel = false;
-                    active.profile.frontends.tunnel = false;
                     active.profile.proxy.system_proxy = false;
-                    active.profile.canonicalize_mode();
-                    let live = active.profile.clone();
-                    let generation = active.session_generation;
                     *data_plane = Some(active);
                     drop(data_plane);
-                    *self.session_profile.lock().await = Some(live.clone());
-                    self.publish_settings_runtime(None, Some(generation)).await;
-                    self.apply_hot_profile_state(&live).await;
+                    self.record_partial_tunnel_change().await;
                     return Err(error);
                 }
                 let previous = active.profile.clone();
@@ -507,6 +504,24 @@ impl ControlService {
                 Err(error)
             }
         }
+    }
+
+    // The native switch has committed even if a later proxy or policy step
+    // failed. Keep the actual tunnel mode and the last working traffic policy
+    // so a retry can apply the remaining changes to the same session.
+    pub(crate) async fn record_partial_tunnel_change(&self) {
+        let (live, generation) = {
+            let mut data_plane = self.data_plane.lock().await;
+            let Some(active) = data_plane.as_mut() else {
+                return;
+            };
+            active.profile.frontends.tunnel = active.runtime.is_vpn();
+            active.profile.canonicalize_mode();
+            (active.profile.clone(), active.session_generation)
+        };
+        *self.session_profile.lock().await = Some(live.clone());
+        self.publish_settings_runtime(None, Some(generation)).await;
+        self.apply_hot_profile_state(&live).await;
     }
 
     pub(crate) async fn apply_hot_profile_state(&self, profile: &Profile) {
