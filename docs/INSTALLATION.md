@@ -5,53 +5,20 @@ Download packages from this repository's
 
 ## Version scope
 
-Version v0.4.0 enables production system-wide TUN/VPN on macOS (through the
-bundled background service), adds [endpoint subscriptions](ENDPOINT_SUBSCRIPTIONS.md)
-and [`config.json` import and export](CONFIG_IMPORT_EXPORT.md), expands Android
-per-app VPN choices and larger searchable [custom routing lists](ROUTING.md),
-adds [VPN Gate](VPN_GATE.md) UDP nodes and tunnel-test sorting, and improves
-uplink throughput and desktop reliability. For an installed release, use its
-release notes and guide at the matching Git tag; consult GitHub Releases for
-published versions. Back up data before upgrading and review compatibility below
-before considering a downgrade.
-
-The Windows upgrade recovery fix was introduced in v0.2.5; the multilingual EXE
-installer arrived in v0.2.6. The original v0.2.4 MSI does not have those fixes.
-See [Upgrade](#upgrade) if that version cannot uninstall.
+These instructions cover Voidline. Use the notes and filenames from the release
+you downloaded. The v0.0.2 release includes Windows, Linux, macOS and Android
+packages. Voidline v0.0.3 uses the same configuration schema.
 
 ### Configuration compatibility when upgrading
 
-v0.3.2 and v0.3.3 use configuration schema 26; v0.3.1 uses 24, v0.3.0 uses 23
-and v0.2.9 uses 21. Version v0.3.4 uses schema 27 and v0.3.5 uses schema 28: schema
-25 adds the shared MASQUE TLS fingerprint, schema 26 adds optional IPv6 endpoint
-presets, and schema 27 adds local [connection scenes](SCENARIOS.md) without
-changing existing network settings. Scene templates and snapshots use one
-format with required endpoints. Obsolete development scene formats are not
-migrated. Schema 28 adds the shared connection count, defaulting to one when
-older configurations migrate. Clients supporting schema 26, including v0.3.3,
-cannot read schema 27, and v0.3.4 and older cannot read schema 28.
-Schema 29 raises the custom routing limit to 4096 rules per kind with a
-384 KiB total for their targets; migration changes no stored setting, and
-v0.3.5 and older cannot read schema 29.
-Schema 30 stores endpoint subscriptions and account-tier selections. Both
-v0.3.6-beta.1 and v0.4.0 use schema 30; v0.3.5 cannot read a configuration saved
-by v0.3.6-beta.1 or v0.4.0. Keep your v0.3.5 backup if you plan to return to
-that version.
-Schema 31, introduced in v0.4.1, stores a VPN Gate country. Migration changes no
-stored setting. v0.4.0 and older refuse a schema-31 configuration instead of
-connecting without the chosen exit.
-Migrated and new configurations use the Chrome 155 fingerprint unless you had
-explicitly chosen another one; the original handshake is now labeled unsafe.
-Older configurations start without an IPv6 preset. Other settings migrate as
-before.
+Voidline v0.0.2 and v0.0.3 use schema 31, including connection scenes,
+endpoint subscriptions and the VPN Gate country selection. An upgrade between
+these versions keeps the schema version. The upstream client's version numbers
+follow a separate release sequence.
 
-The newer app saves the migrated configuration on first launch. v0.3.1 or older
-cannot read a schema-26 configuration, v0.3.3 or older cannot read schema 27,
-v0.3.4 or older cannot read schema 28, v0.3.5 or older cannot read schema 29 or 30, and
-v0.4.0 or older cannot read schema 31.
-Windows recovery journal version 6 (used since v0.3.2) cannot be read by v0.3.1 or older,
-and version 7 (used since v0.3.6-beta.1, including v0.4.0) cannot be read by v0.3.5 or older. Windows rejects installer downgrades, and there is no reverse
-migration.
+When opening an older, supported configuration, Voidline saves migrations on
+first launch. Earlier clients may refuse the new format. Windows installers
+reject downgrades. Keep the recovery journal with the installation it belongs to.
 
 If you may need to go back to an older version, back up the old installation
 and user data, including the platform-protected credentials, before upgrading,
@@ -72,57 +39,57 @@ official fix.
 | Android / Android TV | Android 8.0, API 26 or later | APK matching the device's CPU architecture |
 | Android / Android TV, architecture unknown | Android 8.0, API 26 or later | Larger universal APK containing all three architectures |
 
-The macOS app (since v0.3.5) supports local HTTP and SOCKS5 proxies out of the
-box, and starting with v0.4.0 supports system-wide TUN/VPN and system proxy
-after installing the bundled macOS background service in setup or **Settings**.
+The macOS app supports local HTTP and SOCKS5 proxies out of the box. For
+system-wide TUN/VPN and system proxy, install the bundled macOS background
+service in setup or **Settings**.
 Open **Apple menu → About This Mac** to choose the arm64 DMG for an Apple
 Silicon chip or the x86_64 DMG for an Intel processor. Verify the project's
-self-signature and GitHub provenance before installing. The DMGs use the project
+self-signature and check GitHub provenance for tag builds. The DMGs use the project
 signing identity, not Apple notarization; macOS may require an explicit open
 confirmation. See
 [macOS signature verification](CODE_SIGNING.md#configure-and-verify-macos-release-signing)
 and [macOS TUN Agent](MACOS_TUN_AGENT.md).
 
-### Package names (v0.4.1)
+### Package names (v0.0.2 examples)
 
-- `voidline-v0.4.1-windows-x64-v2.exe`
-- `voidline-v0.4.1-windows-arm64.exe`
-- `voidline-v0.4.1-macos-arm64.dmg`
-- `voidline-v0.4.1-macos-x86_64.dmg`
-- `voidline-v0.4.1-android-arm64-v8a.apk`
-- `voidline-v0.4.1-android-x86_64.apk`
-- `voidline-v0.4.1-android-armeabi-v7a.apk`
-- `voidline-v0.4.1-android-universal.apk`
+- `voidline-v0.0.2-windows-x64-v2.exe`
+- `voidline-v0.0.2-windows-arm64.exe`
+- `voidline-v0.0.2-macos-arm64.dmg`
+- `voidline-v0.0.2-macos-x86_64.dmg`
+- `voidline-v0.0.2-android-arm64-v8a.apk`
+- `voidline-v0.0.2-android-x86_64.apk`
+- `voidline-v0.0.2-android-armeabi-v7a.apk`
+- `voidline-v0.0.2-android-universal.apk`
 
-The release also includes `voidline-v0.4.1-windows-x64-v2.msi` and
-`voidline-v0.4.1-windows-arm64.msi` for Voidline's in-app update flow. Use the EXE for
+The release also includes `voidline-v0.0.2-windows-x64-v2.msi` and
+`voidline-v0.0.2-windows-arm64.msi` for Voidline's in-app update flow. Use the EXE for
 manual Windows installation. Linux AppImage/deb/rpm packages for amd64/arm64
 use the same version; the six filenames are listed in [Linux desktop](LINUX_DESKTOP.md#choose-and-verify-a-package).
 
-Each release includes `SHA256SUMS`, `release-manifest.json` and a software
-component inventory (SPDX SBOM) for each package. Pull Request builds, local
-validation packages and files from other sites are not official releases.
+Use packages attached to the official release. The tag workflow also publishes
+checksums and SPDX software bills of materials for the packages it builds.
 
 ## Verify before installing
 
-Download the package and `SHA256SUMS` from the same release. The examples below
-use the v0.4.1 names; substitute the exact filename and published tag you
-downloaded. These commands inspect files without installing or running them.
+Download the package and `release-manifest.json` from the same release. Check
+that the manifest's `tag` and `commit` match the published tag and its commit.
+Use the exact filename and version you downloaded in the following examples.
+These commands inspect files without installing or running them.
 
 ### Check the file SHA-256
 
 In PowerShell, open the folder containing the download and run:
 
 ```powershell
-$package = '.\voidline-v0.4.1-windows-x64-v2.exe'
+$package = '.\voidline-v0.0.2-windows-x64-v2.exe'
 Get-FileHash -LiteralPath $package -Algorithm SHA256
 ```
 
-For an APK, set `$package` to its filename instead. Compare the complete
-64-character `Hash` with the entry for that exact filename in `SHA256SUMS`
-and with the digest GitHub shows for that release asset. Hexadecimal letter case
-does not matter. A difference means you must stop and download again from the
-official release.
+For an APK, set `$package` to its filename instead. In the manifest's
+`artifacts` array, find the entry whose `name` matches the filename. Compare
+all 64 hex characters of `Hash` with its `sha256` field and GitHub's asset
+digest. For releases with `SHA256SUMS`, compare the same entry there as well.
+Letter case is immaterial. Stop if any value differs.
 
 ### Check the Windows signer
 
@@ -143,9 +110,10 @@ try {
 }
 ```
 
-Compare the last line with **Windows Authenticode certificate SHA-256** in that
-release's notes. This hashes the certificate's DER bytes. It is different from
-the package hash and from the certificate's usual SHA-1 `Thumbprint` field.
+Compare the last line with `signers.windows_certificate_sha256` in the release
+manifest and the fingerprint in the notes when present. The digest covers the
+certificate's DER bytes. It differs from the package hash and the certificate's
+usual SHA-1 `Thumbprint` field.
 [Microsoft's signature command reference](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.security/get-authenticodesignature)
 describes the signature information returned by the command.
 
@@ -168,21 +136,27 @@ directory:
 
 ```powershell
 $apksignerPath = 'C:\path\to\Android\Sdk\build-tools\<version>\apksigner.bat'
-& $apksignerPath verify --verbose --print-certs '.\voidline-v0.4.1-android-arm64-v8a.apk'
+& $apksignerPath verify --verbose --print-certs '.\voidline-v0.0.2-android-arm64-v8a.apk'
 if ($LASTEXITCODE -ne 0) { throw 'APK signature verification failed.' }
 ```
 
 The command must succeed. Compare **Signer #1 certificate SHA-256 digest** with
-**Android release certificate SHA-256** in the release notes. Compare the
-certificate digest, not a public-key digest. Check the APK file hash separately
-as described above. You can then copy that verified file to the Android device.
+`signers.android_certificate_sha256` in the release manifest and the fingerprint
+in the notes when present. Use the certificate digest. Check the APK file hash
+separately as described above. You can then copy that verified file to the
+Android device.
 
 ### Check the build provenance
 
-If you have GitHub CLI, verify the attestation for the same downloaded file:
+For packages built by the tag workflow, verify the attestation with GitHub CLI.
+Use the same published tag and package as above. The v0.0.2 packages came from
+the manual release workflow on main. Use the manifest and platform signature
+checks above for that version. [v0.0.2 build](https://github.com/kismetpro/Voidline/actions/runs/52023085561)
 
 ```powershell
-gh attestation verify $package --repo kismetpro/Voidline --source-ref refs/tags/v0.4.1 --signer-workflow kismetpro/Voidline/.github/workflows/release.yml
+$tag = 'v0.0.3'  # Replace with the published tag for this package.
+$package = ".\voidline-$tag-windows-x64-v2.exe"
+gh attestation verify $package --repo kismetpro/Voidline --source-ref "refs/tags/$tag" --signer-workflow kismetpro/Voidline/.github/workflows/release.yml
 if ($LASTEXITCODE -ne 0) { throw 'Build provenance verification failed.' }
 ```
 
@@ -269,11 +243,10 @@ caches and recovery records. Downgrades are rejected. Same-version replacement
 also replaces equal-version and unversioned application files together, so the
 GUI, Engine and Agent stay in sync.
 
-If v0.2.4 cannot uninstall, upgrade with a verified official Windows package
-from v0.2.5 or later, then uninstall the newer version if removal is your goal. The newer
-Agent can recover state that the older package could not clean up. If recovery
-still fails, stop and report the error with sanitized diagnostics. Do not delete
-the Agent, recovery journal or Windows network objects to bypass the failure.
+If an older installation fails to uninstall, keep its recovery journal and
+network state. Upgrade with a verified, newer Voidline installer so the newer
+Agent can retry recovery. If recovery still fails, stop and report the error
+with sanitized diagnostics.
 
 An upgrade stops with an error only if it cannot remove Voidline's firewall
 (WFP) rules, which could otherwise leave the computer offline. Other leftover
@@ -335,7 +308,6 @@ to close.
 
 ## Linux
 
-Linux packages first appeared in v0.3.3-beta.1; v0.3.2 did not include them.
 Use the [Linux desktop guide](LINUX_DESKTOP.md) to select one installation
 format, verify the Ed25519 manifest, install the service and unlock the session
 keyring. Updates require confirmation; removal restores Voidline's network changes

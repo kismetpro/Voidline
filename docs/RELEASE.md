@@ -5,32 +5,31 @@ record that the current checkout has been published. The authoritative
 executable contracts are [release.yml](../.github/workflows/release.yml) and
 [release_contract.py](../tool/release_contract.py).
 
-The checked-in application metadata and workflow target `v0.4.1` /
-`0.4.1+34`. The [v0.4.0 tag](https://github.com/GeorgeXie2333/usque-app/releases/tag/v0.4.0)
-is the baseline for the next stable release notes. Updating the template does
-not change the release target or authorize a new release.
-[v0.3.3](https://github.com/GeorgeXie2333/usque-app/releases/tag/v0.3.3) was
-published as the stable Latest on 2026-10-26 (UTC) from
-`1d44597ddb6dee7fca6700c0442e0d3856eea31b` with 34 public assets.
-[v0.3.2](https://github.com/GeorgeXie2333/usque-app/releases/tag/v0.3.2) was
-published on 2026-10-17 from `02685ee399debf93731751f59b33cdfaef49dcdf`.
-See [Preparing v0.4.1](#preparing-v041). Published release tags must not
-be moved or reused. A stable tag must match the current main tip and its
-successful CI and CodeQL push runs. On promotion, those runs can verify
-completed dev checks for the same commit. Only the maintainer creates the tag.
-Signing and publish jobs run in GitHub Environments that need approval. If a
-required file, signing input, or CI result is missing, the workflow fails. A
-local bundle, MSI, or APK cannot replace a failed Actions build.
+## Preparing Voidline v0.0.3
 
-The current source retains the newer-Agent-first Windows upgrade sequence
-and complete payload replacement introduced in v0.2.5. Those fixes are not part
-of the original v0.2.4 release. The multilingual EXE installer and hidden-bundle
-uninstall lifecycle are new in v0.2.6, not the original v0.2.5 MSI-only release.
-Read each release's tagged documentation and notes for its delivered behavior.
-This guide does not authorize moving or reusing a
-published tag; a subsequent release needs a separately reviewed version and
-workflow update and the existing approval gates. Static and compile-only
-checks are not evidence of a successful real-machine upgrade.
+Compare the release notes against the previous stable release. Its manual
+workflow produced 16 packages and a release manifest. The current tag workflow
+also builds six connector packages. [Voidline v0.0.2](https://github.com/kismetpro/Voidline/releases/tag/v0.0.2)
+
+Use `0.0.3` for the 14 workspace packages and 21 app catalogs, and
+`0.0.3+3` for Flutter. The Android universal, ARMv7, ARM64 and x86_64 codes
+are 3000, 3001, 3002 and 3004 respectively. MSI ProductVersion is `0.0.399`,
+Agent PE is `0.0.399.0` and macOS uses build 3. Both Voidline versions use
+configuration schema 31. [Upgrade guide](INSTALLATION.md#configuration-compatibility-when-upgrading)
+
+Verify the version contract in both release workflows. Require the candidate
+Build gate and successful CI and CodeQL push runs on the exact main tip. Check
+the attested Windows engines for both architectures. The maintainer creates the
+stable tag at that tip. Preserve every published tag and use a new tag for each
+release. Review the seven platform signing jobs together, then the connector
+signing job. Check the candidate before approving publication.
+[Signing reviews](#batch-the-signing-review) · [Artifact flow](#artifact-flow)
+
+## Upstream release history
+
+The following v0.4.x and v0.3.x preparation records describe the upstream
+project's version sequence. The Voidline release steps resume at
+[Before signing starts](#before-signing-starts).
 
 ## Preparing v0.4.1
 
@@ -584,7 +583,7 @@ SBOM, and provenance checks. Protected-runner validation is optional and
 non-blocking; its environments, evidence contract, and privacy boundary are
 documented in [RELIABILITY_TESTING.md](RELIABILITY_TESTING.md).
 
-The published v0.3.2 release predates Linux packaging. It contains only the
+The upstream v0.3.2 release predates Linux packaging. It contains only the
 eight Windows/Android primary files (`voidline-v0.3.2-windows-*` and
 `voidline-v0.3.2-android-*`), their SPDX SBOMs, `release-manifest.json` and
 `SHA256SUMS`: 18 public assets and no Linux files.

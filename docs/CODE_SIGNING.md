@@ -66,9 +66,9 @@ before it runs a cached hidden bundle for registration cleanup.
 
 ## Where keys live
 
-Official private keys exist only as `release-signing` GitHub Environment secrets, plus encrypted offline backups held by the release maintainer. They must not appear in the repository, issues, pull requests, logs, caches, artifacts, or unencrypted disk on a development machine.
+Keep official private keys in the `release-signing` GitHub Environment and encrypted offline backups held by the release maintainer. To move existing repository secrets, follow the [signing input migration guide](RELEASE.md#signing-inputs).
 
-Public fingerprints are repository or environment variables (`WINDOWS_SIGNER_SHA256`, `ANDROID_SIGNER_SHA256`) and are printed in the GitHub Release notes. The SHA-256 is over the raw certificate (DER), 64 hex characters.
+Public fingerprints use the variables `WINDOWS_SIGNER_SHA256` and `ANDROID_SIGNER_SHA256`. The `signers` section of `release-manifest.json` lists the certificate fingerprints. The tag workflow also prints them in the release notes. Each fingerprint is the SHA-256 of the raw certificate (DER), in 64 hex characters.
 
 Only the release maintainer may approve `release-signing` and `release-publish`. A local bundle, MSI, or APK cannot replace a failed or missing GitHub Actions build.
 
@@ -83,20 +83,15 @@ or automatically retry a partial/uncertain approval. `release-publish` remains
 an independent approval after exact-candidate verification. See
 [batch signing reviews](RELEASE.md#batch-the-signing-review).
 
-The published `v0.3.2` used only the Windows and Android identities; it
-predates Linux packaging and the Linux key signed none of its assets. Linux
-packages first shipped in v0.3.3-beta.1; beta.2, v0.3.3, v0.3.4, v0.3.5, and
-v0.3.6-beta.1 retain that identity, and v0.3.5 introduced the pinned macOS
-project certificate. For the current target release, v0.4.1, retain the existing
-Windows/Android identities, the fixed Linux key and the pinned macOS project
-certificate. Before approving signing, confirm the live environment protection
+For Voidline v0.0.3, retain the Windows and Android identities, the Linux key
+and the pinned macOS project certificate from Voidline v0.0.2. Before approving
+signing, confirm the live environment protection
 settings, the public certificate fingerprints, the checked-in Linux public
 key, and Android's **Registered** application-ID/certificate pair.
 Before approving publication, review the exact tagged commit and staged
 `release-manifest.json`; its 22 package names, sizes, SHA-256 values and
 signer fingerprints must describe the candidate produced by that release run.
-A documentation review, a previous release's signatures or a local compile is
-not that evidence. The checked-in workflow targets `v0.4.1` and requires
+The tag workflow requires
 exact-SHA push CI and CodeQL (`main` for stable tags, or `release/$RELEASE_TAG`
 for prerelease tags) plus both approvals. See [Release process](RELEASE.md). Documentation preparation
 does not authorize key access, signing or publication.
@@ -147,8 +142,9 @@ gh attestation verify "$image" --repo kismetpro/Voidline \
 
 Follow [Verify before installing](INSTALLATION.md#verify-before-installing) for
 platform-specific commands and the output fields to compare. Check the exact
-filename's package SHA-256 against both `SHA256SUMS` and GitHub's asset digest,
-then compare the certificate's SHA-256 with that release's notes. Package hashes,
+filename's package SHA-256 against the release manifest, GitHub's asset digest
+and `SHA256SUMS` when published. Compare the certificate's SHA-256 with the
+manifest's `signers` fields and any published fingerprints. Package hashes,
 certificate hashes and public-key hashes are different values. The guide also
 shows how to verify GitHub's build attestation.
 

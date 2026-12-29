@@ -1,20 +1,18 @@
 # Linux desktop / Linux 桌面版
 
 The Linux desktop app uses the real Rust Engine; the separate **Voidline UI
-preview** is a debug-only build with simulated data. Linux packages first
-shipped in v0.3.3-beta.1; v0.3.3 is the first stable release with Linux
-packages. The validation table below describes the available evidence.
+preview** is a debug-only build with simulated data. Voidline v0.0.2 ships
+packages for both amd64 and arm64. See the validation table below.
 
-Linux 桌面版使用真实的 Rust Engine；单独的 **Voidline UI preview** 是仅供调试、使用
-模拟数据的版本。Linux 安装包在 v0.3.3-beta.1 首次提供，v0.3.3 是首个包含 Linux 安装包的正式版。
-验证范围见下方表格。
+Linux 桌面版使用真实的 Rust Engine。独立的 **Voidline UI preview** 使用模拟数据进行调试。
+Voidline v0.0.2 提供 amd64 和 arm64 两种架构的安装包。验证范围见下方表格。
 
 ## Choose and verify a package
 
 The target baseline is Ubuntu 22.04+, Debian 12+, and Fedora releases still
 supported when the package is published, with systemd and a GNOME or KDE
-session on X11 or Wayland. Stable v0.3.2 predates Linux packages; consult
-GitHub Releases for published versions. Filenames use the release version in place of
+session on X11 or Wayland. Check GitHub Releases for available packages.
+Filenames use the release version in place of
 `vX.Y.Z`:
 
 | Host | AppImage | Debian package | RPM package |
@@ -23,8 +21,9 @@ GitHub Releases for published versions. Filenames use the release version in pla
 | ARM64 | `voidline-vX.Y.Z-linux-arm64.AppImage` | `voidline-vX.Y.Z-linux-arm64.deb` (`arm64`) | `voidline-vX.Y.Z-linux-arm64.rpm` (`aarch64`) |
 
 Use only files attached to the matching official GitHub Release. Compare the
-package hash with `SHA256SUMS` and GitHub's asset digest. Linux also has a signed
-manifest for each architecture, for example
+package hash with the matching entry in `release-manifest.json`, GitHub's asset
+digest and `SHA256SUMS` when provided. Linux also has a signed manifest for
+each architecture, for example
 `voidline-vX.Y.Z-linux-amd64.manifest.json` and its raw 64-byte `.sig` file.
 The stable Ed25519 public key is checked in at
 [release-public-key.hex](../packaging/linux/release-public-key.hex). Obtain
@@ -90,8 +89,8 @@ it owns the same desktop entry and policy as this one.
 ### Fedora Atomic desktops
 
 On an rpm-ostree system such as Silverblue or Kinoite, use a verified RPM
-containing the offline deployment support described here. The v0.4.0 RPM
-predates this change. From the download directory, run
+containing the offline deployment support described here. From the download
+directory, run
 `sudo rpm-ostree install ./voidline-vX.Y.Z-linux-amd64.rpm` with the exact
 filename for your architecture. Review `rpm-ostree status` and reboot into
 the new deployment. The package supplies the default service enablement
@@ -397,4 +396,4 @@ runs.
 | Startup and automatic connection | Current-user login entry; Engine IPC starts immediately; auto-connect needs usable credentials | Login with locked keyring and duplicate activation |
 | Updates and uninstall | Fixed-key manifests, privileged maintenance, apt/dnf or atomic AppImage replacement | All six packages, cancellation, locks, interrupted upgrade and recovery |
 
-The v0.3.2 readiness review predates Linux support and does not cover it.
+The upstream v0.3.2 readiness review predates Linux support.
