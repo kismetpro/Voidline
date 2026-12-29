@@ -40,8 +40,10 @@ runs:
         git_dir=$(git rev-parse --absolute-git-dir)
         test "$(git rev-parse --is-shallow-repository)" = false
         range=HEAD
+        review=()
         if [[ "$FULL_HISTORY" == true ]]; then
           git rev-parse --verify --quiet "refs/remotes/origin/$DEFAULT_BRANCH^{commit}" >/dev/null
+          review=(--gitleaks-ignore-path "$GITHUB_ACTION_PATH/reviewed-history.txt")
           range=--all
           branches=$(git for-each-ref --format='%(objectname)' refs/remotes/origin | wc -l)
           tags=$(git for-each-ref --format='%(objectname)' refs/tags | wc -l)
@@ -65,6 +67,7 @@ runs:
         # Scan the Git directory so a proposed .gitleaksignore cannot suppress findings.
         status=0
         ./gitleaks git "$git_dir" --log-opts="--diff-merges=first-parent $range" \
+          "${review[@]}" \
           --ignore-gitleaks-allow --redact=100 --no-banner --exit-code=42 \
           --report-format=json --report-path=findings.json >/dev/null 2>&1 || status=$?
         if [[ "$status" == 42 ]]; then

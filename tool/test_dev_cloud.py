@@ -167,6 +167,17 @@ class CloudWorkflowTests(unittest.TestCase):
         self.assertIn('if $full == "true" then . else .[:50] end', action)
         self.assertIn("{RuleID, Commit, File, StartLine}", action)
 
+    def test_reviewed_locations_only_match_exact_historical_commits(self):
+        scanner = WORKFLOWS.parent / "actions/scan-credentials"
+        action = (scanner / "action.yml").read_text()
+        history = action.split('if [[ "$FULL_HISTORY" == true ]]; then', 1)[1].split("elif", 1)[0]
+        self.assertIn('--gitleaks-ignore-path "$GITHUB_ACTION_PATH/reviewed-history.txt"', history)
+        self.assertEqual(action.count("--gitleaks-ignore-path"), 1)
+        entries = (scanner / "reviewed-history.txt").read_text().splitlines()
+        for entry in entries:
+            if entry and not entry.startswith("#"):
+                self.assertRegex(entry, r"^[0-9a-f]{40}:[\w./-]+:[a-z0-9-]+:[1-9][0-9]*$")
+
     def test_focused_engine_tests_include_native_macos_fixtures(self):
         workflow = (WORKFLOWS / "dev.yml").read_text()
         job = workflow.split("\n  macos-engine:\n", 1)[1].split("\n  rust:", 1)[0]
