@@ -872,14 +872,14 @@ impl ControlService {
         clear_confirmation: bool,
     ) {
         let mut state = self.settings.lock().await;
-        state.apply_status = if state.operation_id == Some(operation_id) {
-            status
-        } else if clear_confirmation {
-            ApplyStatus::Unknown
-        } else {
-            ApplyStatus::Deferred
-        };
-        state.error_code = Some(code.into());
+        if state.operation_id == Some(operation_id) {
+            state.apply_status = status;
+            state.error_code = Some(code.into());
+        } else if !clear_confirmation || state.applied_profile.is_none() {
+            return;
+        }
+        // A superseded operation can invalidate runtime evidence, but its
+        // failure or pending status never belongs to the newer save.
         if clear_confirmation {
             state.applied_profile = None;
         }

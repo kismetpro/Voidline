@@ -2918,6 +2918,47 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn late_reconnect_errors_do_not_replace_a_newer_deactivation_receipt() {
+        let (_dir, service) = service_fixture();
+        let profile = service.config_snapshot().await.active_profile().unwrap();
+        service.install_test_session(profile, false, 0).await.unwrap();
+        let _lifecycle = service.mutation_lock.lock().await;
+        let previous = Uuid::new_v4();
+        let newer = Uuid::new_v4();
+        service.deactivate_subscription(previous).await.unwrap();
+        service.deactivate_subscription(newer).await.unwrap();
+        let saved = service.network_settings_state().await;
+        assert_eq!(saved.operation_id, newer.to_string());
+        assert_eq!(saved.apply_status, 4);
+        assert!(saved.applied_profile.is_some());
+
+        service
+            .finish_settings_error(
+                previous,
+                "NETWORK_SETTINGS_APPLY_FAILED",
+                ApplyStatus::Failed,
+                false,
+            )
+            .await;
+        assert_eq!(service.network_settings_state().await, saved);
+
+        service
+            .finish_settings_error(
+                previous,
+                "NETWORK_SETTINGS_RUNTIME_PENDING",
+                ApplyStatus::Applying,
+                true,
+            )
+            .await;
+        let state = service.network_settings_state().await;
+        assert!(state.applied_profile.is_none());
+        assert_eq!(state.operation_id, saved.operation_id);
+        assert_eq!(state.persisted_operation_ids, saved.persisted_operation_ids);
+        assert_eq!(state.apply_status, saved.apply_status);
+        assert!(state.error_code.is_empty());
+    }
+
+    #[tokio::test]
     async fn select_and_hydrate_enforces_tier_zt_warning_and_no_scene_drift() {
         let (dir, service) = service_fixture();
         let active_id = service.config_snapshot().await.active_profile_id.unwrap();
