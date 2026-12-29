@@ -732,8 +732,9 @@ def build_rpm(root: Path, output: Path, version: str, architecture: str, tempora
     rpm_arch = ARCHITECTURES[architecture][1]
     spec = temporary / "voidline.spec"
     scripts = rpm_scriptlets(version, architecture, engine_sha256)
+    # RPM splits unquoted %files entries on whitespace, even within one line.
     files = [
-        "/" + str(path.relative_to(root))
+        f'"/{path.relative_to(root).as_posix()}"'
         for path in sorted(root.rglob("*"))
         if path.is_file() or path.is_symlink()
     ]

@@ -558,6 +558,29 @@ class LinuxPackageTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 linux_package.payload_inventory(root)
 
+    @unittest.skipUnless(sys.platform == "linux", "Linux package path semantics required")
+    def test_rpm_keeps_nested_payload_paths_with_spaces_as_single_entries(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            temporary = Path(directory)
+            root = temporary / "root"
+            engine = "usr/lib/voidline/voidline-engine"
+            first = "usr/lib/voidline/data/help files/start here.txt"
+            second = "usr/lib/voidline/data/other/start here.txt"
+            output = temporary / "fixture.rpm"
+            for name in (engine, first, second):
+                linux_package.write(root / name, "inert")
+            with (
+                patch.object(linux_package, "run", side_effect=RuntimeError("stop before build")),
+                self.assertRaisesRegex(RuntimeError, "stop before build"),
+            ):
+                linux_package.build_rpm(root, output, "1.2.3", "amd64", temporary)
+
+            expected = [engine, first, second, "etc/voidline/install.json"]
+            self.assertCountEqual(linux_package.payload_inventory(root), expected)
+            spec = (temporary / "voidline.spec").read_text(encoding="utf-8")
+            entries = spec.split("%defattr(-,root,root,-)\n", 1)[1].splitlines()
+            self.assertCountEqual(entries, [f'"/{name}"' for name in expected])
+
     def test_rpm_headers_and_all_install_remove_scriptlets_are_verified_without_execution(
         self,
     ) -> None:
