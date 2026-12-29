@@ -489,6 +489,54 @@ void main() {
     },
   );
 
+  for (final delayed in ['start_probe', 'cancel_probe']) {
+    test('late $delayed preserves a probe after an account switch', () async {
+      final pending = Completer<Map<String, Object?>>();
+      var account = 'previous';
+      Map<String, Object?> catalog() => {
+        'revision': 'r1',
+        'subscriptions': const <Object>[],
+        'active_account_id': account,
+      };
+
+      final controller = EndpointSubscriptionsController((request) async {
+        if (account == 'previous' && request['action'] == delayed) {
+          return pending.future;
+        }
+        return catalog();
+      });
+      addTearDown(controller.dispose);
+      controller.setCapabilities(
+        const EngineCapabilities(
+          endpointSubscriptions: true,
+          endpointSubscriptionProbe: true,
+        ),
+      );
+      await controller.refresh();
+      final previous = catalog();
+      final start = controller.startProbe('sub-a');
+      Future<void>? cancel;
+      if (delayed == 'cancel_probe') {
+        await start;
+        cancel = controller.cancelProbe();
+      }
+      controller.invalidateProbeResults();
+      account = 'current';
+      await controller.refresh(force: true);
+      await controller.startProbe('sub-a', endpointIds: ['ep-2']);
+      final current = controller.runningProbeId;
+      expect(current, isNotNull);
+
+      pending.complete(previous);
+      await start;
+      await cancel;
+      expect(controller.catalog?.activeAccountId, 'current');
+      expect(controller.runningProbeId, current);
+      expect(controller.isProbingEndpoint('sub-a', 'ep-2'), isTrue);
+      expect(controller.isProbingEndpoint('sub-a', 'ep-1'), isFalse);
+    });
+  }
+
   test('a single-endpoint probe marks only that endpoint as loading', () async {
     final controller = EndpointSubscriptionsController(
       (request) async => <String, Object?>{
