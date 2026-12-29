@@ -22,7 +22,7 @@
     {
       "kind": "build_tools",
       "path": "tool/fixtures/flutter_windows_engine/windows-build-tools.patch",
-      "sha256": "1c47bfc57ff3c9daa10487fb9dbe1fc7bb71182e9521b6a0bae7e3f36a41e02d"
+      "sha256": "f16d25711c6e86a1689ce5e88676c8a938ee41b8c8503c5a5e20ea98f1560eba"
     }
   ],
   "patched_source_lf_sha256": {
@@ -31,6 +31,7 @@
     "engine/src/flutter/shell/platform/windows/task_runner_unittests.cc": "9d2bb1c3aaf1fae39b12d874c0b3570034703a61b9e4731a64a739acb23251b3",
     "engine/src/build/toolchain/win/setup_toolchain.py": "8d8a18304252c4d47a6476d5f8161ec9330843b1bf27ba1a5d000f443f4f9d9d",
     "engine/src/flutter/tools/dia_dll.py": "8cee8a6fbff1b169b9221155a8ebd5743497ae4e2ca9da0271d4d85da68a1203",
+    "engine/src/flutter/impeller/entity/geometry/line_geometry.cc": "0f3d762f510e2d7773b27e1a1bae7c17517ff38c320d2806e5e1b3f37ce22b08",
     "engine/src/flutter/shell/platform/windows/flutter_windows_engine_unittests.cc": "a71328cf547ce831829315d8530aa80ae600983c056b4247c7670d71a6988009"
   },
   "gclient_custom_vars": {

@@ -131,7 +131,10 @@ every dependency working tree recursively. Release workflows and the trusted
 engine-package producer prepare fresh checkouts. The separate engine checkout
 contains the timer repair, two engine GoogleTest regressions, and small
 build-tool adjustments for Windows SDK 26100 and the Visual Studio 2026 DIA DLL
-name. These adjustments do not change timer behavior.
+name. In Impeller's `RoundToHalf`, the compatibility patch explicitly discards
+the fractional result of `std::modf` because newer MSVC headers mark it
+`[[nodiscard]]`. The calculation still uses the integral part written to
+`whole`. The compiler continues to treat warnings as errors.
 The existing delayed-task test derives its deadline and elapsed measurement from
 one start timestamp and checks the callback-entry timestamp against that exact
 deadline. Its strict 50 ms lower bound is retained.
