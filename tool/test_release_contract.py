@@ -643,6 +643,8 @@ class ReleaseWorkflowPolicyTests(unittest.TestCase):
                 if name == "windows":
                     self.assertIn("Import-PfxCertificate", protected[0])
                     self.assertIn("Remove-Item -LiteralPath $pfx -Force", protected[0])
+                if name == "linux":
+                    self.assertIn("bash tool/package_linux_build.sh true", protected[0])
 
     def test_signing_batch_retains_per_platform_protection_and_separate_publish(self) -> None:
         for name in ("windows", "android", "macos"):
@@ -656,6 +658,11 @@ class ReleaseWorkflowPolicyTests(unittest.TestCase):
         root = Path(__file__).resolve().parent.parent
         reusable = (root / ".github/workflows/linux.yml").read_text(encoding="utf-8")
         self.assertIn("environment: ${{ inputs.release && 'release-signing' || '' }}", reusable)
+        self.assertIn("inputs.release && secrets.LINUX_SIGNING_KEY_BASE64 || ''", reusable)
+        self.assertIn('bash tool/package_linux_build.sh "$RELEASE_BUILD"', reusable)
+        package = (root / "tool/package_linux_build.sh").read_text(encoding="utf-8")
+        self.assertLess(package.index("trap "), package.index("base64 --decode"))
+        self.assertLess(package.index("unset LINUX_SIGNING_KEY_BASE64"), package.index("python3"))
         gate = self.job("release-gate")
         self.assertIn("release_signing_review.py", gate)
         self.assertIn("--wait-seconds 900", gate)
