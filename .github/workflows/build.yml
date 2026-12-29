@@ -483,31 +483,30 @@ jobs:
         working-directory: apps/voidline_gui
         run: flutter --suppress-analytics pub get --enforce-lockfile
 
-      - name: Create ephemeral build-only signing identity
-        env:
-          STORE_PASSWORD: voidline-build-only-password
-        run: |
-          set -euo pipefail
-          keytool -genkeypair \
-            -keystore "$RUNNER_TEMP/voidline-build-only.jks" \
-            -storepass "$STORE_PASSWORD" \
-            -keypass "$STORE_PASSWORD" \
-            -alias voidline-build-only \
-            -keyalg RSA \
-            -keysize 3072 \
-            -validity 1 \
-            -dname "CN=Untrusted Voidline CI Build, O=Voidline Development, C=XX"
-
       - name: Build split and universal Release APKs without release secrets
         working-directory: apps/voidline_gui
         env:
           VOIDLINE_ANDROID_ABI: all
-          VOIDLINE_ANDROID_KEYSTORE: ${{ runner.temp }}/voidline-build-only.jks
-          VOIDLINE_ANDROID_STORE_PASSWORD: voidline-build-only-password
           VOIDLINE_ANDROID_KEY_ALIAS: voidline-build-only
-          VOIDLINE_ANDROID_KEY_PASSWORD: voidline-build-only-password
         run: |
           set -euo pipefail
+          umask 077
+          export VOIDLINE_ANDROID_KEYSTORE="$RUNNER_TEMP/voidline-build-only.jks"
+          trap 'rm -f -- "$VOIDLINE_ANDROID_KEYSTORE"' EXIT
+          VOIDLINE_ANDROID_STORE_PASSWORD="$(openssl rand -hex 32)"
+          test -n "$VOIDLINE_ANDROID_STORE_PASSWORD"
+          printf '::add-mask::%s\n' "$VOIDLINE_ANDROID_STORE_PASSWORD"
+          export VOIDLINE_ANDROID_STORE_PASSWORD
+          export VOIDLINE_ANDROID_KEY_PASSWORD="$VOIDLINE_ANDROID_STORE_PASSWORD"
+          keytool -genkeypair \
+            -keystore "$VOIDLINE_ANDROID_KEYSTORE" \
+            -storepass:env VOIDLINE_ANDROID_STORE_PASSWORD \
+            -keypass:env VOIDLINE_ANDROID_KEY_PASSWORD \
+            -alias "$VOIDLINE_ANDROID_KEY_ALIAS" \
+            -keyalg RSA \
+            -keysize 3072 \
+            -validity 1 \
+            -dname "CN=Untrusted Voidline CI Build, O=Voidline Development, C=XX"
           symbol_root="$RUNNER_TEMP/flutter-symbols-android"
           mkdir -p "$symbol_root/split" "$symbol_root/universal"
           # Match the release workflow's compiler reuse and separate snapshots.
@@ -635,10 +634,9 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Remove ephemeral identity and compile output
+      - name: Remove compile output
         if: ${{ always() }}
         run: |
-          rm -f "$RUNNER_TEMP/voidline-build-only.jks"
           rm -rf apps/voidline_gui/build apps/voidline_gui/android/app/src/main/jniLibs
 
   gate:

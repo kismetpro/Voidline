@@ -23,6 +23,14 @@ WORKFLOWS = {
 SYMBOLS = {f"app.{abi}.symbols" for abi in ("android-arm", "android-arm64", "android-x64")}
 COMPILER = r"""
 fixture_calls=0
+export VOIDLINE_ANDROID_KEY_ALIAS=fixture
+openssl() { printf '%s\n' 'fixture-only'; }
+keytool() {
+  test "$VOIDLINE_ANDROID_STORE_PASSWORD" = fixture-only
+  test "$VOIDLINE_ANDROID_KEY_PASSWORD" = fixture-only
+  [[ "$*" != *fixture-only* ]]
+  touch "$VOIDLINE_ANDROID_KEYSTORE"
+}
 flutter() {
   fixture_calls=$((fixture_calls + 1))
   local output=''
@@ -72,6 +80,7 @@ class AndroidSymbolReuseTests(unittest.TestCase):
             timeout=30,
             check=False,
         )
+        self.assertFalse((root / "voidline-build-only.jks").exists())
         return root, result
 
     def test_reuse_keeps_both_symbol_snapshots_and_excludes_other_files(self):
