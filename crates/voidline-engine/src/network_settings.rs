@@ -2113,7 +2113,9 @@ mod tests {
             .unwrap();
         let _lifecycle = service.mutation_lock.lock().await;
         let mut pending = service.config_snapshot().await;
-        pending.pending_identity_creations.push(uuid::Uuid::new_v4());
+        pending
+            .pending_identity_creations
+            .push(uuid::Uuid::new_v4());
         let mut profile = pending.active_profile().unwrap();
         profile.mesh_inbound = false;
         profile.private_network = "10.0.0.0/8".to_owned().try_into().unwrap();

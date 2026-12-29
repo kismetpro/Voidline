@@ -1402,7 +1402,10 @@ mod tests {
         let saved: AppConfig = serde_json::from_slice(&fs::read(store.path()).unwrap()).unwrap();
         assert_eq!(saved, corrected);
         let mut expected = preview;
-        expected.network.dns_servers.push("1.1.1.1".parse().unwrap());
+        expected
+            .network
+            .dns_servers
+            .push("1.1.1.1".parse().unwrap());
         assert_eq!(saved, expected);
         assert_eq!(fs::read(store.backup_path()).unwrap(), bytes);
     }

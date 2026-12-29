@@ -8417,9 +8417,12 @@ mod tests {
             () = notified => {}
             () = std::future::ready(()) => panic!("idle monitor missed shutdown"),
         }
-        tokio::time::timeout(Duration::from_secs(1), service.run_windows_recovery_monitor())
-            .await
-            .expect("the next iteration must exit even after consuming the permit");
+        tokio::time::timeout(
+            Duration::from_secs(1),
+            service.run_windows_recovery_monitor(),
+        )
+        .await
+        .expect("the next iteration must exit even after consuming the permit");
     }
 
     #[cfg(windows)]
@@ -9667,11 +9670,17 @@ mod tests {
             active_profile_id: profile.id.to_string(),
         };
         profile.name = "First".into();
-        first.import_legacy_profiles(request(&profile)).await.unwrap();
+        first
+            .import_legacy_profiles(request(&profile))
+            .await
+            .unwrap();
         assert_eq!(store.load().unwrap().scenarios, saved.scenarios);
 
         profile.name = "Late".into();
-        let catalog = stale.import_legacy_profiles(request(&profile)).await.unwrap();
+        let catalog = stale
+            .import_legacy_profiles(request(&profile))
+            .await
+            .unwrap();
         assert_eq!(catalog.profiles[0].name, "First");
         assert_eq!(store.load().unwrap().profiles[0].name, "First");
     }

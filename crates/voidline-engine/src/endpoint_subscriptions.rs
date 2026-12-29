@@ -2955,7 +2955,10 @@ mod tests {
     async fn late_reconnect_errors_do_not_replace_a_newer_deactivation_receipt() {
         let (_dir, service) = service_fixture();
         let profile = service.config_snapshot().await.active_profile().unwrap();
-        service.install_test_session(profile, false, 0).await.unwrap();
+        service
+            .install_test_session(profile, false, 0)
+            .await
+            .unwrap();
         let _lifecycle = service.mutation_lock.lock().await;
         let previous = Uuid::new_v4();
         let newer = Uuid::new_v4();

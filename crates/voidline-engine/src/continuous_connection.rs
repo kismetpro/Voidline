@@ -854,7 +854,10 @@ mod tests {
                     .is_err()
             );
             assert!(service.continuous_connection.lock().await.is_none());
-            assert_eq!(service.stop_generation.load(Ordering::SeqCst), stop_generation);
+            assert_eq!(
+                service.stop_generation.load(Ordering::SeqCst),
+                stop_generation
+            );
         }
         release.send(()).unwrap();
         tokio::time::timeout(Duration::from_secs(2), shutdown)

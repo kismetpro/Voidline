@@ -607,7 +607,13 @@ async fn missing_pinned_node_ends_preparing_on_a_single_connect() {
     profile.vpn_gate.enabled = true;
     profile.vpn_gate.selection = Some(selection.clone());
     let id = profile.id;
-    assert!(service.upsert_profile(profile).await.unwrap().chain_enabled());
+    assert!(
+        service
+            .upsert_profile(profile)
+            .await
+            .unwrap()
+            .chain_enabled()
+    );
     let identity = crate::tests::test_identity(IdentityProvider::Consumer, None);
     service.persist_identity(id, &identity, None).await.unwrap();
     std::fs::remove_file(service.cache_dir.join("vpngate/selected").join(format!(
