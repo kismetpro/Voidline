@@ -8,7 +8,13 @@ import re
 from pathlib import Path
 
 WIDGETS = [f"test-{index}" for index in range(4)]
-ARTIFACTS = ("update_goldens", "format_dart", "update_pub_lock", "update_android_lock")
+ARTIFACTS = (
+    "update_goldens",
+    "format_dart",
+    "update_pub_lock",
+    "update_android_lock",
+    "upgrade_dependencies",
+)
 ABIS = ("arm64-v8a", "armeabi-v7a", "x86_64")
 
 

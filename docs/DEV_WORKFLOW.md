@@ -199,9 +199,16 @@ gh run rerun <run-id> -R kismetpro/Voidline --failed
 bash tool/cloud.sh dev rust=format
 bash tool/cloud.sh dev format_dart=true
 bash tool/cloud.sh dev update_pub_lock=true
+bash tool/cloud.sh dev upgrade_dependencies=true
 bash tool/cloud.sh dev update_android_lock=true
 bash tool/cloud.sh dev update_goldens=true
 ```
+
+Use `upgrade_dependencies=true` to refresh compatible versions under the current
+manifest constraints. Dev verifies local Cargo patches and resolves the primary
+and Windows Flutter locks in separate jobs using their pinned SDKs. Each changed
+lockfile produces a reviewable patch in `dependencies-cargo`, `dependencies-flutter`
+or `dependencies-windows`. Check the run's source SHA before applying each patch.
 
 Review `rust-format-patch`, `dart-format-patch`, lockfile changes and refreshed
 goldens before adding the intended source changes to Git. A clean formatting

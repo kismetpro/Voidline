@@ -152,6 +152,20 @@ class CloudTaskTests(unittest.TestCase):
 
 
 class CloudWorkflowTests(unittest.TestCase):
+    def test_dependency_upgrades_use_separate_sdk_locks_on_request(self):
+        plan = dev_plan.manual_plan({"upgrade_dependencies": True})
+        self.assertEqual(plan, {"rust": [], "flutter": [], "android": "none"})
+        workflow = (WORKFLOWS / "dev.yml").read_text()
+        job = workflow.split("\n  upgrade-dependencies:\n", 1)[1].split("\n  update-pub-lock:", 1)[0]
+        condition = "github.event_name == 'workflow_dispatch' && inputs.upgrade_dependencies"
+        self.assertIn(condition, job)
+        self.assertIn("cargo metadata --locked", job)
+        self.assertIn("tool/flutter_windows_engine_manifest.json", job)
+        self.assertIn("cp pubspec.lock windows/pubspec.lock", job)
+        self.assertIn("pub get --enforce-lockfile", job)
+        self.assertIn('git diff -- "$LOCKFILE"', job)
+        self.assertIn("persist-credentials: false", job)
+
     def test_batch_regression_is_limited_to_ready_same_repo_batches(self):
         workflow = (WORKFLOWS / "batch.yml").read_text()
         self.assertIn("  pull_request:", workflow)
