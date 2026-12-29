@@ -832,7 +832,8 @@ mod tests {
             "UPDATE_CHECK_RESPONSE_TOO_LARGE"
         );
         assert!(!UpdateError::ResponseTooLarge.retryable());
-        let request_error = Client::new().get("http://[").send().await.unwrap_err();
+        let request_error = Client::new().get("https://[").build().unwrap_err();
+        assert!(request_error.is_builder());
         assert_eq!(
             UpdateError::Request(request_error).code(),
             "UPDATE_CHECK_NETWORK"
