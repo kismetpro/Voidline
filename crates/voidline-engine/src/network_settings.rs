@@ -572,8 +572,8 @@ impl ControlService {
                 };
                 pending
             };
-            let target = self.system_proxy_application_target(&pending).await;
-            let Some(target) = target else {
+            let profiles = self.system_proxy_application_profiles(&pending).await;
+            let Some((previous, target)) = profiles else {
                 self.finish_system_proxy_application_error(
                     pending.operation_id,
                     "NETWORK_SETTINGS_CANCELLED",
@@ -587,7 +587,7 @@ impl ControlService {
             let result = self
                 .execute_settings_plan(
                     &target,
-                    &target,
+                    &previous,
                     ReconfigureClass::HotSystemProxy,
                     pending.intent,
                 )
@@ -643,10 +643,10 @@ impl ControlService {
         }
     }
 
-    async fn system_proxy_application_target(
+    async fn system_proxy_application_profiles(
         &self,
         pending: &SystemProxyApplication,
-    ) -> Option<Profile> {
+    ) -> Option<(Profile, Profile)> {
         if self.settings_intent.load(Ordering::SeqCst) != pending.intent {
             return None;
         }
@@ -673,7 +673,7 @@ impl ControlService {
         ) {
             return None;
         }
-        let mut target = {
+        let previous = {
             let active = self.data_plane.lock().await;
             let active = active.as_ref()?;
             if active.session_generation != pending.generation
@@ -687,12 +687,15 @@ impl ControlService {
             }
             active.profile.clone()
         };
+        // Publication can fail after the system proxy has already switched.
+        // Roll back to this session's live profile, excluding deferred edits.
+        let mut target = previous.clone();
         target.proxy.system_proxy = pending.enabled;
         target.validate().ok()?;
         if self.settings_intent.load(Ordering::SeqCst) != pending.intent {
             return None;
         }
-        Some(target)
+        Some((previous, target))
     }
 
     async fn finish_system_proxy_application_error(
@@ -1743,7 +1746,9 @@ mod tests {
     #[cfg(windows)]
     #[tokio::test]
     async fn failed_system_proxy_followup_never_confirms_the_saved_switch() {
-        for failures in [1, 2] {
+        // Zero proxy failures exercises rollback after a successful switch
+        // followed by rejection of the prepared routing update.
+        for failures in [0, 1, 2] {
             let (_directory, service) = service();
             let mut profile = proxy_session(&service).await;
             let lifecycle = service.mutation_lock.lock().await;
@@ -1755,6 +1760,7 @@ mod tests {
                     panic!("harness")
                 };
                 harness.system_proxy_failures = failures;
+                harness.fail_routing_publish = failures == 0;
             }
             profile.proxy.system_proxy = false;
             let response = service
@@ -1770,9 +1776,13 @@ mod tests {
             assert!(state.applied_profile.is_none());
             assert!(!state.stored_profile.unwrap().proxy.unwrap().system_proxy);
             let active = service.data_plane.lock().await;
-            if failures == 1 {
+            if failures < 2 {
                 let active = active.as_ref().unwrap();
                 assert!(active.profile.proxy.system_proxy);
+                let crate::active_runtime::ActiveRuntime::Harness(harness) = &active.runtime else {
+                    panic!("harness")
+                };
+                assert_eq!(harness.system_proxy_apply_count, 2);
                 assert!(
                     active
                         .runtime
