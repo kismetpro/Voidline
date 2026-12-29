@@ -131,7 +131,7 @@ fn fixture() -> (
     Arc<FakeBackend>,
 ) {
     let directory = tempfile::tempdir().unwrap();
-    let path = directory.path().join("system-proxy.sealed");
+    let path = directory.path().join("macos-system-proxy-v1.sealed");
     let cipher: Arc<dyn ProfileCipher> = Arc::new(crate::desktop_chain::DesktopProfileCipher::new(
         Arc::new(crate::tests::MemoryVault::default()),
     ));
@@ -260,8 +260,7 @@ fn permission_cancellation_changes_nothing_and_is_retryable() {
 
 #[tokio::test]
 async fn scoped_recovery_respects_the_legacy_directory_and_never_guesses_between_journals() {
-    let (directory, _, cipher, backend) = fixture();
-    let old = directory.path().join("macos-system-proxy-v1.sealed");
+    let (directory, old, cipher, backend) = fixture();
     let mut guard =
         Transaction::start(old.clone(), cipher.clone(), backend.clone(), listener()).unwrap();
     backend.state.lock().unwrap().fail_restore = true;

@@ -212,7 +212,8 @@ jobs:
         run: |
           cargo test --locked -p voidline-engine --lib -- \
             macos_agent:: macos_agent_runtime:: macos_ipc:: macos_parity_tests:: \
-            macos_rpc:: macos_runtime:: logging::tests::
+            macos_rpc:: macos_runtime:: macos_socket:: macos_system_proxy:: \
+            macos_tun_io:: logging::tests::
 
   rust:
     name: Rust · ${{ matrix.task }}
