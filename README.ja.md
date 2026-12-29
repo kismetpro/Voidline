@@ -67,8 +67,8 @@
 
 - **パフォーマンス** — Rust 製の MASQUE エンジンが HTTP/3 を使い、HTTP/2 へ自動でフォールバックします。Android と Linux での UDP 一括送受信と UDP セグメンテーションオフロード（Linux/Android GSO、Windows 送信オフロード）、Windows と Android での大きな UDP 送受信バッファを備え、輻輳制御では BBRv2 や実験的な BBRv3 も選べます。
 - **VPN とローカルプロキシ** — システム VPN（仮想ネットワークアダプター）、SOCKS5、HTTP プロキシが 1 つの WARP 接続を共有し、同時に使用できます。
-- **[WARP の出口地域](docs/WARP_EXIT_REGION.md)** — WARP の出口の国を選べます。通信は Cloudflare WARP に直接つながったままです。一時サーバー（内蔵 IPv6、Proton VPN、VPN Gate）は接続の確立にだけ使われ、その後切断されるため、チェーンプロキシと違って第三者が通信を中継しません。接続がお使いのネットワークに戻ると通信を開始し、その後に出口の国を確認します。異なる場合は別のサーバーで再接続します。**ホーム**で出口の場所を選ぶとすばやく切り替えられ、**プロキシ**やシーンでも設定できます。一時サーバーを手動で選ぶと、接続時に測定したサーバーの地域が表示されます。
-- **チェーンプロキシ** — WARP の先に OpenVPN、WireGuard、Proton VPN、VPN Gate、HTTP、SOCKS5 の出口を追加できます。
+- **[WARP の出口地域](docs/WARP_EXIT_REGION.md)** — WARP の出口の国を選べます。通信は Cloudflare WARP に直接つながったままです。一時サーバー（内蔵 IPv6、Proton VPN、VPN Gate、国別の Tor 出口ノード）は接続の確立にだけ使われ、その後切断されるため、チェーンプロキシと違って第三者が通信を中継しません。接続がお使いのネットワークに戻ると通信を開始し、その後に出口の国を確認します。異なる場合は別のサーバーで再接続します。**ホーム**で出口の場所を選ぶとすばやく切り替えられ、**プロキシ**やシーンでも設定できます。一時サーバーを手動で選ぶと、接続時に測定したサーバーの地域が表示されます。
+- **チェーンプロキシ** — WARP の先に OpenVPN、WireGuard、Proton VPN、VPN Gate、Tor、HTTP、SOCKS5 の出口を追加できます。
 - **ルーティングと広告ブロック** — ドメインと CIDR に対する DIRECT／REJECT／PROXY ルール、Ads、国別の直結ルーティング。
 - **暗号化 DNS** — WARP 出口と直結規則の問い合わせに DoH または DoT を使用できます。
 - **ネットワーク診断** — 遅延、パケットロス、直近 60 秒の推移。詳細検査は確認後にのみ実行します。
@@ -125,7 +125,7 @@ flowchart LR
   apps["アプリとシステムの通信"]
   voidline(["Voidline"])
   warp["WARP"]
-  chain["任意のチェーン出口<br/>OpenVPN · WireGuard<br/>Proton VPN · VPN Gate<br/>HTTP · SOCKS5"]
+  chain["任意のチェーン出口<br/>OpenVPN · WireGuard<br/>Proton VPN · VPN Gate<br/>Tor · HTTP · SOCKS5"]
   local["現在のネットワーク"]
   net(("インターネット"))
 
@@ -141,13 +141,13 @@ flowchart LR
 
 ## ダウンロード
 
-**v0.0.2** — ホームから設定を開いたり、同じメニューで WARP とチェーンプロキシを切り替えたりできます。設定を表示言語で検索でき、詳細画面から戻っても検索語が残ります。
+**v0.0.3（開発中）** — ホームでアップロードとダウンロードのグラフを同時に確認し、出口を選んだり更新を開始したりできます。切断すると、待機中の接続要求も取り消されます。
 
 | プラットフォーム | 最低 OS 要件 | パッケージ |
 | --- | --- | --- |
 | Windows | Windows 10 2004、ビルド 19041 | x64-v2 または ARM64 の EXE インストーラー |
 | macOS | macOS 13 以降 | Apple Silicon（arm64）用と Intel（x86_64）用 DMG |
-| Linux（v0.3.3 以降） | Ubuntu 22.04+、Debian 12+、サポート中の Fedora、systemd | amd64 または arm64 の AppImage、deb、rpm |
+| Linux | Ubuntu 22.04+、Debian 12+、サポート中の Fedora、systemd | amd64 または arm64 の AppImage、deb、rpm |
 | Android / Android TV | Android 8.0、API 26 | arm64-v8a、x86_64、armeabi-v7a の APK、またはユニバーサル APK |
 
 Windows x64 には **x86-64-v2** 対応 CPU が必要で、ARM64 Windows にはネイティブ ARM64 パッケージを使用します。Android の ABI が不明な場合は、3 種類の ABI をすべて含む、サイズの大きいユニバーサル APK を使用できます。各リリースにはアプリ内更新専用の Windows MSI も 2 個含まれます。Windows を手動でインストールする場合は EXE を使用してください。
@@ -155,11 +155,11 @@ Windows x64 には **x86-64-v2** 対応 CPU が必要で、ARM64 Windows には�
 > [!IMPORTANT]
 > **正式なパッケージは [GitHub Releases](https://github.com/kismetpro/Voidline/releases) からのみダウンロードしてください。** Pull Request の成果物、ローカルビルド、タグのないバイナリは正式リリースではありません。
 >
-> **インストール前に検証してください。** パッケージの SHA-256 を `SHA256SUMS` と GitHub に表示されるファイルのダイジェストに照合し、リリースノートに記載された署名者のフィンガープリントも確認してください。Linux では Ed25519 署名付きマニフェストも検証してください。いずれかが一致しない場合は、インストールを中止してください。
+> **インストール前に検証してください。** パッケージの SHA-256 と署名者のフィンガープリントを `release-manifest.json` と照合してください。GitHub のファイルダイジェストと、提供されている場合は `SHA256SUMS` も確認します。Linux ではパッケージマニフェストの Ed25519 署名も検証します。不一致があればインストールを中止してください。
 >
 > **警告を回避しないでください。** 1.0 より前の Windows、macOS、Android パッケージは、プロジェクトで管理する固定の自己署名証明書を使用します。Windows では発行元が不明という警告が表示されることがあり、macOS DMG は Apple の公証を受けておらず、Android パッケージは Google Play 外からインストールします。警告を回避するためにウイルス対策、Gatekeeper、ファイアウォールを無効にしたり、非公式パッケージに付属する証明書をインポートしたりしないでください。
 
-- **アップグレードによる設定の移行は一方向です。** v0.3.2 と v0.3.3 は設定スキーマ 26 を使用します（v0.3.1 のスキーマ 24 から移行）。v0.3.4 はスキーマ 27 へ、v0.3.5 はスキーマ 28 へ、v0.3.6-beta.1 / v0.4.0 はスキーマ 29 を経てスキーマ 30 へ移行し、v0.3.5 以前では読み込めません。旧版の再インストールでは移行を元に戻せないため、アップグレード前に[設定の互換性](docs/INSTALLATION.md#configuration-compatibility-when-upgrading)を確認し、設定をバックアップしてください。
+- Voidline v0.0.2 と v0.0.3 はどちらも設定スキーマ 31 を使用します。アップグレード前に設定と認証情報をバックアップしてください。[設定の互換性](docs/INSTALLATION.md#configuration-compatibility-when-upgrading)もご覧ください。
 - **Linux：** AppImage の初回 VPN 設定では管理者承認でバックグラウンドサービスを導入します。認証情報にはロック解除済みの Secret Service キーリングが必要です。GNOME/KDE、X11/Wayland、復旧手順とテスト範囲は [Linux デスクトップガイド](docs/LINUX_DESKTOP.md) を参照してください。
 - **更新** のダウンロードには確認が必要で、インストールには各プラットフォームのインストーラーを使用します。無人での自動インストールは行いません。
 - アップグレード、アンインストール、復旧、Android の開発者確認については[インストールと削除](docs/INSTALLATION.md)、正式な署名に使う証明書については[コード署名](docs/CODE_SIGNING.md)を参照してください。
@@ -197,7 +197,7 @@ VPN/TUN（Windows、Linux、Android、およびバックグラウンドサービ
 
 ### チェーンプロキシ
 
-- **チェーンプロキシ** ページから、**OpenVPN**、**WireGuard**、[**WireGuard 経由の WARP**](docs/WARP_WIREGUARD.md)、[**Proton VPN**](docs/PROTON_VPN.md)、**VPN Gate**、**HTTP**、**SOCKS5** を WARP の先の出口として選べます。VPN 設定をインポートするかプロキシサーバーを追加し、1 つを選択するとライブ画面では即座に保存・適用されます。既定では無効です。[チェーンプロキシのガイド](docs/CHAIN_PROXY.md)を参照してください。
+- **チェーンプロキシ** ページから、**OpenVPN**、**WireGuard**、[**WireGuard 経由の WARP**](docs/WARP_WIREGUARD.md)、[**Proton VPN**](docs/PROTON_VPN.md)、**VPN Gate**、**Tor**、**HTTP**、**SOCKS5** を WARP の先の出口として選べます。VPN 設定をインポートするかプロキシサーバーを追加し、1 つを選択するとライブ画面では即座に保存・適用されます。既定では無効です。[チェーンプロキシのガイド](docs/CHAIN_PROXY.md)を参照してください。
 - VPN、SOCKS5、HTTP は同じ最終出口を使用します。明示的な直結規則は引き続き適用されます。
 - ネイティブ Proton VPN は WireGuard UDP 出口に対応します（Windows、Linux、Android ではアカウントサインイン、TOTP 二段階認証、人間認証パズル付きのゲスト登録に対応し、macOS では通常アカウントのサインインのみ対応します）。詳細は [Proton VPN ガイド](docs/PROTON_VPN.md)を参照してください。
 
@@ -253,7 +253,7 @@ Zero Trust アカウントでは高度なネットワーク設定でプライベ
 
 正式な macOS パッケージ（macOS 13 以降向けの Apple Silicon `arm64` および Intel `x86_64` 用 DMG）は、プロジェクトの自己署名証明書を用いて [GitHub Releases](https://github.com/kismetpro/Voidline/releases) で公開されています（Apple の公証は未取得です）。
 
-- **システム全体の TUN/VPN とシステムプロキシ（v0.4.0 以降）：** 初回設定または **設定** で macOS バックグラウンドサービスを導入すると、システム全体の TUN/VPN（PF 保護と DNS/経路の復旧を含む）とシステムプロキシを利用できます。バックグラウンドサービス未導入でも、ローカル HTTP / SOCKS5 プロキシをそのまま利用できます。
+- **システム全体の TUN/VPN とシステムプロキシ：** 初回設定または **設定** で macOS バックグラウンドサービスを導入すると、システム全体の TUN/VPN（PF 保護と DNS/経路の復旧を含む）とシステムプロキシを利用できます。バックグラウンドサービス未導入でも、ローカル HTTP / SOCKS5 プロキシをそのまま利用できます。
 - **1 回のキーチェーン承認：** アカウントと共有シークレットは 1 つのキーチェーン保管庫鍵で暗号化されるため、更新後の承認は項目ごとではなく 1 回で済みます。
 - **Proton VPN：** 通常アカウントでのサインイン、認証コード、保存済みアカウント管理に対応しています。ゲスト登録と内蔵認証ブラウザーは macOS には含まれないため、ブラウザー認証が必要な場合は Proton の WireGuard 設定をインポートして利用してください。
 - **機能状況：** プラットフォーム別の機能詳細と実機テスト状況は、[macOS 機能対応表](docs/MACOS_WINDOWS_PARITY.md)、[インストールガイド](docs/INSTALLATION.md#choose-a-package)、[macOS テストチェックリスト](docs/MACOS_QA_CHECKLIST.md)を参照してください。

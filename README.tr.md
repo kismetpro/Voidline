@@ -67,8 +67,8 @@
 
 - **Performans** — otomatik HTTP/2 geri dönüşlü HTTP/3 üzerinde çalışan bir Rust MASQUE motoru, Android ve Linux'ta toplu UDP G/Ç ve UDP bölümleme boşaltması (Linux/Android GSO, Windows gönderme boşaltması), Windows ve Android'de daha büyük UDP gönderme ve alma arabellekleri ve BBRv2 ile deneysel BBRv3 dahil seçilebilir tıkanıklık kontrolü.
 - **VPN ve yerel proxy'ler** — sistem VPN'i (TUN), SOCKS5 ve HTTP proxy tek bir WARP bağlantısını paylaşır ve birlikte çalışabilir.
-- **[WARP çıkış bölgesi](docs/WARP_EXIT_REGION.md)** — WARP'ın çıkış yaptığı ülkeyi seçin. Trafik doğrudan Cloudflare WARP üzerinde kalır: geçici sunucular (yerleşik IPv6, Proton VPN veya VPN Gate) yalnızca bağlantıyı kurar ve ardından kapanır; zincir proxy'den farklı olarak trafiğinizi hiçbir üçüncü taraf aktarmaz. Trafik, bağlantı ağınıza geri taşınınca başlar. Voidline sonra çıkış ülkesini denetler, farklıysa başka bir sunucuyla yeniden bağlanır. **Ana sayfa**da çıkış konumunu seçerek hızla değiştirin ya da **Proxy** bölümünde veya bir senaryoda ayarlayın. Geçici sunucuyu elle seçerseniz bağlantı sırasında ölçülen sunucu bölgesi gösterilir.
-- **Zincir proxy** — WARP çıkışını OpenVPN, WireGuard, Proton VPN, VPN Gate, HTTP veya SOCKS5 üzerinden yapın.
+- **[WARP çıkış bölgesi](docs/WARP_EXIT_REGION.md)** — WARP'ın çıkış yaptığı ülkeyi seçin. Trafik doğrudan Cloudflare WARP üzerinde kalır: geçici sunucular (yerleşik IPv6, Proton VPN, VPN Gate veya seçilen ülkedeki Tor çıkışları) yalnızca bağlantıyı kurar ve ardından kapanır; zincir proxy'den farklı olarak trafiğinizi hiçbir üçüncü taraf aktarmaz. Trafik, bağlantı ağınıza geri taşınınca başlar. Voidline sonra çıkış ülkesini denetler, farklıysa başka bir sunucuyla yeniden bağlanır. **Ana sayfa**da çıkış konumunu seçerek hızla değiştirin ya da **Proxy** bölümünde veya bir senaryoda ayarlayın. Geçici sunucuyu elle seçerseniz bağlantı sırasında ölçülen sunucu bölgesi gösterilir.
+- **Zincir proxy** — WARP çıkışını OpenVPN, WireGuard, Proton VPN, VPN Gate, Tor, HTTP veya SOCKS5 üzerinden yapın.
 - **Yönlendirme ve reklam engelleme** — alan adları ve CIDR'ler için DIRECT / REJECT / PROXY kuralları, reklam (Ads) kuralları ve ülke tabanlı doğrudan yönlendirme.
 - **Şifreli DNS** — WARP çıkışı ve doğrudan kural sorguları için DoH veya DoT.
 - **Ağ tanılaması** — gecikme, paket kaybı ve 60 saniyelik eğilimler; derin kontroller yalnızca onaydan sonra yapılır.
@@ -125,7 +125,7 @@ flowchart LR
   apps["Uygulamalar ve sistem trafiği"]
   voidline(["Voidline"])
   warp["WARP"]
-  chain["İsteğe bağlı zincir çıkışı<br/>OpenVPN · WireGuard<br/>Proton VPN · VPN Gate<br/>HTTP · SOCKS5"]
+  chain["İsteğe bağlı zincir çıkışı<br/>OpenVPN · WireGuard<br/>Proton VPN · VPN Gate<br/>Tor · HTTP · SOCKS5"]
   local["Mevcut ağ"]
   net(("İnternet"))
 
@@ -141,13 +141,13 @@ flowchart LR
 
 ## İndirme
 
-**v0.0.2** — Ana ekrandan Ayarlar’ı açın veya aynı çıkış menüsünden WARP ile zincir proxy arasında geçiş yapın. Ayarlarda arayüz dilinde arama yapabilirsiniz. Bir sayfadan geri döndüğünüzde arama metni korunur.
+**v0.0.3 (geliştirme aşamasında)** — Ana ekranda yükleme ve indirme grafiklerini birlikte görebilir, çıkış seçebilir veya güncelleme başlatabilirsiniz. Bağlantı kesildiğinde sıradaki bağlantı istekleri de iptal edilir.
 
 | Platform | Minimum sistem | Paket |
 | --- | --- | --- |
 | Windows | Windows 10 2004, derleme 19041 | x64-v2 veya ARM64 yükleyici EXE |
 | macOS | macOS 13 veya üzeri | Apple Silicon (arm64) ve Intel (x86_64) için DMG'ler |
-| Linux (v0.3.3'ten beri) | Ubuntu 22.04+, Debian 12+, desteklenen Fedora; systemd | amd64 veya arm64 AppImage, deb ya da rpm |
+| Linux | Ubuntu 22.04+, Debian 12+, desteklenen Fedora; systemd | amd64 veya arm64 AppImage, deb ya da rpm |
 | Android / Android TV | Android 8.0, API 26 | arm64-v8a, x86_64 veya armeabi-v7a APK ya da evrensel APK |
 
 Windows x64, **x86-64-v2** destekleyen bir CPU gerektirir; ARM64 Windows yerel ARM64 paketini kullanır. Android ABI bilinmiyorsa, her üç ABI'yi de içeren daha büyük evrensel APK'yı kullanın. Her sürümde uygulama içi güncellemeler için ayrılmış iki Windows MSI dosyası da bulunur; Windows'a elle kurulumu EXE ile yapın.
@@ -155,11 +155,11 @@ Windows x64, **x86-64-v2** destekleyen bir CPU gerektirir; ARM64 Windows yerel A
 > [!IMPORTANT]
 > **Resmi paketleri yalnızca [GitHub Releases](https://github.com/kismetpro/Voidline/releases) üzerinden indirin.** Pull Request derleme çıktıları, yerel derlemeler ve etiketlenmemiş ikili dosyalar resmi değildir.
 >
-> **Kurmadan önce doğrulayın.** Paket SHA-256 değerini `SHA256SUMS` ve GitHub'daki dosya özetiyle karşılaştırın, ardından sürüm notlarında yayımlanan imzalayıcı parmak izini doğrulayın. Linux'ta Ed25519 manifestini de doğrulayın. Herhangi bir değer farklıysa kurulumu durdurun.
+> **Kurmadan önce doğrulayın.** Paketin SHA-256 değerini ve imzalayanın parmak izini `release-manifest.json` ile karşılaştırın. GitHub’daki dosya özetini ve varsa `SHA256SUMS` dosyasını da kontrol edin. Linux’ta paket bildiriminin Ed25519 imzasını doğrulayın. Herhangi bir uyuşmazlıkta kurulumu durdurun.
 >
 > **Bir uyarıyı asla atlamayın.** 1.0 öncesi Windows, macOS ve Android paketleri sabit, proje kontrollü kendinden imzalı sertifikalar kullanır: Windows bilinmeyen yayıncı uyarısı gösterebilir, macOS DMG paketleri Apple tarafından onaylanmamıştır (notarized değildir) ve Android paketleri Google Play dışından kurulur. Bir uyarıyı atlamak için antivirüsü, Gatekeeper'ı veya güvenlik duvarını devre dışı bırakmayın ya da resmi olmayan paketlerden sertifika içe aktarmayın.
 
-- **Yükseltmeler yapılandırmayı tek yönlü geçirir.** v0.3.2 ve v0.3.3 yapılandırma şeması 26'yı kullanır (v0.3.1'deki şema 24'ten geçirilmiştir), v0.3.4 şema 27'ye, v0.3.5 şema 28'e, v0.3.6-beta.1 / v0.4.0 ise şema 29 üzerinden şema 30'a geçer (v0.3.5 ve daha eski istemciler bunu okuyamaz). Eski bir paketi yeniden kurmak geçişi geri almaz; bu nedenle yükseltmeden önce [yapılandırma uyumluluğunu](docs/INSTALLATION.md#configuration-compatibility-when-upgrading) inceleyin ve ayarlarınızı yedekleyin.
+- Voidline v0.0.2 ve v0.0.3 yapılandırma şeması 31’i kullanır. Yükseltmeden önce ayarlarınızı ve kimlik bilgilerinizi yedekleyin. [Yapılandırma uyumluluğuna](docs/INSTALLATION.md#configuration-compatibility-when-upgrading) bakın.
 - **Linux:** ilk AppImage VPN kurulumu yönetici yetkilendirmesiyle bir arka plan servisi kurar ve kimlik bilgileri kilidi açılmış bir Secret Service anahtarlığı gerektirir. [Linux masaüstü kılavuzu](docs/LINUX_DESKTOP.md) GNOME/KDE, X11/Wayland, kurtarma ve test edilen kapsamı ele alır.
 - **Güncellemeler** indirmeden önce onay gerektirir ve platform yükleyicisini kullanır; katılımsız kurulum yoktur.
 - [Kurulum ve kaldırma](docs/INSTALLATION.md) yükseltmeleri, kaldırmayı, kurtarmayı ve Android geliştirici doğrulamasını kapsar; [Kod imzalama](docs/CODE_SIGNING.md) resmi kimlikleri listeler.
@@ -197,7 +197,7 @@ VPN/TUN (Windows, Linux, Android ve arka plan servisi kurulduktan sonra macOS'ta
 
 ### Zincir proxy
 
-- WARP çıkışını **OpenVPN**, **WireGuard**, [**WireGuard üzerinden WARP**](docs/WARP_WIREGUARD.md), [**Proton VPN**](docs/PROTON_VPN.md), **VPN Gate**, **HTTP** veya **SOCKS5** üzerinden yapmak için **Zincir proxy** sayfasını açın. Bir VPN yapılandırması içe aktarın veya bir proxy sunucusu ekleyin, ardından birini seçin; canlı sayfada seçim hemen kaydedilir ve uygulanır. Varsayılan olarak kapalıdır; bkz. [zincir proxy kılavuzu](docs/CHAIN_PROXY.md).
+- WARP çıkışını **OpenVPN**, **WireGuard**, [**WireGuard üzerinden WARP**](docs/WARP_WIREGUARD.md), [**Proton VPN**](docs/PROTON_VPN.md), **VPN Gate**, **Tor**, **HTTP** veya **SOCKS5** üzerinden yapmak için **Zincir proxy** sayfasını açın. Bir VPN yapılandırması içe aktarın veya bir proxy sunucusu ekleyin, ardından birini seçin; canlı sayfada seçim hemen kaydedilir ve uygulanır. Varsayılan olarak kapalıdır; bkz. [zincir proxy kılavuzu](docs/CHAIN_PROXY.md).
 - VPN, SOCKS5 ve HTTP çıkışı paylaşır; açık doğrudan kurallar yine uygulanır.
 - Yerel Proton VPN desteği WireGuard UDP çıkışlarıyla çalışır (Windows, Linux ve Android'de hesapla oturum açma, TOTP 2FA ve insan doğrulama bulmacalı misafir kurulumu; macOS'ta misafir kaydı ve gömülü doğrulama tarayıcısı olmadan hesapla oturum açma). Bkz. [Proton VPN kılavuzu](docs/PROTON_VPN.md).
 
@@ -252,7 +252,7 @@ Masaüstünde Ayarlar → [Cloudflare Tunnel](docs/CLOUDFLARE_TUNNEL.md) bölüm
 
 Resmi macOS paketleri (macOS 13 ve üzeri için Apple Silicon `arm64` ve Intel `x86_64` DMG'leri) proje tarafından yönetilen kendinden imzalı sertifikayla [GitHub Releases](https://github.com/kismetpro/Voidline/releases) üzerinde yayımlanır (Apple notarization uygulanmamıştır).
 
-- **Sistem genelinde TUN/VPN ve sistem proxy'si (v0.4.0'dan beri):** Sistem genelinde TUN/VPN (PF koruması ve DNS/rota kurtarma ile) ve sistem proxy'sini etkinleştirmek için ilk kurulumda veya **Ayarlar** içinde macOS arka plan servisini kurun. Yerel HTTP ve SOCKS5 proxy'leri arka plan servisini kurmadan doğrudan çalışır.
+- **Sistem genelinde TUN/VPN ve sistem proxy'si:** Sistem genelinde TUN/VPN (PF koruması ve DNS/rota kurtarma ile) ve sistem proxy'sini etkinleştirmek için ilk kurulumda veya **Ayarlar** içinde macOS arka plan servisini kurun. Yerel HTTP ve SOCKS5 proxy'leri arka plan servisini kurmadan doğrudan çalışır.
 - **Tek Anahtar Zinciri (Keychain) onayı:** Hesaplar ve paylaşılan sırlar tek bir Keychain kasa anahtarıyla mühürlenir; böylece uygulama güncellemelerinden sonra öğe başına değil yalnızca bir kez onay istenir.
 - **Proton VPN:** Normal hesap oturum açma, kimlik doğrulayıcı kodları ve kayıtlı hesap yönetimi desteklenir; ancak misafir kaydı ve gömülü doğrulama tarayıcısı macOS'ta yer almaz. Tarayıcı doğrulaması gerekirse bir Proton WireGuard yapılandırması içe aktarabilirsiniz.
 - **Özellik durumu:** Platform ayrıntıları ve canlı test notları için [macOS özellik matrisi](docs/MACOS_WINDOWS_PARITY.md), [kurulum kılavuzu](docs/INSTALLATION.md#choose-a-package) ve [macOS test kontrol listesi](docs/MACOS_QA_CHECKLIST.md) belgelerine bakın.

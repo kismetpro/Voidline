@@ -67,8 +67,8 @@
 
 - **效能** — Rust 編寫的 MASQUE 引擎，基於 HTTP/3 並自動回退到 HTTP/2；支援 Android/Linux 批次收發與 UDP 分段卸載（Linux/Android GSO、Windows 傳送卸載），Windows 與 Android 申請更大的 UDP 收發緩衝，擁塞控制可選 BBRv2 和實驗性 BBRv3。
 - **VPN 與本機代理** — 系統 VPN（虛擬網卡）、SOCKS5 和 HTTP 代理共用一條 WARP 連線，可以同時使用。
-- **[WARP 出口地區](docs/WARP_EXIT_REGION.md)** — 選擇 WARP 的出口國家。流量始終直連 Cloudflare WARP：輔助節點（內建 IPv6、Proton VPN 或 VPN Gate）只用於建立連線，隨後中斷；與鏈式代理不同，沒有第三方節點轉送你的流量。連線遷回你的網路後即開始承載流量，隨後驗證出口國家，不符時自動切換到其他輔助節點並重新連線。在**首頁**點選出口位置即可快速切換，也可在**代理**或場景中設定。也可手動指定輔助節點，查看建立連線時測得的節點地區。
-- **鏈式代理** — 在 WARP 之後經 OpenVPN、WireGuard、Proton VPN、VPN Gate、HTTP 或 SOCKS5 出口存取網路。
+- **[WARP 出口地區](docs/WARP_EXIT_REGION.md)** — 選擇 WARP 的出口國家。流量始終直連 Cloudflare WARP：輔助節點（內建 IPv6、Proton VPN、VPN Gate 或 Tor 國家出口）只用於建立連線，隨後中斷；與鏈式代理不同，沒有第三方節點轉送你的流量。連線遷回你的網路後即開始承載流量，隨後驗證出口國家，不符時自動切換到其他輔助節點並重新連線。在**首頁**點選出口位置即可快速切換，也可在**代理**或場景中設定。也可手動指定輔助節點，查看建立連線時測得的節點地區。
+- **鏈式代理** — 在 WARP 之後經 OpenVPN、WireGuard、Proton VPN、VPN Gate、Tor、HTTP 或 SOCKS5 出口存取網路。
 - **分流與廣告攔截** — 針對網域名稱和 CIDR 的 DIRECT／REJECT／PROXY 規則、Ads 廣告攔截和依國家直連。
 - **加密 DNS** — WARP 出口和直連規則的網域名稱查詢都可以使用 DoH 或 DoT。
 - **網路診斷** — 延遲、封包遺失和最近 60 秒趨勢；深度檢查需要你確認後才會執行。
@@ -125,7 +125,7 @@ flowchart LR
   apps["應用程式與系統流量"]
   voidline(["Voidline"])
   warp["WARP"]
-  chain["可選鏈式出口<br/>OpenVPN · WireGuard<br/>Proton VPN · VPN Gate<br/>HTTP · SOCKS5"]
+  chain["可選鏈式出口<br/>OpenVPN · WireGuard<br/>Proton VPN · VPN Gate<br/>Tor · HTTP · SOCKS5"]
   local["目前網路"]
   net(("網際網路"))
 
@@ -141,13 +141,13 @@ flowchart LR
 
 ## 下載
 
-**v0.0.2** — 現在可以從首頁開啟設定，或在同一個出口選單中切換 WARP 和鏈式代理。設定支援以介面語言搜尋，從詳細頁面返回後會保留搜尋內容。
+**v0.0.3（開發中）** — 首頁同時顯示上傳與下載曲線，可直接選擇出口或啟動更新。中斷連線時，也會取消佇列中的連線請求。
 
 | 平台 | 最低系統 | 安裝套件 |
 | --- | --- | --- |
 | Windows | Windows 10 2004，Build 19041 | x64-v2 或 ARM64 安裝程式 EXE |
 | macOS | macOS 13 或以上版本 | Apple Silicon（arm64）及 Intel（x86_64）DMG |
-| Linux（自 v0.3.3 起） | Ubuntu 22.04+、Debian 12+、受支援的 Fedora；systemd | amd64 或 arm64 的 AppImage、deb 或 rpm |
+| Linux | Ubuntu 22.04+、Debian 12+、受支援的 Fedora；systemd | amd64 或 arm64 的 AppImage、deb 或 rpm |
 | Android / Android TV | Android 8.0，API 26 | arm64-v8a、x86_64 或 armeabi-v7a APK，或通用 APK |
 
 Windows x64 需要支援 **x86-64-v2** 的 CPU；ARM64 Windows 使用原生 ARM64 安裝套件。不清楚 Android 裝置架構時，可使用體積更大、包含全部三種 ABI 的通用 APK。每個版本另有兩個僅供應用程式內更新使用的 Windows MSI 檔案；手動安裝 Windows 版請使用 EXE。
@@ -155,11 +155,11 @@ Windows x64 需要支援 **x86-64-v2** 的 CPU；ARM64 Windows 使用原生 ARM6
 > [!IMPORTANT]
 > **請僅從 [GitHub Releases](https://github.com/kismetpro/Voidline/releases) 下載正式安裝套件。** Pull Request 建置、本機建置及未加標籤的二進位檔案均非正式發佈。
 >
-> **安裝前先驗證。** 將套件 SHA-256 與 `SHA256SUMS` 及 GitHub 顯示的檔案校驗值比對，再驗證發行說明中的簽署者指紋；Linux 還需驗證 Ed25519 簽章清單。任何一項不一致都應停止安裝。
+> **安裝前先驗證。** 對照 `release-manifest.json` 檢查安裝檔的 SHA-256 與簽署者指紋，並核對 GitHub 顯示的檔案摘要。若該版本提供 `SHA256SUMS`，也請一併比對。Linux 還需驗證套件清單的 Ed25519 簽章。任何一項不符都應停止安裝。
 >
 > **不要繞過安全警告。** 1.0 之前的 Windows、macOS 和 Android 安裝套件均使用專案自行管理的固定自我簽署憑證：Windows 可能顯示「未知發佈者」警告，macOS DMG 未經 Apple 公證，Android 安裝套件亦不經 Google Play 發佈。請勿透過關閉防毒軟體、Gatekeeper、防火牆或匯入非官方安裝套件憑證來繞過警告。
 
-- **升級會單向遷移設定。** v0.3.2 和 v0.3.3 使用設定 schema 26（由 v0.3.1 的 schema 24 遷移而來），v0.3.4 遷移至 schema 27，v0.3.5 遷移至 schema 28，v0.3.6-beta.1 / v0.4.0 經 schema 29 遷移至 schema 30（v0.3.5 及更早用戶端無法讀取）。重新安裝舊版不會逆轉遷移，升級前請先查看[設定相容性](docs/INSTALLATION.md#configuration-compatibility-when-upgrading)並備份設定。
+- Voidline v0.0.2 與 v0.0.3 均使用設定 schema 31。升級前請備份設定與認證資料，詳見[設定相容性](docs/INSTALLATION.md#configuration-compatibility-when-upgrading)。
 - **Linux：** AppImage 首次使用 VPN 時需要管理員授權安裝背景服務；認證資料依賴已解鎖的 Secret Service 鑰匙串。[Linux 桌面指南](docs/LINUX_DESKTOP.md) 說明 GNOME/KDE、X11/Wayland、復原流程與已測試範圍。
 - **更新**下載需要使用者確認，安裝透過平台安裝程式完成，不會未經確認自動安裝。
 - 升級、解除安裝、復原及 Android 開發者驗證說明請參閱[安裝指南](docs/INSTALLATION.md)，官方簽署身分請參閱[程式碼簽署策略](docs/CODE_SIGNING.md)。
@@ -197,7 +197,7 @@ Windows、Linux、Android（以及安裝背景服務後的 macOS）預設開啟 
 
 ### 鏈式代理
 
-- 在主要導覽的 **鏈式代理** 頁面中選擇 **OpenVPN**、**WireGuard**、[**WARP via WireGuard**](docs/WARP_WIREGUARD.md)、[**Proton VPN**](docs/PROTON_VPN.md)、**VPN Gate**、**HTTP** 或 **SOCKS5** 作為 WARP 之後的出口。VPN 設定支援檔案或文字匯入，HTTP/SOCKS5 透過表單新增；在線上頁面選擇後會立即儲存並套用。此功能預設關閉，詳見[鏈式代理指南](docs/CHAIN_PROXY.md)。
+- 在主要導覽的 **鏈式代理** 頁面中選擇 **OpenVPN**、**WireGuard**、[**WARP via WireGuard**](docs/WARP_WIREGUARD.md)、[**Proton VPN**](docs/PROTON_VPN.md)、**VPN Gate**、**Tor**、**HTTP** 或 **SOCKS5** 作為 WARP 之後的出口。VPN 設定支援檔案或文字匯入，HTTP/SOCKS5 透過表單新增；在線上頁面選擇後會立即儲存並套用。此功能預設關閉，詳見[鏈式代理指南](docs/CHAIN_PROXY.md)。
 - VPN、SOCKS5 和 HTTP 共用最終出口，明確指定的直連規則仍然生效。
 - 原生 Proton VPN 支援 WireGuard UDP 出口（Windows、Linux 和 Android 支援帳戶登入、TOTP 兩步驟驗證及帶人機拼圖驗證的遊客註冊；macOS 支援一般帳戶登入，不含遊客註冊和內建驗證瀏覽器）。詳見 [Proton VPN 指南](docs/PROTON_VPN.md)。
 
@@ -254,7 +254,7 @@ Zero Trust 帳號可在進階網路設定中啟用私人 CIDR 和依網域分流
 
 正式 macOS 安裝套件（適用於 macOS 13 及以上版本的 Apple Silicon `arm64` 和 Intel `x86_64` DMG）在 [GitHub Releases](https://github.com/kismetpro/Voidline/releases) 發佈，使用專案固定自我簽署憑證（未經 Apple 公證）。
 
-- **系統層級 TUN/VPN 與系統代理（自 v0.4.0 起）：** 在首次引導或 **設定** 中安裝 macOS 背景服務後，即可啟用系統層級 TUN/VPN（含 PF 保護與 DNS/路由復原）和系統代理；未安裝背景服務時仍可直接使用本機 HTTP 和 SOCKS5 代理。
+- **系統層級 TUN/VPN 與系統代理：** 在首次引導或 **設定** 中安裝 macOS 背景服務後，即可啟用系統層級 TUN/VPN（含 PF 保護與 DNS/路由復原）和系統代理；未安裝背景服務時仍可直接使用本機 HTTP 和 SOCKS5 代理。
 - **單一鑰匙圈授權：** 帳戶與共用認證資料以單一鑰匙圈保險庫金鑰密封儲存，更新應用程式後只需授權一次，無需逐項彈窗。
 - **Proton VPN：** 支援一般帳戶登入、驗證器代碼和已儲存帳戶管理，但不包含遊客註冊和內建驗證瀏覽器；若登入需要瀏覽器人機驗證，可改用匯入 Proton WireGuard 設定的方式連線。
 - **功能與實測說明：** 平台能力對照與實機測試情況請見 [macOS 功能對照表](docs/MACOS_WINDOWS_PARITY.md)、[安裝指南](docs/INSTALLATION.md#choose-a-package) 與 [macOS 測試清單](docs/MACOS_QA_CHECKLIST.md)。
