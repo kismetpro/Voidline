@@ -115,6 +115,7 @@ impl ProxyDialer {
     }
 
     pub(crate) async fn verify(&self, deadline: Instant) -> Result<(), DialError> {
+        let generation = self.network.control_generation();
         self.status.send_modify(|s| {
             let stage = if s.stage == GateStage::Reconnecting {
                 GateStage::Reconnecting
@@ -139,6 +140,7 @@ impl ProxyDialer {
                 .await?;
         }
         drop(stream);
+        self.check_generation(generation)?;
         self.verified.store(true, Ordering::Release);
         self.status.send_modify(|s| {
             s.stage = if self.admitted.load(Ordering::Acquire) {
@@ -168,6 +170,17 @@ impl ProxyDialer {
         });
         self.cancellation.cancel();
     }
+
+    // Only unfinished handshakes follow the underlay generation. Established
+    // streams can keep draining after a replacement session takes over.
+    fn check_generation(&self, generation: Option<u64>) -> Result<(), DialError> {
+        if generation.is_some() && generation == self.network.control_generation() {
+            Ok(())
+        } else {
+            Err(DialError::Closed)
+        }
+    }
+
     pub(crate) async fn server(
         &self,
         deadline: Instant,
@@ -179,7 +192,9 @@ impl ProxyDialer {
             _ = cancel.cancelled() => Err(DialError::Cancelled),
             _ = self.cancellation.cancelled() => Err(DialError::Closed),
             result = timeout_at(deadline, async {
+                let generation = self.network.control_generation();
                 let (stream, address) = self.network.connect_endpoint(&self.config.endpoint, cancel, deadline, class).await?;
+                self.check_generation(generation)?;
                 self.status.send_modify(|s| s.active_endpoint = Some(address));
                 Ok((stream, address))
             }) => result.map_err(|_| DialError::Timeout)?,
@@ -198,12 +213,14 @@ impl ProxyDialer {
         deadline: Instant,
         cancel: &CancellationToken,
     ) -> Result<(), DialError> {
+        let generation = self.network.control_generation();
         let result = tokio::select! {
             biased;
-            _ = cancel.cancelled() => Err(DialError::Cancelled),
+            _ = cancel.cancelled() => return Err(DialError::Cancelled),
             _ = self.cancellation.cancelled() => Err(DialError::Closed),
             result = timeout_at(deadline, socks_auth(stream, &self.credentials, self.config.auth_mode)) => result.map_err(|_| DialError::Timeout)?,
         };
+        self.check_generation(generation)?;
         if matches!(result, Err(DialError::Rejected(407))) {
             self.fail(GateFailure::Authentication);
         }
@@ -249,22 +266,26 @@ impl TcpDialer for ProxyDialer {
             .budget
             .reserve_admission(crate::l4::Limits::platform().relay * 2)
             .ok_or(DialError::Budget)?;
+        let generation = self.network.control_generation();
         let result = tokio::select! {
             biased;
-            _ = cancel.cancelled() => Err(DialError::Cancelled),
+            _ = cancel.cancelled() => return Err(DialError::Cancelled),
             _ = self.cancellation.cancelled() => Err(DialError::Closed),
             result = timeout_at(deadline, async {
                 let (mut stream, _) = self.server(deadline, cancel, class).await?;
                 let prefix = if self.config.protocol == ChainProtocol::HttpConnect {
                     http_connect(&mut stream, &target, &self.credentials, self.config.auth_mode, &self.budget).await?
                 } else {
-                    self.authenticate(&mut stream, deadline, cancel).await?;
+                    // Publish authentication failures only after the generation
+                    // check below, just like HTTP CONNECT responses.
+                    socks_auth(&mut stream, &self.credentials, self.config.auth_mode).await?;
                     socks_command(&mut stream, 1, &target).await?;
                     Bytes::new()
                 };
                 Ok((stream, prefix))
             }) => result.map_err(|_| DialError::Timeout)?,
         };
+        self.check_generation(generation)?;
         match result {
             Ok((stream, prefix)) => {
                 self.status.send_modify(|s| s.tcp_connect_verified = true);

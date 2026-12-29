@@ -41,6 +41,7 @@ fn pair() -> (TcpStream, DuplexStream) {
 // platform-sized set of connections. Every upstream byte remains in memory.
 struct AdmissionPeer {
     classes: std::sync::Mutex<Vec<FlowClass>>,
+    next_peer: std::sync::Mutex<Option<tokio::sync::oneshot::Sender<DuplexStream>>>,
     stall: std::sync::atomic::AtomicU8,
     started: tokio::sync::Notify,
     peers: tokio_util::task::TaskTracker,
@@ -69,6 +70,10 @@ impl TcpDialer for AdmissionPeer {
             return Err(DialError::Cancelled);
         }
         let (stream, mut peer) = pair();
+        if let Some(sender) = self.next_peer.lock().unwrap().take() {
+            sender.send(peer).unwrap();
+            return Ok(stream);
+        }
         let cancellation = self.cancellation.clone();
         self.peers.spawn(async move {
             let work = async {
@@ -106,13 +111,17 @@ struct AdmissionFixture {
     proxy: Arc<ProxyDialer>,
     peer: Arc<AdmissionPeer>,
     dns: crate::dns_stream::StreamDns,
-    _health: watch::Sender<crate::netstack::RuntimeHealth>,
+    health: watch::Sender<crate::netstack::RuntimeHealth>,
 }
 impl AdmissionFixture {
     fn new() -> Self {
+        Self::with_protocol(ChainProtocol::HttpConnect)
+    }
+    fn with_protocol(protocol: ChainProtocol) -> Self {
         let cancellation = CancellationToken::new();
         let peer = Arc::new(AdmissionPeer {
             classes: Default::default(),
+            next_peer: Default::default(),
             stall: std::sync::atomic::AtomicU8::new(0),
             started: tokio::sync::Notify::new(),
             peers: tokio_util::task::TaskTracker::new(),
@@ -132,7 +141,7 @@ impl AdmissionFixture {
         let proxy = Arc::new(ProxyDialer {
             network,
             config: ProxyProfile {
-                protocol: ChainProtocol::HttpConnect,
+                protocol,
                 endpoint: voidline_core::chain_exit::Endpoint::parse("203.0.113.2", "8080", 0)
                     .unwrap(),
                 auth_mode: ProxyAuthMode::None,
@@ -165,7 +174,7 @@ impl AdmissionFixture {
             proxy,
             peer,
             dns,
-            _health: health,
+            health,
         }
     }
     async fn open(&self, class: FlowClass) -> Result<TcpStream, DialError> {
@@ -214,6 +223,58 @@ impl AdmissionFixture {
 impl Drop for AdmissionFixture {
     fn drop(&mut self) {
         self.proxy.cancellation.cancel();
+    }
+}
+
+#[tokio::test]
+async fn old_proxy_handshakes_cannot_verify_or_cancel_a_replacement_session() {
+    use crate::netstack::RuntimeHealth;
+
+    let denied = &b"HTTP/1.1 407 Denied\r\n\r\n"[..];
+    let ok = &b"HTTP/1.1 200 OK\r\n\r\n"[..];
+    for (protocol, reply, replace) in [
+        (ChainProtocol::HttpConnect, ok, true),
+        (ChainProtocol::HttpConnect, denied, true),
+        (ChainProtocol::HttpConnect, denied, false),
+        (ChainProtocol::Socks5, &[5, 255][..], true),
+        (ChainProtocol::Socks5, &[5, 255][..], false),
+    ] {
+        let fixture = AdmissionFixture::with_protocol(protocol);
+        let (sender, receiver) = tokio::sync::oneshot::channel();
+        *fixture.peer.next_peer.lock().unwrap() = Some(sender);
+        let respond = async {
+            let mut peer = receiver.await.unwrap();
+            if protocol == ChainProtocol::HttpConnect {
+                assert!(read_header(&mut peer).await.starts_with(b"CONNECT "));
+            } else {
+                let mut greeting = [0; 3];
+                peer.read_exact(&mut greeting).await.unwrap();
+                assert_eq!(greeting, [5, 1, 0]);
+            }
+            if replace {
+                fixture.health.send_replace(RuntimeHealth::Connected {
+                    path: fixture.proxy.network.health_snapshot().path(),
+                    reconnect_count: 1,
+                });
+            }
+            peer.write_all(reply).await.unwrap();
+        };
+        let (result, ()) = tokio::join!(fixture.open(FlowClass::Business), respond);
+        if replace {
+            assert!(matches!(result, Err(DialError::Closed)));
+            assert!(fixture.proxy.is_ready());
+            assert!(fixture.proxy.status.borrow().failure.is_none());
+        } else {
+            assert!(matches!(result, Err(DialError::Rejected(407))));
+            assert!(!fixture.proxy.is_ready());
+            assert_eq!(
+                fixture.proxy.status.borrow().failure,
+                Some(GateFailure::Authentication)
+            );
+        }
+        assert!(!fixture.proxy.status.borrow().tcp_connect_verified);
+        fixture.released();
+        fixture.shutdown().await;
     }
 }
 
