@@ -1756,20 +1756,6 @@ mod tests {
                     .contains("192.0.2.53")
             );
         }
-        context.kill_switch_expected = false;
-        context.connection.kill_switch_state = KillSwitchState::NotApplicable;
-        let residual = check(PassiveCheckKind::KillSwitch)
-            .run(&context, CancellationToken::new())
-            .await;
-        assert_eq!(residual.status, DiagnosticCheckStatus::Warning);
-        assert_eq!(
-            residual.failure.as_ref().map(|failure| failure.code),
-            Some(TransportFailureCode::PlatformRecoveryPending)
-        );
-        assert_eq!(
-            residual.summary_key,
-            "diagnostic_recovery_journal_pending_cleanup"
-        );
         let observed = context.linux_platform.as_mut().unwrap();
         observed.state.kill_switch_active = false;
         observed.state.phase = voidline_ipc::agent_v1::AgentPhase::RecoveryRequired as i32;
@@ -1799,6 +1785,41 @@ mod tests {
         assert_eq!(observation.source, DiagnosticObservationSource::Platform);
         assert_eq!(observation.network_generation, Some(17));
         assert!(context.platform_state.is_none());
+    }
+
+    #[tokio::test]
+    async fn linux_reports_residual_protection_only_while_the_switch_is_active() {
+        let mut context = context_with_unknown_platform_state();
+        context.operating_system = "linux".into();
+        context.platform_state = None;
+        context.kill_switch_expected = false;
+        context.connection.kill_switch_state = KillSwitchState::NotApplicable;
+        context.linux_platform = Some(LinuxPlatformObservation {
+            #[cfg(target_os = "linux")]
+            session_generation: 0,
+            state: voidline_ipc::agent_v1::AgentState {
+                phase: voidline_ipc::agent_v1::AgentPhase::Active as i32,
+                kill_switch_active: true,
+                ..Default::default()
+            },
+            physical: None,
+            captured_at: tokio::time::Instant::now(),
+        });
+        let switch = check(PassiveCheckKind::KillSwitch);
+        let residual = switch.run(&context, CancellationToken::new()).await;
+        assert_eq!(residual.status, DiagnosticCheckStatus::Warning);
+        assert_eq!(
+            residual.failure.as_ref().map(|failure| failure.code),
+            Some(TransportFailureCode::PlatformRecoveryPending)
+        );
+        assert_eq!(
+            residual.summary_key,
+            "diagnostic_recovery_journal_pending_cleanup"
+        );
+        let observed = context.linux_platform.as_mut().unwrap();
+        observed.state.kill_switch_active = false;
+        let inactive = switch.run(&context, CancellationToken::new()).await;
+        assert_eq!(inactive.status, DiagnosticCheckStatus::Skipped);
     }
 
     fn context_with_unknown_platform_state() -> DiagnosticContext {
