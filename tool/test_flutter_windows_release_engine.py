@@ -54,7 +54,9 @@ class ReleaseEngineTests(unittest.TestCase):
                 {"input_sha256": "0" * 64},
             ):
                 with self.subTest(change=change), self.assertRaises(ValueError):
-                    release.check_current_receipt(engine.ROOT, "x64", {**restored, **change}, commit)
+                    release.check_current_receipt(
+                        engine.ROOT, "x64", {**restored, **change}, commit
+                    )
 
             run = {
                 "id": 456,

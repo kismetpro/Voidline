@@ -373,7 +373,13 @@ def verify_current_receipt(root: Path, architecture: str, path: Path, commit: st
 
 
 def verify_staged(
-    root: Path, architecture: str, build_root: Path, dll: Path, commit: str, *, current: bool = False
+    root: Path,
+    architecture: str,
+    build_root: Path,
+    dll: Path,
+    commit: str,
+    *,
+    current: bool = False,
 ) -> dict:
     receipt_path = build_root / "engine-restore.json"
     if current:
@@ -463,7 +469,9 @@ def main() -> int:
                 current=args.current,
             )
         elif args.current:
-            result = verify_current_receipt(engine.ROOT, args.architecture, args.receipt, args.commit)
+            result = verify_current_receipt(
+                engine.ROOT, args.architecture, args.receipt, args.commit
+            )
         else:
             result = verify_receipt(engine.ROOT, args.architecture, args.receipt, args.commit)
         print(json.dumps(result, indent=2))
