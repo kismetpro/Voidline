@@ -515,8 +515,10 @@ impl ControlService {
         let Some(active) = data_plane.as_ref() else {
             return;
         };
-        let warnings = state.snapshot().warnings.clone();
-        state.update_runtime_metadata(
+        let revision = active.runtime.ads_revision();
+        crate::publish_runtime_metadata(
+            &mut state,
+            profile,
             active.runtime.health().reconnect_count(),
             active
                 .runtime
@@ -524,7 +526,7 @@ impl ControlService {
                 .iter()
                 .map(ToString::to_string)
                 .collect(),
-            warnings,
+            (!revision.is_empty() || !profile.routing.ads_enabled).then_some(revision),
         );
         state.update_frontends(active.runtime.frontend_statuses(active.frontends));
         state.update_safety_state(

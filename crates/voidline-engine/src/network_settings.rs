@@ -1934,6 +1934,19 @@ mod tests {
                 state.applied_profile.unwrap().routing.unwrap().ads_enabled,
                 enabled
             );
+            // The harness has no rules cache. Each applied change must update
+            // the warning immediately, without a reconnect or a status poll.
+            assert_eq!(
+                service
+                    .state
+                    .lock()
+                    .await
+                    .snapshot()
+                    .warnings
+                    .iter()
+                    .any(|warning| warning.code == "ADS_UNAVAILABLE"),
+                enabled
+            );
             let active = service.data_plane.lock().await;
             let active = active.as_ref().unwrap();
             assert_eq!(active.session_generation, generation);

@@ -612,6 +612,61 @@ impl VaultEndpointPinRefresher {
     }
 }
 
+// Publish the applied profile and its warnings together. Some providers do
+// not report a live ads revision, so keep the last known one in that case.
+fn publish_runtime_metadata(
+    state: &mut StateMachine,
+    profile: &Profile,
+    reconnect_count: u32,
+    listeners: Vec<String>,
+    ads_revision: Option<String>,
+) {
+    if let Some(revision) = ads_revision {
+        state.update_ads_revision(revision);
+    }
+    let mut warnings = Vec::new();
+    if profile.routing.ads_enabled && state.snapshot().ads_rule_revision.is_empty() {
+        warnings.push(ConnectionWarning {
+            code: "ADS_UNAVAILABLE".into(),
+            message: "Ads rules unavailable; custom routing remains active".into(),
+        });
+    }
+    if (profile.frontends.socks5 && profile.proxy.socks5_exposes_lan())
+        || (profile.frontends.http && profile.proxy.http_exposes_lan())
+    {
+        warnings.push(ConnectionWarning {
+            code: "LAN_EXPOSED".to_owned(),
+            message: if profile.proxy.listener_auth_username().is_some() {
+                "The proxy accepts authenticated non-loopback clients."
+                    .to_owned()
+            } else {
+                "The proxy accepts non-loopback clients without username/password authentication."
+                    .to_owned()
+            },
+        });
+    }
+    if matches!(
+        profile.proxy.dns_mode,
+        ProxyDnsMode::LocalConfigured | ProxyDnsMode::System
+    ) {
+        warnings.push(ConnectionWarning {
+            code: "LOCAL_DNS_LEAK_RISK".to_owned(),
+            message:
+                "Proxy domain resolution is using local or system DNS outside the tunnel."
+                    .to_owned(),
+        });
+    }
+    if profile.frontends.tunnel && !profile.kill_switch {
+        warnings.push(ConnectionWarning {
+            code: "KILL_SWITCH_DISABLED".to_owned(),
+            message:
+                "Traffic may leave the physical network if the VPN data path is unavailable."
+                    .to_owned(),
+        });
+    }
+    state.update_runtime_metadata(reconnect_count, listeners, warnings);
+}
+
 fn runtime_path_changed(snapshot: &ConnectionSnapshot, path: RuntimePath) -> bool {
     snapshot.transport != Some(path.transport)
         || snapshot.address_family != Some(path.endpoint_family)
@@ -3173,7 +3228,6 @@ impl ControlService {
             }
         };
         let ads_rule_revision = geo_policy.ads_revision().unwrap_or_default().to_owned();
-        let ads_unavailable = profile.routing.ads_enabled && geo_policy.ads_revision().is_none();
         let exit = self.prepare_gate_selection(&profile).and_then(|selection| {
             self.bind_region_identity(identity, &profile)
                 .map(|identity| (selection, identity))
@@ -3656,55 +3710,16 @@ impl ControlService {
                 }
             }
             state.update_region_helper_country(runtime.region_helper_country());
-            state.update_ads_revision(ads_rule_revision);
-            let mut warnings = Vec::new();
-            if ads_unavailable {
-                warnings.push(ConnectionWarning {
-                    code: "ADS_UNAVAILABLE".into(),
-                    message: "Ads rules unavailable; custom routing remains active".into(),
-                });
-            }
-            if (profile.frontends.socks5 && profile.proxy.socks5_exposes_lan())
-                || (profile.frontends.http && profile.proxy.http_exposes_lan())
-            {
-                warnings.push(ConnectionWarning {
-                    code: "LAN_EXPOSED".to_owned(),
-                    message: if profile.proxy.listener_auth_username().is_some() {
-                        "The proxy accepts authenticated non-loopback clients."
-                            .to_owned()
-                    } else {
-                        "The proxy accepts non-loopback clients without username/password authentication."
-                            .to_owned()
-                    },
-                });
-            }
-            if matches!(
-                profile.proxy.dns_mode,
-                ProxyDnsMode::LocalConfigured | ProxyDnsMode::System
-            ) {
-                warnings.push(ConnectionWarning {
-                    code: "LOCAL_DNS_LEAK_RISK".to_owned(),
-                    message:
-                        "Proxy domain resolution is using local or system DNS outside the tunnel."
-                            .to_owned(),
-                });
-            }
-            if profile.frontends.tunnel && !profile.kill_switch {
-                warnings.push(ConnectionWarning {
-                    code: "KILL_SWITCH_DISABLED".to_owned(),
-                    message:
-                        "Traffic may leave the physical network if the VPN data path is unavailable."
-                            .to_owned(),
-                });
-            }
-            state.update_runtime_metadata(
+            publish_runtime_metadata(
+                &mut state,
+                &profile,
                 runtime.health().reconnect_count(),
                 runtime
                     .listeners()
                     .iter()
                     .map(ToString::to_string)
                     .collect(),
-                warnings,
+                Some(ads_rule_revision),
             );
             state.update_frontends(runtime.frontend_statuses(profile.frontends));
             state.update_safety_state(
