@@ -1033,8 +1033,8 @@ mod tests {
             .unwrap();
 
         let mut waits = Vec::new();
-        let error = super::replace_windows_file(&temporary, &path, |delay| waits.push(delay))
-            .unwrap_err();
+        let error =
+            super::replace_windows_file(&temporary, &path, |delay| waits.push(delay)).unwrap_err();
         assert!(matches!(error.raw_os_error(), Some(5 | 32 | 33)));
         assert_eq!(waits.len(), 4);
         assert_eq!(fs::read(&path).unwrap(), b"previous");
@@ -1044,8 +1044,9 @@ mod tests {
         super::replace_windows_file(&temporary, &path, |_| drop(blocker.take())).unwrap();
         assert!(blocker.is_none());
         assert_eq!(fs::read(&path).unwrap(), b"next");
-        let missing = super::replace_windows_file(&temporary, &path, |_| panic!("unexpected retry"))
-            .unwrap_err();
+        let missing =
+            super::replace_windows_file(&temporary, &path, |_| panic!("unexpected retry"))
+                .unwrap_err();
         assert_eq!(missing.kind(), std::io::ErrorKind::NotFound);
     }
 
