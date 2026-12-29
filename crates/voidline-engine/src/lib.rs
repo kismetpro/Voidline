@@ -2626,12 +2626,11 @@ impl ControlService {
 
             let remaining =
                 WINDOWS_RECOVERY_OBSERVATION_TIMEOUT.saturating_sub(watch.started_at.elapsed());
-            let changed = self.windows_recovery_notify.notified();
-            tokio::pin!(changed);
-            let _ = changed.as_mut().enable();
+            // Keep the same waiter through the poll and the Agent call. A stop
+            // arriving between them must still interrupt this observation.
             let observed = tokio::select! {
                 biased;
-                () = &mut changed => continue,
+                () = &mut notified => continue,
                 result = tokio::time::timeout(
                     remaining,
                     windows_agent::observe_automatic_recovery(),
@@ -2787,7 +2786,9 @@ impl ControlService {
     pub fn stop_windows_recovery_monitor(&self) {
         self.windows_recovery_stopping
             .store(true, Ordering::Release);
-        self.windows_recovery_notify.notify_waiters();
+        // There is one monitor. Retain a permit if it just checked the flag
+        // but has not registered its otherwise unbounded idle wait yet.
+        self.windows_recovery_notify.notify_one();
     }
 
     #[cfg(test)]
@@ -8288,6 +8289,32 @@ mod tests {
             WINDOWS_RECOVERY_OBSERVATION_TIMEOUT,
             std::time::Duration::from_secs(90)
         );
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn windows_monitor_stop_survives_the_gap_before_idle_wait() {
+        let directory = tempfile::tempdir().unwrap();
+        let service = Arc::new(
+            ControlService::open_with_vault(
+                ConfigStore::new(directory.path().join("config.json")),
+                Arc::new(MemoryVault::default()),
+            )
+            .unwrap(),
+        );
+        // Pause the idle loop immediately after its flag read.
+        assert!(!service.windows_recovery_stopping.load(Ordering::Acquire));
+        service.stop_windows_recovery_monitor();
+        let notified = service.windows_recovery_notify.notified();
+        assert!(service.windows_recovery.lock().await.pending.is_none());
+        tokio::select! {
+            biased;
+            () = notified => {}
+            () = std::future::ready(()) => panic!("idle monitor missed shutdown"),
+        }
+        tokio::time::timeout(Duration::from_secs(1), service.run_windows_recovery_monitor())
+            .await
+            .expect("the next iteration must exit even after consuming the permit");
     }
 
     #[cfg(windows)]
