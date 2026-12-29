@@ -1023,20 +1023,25 @@ impl ControlService {
         proto
     }
 
+    async fn legacy_proxy_account_ids(&self) -> Vec<Uuid> {
+        // Imported account IDs can coincide with the shared slot. That slot
+        // must never be included in per-account migration or cleanup.
+        let config = self.config.read().await;
+        config
+            .profiles
+            .iter()
+            .map(|account| account.id)
+            .chain(config.pending_identity_deletions.iter().copied())
+            .filter(|id| *id != SHARED_NETWORK_SECRET_ID)
+            .collect()
+    }
+
     /// Move schema-8 per-account proxy passwords into the single shared vault
     /// slot. Idempotent: a populated shared slot is kept, leftover account
     /// slots are deleted. Must succeed before JSON schema 9 is considered
     /// fully migrated.
     pub async fn migrate_shared_proxy_password(&self) -> Result<(), ControlServiceError> {
-        let account_ids: Vec<Uuid> = {
-            let config = self.config.read().await;
-            config
-                .profiles
-                .iter()
-                .map(|account| account.id)
-                .chain(config.pending_identity_deletions.iter().copied())
-                .collect()
-        };
+        let account_ids = self.legacy_proxy_account_ids().await;
         let shared = self
             .vault
             .get(SHARED_NETWORK_SECRET_ID, SecretRecord::ProxyPassword)
@@ -5209,16 +5214,7 @@ impl ControlService {
                 Ok(())
             })
             .await?;
-            let ids: Vec<_> = {
-                let config = self.config.read().await;
-                config
-                    .profiles
-                    .iter()
-                    .map(|p| p.id)
-                    .chain(config.pending_identity_deletions.iter().copied())
-                    .collect()
-            };
-            for id in ids {
+            for id in self.legacy_proxy_account_ids().await {
                 self.vault.delete(id, SecretRecord::ProxyPassword).await?;
             }
             if password.is_empty() {
@@ -11571,6 +11567,55 @@ mod tests {
                 .await
                 .unwrap()
                 .is_none()
+        );
+    }
+
+    #[tokio::test]
+    async fn legacy_proxy_cleanup_never_deletes_the_shared_slot_as_an_account() {
+        let directory = tempfile::tempdir().unwrap();
+        let vault = Arc::new(MemoryVault::default());
+        let service = ControlService::open_with_vault(
+            ConfigStore::new(directory.path().join("config.json")),
+            Arc::clone(&vault) as Arc<dyn SecretVault>,
+        )
+        .unwrap();
+        let original = service.config_snapshot().await.active_profile().unwrap();
+        service
+            .upsert_profile(Profile {
+                id: SHARED_NETWORK_SECRET_ID,
+                name: "Imported".into(),
+                ..original.clone()
+            })
+            .await
+            .unwrap();
+        vault
+            .put(original.id, SecretRecord::ProxyPassword, b"legacy")
+            .await
+            .unwrap();
+        service.migrate_shared_proxy_password().await.unwrap();
+        assert_eq!(
+            vault
+                .get(SHARED_NETWORK_SECRET_ID, SecretRecord::ProxyPassword)
+                .await
+                .unwrap()
+                .unwrap()
+                .as_slice(),
+            b"legacy"
+        );
+        service
+            .update_proxy_auth(v1::UpdateProxyAuthRequest {
+                profile_id: original.id.to_string(),
+                username: "user".into(),
+                password: b"replacement".to_vec(),
+                confirmed: true,
+            })
+            .await
+            .unwrap();
+        let mut active = service.config_snapshot().await.active_profile().unwrap();
+        service.attach_proxy_auth(&mut active).await.unwrap();
+        assert_eq!(
+            active.proxy.auth_password.as_deref().unwrap().as_slice(),
+            b"replacement"
         );
     }
 
