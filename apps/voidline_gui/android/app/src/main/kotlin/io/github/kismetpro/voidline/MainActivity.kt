@@ -560,9 +560,7 @@ class MainActivity : FlutterFragmentActivity() {
         AndroidUpdateInstaller.terminalListener = { success, message ->
             runOnUiThread { publishUpdateInstallResult(success, message) }
         }
-        updateInstaller.consumeTerminalResult()?.let { (success, message) ->
-            publishUpdateInstallResult(success, message)
-        }
+        updateInstaller.deliverPendingResult()
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, EVENT_CHANNEL)
             .setStreamHandler(
                 object : EventChannel.StreamHandler {
