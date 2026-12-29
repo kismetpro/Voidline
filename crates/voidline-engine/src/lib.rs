@@ -6028,24 +6028,22 @@ impl ControlService {
 
     async fn reset_profile(&self, id: Uuid) -> Result<Profile, ControlServiceError> {
         let _mutation = self.mutation_lock.lock().await;
+        self.ensure_profile_exists(id).await?;
         self.migrate_shared_proxy_password().await?;
-        let mut next = self.config.read().await.clone();
-        if next.account(id).is_none() {
-            return Err(ControlServiceError::ProfileNotFound(id));
-        }
-        next.network.reset_user_defaults();
-        next.network.proxy.auth_username = None;
+        // As in update_proxy_auth, retire the username before deleting the
+        // shared secret. A rejected config write still needs the old pair.
+        let reset = self
+            .update_config(move |latest| {
+                latest.network.reset_user_defaults();
+                latest
+                    .runtime_profile(id)
+                    .ok_or(ControlServiceError::ProfileNotFound(id))
+            })
+            .await?;
         self.vault
             .delete(SHARED_NETWORK_SECRET_ID, SecretRecord::ProxyPassword)
             .await?;
-        self.update_config(move |latest| {
-            latest.network.reset_user_defaults();
-            latest.network.proxy.auth_username = None;
-            latest
-                .runtime_profile(id)
-                .ok_or(ControlServiceError::ProfileNotFound(id))
-        })
-        .await
+        Ok(reset)
     }
 
     async fn reap_pending_identity_deletions_locked(&self) -> Result<(), ControlServiceError> {
@@ -9958,6 +9956,48 @@ mod tests {
         assert_eq!(
             connected.error.as_ref().map(|error| error.code.as_str()),
             Some("MISSING_CREDENTIAL")
+        );
+    }
+
+    #[tokio::test]
+    async fn rejected_profile_reset_keeps_the_configured_proxy_credentials_usable() {
+        let (directory, vault, service) = state_audit_fixture();
+        let id = service.config_snapshot().await.active_profile_id.unwrap();
+        service
+            .update_proxy_auth(v1::UpdateProxyAuthRequest {
+                profile_id: id.to_string(),
+                username: "user".into(),
+                password: b"fixture".to_vec(),
+                confirmed: true,
+            })
+            .await
+            .unwrap();
+
+        // Deny the config transaction while leaving the vault writable.
+        let lock = directory.path().join("config.json.lock");
+        std::fs::remove_file(&lock).unwrap();
+        std::fs::create_dir(&lock).unwrap();
+        assert!(matches!(
+            service.reset_profile(id).await,
+            Err(ControlServiceError::Persistence(_))
+        ));
+        let mut saved = service.store.load().unwrap().active_profile().unwrap();
+        assert_eq!(saved.proxy.auth_username.as_deref(), Some("user"));
+        service.attach_proxy_auth(&mut saved).await.unwrap();
+        assert_eq!(
+            saved.proxy.auth_password.as_deref().unwrap().as_slice(),
+            b"fixture"
+        );
+
+        std::fs::remove_dir(lock).unwrap();
+        let reset = service.reset_profile(id).await.unwrap();
+        assert!(reset.proxy.auth_username.is_none());
+        assert!(
+            vault
+                .get(SHARED_NETWORK_SECRET_ID, SecretRecord::ProxyPassword)
+                .await
+                .unwrap()
+                .is_none()
         );
     }
 
