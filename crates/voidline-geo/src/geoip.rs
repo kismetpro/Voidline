@@ -102,6 +102,7 @@ impl GeoIpSet {
             inverse: false,
         };
         let mut found = false;
+        let mut has_cidr = false;
         for entry in list.entry {
             let Ok(entry_country) = CountryCode::parse(&entry.country_code) else {
                 continue;
@@ -116,9 +117,11 @@ impl GeoIpSet {
             found = true;
             for cidr in entry.cidr {
                 set.insert_cidr(&cidr.ip, cidr.prefix)?;
+                has_cidr = true;
             }
         }
-        if !found {
+        // A country can span several entries. Its label alone is not a rule.
+        if !has_cidr {
             return Err(GeoError::InvalidGeoIp);
         }
         Ok(set)

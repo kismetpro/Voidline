@@ -332,6 +332,7 @@ async fn aggregate_failure_preserves_last_good_country_and_catalog() {
         "checksum",
         "truncated",
         "missing_country",
+        "empty_country",
         "oversize",
         "oversize_country",
     ] {
@@ -348,6 +349,7 @@ async fn aggregate_failure_preserves_last_good_country_and_catalog() {
         let payload = match failure {
             "truncated" => vec![0x0a, 0x10],
             "missing_country" => GEOIP_CN.to_vec(),
+            "empty_country" => aggregate_fixture(0),
             "oversize_country" => aggregate_fixture(MAX_GEOIP_BYTES / 10 + 1),
             _ => aggregate_fixture(2),
         };
@@ -375,7 +377,10 @@ async fn aggregate_failure_preserves_last_good_country_and_catalog() {
             }
             _ => assert!(matches!(error, GeoError::InvalidGeoIp)),
         }
-        assert_eq!(std::fs::read(&path).unwrap(), previous, "{failure}");
+        let retained = std::fs::read(&path).unwrap();
+        assert_eq!(retained, previous, "{failure}");
+        let rules = GeoIpSet::from_v2ray_dat(&retained, &us()).unwrap();
+        assert!(rules.contains("203.0.113.1".parse().unwrap()), "{failure}");
         assert_eq!(
             std::fs::read(&catalog_path).unwrap(),
             aggregate,
@@ -436,6 +441,29 @@ async fn sha256_match_skips_dat_download() {
         hits.iter().all(|url| !url.ends_with("/cn.dat")),
         "dat must not be fetched when digest matches: {hits:?}"
     );
+}
+
+#[tokio::test]
+async fn country_label_without_ranges_cannot_replace_cached_geoip() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = geoip_cache_path(directory.path(), &cn());
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(&path, GEOIP_CN).unwrap();
+
+    let mut empty = Vec::new();
+    append_field(&mut empty, 0x0a, b"\x0a\x02CN");
+    let mut fetch = MockFetch::new();
+    for host in ALLOWED_HOSTS {
+        fetch.insert(geoip_sum(host, "cn"), MockRoute::Ok(checksum(&empty)));
+        fetch.insert(geoip_dat(host, "cn"), MockRoute::Ok(empty.clone()));
+    }
+    let downloader = GeoDownloader::new(fetch, directory.path());
+    let results = downloader.update_cached().await;
+    assert!(results.iter().any(|result| {
+        result.scope == ArtifactScope::Country(cn())
+            && matches!(result.status, UpdateStatus::Failed { .. })
+    }));
+    assert_eq!(std::fs::read(path).unwrap(), GEOIP_CN);
 }
 
 #[tokio::test]
