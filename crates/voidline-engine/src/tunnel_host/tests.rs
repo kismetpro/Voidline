@@ -377,27 +377,8 @@ async fn state_audit_clear_data_serializes_tunnel_writes() {
     drop(guard);
     let reset = clear.await.unwrap();
     assert!(reset.error.is_none());
-    let remaining = read(&svc.tunnel_dir()).unwrap();
-    let mut secrets = 0;
-    for host in &remaining {
-        if vault
-            .get(host.id, SecretRecord::TunnelToken)
-            .await
-            .unwrap()
-            .is_some()
-        {
-            secrets += 1;
-        }
-    }
-    eprintln!(
-        "clear success with concurrent write: hosts={} mock vault records={}",
-        remaining.len(),
-        secrets
-    );
-    assert!(
-        remaining.is_empty() && secrets == 0,
-        "save during reset survived the success reply"
-    );
+    assert!(read(&svc.tunnel_dir()).unwrap().is_empty());
+    assert!(vault.is_empty().await, "reset left a credential behind");
 }
 
 #[tokio::test]
@@ -435,23 +416,8 @@ async fn recheck_delivery_of_queued_new_host_after_reset() {
         serde_json::from_str::<Value>(&resp.metadata_json).unwrap()["error"],
         STALE
     );
-    let hosts = read(&svc.tunnel_dir()).unwrap();
-    let mut secrets = 0;
-    for host in &hosts {
-        if vault
-            .get(host.id, SecretRecord::TunnelToken)
-            .await
-            .unwrap()
-            .is_some()
-        {
-            secrets += 1;
-        }
-    }
-    assert_eq!(
-        (hosts.len(), secrets),
-        (0, 0),
-        "a pre-reset save delivered after reset was accepted"
-    );
+    assert!(read(&svc.tunnel_dir()).unwrap().is_empty());
+    assert!(vault.is_empty().await, "stale save stored a credential");
 }
 
 #[tokio::test]
@@ -487,23 +453,8 @@ async fn audit3_epoch_is_shared_by_config_owners() {
     svc2.clear_all_data(true).await.unwrap();
     let reply = svc.handle(queued).await;
     assert!(reply.error.is_none());
-    let hosts = read(&svc.tunnel_dir()).unwrap();
-    let mut secrets = 0;
-    for host in &hosts {
-        if vault
-            .get(host.id, SecretRecord::TunnelToken)
-            .await
-            .unwrap()
-            .is_some()
-        {
-            secrets += 1;
-        }
-    }
-    assert_eq!(
-        (hosts.len(), secrets),
-        (0, 0),
-        "a pre-reset save delivered after reset was accepted"
-    );
+    assert!(read(&svc.tunnel_dir()).unwrap().is_empty());
+    assert!(vault.is_empty().await, "stale save stored a credential");
 }
 
 #[tokio::test]

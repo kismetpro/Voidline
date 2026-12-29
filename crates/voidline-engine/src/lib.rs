@@ -8957,6 +8957,12 @@ mod tests {
         requires_approval: bool,
     }
 
+    impl MemoryVault {
+        pub(crate) async fn is_empty(&self) -> bool {
+            self.records.lock().await.is_empty()
+        }
+    }
+
     #[async_trait]
     impl SecretVault for MemoryVault {
         async fn put(
