@@ -156,7 +156,9 @@ class CloudWorkflowTests(unittest.TestCase):
         plan = dev_plan.manual_plan({"upgrade_dependencies": True})
         self.assertEqual(plan, {"rust": [], "flutter": [], "android": "none"})
         workflow = (WORKFLOWS / "dev.yml").read_text()
-        job = workflow.split("\n  upgrade-dependencies:\n", 1)[1].split("\n  update-pub-lock:", 1)[0]
+        job = workflow.split("\n  upgrade-dependencies:\n", 1)[1].split("\n  update-pub-lock:", 1)[
+            0
+        ]
         condition = "github.event_name == 'workflow_dispatch' && inputs.upgrade_dependencies"
         self.assertIn(condition, job)
         self.assertIn("cargo metadata --locked", job)
