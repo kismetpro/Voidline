@@ -214,6 +214,8 @@ pub struct ControlServiceState {
     // Held through provider cancellation and local cleanup. Queries can wait
     // for a matching receipt without re-entering any destructive path.
     clear_receipt: Mutex<ResetReceipts>,
+    // Covers first-run requests that have not yet reserved a durable operation.
+    initial_identity_epoch: AtomicU64,
     geo_downloads: tokio::sync::RwLock<()>,
     cache_dir: PathBuf,
     profile_dir: PathBuf,
@@ -780,6 +782,7 @@ impl ControlService {
                     voidline_core::vpngate::CatalogueStore::new(&cache_dir),
                 ),
                 clear_receipt: Mutex::default(),
+                initial_identity_epoch: AtomicU64::new(0),
                 geo_downloads: Default::default(),
                 gate_fetch_task: Mutex::new(None),
                 gate_status: watch::channel(Default::default()).0,
@@ -4201,6 +4204,9 @@ impl ControlService {
         let _identity_lease = match self.store.initial_identity_lease(false)? {
             Some(lease) => lease,
             None => {
+                // The owner may still be reading the vault before its first
+                // journal write. Interrupt that case as well as Pending.
+                self.initial_identity_epoch.fetch_add(1, Ordering::SeqCst);
                 self.update_config(|config| {
                     if let Some(operation) = &mut config.initial_identity_operation
                         && operation.phase == voidline_core::InitialIdentityPhase::Pending
@@ -4234,6 +4240,9 @@ impl ControlService {
         *self.retained_connection_evidence.lock().await = None;
         self.retire_tunnel_drafts(&tunnels).await?;
         let root = self.profile_dir.clone();
+        // A queued lease attempt can otherwise run after the wipe and find
+        // the same default profile ID in a brand new configuration.
+        self.initial_identity_epoch.fetch_add(1, Ordering::SeqCst);
         let pending = self
             .update_config(move |latest| {
                 let pending = pending.stage(&root, latest)?;

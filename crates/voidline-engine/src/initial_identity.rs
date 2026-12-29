@@ -173,6 +173,7 @@ impl ControlService {
         F: FnOnce(v1::IdentityProvisioning) -> R,
         R: Future<Output = Result<ProvisionedIdentity, ControlServiceError>>,
     {
+        let epoch = self.initial_identity_epoch.load(Ordering::SeqCst);
         let profile_id = parse_profile_id(&request.profile_id)?;
         let operation_id = parse_profile_id(&request.operation_id)?;
         if operation_id.is_nil() {
@@ -302,7 +303,15 @@ impl ControlService {
             } else {
                 "REGISTRATION_FAILED"
             };
+        let service = self.clone();
         self.update_config(move |config| {
+            // Serialize this check with Clear's interruption of a Pending
+            // operation. Before this point there may be no journal to fence.
+            if service.initial_identity_epoch.load(Ordering::SeqCst) != epoch {
+                return Err(ControlServiceError::InvalidRequest(
+                    "initial identity operation was superseded".into(),
+                ));
+            }
             if let Some(previous) = &mut config.initial_identity_operation
                 && previous.phase == InitialIdentityPhase::Pending
             {
@@ -756,6 +765,112 @@ mod tests {
         assert!(service.load_warp_identity(profile_id).await.is_err());
         assert!(store.load().unwrap().initial_identity_operation.is_none());
         assert_eq!(service.remote_license_unbinds.lock().await.len(), 1);
+    }
+
+    #[test]
+    fn clear_retires_an_initial_request_still_waiting_to_try_the_lease() {
+        let directory = tempfile::tempdir().unwrap();
+        let store = ConfigStore::new(directory.path().join("config.json"));
+        let runtime = || {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .max_blocking_threads(1)
+                .build()
+                .unwrap()
+        };
+        let caller = runtime();
+        let clearing = runtime();
+        let service = {
+            let _enter = clearing.enter();
+            ControlService::open_with_vault(store.clone(), Arc::new(MemoryVault::default()))
+                .unwrap()
+        };
+        let id = store.load().unwrap().active_profile_id.unwrap();
+
+        // Hold only the caller's blocking pool. Its request has started but
+        // the file lease is still available to the other IPC handler.
+        let (release, wait) = std::sync::mpsc::channel::<()>();
+        let blocker = caller.spawn_blocking(move || {
+            let _ = wait.recv();
+        });
+        let mut queued = Box::pin(service.initial_identity_with(request(id), |_| async {
+            panic!("a pre-clear request must not start registration")
+        }));
+        caller.block_on(async {
+            tokio::select! {
+                biased;
+                _ = &mut queued => panic!("request skipped the execution lease"),
+                _ = std::future::ready(()) => {}
+            }
+        });
+        clearing.block_on(service.clear_all_data(true)).unwrap();
+        let cleared = store.load().unwrap();
+        assert_eq!(cleared.active_profile_id, Some(id));
+        drop(release);
+        caller.block_on(blocker).unwrap();
+        assert!(matches!(
+            caller.block_on(queued),
+            Err(ControlServiceError::InvalidRequest(_))
+        ));
+        assert_eq!(store.load().unwrap(), cleared);
+        assert_eq!(caller.block_on(service.config_snapshot()), cleared);
+        assert!(
+            !caller
+                .block_on(service.has_initial_identity_material(&cleared, id))
+                .unwrap()
+        );
+    }
+
+    #[tokio::test]
+    async fn clear_interrupts_pending_registration_and_waits_for_license_cleanup() {
+        let directory = tempfile::tempdir().unwrap();
+        let store = ConfigStore::new(directory.path().join("config.json"));
+        let service =
+            ControlService::open_with_vault(store.clone(), Arc::new(MemoryVault::default()))
+                .unwrap();
+        let id = store.load().unwrap().active_profile_id.unwrap();
+        let (entered, started) = tokio::sync::oneshot::channel();
+        let mut req = request(id);
+        req.provisioning.as_mut().unwrap().method =
+            v1::IdentityProvisioningMethod::RegisterWithLicense as i32;
+        let registering = service.initial_identity_with(req, |_| async {
+            entered.send(()).unwrap();
+            // Only return the mock device once Clear has fenced the journal.
+            loop {
+                let config = service.config.read().await;
+                let operation = config.initial_identity_operation.as_ref().unwrap();
+                if operation.phase == InitialIdentityPhase::Interrupted {
+                    break;
+                }
+                drop(config);
+                tokio::task::yield_now().await;
+            }
+            Ok(ProvisionedIdentity::consumer(test_identity(
+                IdentityProvider::Consumer,
+                Some("uncommitted-license"),
+            )))
+        });
+        let clearing = async {
+            started.await.unwrap();
+            service.clear_all_data(true).await
+        };
+        let (result, cleared) = tokio::time::timeout(std::time::Duration::from_secs(5), async {
+            tokio::join!(Box::pin(registering), Box::pin(clearing))
+        })
+        .await
+        .unwrap();
+        assert!(result.is_err());
+        cleared.unwrap();
+        assert_eq!(service.remote_license_unbinds.lock().await.len(), 1);
+        let disk = store.load().unwrap();
+        assert_eq!(disk, AppConfig::default());
+        assert_eq!(service.config_snapshot().await, disk);
+        assert!(
+            !service
+                .has_initial_identity_material(&disk, id)
+                .await
+                .unwrap()
+        );
     }
 
     #[tokio::test]
