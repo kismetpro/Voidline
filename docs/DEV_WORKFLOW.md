@@ -209,7 +209,10 @@ bash tool/cloud.sh dev update_goldens=true
 
 Use `upgrade_dependencies=true` to refresh compatible versions under the current
 manifest constraints. Dev verifies local Cargo patches and resolves the primary
-and Windows Flutter locks in separate jobs using their pinned SDKs. Each changed
+and Windows Flutter locks in separate jobs using their pinned SDKs. The Cargo
+log lists newer versions outside the resolved set. Each Flutter job runs
+`pub outdated` with its own SDK and lockfile to distinguish resolvable versions
+from the latest published releases. Each changed
 lockfile produces a reviewable patch in `dependencies-cargo`, `dependencies-flutter`
 or `dependencies-windows`. Check the run's source SHA before applying each patch.
 

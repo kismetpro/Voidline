@@ -185,10 +185,12 @@ class CloudWorkflowTests(unittest.TestCase):
         ]
         condition = "github.event_name == 'workflow_dispatch' && inputs.upgrade_dependencies"
         self.assertIn(condition, job)
+        self.assertIn("cargo update --verbose", job)
         self.assertIn("cargo metadata --locked", job)
         self.assertIn("tool/flutter_windows_engine_manifest.json", job)
         self.assertIn("cp pubspec.lock windows/pubspec.lock", job)
         self.assertIn("pub get --enforce-lockfile", job)
+        self.assertLess(job.index("pub outdated"), job.index("git restore --worktree"))
         self.assertIn('git diff -- "$LOCKFILE"', job)
         self.assertIn("persist-credentials: false", job)
 

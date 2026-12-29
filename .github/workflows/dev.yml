@@ -661,7 +661,7 @@ jobs:
       - name: Upgrade Cargo and verify the workspace still uses its local patches
         if: matrix.target == 'cargo'
         run: |
-          cargo update
+          cargo update --verbose
           cargo metadata --locked --format-version 1 > "$RUNNER_TEMP/metadata.json"
           python3 - "$RUNNER_TEMP/metadata.json" <<'PY'
           import json
@@ -699,6 +699,7 @@ jobs:
         run: |
           flutter --suppress-analytics pub upgrade
           flutter --suppress-analytics pub get --enforce-lockfile
+          flutter --suppress-analytics pub outdated
           if [[ "$TARGET" == windows ]]; then
             cp pubspec.lock windows/pubspec.lock
             git restore --worktree -- pubspec.lock
