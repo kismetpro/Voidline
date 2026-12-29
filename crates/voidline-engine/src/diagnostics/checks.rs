@@ -1009,7 +1009,16 @@ impl PassiveCheck {
             Kind::NetworkGeneration if observed.physical.is_some() => {
                 passed(self, "diagnostic_network_generation_observed", inspected)
             }
-            Kind::KillSwitch if context.kill_switch_expected || state.kill_switch_active => {
+            Kind::KillSwitch if !context.kill_switch_expected && state.kill_switch_active => {
+                warning(
+                    self,
+                    TransportFailureCode::PlatformRecoveryPending,
+                    TransportStage::PlatformRecovery,
+                    "diagnostic_recovery_journal_pending_cleanup",
+                    "inspect_platform_state",
+                )
+            }
+            Kind::KillSwitch if context.kill_switch_expected => {
                 if state.kill_switch_active {
                     passed(self, "diagnostic_kill_switch_state_consistent", inspected)
                 } else {
@@ -1747,6 +1756,20 @@ mod tests {
                     .contains("192.0.2.53")
             );
         }
+        context.kill_switch_expected = false;
+        context.connection.kill_switch_state = KillSwitchState::NotApplicable;
+        let residual = check(PassiveCheckKind::KillSwitch)
+            .run(&context, CancellationToken::new())
+            .await;
+        assert_eq!(residual.status, DiagnosticCheckStatus::Warning);
+        assert_eq!(
+            residual.failure.as_ref().map(|failure| failure.code),
+            Some(TransportFailureCode::PlatformRecoveryPending)
+        );
+        assert_eq!(
+            residual.summary_key,
+            "diagnostic_recovery_journal_pending_cleanup"
+        );
         let observed = context.linux_platform.as_mut().unwrap();
         observed.state.kill_switch_active = false;
         observed.state.phase = voidline_ipc::agent_v1::AgentPhase::RecoveryRequired as i32;
