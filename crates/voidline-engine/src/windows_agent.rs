@@ -521,11 +521,16 @@ impl SocketProtector for WindowsVpnSocketProtector {
         if lease.lease_id == 0 || lease.network_generation != generation {
             return Err(STALE_GENERATION_REASON.to_owned());
         }
-        self.verify_generation(expected_generation, generation)?;
-        self.probe_lease_pipes
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .insert(lease.lease_id, pipe);
+        {
+            // Detach drains this map. Check the generation under the same
+            // lock so a late acquire cannot put a pipe back after the drain.
+            let mut pipes = self
+                .probe_lease_pipes
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            self.verify_generation(expected_generation, generation)?;
+            pipes.insert(lease.lease_id, pipe);
+        }
         let now_ms = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap_or_default()
@@ -552,6 +557,9 @@ impl SocketProtector for WindowsVpnSocketProtector {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .remove(&parsed_id);
+        if self.proxy_mode.load(Ordering::Acquire) {
+            return Ok(());
+        }
         self.agent
             .release_endpoint_probe_lease(self.operation_id, probe_session_id, parsed_id, pipe)
             .await
@@ -651,6 +659,10 @@ impl WindowsVpnSocketProtector {
         validate_proxy_detach_state(state)?;
         self.proxy_mode.store(true, Ordering::Release);
         self.monitor_cancel.cancel();
+        self.probe_lease_pipes
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clear();
         self.physical_watch.send_modify(|current| {
             current.generation = current.generation.saturating_add(1);
             current.availability = PhysicalNetworkAvailability::Unknown;
@@ -7568,11 +7580,10 @@ mod tests {
         assert!(cancellation.is_cancelled());
     }
 
-    #[tokio::test]
-    async fn proxy_detach_requires_clean_closed_transaction_and_invalidates_old_generations() {
-        let protector = WindowsVpnSocketProtector {
+    fn detach_protector(agent: WindowsAgentClient) -> WindowsVpnSocketProtector {
+        WindowsVpnSocketProtector {
             registration_api: Vec::new(),
-            agent: WindowsAgentClient::production(),
+            agent,
             operation_id: Uuid::nil(),
             physical: RwLock::new(WindowsPhysicalState {
                 generation: 7,
@@ -7587,7 +7598,45 @@ mod tests {
             preset_hostname: None,
             hostname_policy_host: None,
             physical_watch: tokio::sync::watch::channel(PhysicalNetworkSnapshot::default()).0,
-        };
+        }
+    }
+
+    #[tokio::test]
+    async fn proxy_detach_retires_probe_pipes_before_a_late_release() {
+        let (client, requests) = scripted_recovery_client(vec![AgentResponse {
+            payload: Some(agent_response::Payload::EndpointProbeLease(
+                agent_v1::EndpointProbeLease {
+                    lease_id: 11,
+                    network_generation: 3,
+                    ttl_seconds: 30,
+                },
+            )),
+            ..Default::default()
+        }]);
+        let protector = detach_protector(client);
+        let lease = protector
+            .acquire_endpoint_probe_lease("probe", &[], Some("example.org"), 7)
+            .await
+            .unwrap();
+        assert_eq!(requests.await.unwrap().len(), 1);
+        let clean = restore_state(agent_v1::AgentPhase::Clean, Uuid::nil());
+        assert!(
+            protector
+                .complete_proxy_detach(&clean, Err(WindowsVpnError::MissingSystemProxyListener))
+                .is_err()
+        );
+        assert_eq!(protector.probe_lease_pipes.lock().unwrap().len(), 1);
+        protector.complete_proxy_detach(&clean, Ok(())).unwrap();
+        assert!(protector.probe_lease_pipes.lock().unwrap().is_empty());
+        protector
+            .release_endpoint_probe_lease("probe", &lease.lease_id)
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn proxy_detach_requires_clean_closed_transaction_and_invalidates_old_generations() {
+        let protector = detach_protector(WindowsAgentClient::production());
         let mut state = AgentState {
             phase: agent_v1::AgentPhase::Active as i32,
             ..AgentState::default()
