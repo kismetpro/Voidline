@@ -47,6 +47,10 @@ on:
         description: Upgrade compatible Cargo and Flutter dependencies and upload lockfile patches
         type: boolean
         default: false
+      prepare_patch_release:
+        description: Prepare the next stable patch version in Cargo.toml and Cargo.lock for review
+        type: boolean
+        default: false
       analyze_dart:
         description: Run Dart format and static analysis on Flutter lib and tests
         type: boolean
@@ -62,7 +66,7 @@ on:
 
 concurrency:
   # Each batch push keeps its own jobs and artifacts while newer work starts.
-  group: dev-${{ github.event_name }}-${{ github.event_name == 'push' && startsWith(github.ref, 'refs/heads/batch/') && github.run_id || github.event.pull_request.number || github.ref }}-${{ inputs.tooling }}-${{ inputs.rust }}-${{ inputs.android }}-${{ inputs.cloud_build }}-${{ inputs.analyze_dart }}-${{ inputs.test_dart }}-${{ inputs.focus }}-${{ inputs.update_goldens }}-${{ inputs.format_dart }}-${{ inputs.update_pub_lock }}-${{ inputs.update_android_lock }}-${{ inputs.upgrade_dependencies }}
+  group: dev-${{ github.event_name }}-${{ github.event_name == 'push' && startsWith(github.ref, 'refs/heads/batch/') && github.run_id || github.event.pull_request.number || github.ref }}-${{ inputs.tooling }}-${{ inputs.rust }}-${{ inputs.android }}-${{ inputs.cloud_build }}-${{ inputs.analyze_dart }}-${{ inputs.test_dart }}-${{ inputs.focus }}-${{ inputs.update_goldens }}-${{ inputs.format_dart }}-${{ inputs.update_pub_lock }}-${{ inputs.update_android_lock }}-${{ inputs.upgrade_dependencies }}-${{ inputs.prepare_patch_release }}
   cancel-in-progress: true
 
 permissions:
@@ -566,6 +570,50 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon :app:ktlintCheck :app:testDebugUnitTest :app:lintDebug
+
+  prepare-patch-release:
+    name: Prepare a workspace patch version
+    needs: plan
+    if: github.event_name == 'workflow_dispatch' && inputs.prepare_patch_release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-rust
+        with:
+          scope: workspace-version
+          cache: 'false'
+      - name: Resolve only the workspace version with Cargo
+        run: |
+          python3 - <<'PY'
+          import re
+          import tomllib
+          from pathlib import Path
+
+          path = Path("Cargo.toml")
+          source = path.read_text()
+          current = tomllib.loads(source)["workspace"]["package"]["version"]
+          if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", current):
+              raise SystemExit("Expected a stable workspace version")
+          prefix, patch = current.rsplit(".", 1)
+          target = f"{prefix}.{int(patch) + 1}"
+          before = f'version = "{current}"'
+          if source.count(before) != 1:
+              raise SystemExit("Ambiguous workspace version")
+          path.write_text(source.replace(before, f'version = "{target}"'))
+          PY
+          cargo update --workspace
+          cargo metadata --locked --format-version 1 --no-deps > /dev/null
+          git diff -- Cargo.toml Cargo.lock > "$RUNNER_TEMP/workspace-version.patch"
+          test -s "$RUNNER_TEMP/workspace-version.patch"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: workspace-version
+          path: ${{ runner.temp }}/workspace-version.patch
+          if-no-files-found: error
+          retention-days: 7
 
   upgrade-dependencies:
     name: Resolve dependency upgrades · ${{ matrix.target }}

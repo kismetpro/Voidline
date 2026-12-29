@@ -200,6 +200,7 @@ bash tool/cloud.sh dev rust=format
 bash tool/cloud.sh dev format_dart=true
 bash tool/cloud.sh dev update_pub_lock=true
 bash tool/cloud.sh dev upgrade_dependencies=true
+bash tool/cloud.sh dev prepare_patch_release=true
 bash tool/cloud.sh dev update_android_lock=true
 bash tool/cloud.sh dev update_goldens=true
 ```
@@ -209,6 +210,11 @@ manifest constraints. Dev verifies local Cargo patches and resolves the primary
 and Windows Flutter locks in separate jobs using their pinned SDKs. Each changed
 lockfile produces a reviewable patch in `dependencies-cargo`, `dependencies-flutter`
 or `dependencies-windows`. Check the run's source SHA before applying each patch.
+
+Run `prepare_patch_release=true` on the reviewed dependency baseline. The
+`workspace-version` artifact contains a patch for Cargo.toml and Cargo.lock
+with the next stable patch version. Review it alongside the matching Flutter
+build number, catalog versions and workflow tags before committing the update.
 
 Review `rust-format-patch`, `dart-format-patch`, lockfile changes and refreshed
 goldens before adding the intended source changes to Git. A clean formatting

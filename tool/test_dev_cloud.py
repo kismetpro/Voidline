@@ -152,6 +152,17 @@ class CloudTaskTests(unittest.TestCase):
 
 
 class CloudWorkflowTests(unittest.TestCase):
+    def test_patch_version_job_only_uploads_workspace_inputs(self):
+        workflow = (WORKFLOWS / "dev.yml").read_text()
+        job = workflow.split("\n  prepare-patch-release:\n", 1)[1]
+        job = job.split("\n  upgrade-dependencies:", 1)[0]
+        condition = "github.event_name == 'workflow_dispatch' && inputs.prepare_patch_release"
+        self.assertIn(condition, job)
+        self.assertIn("cargo update --workspace", job)
+        self.assertIn("git diff -- Cargo.toml Cargo.lock", job)
+        self.assertIn("persist-credentials: false", job)
+        self.assertNotIn("secrets.", job)
+
     def test_dependency_upgrades_use_separate_sdk_locks_on_request(self):
         plan = dev_plan.manual_plan({"upgrade_dependencies": True})
         self.assertEqual(plan, {"rust": [], "flutter": [], "android": "none"})

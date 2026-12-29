@@ -14,6 +14,7 @@ ARTIFACTS = (
     "update_pub_lock",
     "update_android_lock",
     "upgrade_dependencies",
+    "prepare_patch_release",
 )
 ABIS = ("arm64-v8a", "armeabi-v7a", "x86_64")
 
