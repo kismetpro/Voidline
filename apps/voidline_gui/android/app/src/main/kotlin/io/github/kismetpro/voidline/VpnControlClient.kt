@@ -2247,16 +2247,17 @@ internal class VpnControlClient(
             }
 
             VoidlineVpnService.MSG_SNAPSHOT -> {
-                val errorCode = data.getString("control_error_code")
-                if (errorCode != null) {
+                // A live service can still reply after timeout. Only pending
+                // snapshots and probes consume a payload. Clear replies use the status.
+                val needsSnapshot = arg1 in pendingSnapshots || arg1 in pendingDiagnosticProbes
+                if (needsSnapshot || arg1 in pendingClearAll || arg1 in timedOutClears) {
+                    val errorCode = data.getString("control_error_code")
                     deliverSnapshotReply(
                         arg1,
                         errorCode,
                         data.getString("control_error_message"),
-                        null,
+                        if (needsSnapshot && errorCode == null) snapshotFromBundle(data) else null,
                     )
-                } else {
-                    deliverSnapshotReply(arg1, null, null, snapshotFromBundle(data))
                 }
                 true
             }
@@ -2453,7 +2454,6 @@ internal class VpnControlClient(
                 "exit_country_code" to bundle.getString("exit_country_code"),
                 "exit_flag_svg" to bundle.getString("exit_flag_svg"),
             )
-        lastSnapshot = snapshot
         return snapshot
     }
 
