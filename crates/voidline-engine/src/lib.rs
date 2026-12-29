@@ -4322,6 +4322,7 @@ impl ControlService {
         profile_id: Uuid,
         metadata: Option<IdentityMetadata>,
     ) -> Result<WarpIdentity, ControlServiceError> {
+        self.ensure_identity_committed(profile_id).await?;
         let private_key = self
             .required_secret(profile_id, SecretRecord::MasquePrivateKey)
             .await?;
@@ -4342,7 +4343,11 @@ impl ControlService {
             .await?;
         let license = self.vault.get(profile_id, SecretRecord::License).await?;
         let metadata = match metadata {
-            Some(metadata) => metadata,
+            Some(metadata) => {
+                // A replacement may have started during the catalog's vault reads.
+                self.ensure_identity_committed(profile_id).await?;
+                metadata
+            }
             None => self.load_identity_metadata(profile_id).await?,
         };
         let key_pair = MasqueKeyPair::from_sec1_der(&private_key)?;
@@ -4402,10 +4407,12 @@ impl ControlService {
         profile_id: Uuid,
         binding: Option<&IdentityProvider>,
     ) -> Result<IdentityMetadata, ControlServiceError> {
+        self.ensure_identity_committed(profile_id).await?;
         let metadata = self
             .vault
             .get(profile_id, SecretRecord::IdentityMetadata)
             .await?;
+        self.ensure_identity_committed(profile_id).await?;
         match metadata {
             Some(metadata) => {
                 let metadata = IdentityMetadata::from_json(&metadata)
@@ -4421,6 +4428,24 @@ impl ControlService {
                 entitlement: None,
             }),
         }
+    }
+
+    async fn ensure_identity_committed(&self, profile_id: Uuid) -> Result<(), ControlServiceError> {
+        // Once armed, the vault may contain a complete replacement while
+        // the stored account still describes the previous device.
+        if self
+            .config
+            .read()
+            .await
+            .pending_identity_replacements
+            .get(&profile_id)
+            .is_some_and(|replacement| replacement.armed)
+        {
+            return Err(ControlServiceError::InvalidRequest(format!(
+                "identity replacement is already pending for profile {profile_id}"
+            )));
+        }
+        Ok(())
     }
 
     async fn load_identity_boundary_for_repair(
@@ -4947,9 +4972,8 @@ impl ControlService {
                     self.load_warp_identity_with_metadata(account.id, Some(metadata))
                         .await
                 }
-                Err(error @ ControlServiceError::Vault(VaultError::InteractionRequired)) => {
-                    Err(error)
-                }
+                Err(error @ ControlServiceError::Vault(VaultError::InteractionRequired))
+                | Err(error @ ControlServiceError::InvalidRequest(_)) => Err(error),
                 // A dismissed Secret Service prompt is not evidence of a
                 // broken credential. A fallback read would prompt again.
                 #[cfg(target_os = "linux")]
@@ -9210,6 +9234,58 @@ mod tests {
             ),
             (v1::LicenseState::Free, "Free".to_owned())
         );
+    }
+
+    #[tokio::test]
+    async fn pending_replacement_cannot_grant_readiness_or_a_subscription_tier() {
+        let (_dir, _vault, service) = state_audit_fixture();
+        let id = service.config_snapshot().await.active_profile_id.unwrap();
+        let backup = Uuid::new_v4();
+        let old = test_identity(IdentityProvider::Consumer, None);
+        let staged = test_identity(IdentityProvider::Consumer, Some("fixture"));
+        service.persist_identity(backup, &old, None).await.unwrap();
+        service
+            .update_config(move |config| {
+                config
+                    .identity_bindings
+                    .insert(id, IdentityProvider::Consumer);
+                config.pending_identity_replacements.insert(
+                    id,
+                    PendingIdentityReplacement {
+                        backup_identity_id: Some(backup),
+                        armed: true,
+                    },
+                );
+                Ok(())
+            })
+            .await
+            .unwrap();
+        service.persist_identity(id, &staged, None).await.unwrap();
+
+        let catalog = service.profile_catalog().await;
+        let status = &catalog.identity_statuses[0];
+        assert!(status.cleanup_pending);
+        assert_eq!(status.state, v1::ProfileIdentityState::Invalid as i32);
+        assert_eq!(status.license_state, v1::LicenseState::Unknown as i32);
+        assert!(matches!(
+            service.load_warp_identity(id).await,
+            Err(ControlServiceError::InvalidRequest(_))
+        ));
+        assert!(matches!(
+            service.load_identity_provisioning_boundary(id).await,
+            Err(ControlServiceError::InvalidRequest(_))
+        ));
+        service.sync_account_entitlement(id).await;
+        assert_eq!(service.store.load().unwrap().account_tier(id), None);
+
+        service.reap_pending_identity_deletions().await.unwrap();
+        let catalog = service.profile_catalog().await;
+        let status = &catalog.identity_statuses[0];
+        assert!(!status.cleanup_pending);
+        assert_eq!(status.state, v1::ProfileIdentityState::Ready as i32);
+        assert_eq!(status.license_state, v1::LicenseState::Free as i32);
+        let restored = service.load_warp_identity(id).await.unwrap();
+        assert_eq!(restored.device_id(), old.device_id());
     }
 
     #[tokio::test]
