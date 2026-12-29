@@ -1,4 +1,4 @@
-"""Restore the reviewed v0.3.4 Windows engine inputs from their trusted build.
+"""Restore attested Voidline Windows engines or the historical v0.3.4 build.
 
 The original producer identity includes its historical release-policy wording
 and consumer tests.  This adapter accepts that one identity only after proving
@@ -74,12 +74,16 @@ def git_bytes(root: Path, *arguments: str, allow_failure: bool = False) -> bytes
     return result.stdout
 
 
-def source_commit(root: Path, expected: str) -> None:
+def check_checkout(root: Path, expected: str) -> None:
     if not re.fullmatch(r"[0-9a-f]{40}", expected):
         raise ValueError("The candidate must be a complete lowercase commit SHA")
     actual = git_bytes(root, "rev-parse", "HEAD").decode().strip()
     if actual != expected:
         raise ValueError("The checkout differs from the release candidate")
+
+
+def source_commit(root: Path, expected: str) -> None:
+    check_checkout(root, expected)
     git_bytes(root, "merge-base", "--is-ancestor", PRODUCER, expected, allow_failure=True)
 
 
@@ -314,35 +318,100 @@ def verify_receipt(root: Path, architecture: str, path: Path, commit: str) -> di
     return expected
 
 
-def verify_staged(root: Path, architecture: str, build_root: Path, dll: Path, commit: str) -> dict:
+def check_current_receipt(root: Path, architecture: str, receipt: dict, commit: str) -> None:
+    check_checkout(root, commit)
+    expected = package.identity(architecture, root)
+    expected.update(candidate_commit=commit, restored=True)
+    if any(receipt.get(key) != value for key, value in expected.items()):
+        raise ValueError("Windows engine identity differs from the release candidate")
+    for field in ("artifact_id", "producer_run_id"):
+        if type(receipt.get(field)) is not int or receipt[field] <= 0:
+            raise ValueError(f"Invalid Windows engine {field}")
+    producer = receipt.get("producer_commit", "")
+    if (
+        not re.fullmatch(r"[0-9a-f]{40}", producer)
+        or not re.fullmatch(r"sha256:[0-9a-f]{64}", receipt.get("artifact_digest", ""))
+        or not re.fullmatch(r"[0-9a-f]{64}", receipt.get("package_sha256", ""))
+    ):
+        raise ValueError("Invalid Windows engine producer or digest")
+    git_bytes(root, "merge-base", "--is-ancestor", producer, commit)
+    recipe, _ = engine.load_recipe(root / RECIPE_PATH, root)
+    inputs = [RECIPE_PATH, *package.INPUT_FILES, *(item["path"] for item in recipe["patches"])]
+    git_bytes(root, "diff", "--quiet", producer, commit, "--", *inputs)
+
+
+def restore_current(root: Path, architecture: str, destination: Path, commit: str) -> dict:
+    check_checkout(root, commit)
+    receipt = package.restore(architecture, destination)
+    if not receipt.get("restored"):
+        raise ValueError("Build the matching Flutter Windows engine on main before signing")
+    receipt["candidate_commit"] = commit
+    check_current_receipt(root, architecture, receipt, commit)
+    (destination / "engine-restore.json").write_text(
+        json.dumps(receipt, indent=2) + "\n", encoding="utf-8"
+    )
+    return receipt
+
+
+def verify_current_receipt(root: Path, architecture: str, path: Path, commit: str) -> dict:
+    receipt = engine.read_json(path)
+    check_current_receipt(root, architecture, receipt, commit)
+    run = package.api(f"actions/runs/{receipt['producer_run_id']}")
+    artifact = package.api(f"actions/artifacts/{receipt['artifact_id']}")
+    if (
+        not package.trusted_run(run)
+        or run["id"] != receipt["producer_run_id"]
+        or run["head_sha"] != receipt["producer_commit"]
+        or artifact.get("workflow_run", {}).get("id") != run["id"]
+        or artifact.get("id") != receipt["artifact_id"]
+        or artifact.get("name") != receipt["artifact_name"]
+        or artifact.get("digest") != receipt["artifact_digest"]
+        or artifact.get("expired") is not False
+    ):
+        raise ValueError("Engine receipt differs from the trusted Actions build")
+    return receipt
+
+
+def verify_staged(
+    root: Path, architecture: str, build_root: Path, dll: Path, commit: str, *, current: bool = False
+) -> dict:
+    receipt_path = build_root / "engine-restore.json"
+    if current:
+        receipt = engine.read_json(receipt_path)
+        check_current_receipt(root, architecture, receipt, commit)
+        return verify_outputs(root, architecture, build_root, dll, receipt)
     source_commit(root, commit)
     with tempfile.TemporaryDirectory(prefix="voidline-legacy-engine-") as temporary:
         snapshot = Path(temporary) / "producer"
         snapshot.mkdir()
         compatibility = snapshot_and_check(root, snapshot)
-        expected = verify_receipt(root, architecture, build_root / "engine-restore.json", commit)
+        expected = verify_receipt(root, architecture, receipt_path, commit)
         if any(expected.get(key) != value for key, value in compatibility.items()):
             raise ValueError("Engine compatibility evidence differs")
-        record_path = build_root / f"engine-build-{architecture}.json"
-        result = engine.verify_staged(
-            dll, record_path, architecture, snapshot / RECIPE_PATH, snapshot
-        )
-        record = engine.read_json(record_path)
-        old_recipe, _ = engine.load_recipe(snapshot / RECIPE_PATH, snapshot)
-        pdb = (
-            build_root
-            / "flutter/engine/src/out"
-            / old_recipe["architectures"][architecture]
-            / "flutter_windows.dll.pdb"
-        )
-        expected_tests = "passed" if architecture == "x64" else "not_run"
-        if (
-            record.get("engine_tests") != expected_tests
-            or not pdb.is_file()
-            or package.file_digest(pdb) != record.get("flutter_windows_pdb_sha256")
-        ):
-            raise ValueError("Engine PDB or native test record differs from the source build")
-        return {**result, **expected, "engine_tests": expected_tests}
+        return verify_outputs(snapshot, architecture, build_root, dll, expected)
+
+
+def verify_outputs(
+    source: Path, architecture: str, build_root: Path, dll: Path, receipt: dict
+) -> dict:
+    record_path = build_root / f"engine-build-{architecture}.json"
+    result = engine.verify_staged(dll, record_path, architecture, source / RECIPE_PATH, source)
+    record = engine.read_json(record_path)
+    recipe, _ = engine.load_recipe(source / RECIPE_PATH, source)
+    pdb = (
+        build_root
+        / "flutter/engine/src/out"
+        / recipe["architectures"][architecture]
+        / "flutter_windows.dll.pdb"
+    )
+    expected_tests = "passed" if architecture == "x64" else "not_run"
+    if (
+        record.get("engine_tests") != expected_tests
+        or not pdb.is_file()
+        or package.file_digest(pdb) != record.get("flutter_windows_pdb_sha256")
+    ):
+        raise ValueError("Engine PDB or native test record differs from the source build")
+    return {**receipt, **result, "engine_tests": expected_tests}
 
 
 def main() -> int:
@@ -362,6 +431,7 @@ def main() -> int:
             command.add_argument("--destination", type=Path, required=True)
         else:
             command.add_argument("--commit", required=True)
+            command.add_argument("--current", action="store_true")
             if name == "restore":
                 command.add_argument("--destination", type=Path, required=True)
             elif name == "verify-staged":
@@ -375,14 +445,25 @@ def main() -> int:
             result = worker(
                 args.snapshot, args.architecture, args.destination, args.artifact_archive
             )
+        elif args.command == "restore" and args.current:
+            if args.artifact_archive:
+                raise ValueError("Current engines require an attested Actions download")
+            result = restore_current(engine.ROOT, args.architecture, args.destination, args.commit)
         elif args.command == "restore":
             result = restore(
                 engine.ROOT, args.architecture, args.destination, args.commit, args.artifact_archive
             )
         elif args.command == "verify-staged":
             result = verify_staged(
-                engine.ROOT, args.architecture, args.build_root, args.dll, args.commit
+                engine.ROOT,
+                args.architecture,
+                args.build_root,
+                args.dll,
+                args.commit,
+                current=args.current,
             )
+        elif args.current:
+            result = verify_current_receipt(engine.ROOT, args.architecture, args.receipt, args.commit)
         else:
             result = verify_receipt(engine.ROOT, args.architecture, args.receipt, args.commit)
         print(json.dumps(result, indent=2))

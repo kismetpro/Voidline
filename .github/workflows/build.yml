@@ -293,21 +293,17 @@ jobs:
           python tool/flutter_windows_engine.py verify-framework "$env:VOIDLINE_FLUTTER_ROOT"
           if ($LASTEXITCODE -ne 0) { throw "Flutter framework and engine recipe differ." }
           $engineDirectory = Join-Path $env:RUNNER_TEMP ("engine-package-" + [Guid]::NewGuid().ToString("N"))
-          $restoreText = python tool/flutter_windows_release_engine.py restore `
-            --architecture "${{ matrix.flutter_arch }}" --destination $engineDirectory --commit "$env:GITHUB_SHA" 2>&1
-          $legacyExit = $LASTEXITCODE
-          if ($legacyExit -ne 0 -and $legacyExit -ne 3) { throw "Reviewed engine integrity or provenance validation failed: $restoreText" }
-          $version = ((Get-Content apps/voidline_gui/pubspec.yaml | Where-Object { $_ -match '^version: ' }) -replace '^version:\s*', '').Trim()
-          if ($legacyExit -eq 3 -and $version -eq '0.4.1+34' -and $env:GITHUB_EVENT_NAME -eq 'workflow_dispatch' -and $env:GITHUB_REF -in @('refs/heads/dev', 'refs/heads/main')) {
-            throw "The v0.4.1 release candidate must reuse the reviewed engine inputs."
-          }
-          if ($legacyExit -eq 0) {
-            $restore = $restoreText -join "`n" | ConvertFrom-Json
-            "VOIDLINE_ENGINE_RESTORE_MODE=legacy" | Out-File -FilePath $env:GITHUB_ENV -Append
-            "Reused verified engine: artifact $($restore.artifact_id), producer run $($restore.producer_run_id)" |
-              Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          $release = Get-Content .github/workflows/release.yml
+          $tag = ($release | Where-Object { $_ -match '^  RELEASE_TAG: ' }) -replace '^  RELEASE_TAG: v', ''
+          $build = ($release | Where-Object { $_ -match '^  ANDROID_VERSION_CODE: ' }) -replace '[^0-9]', ''
+          $candidate = (Get-Content apps/voidline_gui/pubspec.yaml) -contains "version: $tag+$build"
+          if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch' -and $candidate -and $env:GITHUB_REF -in @('refs/heads/dev', 'refs/heads/main')) {
+            python tool/flutter_windows_release_engine.py restore --current `
+              --architecture "${{ matrix.flutter_arch }}" --destination $engineDirectory --commit "$env:GITHUB_SHA"
+            if ($LASTEXITCODE -ne 0) { throw "Release candidate requires a matching attested Windows engine." }
+            "VOIDLINE_ENGINE_RESTORE_MODE=attested" | Out-File -FilePath $env:GITHUB_ENV -Append
           } else {
-            "VOIDLINE_ENGINE_RESTORE_MODE=current" | Out-File -FilePath $env:GITHUB_ENV -Append
+            "VOIDLINE_ENGINE_RESTORE_MODE=compile" | Out-File -FilePath $env:GITHUB_ENV -Append
             $restoreText = python tool/flutter_windows_engine_package.py restore `
               --architecture "${{ matrix.flutter_arch }}" --destination $engineDirectory
             if ($LASTEXITCODE -ne 0) { throw "Engine package integrity or provenance validation failed." }
@@ -365,7 +361,7 @@ jobs:
           New-Item -ItemType Directory -Path $engineSymbols -Force | Out-Null
           Copy-Item (Join-Path $env:VOIDLINE_FLUTTER_ENGINE_ROOT "engine-build-${{ matrix.flutter_arch }}.json") $engineSymbols
           Copy-Item (Join-Path $engineSource "out/$localEngine/flutter_windows.dll.pdb") $engineSymbols
-          if ($env:VOIDLINE_ENGINE_RESTORE_MODE -eq 'legacy') {
+          if ($env:VOIDLINE_ENGINE_RESTORE_MODE -eq 'attested') {
             Copy-Item (Join-Path $env:VOIDLINE_FLUTTER_ENGINE_ROOT "engine-restore.json") $engineSymbols
           }
 
@@ -388,8 +384,8 @@ jobs:
           $directory = (
             Resolve-Path "apps/voidline_gui/build/windows/${{ matrix.flutter_arch }}/runner/Release"
           ).Path
-          if ($env:VOIDLINE_ENGINE_RESTORE_MODE -eq 'legacy') {
-            python tool/flutter_windows_release_engine.py verify-staged `
+          if ($env:VOIDLINE_ENGINE_RESTORE_MODE -eq 'attested') {
+            python tool/flutter_windows_release_engine.py verify-staged --current `
               --dll (Join-Path $directory "flutter_windows.dll") --build-root "$env:VOIDLINE_FLUTTER_ENGINE_ROOT" `
               --architecture "${{ matrix.flutter_arch }}" --commit "$env:GITHUB_SHA"
           } else {

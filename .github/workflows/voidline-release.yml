@@ -284,7 +284,7 @@ jobs:
           python tool/flutter_windows_engine.py verify-framework "$env:VOIDLINE_FLUTTER_ROOT"
           if ($LASTEXITCODE -ne 0) { throw "Flutter framework and engine recipe differ." }
           $engineDirectory = Join-Path $env:RUNNER_TEMP ("release-engine-" + [Guid]::NewGuid().ToString("N"))
-          python tool/flutter_windows_release_engine.py restore `
+          python tool/flutter_windows_release_engine.py restore --current `
             --architecture "${{ matrix.flutter_arch }}" --destination $engineDirectory --commit "$env:GITHUB_SHA"
           if ($LASTEXITCODE -ne 0) { throw "Reviewed engine artifact or provenance verification failed." }
           "VOIDLINE_FLUTTER_ENGINE_ROOT=$engineDirectory" | Out-File -FilePath $env:GITHUB_ENV -Append
@@ -310,7 +310,7 @@ jobs:
           $releaseDirectory = (
             Resolve-Path "apps/voidline_gui/build/windows/${{ matrix.flutter_arch }}/runner/Release"
           ).Path
-          python tool/flutter_windows_release_engine.py verify-staged `
+          python tool/flutter_windows_release_engine.py verify-staged --current `
             --dll (Join-Path $releaseDirectory "flutter_windows.dll") --build-root "$env:VOIDLINE_FLUTTER_ENGINE_ROOT" `
             --architecture "${{ matrix.flutter_arch }}" --commit "$env:GITHUB_SHA"
           if ($LASTEXITCODE -ne 0) { throw "Application does not contain the verified patched engine." }
