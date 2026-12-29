@@ -6544,7 +6544,7 @@ checksum = "6a02e4885ed3bc0f2de90ea6dd45ebcbb66dacffe03547fadbb0eeae2770887d"
 
 [[package]]
 name = "voidline-agent"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "async-trait",
  "bytes",
@@ -6572,7 +6572,7 @@ dependencies = [
 
 [[package]]
 name = "voidline-android"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "async-trait",
  "bytes",
@@ -6595,7 +6595,7 @@ dependencies = [
 
 [[package]]
 name = "voidline-core"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -6629,7 +6629,7 @@ dependencies = [
 
 [[package]]
 name = "voidline-engine"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -6665,7 +6665,7 @@ dependencies = [
 
 [[package]]
 name = "voidline-geo"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "bytes",
  "futures",
@@ -6685,7 +6685,7 @@ dependencies = [
 
 [[package]]
 name = "voidline-http-body"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "brotli-decompressor",
  "flate2",
@@ -6698,7 +6698,7 @@ dependencies = [
 
 [[package]]
 name = "voidline-ipc"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "bytes",
  "libc",
@@ -6711,7 +6711,7 @@ dependencies = [
 
 [[package]]
 name = "voidline-macos-runtime"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "async-trait",
  "bytes",
@@ -6731,7 +6731,7 @@ dependencies = [
 
 [[package]]
 name = "voidline-openvpn"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "bytes",
  "cmake",
@@ -6742,7 +6742,7 @@ dependencies = [
 
 [[package]]
 name = "voidline-platform"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "async-trait",
  "core-foundation",
@@ -6762,7 +6762,7 @@ dependencies = [
 
 [[package]]
 name = "voidline-protocol"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "bytes",
  "proptest",
@@ -6773,7 +6773,7 @@ dependencies = [
 
 [[package]]
 name = "voidline-transport"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "arti-client",
  "async-trait",
@@ -6828,7 +6828,7 @@ dependencies = [
 
 [[package]]
 name = "voidline-uninstall"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "cc",
  "serde_json",
@@ -6840,7 +6840,7 @@ dependencies = [
 
 [[package]]
 name = "voidline-update"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "clap",
  "libc",
