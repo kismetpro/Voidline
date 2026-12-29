@@ -5744,9 +5744,8 @@ impl ControlService {
                 }
             }
             if let Some(active_profile_id) = active_profile_id {
-                if !incoming_ids.contains(&active_profile_id)
-                    && next.account(active_profile_id).is_none()
-                {
+                // Migration replaces the catalog, including the initial account.
+                if !incoming_ids.contains(&active_profile_id) {
                     return Err(ControlServiceError::InvalidRequest(
                         "legacy active profile does not exist".to_owned(),
                     ));
@@ -9695,6 +9694,19 @@ mod tests {
             ..Profile::default()
         };
         imported.endpoint.port = 8443;
+        let before = service.config_snapshot().await;
+        let error = service
+            .import_legacy_profiles(v1::ImportLegacyProfilesRequest {
+                profiles: vec![profile_to_proto(&imported)],
+                active_profile_id: before.active_profile_id.unwrap().to_string(),
+            })
+            .await
+            .unwrap_err();
+        assert!(matches!(error, ControlServiceError::InvalidRequest(_)));
+        assert_eq!(service.config_snapshot().await, before);
+        assert_eq!(store.load_or_default().unwrap(), before);
+
+        // Only an omitted ID can fall back to the first incoming profile.
         service
             .import_legacy_profiles(v1::ImportLegacyProfilesRequest {
                 profiles: vec![profile_to_proto(&imported)],

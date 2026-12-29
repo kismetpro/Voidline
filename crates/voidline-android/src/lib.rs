@@ -2367,9 +2367,7 @@ fn apply_profile_command(config_path: &str, request_json: &str) -> Result<String
                 }
                 if !active_profile_id.trim().is_empty() {
                     let active_profile_id = parse_value(&active_profile_id, "active profile ID")?;
-                    if !incoming_ids.contains(&active_profile_id)
-                        && config.account(active_profile_id).is_none()
-                    {
+                    if !incoming_ids.contains(&active_profile_id) {
                         return Err("legacy active profile does not exist".to_owned());
                     }
                     config.active_profile_id = Some(active_profile_id);
@@ -6428,13 +6426,20 @@ mod tests {
         profile["id"] = serde_json::json!(imported_id);
         profile["name"] = serde_json::json!("Imported");
         profile["endpoint_port"] = serde_json::json!(8443);
-        let import = serde_json::json!({
+        let mut import = serde_json::json!({
             "command": "import_legacy_profiles",
             "profiles": [profile],
-            "active_profile_id": "",
+            "active_profile_id": voidline_core::DEFAULT_PROFILE_ID,
         });
-        let response =
-            apply_profile_command(config_path.to_str().unwrap(), &import.to_string()).unwrap();
+        let path = config_path.to_str().unwrap();
+        assert_eq!(
+            apply_profile_command(path, &import.to_string()).unwrap_err(),
+            "legacy active profile does not exist"
+        );
+        assert!(!config_path.exists());
+
+        import["active_profile_id"] = serde_json::json!("");
+        let response = apply_profile_command(path, &import.to_string()).unwrap();
         let response: serde_json::Value = serde_json::from_str(&response).unwrap();
         assert_eq!(response["active_profile_id"], imported_id);
         assert_eq!(response["profiles"].as_array().unwrap().len(), 1);
