@@ -976,7 +976,10 @@ mod tests {
         );
         let changed = update_kde(text, "httpProxy", Some("http://new")).unwrap();
         assert_eq!(changed, text.replace("http://old", "http://new"));
-        assert_eq!(kde_entry(&changed, "httpProxy").unwrap(), Some("http://new"));
+        assert_eq!(
+            kde_entry(&changed, "httpProxy").unwrap(),
+            Some("http://new")
+        );
 
         let removed = update_kde(&changed, "httpProxy", None).unwrap();
         assert_eq!(removed, text.replace("httpProxy=http://old\n", ""));
