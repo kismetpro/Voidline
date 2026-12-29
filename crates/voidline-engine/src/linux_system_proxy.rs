@@ -399,9 +399,11 @@ impl Transaction {
         // enabled proxy after its endpoint has already been removed.
         for change in journal.changes.iter().rev() {
             let restore = || {
+                // A user reset can expose a default equal to the applied value.
+                // Only an explicit override can still belong to this transaction.
                 if self
                     .backend
-                    .read(journal.desktop, &change.key, false)?
+                    .read(journal.desktop, &change.key, true)?
                     .as_deref()
                     == Some(&change.applied)
                 {
@@ -725,8 +727,12 @@ mod tests {
         edit_on_write: Option<(&'static str, &'static str, &'static str)>,
     }
     impl Backend for FakeBackend {
-        fn read(&self, _: Desktop, key: &str, _: bool) -> io::Result<Option<String>> {
-            Ok(self.values.lock().unwrap().get(key).cloned())
+        fn read(&self, _: Desktop, key: &str, user_only: bool) -> io::Result<Option<String>> {
+            let value = self.values.lock().unwrap().get(key).cloned();
+            if !user_only && key == "http.use-authentication" && value.is_none() {
+                return Ok(Some("false".into()));
+            }
+            Ok(value)
         }
         fn write(&self, _: Desktop, key: &str, value: Option<&str>) -> io::Result<()> {
             let mut values = self.values.lock().unwrap();
@@ -797,6 +803,33 @@ mod tests {
         assert!(!values.contains_key("mode"));
         assert!(!path.exists());
     }
+    #[test]
+    fn restore_preserves_a_user_reset_even_when_the_default_matches_our_value() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("journal");
+        let key = "http.use-authentication";
+        let backend = Arc::new(FakeBackend {
+            values: Mutex::new(BTreeMap::from([(key.into(), "true".into())])),
+            fail_key: None,
+            edit_on_write: None,
+        });
+        let mut transaction = Transaction::start(
+            path.clone(),
+            Arc::new(TestCipher),
+            backend.clone(),
+            Desktop::Gnome,
+            "127.0.0.1:8080".parse().unwrap(),
+        )
+        .unwrap();
+        assert_eq!(backend.values.lock().unwrap()[key], "false");
+        backend.write(Desktop::Gnome, key, None).unwrap();
+        let effective = backend.read(Desktop::Gnome, key, false).unwrap();
+        assert_eq!(effective.as_deref(), Some("false"));
+        transaction.restore().unwrap();
+        assert!(backend.values.lock().unwrap().is_empty());
+        assert!(!path.exists());
+    }
+
     #[test]
     fn retry_after_unlink_only_syncs_the_directory() {
         let directory = tempfile::tempdir().unwrap();
