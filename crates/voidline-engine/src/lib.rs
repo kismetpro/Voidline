@@ -5703,6 +5703,9 @@ impl ControlService {
                 return Ok(profile_list_to_proto(&config));
             }
         }
+        // Migration replaces the shared network. Serialize its preparation
+        // with field-scoped saves, which do not require the lifecycle lock.
+        let _submission = self.settings_submission.lock().await;
         let _mutation = self.mutation_lock.lock().await;
         let mut next = self.config.read().await.clone();
         if !next.preferences.profiles_migrated_from_flutter {
@@ -5779,9 +5782,15 @@ impl ControlService {
                 next.insert_account(profile.id, profile.name, managed_endpoint_ips)
                     .map_err(ControlServiceError::configuration)?;
             }
-            next.preferences.profiles_migrated_from_flutter = true;
             self.update_config(move |latest| {
-                *latest = next;
+                // The file can be newer than the in-memory catalogue. Keep
+                // unrelated edits and respect a migration committed elsewhere.
+                if !latest.preferences.profiles_migrated_from_flutter {
+                    latest.active_profile_id = next.active_profile_id;
+                    latest.profiles = next.profiles;
+                    latest.network = next.network;
+                    latest.preferences.profiles_migrated_from_flutter = true;
+                }
                 Ok(())
             })
             .await?;
@@ -9504,6 +9513,39 @@ mod tests {
                 .preferences
                 .profiles_migrated_from_flutter
         );
+    }
+
+    #[tokio::test]
+    async fn legacy_import_preserves_newer_store_edits_and_the_first_committed_catalog() {
+        let directory = tempfile::tempdir().unwrap();
+        let store = ConfigStore::new(directory.path().join("config.json"));
+        let first = ControlService::open(store.clone()).unwrap();
+        let stale = ControlService::open(store.clone()).unwrap();
+        let mut profile = first.config_snapshot().await.active_profile().unwrap();
+        let (saved, ()) = store
+            .update::<_, StoreError>(|config| {
+                voidline_core::scenarios::add_imported_endpoint_scene(
+                    config,
+                    profile.id,
+                    Some("162.159.198.9".parse().unwrap()),
+                    None,
+                )
+                .unwrap();
+                Ok(())
+            })
+            .unwrap();
+        let request = |profile: &Profile| v1::ImportLegacyProfilesRequest {
+            profiles: vec![profile_to_proto(profile)],
+            active_profile_id: profile.id.to_string(),
+        };
+        profile.name = "First".into();
+        first.import_legacy_profiles(request(&profile)).await.unwrap();
+        assert_eq!(store.load().unwrap().scenarios, saved.scenarios);
+
+        profile.name = "Late".into();
+        let catalog = stale.import_legacy_profiles(request(&profile)).await.unwrap();
+        assert_eq!(catalog.profiles[0].name, "First");
+        assert_eq!(store.load().unwrap().profiles[0].name, "First");
     }
 
     #[tokio::test]
