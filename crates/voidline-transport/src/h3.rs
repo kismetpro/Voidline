@@ -303,11 +303,9 @@ impl H3Driver {
     pub(crate) fn abort_handle(&self) -> tokio::task::AbortHandle {
         self.task.as_ref().expect("driver is owned").abort_handle()
     }
-    pub(crate) async fn shutdown(mut self) {
+    pub(crate) async fn shutdown(self) {
         self.cancellation.cancel();
-        if let Some(task) = self.task.take() {
-            let _ = task.await;
-        }
+        let _ = self.wait().await;
     }
 
     pub async fn wait(mut self) -> Result<(), TransportError> {
@@ -2953,6 +2951,15 @@ pub(crate) mod tests {
 
     #[tokio::test]
     async fn dropping_driver_wait_aborts_the_old_actor() {
+        assert_dropped_driver_aborts_actor(H3Driver::wait).await;
+    }
+
+    #[tokio::test]
+    async fn dropping_driver_shutdown_aborts_the_old_actor() {
+        assert_dropped_driver_aborts_actor(H3Driver::shutdown).await;
+    }
+
+    async fn assert_dropped_driver_aborts_actor<F: Future>(stop: impl FnOnce(H3Driver) -> F) {
         let (started_tx, started_rx) = oneshot::channel();
         let (dropped_tx, dropped_rx) = oneshot::channel();
         let task = tokio::spawn(async move {
@@ -2965,10 +2972,11 @@ pub(crate) mod tests {
             task: Some(task),
             cancellation: CancellationToken::new(),
         };
-        let mut wait = Box::pin(driver.wait());
+        let mut wait = Box::pin(stop(driver));
         tokio::select! {
-            result = &mut wait => panic!("driver wait completed early: {result:?}"),
-            () = tokio::time::sleep(Duration::from_millis(10)) => {}
+            biased;
+            _ = &mut wait => panic!("driver wait completed early"),
+            () = std::future::ready(()) => {}
         }
         drop(wait);
         timeout(Duration::from_secs(1), dropped_rx)
