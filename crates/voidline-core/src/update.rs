@@ -296,9 +296,10 @@ struct ManifestArtifact {
 
 fn validate_stable_release(release: &GitHubRelease) -> Result<ComparableVersion, UpdateError> {
     let version = parse_version(&release.tag_name)?;
+    let stable_tag = format!("v{}.{}.{}", version.major, version.minor, version.patch);
     if release.draft
         || release.prerelease
-        || !version.prerelease.is_empty()
+        || release.tag_name != stable_tag
         || release.html_url != format!("{RELEASE_URL_PREFIX}tag/{}", release.tag_name)
     {
         return Err(UpdateError::InvalidRelease);
@@ -769,8 +770,16 @@ mod tests {
             release[field] = serde_json::json!(true);
             invalid.push(release);
         }
-        invalid.push(release_json("v0.3.1-beta.1"));
-        invalid.push(release_json("not-semver"));
+        for tag in [
+            "v0.3.1-beta.1",
+            "not-semver",
+            "0.3.1",
+            "v0.3.1-",
+            "v0.3.1+",
+            "v0.3.1+build.1",
+        ] {
+            invalid.push(release_json(tag));
+        }
         for url in [
             "https://attacker.invalid/release",
             "https://github.com/kismetpro/Voidline/releases/tag/v9.0.0",
