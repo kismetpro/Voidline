@@ -2,19 +2,29 @@ use std::collections::HashSet;
 
 use serde_json::Value;
 
-const SENSITIVE_KEYS: &[&str] = &[
-    "access_token",
-    "device_id",
-    "endpoint_pin",
+// Match both Rust field names and their camelCase or hyphenated wire forms.
+const SENSITIVE_SUFFIXES: &[&str] = &[
+    "authorization",
+    "callbackuri",
+    "commandjson",
+    "deviceid",
+    "ed25519seed",
+    "endpointoverride",
+    "endpointpin",
     "license",
+    "licensekey",
     "password",
-    "private_key",
-    "proxy_password",
+    "presharedkey",
+    "privatekey",
+    "privatekeypkcs8",
+    "sensitivehandoff",
+    "sensitiveinput",
+    "subscriptionurl",
     "token",
-    "warp_secret",
-    "warp_observation",
-    "endpoint_override",
-    "command_json",
+    "tunnelseed",
+    "username",
+    "warpobservation",
+    "warpsecret",
 ];
 
 #[derive(Clone, Default)]
@@ -74,10 +84,13 @@ impl SecretRedactor {
 }
 
 fn is_sensitive_key(key: &str) -> bool {
-    let normalized = key.to_ascii_lowercase();
-    SENSITIVE_KEYS
-        .iter()
-        .any(|candidate| normalized == *candidate || normalized.ends_with(candidate))
+    let mut normalized = key.to_ascii_lowercase();
+    normalized.retain(|c| !matches!(c, '_' | '-'));
+    // ChainProfileRequest.configuration contains the imported profile bytes.
+    normalized == "configuration"
+        || SENSITIVE_SUFFIXES
+            .iter()
+            .any(|suffix| normalized.ends_with(suffix))
 }
 
 #[cfg(test)]
@@ -100,6 +113,40 @@ mod tests {
         assert_eq!(value["profile"]["access_token"], "[REDACTED]");
         assert_eq!(value["profile"]["message"], "failed with [REDACTED]");
         assert_eq!(value["profile"]["endpoint"], "162.159.198.2");
+    }
+
+    #[test]
+    fn redacts_nested_credential_fields_without_hiding_diagnostic_keys() {
+        let mut value = json!({
+            "requests": [{
+                "license_key": [1, 2],
+                "callbackUri": "fixture",
+                "sensitive_handoff": [3],
+                "sensitiveInput": {"bytes": [4]},
+                "auth_username": "fixture",
+                "configuration": [5],
+                "privateKey": "fixture",
+                "private_key_pkcs8": [6],
+                "pre-shared-key": "fixture",
+                "ed25519_seed": [7],
+                "tunnelSeed": [8],
+                "Proxy-Authorization": "fixture",
+                "subscriptionUrl": "fixture",
+                "warpSecret": [9],
+                "proxy_password": "fixture",
+                "refreshToken": "fixture"
+            }],
+            "summary_key": "summary",
+            "remediation_key": "retry",
+            "license_state": "free"
+        });
+        SecretRedactor::default().redact_json(&mut value);
+        for (key, field) in value["requests"][0].as_object().unwrap() {
+            assert_eq!(field, "[REDACTED]", "{key}");
+        }
+        assert_eq!(value["summary_key"], "summary");
+        assert_eq!(value["remediation_key"], "retry");
+        assert_eq!(value["license_state"], "free");
     }
 
     #[test]
