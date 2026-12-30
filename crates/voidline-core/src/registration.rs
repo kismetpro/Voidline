@@ -319,9 +319,15 @@ pub struct ConsumerRegistrationClient {
 }
 
 impl ConsumerRegistrationClient {
-    pub fn new() -> Result<Self, RegistrationError> {
-        let http = crate::http_body::http_client_builder()
+    fn http_builder() -> Result<reqwest::ClientBuilder, RegistrationError> {
+        // Only send() may retry a registration request, using the configured fallback.
+        Ok(crate::http_body::http_client_builder()
             .map_err(|_| RegistrationError::TlsSetup)?
+            .redirect(reqwest::redirect::Policy::none()))
+    }
+
+    pub fn new() -> Result<Self, RegistrationError> {
+        let http = Self::http_builder()?
             .connect_timeout(Duration::from_secs(10))
             .timeout(Duration::from_secs(20))
             .build()?;
@@ -337,8 +343,8 @@ impl ConsumerRegistrationClient {
 
     #[cfg(test)]
     fn with_api_root(api_root: Url) -> Result<Self, RegistrationError> {
-        let http = crate::http_body::http_client_builder()
-            .map_err(|_| RegistrationError::TlsSetup)?
+        let http = Self::http_builder()?
+            .no_proxy()
             .connect_timeout(Duration::from_secs(2))
             .timeout(Duration::from_secs(5))
             .build()?;
@@ -1291,8 +1297,13 @@ mod tests {
             request.extend_from_slice(&chunk[..read]);
         }
         if let Some(status) = status {
+            let location = if status.is_redirection() {
+                "Location: /other\r\n"
+            } else {
+                ""
+            };
             let head = format!(
-                "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                "HTTP/1.1 {status}\r\n{location}Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
                 response.len()
             );
             stream.write_all(head.as_bytes()).await.unwrap();
@@ -1546,6 +1557,24 @@ mod tests {
                     .is_err()
             );
         }
+    }
+
+    #[tokio::test]
+    async fn registration_reports_redirects_as_the_original_response() {
+        let (mut client, primary, _fallback) = local_client().await;
+        client.fallback_api_root = None;
+        let server = tokio::spawn(async move {
+            serve_api_response(&primary, Some(StatusCode::TEMPORARY_REDIRECT), b"").await
+        });
+        let result = client.account_status(&imported_identity()).await;
+        server.await.unwrap();
+        assert!(matches!(
+            result,
+            Err(RegistrationError::Api {
+                status: StatusCode::TEMPORARY_REDIRECT,
+                ..
+            })
+        ));
     }
 
     #[tokio::test]
