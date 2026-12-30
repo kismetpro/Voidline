@@ -307,7 +307,7 @@ Zero Trust 端点初始使用注册地址。在高级网络设置中选择 **编
 | 实现与验证状态 | [实现进度](docs/IMPLEMENTATION.md) |
 | 维护正式发布 | [发布流程](docs/RELEASE.md) |
 
-请遵循贡献指南中固定的工具链版本，并按改动范围执行对应检查。普通开发机仅适合进行编译检查和确定性单元测试；安装开发包或测试 VPN 生命周期必须在规定的隔离环境中进行。
+在本地编辑源码并使用 Git，依赖解析、格式化、测试和构建都在 [GitHub Actions](docs/DEV_WORKFLOW.md) 上执行。安装开发包和测试 VPN 生命周期时，请使用指定的隔离环境。[`.env.example`](.env.example) 列出签名变量。请将 `.env` 保留在本地，发布凭据通过 [GitHub Secrets](docs/RELEASE.md#signing-inputs) 配置。
 
 ## 上游与许可
 

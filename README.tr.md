@@ -305,7 +305,7 @@ Tıkanıklık kontrolü değişiklikleri mevcut oturuma veya otomatik yeniden ba
 | Gerçekleştirim ve doğrulama durumunu anlama | [Gerçekleştirim durumu](docs/IMPLEMENTATION.md) |
 | Resmi bir sürümü sürdürme | [Sürüm süreci](docs/RELEASE.md) |
 
-Katkı kılavuzundaki sabitlenmiş araç sürümlerini ve değişiklik kapsamına göre belirlenen kontrolleri uygulayın. Derleme kontrolleri ve deterministik birim testleri geliştirme makinesinde güvenle çalıştırılabilir; geliştirme paketlerini kurmak veya VPN yaşam döngüsünü test etmek belirlenen yalıtılmış ortamları gerektirir.
+Kaynak kodu yerel olarak düzenleyin ve Git işlemlerini burada yapın. Bağımlılık çözümleme, biçimlendirme, test ve derleme için [GitHub Actions](docs/DEV_WORKFLOW.md) kullanın. Geliştirme paketlerini kurmak ve VPN yaşam döngüsünü test etmek için belirlenen yalıtılmış ortamları kullanın. İmzalama değişkenleri [`.env.example`](.env.example) dosyasında listelenir. `.env` dosyasını yerelde tutun ve sürüm kimlik bilgilerini [GitHub Secrets](docs/RELEASE.md#signing-inputs) üzerinden yapılandırın.
 
 ## Upstream ve lisans
 

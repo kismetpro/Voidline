@@ -307,7 +307,7 @@ Zero Trust 端點初始使用註冊位址。在進階網路設定中選擇 **編
 | 實作與驗證狀態 | [實作進度](docs/IMPLEMENTATION.md) |
 | 維護正式發佈 | [發佈流程](docs/RELEASE.md) |
 
-請遵循貢獻指南中固定的工具鏈版本，並按改動範圍執行對應檢查。一般開發機僅適合進行編譯檢查和確定性單元測試；安裝開發套件或測試 VPN 生命週期必須在規定的隔離環境中進行。
+在本機編輯原始碼並使用 Git，依賴解析、格式化、測試和建置都在 [GitHub Actions](docs/DEV_WORKFLOW.md) 上執行。安裝開發套件和測試 VPN 生命週期時，請使用指定的隔離環境。[`.env.example`](.env.example) 列出簽署變數。請將 `.env` 保留在本機，發行憑證透過 [GitHub Secrets](docs/RELEASE.md#signing-inputs) 設定。
 
 ## 上游與授權
 

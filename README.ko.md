@@ -306,7 +306,7 @@ Zero Trust는 처음에 등록된 주소를 사용합니다. 고급 네트워크
 | 구현 및 검증 상태 | [구현 현황](docs/IMPLEMENTATION.md) |
 | 공식 릴리스 관리 | [릴리스 절차](docs/RELEASE.md) |
 
-기여 안내에 고정된 도구 체인과 변경 범위별 검사를 따르세요. 개발용 PC에서 안전하게 실행할 수 있는 범위는 컴파일 검증과 결정론적 단위 테스트까지입니다. 개발 패키지 설치나 VPN 수명 주기 검증에는 지정된 격리 환경이 필요합니다.
+로컬에서는 소스를 편집하고 Git을 사용하세요. 의존성 확인, 포맷팅, 테스트 및 빌드는 [GitHub Actions](docs/DEV_WORKFLOW.md)에서 실행하세요. 개발 패키지 설치와 VPN 수명 주기 테스트에는 지정된 격리 환경을 사용하세요. 서명 변수는 [`.env.example`](.env.example)에 나열되어 있습니다. `.env`는 로컬에 보관하고 릴리스 자격 증명은 [GitHub Secrets](docs/RELEASE.md#signing-inputs)에 설정하세요.
 
 ## 업스트림과 라이선스
 

@@ -308,7 +308,7 @@ Congestion-control changes are saved for the next manual connection or retry, no
 | Understand implementation and verification status | [Implementation](docs/IMPLEMENTATION.md) |
 | Maintain an official release | [Release process](docs/RELEASE.md) |
 
-Use the pinned toolchains and change-scoped checks in the contribution guide. Compile-only builds and deterministic tests are safe workstation checks; installing development packages or exercising VPN lifecycle requires the designated isolated environments.
+Edit source and use Git locally. Run dependency resolution, formatting, tests and builds on [GitHub Actions](docs/DEV_WORKFLOW.md). Use the designated isolated environments for package installation and VPN lifecycle tests. [`.env.example`](.env.example) lists the signing variables. Keep `.env` private and configure release credentials through [GitHub Secrets](docs/RELEASE.md#signing-inputs).
 
 ## Upstream and license
 
