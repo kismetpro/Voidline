@@ -1042,7 +1042,8 @@ impl InternalNetwork {
 
     /// Bounded HTTPS GET over the active WARP tunnel with strict public IP
     /// SSRF guards, manual HTTPS redirect verification (max `max_redirects` hops),
-    /// and a total time/byte budget. Never logs subscription URLs or contents.
+    /// a shared deadline across all hops, and a byte limit per response body.
+    /// Never logs subscription URLs or contents.
     pub async fn get_https_bounded(
         &self,
         url: &str,
