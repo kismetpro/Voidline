@@ -249,22 +249,17 @@ fn sid_from_process(process: HANDLE) -> Result<String, AuthenticationError> {
 }
 
 fn sid_from_token(token: OwnedHandle) -> Result<String, AuthenticationError> {
+    // TOKEN_USER and the largest legal SID fit in 64 pointer-sized words.
+    let mut buffer = [0_usize; 64];
     let mut required = 0_u32;
-    // SAFETY: the first call intentionally supplies no buffer to get its size.
-    unsafe {
-        GetTokenInformation(token.0, TokenUser, ptr::null_mut(), 0, &mut required);
-    }
-    if required == 0 {
-        return Err(last_error("GetTokenInformation(size)"));
-    }
-    let mut buffer = vec![0_u8; required as usize];
-    // SAFETY: the buffer has the exact size returned by Windows.
+    // SAFETY: Windows receives the byte capacity of aligned storage. Keep it
+    // in place until ConvertSidToStringSidW has copied the embedded SID.
     if unsafe {
         GetTokenInformation(
             token.0,
             TokenUser,
             buffer.as_mut_ptr().cast(),
-            required,
+            std::mem::size_of_val(&buffer) as u32,
             &mut required,
         )
     } == 0
