@@ -42,40 +42,42 @@
   <sub>An independent project. Not affiliated with, sponsored by, or endorsed by Cloudflare, Inc.</sub>
 </p>
 
+<p align="center">
+  <a href="#download">Download</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#choose-an-exit">Choose an exit</a> ·
+  <a href="#privacy-and-security">Privacy</a> ·
+  <a href="#documentation-and-development">Documentation</a>
+</p>
+
 <table>
   <tr>
-    <td align="center" valign="top">
-      <p><strong>Windows</strong></p>
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/voidline-windows-home-dark.png">
-        <img src="assets/screenshots/voidline-windows-home.png" alt="Voidline Home on Windows" width="720">
-      </picture>
+    <td align="center" valign="top" width="75%">
+      <img src="apps/voidline_gui/test/goldens/home_desktop_connected.png" alt="Connected desktop Home with upload and download charts" width="720">
     </td>
-    <td align="center" valign="top">
-      <p><strong>Android</strong></p>
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/voidline-android-connect-dark.gif">
-        <img src="assets/screenshots/voidline-android-connect.gif" alt="Voidline connecting on Android" width="280">
-      </picture>
+    <td align="center" valign="top" width="25%">
+      <img src="apps/voidline_gui/test/goldens/home_phone_connected_tall.png" alt="Connected Home on a phone with the exit selector and traffic chart" width="240">
     </td>
   </tr>
 </table>
 
-<p align="center"><sub>English interface previews rendered from the current source with sample data.</sub></p>
+<p align="center"><sub>Home on desktop and phone, rendered with sample data in the Flutter UI tests.</sub></p>
 
 ## Overview
 
-- **Performance** — a Rust MASQUE engine over HTTP/3 with automatic HTTP/2 fallback, batched UDP I/O and segmentation offload (Linux/Android GSO, Windows send offload), larger UDP send and receive buffers on Windows and Android, and selectable congestion control including BBRv2 and experimental BBRv3.
-- **VPN and local proxies** — system VPN (TUN), SOCKS5 and HTTP proxy share one WARP connection and can run together.
-- **[WARP exit region](docs/WARP_EXIT_REGION.md)** — Choose the country WARP exits in. Traffic stays on Cloudflare WARP: temporary servers (built-in IPv6, Proton VPN, VPN Gate or Tor country exits) only set up the connection, then disconnect, so unlike a chain proxy no third party relays your traffic. Traffic starts once the connection is back on your network. Voidline then checks the exit country and reconnects through another server if it differs. On **Home**, select the exit location to switch in a couple of taps, or use **Proxy** or a scene. You can also pick a temporary server manually and see its location at setup.
-- **Chain proxy** — leave WARP through OpenVPN, WireGuard, Proton VPN, VPN Gate, Tor, HTTP or SOCKS5.
-- **Routing and ad blocking** — DIRECT / REJECT / PROXY rules for domains and CIDRs, Ads rules and country-based direct routing.
-- **Encrypted DNS** — DoH or DoT for the WARP exit and for direct-rule queries.
-- **Network diagnostics** — latency, packet loss and 60-second trends, with deep checks only after confirmation.
-- **Scenes** — save common network setups in **Settings → Profiles** and switch between them.
-- **Endpoint subscriptions** — import HTTPS plain-text MASQUE endpoint lists matched by WARP account tier (**Free**, **WARP+**, **Zero Trust**), test real handshake latency, switch endpoints quickly in **Settings → Profiles** and **Home**, and bind subscriptions to scenes. See [Endpoint subscriptions](docs/ENDPOINT_SUBSCRIPTIONS.md).
-- **Privacy** — a server-key check that cannot be skipped, system credential stores, redacted local diagnostics and no analytics.
-- **Platform integration** — desktop tray and shortcuts (Windows, Linux, macOS), Android Quick Settings tile and TV navigation; 21 languages with light and dark themes.
+- **Connect a device or an app.** Use the system VPN (TUN), a local HTTP proxy or SOCKS5. All three can share one WARP session. The Rust engine uses MASQUE over HTTP/3 with automatic HTTP/2 fallback.
+- **[Choose an exit](#choose-an-exit).** Keep the default WARP exit, request a country or send traffic through a chain proxy.
+- **Control routing and DNS.** Send domains or IP ranges through the tunnel, connect directly or block them. Enable ad blocking and configure DoH or DoT separately for WARP and direct queries.
+- **Save a setup.** Switch accounts, endpoints and chain settings with [scenes](docs/SCENARIOS.md). Import [endpoint subscriptions](docs/ENDPOINT_SUBSCRIPTIONS.md) for Free, WARP+ or Zero Trust accounts and compare handshake times.
+- **Check connection quality.** See traffic on Home and inspect latency, packet loss and 60-second trends in Network Quality. Deep checks ask for confirmation before sending requests.
+
+### Changes in v0.0.3
+
+- **Home** shows upload and download activity together. You can switch chain nodes, pick a regional helper and start an update from the same screen.
+- **Disconnect** cancels queued attempts during startup. Android checks the final connection state if it misses the last notification.
+- **New profiles** enable the HTTP proxy on loopback port `18643` alongside TUN where supported. The default MASQUE connection count is three.
+- **Endpoint subscriptions** keep your edits when an older refresh finishes. Deleting a subscription stops its active latency test.
+- **Linux** deb and RPM packages install a dedicated Voidline service. **Windows** retries settings saves when a file is briefly locked.
 
 ## Screens
 
@@ -141,7 +143,7 @@ flowchart LR
 
 ## Download
 
-**v0.0.3 (in development)** — Home shows upload and download charts together. Choose an exit or start an update from Home. Disconnect also cancels queued connection attempts.
+This guide covers **v0.0.3**. Check the [latest published release](https://github.com/kismetpro/Voidline/releases/latest) for the available version, installers and verification files.
 
 | Platform | Minimum system | Package |
 | --- | --- | --- |
@@ -167,8 +169,9 @@ Windows x64 requires a CPU supporting **x86-64-v2**; ARM64 Windows uses the nati
 ## Quick start
 
 1. Install a [verified official package](docs/INSTALLATION.md#verify-before-installing) and open Voidline.
-2. Complete the first-run permissions and terms steps, then register a Consumer WARP® account, optionally with a WARP License Key, or import a `config.json` made by Voidline or another compatible WARP client. If setup was interrupted, check the saved result before registering or importing again.
-3. Open **Proxy**. Turn on **TUN** (or **VPN** on Android; on macOS, install the background service in setup or Settings first) under **Device traffic** as needed; turn on **SOCKS5 proxy** or **HTTP proxy** at the top of its section, then connect from **Home**.
+2. Complete setup, then register a Consumer WARP® account or [import a compatible `config.json`](docs/CONFIG_IMPORT_EXPORT.md). You can add a WARP License Key during registration. If setup was interrupted, check for a saved account before trying again.
+3. Open **Settings → Proxy & routing → Proxy**. For device traffic, enable **TUN** (**VPN** on Android). On macOS, install the background service first. For a single app, turn off TUN and enable the proxy that app supports.
+4. Select **Connect** on **Home**. If you chose a local proxy, set the app's HTTP proxy to `127.0.0.1:18643` or its SOCKS5 proxy to `127.0.0.1:1080`. Use your own port if you changed it.
 
 Android setup requests only optional notifications. VPN authorization is requested when connecting with VPN output and may disconnect another VPN; proxy-only connections do not request it. These switches take effect immediately; listener address and port edits require **Apply changes**.
 
@@ -179,7 +182,19 @@ Android setup requests only optional notifications. VPN authorization is request
 | HTTP proxy | Give compatible applications a local HTTP proxy, including HTTPS through CONNECT. |
 | System proxy (Windows/Linux; macOS with background service) | Point Windows, GNOME/KDE/Cinnamon/DDE or macOS (when the background service is installed) proxy settings at Voidline's HTTP proxy; HTTP output must be enabled. |
 
-The local HTTP proxy and VPN/TUN (on Windows, Linux, Android, and macOS once its background service is installed) are enabled by default; SOCKS5 and the system proxy are off by default. Enabled outputs share one WARP connection and can run together. Turning off every output keeps the WARP connection open, but no app traffic uses it. Each account stores its own credentials; only one account connects at a time. Network settings are shared by all accounts.
+SOCKS5 and the system proxy are off by default. Turning off every output keeps the WARP session open without routing app traffic through it. Accounts have separate credentials and share network settings. Only one account connects at a time.
+
+### Choose an exit
+
+Select the exit below the connection status on **Home** or press **Ctrl+L** (**⌘L** on macOS). A change while connected starts a new connection. While disconnected, Voidline saves the choice for your next connection.
+
+| Choice | Who carries traffic after setup? | When to use it |
+| --- | --- | --- |
+| Default WARP | Cloudflare | Let WARP choose the exit automatically. |
+| [WARP exit region](docs/WARP_EXIT_REGION.md) | Cloudflare | Request a country using a temporary setup server. The helper disconnects before app traffic starts. |
+| [Chain proxy](docs/CHAIN_PROXY.md) | Cloudflare and the selected exit provider | Route traffic through a specific VPN, Tor exit or proxy for the session. |
+
+Regional selection uses HTTP/3. Voidline checks the resulting country and retries with another helper if it differs. A requested country is not guaranteed. Explicit direct rules use your current network in all three modes.
 
 ## Features
 
@@ -249,7 +264,7 @@ are outside this release's scope.
 
 In Advanced network settings, Zero Trust accounts can opt into private CIDRs and per-domain DNS for outbound access. Incoming WARP-to-WARP connections are off by default. Enable them separately on each receiving device for the selected Zero Trust account.
 
-On desktop, Settings → [Cloudflare Tunnel](docs/CLOUDFLARE_TUNNEL.md) lets you share a private network or website. Before the first start, choose **Download signed connector** on that page. Sharing is off by default and stops when you quit.
+On desktop, open **Settings → Proxy & routing → [Cloudflare Tunnel](docs/CLOUDFLARE_TUNNEL.md)** to share a private network or website. Choose **Download signed connector** or **Import signed connector** with a signed `.utb` file for your exact app version, operating system and CPU. Repeat after updating Voidline. Sharing is off by default and stops when you quit.
 
 ### macOS
 
