@@ -3148,20 +3148,42 @@ async fn fail_startup(
     stage: &'static str,
     startup: WindowsVpnError,
 ) -> WindowsVpnError {
+    if resuming {
+        // Before ResumeTunnel succeeds we own no packet session. After the
+        // liveness lease is established its EOF owns detach on the Agent.
+        return startup;
+    }
+    fail_unleased_session(agent, operation_id, false, stage, startup).await
+}
+
+async fn fail_unleased_session(
+    agent: &WindowsAgentClient,
+    operation_id: Uuid,
+    resuming: bool,
+    stage: &'static str,
+    startup: WindowsVpnError,
+) -> WindowsVpnError {
     // Keep the FIRST failure even if cleanup times out or fails. These codes
     // are allowlisted constants, not remote messages, addresses or identities.
     tracing::warn!(
         reason_code = stage,
         error_code = startup.diagnostic_code(),
-        "Windows VPN startup failed; attempting rollback"
+        "Windows VPN startup failed; attempting cleanup"
     );
-    match abort_startup(agent, operation_id, resuming, stage).await {
+    let cleanup = if resuming {
+        // ResumeTunnel already attached the pump. Without a liveness lease
+        // there is no EOF to retire it. Keep the active routes and WFP rules.
+        agent.close_packet_session(operation_id).await.map(|_| ())
+    } else {
+        rollback_startup(agent, operation_id, stage).await
+    };
+    match cleanup {
         Ok(()) => startup,
         Err(recovery) => {
             tracing::warn!(
                 reason_code = stage,
                 error_code = recovery.diagnostic_code(),
-                "Windows VPN startup rollback remains incomplete"
+                "Windows VPN startup cleanup remains incomplete"
             );
             WindowsVpnError::StartupAndRecovery {
                 stage,
@@ -3169,21 +3191,6 @@ async fn fail_startup(
                 recovery: Box::new(recovery),
             }
         }
-    }
-}
-
-async fn abort_startup(
-    agent: &WindowsAgentClient,
-    operation_id: Uuid,
-    resuming: bool,
-    reason: &'static str,
-) -> Result<(), WindowsVpnError> {
-    if resuming {
-        // Persistent WFP/routes deliberately remain fail-closed. A later
-        // authenticated retry can reattach without exposing physical traffic.
-        Ok(())
-    } else {
-        rollback_startup(agent, operation_id, reason).await
     }
 }
 
@@ -3260,7 +3267,7 @@ async fn bind_agent_session(
         Ok(mapping) => Arc::new(mapping),
         Err(error) => {
             tunnel.detach_tun();
-            let error = fail_startup(
+            let error = fail_unleased_session(
                 &agent,
                 operation_id,
                 resuming,
@@ -3275,10 +3282,8 @@ async fn bind_agent_session(
     if let Err(error) = agent.install_lan_blocks(operation_id, profile).await {
         mapping.signal_shutdown();
         tunnel.detach_tun();
-        if resuming {
-            let _ = agent.close_packet_session(operation_id).await;
-        }
-        let error = fail_startup(&agent, operation_id, resuming, "LAN_POLICY_FAILED", error).await;
+        let error =
+            fail_unleased_session(&agent, operation_id, resuming, "LAN_POLICY_FAILED", error).await;
         return Err((tunnel, error));
     }
     let lifetime = CancellationToken::new();
@@ -3317,7 +3322,7 @@ async fn bind_agent_session(
             cancellation.cancel();
             stop_tasks(&mut tasks).await;
             tunnel.detach_tun();
-            let error = fail_startup(
+            let error = fail_unleased_session(
                 &agent,
                 operation_id,
                 resuming,
@@ -4559,7 +4564,8 @@ impl WindowsAgentClient {
                 if matches!(
                     agent_v1::AgentPhase::try_from(state.phase),
                     Ok(agent_v1::AgentPhase::Active | agent_v1::AgentPhase::Prepared)
-                ) && state.operation_id == operation_id.to_string() =>
+                ) && state.operation_id == operation_id.to_string()
+                    && !state.packet_session_active =>
             {
                 Ok(state)
             }
@@ -5437,7 +5443,7 @@ pub(crate) enum WindowsVpnError {
     InvalidPhysicalNetworkInfo,
     #[error("the selected physical network has no usable DNS server for Split DNS")]
     PhysicalDnsUnavailable,
-    #[error("Windows VPN startup failed ({stage}: {primary_code}); rollback also failed ({recovery_code}); network recovery is required",
+    #[error("Windows VPN startup failed ({stage}: {primary_code}); cleanup also failed ({recovery_code}); network recovery is required",
         primary_code = .startup.diagnostic_code(), recovery_code = .recovery.diagnostic_code())]
     StartupAndRecovery {
         stage: &'static str,
@@ -6057,6 +6063,60 @@ mod tests {
             WindowsVpnError::Transport(TransportError::ConnectTimeout)
         ));
         assert!(task.await.unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn unleased_resume_closes_only_its_packet_session_and_keeps_both_failures() {
+        let operation = Uuid::parse_str("00000000-0000-4000-8000-000000000001").unwrap();
+        let profile = Uuid::new_v4();
+        for still_attached in [false, true] {
+            let mut closed = recovery_state_response(agent_v1::AgentPhase::Active);
+            let Some(agent_response::Payload::State(state)) = closed.payload.as_mut() else {
+                unreachable!()
+            };
+            state.packet_session_active = still_attached;
+            let resumed = AgentResponse {
+                payload: Some(agent_response::Payload::PacketSession(PacketSessionHandles {
+                    layout_version: PACKET_RING_LAYOUT_VERSION + 1,
+                    ..Default::default()
+                })),
+                ..Default::default()
+            };
+            let (client, task) = scripted_recovery_client(vec![resumed, closed]);
+            let handles = client.resume_tunnel(operation, profile).await.unwrap();
+            let Err(mapping_error) = PacketSessionMapping::attach(handles) else {
+                panic!("incompatible packet layout accepted")
+            };
+            let error = fail_unleased_session(
+                &client,
+                operation,
+                true,
+                "PACKET_MAPPING_FAILED",
+                mapping_error,
+            )
+            .await;
+            let primary = if still_attached {
+                let WindowsVpnError::StartupAndRecovery {
+                    startup, recovery, ..
+                } = error
+                else {
+                    panic!("unconfirmed close must surface both failures")
+                };
+                assert!(matches!(*recovery, WindowsVpnError::UnexpectedAgentPhase(_)));
+                *startup
+            } else {
+                error
+            };
+            assert!(matches!(primary, WindowsVpnError::PacketLayoutVersion(_)));
+            assert!(matches!(
+                task.await.unwrap().as_slice(),
+                [
+                    agent_request::Payload::ResumeTunnel(resume),
+                    agent_request::Payload::ClosePacketSession(close)
+                ] if resume.operation_id == operation.to_string()
+                    && close.operation_id == resume.operation_id
+            ));
+        }
     }
 
     #[test]
