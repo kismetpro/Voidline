@@ -446,10 +446,32 @@ mod tests {
         task: tokio::task::JoinHandle<io::Result<()>>,
     }
 
-    fn start<F: TunFraming>(framing: F, upload_capacity: usize) -> Fixture {
+    fn burst_pair() -> (UnixDatagram, UnixDatagram) {
         let (fd, peer) = UnixDatagram::pair().unwrap();
+        // Darwin accounts for mbuf overhead as well as payload. Queue a full
+        // burst before the pump runs so only the transport bounds admission.
+        #[cfg(target_os = "macos")]
+        for socket in [&fd, &peer] {
+            let bytes: libc::c_int = 128 * 1024;
+            // SAFETY: both sockets are live and bytes is a correctly sized int.
+            let result = unsafe {
+                libc::setsockopt(
+                    socket.as_raw_fd(),
+                    libc::SOL_SOCKET,
+                    libc::SO_RCVBUF,
+                    std::ptr::from_ref(&bytes).cast(),
+                    size_of_val(&bytes) as libc::socklen_t,
+                )
+            };
+            assert_eq!(result, 0, "{}", io::Error::last_os_error());
+        }
         fd.set_nonblocking(true).unwrap();
         peer.set_nonblocking(true).unwrap();
+        (fd, peer)
+    }
+
+    fn start<F: TunFraming>(framing: F, upload_capacity: usize) -> Fixture {
+        let (fd, peer) = burst_pair();
         let peer = tokio::net::UnixDatagram::from_std(peer).unwrap();
         let (upload, uploaded) = mpsc::channel(upload_capacity);
         let (download, receive) = mpsc::channel(64);
@@ -574,9 +596,7 @@ mod tests {
 
     #[tokio::test]
     async fn reads_drain_the_device_while_an_upload_batch_awaits_admission() {
-        let (fd, peer) = UnixDatagram::pair().unwrap();
-        fd.set_nonblocking(true).unwrap();
-        peer.set_nonblocking(true).unwrap();
+        let (fd, peer) = burst_pair();
         let observer = fd.try_clone().unwrap();
         let (upload, mut uploaded) = mpsc::channel(1);
         let (_download, receive) = mpsc::channel(1);
