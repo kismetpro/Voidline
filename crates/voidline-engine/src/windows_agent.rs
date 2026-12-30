@@ -3582,9 +3582,15 @@ fn report_pump_failure(
     cancellation: &CancellationToken,
     pump_failure: WindowsPumpFailure,
 ) {
-    if failure.borrow().is_none() {
-        failure.send_replace(Some(pump_failure));
-    }
+    // The blocking waiter, transport and liveness tasks can fail together.
+    // Publish only the first cause, under the same lock as the empty check.
+    failure.send_if_modified(|first| {
+        if first.is_some() {
+            return false;
+        }
+        *first = Some(pump_failure);
+        true
+    });
     cancellation.cancel();
 }
 
@@ -8090,6 +8096,20 @@ mod tests {
         assert_ne!(
             saturated.failure.code,
             TransportFailureCode::AgentUnreachable
+        );
+
+        let (failure, mut observed) = watch::channel(None);
+        let transport = CancellationToken::new();
+        let liveness = CancellationToken::new();
+        report_pump_failure(&failure, &transport, closed);
+        assert!(observed.has_changed().unwrap());
+        observed.borrow_and_update();
+        report_pump_failure(&failure, &liveness, WindowsPumpFailure::agent("EOF"));
+        assert!(transport.is_cancelled() && liveness.is_cancelled());
+        assert!(!observed.has_changed().unwrap());
+        assert_eq!(
+            observed.borrow().as_ref().unwrap().failure.code,
+            TransportFailureCode::H3ConnectionClosed
         );
     }
 
