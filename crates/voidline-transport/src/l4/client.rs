@@ -155,6 +155,14 @@ fn next_session_index(sessions: &[Session], cursor: &mut usize) -> Option<usize>
     None
 }
 
+fn ready_primary(sessions: &[Session], required: usize) -> Option<&Session> {
+    // A winning actor can close or receive GOAWAY before the supervisor runs.
+    // Select the primary and check startup capacity in the same pass.
+    let mut admitting = sessions.iter().filter(|session| session.admitting());
+    let primary = admitting.next()?;
+    (1 + admitting.count() >= required).then_some(primary)
+}
+
 async fn stop_sessions(sessions: &mut Vec<Session>) {
     for session in sessions.drain(..) {
         session.shutdown().await;
@@ -602,9 +610,9 @@ impl Supervisor {
                             session.epoch = session_sequence;
                             session.handle.epoch.store(session.epoch, Ordering::Release);
                             sessions.push(session);
-                            if self.startup.is_none() { reconnects = reconnects.saturating_add(1); }
-                            if self.startup.is_none() || sessions.iter().filter(|s| s.admitting()).count() == requested {
-                                let primary = sessions.iter().find(|s| s.admitting()).expect("new member is active");
+                            let required = if self.startup.is_some() { requested } else { 1 };
+                            if let Some(primary) = ready_primary(&sessions, required) {
+                                if self.startup.is_none() { reconnects = reconnects.saturating_add(1); }
                                 let path = warp_path(&self.profile, Transport::Http3, primary.family);
                                 self.health.send_replace(RuntimeHealth::Connected { path, reconnect_count: reconnects });
                                 if let Some(startup) = self.startup.take() { let _ = startup.send(Ok(())); }
@@ -1117,5 +1125,43 @@ async fn wait_migration(
             crate::MigrationReasonCode::Unsupported,
         )),
         None => std::future::pending().await,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn reconnect_needs_an_admitting_primary_even_after_winning_the_race() {
+        let metrics = Arc::new(L4Metrics::default());
+        let budget = Arc::new(BufferBudget::new(1 << 20, metrics.clone(), Arc::default()));
+        let actor = || L4Actor::new(budget.clone(), metrics.clone(), Arc::default());
+        let first = actor();
+        let second = actor();
+        let member = |actor: &L4Actor, family| Session {
+            epoch: 1,
+            tunnel: crate::h3::regression_tests::scripted_tunnel().0,
+            handle: actor.handle.clone(),
+            family,
+            generation: None,
+        };
+        let mut sessions = vec![
+            member(&first, AddressFamily::Ipv4),
+            member(&second, AddressFamily::Ipv6),
+        ];
+        assert_eq!(
+            ready_primary(&sessions, 2).unwrap().family,
+            AddressFamily::Ipv4
+        );
+        first.handle.draining.store(true, Ordering::Release);
+        assert!(ready_primary(&sessions, 2).is_none());
+        assert_eq!(
+            ready_primary(&sessions, 1).unwrap().family,
+            AddressFamily::Ipv6
+        );
+        drop(second);
+        assert!(ready_primary(&sessions, 1).is_none());
+        stop_sessions(&mut sessions).await;
     }
 }
