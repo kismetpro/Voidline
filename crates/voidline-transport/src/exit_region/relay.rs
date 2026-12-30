@@ -69,16 +69,20 @@ impl Setup {
             .saturating_duration_since(Instant::now())
             .saturating_sub(Duration::from_secs(8))
             .min(Duration::from_secs(3));
-        let country = tokio::time::timeout(
-            budget,
-            Box::pin(probe::helper_country(&self.helper, cancel)),
-        )
-        .await
-        .ok()
-        .flatten()
-        .unwrap_or_default();
+        // A zero-duration timeout would still poll the probe and start a dial.
+        let country = if budget.is_zero() {
+            None
+        } else {
+            tokio::time::timeout(
+                budget,
+                Box::pin(probe::helper_country(&self.helper, cancel)),
+            )
+            .await
+            .ok()
+            .flatten()
+        };
         check.measured.cancel();
-        Some(country)
+        Some(country.unwrap_or_default())
     }
 
     pub(crate) fn permits(&self, peer: SocketAddr) -> bool {
@@ -272,5 +276,49 @@ impl Relay {
         }
         self.wait_for_switch(cancel).await?;
         Ok(None)
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn manual_observation_reserves_the_last_eight_seconds_for_switching() {
+    use crate::netstack::RuntimeHealth;
+    use crate::tcp::{FlowClass, TcpDialer};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    struct Probes(AtomicUsize);
+
+    #[async_trait::async_trait]
+    impl TcpDialer for Probes {
+        async fn connect(
+            &self,
+            _: TcpTarget,
+            _: Instant,
+            _: &CancellationToken,
+            _: FlowClass,
+        ) -> Result<TcpStream, DialError> {
+            self.0.fetch_add(1, Ordering::Relaxed);
+            Err(DialError::Closed)
+        }
+    }
+
+    let cancel = CancellationToken::new();
+    let probes = Arc::new(Probes(AtomicUsize::new(0)));
+    let (_health, receiver) = tokio::sync::watch::channel(RuntimeHealth::Connected {
+        path: crate::netstack::warp_path(
+            &Profile::default(),
+            voidline_core::Transport::Http3,
+            AddressFamily::Ipv4,
+        ),
+        reconnect_count: 0,
+    });
+    let network = InternalNetwork::for_streams(probes.clone(), receiver, cancel.clone());
+    for (remaining, expected) in [(8, 0), (9, 1)] {
+        let setup = Setup::new(Helper::Tunnel(Box::new(network.clone()), None), true);
+        let check = setup.observation.as_ref().unwrap();
+        check.accepted.notify_one();
+        let deadline = Instant::now() + Duration::from_secs(remaining);
+        assert_eq!(setup.observe(deadline, &cancel).await, Some(String::new()));
+        assert!(check.measured.is_cancelled());
+        assert_eq!(probes.0.load(Ordering::Relaxed), expected);
     }
 }
