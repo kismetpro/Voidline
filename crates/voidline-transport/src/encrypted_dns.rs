@@ -821,9 +821,8 @@ impl EncryptedResolver {
                     self.ensure_current(context)?;
                     Err(DirectDnsError::NetworkChanged)
                 },
-                result = timeout_at(context.deadline, self.query_with_retry(query, context, &epoch)) => {
-                    result.map_err(|_| DirectDnsError::Timeout)?
-                }
+                _ = tokio::time::sleep_until(context.deadline) => Err(DirectDnsError::Timeout),
+                result = self.query_with_retry(query, context, &epoch) => result,
             }
         }.await;
         if !direct && let Err(error) = &result {
