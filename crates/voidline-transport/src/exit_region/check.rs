@@ -28,6 +28,8 @@ pub(crate) struct ExitCheck {
 struct Helpers {
     /// Opened the running carrier. Never logged, reported or stored.
     current: Option<String>,
+    /// Admission precedes the pump. Earlier paths belong to another helper.
+    first_carrier: u64,
     /// Led to another country since the last verified exit.
     wrong: HashSet<String>,
 }
@@ -55,7 +57,9 @@ impl ExitCheck {
     }
 
     pub(super) fn admitted(&self, helper: Option<String>) {
-        self.helpers().current = helper;
+        let mut helpers = self.helpers();
+        helpers.first_carrier = *self.carrier.borrow() + 1;
+        helpers.current = helper;
     }
 
     /// Called by the pump whenever a path starts to carry traffic.
@@ -75,24 +79,38 @@ impl ExitCheck {
         let _ = rejected.wait_for(|rejected| *rejected == carrier).await;
     }
 
-    fn verify(&self) {
-        self.helpers().wrong.clear();
+    fn report(&self, carrier: u64, telemetry: &ConnectionTelemetry, country: Option<String>) {
+        // Serialize publication with admission and with a migration on the same helper.
+        let mut helpers = self.helpers();
+        let current = self.carrier.borrow();
+        if carrier < helpers.first_carrier || carrier != *current {
+            return;
+        }
+        if country.is_some() {
+            helpers.wrong.clear();
+        }
+        telemetry.set_region_exit(country);
     }
 
-    pub(crate) fn reject(&self, carrier: u64) {
+    fn reject(&self, carrier: u64) {
         {
             let mut helpers = self.helpers();
+            if carrier < helpers.first_carrier {
+                return;
+            }
             if let Some(helper) = helpers.current.take() {
                 helpers.wrong.insert(helper);
             }
         }
+        tracing::info!("WARP exit region differs from the chosen one; trying another way");
         self.rejected.send_replace(carrier);
     }
 
     #[cfg(test)]
     pub(crate) fn reject_helper(&self, helper: &str) {
-        self.admitted(Some(helper.into()));
-        self.reject(*self.carrier.borrow());
+        self.helpers().current = Some(helper.into());
+        let carrier = *self.carrier.borrow();
+        self.reject(carrier);
     }
 }
 
@@ -163,20 +181,18 @@ async fn look_up(
         };
         match (selection.settings.target_country(), country) {
             (Some(target), Some(country)) if country != target => {
-                tracing::info!("WARP exit region differs from the chosen one; trying another way");
                 selection.check.reject(carrier);
                 return;
             }
             // Cloudflare does not know this address. Ask again before giving up.
             (Some(_), None) => continue,
             (_, country) => {
-                selection.check.verify();
-                telemetry.set_region_exit(country);
+                selection.check.report(carrier, telemetry, country);
                 return;
             }
         }
     }
-    telemetry.set_region_exit(None);
+    selection.check.report(carrier, telemetry, None);
 }
 
 /// The country of a trace answered through WARP, if Cloudflare names one.
@@ -233,8 +249,44 @@ mod tests {
         check.rejected(first).await;
         assert_eq!(check.wrong(), HashSet::from(["first".to_owned()]));
         check.admitted(Some("second".into()));
-        check.verify();
+        let next = check.carry();
+        check.report(next, &ConnectionTelemetry::default(), Some("JP".into()));
         assert!(check.wrong().is_empty());
+    }
+
+    #[test]
+    fn late_lookups_cannot_change_a_replacement_exit_or_exclude_its_helper() {
+        let check = ExitCheck::default();
+        let telemetry = ConnectionTelemetry::default();
+        check.reject_helper("excluded");
+        check.admitted(Some("old".into()));
+        let old = check.carry();
+
+        let expires = Instant::now() + ROUND_LIMIT;
+        telemetry.begin_region_round(Some("JP"), 1, MAX_NODES, expires, Vec::new());
+        check.admitted(Some("replacement".into()));
+        telemetry.finish_region_round(Some("proton"));
+        // The previous lookup can finish before the new pump calls carry().
+        check.reject(old);
+        check.report(old, &telemetry, Some("JP".into()));
+        assert_eq!(check.wrong(), HashSet::from(["excluded".to_owned()]));
+        assert_eq!(telemetry.region_progress().unwrap().verified_country, "");
+
+        let new = check.carry();
+        check.reject(old);
+        check.reject(new);
+        assert!(check.wrong().contains("replacement"));
+        assert_eq!(*check.rejected.borrow(), new);
+
+        check.admitted(Some("last".into()));
+        let first_path = check.carry();
+        let migrated = check.carry();
+        check.report(first_path, &telemetry, Some("JP".into()));
+        assert!(check.wrong().contains("replacement"));
+        check.report(migrated, &telemetry, Some("JP".into()));
+        check.report(first_path, &telemetry, None);
+        assert!(check.wrong().is_empty());
+        assert_eq!(telemetry.region_progress().unwrap().verified_country, "JP");
     }
 
     use crate::netstack::RuntimeHealth;
