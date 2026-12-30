@@ -91,7 +91,7 @@ struct Trace {
     tls: rustls::ServerConfig,
     country: &'static str,
     ipv6: bool,
-    served: tokio::sync::oneshot::Sender<()>,
+    requested: tokio::sync::oneshot::Sender<()>,
     /// Holds the answer back until the test has seen the session run.
     answer: Arc<tokio::sync::Notify>,
 }
@@ -117,6 +117,8 @@ impl Trace {
         };
         assert!(request.contains(&format!("\r\nhost: {host}\r\n")));
         assert!(request.contains("\r\ncache-control: no-cache\r\n"));
+        // Admission tests withhold the answer even if a probe arrives too early.
+        self.requested.send(()).unwrap();
         self.answer.notified().await;
         let trace = format!("ip={ip}\nloc={}\nwarp=on\n", self.country);
         let response = format!(
@@ -125,7 +127,6 @@ impl Trace {
         );
         tls.write_all(response.as_bytes()).await.unwrap();
         tls.flush().await.unwrap();
-        self.served.send(()).unwrap();
         let _ = tls.shutdown().await;
     }
 }
@@ -432,7 +433,7 @@ async fn ipv6_h3_underlay_carries_target_h3_and_stops_before_admission() {
     let server_key = voidline_core::MasqueKeyPair::generate();
     let identity = fixture_identity(&client_key, &server_key);
     let remote = fixture_identity(&server_key, &client_key);
-    let (served, mut complete) = tokio::sync::oneshot::channel();
+    let (requested, mut probe) = tokio::sync::oneshot::channel();
     let _a = tokio_util::task::AbortOnDropHandle::new(tokio::spawn(single_peer(
         outer,
         remote.clone(),
@@ -447,7 +448,7 @@ async fn ipv6_h3_underlay_carries_target_h3_and_stops_before_admission() {
                 tls,
                 country: "US",
                 ipv6: false,
-                served,
+                requested,
                 answer: Arc::default(),
             }),
         ),
@@ -492,7 +493,7 @@ async fn ipv6_h3_underlay_carries_target_h3_and_stops_before_admission() {
         assert_eq!(accepted.source, "ipv6");
         assert!(accepted.is_alive());
         // Nothing was asked about the exit yet.
-        assert!(complete.try_recv().is_err());
+        assert!(probe.try_recv().is_err());
         accepted.shutdown().await;
     };
     tokio::time::timeout_at(
@@ -565,7 +566,7 @@ async fn serves_before_its_exit_is_known(route: Route, ipv6: bool) {
         if ipv6 {
             identity.assigned_ipv4 = Ipv4Addr::UNSPECIFIED;
         }
-        let (served, complete) = tokio::sync::oneshot::channel();
+        let (requested, probe) = tokio::sync::oneshot::channel();
         let answer = Arc::new(tokio::sync::Notify::new());
         let mut server = tokio_util::task::AbortOnDropHandle::new(tokio::spawn(peer(
             server,
@@ -575,7 +576,7 @@ async fn serves_before_its_exit_is_known(route: Route, ipv6: bool) {
                 tls,
                 country: "JP",
                 ipv6,
-                served,
+                requested,
                 answer: answer.clone(),
             },
             nested,
@@ -616,8 +617,8 @@ async fn serves_before_its_exit_is_known(route: Route, ipv6: bool) {
             (opened.source, &opened.sources[..]),
             (source, &[source][..])
         );
+        probe.await.expect("no HTTPS request on the direct path");
         answer.notify_one();
-        complete.await.expect("no HTTPS request on the direct path");
         progress
             .wait_for(|region| region.as_ref().unwrap().verified_country == "JP")
             .await
