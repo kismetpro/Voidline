@@ -75,6 +75,46 @@ fn preparation_returns_handles_exactly_once_and_publication_must_match_all_ids()
 }
 
 #[test]
+fn rejected_application_offers_release_all_transferred_handles() {
+    use crate::windows_agent::tests::assert_packet_events_released;
+
+    let expected = scope();
+    for invalid_id in [true, false] {
+        assert_packet_events_released(|handles: [u64; 4]| {
+            let mut reply = agent_v1::ApplicationIngress {
+                operation_id: expected.operation.to_string(),
+                session_id: expected.session.to_string(),
+                ingress_id: expected.id.to_string(),
+                network_generation: expected.agent_generation,
+                packet_session: Some(PacketSessionHandles {
+                    mapping_handle: handles[0],
+                    engine_to_agent_event_handle: handles[1],
+                    agent_to_engine_event_handle: handles[2],
+                    shutdown_event_handle: handles[3],
+                    layout_version: PACKET_RING_LAYOUT_VERSION,
+                    ring_capacity: DEFAULT_PACKET_RING_CAPACITY,
+                }),
+                published: false,
+                image_count: 2,
+            };
+            if invalid_id {
+                reply.ingress_id.clear();
+            } else {
+                reply.network_generation += 1;
+            }
+            let result = lease::Lease::accept_offer(
+                reply,
+                expected.service,
+                expected.operation,
+                expected.agent_generation,
+                expected.image_count,
+            );
+            assert!(matches!(result, Err(WindowsVpnError::ApplicationIngress)));
+        });
+    }
+}
+
+#[test]
 fn zero_generations_and_unknown_owners_never_create_an_authority() {
     let owner = Uuid::new_v4().to_string();
     let scope = scope();

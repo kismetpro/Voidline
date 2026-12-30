@@ -5248,8 +5248,19 @@ unsafe impl Send for PacketSessionMapping {}
 // atomic indices (no thread-affine interior mutability).
 unsafe impl Sync for PacketSessionMapping {}
 
-impl PacketSessionMapping {
-    fn attach(handles: PacketSessionHandles) -> Result<Self, WindowsVpnError> {
+// An authenticated offer transfers ownership before its enclosing reply is
+// validated. Keep the handles alive without mapping or signalling anything.
+struct PacketSessionOffer {
+    mapping: OwnedHandle,
+    engine_to_agent_event: OwnedHandle,
+    agent_to_engine_event: OwnedHandle,
+    shutdown_event: OwnedHandle,
+    ring_capacity: u32,
+    mapped_bytes: usize,
+}
+
+impl PacketSessionOffer {
+    fn take(handles: PacketSessionHandles) -> Result<Self, WindowsVpnError> {
         // The Agent has transferred all four handles. Take ownership of each
         // before any early return, even if a sibling handle is missing.
         let mapping = OwnedHandle::from_wire(handles.mapping_handle, "mapping");
@@ -5267,28 +5278,43 @@ impl PacketSessionMapping {
             return Err(WindowsVpnError::PacketLayoutVersion(handles.layout_version));
         }
         let mapped_bytes = SharedPacketRing::mapped_bytes(handles.ring_capacity)?;
-        let mapping = mapping?;
-        let engine_to_agent_event = engine_to_agent_event?;
-        let agent_to_engine_event = agent_to_engine_event?;
-        let shutdown_event = shutdown_event?;
+        Ok(Self {
+            mapping: mapping?,
+            engine_to_agent_event: engine_to_agent_event?,
+            agent_to_engine_event: agent_to_engine_event?,
+            shutdown_event: shutdown_event?,
+            ring_capacity: handles.ring_capacity,
+            mapped_bytes,
+        })
+    }
+
+    fn attach(self) -> Result<PacketSessionMapping, WindowsVpnError> {
+        let mapped_bytes = self.mapped_bytes;
         // SAFETY: the authenticated Agent duplicated a live mapping handle into
         // this process and declared a size checked by the shared layout.
-        let address = unsafe { MapViewOfFile(mapping.0, FILE_MAP_ALL_ACCESS, 0, 0, mapped_bytes) };
+        let address =
+            unsafe { MapViewOfFile(self.mapping.0, FILE_MAP_ALL_ACCESS, 0, 0, mapped_bytes) };
         let view = MappedView::new(address)?;
         // SAFETY: the view is page-aligned, remains owned by this object, and
         // was initialized by the matching Agent packet-ring implementation.
         let ring = unsafe { SharedPacketRing::attach(view.pointer(), mapped_bytes) }?;
-        if ring.capacity() != handles.ring_capacity {
+        if ring.capacity() != self.ring_capacity {
             return Err(WindowsVpnError::PacketCapacityMismatch);
         }
-        Ok(Self {
-            _mapping: mapping,
-            engine_to_agent_event,
-            agent_to_engine_event,
-            shutdown_event,
+        Ok(PacketSessionMapping {
+            _mapping: self.mapping,
+            engine_to_agent_event: self.engine_to_agent_event,
+            agent_to_engine_event: self.agent_to_engine_event,
+            shutdown_event: self.shutdown_event,
             view,
             ring,
         })
+    }
+}
+
+impl PacketSessionMapping {
+    fn attach(handles: PacketSessionHandles) -> Result<Self, WindowsVpnError> {
+        PacketSessionOffer::take(handles)?.attach()
     }
 
     fn ring(&self) -> SharedPacketRing {
@@ -5674,33 +5700,44 @@ mod tests {
 
     use tokio::net::windows::named_pipe::ServerOptions;
 
-    #[test]
-    fn rejected_packet_mapping_releases_later_handles() {
+    pub(super) fn assert_packet_events_released<const N: usize>(consume: impl FnOnce([u64; N])) {
         use windows_sys::Win32::System::Threading::{CreateEventW, EVENT_MODIFY_STATE, OpenEventW};
 
+        let names: [_; N] =
+            std::array::from_fn(|_| wide(&format!("Voidline-test-{}", Uuid::new_v4())));
+        consume(names.each_ref().map(|name| {
+            // SAFETY: each name is unique and NUL-terminated. The callback
+            // takes the sole handle, just as in a packet-session response.
+            let event = unsafe { CreateEventW(ptr::null(), 1, 0, name.as_ptr()) };
+            assert!(!event.is_null());
+            event as usize as u64
+        }));
+        for name in names {
+            // SAFETY: reopening by name avoids mistaking a recycled numeric
+            // handle for the original event. The name is still live.
+            let reopened = OwnedHandle(unsafe { OpenEventW(EVENT_MODIFY_STATE, 0, name.as_ptr()) });
+            let error = io::Error::last_os_error();
+            assert!(reopened.0.is_null());
+            assert_eq!(error.raw_os_error(), Some(ERROR_FILE_NOT_FOUND as i32));
+        }
+    }
+
+    #[test]
+    fn rejected_packet_mapping_releases_later_handles() {
         for (layout_version, ring_capacity) in [
             (PACKET_RING_LAYOUT_VERSION + 1, DEFAULT_PACKET_RING_CAPACITY),
             (PACKET_RING_LAYOUT_VERSION, 0),
             (PACKET_RING_LAYOUT_VERSION, DEFAULT_PACKET_RING_CAPACITY),
         ] {
-            let name = wide(&format!("Voidline-test-{}", Uuid::new_v4()));
-            // SAFETY: the name is unique and NUL-terminated. The sole handle
-            // is transferred to attach, just as in a packet-session response.
-            let event = unsafe { CreateEventW(ptr::null(), 1, 0, name.as_ptr()) };
-            assert!(!event.is_null());
-            let handles = PacketSessionHandles {
-                shutdown_event_handle: event as usize as u64,
-                layout_version,
-                ring_capacity,
-                ..Default::default()
-            };
-            assert!(PacketSessionMapping::attach(handles).is_err());
-            // SAFETY: the name is still live. Reopening by name avoids
-            // mistaking a recycled numeric handle for the original event.
-            let reopened = OwnedHandle(unsafe { OpenEventW(EVENT_MODIFY_STATE, 0, name.as_ptr()) });
-            let error = io::Error::last_os_error();
-            assert!(reopened.0.is_null());
-            assert_eq!(error.raw_os_error(), Some(ERROR_FILE_NOT_FOUND as i32));
+            assert_packet_events_released(|[shutdown_event_handle]: [u64; 1]| {
+                let handles = PacketSessionHandles {
+                    shutdown_event_handle,
+                    layout_version,
+                    ring_capacity,
+                    ..Default::default()
+                };
+                assert!(PacketSessionMapping::attach(handles).is_err());
+            });
         }
     }
 
