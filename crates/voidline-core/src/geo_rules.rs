@@ -123,13 +123,9 @@ pub fn validate_geo_direct_cache(profile: &Profile, cache_dir: &Path) -> Result<
         .map_err(|error| ConfigError::InvalidGeoDirectCountry(error.to_string()))?;
     let classifier =
         GeoClassifier::load_cached(cache_dir, &codes).map_err(|error| match error {
-            GeoError::MissingArtifact { country, .. } => {
+            GeoError::MissingArtifact { country, .. } | GeoError::InvalidCachedGeoIp(country) => {
                 ConfigError::GeoDirectCountryNotDownloaded(country.to_string())
             }
-            GeoError::InvalidGeoIp => codes
-                .first()
-                .map(|country| ConfigError::GeoDirectCountryNotDownloaded(country.to_string()))
-                .unwrap_or_else(|| ConfigError::GeoDirectCountryNotDownloaded(String::new())),
             other => ConfigError::GeoDirectCountryNotDownloaded(other.to_string()),
         })?;
     if profile.frontends.tunnel && !profile.uses_encrypted_warp_dns() {
@@ -357,6 +353,23 @@ mod tests {
             error,
             ConfigError::GeoDirectCountryNotDownloaded(_)
         ));
+    }
+
+    #[test]
+    fn corrupt_geoip_cache_reports_the_country_that_needs_repair() {
+        let directory = tempfile::tempdir().unwrap();
+        let cn = geoip_cache_path(directory.path(), &CountryCode::parse("CN").unwrap());
+        let us = geoip_cache_path(directory.path(), &CountryCode::parse("US").unwrap());
+        std::fs::create_dir_all(cn.parent().unwrap()).unwrap();
+        std::fs::write(cn, GEOIP_CN).unwrap();
+        std::fs::write(us, b"invalid").unwrap();
+
+        for countries in [["CN", "US"], ["US", "CN"]] {
+            assert_eq!(
+                validate_geo_direct_cache(&vpn_profile(&countries), directory.path()),
+                Err(ConfigError::GeoDirectCountryNotDownloaded("US".into()))
+            );
+        }
     }
 
     #[test]
