@@ -267,7 +267,7 @@ Resmi macOS paketleri (macOS 13 ve üzeri için Apple Silicon `arm64` ve Intel `
 | Port / SNI | `443` / `speed.cloudflare.com` |
 | Aktarım | Otomatik: HTTP/3, ardından HTTP/2 |
 | HTTP/3 tıkanıklık kontrolü | `cubic`; BBRv2, deneysel BBRv3 ve `reno` seçilebilir |
-| MASQUE çoklanmış bağlantı sayısı | `1`; HTTP/2 ve HTTP/3 / L4 için `1` ile `8` arasında elle yapılandırılabilir |
+| MASQUE çoklanmış bağlantı sayısı | `3`; HTTP/2 ve HTTP/3 / L4 için `1` ile `8` arasında elle yapılandırılabilir |
 | QUIC UDP soket arabellekleri | H3 ve L4 için Windows/Android'de gönderme ve alma için [2 MiB hedefi](docs/UDP_RECEIVE_BUFFER.md); gerçek kapasite işletim sistemine bağlıdır |
 | TUN MTU | `1280` |
 | Geri dönüş DNS'i | `1.1.1.1`, `2606:4700:4700::1111` |
@@ -283,7 +283,7 @@ Proxy adresi ve port düzenlemeleri uygulanana kadar taslaktır. Proxy DNS'i var
 
 Gelişmiş ayarları sıfırlamak varsayılanları taslağa yükler; bunları hemen uygulamaz.
 
-**Gelişmiş ağ ayarları → MASQUE çoklanmış bağlantı sayısı** içinde **1–8** (varsayılan **1**) girin, ardından **Değişiklikleri uygula** düğmesine basın. Değiştirilen bir sayı oturumu yeniden bağlar. Ayrı akışlar farklı MASQUE bağlantıları kullanır; her akış tek bir bağlantıda kalır. Ayar HTTP/2/HTTP/3 CONNECT-IP ve L4 (HTTP/3 TCP CONNECT) için geçerlidir. Bkz. [bağlantı davranışı](docs/NETWORK_SETTINGS.md#parallel-masque-connections).
+**Gelişmiş ağ ayarları → MASQUE çoklanmış bağlantı sayısı** içinde **1–8** (varsayılan **3**) girin, ardından **Değişiklikleri uygula** düğmesine basın. Değiştirilen bir sayı oturumu yeniden bağlar. Ayrı akışlar farklı MASQUE bağlantıları kullanır; her akış tek bir bağlantıda kalır. Ayar HTTP/2/HTTP/3 CONNECT-IP ve L4 (HTTP/3 TCP CONNECT) için geçerlidir. Bkz. [bağlantı davranışı](docs/NETWORK_SETTINGS.md#parallel-masque-connections).
 
 Gelişmiş ağ ayarlarında Otomatik seçeneği uygun hesap uç noktalarını yarıştırır; Özel seçeneği elle girilen adresleri korur. Port ve SNI düzenlenebilir kalır. Bkz. [otomatik uç noktalar](docs/NETWORK_SETTINGS.md#automatic-endpoints--自动选择端点).
 

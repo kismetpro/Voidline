@@ -269,7 +269,7 @@ Zero Trust 帳號可在進階網路設定中啟用私人 CIDR 和依網域分流
 | 連接埠 / SNI | `443` / `speed.cloudflare.com` |
 | 傳輸 | 自動：先 HTTP/3，再 HTTP/2 |
 | HTTP/3 擁塞控制 | `cubic`；可選擇 BBRv2、實驗性 BBRv3 和 `reno` |
-| MASQUE 多工連線數 | `1`；HTTP/2、HTTP/3 / L4 均可手動填寫 `1–8` |
+| MASQUE 多工連線數 | `3`；HTTP/2、HTTP/3 / L4 均可手動填寫 `1–8` |
 | QUIC UDP 收發緩衝 | Windows/Android 的 H3、L4 均以 [2 MiB 為目標](docs/UDP_RECEIVE_BUFFER.md)申請收發緩衝；實際容量由系統決定 |
 | TUN MTU | `1280` |
 | 備用 DNS | `1.1.1.1`、`2606:4700:4700::1111` |
@@ -285,7 +285,7 @@ Zero Trust 帳號可在進階網路設定中啟用私人 CIDR 和依網域分流
 
 進階設定中的重設只會填入預設值，仍需提交才會生效。
 
-開啟 **進階網路設定 → MASQUE 多工連線數**，填寫 **1–8**（預設 **1**），再按 **套用變更**。連線數變更會重新連線；不同流量會分配到不同 MASQUE 連線，同一條流量固定使用一條連線。該設定適用於 HTTP/2、HTTP/3 CONNECT-IP 和 L4（HTTP/3 TCP CONNECT）。詳見[連線行為](docs/NETWORK_SETTINGS.md#parallel-masque-connections)。
+開啟 **進階網路設定 → MASQUE 多工連線數**，填寫 **1–8**（預設 **3**），再按 **套用變更**。連線數變更會重新連線；不同流量會分配到不同 MASQUE 連線，同一條流量固定使用一條連線。該設定適用於 HTTP/2、HTTP/3 CONNECT-IP 和 L4（HTTP/3 TCP CONNECT）。詳見[連線行為](docs/NETWORK_SETTINGS.md#parallel-masque-connections)。
 
 進階網路設定的「自動選擇」會同時嘗試連線至帳戶可用的端點；「自訂」保留手動位址。連接埠和 SNI 在兩種模式均可修改。詳見[自動選擇端點](docs/NETWORK_SETTINGS.md#automatic-endpoints--自动选择端点)。
 
