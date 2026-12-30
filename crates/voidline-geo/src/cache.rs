@@ -170,12 +170,11 @@ impl ClassifierSources {
         };
         for source in self.countries {
             let country = source.country;
-            let set = GeoIpSet::from_v2ray_dat(&source.geoip, &country).map_err(|error| {
-                match error {
+            let set =
+                GeoIpSet::from_v2ray_dat(&source.geoip, &country).map_err(|error| match error {
                     GeoError::InvalidGeoIp => GeoError::InvalidCachedGeoIp(country.clone()),
                     other => other,
-                }
-            })?;
+                })?;
             geoip.insert(country.clone(), set);
             if let Some(sets) = global_sets.as_mut() {
                 if let Some(set) = sets.remove(&country) {
