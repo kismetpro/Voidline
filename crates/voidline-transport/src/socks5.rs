@@ -19,6 +19,7 @@ use ts_netstack_smoltcp::netcore::Channel;
 #[cfg(test)]
 use ts_netstack_smoltcp::netsock::UdpSocket as StackUdpSocket;
 use voidline_core::{OperatingMode, Profile, ProxyAuthCredentials};
+use zeroize::Zeroizing;
 
 use crate::dns::{CandidateResolution, Resolver};
 use crate::geo_direct::{
@@ -2167,11 +2168,12 @@ where
             "invalid SOCKS5 username/password request".to_owned(),
         ));
     }
-    let mut username = vec![0u8; username_len];
+    // Reads can fail or be cancelled after only part of a field arrives.
+    let mut username = Zeroizing::new(vec![0u8; username_len]);
     client.read_exact(&mut username).await?;
     let password_len = usize::from(client.read_u8().await?);
     if password_len == 0 {
-        username.fill(0);
+        drop(username);
         client
             .write_all(&[USERPASS_VERSION, USERPASS_FAILURE])
             .await?;
@@ -2179,11 +2181,11 @@ where
             "invalid SOCKS5 username/password request".to_owned(),
         ));
     }
-    let mut password = vec![0u8; password_len];
+    let mut password = Zeroizing::new(vec![0u8; password_len]);
     client.read_exact(&mut password).await?;
     let accepted = expected.matches(&username, &password);
-    username.fill(0);
-    password.fill(0);
+    drop(password);
+    drop(username);
     let status = if accepted {
         USERPASS_SUCCESS
     } else {
@@ -4480,6 +4482,27 @@ mod tests {
         client.read_exact(&mut reply).await.unwrap();
         assert_eq!(reply, [SOCKS_VERSION, AUTH_UNACCEPTABLE]);
         assert!(server.await.unwrap().is_err());
+    }
+
+    #[tokio::test]
+    async fn incomplete_userpass_fields_return_eof_without_a_status() {
+        let fixture = uuid::Uuid::new_v4().to_string();
+        let expected = ProxyAuthCredentials::parse("fixture", fixture.as_bytes()).unwrap();
+        for incomplete in [
+            &[USERPASS_VERSION, 2, 1][..],
+            &[USERPASS_VERSION, 1, 1],
+            &[USERPASS_VERSION, 1, 1, 2, 1],
+        ] {
+            let (mut client, mut server) = tokio::io::duplex(64);
+            client.write_all(incomplete).await.unwrap();
+            client.shutdown().await.unwrap();
+            assert!(matches!(
+                negotiate_userpass(&mut server, &expected).await,
+                Err(TransportError::Io(error)) if error.kind() == std::io::ErrorKind::UnexpectedEof
+            ));
+            drop(server);
+            assert_eq!(client.read(&mut [0; 2]).await.unwrap(), 0);
+        }
     }
 
     #[tokio::test]
