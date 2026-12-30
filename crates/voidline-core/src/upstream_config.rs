@@ -260,14 +260,15 @@ impl UpstreamConfigImport {
 
 #[derive(Deserialize)]
 struct UpstreamEnvelope {
+    // Serde can reject a later field before the envelope's Drop can run.
     #[serde(default)]
-    private_key: String,
+    private_key: Zeroizing<String>,
     #[serde(default)]
     endpoint_pub_key: String,
     #[serde(default)]
-    id: String,
+    id: Zeroizing<String>,
     #[serde(default)]
-    access_token: String,
+    access_token: Zeroizing<String>,
     #[serde(default)]
     ipv4: String,
     #[serde(default)]
@@ -326,8 +327,8 @@ impl UpstreamEnvelope {
         Ok(UpstreamConfigImport {
             key_pair,
             endpoint_pin,
-            device_id: Zeroizing::new(std::mem::take(&mut self.id)),
-            access_token: Zeroizing::new(std::mem::take(&mut self.access_token)),
+            device_id: std::mem::take(&mut self.id),
+            access_token: std::mem::take(&mut self.access_token),
             assigned_ipv4,
             assigned_ipv6,
             declared,
@@ -338,10 +339,7 @@ impl UpstreamEnvelope {
     }
 
     fn zeroize_secrets(&mut self) {
-        self.private_key.zeroize();
         self.endpoint_pub_key.zeroize();
-        self.id.zeroize();
-        self.access_token.zeroize();
         self.ipv4.zeroize();
         self.ipv6.zeroize();
         if let Some(value) = &mut self.endpoint_v4 {
@@ -815,6 +813,16 @@ mod tests {
         }
         // Surrounding whitespace is fine.
         assert!(UpstreamConfigImport::parse(format!("\n  {valid}\n").as_bytes()).is_ok());
+    }
+
+    #[test]
+    fn credential_fields_are_protected_before_the_envelope_is_complete() {
+        fn requires_zeroize_on_drop(_: &impl zeroize::ZeroizeOnDrop) {}
+
+        let envelope: UpstreamEnvelope = serde_json::from_value(document(&material())).unwrap();
+        requires_zeroize_on_drop(&envelope.private_key);
+        requires_zeroize_on_drop(&envelope.id);
+        requires_zeroize_on_drop(&envelope.access_token);
     }
 
     #[test]
