@@ -80,7 +80,7 @@ fn oversized_version_one_records_remain_readable_but_cannot_be_rewritten() {
             .rename(summary.id, summary.edit_revision, "New name")
             .is_err()
     );
-    assert_eq!(std::fs::read(&path).unwrap(), historical);
+    assert!(std::fs::read(&path).unwrap() == historical);
     store
         .remove(summary.id, summary.edit_revision, &[])
         .unwrap();

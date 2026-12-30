@@ -63,7 +63,7 @@ fn warp_source_and_endpoint_override_leave_credentials_and_revision_unchanged() 
     assert_eq!(wg.endpoint, selection.endpoint_override.clone().unwrap());
     let (persisted, _, stored) = store.load(&selection).unwrap();
     assert_eq!(persisted, summary);
-    assert_eq!(stored.configuration, secrets().configuration);
+    assert!(stored.configuration == secrets().configuration);
     let mut wrong_source = selection.clone();
     wrong_source.source = ChainSource::WireguardCustom;
     assert!(wrong_source.validate().is_err());

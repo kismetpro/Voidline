@@ -29,7 +29,8 @@ fn the_oracle_file_parses_with_its_endpoints() {
     let identity = imported
         .into_identity(IdentityProvider::Consumer, None)
         .unwrap();
-    assert_eq!(identity.device_id(), "00000000-0000-0000-0000-000000000001");
+    let expected_device_id = "00000000-0000-0000-0000-000000000001";
+    assert!(identity.device_id() == expected_device_id);
     assert_eq!(
         identity.access_token(),
         "00000000-0000-0000-0000-000000000002"
@@ -51,9 +52,8 @@ fn exporting_the_parsed_oracle_file_reproduces_it_byte_for_byte() {
     let exported = identity
         .to_upstream_config_json(&UpstreamEndpoints::consumer_default())
         .unwrap();
-    assert_eq!(
-        exported.as_bytes(),
-        ORACLE_CONFIG,
+    assert!(
+        exported.as_bytes() == ORACLE_CONFIG,
         "exported bytes differ from the Go oracle's SaveConfig output"
     );
 }
