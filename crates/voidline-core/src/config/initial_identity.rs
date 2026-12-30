@@ -132,15 +132,48 @@ impl AppConfig {
                     && operation.phase == InitialIdentityPhase::Pending
             })
             .ok_or(ConfigError::InvalidInitialIdentityOperation)?;
-        operation.phase = phase;
-        operation.error_code = error_code;
-        operation.validate()
+        let finished = InitialIdentityOperation {
+            phase,
+            error_code,
+            ..operation.clone()
+        };
+        finished.validate()?;
+        *operation = finished;
+        Ok(())
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn invalid_completion_preserves_the_pending_operation_for_retry() {
+        let mut config = AppConfig::default();
+        let profile = config.profiles[0].id;
+        let id = Uuid::new_v4();
+        let pending =
+            InitialIdentityOperation::new(id, profile, "register", None, Uuid::new_v4()).unwrap();
+        config.begin_initial_identity(pending.clone()).unwrap();
+        assert_eq!(
+            config.finish_initial_identity(
+                id,
+                profile,
+                InitialIdentityPhase::Failed,
+                Some("UNKNOWN_ERROR".into()),
+            ),
+            Err(ConfigError::InvalidInitialIdentityOperation)
+        );
+        assert_eq!(config.initial_identity_operation, Some(pending));
+        config
+            .finish_initial_identity(
+                id,
+                profile,
+                InitialIdentityPhase::Failed,
+                Some("REGISTRATION_FAILED".into()),
+            )
+            .unwrap();
+    }
 
     #[test]
     fn initial_intent_is_fixed_and_never_replayed_while_pending() {
