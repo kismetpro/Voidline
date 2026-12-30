@@ -75,3 +75,59 @@ impl Account {
         Self::new(DEFAULT_PROFILE_ID, "Default")
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config::{AppConfig, ConfigError, DEFAULT_DNS_V4};
+
+    #[test]
+    fn invalid_names_leave_accounts_available_for_retry() {
+        let mut config = AppConfig::default();
+        let id = Uuid::new_v4();
+        assert_eq!(
+            config.insert_account(id, "  ".into(), None),
+            Err(ConfigError::InvalidProfileName)
+        );
+        assert!(config.account(id).is_none());
+        config.insert_account(id, "Work".into(), None).unwrap();
+        assert_eq!(
+            config.rename_account(id, "界".repeat(65)),
+            Err(ConfigError::InvalidProfileName)
+        );
+        assert_eq!(config.account(id).unwrap().name, "Work");
+        config.rename_account(id, "界".repeat(64)).unwrap();
+        config.validate().unwrap();
+    }
+
+    #[test]
+    fn rejected_managed_endpoint_preserves_override_and_subscription() {
+        let mut config = AppConfig::default();
+        let id = DEFAULT_PROFILE_ID;
+        let registered = ManagedEndpointIps::from_endpoint(&config.network.endpoint);
+        config
+            .set_managed_endpoint_ips(id, registered.clone())
+            .unwrap();
+        let account = config.account_mut(id).unwrap();
+        account.zero_trust_endpoint_override = Some(ManagedEndpointIps {
+            ipv4: Ipv4Addr::new(192, 0, 2, 1),
+            ipv6: registered.ipv6,
+        });
+        account.zero_trust_subscription_id = Some(Uuid::new_v4());
+        config.validate().unwrap();
+        let before = config.clone();
+        let conflicting = ManagedEndpointIps {
+            ipv4: DEFAULT_DNS_V4,
+            ipv6: registered.ipv6,
+        };
+        assert_eq!(
+            config.set_managed_endpoint_ips(id, conflicting),
+            Err(ConfigError::VpnDnsServerBypassed(DEFAULT_DNS_V4.into()))
+        );
+        assert_eq!(config, before);
+        config.set_managed_endpoint_ips(id, registered).unwrap();
+        let account = config.account(id).unwrap();
+        assert!(account.zero_trust_endpoint_override.is_none());
+        assert!(account.zero_trust_subscription_id.is_none());
+    }
+}

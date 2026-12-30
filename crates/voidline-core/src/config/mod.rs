@@ -149,6 +149,14 @@ impl Default for AppConfig {
     }
 }
 
+fn validate_profile_name(name: &str) -> Result<(), ConfigError> {
+    let name = name.trim();
+    if name.is_empty() || name.chars().count() > 64 {
+        return Err(ConfigError::InvalidProfileName);
+    }
+    Ok(())
+}
+
 impl AppConfig {
     pub fn account(&self, id: Uuid) -> Option<&Account> {
         self.profiles.iter().find(|account| account.id == id)
@@ -227,6 +235,7 @@ impl AppConfig {
         let account = self
             .account_mut(id)
             .ok_or(ConfigError::MissingActiveProfile(id))?;
+        validate_profile_name(&name)?;
         account.name = name;
         self.runtime_profile(id)
             .ok_or(ConfigError::MissingActiveProfile(id))
@@ -342,19 +351,18 @@ impl AppConfig {
         if self.account(id).is_some() {
             return Err(ConfigError::DuplicateProfileId(id));
         }
-        self.profiles.push(Account {
-            id,
-            name,
+        let account = Account {
             managed_endpoint_ips,
-            zero_trust_endpoint_override: None,
-            zero_trust_subscription_id: None,
-            private_network: Default::default(),
-            mesh_inbound: false,
-        });
-        let profile = self
-            .runtime_profile(id)
-            .ok_or(ConfigError::MissingActiveProfile(id))?;
+            ..Account::new(id, name)
+        };
+        let tier = if account.managed_endpoint_ips.is_some() {
+            Some(EndpointPresetTier::ZeroTrust)
+        } else {
+            self.account_tier(id)
+        };
+        let profile = self.network.hydrate_for_tier(&account, tier);
         profile.validate()?;
+        self.profiles.push(account);
         Ok(profile)
     }
 
@@ -364,15 +372,21 @@ impl AppConfig {
         managed_endpoint_ips: ManagedEndpointIps,
     ) -> Result<Profile, ConfigError> {
         let account = self
-            .account_mut(id)
+            .profiles
+            .iter_mut()
+            .find(|account| account.id == id)
             .ok_or(ConfigError::MissingActiveProfile(id))?;
-        account.managed_endpoint_ips = Some(managed_endpoint_ips);
-        account.zero_trust_endpoint_override = None;
-        account.zero_trust_subscription_id = None;
+        let updated = Account {
+            managed_endpoint_ips: Some(managed_endpoint_ips),
+            zero_trust_endpoint_override: None,
+            zero_trust_subscription_id: None,
+            ..account.clone()
+        };
         let profile = self
-            .runtime_profile(id)
-            .ok_or(ConfigError::MissingActiveProfile(id))?;
+            .network
+            .hydrate_for_tier(&updated, Some(EndpointPresetTier::ZeroTrust));
         profile.validate()?;
+        *account = updated;
         Ok(profile)
     }
 
@@ -437,10 +451,7 @@ impl AppConfig {
             if !ids.insert(account.id) {
                 return Err(ConfigError::DuplicateProfileId(account.id));
             }
-            let name = account.name.trim();
-            if name.is_empty() || name.chars().count() > 64 {
-                return Err(ConfigError::InvalidProfileName);
-            }
+            validate_profile_name(&account.name)?;
             if (account.mesh_inbound || !account.private_network.is_empty())
                 && !self.is_zero_trust_account(account.id)
             {
@@ -815,10 +826,7 @@ impl Profile {
                 return Err(ConfigError::InvalidExitRegion);
             }
         }
-        let trimmed_name = self.name.trim();
-        if trimmed_name.is_empty() || trimmed_name.chars().count() > 64 {
-            return Err(ConfigError::InvalidProfileName);
-        }
+        validate_profile_name(&self.name)?;
         if !(1..=MAX_MASQUE_CONNECTIONS).contains(&self.masque_connections) {
             return Err(ConfigError::InvalidMasqueConnections(
                 self.masque_connections,
