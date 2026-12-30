@@ -6525,7 +6525,7 @@ dependencies = [
  "voidline-core",
  "voidline-ipc",
  "voidline-platform",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
  "winresource",
 ]
 
@@ -6582,7 +6582,7 @@ dependencies = [
  "uuid",
  "voidline-geo",
  "voidline-http-body",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
  "zeroize",
 ]
 
@@ -6618,7 +6618,7 @@ dependencies = [
  "voidline-macos-runtime",
  "voidline-platform",
  "voidline-transport",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
  "zeroize",
 ]
 
@@ -6639,7 +6639,7 @@ dependencies = [
  "thiserror 2.0.27",
  "tokio",
  "voidline-http-body",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -6718,7 +6718,7 @@ dependencies = [
  "thiserror 2.0.27",
  "tokio",
  "uuid",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
  "zeroize",
 ]
 
@@ -6784,7 +6784,7 @@ dependencies = [
  "voidline-platform",
  "voidline-protocol",
  "webpki-roots",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
  "zeroize",
 ]
 
@@ -6796,7 +6796,7 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.27",
  "voidline-platform",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
  "winresource",
 ]
 
@@ -6813,7 +6813,7 @@ dependencies = [
  "thiserror 2.0.27",
  "voidline-core",
  "voidline-platform",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
