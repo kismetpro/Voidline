@@ -304,7 +304,7 @@ pub fn parse_endpoint_pin_refresh_response(
     }
     let status = StatusCode::from_u16(status).map_err(|_| RegistrationError::InvalidApiResponse)?;
     if status != StatusCode::OK {
-        return Err(api_error(status, bytes));
+        return Err(api_error(status));
     }
     let enrollment = serde_json::from_slice::<AccountData>(bytes)
         .map_err(|_| RegistrationError::InvalidApiResponse)?;
@@ -620,7 +620,7 @@ impl ConsumerRegistrationClient {
             .await
             .map_err(|error| response_error_for_context(error_context, error))?;
         if status != StatusCode::OK {
-            return Err(api_error_for_context(error_context, status, &bytes));
+            return Err(api_error_for_context(error_context, status));
         }
         serde_json::from_slice(&bytes).map_err(|_| match error_context {
             ApiErrorContext::Consumer => RegistrationError::InvalidApiResponse,
@@ -649,7 +649,7 @@ impl ConsumerRegistrationClient {
         let response = self.send(request).await?;
         let (status, bytes) = bounded_response(response).await?;
         if status != StatusCode::OK {
-            return Err(api_error(status, &bytes));
+            return Err(api_error(status));
         }
         serde_json::from_slice(&bytes).map_err(|_| RegistrationError::InvalidApiResponse)
     }
@@ -677,9 +677,9 @@ impl ConsumerRegistrationClient {
                 .json(body);
         }
         let response = self.send(request).await?;
-        let (status, bytes) = bounded_response(response).await?;
+        let (status, _) = bounded_response(response).await?;
         if status != StatusCode::OK {
-            return Err(api_error(status, &bytes));
+            return Err(api_error(status));
         }
         Ok(())
     }
@@ -875,18 +875,6 @@ struct Interface {
 struct AssignedAddresses {
     v4: String,
     v6: String,
-}
-
-#[derive(Deserialize)]
-struct ApiErrorEnvelope {
-    #[serde(default)]
-    errors: Vec<ApiErrorItem>,
-}
-
-#[derive(Deserialize)]
-struct ApiErrorItem {
-    #[serde(default)]
-    message: String,
 }
 
 fn validate_options(options: &RegistrationOptions) -> Result<(), RegistrationError> {
@@ -1130,13 +1118,9 @@ fn response_error_for_context(
     }
 }
 
-fn api_error_for_context(
-    context: ApiErrorContext,
-    status: StatusCode,
-    bytes: &[u8],
-) -> RegistrationError {
+fn api_error_for_context(context: ApiErrorContext, status: StatusCode) -> RegistrationError {
     match context {
-        ApiErrorContext::Consumer => api_error(status, bytes),
+        ApiErrorContext::Consumer => api_error(status),
         ApiErrorContext::ZeroTrustLogin | ApiErrorContext::ZeroTrustEnrollment
             if status == StatusCode::UNAUTHORIZED =>
         {
@@ -1158,18 +1142,12 @@ fn api_error_for_context(
     }
 }
 
-fn api_error(status: StatusCode, bytes: &[u8]) -> RegistrationError {
-    let message = serde_json::from_slice::<ApiErrorEnvelope>(bytes)
-        .ok()
-        .and_then(|envelope| {
-            envelope
-                .errors
-                .into_iter()
-                .find_map(|error| (!error.message.trim().is_empty()).then_some(error.message))
-        })
-        .map(|message| message.chars().take(256).collect())
-        .unwrap_or_else(|| "Cloudflare registration request failed".to_owned());
-    RegistrationError::Api { status, message }
+fn api_error(status: StatusCode) -> RegistrationError {
+    // The engine forwards this error to the UI. Provider text may echo request data.
+    RegistrationError::Api {
+        status,
+        message: "Cloudflare registration request failed".to_owned(),
+    }
 }
 
 fn hex_lower(bytes: &[u8]) -> String {
@@ -1620,10 +1598,7 @@ mod tests {
             StatusCode::FORBIDDEN,
             StatusCode::NOT_FOUND,
         ] {
-            assert!(
-                api_error(status, b"{}").is_credential_rejection(),
-                "{status}"
-            );
+            assert!(api_error(status).is_credential_rejection(), "{status}");
         }
         for status in [
             StatusCode::BAD_REQUEST,
@@ -1633,10 +1608,7 @@ mod tests {
             StatusCode::BAD_GATEWAY,
             StatusCode::SERVICE_UNAVAILABLE,
         ] {
-            assert!(
-                !api_error(status, b"{}").is_credential_rejection(),
-                "{status}"
-            );
+            assert!(!api_error(status).is_credential_rejection(), "{status}");
         }
         assert!(!RegistrationError::InvalidApiResponse.is_credential_rejection());
         assert!(!RegistrationError::ApiResponseTooLarge.is_credential_rejection());
@@ -1915,38 +1887,61 @@ mod tests {
         server.await.unwrap();
     }
 
-    #[test]
-    fn zero_trust_http_errors_are_structured_without_response_text() {
-        let secret_body = br#"{"errors":[{"message":"assertion-for-test"}]}"#;
+    #[tokio::test]
+    async fn registration_errors_omit_provider_text_from_display_and_debug() {
+        let body = br#"{"errors":[{"message":"echoed-input-for-test"}]}"#;
+        let (client, primary, _fallback) = local_client().await;
+        let server = tokio::spawn(async move {
+            serve_api_response(&primary, Some(StatusCode::FORBIDDEN), body).await
+        });
+        let error = client
+            .account_status(&imported_identity())
+            .await
+            .unwrap_err();
+        server.await.unwrap();
+        let refresh = parse_endpoint_pin_refresh_response(403, body).unwrap_err();
+        for failure in [error, refresh] {
+            assert!(failure.is_credential_rejection());
+            assert!(failure.to_string().contains("403"));
+            assert!(!failure.to_string().contains("echoed-input-for-test"));
+            assert!(!format!("{failure:?}").contains("echoed-input-for-test"));
+        }
+    }
+
+    #[tokio::test]
+    async fn zero_trust_http_errors_are_structured_without_response_text() {
         assert!(matches!(
-            api_error_for_context(
-                ApiErrorContext::ZeroTrustLogin,
-                StatusCode::UNAUTHORIZED,
-                secret_body,
-            ),
+            api_error_for_context(ApiErrorContext::ZeroTrustLogin, StatusCode::UNAUTHORIZED),
             RegistrationError::ZeroTrustLoginExpired
         ));
         assert!(matches!(
-            api_error_for_context(
-                ApiErrorContext::ZeroTrustLogin,
-                StatusCode::FORBIDDEN,
-                secret_body,
-            ),
+            api_error_for_context(ApiErrorContext::ZeroTrustLogin, StatusCode::FORBIDDEN),
             RegistrationError::ZeroTrustLoginDenied
         ));
         assert!(matches!(
-            api_error_for_context(
-                ApiErrorContext::ZeroTrustEnrollment,
-                StatusCode::UNAUTHORIZED,
-                secret_body,
-            ),
+            api_error_for_context(ApiErrorContext::ZeroTrustEnrollment, StatusCode::UNAUTHORIZED),
             RegistrationError::ZeroTrustLoginExpired
         ));
-        let error = api_error_for_context(
-            ApiErrorContext::ZeroTrustEnrollment,
-            StatusCode::BAD_GATEWAY,
-            secret_body,
-        );
+        let (mut client, primary, _fallback) = local_client().await;
+        client.fallback_api_root = None;
+        let server = tokio::spawn(async move {
+            let body = br#"{"errors":[{"message":"assertion-for-test"}]}"#;
+            serve_api_response(&primary, Some(StatusCode::BAD_GATEWAY), body).await
+        });
+        let identity = imported_identity();
+        let Err(error) = client
+            .enroll(
+                identity.device_id(),
+                identity.access_token(),
+                &identity.key_pair.public_spki_der().unwrap(),
+                None,
+                ApiErrorContext::ZeroTrustEnrollment,
+            )
+            .await
+        else {
+            panic!("expected enrollment to fail");
+        };
+        server.await.unwrap();
         match &error {
             RegistrationError::ZeroTrustRegistrationFailed { stage, status } => {
                 assert_eq!(*stage, ZeroTrustRegistrationStage::MasqueEnrollment);
