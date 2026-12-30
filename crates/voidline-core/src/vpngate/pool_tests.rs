@@ -801,6 +801,7 @@ fn malformed_or_foreign_vpn_probes_are_dropped_without_rejecting_the_pool() {
     for (name, edit) in [
         ("attempts", json!({"attempts": null})),
         ("counts", json!({"successes": 11, "attempts": 10})),
+        ("verified without a successful pass", json!({"successes": 0})),
         ("success without time", json!({"last_success_at": null})),
     ] {
         let mut fixture = Fixture::new();
@@ -814,6 +815,7 @@ fn malformed_or_foreign_vpn_probes_are_dropped_without_rejecting_the_pool() {
         });
         let metadata = fixture.pool().nodes[0].summary().unwrap().pool.unwrap();
         assert!(metadata.sweep_probe.is_none(), "{name}");
+        assert_eq!(metadata.vpn_status, VpnProbeStatus::Unknown, "{name}");
     }
 }
 
