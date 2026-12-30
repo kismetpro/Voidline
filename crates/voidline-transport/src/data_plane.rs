@@ -3216,7 +3216,9 @@ mod tests {
         let ExitDriver::Proxy(driver) = &runtime.gate.as_ref().unwrap().driver else {
             panic!("expected proxy driver");
         };
-        driver.status.send_modify(|s| s.stage = GateStage::Connected);
+        driver
+            .status
+            .send_modify(|s| s.stage = GateStage::Connected);
         let active = runtime.gate_status();
         assert_eq!(active.stage, GateStage::Connected);
         assert!(active.network.is_some());
