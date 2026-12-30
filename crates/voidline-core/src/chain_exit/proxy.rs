@@ -44,6 +44,7 @@ pub struct ProxyProfile {
 pub(super) fn parse(
     source: ChainSource,
     secrets: &ImportSecrets,
+    input: ProfileInput,
 ) -> Result<ProxyProfile, ImportError> {
     let config = secrets
         .proxy
@@ -52,7 +53,7 @@ pub(super) fn parse(
     if !secrets.configuration.is_empty() || !secrets.private_key_password.is_empty() {
         return Err(ImportError::new(0, "configuration", "source_mismatch"));
     }
-    let endpoint = Endpoint::parse(&config.host, &config.port.to_string(), 0)?;
+    let endpoint = input.endpoint(&config.host, &config.port.to_string(), 0)?;
     if config.dns_servers.len() > 8
         || config.dns_servers.iter().enumerate().any(|(i, ip)| {
             config.dns_servers[..i].contains(ip) || crate::config::invalid_vpn_dns_address(*ip)

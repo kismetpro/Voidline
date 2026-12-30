@@ -114,6 +114,51 @@ fn proxy_configuration_and_storage_preserve_secrets_and_immutable_selection() {
 }
 
 #[test]
+fn only_ipv6_literals_accept_one_pair_of_endpoint_brackets() {
+    let expected = Endpoint::parse("2001:db8::1", "443", 0).unwrap();
+    assert_eq!(Endpoint::parse("[2001:0db8::1]", "443", 0).unwrap(), expected);
+    for host in [
+        "[2001:db8::1",
+        "2001:db8::1]",
+        "[[2001:db8::1]]",
+        "[192.0.2.1]",
+        "[proxy.example]",
+    ] {
+        let error = Endpoint::parse(host, "443", 3).unwrap_err();
+        assert_eq!(error.reason, "invalid_endpoint");
+    }
+    let openvpn = ovpn("remote [proxy.example 443");
+    assert!(ValidatedProfile::parse(ChainSource::OpenvpnCustom, &openvpn).is_err());
+    let mut wireguard = wg("");
+    wireguard.configuration = wireguard.configuration.replace("vpn.example.org", "vpn.example.org]");
+    assert!(ValidatedProfile::parse(ChainSource::WireguardCustom, &wireguard).is_err());
+}
+
+#[test]
+fn proxy_preview_and_import_reject_partial_brackets_before_writing() {
+    let parent = tempfile::tempdir().unwrap();
+    let store = store::ChainProfileStore::new(parent.path(), &TestCipher);
+    for source in [ChainSource::HttpProxy, ChainSource::Socks5Proxy] {
+        for action in ["preview", "import"] {
+            let mut secrets = proxy_fixture(source, false);
+            secrets.proxy.as_mut().unwrap().host = "[proxy.example".into();
+            let request = ChainProfileRequest {
+                action: action.into(),
+                source,
+                name: "Proxy".into(),
+                profile_id: None,
+                revision: None,
+                secrets,
+            };
+            let result = profile_command(parent.path(), &TestCipher, request, &[]);
+            assert_eq!(result.error.unwrap().reason, "invalid_endpoint");
+            assert!(result.preview.is_none());
+        }
+    }
+    assert!(store.list().unwrap().is_empty());
+}
+
+#[test]
 fn proxy_validation_rejects_mixed_formats_and_invalid_credentials() {
     for source in [ChainSource::HttpProxy, ChainSource::Socks5Proxy] {
         let mut secret = proxy_fixture(source, false);
@@ -580,6 +625,8 @@ fn proxy_v4_dns_metadata_migration_is_read_only_and_new_writes_are_v5() {
     let mut record: serde_json::Value =
         serde_json::from_slice(&TestCipher.open(imported.id, &encrypted).unwrap()).unwrap();
     assert_eq!(record["version"], 5);
+    // Earlier imports normalized malformed brackets in the summary only.
+    record["secrets"]["proxy"]["host"] = "[proxy.example".into();
     record["version"] = 4.into();
     record["summary"]
         .as_object_mut()
@@ -598,6 +645,7 @@ fn proxy_v4_dns_metadata_migration_is_read_only_and_new_writes_are_v5() {
         Some(ProxyDnsTransport::Auto)
     );
     assert_eq!(std::fs::read(&path).unwrap(), old);
+    assert_eq!(store.load(&imported.selection()).unwrap().0, imported);
     let renamed = store
         .rename(imported.id, imported.edit_revision, "Renamed")
         .unwrap();

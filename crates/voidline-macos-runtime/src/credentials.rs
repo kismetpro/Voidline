@@ -184,7 +184,7 @@ impl ChainCredentials {
                 proton,
                 proton_server_id,
             } => {
-                let mut parsed = ValidatedProfile::parse(summary.source, secrets)
+                let mut parsed = ValidatedProfile::parse_stored(summary.source, secrets)
                     .map_err(|_| "invalid_chain_profile")?;
                 // Core applies a WARP WireGuard endpoint override to the
                 // effective parsed profile and summary, leaving the immutable
