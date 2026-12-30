@@ -6076,10 +6076,12 @@ mod tests {
             };
             state.packet_session_active = still_attached;
             let resumed = AgentResponse {
-                payload: Some(agent_response::Payload::PacketSession(PacketSessionHandles {
-                    layout_version: PACKET_RING_LAYOUT_VERSION + 1,
-                    ..Default::default()
-                })),
+                payload: Some(agent_response::Payload::PacketSession(
+                    PacketSessionHandles {
+                        layout_version: PACKET_RING_LAYOUT_VERSION + 1,
+                        ..Default::default()
+                    },
+                )),
                 ..Default::default()
             };
             let (client, task) = scripted_recovery_client(vec![resumed, closed]);
@@ -6102,7 +6104,10 @@ mod tests {
                 else {
                     panic!("unconfirmed close must surface both failures")
                 };
-                assert!(matches!(*recovery, WindowsVpnError::UnexpectedAgentPhase(_)));
+                assert!(matches!(
+                    *recovery,
+                    WindowsVpnError::UnexpectedAgentPhase(_)
+                ));
                 *startup
             } else {
                 error
