@@ -33,7 +33,7 @@ pub(crate) struct L4Client {
     pub(crate) health: watch::Receiver<RuntimeHealth>,
     pub(crate) cancellation: CancellationToken,
     pub(crate) changed: Arc<Notify>,
-    task: Mutex<Option<JoinHandle<()>>>,
+    task: tokio::sync::Mutex<Option<JoinHandle<()>>>,
     pool: Arc<super::pool::ReceivePool>,
 }
 
@@ -261,7 +261,7 @@ impl L4Client {
             health,
             cancellation,
             changed,
-            task: Mutex::new(None),
+            task: tokio::sync::Mutex::new(None),
             pool,
         });
         let continuous = telemetry.continuous_connection();
@@ -287,8 +287,7 @@ impl L4Client {
             startup_slots: Arc::new(Semaphore::new(8)),
             startup: Some(startup_tx),
         };
-        *client.task.lock().unwrap_or_else(|e| e.into_inner()) =
-            Some(tokio::spawn(supervisor.run()));
+        *client.task.lock().await = Some(tokio::spawn(supervisor.run()));
         if continuous {
             return Ok(client);
         }
@@ -319,9 +318,11 @@ impl L4Client {
 
     pub(crate) async fn shutdown(&self) {
         self.cancel();
-        let task = self.task.lock().unwrap_or_else(|e| e.into_inner()).take();
-        if let Some(task) = task {
-            let _ = task.await;
+        // Keep the supervisor owned across cancelled waits and serialize retries.
+        let mut task = self.task.lock().await;
+        if let Some(supervisor) = task.as_mut() {
+            let _ = supervisor.await;
+            task.take();
         }
     }
 }
@@ -330,7 +331,7 @@ impl Drop for L4Client {
     fn drop(&mut self) {
         self.cancellation.cancel();
         self.pool.close();
-        if let Some(task) = self.task.lock().unwrap_or_else(|e| e.into_inner()).take() {
+        if let Some(task) = self.task.get_mut().take() {
             task.abort();
         }
     }
@@ -1131,6 +1132,41 @@ async fn wait_migration(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn cancelled_shutdown_leaves_the_supervisor_joinable_on_retry() {
+        let (mut identity, _) = crate::l4::client_tests::identities();
+        identity.provider = Some(voidline_core::IdentityProvider::Consumer);
+        let parent = CancellationToken::new();
+        parent.cancel();
+        let telemetry = ConnectionTelemetry::default();
+        telemetry.set_continuous_connection(true);
+        let client = L4Client::start(
+            Profile::default(),
+            identity,
+            Arc::new(crate::NoopSocketProtector),
+            None,
+            telemetry,
+            Arc::default(),
+            &parent,
+        )
+        .await
+        .unwrap();
+
+        // On the current-thread runtime the spawned supervisor cannot run
+        // until we yield. Both waits must still see its unfinished handle.
+        for _ in 0..2 {
+            tokio::select! {
+                biased;
+                _ = client.shutdown() => panic!("shutdown returned before supervisor exit"),
+                () = std::future::ready(()) => {}
+            }
+        }
+        tokio::time::timeout(Duration::from_secs(1), client.shutdown())
+            .await
+            .unwrap();
+        assert!(client.task.lock().await.is_none());
+    }
 
     #[tokio::test]
     async fn reconnect_needs_an_admitting_primary_even_after_winning_the_race() {
