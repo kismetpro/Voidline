@@ -254,6 +254,7 @@ class EndpointSubscription {
           when retained.id == selectedId) {
         return (endpoint: retained, removedUpstream: true);
       }
+      return null;
     }
     if (endpoints.isNotEmpty) {
       return (endpoint: endpoints.first, removedUpstream: false);

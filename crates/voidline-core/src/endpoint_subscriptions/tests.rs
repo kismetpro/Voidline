@@ -329,6 +329,42 @@ fn special_purpose_ipv6_ranges_are_not_public_endpoints() {
 }
 
 #[test]
+fn missing_explicit_selection_never_dials_the_first_endpoint() {
+    let parsed = parse_subscription_body(b"edge.example.com:443").unwrap();
+    let id = Uuid::new_v4();
+    let tier = Some(EndpointPresetTier::Free);
+    let mut catalog: EndpointSubscriptionCatalogFile = serde_json::from_value(serde_json::json!({
+        "version": CURRENT_SUBSCRIPTION_CATALOG_VERSION,
+        "subscriptions": [{
+            "id": id,
+            "revision": Uuid::new_v4(),
+            "name": "Saved",
+            "url": "https://example.org/list",
+            "account_tier": tier,
+            "endpoints": parsed.endpoints,
+            "selected_endpoint_id": "host:missing.example.com:443",
+        }],
+    }))
+    .unwrap();
+    catalog.validate().unwrap();
+    assert!(catalog.subscriptions[0].active_endpoint().is_none());
+    assert_eq!(
+        catalog.resolve_target(id, tier),
+        Err(SubscriptionError::EndpointNotFound)
+    );
+    catalog.subscriptions[0].selected_endpoint_id = None;
+    assert_eq!(
+        catalog.resolve_target(id, tier).unwrap().endpoint,
+        parsed.endpoints[0]
+    );
+    catalog.subscriptions[0].endpoints.clear();
+    assert_eq!(
+        catalog.resolve_target(id, tier),
+        Err(SubscriptionError::Empty)
+    );
+}
+
+#[test]
 fn reconcile_preserves_pins_and_retains_removed_active_endpoint() {
     let initial =
         parse_subscription_body(b"162.159.193.10:443@Node A\n162.159.193.11:443@Node B\n").unwrap();

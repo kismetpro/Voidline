@@ -272,6 +272,8 @@ impl EndpointSubscription {
             {
                 return Some((retained, true));
             }
+            // Keep the catalog editable so the user can select a replacement.
+            return None;
         }
         self.endpoints.first().map(|ep| (ep, false))
     }
@@ -433,9 +435,13 @@ impl EndpointSubscriptionCatalogFile {
         if subscription.account_tier != tier {
             return Err(SubscriptionError::TierMismatch);
         }
-        let (endpoint, removed_upstream) = subscription
-            .active_endpoint()
-            .ok_or(SubscriptionError::Empty)?;
+        let (endpoint, removed_upstream) = subscription.active_endpoint().ok_or_else(|| {
+            if subscription.selected_endpoint_id.is_some() {
+                SubscriptionError::EndpointNotFound
+            } else {
+                SubscriptionError::Empty
+            }
+        })?;
         Ok(ResolvedSubscriptionTarget {
             subscription_id: subscription.id,
             account_tier: subscription.account_tier,

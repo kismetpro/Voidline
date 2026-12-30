@@ -382,6 +382,21 @@ void main() {
     });
   });
 
+  test('a missing selection does not mark the first endpoint active', () {
+    final saved = SubscriptionTestEngine().subscriptions.first;
+    final data = {...saved, 'selected_endpoint_id': 'missing'};
+    final sub = EndpointSubscription.fromMap(data);
+    expect(sub.endpoints, isNotEmpty);
+    expect(sub.activeEndpoint, isNull);
+
+    data.remove('selected_endpoint_id');
+    final unselected = EndpointSubscription.fromMap(data);
+    expect(unselected.activeEndpoint?.endpoint.id, 'ep-1');
+    data['selected_endpoint_id'] = 'ep-2';
+    final selected = EndpointSubscription.fromMap(data);
+    expect(selected.activeEndpoint?.endpoint.id, 'ep-2');
+  });
+
   test(
     'clear data retires an add waiting behind a slow catalog read',
     () async {
