@@ -1551,7 +1551,10 @@ impl fmt::Debug for ProxySettings {
             .field("udp_idle_timeout_seconds", &self.udp_idle_timeout_seconds)
             .field("dns_mode", &self.dns_mode)
             .field("dns_servers", &self.dns_servers)
-            .field("auth_username", &self.auth_username)
+            .field(
+                "auth_username",
+                &self.auth_username.as_ref().map(|_| "[REDACTED]"),
+            )
             .field(
                 "auth_password",
                 &self.auth_password.as_ref().map(|_| "[REDACTED]"),
@@ -1698,7 +1701,7 @@ pub struct ProxyAuthCredentials {
 impl fmt::Debug for ProxyAuthCredentials {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("ProxyAuthCredentials")
-            .field("username", &self.username)
+            .field("username", &"[REDACTED]")
             .field("password", &"[REDACTED]")
             .finish()
     }
@@ -2053,6 +2056,22 @@ mod tests {
             profile.reset_network_defaults();
             assert!(profile.allow_lan);
         }
+    }
+
+    #[test]
+    fn listener_debug_redacts_both_parts_of_the_credentials() {
+        let proxy = ProxySettings {
+            auth_username: Some("listener-name-sentinel".into()),
+            auth_password: Some(Zeroizing::new(b"listener-pass-sentinel".to_vec())),
+            ..Default::default()
+        };
+        let credentials = proxy.listener_credentials().unwrap().unwrap();
+        for output in [format!("{proxy:?}"), format!("{credentials:#?}")] {
+            assert!(!output.contains("listener-name-sentinel"));
+            assert!(!output.contains("listener-pass-sentinel"));
+            assert_eq!(output.matches("[REDACTED]").count(), 2);
+        }
+        assert_eq!(credentials.username(), "listener-name-sentinel");
     }
 
     #[test]
