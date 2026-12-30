@@ -587,6 +587,13 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon --write-verification-metadata sha256 :app:dependencies --write-locks
 
+      # Lint resolves Flutter plugins' own unit-test classpaths outside :app.
+      # Collect those checksums only in this manual maintenance job, then
+      # run the normal host checks with strict dependency verification.
+      - name: Include plugin unit-test lint dependencies in the verification metadata
+        working-directory: apps/voidline_gui/android
+        run: ./gradlew --no-daemon --write-verification-metadata sha256 generateDebugUnitTestLintModel
+
       - name: Upload Gradle lockfile
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -609,7 +616,7 @@ jobs:
         working-directory: apps/voidline_gui/android
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon :app:ktlintCheck :app:testDebugUnitTest :app:lintDebug
+          ./gradlew --no-daemon --dependency-verification strict :app:ktlintCheck :app:testDebugUnitTest :app:lintDebug
 
   prepare-patch-release:
     name: Prepare a workspace patch version
