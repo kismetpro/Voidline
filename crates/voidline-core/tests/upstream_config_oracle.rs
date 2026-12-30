@@ -31,10 +31,8 @@ fn the_oracle_file_parses_with_its_endpoints() {
         .unwrap();
     let expected_device_id = "00000000-0000-0000-0000-000000000001";
     assert!(identity.device_id() == expected_device_id);
-    assert_eq!(
-        identity.access_token(),
-        "00000000-0000-0000-0000-000000000002"
-    );
+    let expected_token = "00000000-0000-0000-0000-000000000002";
+    assert!(identity.access_token() == expected_token);
     assert_eq!(identity.assigned_ipv4, Ipv4Addr::new(172, 16, 0, 2));
     assert_eq!(
         identity.assigned_ipv6,
