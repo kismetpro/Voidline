@@ -1,6 +1,8 @@
 //! Exercise the GUI's control protocol against a separate, installed Engine and root Agent.
 #![cfg(target_os = "macos")]
 
+mod common;
+
 use std::{
     fs,
     io::{Read, Write},
@@ -413,7 +415,7 @@ fn failed_endpoint_disconnect_and_exit() {
     let pin = MasqueKeyPair::generate().public_spki_der().unwrap();
     let (child, id, socket) = start_engine(&dir, SocketAddrV4::new(host, closed.port()), &pin);
     let baseline = host_network();
-    let engine_log = dir.join("logs/engine.jsonl");
+    let engine_log = common::engine_log_path(&dir);
     // A one-shot request returns the dial error. The desktop GUI normally
     // acknowledges a continuous intent first, then dials on its worker.
     for continuous in [false, true] {
@@ -795,7 +797,7 @@ fn verify_live_tunnel(socket: &Path, id: Uuid, background: bool) -> Result<Strin
 
 fn report_dial_evidence(dir: &Path) {
     let mut counts = std::collections::BTreeMap::new();
-    let log = fs::read_to_string(dir.join("logs/engine.jsonl")).unwrap_or_default();
+    let log = fs::read_to_string(common::engine_log_path(dir)).unwrap_or_default();
     for line in log.lines() {
         let Ok(event) = serde_json::from_str::<serde_json::Value>(line) else {
             continue;
@@ -940,7 +942,7 @@ fn live_warp_connect_disconnect_and_exit() {
                 status["protectionRetained"].as_bool()
             );
         }
-        let log = fs::read_to_string(dir.join("logs/engine.jsonl")).unwrap_or_default();
+        let log = fs::read_to_string(common::engine_log_path(&dir)).unwrap_or_default();
         let mut codes = std::collections::BTreeSet::new();
         for line in log.lines() {
             if let Ok(event) = serde_json::from_str::<serde_json::Value>(line) {

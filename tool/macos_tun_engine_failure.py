@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 def report(fixture, engine):
-    for log in fixture.glob("*-state/logs/engine.jsonl"):
+    for log in fixture.glob("*-state/config.json.voidline-data/logs/engine.jsonl"):
         for line in log.read_text().splitlines()[-30:]:
             try:
                 fields = json.loads(line).get("fields", {})

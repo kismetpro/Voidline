@@ -1,5 +1,7 @@
 //! Invalid configuration exits before IPC, networking or platform initialization.
 
+mod common;
+
 use std::{path::Path, process::Command};
 
 fn config_command(config: &Path) -> Command {
@@ -42,12 +44,7 @@ fn invalid_bootstrap_configuration_has_a_bounded_local_cause() {
     let output = config_command(&config).output().unwrap();
     assert!(!output.status.success());
     assert!(!directory.path().join("logs").exists());
-    let log = std::fs::read_to_string(
-        directory
-            .path()
-            .join("config.json.voidline-data/logs/engine.jsonl"),
-    )
-    .unwrap();
+    let log = std::fs::read_to_string(common::engine_log_path(directory.path())).unwrap();
     assert!(log.contains("ENGINE_CONFIGURATION_LOAD_FAILED"));
     assert!(log.contains("ENGINE_RUNTIME_WAIT_STARTED"));
     assert!(log.contains("ENGINE_RUNTIME_WAIT_FINISHED"));
