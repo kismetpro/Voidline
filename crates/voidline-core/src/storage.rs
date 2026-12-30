@@ -972,6 +972,12 @@ fn replace_windows_file(
 fn sync_parent(parent: &Path) -> io::Result<()> {
     #[cfg(unix)]
     {
+        // A bare filename has an empty parent, which open(2) rejects.
+        let parent = if parent.as_os_str().is_empty() {
+            Path::new(".")
+        } else {
+            parent
+        };
         File::open(parent)?.sync_all()
     }
     #[cfg(not(unix))]
@@ -1403,6 +1409,17 @@ mod tests {
     fn save_and_load_round_trip() {
         let directory = tempfile::tempdir().unwrap();
         let store = ConfigStore::new(directory.path().join("config.json"));
+        let config = AppConfig::default();
+        store.save(&config).unwrap();
+        assert_eq!(store.load().unwrap(), config);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn bare_filename_save_confirms_the_replacement() {
+        // Reserve a unique name without changing the working directory of other tests.
+        let path = NamedTempFile::new_in(".").unwrap().into_temp_path();
+        let store = ConfigStore::new(path.file_name().unwrap());
         let config = AppConfig::default();
         store.save(&config).unwrap();
         assert_eq!(store.load().unwrap(), config);
