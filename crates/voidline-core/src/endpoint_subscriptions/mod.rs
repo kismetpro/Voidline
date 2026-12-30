@@ -4,6 +4,7 @@
 //! account tier (`Free`, `Plus`, or `ZeroTrust`) in `endpoint_subscriptions.json`.
 
 use std::collections::{HashMap, HashSet};
+use std::fmt;
 use std::fs::{self, File};
 use std::io::{self, BufReader, BufWriter, Write};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
@@ -64,12 +65,22 @@ impl SubscriptionRefreshInterval {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Serialize, Deserialize, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[serde(tag = "kind", content = "value", rename_all = "snake_case")]
 pub enum SubscriptionEndpointHost {
     Ipv4(Ipv4Addr),
     Ipv6(Ipv6Addr),
     Domain(String),
+}
+
+impl fmt::Debug for SubscriptionEndpointHost {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Ipv4(_) => "Ipv4([REDACTED])",
+            Self::Ipv6(_) => "Ipv6([REDACTED])",
+            Self::Domain(_) => "Domain([REDACTED])",
+        })
+    }
 }
 
 impl SubscriptionEndpointHost {
@@ -118,7 +129,7 @@ pub fn canonical_endpoint_id(host: &SubscriptionEndpointHost, port: Option<u16>)
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct SubscriptionEndpoint {
     pub id: String,
     pub host: SubscriptionEndpointHost,
@@ -128,6 +139,16 @@ pub struct SubscriptionEndpoint {
     pub note: String,
     #[serde(default)]
     pub pinned: bool,
+}
+
+// The canonical ID also contains the host and port.
+impl fmt::Debug for SubscriptionEndpoint {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("SubscriptionEndpoint")
+            .field("host", &self.host)
+            .field("pinned", &self.pinned)
+            .finish_non_exhaustive()
+    }
 }
 
 /// Whether two optional runtime endpoints dial the same target. Notes, pin
@@ -177,7 +198,7 @@ impl SubscriptionEndpoint {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct EndpointSubscription {
     pub id: Uuid,
     pub revision: Uuid,
@@ -201,6 +222,17 @@ pub struct EndpointSubscription {
     /// Retained fail-closed snapshot when an upstream refresh removes `selected_endpoint_id`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retained_missing_endpoint: Option<SubscriptionEndpoint>,
+}
+
+impl fmt::Debug for EndpointSubscription {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("EndpointSubscription")
+            .field("url", &redacted_url_summary())
+            .field("auto_refresh", &self.auto_refresh)
+            .field("endpoint_count", &self.endpoints.len())
+            .field("skipped_line_count", &self.skipped_line_count)
+            .finish_non_exhaustive()
+    }
 }
 
 impl EndpointSubscription {
@@ -413,7 +445,7 @@ impl EndpointSubscriptionCatalogFile {
     }
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case")]
 pub enum EndpointSubscriptionCommand {
     List {
@@ -474,6 +506,27 @@ pub enum EndpointSubscriptionCommand {
     CancelProbe {
         probe_id: Uuid,
     },
+}
+
+impl fmt::Debug for EndpointSubscriptionCommand {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let action = match self {
+            Self::List { .. } => "List",
+            Self::ListPage { .. } => "ListPage",
+            Self::Add { .. } => "Add",
+            Self::Update { .. } => "Update",
+            Self::Delete { .. } => "Delete",
+            Self::Refresh { .. } => "Refresh",
+            Self::RefreshDue => "RefreshDue",
+            Self::CancelRefresh { .. } => "CancelRefresh",
+            Self::SelectEndpoint { .. } => "SelectEndpoint",
+            Self::Deactivate { .. } => "Deactivate",
+            Self::SetPinned { .. } => "SetPinned",
+            Self::StartProbe { .. } => "StartProbe",
+            Self::CancelProbe { .. } => "CancelProbe",
+        };
+        f.debug_struct(action).finish_non_exhaustive()
+    }
 }
 
 impl EndpointSubscriptionCommand {

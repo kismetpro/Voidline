@@ -135,6 +135,58 @@ fn catalog_and_list_revisions_match_original_json_including_probe_and_retained_e
 }
 
 #[test]
+fn subscription_debug_omits_urls_notes_and_endpoint_ids() {
+    fn check(value: &dyn std::fmt::Debug) {
+        for rendered in [format!("{value:?}"), format!("{value:#?}")] {
+            for marker in ["sentinel", "162.159.193.10", "2606:4700", "2408"] {
+                assert!(!rendered.contains(marker));
+            }
+        }
+    }
+
+    let parsed = parse_subscription_body(
+        b"sentinel.example.org:2408@sentinel-note\n162.159.193.10\n[2606:4700:103::2]\n",
+    )
+    .unwrap();
+    check(&parsed);
+    for endpoint in &parsed.endpoints {
+        check(&endpoint.host);
+        check(endpoint);
+    }
+    let mut sub: EndpointSubscription = serde_json::from_value(serde_json::json!({
+        "id": Uuid::new_v4(),
+        "revision": Uuid::new_v4(),
+        "name": "sentinel-name",
+        "url": "https://example.org/sentinel-list?key=sentinel-query",
+        "account_tier": EndpointPresetTier::Free,
+        "endpoints": parsed.endpoints,
+        "selected_endpoint_id": parsed.endpoints[0].id,
+    }))
+    .unwrap();
+    sub.retained_missing_endpoint = Some(sub.endpoints.remove(0));
+    sub.validate().unwrap();
+    check(&EndpointSubscriptionCommand::Add {
+        name: sub.name.clone(),
+        url: sub.url.clone(),
+        account_tier: sub.account_tier,
+        auto_refresh: sub.auto_refresh,
+    });
+    check(&EndpointSubscriptionCommand::StartProbe {
+        subscription_id: sub.id,
+        endpoint_ids: Some(vec![sub.selected_endpoint_id.clone().unwrap()]),
+        probe_id: Uuid::new_v4(),
+    });
+    let catalog = EndpointSubscriptionCatalogFile {
+        subscriptions: vec![sub],
+        ..Default::default()
+    };
+    check(&catalog);
+    let bytes = serde_json::to_vec(&catalog).unwrap();
+    let restored: EndpointSubscriptionCatalogFile = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(restored, catalog);
+}
+
+#[test]
 fn parser_handles_ipv4_ipv6_domain_notes_comments_and_dedup() {
     let body = "\u{feff}# header comment\n\
         // another comment\n\

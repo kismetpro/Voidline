@@ -43,7 +43,7 @@ struct ActiveProbeSession {
     cancel: CancellationToken,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Clone, Serialize)]
 struct ProbeEndpointResult {
     endpoint_id: String,
     status: &'static str,

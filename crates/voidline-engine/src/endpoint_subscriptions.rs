@@ -122,7 +122,7 @@ struct UpdateSubscriptionParams {
     expected_revision: Uuid,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Clone, Serialize)]
 struct ProbeEndpointResult {
     endpoint_id: String,
     status: &'static str,
