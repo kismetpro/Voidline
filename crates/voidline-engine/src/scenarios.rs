@@ -177,6 +177,9 @@ impl ControlService {
         let Some(operation) = *self.scenario_unconfirmed_operation.lock().await else {
             return;
         };
+        // Match update_config's lock order. A concurrent account write can
+        // otherwise publish newer data between this disk read and publication.
+        let mut config = self.config.write().await;
         let store = self.store.clone();
         let Ok(Ok((observed, _))) = tokio::task::spawn_blocking(move || {
             store.update::<_, StoreError>(|latest| {
@@ -187,9 +190,9 @@ impl ControlService {
         else {
             return;
         };
-        *self.config.write().await = observed.clone();
+        *config = observed;
         *self.scenario_unconfirmed_operation.lock().await = None;
-        self.observe_scenario_config(&observed).await;
+        self.observe_scenario_config(&config).await;
     }
 
     pub(crate) async fn scenario_command(

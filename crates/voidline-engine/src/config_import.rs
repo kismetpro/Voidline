@@ -91,11 +91,15 @@ impl ControlService {
         provisioning: &v1::IdentityProvisioning,
     ) -> Result<IdentityProvider, ControlServiceError> {
         let imported = UpstreamConfigImport::parse(&provisioning.warp_secret)?;
-        resolve_import_provider(
+        let provider = resolve_import_provider(
             &imported,
             provisioning.zero_trust.as_ref(),
             &IdentityProvisioningBoundary::Unclaimed,
-        )
+        )?;
+        if matches!(provider, IdentityProvider::ZeroTrust { .. }) {
+            imported.zero_trust_endpoints()?;
+        }
+        Ok(provider)
     }
 
     /// Turns the bytes of a user-selected `config.json` into an identity ready
@@ -601,6 +605,18 @@ mod tests {
             let incomplete = edited(&file, |document| {
                 document.remove(missing);
             });
+            let request = onboarding_request(fx.profile_id, provisioning(incomplete.clone(), None));
+            let error = fx.service.initial_identity(request).await.unwrap_err();
+            assert_eq!(code(&error), "IMPORT_ZERO_TRUST_ENDPOINT_REQUIRED");
+            assert!(
+                fx.service
+                    .config_snapshot()
+                    .await
+                    .initial_identity_operation
+                    .is_none()
+            );
+            assert_eq!(std::fs::read(&fx.path).unwrap(), before);
+
             let error = fx
                 .service
                 .provision_identity(import_request(fx.profile_id, incomplete, None))

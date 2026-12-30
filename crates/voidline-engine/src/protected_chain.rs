@@ -185,7 +185,7 @@ impl ControlService {
                 Ok(())
             };
             return self
-                .finish_protected_reconnect(active, target, result)
+                .finish_protected_reconnect(active, target, result, None)
                 .await
                 .map(Some);
         }
@@ -320,15 +320,9 @@ impl ControlService {
             }
             result
         };
-        let mut snapshot = self
-            .finish_protected_reconnect(active, target, result)
-            .await?;
-        self.state
-            .lock()
+        self.finish_protected_reconnect(active, target, result, Some(ads_revision))
             .await
-            .update_ads_revision(ads_revision.clone());
-        snapshot.ads_rule_revision = ads_revision;
-        Ok(Some(snapshot))
+            .map(Some)
     }
 
     #[cfg(any(windows, target_os = "linux"))]
@@ -352,6 +346,7 @@ impl ControlService {
         mut active: ActiveDataPlane,
         target: &Profile,
         result: Result<(), ControlServiceError>,
+        ads_revision: Option<String>,
     ) -> Result<voidline_core::ConnectionSnapshot, ControlServiceError> {
         if let Err(error) = result {
             if active.runtime.target_committed() {
@@ -439,8 +434,13 @@ impl ControlService {
             }
             state.update_region_helper_country(helper_country);
             state.update_frontends(frontends);
-            let warnings = state.snapshot().warnings.clone();
-            state.update_runtime_metadata(reconnect_count, listeners, warnings);
+            crate::publish_runtime_metadata(
+                &mut state,
+                target,
+                reconnect_count,
+                listeners,
+                ads_revision,
+            );
             state.update_safety_state(
                 if target.kill_switch {
                     KillSwitchState::Active

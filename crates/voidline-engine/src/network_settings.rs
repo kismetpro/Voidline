@@ -71,17 +71,27 @@ impl ControlService {
         let mut state = self.settings.lock().await;
         state.applied_profile = profile;
         state.session_id = generation.map(|value| value.to_string());
-        state.apply_status = if self.settings_applying.load(Ordering::SeqCst)
-            || recovering
-            || system_proxy_pending
-        {
-            ApplyStatus::Applying
-        } else if state.applied_profile.is_some() {
-            ApplyStatus::Applied
-        } else {
-            ApplyStatus::Deferred
-        };
-        state.error_code = None;
+        let applying = self.settings_applying.load(Ordering::SeqCst);
+        // A failed rollback can remove the session while a newer save already
+        // has its own result. Clear runtime evidence without reopening that save.
+        let preserve_receipt = applying
+            && !recovering
+            && state.operation_id.is_some()
+            && state.applied_profile.is_none()
+            && !matches!(
+                state.apply_status,
+                ApplyStatus::Applying | ApplyStatus::Applied
+            );
+        if !preserve_receipt {
+            state.apply_status = if applying || recovering || system_proxy_pending {
+                ApplyStatus::Applying
+            } else if state.applied_profile.is_some() {
+                ApplyStatus::Applied
+            } else {
+                ApplyStatus::Deferred
+            };
+            state.error_code = None;
+        }
         state.advance();
         self.settings_tx.send_replace(state.sequence);
     }
@@ -508,18 +518,26 @@ impl ControlService {
                             }
                             _ => ApplyStatus::Failed,
                         };
-                        service
-                            .finish_settings_error(
-                                patch.operation_id,
-                                if status == ApplyStatus::Applying {
-                                    "NETWORK_SETTINGS_PLATFORM_RECOVERY_PENDING"
-                                } else {
-                                    "NETWORK_SETTINGS_APPLY_FAILED"
-                                },
-                                status,
-                                !restored,
-                            )
-                            .await
+                        let code = if status == ApplyStatus::Applying {
+                            "NETWORK_SETTINGS_PLATFORM_RECOVERY_PENDING"
+                        } else {
+                            "NETWORK_SETTINGS_APPLY_FAILED"
+                        };
+                        if plan.class == ReconfigureClass::HotSystemProxy {
+                            // An immediate switch can also have a newer save waiting.
+                            service
+                                .finish_system_proxy_application_error(
+                                    patch.operation_id,
+                                    code,
+                                    status,
+                                    !restored,
+                                )
+                                .await;
+                        } else {
+                            service
+                                .finish_settings_error(patch.operation_id, code, status, !restored)
+                                .await;
+                        }
                     }
                 }
             });
@@ -554,8 +572,8 @@ impl ControlService {
                 };
                 pending
             };
-            let target = self.system_proxy_application_target(&pending).await;
-            let Some(target) = target else {
+            let profiles = self.system_proxy_application_profiles(&pending).await;
+            let Some((previous, target)) = profiles else {
                 self.finish_system_proxy_application_error(
                     pending.operation_id,
                     "NETWORK_SETTINGS_CANCELLED",
@@ -569,26 +587,23 @@ impl ControlService {
             let result = self
                 .execute_settings_plan(
                     &target,
-                    &target,
+                    &previous,
                     ReconfigureClass::HotSystemProxy,
                     pending.intent,
                 )
                 .await;
             self.settings_applying.store(false, Ordering::SeqCst);
             if result.is_err() {
-                let newest = {
-                    let mut applications = self.system_proxy_applications.lock().await;
-                    applications.worker_running = false;
-                    applications.pending.take().unwrap_or(pending)
-                };
+                // Only this operation ran. Recheck any later switch against
+                // the session left by rollback before attempting it.
                 self.finish_system_proxy_application_error(
-                    newest.operation_id,
+                    pending.operation_id,
                     "NETWORK_SETTINGS_APPLY_FAILED",
                     ApplyStatus::Failed,
                     true,
                 )
                 .await;
-                return;
+                continue;
             }
             if self.settings_intent.load(Ordering::SeqCst) != pending.intent {
                 if !self.protected_chain_present().await {
@@ -628,10 +643,10 @@ impl ControlService {
         }
     }
 
-    async fn system_proxy_application_target(
+    async fn system_proxy_application_profiles(
         &self,
         pending: &SystemProxyApplication,
-    ) -> Option<Profile> {
+    ) -> Option<(Profile, Profile)> {
         if self.settings_intent.load(Ordering::SeqCst) != pending.intent {
             return None;
         }
@@ -658,7 +673,7 @@ impl ControlService {
         ) {
             return None;
         }
-        let mut target = {
+        let previous = {
             let active = self.data_plane.lock().await;
             let active = active.as_ref()?;
             if active.session_generation != pending.generation
@@ -672,12 +687,15 @@ impl ControlService {
             }
             active.profile.clone()
         };
+        // Publication can fail after the system proxy has already switched.
+        // Roll back to this session's live profile, excluding deferred edits.
+        let mut target = previous.clone();
         target.proxy.system_proxy = pending.enabled;
         target.validate().ok()?;
         if self.settings_intent.load(Ordering::SeqCst) != pending.intent {
             return None;
         }
-        Some(target)
+        Some((previous, target))
     }
 
     async fn finish_system_proxy_application_error(
@@ -688,7 +706,7 @@ impl ControlService {
         clear_confirmation: bool,
     ) {
         let mut state = self.settings.lock().await;
-        // A timed-out or cancelled worker cannot overwrite a newer save.
+        // A late failure, timeout or cancellation belongs only to this switch.
         if state.operation_id != Some(operation_id) {
             return;
         }
@@ -835,6 +853,10 @@ impl ControlService {
             self.hot_update_traffic_policy(target).await
         };
         if let Err(error) = publication {
+            if class == ReconfigureClass::HotTunnelAttach {
+                self.record_partial_tunnel_change().await;
+                return Err(error);
+            }
             let rollback = match class {
                 ReconfigureClass::HotFrontends => self.hot_reconfigure_frontends(previous).await,
                 ReconfigureClass::HotSystemProxy => self.hot_apply_system_proxy(previous).await,
@@ -857,14 +879,14 @@ impl ControlService {
         clear_confirmation: bool,
     ) {
         let mut state = self.settings.lock().await;
-        state.apply_status = if state.operation_id == Some(operation_id) {
-            status
-        } else if clear_confirmation {
-            ApplyStatus::Unknown
-        } else {
-            ApplyStatus::Deferred
-        };
-        state.error_code = Some(code.into());
+        if state.operation_id == Some(operation_id) {
+            state.apply_status = status;
+            state.error_code = Some(code.into());
+        } else if !clear_confirmation || state.applied_profile.is_none() {
+            return;
+        }
+        // A superseded operation can invalidate runtime evidence, but its
+        // failure or pending status never belongs to the newer save.
         if clear_confirmation {
             state.applied_profile = None;
         }
@@ -916,6 +938,7 @@ fn to_proto(state: &NetworkSettingsState) -> v1::NetworkSettingsState {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tokio::sync::oneshot;
     use voidline_core::{CongestionControlAlgorithm, storage::ConfigStore};
 
     #[test]
@@ -1281,6 +1304,131 @@ mod tests {
         assert!(!service.store.load().unwrap().network.proxy.system_proxy);
     }
 
+    async fn pause_proxy_failure(
+        service: &ControlService,
+        failures: u32,
+    ) -> (oneshot::Receiver<()>, oneshot::Sender<()>) {
+        let (entered, started) = oneshot::channel();
+        let (release, released) = oneshot::channel();
+        let mut active = service.data_plane.lock().await;
+        let crate::active_runtime::ActiveRuntime::Harness(runtime) =
+            &mut active.as_mut().unwrap().runtime
+        else {
+            panic!("harness")
+        };
+        runtime.system_proxy_failures = failures;
+        runtime.system_proxy_failure_pause = Some((entered, released));
+        (started, release)
+    }
+
+    async fn pause_failing_proxy_enable(
+        service: &ControlService,
+        queued: bool,
+        failures: u32,
+    ) -> (Profile, String, oneshot::Sender<()>) {
+        let mut profile = service.config_snapshot().await.active_profile().unwrap();
+        profile.frontends.http = true;
+        profile.proxy.system_proxy = false;
+        service
+            .install_test_session(profile.clone(), true, 0)
+            .await
+            .unwrap();
+        let (started, release) = pause_proxy_failure(service, failures).await;
+        let lifecycle = if queued {
+            Some(service.mutation_lock.lock().await)
+        } else {
+            None
+        };
+        profile.proxy.system_proxy = true;
+        let saved = service
+            .save_network_settings(request(&profile, &["proxy.system_proxy"]))
+            .await
+            .unwrap();
+        assert_eq!(saved.apply_status, 2);
+        drop(lifecycle);
+        tokio::time::timeout(std::time::Duration::from_secs(2), started)
+            .await
+            .unwrap()
+            .unwrap();
+        (profile, saved.operation_id, release)
+    }
+
+    #[tokio::test]
+    async fn late_proxy_failure_preserves_a_newer_deferred_save() {
+        for failures in [1, 2] {
+            let (_directory, service) = service();
+            let (mut profile, first, release) =
+                pause_failing_proxy_enable(&service, false, failures).await;
+            profile.mtu = 1400;
+            let newer = service
+                .save_network_settings(request(&profile, &["mtu"]))
+                .await
+                .unwrap();
+            assert_eq!(newer.apply_status, 4);
+            release.send(()).unwrap();
+            let _finished = service.mutation_lock.lock().await;
+            let state = service.network_settings_state().await;
+            assert_eq!(state.operation_id, newer.operation_id);
+            assert_eq!(state.persisted, Some(true));
+            assert!(state.persisted_operation_ids.contains(&first));
+            assert_eq!(state.stored_profile, newer.stored_profile);
+            assert_eq!(service.store.load().unwrap().network.mtu, 1400);
+            assert_eq!(state.apply_status, 4);
+            assert!(state.error_code.is_empty());
+            assert!(state.deferred_fields.contains(&"mtu".into()));
+            assert!(state.deferred_fields.contains(&"proxy.system_proxy".into()));
+            if failures == 1 {
+                assert_eq!(state.session_id, newer.session_id);
+                assert!(!state.applied_profile.unwrap().proxy.unwrap().system_proxy);
+            } else {
+                assert!(state.session_id.is_empty());
+                assert!(state.applied_profile.is_none());
+                assert!(service.data_plane.lock().await.is_none());
+            }
+        }
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn failed_proxy_enable_rechecks_the_newer_switch_after_rollback() {
+        for (queued, failures) in [(false, 1), (true, 1), (false, 2), (true, 2)] {
+            let (_directory, service) = service();
+            let (mut profile, first, release) =
+                pause_failing_proxy_enable(&service, queued, failures).await;
+            profile.proxy.system_proxy = false;
+            let newer = service
+                .save_network_settings(request(&profile, &["proxy.system_proxy"]))
+                .await
+                .unwrap();
+            assert_eq!(newer.apply_status, 2);
+            release.send(()).unwrap();
+            wait_proxy_applications(&service).await;
+            let state = service.network_settings_state().await;
+            assert_eq!(state.operation_id, newer.operation_id);
+            assert_eq!(state.persisted, Some(true));
+            assert!(state.persisted_operation_ids.contains(&first));
+            assert!(!service.store.load().unwrap().network.proxy.system_proxy);
+            if failures == 1 {
+                assert_eq!(state.apply_status, 3);
+                assert!(state.error_code.is_empty());
+                assert!(!state.applied_profile.unwrap().proxy.unwrap().system_proxy);
+                let active = service.data_plane.lock().await;
+                let crate::active_runtime::ActiveRuntime::Harness(runtime) =
+                    &active.as_ref().unwrap().runtime
+                else {
+                    panic!("harness")
+                };
+                // The failed enable, its rollback, then the new switch.
+                assert_eq!(runtime.system_proxy_apply_count, 3);
+            } else {
+                assert_eq!(state.apply_status, 4);
+                assert_eq!(state.error_code, "NETWORK_SETTINGS_CANCELLED");
+                assert!(state.session_id.is_empty());
+                assert!(state.applied_profile.is_none());
+            }
+        }
+    }
+
     #[cfg(windows)]
     async fn proxy_session(service: &ControlService) -> Profile {
         let mut profile = service.config_snapshot().await.active_profile().unwrap();
@@ -1602,7 +1750,9 @@ mod tests {
     #[cfg(windows)]
     #[tokio::test]
     async fn failed_system_proxy_followup_never_confirms_the_saved_switch() {
-        for failures in [1, 2] {
+        // Zero proxy failures exercises rollback after a successful switch
+        // followed by rejection of the prepared routing update.
+        for failures in [0, 1, 2] {
             let (_directory, service) = service();
             let mut profile = proxy_session(&service).await;
             let lifecycle = service.mutation_lock.lock().await;
@@ -1614,6 +1764,7 @@ mod tests {
                     panic!("harness")
                 };
                 harness.system_proxy_failures = failures;
+                harness.fail_routing_publish = failures == 0;
             }
             profile.proxy.system_proxy = false;
             let response = service
@@ -1629,9 +1780,13 @@ mod tests {
             assert!(state.applied_profile.is_none());
             assert!(!state.stored_profile.unwrap().proxy.unwrap().system_proxy);
             let active = service.data_plane.lock().await;
-            if failures == 1 {
+            if failures < 2 {
                 let active = active.as_ref().unwrap();
                 assert!(active.profile.proxy.system_proxy);
+                let crate::active_runtime::ActiveRuntime::Harness(harness) = &active.runtime else {
+                    panic!("harness")
+                };
+                assert_eq!(harness.system_proxy_apply_count, 2);
                 assert!(
                     active
                         .runtime
@@ -1783,6 +1938,19 @@ mod tests {
                 state.applied_profile.unwrap().routing.unwrap().ads_enabled,
                 enabled
             );
+            // The harness has no rules cache. Each applied change must update
+            // the warning immediately, without a reconnect or a status poll.
+            assert_eq!(
+                service
+                    .state
+                    .lock()
+                    .await
+                    .snapshot()
+                    .warnings
+                    .iter()
+                    .any(|warning| warning.code == "ADS_UNAVAILABLE"),
+                enabled
+            );
             let active = service.data_plane.lock().await;
             let active = active.as_ref().unwrap();
             assert_eq!(active.session_generation, generation);
@@ -1907,6 +2075,81 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn failed_policy_after_tunnel_switch_keeps_the_actual_mode_for_retry() {
+        for attach in [true, false] {
+            for whole_profile in [false, true] {
+                if whole_profile && !cfg!(windows) {
+                    // Linux and macOS use cold reconnects for whole profiles.
+                    continue;
+                }
+                let (_directory, service) = service();
+                let mut previous = service.config_snapshot().await.active_profile().unwrap();
+                previous.endpoint.selection = voidline_core::EndpointSelection::Custom;
+                previous.frontends.tunnel = !attach;
+                previous.frontends.socks5 = true;
+                previous.canonicalize_mode();
+                service
+                    .install_test_session(previous.clone(), !attach, 0)
+                    .await
+                    .unwrap();
+                let mut target = previous.clone();
+                target.frontends.tunnel = attach;
+                target.canonicalize_mode();
+                target.disable_quic = !previous.disable_quic;
+                let class = voidline_core::classify_reconfigure(&previous, &target);
+                assert_eq!(class, ReconfigureClass::HotTunnelAttach);
+                {
+                    let mut plane = service.data_plane.lock().await;
+                    let active = plane.as_mut().unwrap();
+                    let crate::ActiveRuntime::Harness(runtime) = &mut active.runtime else {
+                        panic!("harness")
+                    };
+                    runtime.fail_routing_publish = true;
+                }
+                let error = if whole_profile {
+                    service
+                        .reconfigure_active_profile(target.clone())
+                        .await
+                        .unwrap_err()
+                } else {
+                    service
+                        .execute_settings_plan(&target, &previous, class, 0)
+                        .await
+                        .unwrap_err()
+                };
+                assert!(error.to_string().contains("routing publication failed"));
+                let mut live = target.clone();
+                live.disable_quic = previous.disable_quic;
+                assert_eq!(*service.session_profile.lock().await, Some(live.clone()));
+                let settings = service.network_settings_state().await;
+                assert!(settings.applied_profile.is_none());
+                if whole_profile {
+                    let saved = service.store.load().unwrap().active_profile().unwrap();
+                    assert_eq!(saved, target);
+                }
+                {
+                    let mut plane = service.data_plane.lock().await;
+                    let active = plane.as_mut().unwrap();
+                    assert_eq!(active.runtime.is_vpn(), attach);
+                    assert_eq!(active.profile, live);
+                    let crate::ActiveRuntime::Harness(runtime) = &mut active.runtime else {
+                        panic!("harness")
+                    };
+                    assert_eq!(runtime.disable_quic, previous.disable_quic);
+                    runtime.fail_routing_publish = false;
+                }
+                assert_eq!(
+                    voidline_core::classify_reconfigure(&live, &target),
+                    ReconfigureClass::HotTrafficPolicy
+                );
+                service.reconfigure_active_profile(target).await.unwrap();
+                let (_, _, attaches, detaches, vpn) = service.test_harness_counts().await.unwrap();
+                assert_eq!((attaches + detaches, vpn), (1, attach));
+            }
+        }
+    }
+
+    #[tokio::test]
     async fn detach_failure_retains_saved_values_and_invalidates_confirmation() {
         let (_directory, service) = service();
         let mut profile = service.config_snapshot().await.active_profile().unwrap();
@@ -1947,6 +2190,60 @@ mod tests {
         let config = service.store.load().unwrap();
         assert_eq!(config.network.mtu, 1400);
         assert_eq!(config.profiles[0].name, "Renamed");
+    }
+
+    #[tokio::test]
+    async fn account_commit_preserves_newer_zero_trust_settings_and_mesh_opt_out() {
+        let (_directory, service) = service();
+        let id = service.config_snapshot().await.active_profile_id.unwrap();
+        service
+            .update_config(move |config| {
+                config.network.kill_switch = true;
+                config.network.frontends.tunnel = true;
+                let provider = voidline_core::IdentityProvider::zero_trust("example").unwrap();
+                config.identity_bindings.insert(id, provider);
+                let account = config.account_mut(id).unwrap();
+                account.managed_endpoint_ips = Some(voidline_core::ManagedEndpointIps {
+                    ipv4: "162.159.197.2".parse().unwrap(),
+                    ipv6: "2606:4700:102::2".parse().unwrap(),
+                });
+                account.mesh_inbound = true;
+                account.zero_trust_subscription_id = Some(uuid::Uuid::new_v4());
+                Ok(())
+            })
+            .await
+            .unwrap();
+        let _lifecycle = service.mutation_lock.lock().await;
+        let mut pending = service.config_snapshot().await;
+        pending
+            .pending_identity_creations
+            .push(uuid::Uuid::new_v4());
+        let mut profile = pending.active_profile().unwrap();
+        profile.mesh_inbound = false;
+        profile.private_network = "10.0.0.0/8".to_owned().try_into().unwrap();
+        profile.endpoint.ipv4 = "192.0.2.42".parse().unwrap();
+        profile.endpoint.subscription_id = None;
+        let saved = service
+            .save_network_settings(request(
+                &profile,
+                &[
+                    "mesh_inbound",
+                    "private_network",
+                    "endpoint.ipv4",
+                    "endpoint.subscription_id",
+                ],
+            ))
+            .await
+            .unwrap();
+        assert_eq!(saved.persisted, Some(true));
+        service.persist(pending).await.unwrap();
+        let stored = service.store.load().unwrap();
+        assert_eq!(stored.pending_identity_creations.len(), 1);
+        let active = stored.active_profile().unwrap();
+        assert!(!active.mesh_inbound);
+        assert_eq!(active.private_network, profile.private_network);
+        assert_eq!(active.endpoint.ipv4, profile.endpoint.ipv4);
+        assert!(active.endpoint.subscription_id.is_none());
     }
 
     #[tokio::test]
@@ -2001,6 +2298,126 @@ mod tests {
                 }
             );
         }
+    }
+
+    #[tokio::test]
+    async fn failed_hot_listener_change_restores_saved_and_live_profiles_separately() {
+        for failures in [1, 2] {
+            let (_directory, service) = service();
+            let mut live = service.config_snapshot().await.active_profile().unwrap();
+            live.frontends.http = true;
+            service
+                .install_test_session(live.clone(), true, 0)
+                .await
+                .unwrap();
+            let mut saved = live.clone();
+            saved.congestion_control = CongestionControlAlgorithm::Reno;
+            let receipt = service
+                .save_network_settings(request(&saved, &["congestion_control"]))
+                .await
+                .unwrap();
+            assert_eq!(receipt.apply_status, 4);
+            {
+                let mut active = service.data_plane.lock().await;
+                let crate::active_runtime::ActiveRuntime::Harness(runtime) =
+                    &mut active.as_mut().unwrap().runtime
+                else {
+                    panic!("harness")
+                };
+                runtime.http_bind_failures = failures;
+            }
+
+            let mut target = saved.clone();
+            target.proxy.http_listeners[0].set_port(18081);
+            let occupied = target.proxy.http_listeners[0];
+            target.routing.rules.push(voidline_core::RoutingRule {
+                id: uuid::Uuid::new_v4(),
+                kind: voidline_core::RoutingMatch::Domain,
+                target: "unpublished.test".into(),
+                action: voidline_core::RoutingAction::Reject,
+            });
+            let error = service
+                .reconfigure_active_profile(target)
+                .await
+                .unwrap_err();
+            assert!(matches!(
+                error,
+                ControlServiceError::Transport(
+                    voidline_transport::TransportError::HttpProxyListener { address, .. }
+                ) if address == occupied
+            ));
+            let state = service.network_settings_state().await;
+            assert_eq!(state.operation_id, receipt.operation_id);
+            assert_eq!(state.persisted, Some(true));
+            assert_eq!(state.apply_status, 4);
+            assert_eq!(state.stored_profile, receipt.stored_profile);
+            assert_eq!(
+                service.config_snapshot().await.active_profile(),
+                Some(saved.clone())
+            );
+            assert_eq!(service.store.load().unwrap().active_profile(), Some(saved));
+            if failures == 2 {
+                assert!(state.applied_profile.is_none());
+                assert!(state.session_id.is_empty());
+                assert!(service.data_plane.lock().await.is_none());
+                service.await_disconnect_cleanup().await.unwrap();
+                continue;
+            }
+            assert_eq!(state.applied_profile, Some(profile_to_proto(&live)));
+            assert_eq!(state.session_id, receipt.session_id);
+            assert_eq!(state.deferred_fields, ["congestion_control"]);
+            let active = service.data_plane.lock().await;
+            let active = active.as_ref().unwrap();
+            assert_eq!(active.profile, live);
+            let crate::active_runtime::ActiveRuntime::Harness(runtime) = &active.runtime else {
+                panic!("harness")
+            };
+            assert!(runtime.listeners.contains(&live.proxy.http_listeners[0]));
+            assert!(!runtime.listeners.contains(&occupied));
+            assert_eq!(runtime.traffic_policy_updates, 0);
+            assert_eq!(
+                runtime.routing_policy.route_host("unpublished.test"),
+                voidline_transport::GeoRoute::Tunnel
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn hot_listener_rollback_cannot_overwrite_a_newer_port_save() {
+        let (_directory, service) = service();
+        let live = service.config_snapshot().await.active_profile().unwrap();
+        service
+            .install_test_session(live.clone(), true, 0)
+            .await
+            .unwrap();
+        let (started, release) = pause_proxy_failure(&service, 1).await;
+        let mut target = live.clone();
+        target.proxy.http_listeners[0].set_port(18081);
+        let mut newer = live.clone();
+        newer.proxy.http_listeners[0].set_port(18082);
+        // Pause after the listener replacement, before its proxy update fails.
+        let reconfigure = Box::pin(service.reconfigure_active_profile(target));
+        let save = async {
+            tokio::time::timeout(std::time::Duration::from_secs(2), started)
+                .await
+                .unwrap()
+                .unwrap();
+            let receipt = service
+                .save_network_settings(request(&newer, &["proxy.http_listeners"]))
+                .await
+                .unwrap();
+            release.send(()).unwrap();
+            receipt
+        };
+        let (result, receipt) = tokio::join!(reconfigure, save);
+        assert!(result.is_err());
+        let state = service.network_settings_state().await;
+        assert_eq!(state.operation_id, receipt.operation_id);
+        assert_eq!(state.persisted, Some(true));
+        assert_eq!(state.apply_status, 4);
+        assert_eq!(state.applied_profile, Some(profile_to_proto(&live)));
+        assert_eq!(state.stored_profile, Some(profile_to_proto(&newer)));
+        assert_eq!(service.store.load().unwrap().active_profile(), Some(newer));
     }
 
     #[tokio::test]

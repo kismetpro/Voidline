@@ -449,15 +449,18 @@ pub fn plan_application(
     for field in fields {
         if !matches!(field.as_str(), "congestion_control" | "auto_connect") {
             copy_field(&mut target, stored, field)?;
-            if field == "endpoint.subscription_id" {
+            if field == "endpoint.subscription_id"
+                || (field == "endpoint.preset_region" && stored.endpoint.preset_region.is_some())
+            {
+                // Selecting a source also sets its mode, even with a one-field edit mask.
                 target
                     .subscription_endpoint
                     .clone_from(&stored.subscription_endpoint);
+                target.endpoint.subscription_id = stored.endpoint.subscription_id;
                 target.endpoint.selection = stored.endpoint.selection;
                 target.endpoint.preset_region = stored.endpoint.preset_region;
-            } else if (field == "endpoint.preset_region" && target.endpoint.preset_region.is_some())
-                || (matches!(field.as_str(), "endpoint.ipv4" | "endpoint.ipv6")
-                    && stored.endpoint.subscription_id.is_none())
+            } else if matches!(field.as_str(), "endpoint.ipv4" | "endpoint.ipv6")
+                && stored.endpoint.subscription_id.is_none()
             {
                 target.endpoint.subscription_id = None;
                 target.subscription_endpoint = None;
@@ -655,6 +658,30 @@ mod tests {
                 .preset_region
                 .is_none()
         );
+    }
+
+    #[test]
+    fn preset_only_edit_switches_an_automatic_session_to_the_saved_region() {
+        let mut config = AppConfig::default();
+        config.network.ip_policy = crate::IpPolicy::PreferIpv6;
+        let previous = config.active_profile().unwrap();
+        assert_eq!(
+            previous.endpoint.selection,
+            crate::EndpointSelection::Automatic
+        );
+        let mut edit = patch(&config, &["endpoint.preset_region"]);
+        edit.values.endpoint.preset_region = Some(crate::EndpointPresetRegion::De);
+        let stored = merge_patch(&mut config, &edit).unwrap();
+        let plan = plan_application(
+            Some(&previous),
+            &stored,
+            &edit.changed_fields,
+            ConnectionPhase::Connected,
+            true,
+        )
+        .unwrap();
+        assert_eq!(plan.class, ReconfigureClass::ColdReconnect);
+        assert_eq!(plan.target.unwrap().endpoint, stored.endpoint);
     }
 
     #[test]

@@ -147,6 +147,49 @@ async fn shutdown_slot_preserves_failed_cleanup_until_the_original_operation_is_
 }
 
 #[tokio::test]
+async fn failed_proxy_restore_before_vpn_attach_returns_the_original_cleanup_owner() {
+    use crate::active_runtime::{ActiveRuntime, HarnessRuntime};
+
+    let operation = Uuid::new_v4();
+    let owned = || state_response(owned_state(operation, false, true));
+    let (client, requests) = scripted_recovery_client(vec![
+        restore_failure(),
+        owned(),
+        owned(),
+        proxy_capabilities(true, AGENT_PROTOCOL_VERSION),
+        state_response(clean_state()),
+    ]);
+    let pipe = client.open_pipe().await.unwrap();
+    let mut profile = Profile::default();
+    profile.frontends.tunnel = false;
+    profile.frontends.http = true;
+    profile.proxy.system_proxy = true;
+    profile.canonicalize_mode();
+    let mut harness = HarnessRuntime::from_profile(&profile, false, 0);
+    harness.standalone_proxy = Some(WindowsSystemProxyGuard::from_lease(
+        client, operation, pipe, false,
+    ));
+    profile.frontends.tunnel = true;
+    profile.canonicalize_mode();
+    let result = ActiveRuntime::Harness(Box::new(harness))
+        .with_tunnel(&profile, &WindowsDeviceOwner::default())
+        .await;
+    let Err((ActiveRuntime::Harness(mut returned), _)) = result else {
+        panic!("an unconfirmed restore must return the standalone runtime");
+    };
+    assert!(!returned.vpn);
+    assert_eq!(returned.attach_count, 0);
+    let guard = returned.standalone_proxy.as_ref().unwrap();
+    assert_eq!(guard.operation_id, operation);
+    assert!(!guard.cleanup_confirmed);
+    WindowsSystemProxyGuard::shutdown_slot(&mut returned.standalone_proxy)
+        .await
+        .unwrap();
+    assert!(returned.standalone_proxy.is_none());
+    assert_restore_requests(&requests.await.unwrap(), operation, 2);
+}
+
+#[tokio::test]
 async fn inactive_tunnel_queries_and_failed_restore_readbacks_never_confirm_an_intended_receipt() {
     let operation = Uuid::new_v4();
     let inactive = || state_response(owned_state(operation, true, false));

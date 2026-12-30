@@ -121,6 +121,7 @@ struct TorTcpProvider {
 
 struct TorIoStream {
     inner: Compat<tokio::io::DuplexStream>,
+    _bridge: tokio_util::sync::DropGuard,
 }
 
 impl StreamOps for TorIoStream {}
@@ -167,16 +168,25 @@ impl NetStreamListener<SocketAddr> for UnsupportedListener {
     }
 }
 
-fn bridge_stream<S>(mut stream: S) -> TorIoStream
+fn bridge_stream<S>(mut stream: S, session: &CancellationToken) -> TorIoStream
 where
     S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Send + Unpin + 'static,
 {
     let (client, mut server) = tokio::io::duplex(64 * 1024);
+    // A dropped duplex endpoint only half-closes copy_bidirectional. Stop
+    // both directions when Arti drops this stream or the session ends.
+    let cancel = session.child_token();
+    let guard = cancel.clone().drop_guard();
     tokio::spawn(async move {
-        let _ = tokio::io::copy_bidirectional(&mut stream, &mut server).await;
+        tokio::select! {
+            biased;
+            _ = cancel.cancelled() => {}
+            _ = tokio::io::copy_bidirectional(&mut stream, &mut server) => {}
+        }
     });
     TorIoStream {
         inner: TokioAsyncReadCompatExt::compat(client),
+        _bridge: guard,
     }
 }
 
@@ -201,7 +211,7 @@ impl NetStreamProvider<SocketAddr> for TorTcpProvider {
                 .connect_address(*addr, &self.cancellation, deadline)
                 .await
                 .map_err(io::Error::from)?;
-            Ok(bridge_stream(stream))
+            Ok(bridge_stream(stream, &self.cancellation))
         } else {
             let stream = tokio::select! {
                 biased;
@@ -210,7 +220,7 @@ impl NetStreamProvider<SocketAddr> for TorTcpProvider {
                     result.map_err(|_| io::ErrorKind::TimedOut)??,
             };
             let _ = stream.set_nodelay(true);
-            Ok(bridge_stream(stream))
+            Ok(bridge_stream(stream, &self.cancellation))
         }
     }
 
@@ -288,9 +298,10 @@ impl TorSession {
             guard = lock.lock_owned() => guard,
         };
         let base = PreferredRuntime::current().map_err(|_| TorError::Configuration)?;
+        let session = cancellation.child_token().drop_guard();
         let provider = TorTcpProvider {
             network: underlay,
-            cancellation: cancellation.child_token(),
+            cancellation: session.token().clone(),
         };
         let runtime = base.with_tcp_provider(provider);
         let client = TorClient::with_runtime(runtime)
@@ -331,7 +342,7 @@ impl TorSession {
             country_exits,
             client: Box::new(TorClientHandle(client)),
             prefs,
-            cancellation: cancellation.child_token(),
+            cancellation: session.disarm(),
             _lock: StdMutex::new(Some(guard)),
         }))
     }
@@ -670,6 +681,37 @@ mod tests {
         assert!(prefs.is_optimistic());
         assert!(tor_prefs(Some("jp")).is_err());
         assert!(tor_prefs(None).unwrap().is_optimistic());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn dropping_a_bridge_releases_a_silent_peer_without_stopping_the_next_stream() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        tokio::time::timeout(std::time::Duration::from_secs(1), async {
+            let session = CancellationToken::new();
+            let (socket, mut old_peer) = tokio::io::duplex(64);
+            let old = bridge_stream(socket, &session);
+            drop(old);
+            let (socket, mut peer) = tokio::io::duplex(64);
+            let mut next = bridge_stream(socket, &session);
+
+            let mut byte = [0];
+            assert_eq!(old_peer.read(&mut byte).await.unwrap(), 0);
+            // A half-close alone would still leave the old reader waiting.
+            assert!(old_peer.write_all(b"x").await.is_err());
+            peer.write_all(b"y").await.unwrap();
+            futures::io::AsyncReadExt::read_exact(&mut next, &mut byte)
+                .await
+                .unwrap();
+            assert_eq!(&byte, b"y");
+
+            session.cancel();
+            assert_eq!(peer.read(&mut byte).await.unwrap(), 0);
+            assert!(peer.write_all(b"z").await.is_err());
+            drop(next);
+        })
+        .await
+        .expect("bridges must stop even when the remote peer never sends EOF");
     }
 
     #[tokio::test]

@@ -234,6 +234,9 @@ prevents cleanup. Release builds abort on panic and a Windows service has no
 standard error, so the Agent also appends `agent-panic-v1.jsonl` (at most
 16 KiB). Each line holds only the Agent version, thread label and a
 repository- or crate-relative source location, never the panic message.
+Desktop Engine panic events in `engine.jsonl` use the same source labels.
+They record a fixed message and the available source file, line and column.
+The original Rust panic hook still handles debugger and stderr output.
 True uninstall removes the fixed `Voidline\agent` directory, including all
 evidence files (`recovery-events-v1.jsonl`, `recovery-trace-v1.jsonl` and
 `agent-panic-v1.jsonl`), only after the authoritative journal is clean. An

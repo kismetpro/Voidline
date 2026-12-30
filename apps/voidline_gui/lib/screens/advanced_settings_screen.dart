@@ -729,6 +729,9 @@ class _AdvancedSettingsScreenState extends State<AdvancedSettingsScreen> {
     );
   }
 
+  bool get _requiresIpv4Dns =>
+      _warpIpv4Only && !widget.controller.activeProfile.chainEnabled;
+
   Widget _warpDnsSection() {
     final strings = widget.controller.strings;
     return FormGroup(
@@ -737,8 +740,7 @@ class _AdvancedSettingsScreenState extends State<AdvancedSettingsScreen> {
         WarpDnsEditor(
           key: _warpDnsKey,
           value: _warpDns,
-          ipv4Only:
-              _warpIpv4Only && !widget.controller.activeProfile.chainEnabled,
+          ipv4Only: _requiresIpv4Dns,
           resetRevision: _dnsResetRevision,
           enabled: !_saving,
           encryptedAvailable:
@@ -764,7 +766,7 @@ class _AdvancedSettingsScreenState extends State<AdvancedSettingsScreen> {
                 onChanged: (_) => _edited(),
                 decoration: InputDecoration(labelText: strings.get('dns_ipv4')),
                 validator: (value) =>
-                    _validateIp(value, InternetAddressType.IPv4),
+                    _validateDnsIp(value, InternetAddressType.IPv4),
               ),
               tvTextFormField(
                 key: _fieldKeys[5],
@@ -775,7 +777,7 @@ class _AdvancedSettingsScreenState extends State<AdvancedSettingsScreen> {
                 onChanged: (_) => _edited(),
                 decoration: InputDecoration(labelText: strings.get('dns_ipv6')),
                 validator: (value) =>
-                    _validateIp(value, InternetAddressType.IPv6),
+                    _validateDnsIp(value, InternetAddressType.IPv6),
               ),
             ],
           ),
@@ -1116,6 +1118,18 @@ class _AdvancedSettingsScreenState extends State<AdvancedSettingsScreen> {
     );
   }
 
+  String? _validateDnsIp(String? value, InternetAddressType expected) {
+    if ((value ?? '').trim().isNotEmpty) return _validateIp(value, expected);
+    // Report a missing resolver on the first field only.
+    if (expected == InternetAddressType.IPv6) return null;
+    if (_requiresIpv4Dns) {
+      return widget.controller.strings.get('warp_dns_ipv4_required');
+    }
+    return _dnsV6.text.trim().isEmpty
+        ? widget.controller.strings.get('invalid_address')
+        : null;
+  }
+
   String? _validateIp(String? value, InternetAddressType expected) {
     final address = InternetAddress.tryParse(value?.trim() ?? '');
     return address == null || address.type != expected
@@ -1252,7 +1266,11 @@ class _AdvancedSettingsScreenState extends State<AdvancedSettingsScreen> {
                       ? 'masque_connections_help'
                       : 'masque_connections_unsupported',
                 )
-                .replaceAll('{max}', _maxMasqueConnections.toString()),
+                .replaceAll('{max}', _maxMasqueConnections.toString())
+                .replaceAll(
+                  '{default}',
+                  VoidlineProfile.defaultMasqueConnections.toString(),
+                ),
           ),
         ],
       );

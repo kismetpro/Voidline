@@ -67,8 +67,8 @@
 
 - **성능** — Rust로 구현한 MASQUE 엔진이 HTTP/3을 사용하고 HTTP/2로 자동 폴백합니다. Android와 Linux의 UDP 일괄 송수신 및 UDP 세그멘테이션 오프로드(Linux/Android GSO, Windows 송신 오프로드), Windows와 Android의 더 큰 UDP 송수신 버퍼를 제공하며, 혼잡 제어로 BBRv2와 실험적 BBRv3도 선택할 수 있습니다.
 - **VPN과 로컬 프록시** — 시스템 VPN(가상 네트워크 어댑터), SOCKS5, HTTP 프록시가 하나의 WARP 연결을 공유하며 동시에 사용할 수 있습니다.
-- **[WARP 출구 지역](docs/WARP_EXIT_REGION.md)** — WARP의 출구 국가를 선택합니다. 트래픽은 계속 Cloudflare WARP에 직접 연결됩니다. 임시 서버(내장 IPv6, Proton VPN, VPN Gate)는 연결을 여는 데만 쓰이고 이후 끊어지므로, 체인 프록시와 달리 제3자가 트래픽을 중계하지 않습니다. 연결이 내 네트워크로 옮겨지면 바로 트래픽을 전송하고, 이어서 출구 국가를 확인합니다. 다르면 다른 서버로 다시 연결합니다. **홈**에서 출구 위치를 눌러 빠르게 바꾸거나 **프록시** 또는 시나리오에서 설정할 수 있습니다. 임시 서버를 직접 선택하면 연결 시 측정한 서버 위치를 볼 수 있습니다.
-- **체인 프록시** — WARP 뒤에 OpenVPN, WireGuard, Proton VPN, VPN Gate, HTTP 또는 SOCKS5 출구를 연결합니다.
+- **[WARP 출구 지역](docs/WARP_EXIT_REGION.md)** — WARP의 출구 국가를 선택합니다. 트래픽은 계속 Cloudflare WARP에 직접 연결됩니다. 임시 서버(내장 IPv6, Proton VPN, VPN Gate, 국가별 Tor 출구 노드)는 연결을 여는 데만 쓰이고 이후 끊어지므로, 체인 프록시와 달리 제3자가 트래픽을 중계하지 않습니다. 연결이 내 네트워크로 옮겨지면 바로 트래픽을 전송하고, 이어서 출구 국가를 확인합니다. 다르면 다른 서버로 다시 연결합니다. **홈**에서 출구 위치를 눌러 빠르게 바꾸거나 **프록시** 또는 시나리오에서 설정할 수 있습니다. 임시 서버를 직접 선택하면 연결 시 측정한 서버 위치를 볼 수 있습니다.
+- **체인 프록시** — WARP 뒤에 OpenVPN, WireGuard, Proton VPN, VPN Gate, Tor, HTTP 또는 SOCKS5 출구를 연결합니다.
 - **라우팅과 광고 차단** — 도메인과 CIDR에 대한 DIRECT/REJECT/PROXY 규칙, Ads, 국가별 직접 연결 라우팅.
 - **암호화 DNS** — WARP 출구와 직접 연결 규칙의 질의에 DoH 또는 DoT를 사용할 수 있습니다.
 - **네트워크 진단** — 지연 시간, 패킷 손실, 최근 60초 추이. 심층 검사는 확인을 받은 뒤에만 실행합니다.
@@ -125,7 +125,7 @@ flowchart LR
   apps["앱과 시스템 트래픽"]
   voidline(["Voidline"])
   warp["WARP"]
-  chain["선택적 체인 출구<br/>OpenVPN · WireGuard<br/>Proton VPN · VPN Gate<br/>HTTP · SOCKS5"]
+  chain["선택적 체인 출구<br/>OpenVPN · WireGuard<br/>Proton VPN · VPN Gate<br/>Tor · HTTP · SOCKS5"]
   local["현재 네트워크"]
   net(("인터넷"))
 
@@ -141,13 +141,13 @@ flowchart LR
 
 ## 다운로드
 
-**v0.0.2** — 홈에서 설정을 열거나 하나의 출구 선택 메뉴에서 WARP와 체인 프록시를 전환할 수 있습니다. 설정을 표시 언어로 검색할 수 있고 상세 화면에서 돌아와도 검색어가 유지됩니다.
+**v0.0.3(개발 중)** — 홈에서 업로드와 다운로드 그래프를 함께 보고 출구를 선택하거나 업데이트를 시작할 수 있습니다. 연결을 끊으면 대기 중인 연결 요청도 취소됩니다.
 
 | 플랫폼 | 최소 OS | 패키지 |
 | --- | --- | --- |
 | Windows | Windows 10 2004, 빌드 19041 | x64-v2 또는 ARM64 EXE 설치 프로그램 |
 | macOS | macOS 13 이상 | Apple Silicon(arm64) 및 Intel(x86_64) DMG |
-| Linux(v0.3.3부터) | Ubuntu 22.04+, Debian 12+, 지원 중인 Fedora; systemd | amd64 또는 arm64용 AppImage, deb, rpm |
+| Linux | Ubuntu 22.04+, Debian 12+, 지원 중인 Fedora; systemd | amd64 또는 arm64용 AppImage, deb, rpm |
 | Android / Android TV | Android 8.0, API 26 | arm64-v8a, x86_64 또는 armeabi-v7a APK, 또는 범용 APK |
 
 Windows x64에는 **x86-64-v2**를 지원하는 CPU가 필요하며, ARM64 Windows에는 네이티브 ARM64 패키지를 사용합니다. Android ABI를 모르면 ABI 3종을 모두 포함하고 용량이 더 큰 범용 APK를 사용할 수 있습니다. 각 릴리스에는 앱 내 업데이트 전용 Windows MSI 2개도 있습니다. Windows를 직접 설치할 때는 EXE를 사용하세요.
@@ -155,11 +155,11 @@ Windows x64에는 **x86-64-v2**를 지원하는 CPU가 필요하며, ARM64 Windo
 > [!IMPORTANT]
 > **공식 패키지는 [GitHub Releases](https://github.com/kismetpro/Voidline/releases)에서만 다운로드하세요.** Pull Request 산출물, 로컬 빌드, 태그가 없는 바이너리는 공식 릴리스가 아닙니다.
 >
-> **설치 전에 검증하세요.** 패키지의 SHA-256을 `SHA256SUMS` 및 GitHub에 표시된 파일 다이제스트와 대조하고, 릴리스 노트에 명시된 서명자 지문도 확인하세요. Linux에서는 Ed25519 서명 매니페스트도 검증하세요. 하나라도 일치하지 않으면 설치를 중단하세요.
+> **설치 전에 검증하세요.** 패키지의 SHA-256과 서명자 지문을 `release-manifest.json`과 대조하세요. GitHub의 파일 다이제스트와 해당 릴리스에서 제공하는 경우 `SHA256SUMS`도 확인하세요. Linux에서는 패키지 매니페스트의 Ed25519 서명도 검증하세요. 하나라도 일치하지 않으면 설치를 중단하세요.
 >
 > **경고를 우회하지 마세요.** 1.0 이전 Windows, macOS, Android 패키지는 프로젝트에서 관리하는 고정된 자체 서명 인증서를 사용합니다. Windows에는 알 수 없는 게시자 경고가 나타날 수 있고, macOS DMG는 Apple 공증을 받지 않았으며, Android 패키지는 Google Play 밖에서 설치합니다. 경고를 우회하려고 백신, Gatekeeper 또는 방화벽을 끄거나 비공식 패키지에 포함된 인증서를 가져오지 마세요.
 
-- **업그레이드 시 구성은 한 방향으로만 마이그레이션됩니다.** v0.3.2와 v0.3.3은 구성 스키마 26을 사용하며(v0.3.1의 스키마 24에서 마이그레이션), v0.3.4는 스키마 27로, v0.3.5는 스키마 28로, v0.3.6-beta.1 / v0.4.0은 스키마 29를 거쳐 스키마 30으로 마이그레이션되어 v0.3.5 이하에서는 읽을 수 없습니다. 이전 버전을 다시 설치해도 마이그레이션은 되돌려지지 않으므로, 업그레이드 전에 [구성 호환성](docs/INSTALLATION.md#configuration-compatibility-when-upgrading)을 확인하고 설정을 백업하세요.
+- Voidline v0.0.2와 v0.0.3은 모두 구성 스키마 31을 사용합니다. 업그레이드 전에 설정과 자격 증명을 백업하세요. [구성 호환성](docs/INSTALLATION.md#configuration-compatibility-when-upgrading)을 참고하세요.
 - **Linux:** AppImage에서 처음 VPN을 설정할 때 관리자 승인으로 백그라운드 서비스를 설치합니다. 인증 정보에는 잠금 해제된 Secret Service 키링이 필요합니다. GNOME/KDE, X11/Wayland, 복구 및 테스트 범위는 [Linux 데스크톱 가이드](docs/LINUX_DESKTOP.md)를 참고하세요.
 - **업데이트**는 다운로드 전에 확인이 필요하며, 플랫폼 설치 프로그램으로 설치합니다. 사용자 확인 없이 자동으로 설치하지 않습니다.
 - 업그레이드, 제거, 복구, Android 개발자 인증에 관한 설명은 [설치 및 제거](docs/INSTALLATION.md)를, 공식 서명에 사용하는 인증서 정보는 [코드 서명](docs/CODE_SIGNING.md)을 참고하세요.
@@ -197,7 +197,7 @@ VPN/TUN(Windows, Linux, Android 및 백그라운드 서비스가 설치된 macOS
 
 ### 체인 프록시
 
-- **체인 프록시** 페이지에서 **OpenVPN**, **WireGuard**, [**WireGuard를 통한 WARP**](docs/WARP_WIREGUARD.md), [**Proton VPN**](docs/PROTON_VPN.md), **VPN Gate**, **HTTP**, **SOCKS5**를 WARP 뒤의 출구로 선택할 수 있습니다. VPN 구성을 가져오거나 프록시 서버를 추가한 뒤 하나를 선택하면 라이브 화면에서 즉시 저장 및 적용됩니다. 기본값은 꺼짐입니다. [체인 프록시 가이드](docs/CHAIN_PROXY.md)를 참고하세요.
+- **체인 프록시** 페이지에서 **OpenVPN**, **WireGuard**, [**WireGuard를 통한 WARP**](docs/WARP_WIREGUARD.md), [**Proton VPN**](docs/PROTON_VPN.md), **VPN Gate**, **Tor**, **HTTP**, **SOCKS5**를 WARP 뒤의 출구로 선택할 수 있습니다. VPN 구성을 가져오거나 프록시 서버를 추가한 뒤 하나를 선택하면 라이브 화면에서 즉시 저장 및 적용됩니다. 기본값은 꺼짐입니다. [체인 프록시 가이드](docs/CHAIN_PROXY.md)를 참고하세요.
 - VPN, SOCKS5, HTTP는 같은 최종 출구를 사용하며, 명시적인 직접 연결 규칙은 계속 적용됩니다.
 - 네이티브 Proton VPN은 WireGuard UDP 출구를 지원합니다(Windows, Linux, Android에서는 계정 로그인, TOTP 2단계 인증 및 사람 인증 퍼즐을 포함한 게스트 등록을 지원하며, macOS에서는 일반 계정 로그인만 지원합니다). 자세한 내용은 [Proton VPN 가이드](docs/PROTON_VPN.md)를 참고하세요.
 
@@ -253,7 +253,7 @@ Zero Trust 계정은 고급 네트워크 설정에서 사설 CIDR과 도메인�
 
 공식 macOS 패키지(macOS 13 이상용 Apple Silicon `arm64` 및 Intel `x86_64` DMG)는 프로젝트 자체 서명 인증서로 서명되어 [GitHub Releases](https://github.com/kismetpro/Voidline/releases)에 배포됩니다(Apple 공증 미적용).
 
-- **시스템 전체 TUN/VPN 및 시스템 프록시(v0.4.0부터):** 초기 설정이나 **설정**에서 macOS 백그라운드 서비스를 설치하면 시스템 전체 TUN/VPN(PF 보호 및 DNS/라우트 복구 포함)과 시스템 프록시를 사용할 수 있습니다. 백그라운드 서비스를 설치하지 않아도 로컬 HTTP 및 SOCKS5 프록시를 바로 사용할 수 있습니다.
+- **시스템 전체 TUN/VPN 및 시스템 프록시:** 초기 설정이나 **설정**에서 macOS 백그라운드 서비스를 설치하면 시스템 전체 TUN/VPN(PF 보호 및 DNS/라우트 복구 포함)과 시스템 프록시를 사용할 수 있습니다. 백그라운드 서비스를 설치하지 않아도 로컬 HTTP 및 SOCKS5 프록시를 바로 사용할 수 있습니다.
 - **단일 키체인 승인:** 계정과 공유 비밀 값은 단일 키체인 보관함 키로 암호화되어 저장되므로, 앱 업데이트 후 항목별로 묻지 않고 한 번만 승인을 요청합니다.
 - **Proton VPN:** 일반 계정 로그인, 인증기 코드 및 저장된 계정 관리를 지원하지만, macOS에는 게스트 등록과 내장 인증 브라우저가 포함되지 않습니다. 브라우저 인증이 필요한 경우 Proton WireGuard 구성을 가져와 사용하세요.
 - **기능 현황:** 플랫폼 세부 비교와 실기기 테스트 현황은 [macOS 기능 비교표](docs/MACOS_WINDOWS_PARITY.md), [설치 안내](docs/INSTALLATION.md#choose-a-package), [macOS 테스트 체크리스트](docs/MACOS_QA_CHECKLIST.md)를 참고하세요.
@@ -268,7 +268,7 @@ Zero Trust 계정은 고급 네트워크 설정에서 사설 CIDR과 도메인�
 | 포트 / SNI | `443` / `speed.cloudflare.com` |
 | 전송 | 자동: HTTP/3, 그다음 HTTP/2 |
 | HTTP/3 혼잡 제어 | `cubic`. BBRv2, 실험적 BBRv3, `reno`도 선택 가능 |
-| MASQUE 다중화 연결 수 | `1`; HTTP/2와 HTTP/3 / L4에서 `1~8`을 직접 입력 가능 |
+| MASQUE 다중화 연결 수 | `3`; HTTP/2와 HTTP/3 / L4에서 `1~8`을 직접 입력 가능 |
 | QUIC UDP 송수신 버퍼 | Windows/Android의 H3와 L4에서 송수신 각각 [2 MiB를 목표](docs/UDP_RECEIVE_BUFFER.md)로 요청. 실제 용량은 OS에 따라 다름 |
 | TUN MTU | `1280` |
 | 폴백 DNS | `1.1.1.1`, `2606:4700:4700::1111` |
@@ -284,7 +284,7 @@ Zero Trust 계정은 고급 네트워크 설정에서 사설 CIDR과 도메인�
 
 고급 설정의 초기화는 기본값을 초안에 불러올 뿐 즉시 적용하지 않습니다.
 
-**고급 네트워크 설정 → MASQUE 다중화 연결 수**에 **1~8**(기본값 **1**)을 입력한 뒤 **변경 적용**을 누르세요. 연결 수를 바꾸면 다시 연결합니다. 서로 다른 흐름을 여러 MASQUE 연결에 분산하며 각 흐름은 같은 연결을 유지합니다. HTTP/2, HTTP/3 CONNECT-IP와 L4(HTTP/3 TCP CONNECT)에 적용됩니다. [연결 동작](docs/NETWORK_SETTINGS.md#parallel-masque-connections)을 참고하세요.
+**고급 네트워크 설정 → MASQUE 다중화 연결 수**에 **1~8**(기본값 **3**)을 입력한 뒤 **변경 적용**을 누르세요. 연결 수를 바꾸면 다시 연결합니다. 서로 다른 흐름을 여러 MASQUE 연결에 분산하며 각 흐름은 같은 연결을 유지합니다. HTTP/2, HTTP/3 CONNECT-IP와 L4(HTTP/3 TCP CONNECT)에 적용됩니다. [연결 동작](docs/NETWORK_SETTINGS.md#parallel-masque-connections)을 참고하세요.
 
 고급 네트워크 설정의 자동 선택은 계정에서 사용 가능한 엔드포인트에 병렬로 연결을 시도하며, 사용자 지정은 수동 주소를 유지합니다. 포트와 SNI는 두 모드 모두 수정할 수 있습니다. [자동 엔드포인트 선택](docs/NETWORK_SETTINGS.md#automatic-endpoints--自动选择端点)을 참고하세요.
 
@@ -306,7 +306,7 @@ Zero Trust는 처음에 등록된 주소를 사용합니다. 고급 네트워크
 | 구현 및 검증 상태 | [구현 현황](docs/IMPLEMENTATION.md) |
 | 공식 릴리스 관리 | [릴리스 절차](docs/RELEASE.md) |
 
-기여 안내에 고정된 도구 체인과 변경 범위별 검사를 따르세요. 개발용 PC에서 안전하게 실행할 수 있는 범위는 컴파일 검증과 결정론적 단위 테스트까지입니다. 개발 패키지 설치나 VPN 수명 주기 검증에는 지정된 격리 환경이 필요합니다.
+로컬에서는 소스를 편집하고 Git을 사용하세요. 의존성 확인, 포맷팅, 테스트 및 빌드는 [GitHub Actions](docs/DEV_WORKFLOW.md)에서 실행하세요. 개발 패키지 설치와 VPN 수명 주기 테스트에는 지정된 격리 환경을 사용하세요. 서명 변수는 [`.env.example`](.env.example)에 나열되어 있습니다. `.env`는 로컬에 보관하고 릴리스 자격 증명은 [GitHub Secrets](docs/RELEASE.md#signing-inputs)에 설정하세요.
 
 ## 업스트림과 라이선스
 

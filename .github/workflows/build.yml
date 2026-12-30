@@ -293,21 +293,17 @@ jobs:
           python tool/flutter_windows_engine.py verify-framework "$env:VOIDLINE_FLUTTER_ROOT"
           if ($LASTEXITCODE -ne 0) { throw "Flutter framework and engine recipe differ." }
           $engineDirectory = Join-Path $env:RUNNER_TEMP ("engine-package-" + [Guid]::NewGuid().ToString("N"))
-          $restoreText = python tool/flutter_windows_release_engine.py restore `
-            --architecture "${{ matrix.flutter_arch }}" --destination $engineDirectory --commit "$env:GITHUB_SHA" 2>&1
-          $legacyExit = $LASTEXITCODE
-          if ($legacyExit -ne 0 -and $legacyExit -ne 3) { throw "Reviewed engine integrity or provenance validation failed: $restoreText" }
-          $version = ((Get-Content apps/voidline_gui/pubspec.yaml | Where-Object { $_ -match '^version: ' }) -replace '^version:\s*', '').Trim()
-          if ($legacyExit -eq 3 -and $version -eq '0.4.1+34' -and $env:GITHUB_EVENT_NAME -eq 'workflow_dispatch' -and $env:GITHUB_REF -in @('refs/heads/dev', 'refs/heads/main')) {
-            throw "The v0.4.1 release candidate must reuse the reviewed engine inputs."
-          }
-          if ($legacyExit -eq 0) {
-            $restore = $restoreText -join "`n" | ConvertFrom-Json
-            "VOIDLINE_ENGINE_RESTORE_MODE=legacy" | Out-File -FilePath $env:GITHUB_ENV -Append
-            "Reused verified engine: artifact $($restore.artifact_id), producer run $($restore.producer_run_id)" |
-              Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          $release = Get-Content .github/workflows/release.yml
+          $tag = ($release | Where-Object { $_ -match '^  RELEASE_TAG: ' }) -replace '^  RELEASE_TAG: v', ''
+          $build = ($release | Where-Object { $_ -match '^  ANDROID_VERSION_CODE: ' }) -replace '[^0-9]', ''
+          $candidate = (Get-Content apps/voidline_gui/pubspec.yaml) -contains "version: $tag+$build"
+          if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch' -and $candidate -and $env:GITHUB_REF -in @('refs/heads/dev', 'refs/heads/main')) {
+            python tool/flutter_windows_release_engine.py restore --current `
+              --architecture "${{ matrix.flutter_arch }}" --destination $engineDirectory --commit "$env:GITHUB_SHA"
+            if ($LASTEXITCODE -ne 0) { throw "Release candidate requires a matching attested Windows engine." }
+            "VOIDLINE_ENGINE_RESTORE_MODE=attested" | Out-File -FilePath $env:GITHUB_ENV -Append
           } else {
-            "VOIDLINE_ENGINE_RESTORE_MODE=current" | Out-File -FilePath $env:GITHUB_ENV -Append
+            "VOIDLINE_ENGINE_RESTORE_MODE=compile" | Out-File -FilePath $env:GITHUB_ENV -Append
             $restoreText = python tool/flutter_windows_engine_package.py restore `
               --architecture "${{ matrix.flutter_arch }}" --destination $engineDirectory
             if ($LASTEXITCODE -ne 0) { throw "Engine package integrity or provenance validation failed." }
@@ -320,9 +316,10 @@ jobs:
               if ($LASTEXITCODE -ne 0) { throw "A fresh engine build directory with at least 40 GiB free is required." }
               $engineDirectory = ($selectionText -join "`n" | ConvertFrom-Json).path
               $runEngineTests = "${{ matrix.flutter_arch }}" -eq "x64"
+              $jobs = [Math]::Min(4, [Environment]::ProcessorCount)
               & ./tool/build_flutter_windows_engine.ps1 `
                 -Architecture "${{ matrix.flutter_arch }}" `
-                -BuildDirectory $engineDirectory -Jobs 2 -RunTests:$runEngineTests `
+                -BuildDirectory $engineDirectory -Jobs $jobs -RunTests:$runEngineTests `
                 -Python "${{ steps.python.outputs.python-path }}"
             }
           }
@@ -364,7 +361,7 @@ jobs:
           New-Item -ItemType Directory -Path $engineSymbols -Force | Out-Null
           Copy-Item (Join-Path $env:VOIDLINE_FLUTTER_ENGINE_ROOT "engine-build-${{ matrix.flutter_arch }}.json") $engineSymbols
           Copy-Item (Join-Path $engineSource "out/$localEngine/flutter_windows.dll.pdb") $engineSymbols
-          if ($env:VOIDLINE_ENGINE_RESTORE_MODE -eq 'legacy') {
+          if ($env:VOIDLINE_ENGINE_RESTORE_MODE -eq 'attested') {
             Copy-Item (Join-Path $env:VOIDLINE_FLUTTER_ENGINE_ROOT "engine-restore.json") $engineSymbols
           }
 
@@ -387,8 +384,8 @@ jobs:
           $directory = (
             Resolve-Path "apps/voidline_gui/build/windows/${{ matrix.flutter_arch }}/runner/Release"
           ).Path
-          if ($env:VOIDLINE_ENGINE_RESTORE_MODE -eq 'legacy') {
-            python tool/flutter_windows_release_engine.py verify-staged `
+          if ($env:VOIDLINE_ENGINE_RESTORE_MODE -eq 'attested') {
+            python tool/flutter_windows_release_engine.py verify-staged --current `
               --dll (Join-Path $directory "flutter_windows.dll") --build-root "$env:VOIDLINE_FLUTTER_ENGINE_ROOT" `
               --architecture "${{ matrix.flutter_arch }}" --commit "$env:GITHUB_SHA"
           } else {
@@ -482,31 +479,30 @@ jobs:
         working-directory: apps/voidline_gui
         run: flutter --suppress-analytics pub get --enforce-lockfile
 
-      - name: Create ephemeral build-only signing identity
-        env:
-          STORE_PASSWORD: voidline-build-only-password
-        run: |
-          set -euo pipefail
-          keytool -genkeypair \
-            -keystore "$RUNNER_TEMP/voidline-build-only.jks" \
-            -storepass "$STORE_PASSWORD" \
-            -keypass "$STORE_PASSWORD" \
-            -alias voidline-build-only \
-            -keyalg RSA \
-            -keysize 3072 \
-            -validity 1 \
-            -dname "CN=Untrusted Voidline CI Build, O=Voidline Development, C=XX"
-
       - name: Build split and universal Release APKs without release secrets
         working-directory: apps/voidline_gui
         env:
           VOIDLINE_ANDROID_ABI: all
-          VOIDLINE_ANDROID_KEYSTORE: ${{ runner.temp }}/voidline-build-only.jks
-          VOIDLINE_ANDROID_STORE_PASSWORD: voidline-build-only-password
           VOIDLINE_ANDROID_KEY_ALIAS: voidline-build-only
-          VOIDLINE_ANDROID_KEY_PASSWORD: voidline-build-only-password
         run: |
           set -euo pipefail
+          umask 077
+          export VOIDLINE_ANDROID_KEYSTORE="$RUNNER_TEMP/voidline-build-only.jks"
+          trap 'rm -f -- "$VOIDLINE_ANDROID_KEYSTORE"' EXIT
+          VOIDLINE_ANDROID_STORE_PASSWORD="$(openssl rand -hex 32)"
+          test -n "$VOIDLINE_ANDROID_STORE_PASSWORD"
+          printf '::add-mask::%s\n' "$VOIDLINE_ANDROID_STORE_PASSWORD"
+          export VOIDLINE_ANDROID_STORE_PASSWORD
+          export VOIDLINE_ANDROID_KEY_PASSWORD="$VOIDLINE_ANDROID_STORE_PASSWORD"
+          keytool -genkeypair \
+            -keystore "$VOIDLINE_ANDROID_KEYSTORE" \
+            -storepass:env VOIDLINE_ANDROID_STORE_PASSWORD \
+            -keypass:env VOIDLINE_ANDROID_KEY_PASSWORD \
+            -alias "$VOIDLINE_ANDROID_KEY_ALIAS" \
+            -keyalg RSA \
+            -keysize 3072 \
+            -validity 1 \
+            -dname "CN=Untrusted Voidline CI Build, O=Voidline Development, C=XX"
           symbol_root="$RUNNER_TEMP/flutter-symbols-android"
           mkdir -p "$symbol_root/split" "$symbol_root/universal"
           # Match the release workflow's compiler reuse and separate snapshots.
@@ -634,10 +630,9 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Remove ephemeral identity and compile output
+      - name: Remove compile output
         if: ${{ always() }}
         run: |
-          rm -f "$RUNNER_TEMP/voidline-build-only.jks"
           rm -rf apps/voidline_gui/build apps/voidline_gui/android/app/src/main/jniLibs
 
   gate:

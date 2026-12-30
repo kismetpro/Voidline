@@ -1135,15 +1135,16 @@ mod tests {
             ),
         );
         let detail = linux_failure::detail(&error).unwrap();
-        for detail in [
-            Some(detail),
-            None,
-            Some(LinuxFailureDetail {
-                stage: LinuxFailureStage::DnsApply as i32,
-                reason: LinuxFailureReason::Io as i32,
-                os_errno: Some(99999),
-                ..Default::default()
-            }),
+        let invalid = LinuxFailureDetail {
+            stage: LinuxFailureStage::DnsApply as i32,
+            reason: LinuxFailureReason::Io as i32,
+            os_errno: Some(99999),
+            ..Default::default()
+        };
+        for (detail, availability) in [
+            (Some(detail), "available"),
+            (None, "unavailable"),
+            (Some(invalid), "unavailable"),
         ] {
             let context = DiagnosticTransportContext {
                 startup_failure: Some(crate::connection_evidence::StartupFailureEvidence {
@@ -1170,14 +1171,15 @@ mod tests {
                 "/private-exit",
                 "192.0.2.53",
                 "raw-stderr-secret-9374",
-                "99999",
+                r#""os_errno": 99999"#,
             ] {
                 assert!(
                     !zip.contains(private),
                     "private or unbounded field exported"
                 );
             }
-            assert!(zip.contains("detail_availability"));
+            let expected = format!(r#""detail_availability": "{availability}""#);
+            assert!(zip.contains(&expected));
             assert!(zip.contains("startup_attempt"));
             assert!(zip.contains("service_at_export"));
             assert!(!zip.contains("/run/voidline/"));
@@ -1525,7 +1527,11 @@ mod tests {
         fs::create_dir_all(&logs).unwrap();
         fs::write(
             logs.join("engine.jsonl"),
-            br#"{"fields":{"reason_code":"direct_setup_failed","fallback_count":1,"remote":"192.0.2.1:443","error":"token=private"}}"#,
+            concat!(
+                r#"{"fields":{"reason_code":"direct_setup_failed","fallback_count":1,"#,
+                r#""remote":"192.0.2.1:443","error":"token=private"}}"#,
+                "\n"
+            ),
         )
         .unwrap();
         write_diagnostic_bundle(
@@ -1546,6 +1552,9 @@ mod tests {
         let text = String::from_utf8_lossy(&bytes);
         assert!(text.contains("transport-performance.json"));
         assert!(text.contains(&section), "missing direct gateway JSON");
+        assert!(text.contains("logs/engine.jsonl"));
+        assert!(text.contains(r#""reason_code":"direct_setup_failed""#));
+        assert!(text.contains(r#""fallback_count":1"#));
         for private in ["192.0.2.1", "token=private", "\"remote\":"] {
             assert!(!text.contains(private));
         }
@@ -1631,7 +1640,10 @@ mod tests {
         fs::create_dir_all(&log_directory).unwrap();
         fs::write(
             log_directory.join("engine.jsonl"),
-            br#"{"peer":"192.0.2.1:443","message":"failed example.com"}"#,
+            concat!(
+                r#"{"sequence":42,"peer":"192.0.2.1:443","message":"failed example.com"}"#,
+                "\n"
+            ),
         )
         .unwrap();
         write_diagnostic_bundle(
@@ -1655,6 +1667,8 @@ mod tests {
         assert!(!configuration_summary(&config).to_string().contains("9443"));
         assert!(!combined.contains("192.0.2.1"));
         assert!(!combined.contains("example.com"));
+        assert!(combined.contains("logs/engine.jsonl"));
+        assert!(combined.contains(r#""sequence":42"#));
         assert!(combined.contains("uses_default_sni"));
         assert!(combined.contains("WARP Secret"));
     }

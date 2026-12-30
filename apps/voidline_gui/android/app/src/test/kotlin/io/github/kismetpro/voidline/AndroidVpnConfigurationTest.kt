@@ -96,6 +96,20 @@ class AndroidVpnConfigurationTest {
     }
 
     @Test
+    fun singleFamilyDnsKeepsTheMissingAddressOutOfTheTunnel() {
+        val dual = AndroidVpnProfile.parse(jsonProfile().toString())
+        for (missing in listOf("dns_v4", "dns_v6")) {
+            val source = jsonProfile().put(missing, "")
+            val profile = AndroidVpnProfile.parse(source.toString())
+            val remaining = if (missing == "dns_v4") dual.dnsIpv6 else dual.dnsIpv4
+            assertEquals(listOf(remaining), profile.dnsServers)
+            assertTrue(!TunIdentity.from(dual).sameForReuse(TunIdentity.from(profile)))
+        }
+        val empty = jsonProfile().put("dns_v4", "").put("dns_v6", "")
+        assertThrows(IllegalArgumentException::class.java) { AndroidVpnProfile.parse(empty.toString()) }
+    }
+
+    @Test
     fun encryptedWarpDnsRetainsDormantPlainAddressesWithoutUsingTheirRouteChecks() {
         for (address in listOf("162.159.198.2", "10.0.0.1")) {
             val source =
@@ -103,7 +117,7 @@ class AndroidVpnConfigurationTest {
                     .put("allow_lan", true)
                     .put("dns_v4", address)
                     .put("warp_dns", JSONObject().put("mode", "doh"))
-            assertEquals(address, AndroidVpnProfile.parse(source.toString()).dnsIpv4.hostAddress)
+            assertEquals(address, AndroidVpnProfile.parse(source.toString()).dnsIpv4?.hostAddress)
             source.put("warp_dns", JSONObject().put("mode", "plain"))
             assertThrows(IllegalArgumentException::class.java) { AndroidVpnProfile.parse(source.toString()) }
         }
@@ -164,7 +178,7 @@ class AndroidVpnConfigurationTest {
         source.put("endpoint_selection", "custom")
         assertThrows(IllegalArgumentException::class.java) { AndroidVpnProfile.parse(source.toString()) }
         source.put("endpoint_selection", "automatic")
-        assertEquals("1.1.1.1", AndroidVpnProfile.parse(source.toString()).dnsIpv4.hostAddress)
+        assertEquals("1.1.1.1", AndroidVpnProfile.parse(source.toString()).dnsIpv4?.hostAddress)
         source.put("endpoint_selection", "unknown")
         assertThrows(IllegalArgumentException::class.java) { AndroidVpnProfile.parse(source.toString()) }
     }
@@ -176,7 +190,7 @@ class AndroidVpnConfigurationTest {
                 .put("endpoint_selection", "automatic")
                 .put("endpoint_v4", "162.159.197.2")
                 .put("dns_v4", "162.159.197.2")
-        assertEquals("162.159.197.2", AndroidVpnProfile.parse(source.toString()).dnsIpv4.hostAddress)
+        assertEquals("162.159.197.2", AndroidVpnProfile.parse(source.toString()).dnsIpv4?.hostAddress)
         source
             .put("endpoint_v4", "162.159.198.2")
             .put("dns_v4", "1.1.1.1")

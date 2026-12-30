@@ -99,7 +99,7 @@ class CloudTaskTests(unittest.TestCase):
         self.assertEqual(plan["rust"], ["build"])
         self.assertEqual(plan["android"], "x86_64")
         self.assertCountEqual(plan["flutter"], ["preview", "analyze", *dev_plan.WIDGETS])
-        for task in dev_plan.ARTIFACTS:
+        for task in dev_plan.MANUAL_JOBS:
             plan = dev_plan.manual_plan({task: True})
             self.assertEqual((plan["rust"], plan["flutter"]), ([], []))
 
@@ -152,6 +152,80 @@ class CloudTaskTests(unittest.TestCase):
 
 
 class CloudWorkflowTests(unittest.TestCase):
+    def test_history_scan_is_manual_and_keeps_findings_on_the_runner(self):
+        workflow = (WORKFLOWS / "dev.yml").read_text()
+        job = workflow.split("\n  scan-history:\n", 1)[1].split("\n  policy:", 1)[0]
+        self.assertIn("github.event_name == 'workflow_dispatch' && inputs.scan_history", job)
+        self.assertIn("fetch-depth: 0", job)
+        self.assertIn("persist-credentials: false", job)
+        self.assertIn("full-history: 'true'", job)
+        self.assertNotIn("secrets.", job)
+        self.assertNotIn("upload-artifact", job)
+        action = (WORKFLOWS.parent / "actions/scan-credentials/action.yml").read_text()
+        self.assertIn("range=--all", action)
+        self.assertIn("--redact=100", action)
+        self.assertIn('if $full == "true" then . else .[:50] end', action)
+        self.assertIn("{RuleID, Commit, File, StartLine}", action)
+
+    def test_reviewed_locations_only_match_exact_historical_commits(self):
+        scanner = WORKFLOWS.parent / "actions/scan-credentials"
+        action = (scanner / "action.yml").read_text()
+        history = action.split('if [[ "$FULL_HISTORY" == true ]]; then', 1)[1].split("elif", 1)[0]
+        self.assertIn('--gitleaks-ignore-path "$GITHUB_ACTION_PATH/reviewed-history.txt"', history)
+        self.assertEqual(action.count("--gitleaks-ignore-path"), 1)
+        entries = (scanner / "reviewed-history.txt").read_text().splitlines()
+        for entry in entries:
+            if entry and not entry.startswith("#"):
+                self.assertRegex(entry, r"^[0-9a-f]{40}:[\w./-]+:[a-z0-9-]+:[1-9][0-9]*$")
+
+    def test_focused_engine_tests_include_native_macos_fixtures(self):
+        workflow = (WORKFLOWS / "dev.yml").read_text()
+        job = workflow.split("\n  macos-engine:\n", 1)[1].split("\n  rust:", 1)[0]
+        self.assertIn("github.event_name == 'workflow_dispatch'", job)
+        self.assertIn("inputs.rust == 'test' && inputs.focus == 'voidline-engine'", job)
+        self.assertIn("runs-on: macos-", job)
+        self.assertIn("cargo test --locked -p voidline-engine --lib", job)
+        self.assertIn("macos_runtime::", job)
+        self.assertIn("macos_system_proxy::", job)
+        self.assertIn("logging::tests::", job)
+        self.assertIn("unix_tun_pump::tests::", job)
+        self.assertIn("vpngate::epoch_tests::", job)
+        self.assertIn("vpngate_connection_tests::", job)
+        self.assertIn("persist-credentials: false", job)
+        self.assertNotIn("secrets.", job)
+
+    def test_patch_version_job_only_uploads_workspace_inputs(self):
+        workflow = (WORKFLOWS / "dev.yml").read_text()
+        job = workflow.split("\n  prepare-patch-release:\n", 1)[1]
+        job = job.split("\n  upgrade-dependencies:", 1)[0]
+        condition = "github.event_name == 'workflow_dispatch' && inputs.prepare_patch_release"
+        self.assertIn(condition, job)
+        self.assertIn("cargo update --workspace", job)
+        self.assertIn("git diff -- Cargo.toml Cargo.lock", job)
+        self.assertIn("persist-credentials: false", job)
+        self.assertNotIn("secrets.", job)
+
+    def test_dependency_upgrades_use_separate_sdk_locks_on_request(self):
+        plan = dev_plan.manual_plan({"upgrade_dependencies": True})
+        self.assertEqual(plan, {"rust": [], "flutter": [], "android": "none"})
+        workflow = (WORKFLOWS / "dev.yml").read_text()
+        job = workflow.split("\n  upgrade-dependencies:\n", 1)[1].split("\n  update-pub-lock:", 1)[
+            0
+        ]
+        condition = "github.event_name == 'workflow_dispatch' && inputs.upgrade_dependencies"
+        self.assertIn(condition, job)
+        self.assertIn("cargo update --verbose", job)
+        self.assertIn("cargo metadata --locked", job)
+        self.assertIn("working-directory: ${{ runner.temp }}", job)
+        self.assertIn("cargo info --verbose --color never", job)
+        self.assertIn("tor-llcrypto tor-key-forge ssh-key-fork-arti", job)
+        self.assertIn("tool/flutter_windows_engine_manifest.json", job)
+        self.assertIn("cp pubspec.lock windows/pubspec.lock", job)
+        self.assertIn("pub get --enforce-lockfile", job)
+        self.assertLess(job.index("pub outdated"), job.index("git restore --worktree"))
+        self.assertIn('git diff -- "$LOCKFILE"', job)
+        self.assertIn("persist-credentials: false", job)
+
     def test_batch_regression_is_limited_to_ready_same_repo_batches(self):
         workflow = (WORKFLOWS / "batch.yml").read_text()
         self.assertIn("  pull_request:", workflow)

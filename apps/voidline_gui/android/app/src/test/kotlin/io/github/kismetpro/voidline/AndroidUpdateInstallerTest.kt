@@ -1,12 +1,60 @@
 package io.github.kismetpro.voidline
 
+import android.content.SharedPreferences
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.lang.reflect.Proxy
+import java.nio.file.Files
 
 class AndroidUpdateInstallerTest {
+    private fun installPreferences(values: MutableMap<String, Any>): SharedPreferences =
+        Proxy.newProxyInstance(
+            SharedPreferences::class.java.classLoader,
+            arrayOf(SharedPreferences::class.java, SharedPreferences.Editor::class.java),
+        ) { proxy, method, args ->
+            when (method.name) {
+                "edit" -> proxy
+                "commit" -> true
+                "getBoolean", "getString" -> values[args[0] as String] ?: args[1]
+                "putBoolean", "putString" -> proxy.also { values[args[0] as String] = args[1] }
+                "remove" -> proxy.also { values.remove(args[0] as String) }
+                else -> error(method.name)
+            }
+        } as SharedPreferences
+
+    @Test
+    fun cancellationIsDeliveredOnceAcrossDuplicateReportsAndActivityRecreation() {
+        for (live in listOf(true, false)) {
+            val apk = Files.createTempFile("voidline-cancel", ".apk").toFile()
+            val key = AndroidUpdateInstaller.sessionKey(42)
+            val values =
+                mutableMapOf<String, Any>(key to apk.path, AndroidUpdateInstaller.PENDING_REQUEST_PATH to apk.path)
+            val preferences = installPreferences(values)
+            val results = mutableListOf<Pair<Boolean, String?>>()
+            val listener: (Boolean, String?) -> Unit = { success, message -> results.add(success to message) }
+            try {
+                AndroidUpdateInstaller.terminalListener = if (live) listener else null
+                AndroidUpdateInstaller.finishSession(preferences, 42, false, "cancelled")
+                assertFalse(apk.exists())
+                assertFalse(key in values)
+                assertFalse(AndroidUpdateInstaller.PENDING_REQUEST_PATH in values)
+                assertEquals(if (live) 1 else 0, results.size)
+                AndroidUpdateInstaller.finishSession(preferences, 42, true, null)
+                AndroidUpdateInstaller.terminalListener = listener
+                repeat(2) { AndroidUpdateInstaller.deliverTerminalResult(preferences) }
+                AndroidUpdateInstaller.finishSession(preferences, 42, false, "duplicate")
+                assertEquals(listOf(false to "cancelled"), results)
+                assertTrue(values.isEmpty())
+            } finally {
+                AndroidUpdateInstaller.terminalListener = null
+                apk.delete()
+            }
+        }
+    }
+
     @Test
     fun `lifecycle invalidation rejects stale update callbacks`() {
         val gate = UpdateInstallOperationGate()

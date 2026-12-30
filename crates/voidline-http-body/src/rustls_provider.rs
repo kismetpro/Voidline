@@ -12,7 +12,7 @@ use rustls::crypto::ring::kx_group;
 use std::sync::Arc;
 
 /// Builds the *ring* provider with Voidline's fixed key exchange preference.
-pub(crate) fn ring_provider() -> CryptoProvider {
+pub fn ring_provider() -> CryptoProvider {
     #[expect(
         deprecated,
         reason = "ring is the pinned Rustls backend; it lacks post-quantum key exchange"
@@ -33,9 +33,32 @@ pub fn webpki_client_config() -> Result<rustls::ClientConfig, rustls::Error> {
     )
 }
 
+fn http_client_config() -> Result<rustls::ClientConfig, rustls::Error> {
+    let mut config = webpki_client_config()?;
+    // A preconfigured Reqwest backend uses the supplied ALPN list verbatim.
+    config.alpn_protocols = vec![b"h2".to_vec(), b"http/1.1".to_vec()];
+    Ok(config)
+}
+
+/// Build an HTTP/2 and HTTP/1.1 client independently of the process provider.
+pub fn http_client_builder() -> Result<reqwest::ClientBuilder, rustls::Error> {
+    Ok(reqwest::Client::builder().tls_backend_preconfigured(http_client_config()?))
+}
+
 #[cfg(test)]
 mod tests {
     use super::{ring_provider, webpki_client_config};
+
+    #[test]
+    fn reqwest_uses_explicit_tls_and_advertises_both_http_versions() {
+        let config = super::http_client_config().unwrap();
+        assert_eq!(
+            config.alpn_protocols,
+            [b"h2".to_vec(), b"http/1.1".to_vec()]
+        );
+        super::http_client_builder().unwrap().build().unwrap();
+        assert!(webpki_client_config().unwrap().alpn_protocols.is_empty());
+    }
 
     #[test]
     fn ring_provider_prefers_x25519_then_nist_curves() {

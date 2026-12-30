@@ -812,7 +812,11 @@ impl EncryptedResolver {
             // retains a permit if this query arrives before the monitor is polled.
             self.first_query.notify_one();
             #[cfg(any(test, feature = "fault-injection"))]
-            if self.quality.take_fault(crate::fault_injection::FaultPoint::DnsPool).is_some() {
+            if self
+                .quality
+                .take_fault(crate::fault_injection::FaultPoint::DnsPool)
+                .is_some()
+            {
                 epoch.cancel();
             }
             tokio::select! {
@@ -821,11 +825,11 @@ impl EncryptedResolver {
                     self.ensure_current(context)?;
                     Err(DirectDnsError::NetworkChanged)
                 },
-                result = timeout_at(context.deadline, self.query_with_retry(query, context, &epoch)) => {
-                    result.map_err(|_| DirectDnsError::Timeout)?
-                }
+                _ = tokio::time::sleep_until(context.deadline) => Err(DirectDnsError::Timeout),
+                result = self.query_with_retry(query, context, &epoch) => result,
             }
-        }.await;
+        }
+        .await;
         if !direct && let Err(error) = &result {
             tracing::debug!(reason_code = %error, "Encrypted tunnel DNS query failed");
         }

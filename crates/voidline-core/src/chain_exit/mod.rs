@@ -170,7 +170,12 @@ impl Endpoint {
             .ok()
             .filter(|p| *p != 0)
             .ok_or_else(|| ImportError::new(line, "endpoint", "invalid_endpoint"))?;
-        let host = host.trim_start_matches('[').trim_end_matches(']');
+        // Only an IPv6 literal may be enclosed in one pair of brackets.
+        let host = host
+            .strip_prefix('[')
+            .and_then(|inner| inner.strip_suffix(']'))
+            .filter(|inner| inner.contains(':'))
+            .unwrap_or(host);
         let valid = if let Ok(ip) = host.parse::<IpAddr>() {
             !ip.is_unspecified()
                 && !ip.is_loopback()
@@ -391,19 +396,55 @@ impl fmt::Debug for ValidatedProfile {
         f.write_str("ValidatedProfile([redacted])")
     }
 }
+#[derive(Clone, Copy)]
+enum ProfileInput {
+    Import,
+    Stored,
+    LegacyOpenVpn,
+}
+
+impl ProfileInput {
+    fn endpoint(self, host: &str, port: &str, line: usize) -> Result<Endpoint, ImportError> {
+        // Older records kept the raw input alongside a normalized summary.
+        // Reproduce the old spelling rules only when checking those records.
+        let host = match self {
+            Self::Import => host,
+            Self::Stored | Self::LegacyOpenVpn => {
+                host.trim_start_matches('[').trim_end_matches(']')
+            }
+        };
+        Endpoint::parse(host, port, line)
+    }
+}
+
 impl ValidatedProfile {
     pub fn parse(source: ChainSource, secrets: &ImportSecrets) -> Result<Self, ImportError> {
+        Self::parse_input(source, secrets, ProfileInput::Import)
+    }
+
+    /// Reopen a sealed profile whose original endpoint spelling may predate strict imports.
+    pub fn parse_stored(source: ChainSource, secrets: &ImportSecrets) -> Result<Self, ImportError> {
+        Self::parse_input(source, secrets, ProfileInput::Stored)
+    }
+
+    fn parse_input(
+        source: ChainSource,
+        secrets: &ImportSecrets,
+        input: ProfileInput,
+    ) -> Result<Self, ImportError> {
         secrets.validate()?;
         if source.is_proxy() {
-            return proxy::parse(source, secrets).map(Self::Proxy);
+            return proxy::parse(source, secrets, input).map(Self::Proxy);
         }
         if secrets.proxy.is_some() {
             return Err(ImportError::new(0, "proxy", "source_mismatch"));
         }
         match source {
-            ChainSource::OpenvpnCustom => openvpn::parse(&secrets.configuration).map(Self::OpenVpn),
+            ChainSource::OpenvpnCustom => {
+                openvpn::parse(&secrets.configuration, input).map(Self::OpenVpn)
+            }
             ChainSource::WireguardCustom | ChainSource::WarpWireguard | ChainSource::ProtonVpn => {
-                wireguard::parse(&secrets.configuration).map(Self::WireGuard)
+                wireguard::parse(&secrets.configuration, input).map(Self::WireGuard)
             }
             ChainSource::VpnGate | ChainSource::Tor => {
                 Err(ImportError::new(0, "source", "managed_source_only"))

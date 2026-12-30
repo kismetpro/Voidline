@@ -51,12 +51,32 @@ git push --set-upstream origin HEAD
 按每次 push 的最终 SHA 记录运行。一次推送包含多个提交时，中间提交可能没有单独的运行。
 提交频繁时，GitHub 会根据运行器容量排队。调试包只保存在 Actions，不自动发布、部署或使用正式签名密钥。
 
+根目录的 [.env.example](../.env.example) 只列出空的签名变量名。本地需要测试配置时，用
+`install -m 600 .env.example .env` 创建新文件，已有 `.env` 时保留原文件。
+`.env` 由 Git 忽略，应用和调试构建均不自动加载它。正式签名材料只在
+[发布维护流程](RELEASE.md#signing-inputs) 中从加密备份导入 GitHub。
+
+GitHub 推送保护会在接收提交时检查支持的密钥类型。Dev 和 CI 在推送后用
+[Gitleaks](../.github/actions/scan-credentials/action.yml) 扫描新增提交，已有正式 PR 的批次由
+PR Check 扫描整条分支。即使在后续提交中删除内容，之前的提交仍在扫描范围内。
+需要复核历史时，在 Dev 选择 `scan_history=true`，扫描完整检出中所有分支和标签可达的提交。
+历史扫描列出扫描范围、命中总数以及每项的规则、提交、路径和行号。推送与 PR 日志限前 50 项。
+临时报告随步骤结束删除。手动历史扫描通过
+[复核记录](../.github/actions/scan-credentials/reviewed-history.txt) 识别已核实的历史测试数据、
+早期临时签名配置和误报。每项限定到完整提交 SHA、文件、规则和行号。
+推送和 PR 对同一路径的新提交执行完整规则。
+仓库策略还会检查 Git 索引中的私密文件和空模板。真实凭据一旦推送，请立即按
+[安全报告流程](../SECURITY.md) 私下通知维护者，撤销暴露的凭据并核查历史记录。
+
 ### Batch history / 集中排查
 
 在相关 Dev 或 Batch regression 运行的 **Summary → Batch history** 查看失败任务和步骤。
+表格会标出每个失败步骤在批次中首次出现的提交、重复次数和全部任务链接，帮助先处理跨多个提交重复出现的问题。
 按时间核对首次出现和后续重复的提交，点任务链接看具体日志。产物
 `batch-<源提交 SHA>-<运行次数>` 保留 30 天，包含 `history.md` 和 `history.json`。
-报告收集任务状态、步骤名和链接，不复制日志。它不能替代合并检查。
+报告收集批次基线、源提交、任务状态、步骤名和链接，不复制日志。
+`history.json` 还包含可供脚本消费的 `failure_groups`，其中记录首次提交、最新提交和出现次数。
+它不能替代合并检查。
 
 范围为目标分支之外的源提交，按仓库、分支和 SHA 匹配最近 500 条运行记录。
 最多展开最近 20 条失败运行和本次运行的任务。并发运行可能晚于报告完成，
@@ -132,6 +152,7 @@ git push --set-upstream origin HEAD
 ```shell
 bash tool/cloud.sh status
 bash tool/cloud.sh dev tooling=true
+bash tool/cloud.sh dev scan_history=true
 bash tool/cloud.sh dev rust=check
 bash tool/cloud.sh dev rust=test focus=voidline-core
 bash tool/cloud.sh dev analyze_dart=true test_dart=true
@@ -156,6 +177,9 @@ leaves the hosted run active.
   default branch. On the default branch it uses the previous commit.
 - `rust` accepts `check`, `clippy`, `test`, `build` and `format`. Use `focus`
   with one Rust package or one Flutter test file and only one test type.
+  `rust=test focus=voidline-engine` runs the Linux package tests and a parallel
+  macOS job for isolated Agent, provider, IPC, parity, logging, Unix TUN and
+  VPN Gate fixtures.
 - `cloud_build=true` runs a Rust debug build and Linux preview in parallel.
   Inspect `rust-debug-linux-x64` for helpers and compiler timings and
   `linux-preview` for a screenshot, process log and debug bundle. The hosted
@@ -185,9 +209,29 @@ gh run rerun <run-id> -R kismetpro/Voidline --failed
 bash tool/cloud.sh dev rust=format
 bash tool/cloud.sh dev format_dart=true
 bash tool/cloud.sh dev update_pub_lock=true
+bash tool/cloud.sh dev upgrade_dependencies=true
+bash tool/cloud.sh dev prepare_patch_release=true
 bash tool/cloud.sh dev update_android_lock=true
 bash tool/cloud.sh dev update_goldens=true
 ```
+
+Use `upgrade_dependencies=true` to refresh compatible versions under the current
+manifest constraints. Dev verifies local Cargo patches and resolves the primary
+and Windows Flutter locks in separate jobs using their pinned SDKs. The Cargo
+log lists newer versions outside the resolved set and the manifest requirements
+of packages that depend on RSA, boring-sys, derive-deftly or generic-array.
+It queries published transport crates from the runner's temporary directory
+so Cargo can report current releases independently of the workspace lock.
+Each Flutter job runs
+`pub outdated` with its own SDK and lockfile to distinguish resolvable versions
+from the latest published releases. Each changed
+lockfile produces a reviewable patch in `dependencies-cargo`, `dependencies-flutter`
+or `dependencies-windows`. Check the run's source SHA before applying each patch.
+
+Run `prepare_patch_release=true` on the reviewed dependency baseline. The
+`workspace-version` artifact contains a patch for Cargo.toml and Cargo.lock
+with the next stable patch version. Review it alongside the matching Flutter
+build number, catalog versions and workflow tags before committing the update.
 
 Review `rust-format-patch`, `dart-format-patch`, lockfile changes and refreshed
 goldens before adding the intended source changes to Git. A clean formatting

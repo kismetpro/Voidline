@@ -452,14 +452,7 @@ fn authenticate_http_proxy(
     let Ok(value) = header.to_str() else {
         return Some(proxy_auth_required());
     };
-    let Some((username, password)) = ProxyAuthCredentials::decode_http_basic(value) else {
-        return Some(proxy_auth_required());
-    };
-    if expected.matches(&username, &password) {
-        None
-    } else {
-        Some(proxy_auth_required())
-    }
+    (!expected.matches_http_basic(value)).then(proxy_auth_required)
 }
 
 fn proxy_auth_required() -> Response<ProxyBody> {
@@ -908,17 +901,25 @@ fn parse_destination(value: &str, default_port: u16) -> Result<Destination, Stri
         return Err("userinfo is not allowed in proxy authorities".to_owned());
     }
     let authority = Authority::from_str(value).map_err(|_| "invalid proxy authority".to_owned())?;
-    if authority.host().is_empty() {
+    let host = authority.host();
+    if host.is_empty() {
         return Err("proxy authority host is empty".to_owned());
     }
-    let port = authority.port_u16().unwrap_or(default_port);
+    // Authority::port_u16() returns None for both absent and malformed ports.
+    let port = match &value[host.len()..] {
+        "" => default_port,
+        suffix => suffix
+            .strip_prefix(':')
+            .filter(|port| port.bytes().all(|byte| byte.is_ascii_digit()))
+            .and_then(|port| port.parse::<u16>().ok())
+            .ok_or_else(|| "invalid proxy target port".to_owned())?,
+    };
     if port == 0 {
         return Err("proxy target port is zero".to_owned());
     }
     // URI authorities retain IPv6 brackets, but IP parsing and both local and
     // edge-resolved dialers require the literal without them. Keep the original
     // authority for the upstream Host header and connection-pool key.
-    let host = authority.host();
     let host = if let Some(literal) = host.strip_prefix('[') {
         let literal = literal
             .strip_suffix(']')

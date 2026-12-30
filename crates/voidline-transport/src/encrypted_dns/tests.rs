@@ -1446,6 +1446,34 @@ async fn doh_refuses_a_tls_peer_without_h2_alpn() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn expired_encrypted_queries_cannot_start_socket_preparation_after_queueing() {
+    for mode in [ConfigMode::Doh, ConfigMode::Dot] {
+        let harness = Harness::new(mode, Behavior::Echo).await;
+        harness.protector.blocked.store(true, Ordering::Release);
+        let inner = encrypted(&harness.resolver);
+        let held = inner
+            .socket_permits
+            .acquire_many(MAX_CONNECTIONS as u32)
+            .await
+            .unwrap();
+        let mut query = Box::pin(harness.resolver.query(test_query(1), context()));
+        tokio::select! {
+            biased;
+            _ = &mut query => panic!("query completed without a socket slot"),
+            _ = std::future::ready(()) => {}
+        }
+        assert_eq!(inner.queue.snapshot(Instant::now()).current_items, 1);
+        sleep(QUERY_TIMEOUT + Duration::from_millis(1)).await;
+        drop(held);
+        assert_eq!(query.await, Err(DirectDnsError::Timeout));
+        assert!(harness.protector.calls.lock().unwrap().is_empty());
+        assert_eq!(inner.socket_permits.available_permits(), MAX_CONNECTIONS);
+        assert_eq!(inner.queue.snapshot(Instant::now()).current_items, 0);
+        harness.stop().await;
+    }
+}
+
+#[tokio::test(start_paused = true)]
 async fn blocked_socket_preparation_is_in_the_two_point_five_second_connect_budget() {
     let harness = Harness::new(ConfigMode::Dot, Behavior::Echo).await;
     harness.protector.blocked.store(true, Ordering::Release);

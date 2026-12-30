@@ -11,6 +11,8 @@ pub enum GeoError {
     InvalidCountryCode(String),
     #[error("truncated or invalid GeoIP data")]
     InvalidGeoIp,
+    #[error("invalid cached GeoIP data for {0}")]
+    InvalidCachedGeoIp(CountryCode),
     #[error("truncated or invalid GeoSite data")]
     InvalidGeoSite,
     #[error("GeoSite list for {0} has no usable domain, full, or keyword rules")]

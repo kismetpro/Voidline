@@ -522,27 +522,24 @@ impl Record {
         }
     }
     pub fn summary(&self) -> AccountSummary {
+        let server_id = self.selected_server();
+        // A saved choice can change before the next tunnel updates the physical node.
+        let node = server_id
+            .and_then(|id| self.server_catalog.iter().find(|node| node.id == id))
+            .unwrap_or(&self.node.metadata);
         AccountSummary {
             id: self.id,
             name: self.name.clone(),
             identity: self.identity.clone(),
-            node_name: self
-                .selected_server()
-                .and_then(|id| self.server_catalog.iter().find(|node| node.id == id))
-                .map_or_else(
-                    || {
-                        if self.selected_server().is_some() {
-                            self.node.metadata.name.clone()
-                        } else {
-                            String::new()
-                        }
-                    },
-                    |node| node.name.clone(),
-                ),
-            country: self.node.metadata.country.clone(),
+            node_name: if server_id.is_some() {
+                node.name.clone()
+            } else {
+                String::new()
+            },
+            country: node.country.clone(),
             expires_at: self.expires_at,
             needs_login: self.rotation_pending,
-            server_id: self.selected_server().map(str::to_owned),
+            server_id: server_id.map(str::to_owned),
             server_count: self.server_catalog.len(),
             related_ids: vec![self.id],
             cleanup_pending: !self.retired_sessions.is_empty(),

@@ -1,4 +1,4 @@
-"""Validate community files, Markdown links, workflow pins, and PR titles."""
+"""Validate tracked credentials, community files, Markdown links, workflow pins, and PR titles."""
 
 from __future__ import annotations
 
@@ -58,6 +58,70 @@ MARKDOWN_LINK_PATTERN = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
 HTML_LINK_PATTERN = re.compile(r"(?:href|src)=[\"']([^\"']+)[\"']", re.IGNORECASE)
 ACTION_PATTERN = re.compile(r"^\s*(?:-\s*)?uses:\s*[\"']?([^\s\"'#]+)@([^\s\"'#]+)", re.MULTILINE)
 FULL_SHA_PATTERN = re.compile(r"^[0-9a-f]{40}$")
+PRIVATE_PATH = re.compile(
+    r"(?:^|/)(?:\.env(?:\.[^/]*)?|\.envrc|\.netrc|\.npmrc|\.pypirc|\.git-credentials|"
+    r"credentials\.json|service-account[^/]*\.json|id_(?:rsa|dsa|ecdsa|ed25519)|"
+    r"key\.properties|android/local\.properties|"
+    r"[^/]*\.(?:env|key|pem|p8|pkcs8|pkcs12|b64|ovpn|jks|keystore|p12|pfx|mobileprovision))"
+    r"(?:/|$)",
+    re.IGNORECASE,
+)
+# Git blob IDs pin the empty template, synthetic VPN fixtures, public CA and upstream example.
+# A replacement at an approved path needs a fresh review.
+PUBLIC_BLOBS = {
+    ".env.example": "ce752ef2fb9faf11f925d39cd596aa9a9e914486",
+    "crates/voidline-openvpn/tests/fixtures/client-encrypted.key": (
+        "ce1d0d8997948155f64fe5dbab9bd790f757bb44"
+    ),
+    "crates/voidline-openvpn/tests/fixtures/client.key": "dfc9f937fc52cccaca3a45beee7790cb5e9e0e82",
+    "crates/voidline-openvpn/tests/fixtures/server.key": "45b1423d7bca7eb58a64534c0795697c2f120e94",
+    "crates/voidline-openvpn/tests/fixtures/tls-crypt.key": (
+        "ba062f71dbb4af4ffd6cd95de0d3334d73859142"
+    ),
+    "crates/voidline-core/tests/fixtures/proton_style_password_udp.ovpn": (
+        "52f4853e71d8cf438ab3ab3132843afb35639c9e"
+    ),
+    "crates/voidline-transport/src/proton_vpn/vpn_ca.pem": (
+        "0cf0c3bf74f83c16a30b88cd9a64c0b35def9c20"
+    ),
+    "third_party/quiche-0.30.2/examples/cert.key": "9e3c381363577345d6e38454dfd1f59fc1b0483a",
+}
+
+
+def validate_tracked_credentials(root: Path) -> list[str]:
+    """Inspect only Git metadata, including force-added paths and symlinks."""
+
+    git = shutil.which("git")
+    if git is None:
+        return ["Git is required to check tracked credentials"]
+    try:
+        index = subprocess.run(  # noqa: S603 -- resolved Git, fixed read-only query
+            [git, "ls-files", "--stage", "-z"],
+            cwd=root,
+            capture_output=True,
+            timeout=30,
+            check=True,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return ["Could not read the Git index to check tracked credentials"]
+
+    errors = []
+    template_found = False
+    for entry in index.stdout.split(b"\0"):
+        if not entry:
+            continue
+        metadata, raw_path = entry.split(b"\t", 1)
+        path = os.fsdecode(raw_path)
+        if not PRIVATE_PATH.search(path):
+            continue
+        mode, blob, stage = metadata.split()
+        if path == ".env.example":
+            template_found = True
+        if mode != b"100644" or stage != b"0" or PUBLIC_BLOBS.get(path) != blob.decode("ascii"):
+            errors.append(f"{path!a}: private file or changed public credential fixture")
+    if not template_found:
+        errors.append(".env.example: empty signing template must be tracked")
+    return errors
 
 
 def validate_pr_title(title: str) -> list[str]:
@@ -204,6 +268,7 @@ def validate_repository(root: Path) -> list[str]:
         for name in REQUIRED_FILES
         if not (root / name).is_file()
     ]
+    errors.extend(validate_tracked_credentials(root))
     errors.extend(validate_markdown(root))
     errors.extend(validate_action_pins(root))
     return errors

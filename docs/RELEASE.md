@@ -5,32 +5,31 @@ record that the current checkout has been published. The authoritative
 executable contracts are [release.yml](../.github/workflows/release.yml) and
 [release_contract.py](../tool/release_contract.py).
 
-The checked-in application metadata and workflow target `v0.4.1` /
-`0.4.1+34`. The [v0.4.0 tag](https://github.com/GeorgeXie2333/usque-app/releases/tag/v0.4.0)
-is the baseline for the next stable release notes. Updating the template does
-not change the release target or authorize a new release.
-[v0.3.3](https://github.com/GeorgeXie2333/usque-app/releases/tag/v0.3.3) was
-published as the stable Latest on 2026-10-26 (UTC) from
-`1d44597ddb6dee7fca6700c0442e0d3856eea31b` with 34 public assets.
-[v0.3.2](https://github.com/GeorgeXie2333/usque-app/releases/tag/v0.3.2) was
-published on 2026-10-17 from `02685ee399debf93731751f59b33cdfaef49dcdf`.
-See [Preparing v0.4.1](#preparing-v041). Published release tags must not
-be moved or reused. A stable tag must match the current main tip and its
-successful CI and CodeQL push runs. On promotion, those runs can verify
-completed dev checks for the same commit. Only the maintainer creates the tag.
-Signing and publish jobs run in GitHub Environments that need approval. If a
-required file, signing input, or CI result is missing, the workflow fails. A
-local bundle, MSI, or APK cannot replace a failed Actions build.
+## Preparing Voidline v0.0.3
 
-The current source retains the newer-Agent-first Windows upgrade sequence
-and complete payload replacement introduced in v0.2.5. Those fixes are not part
-of the original v0.2.4 release. The multilingual EXE installer and hidden-bundle
-uninstall lifecycle are new in v0.2.6, not the original v0.2.5 MSI-only release.
-Read each release's tagged documentation and notes for its delivered behavior.
-This guide does not authorize moving or reusing a
-published tag; a subsequent release needs a separately reviewed version and
-workflow update and the existing approval gates. Static and compile-only
-checks are not evidence of a successful real-machine upgrade.
+Compare the release notes against the previous stable release. Its manual
+workflow produced 16 packages and a release manifest. The current tag workflow
+also builds six connector packages. [Voidline v0.0.2](https://github.com/kismetpro/Voidline/releases/tag/v0.0.2)
+
+Use `0.0.3` for the 14 workspace packages and 21 app catalogs, and
+`0.0.3+3` for Flutter. The Android universal, ARMv7, ARM64 and x86_64 codes
+are 3000, 3001, 3002 and 3004 respectively. MSI ProductVersion is `0.0.399`,
+Agent PE is `0.0.399.0` and macOS uses build 3. Both Voidline versions use
+configuration schema 31. [Upgrade guide](INSTALLATION.md#configuration-compatibility-when-upgrading)
+
+Verify the version contract in both release workflows. Require the candidate
+Build gate and successful CI and CodeQL push runs on the exact main tip. Check
+the attested Windows engines for both architectures. The maintainer creates the
+stable tag at that tip. Preserve every published tag and use a new tag for each
+release. Review the seven platform signing jobs together, then the connector
+signing job. Check the candidate before approving publication.
+[Signing reviews](#batch-the-signing-review) · [Artifact flow](#artifact-flow)
+
+## Upstream release history
+
+The following v0.4.x and v0.3.x preparation records describe the upstream
+project's version sequence. The Voidline release steps resume at
+[Before signing starts](#before-signing-starts).
 
 ## Preparing v0.4.1
 
@@ -392,7 +391,17 @@ previously published tags and records remain immutable.
 
 ## Signing inputs
 
-The `release-signing` environment holds these secrets:
+Both release workflows use the same nine Actions secrets in `release-signing`.
+The `USQUE_ANDROID_` prefix preserves the original GitHub secret names. The APK
+step maps them to `VOIDLINE_ANDROID_` variables for Gradle. Manual builds require
+the current `main` commit and signing approval. Draft staging needs a separate
+`release-publish` approval.
+
+The tag workflow passes only `LINUX_SIGNING_KEY_BASE64` by name to the reusable
+Linux workflow. Both architectures require the `release-signing` review before
+the packaging step can use it. An environment secret takes precedence over a
+repository secret with the same name. CI and Build omit this input and create
+disposable keys. [Reusable workflow secrets](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows#using-inputs-and-secrets-in-a-reusable-workflow)
 
 | Name | Meaning |
 | --- | --- |
@@ -400,11 +409,29 @@ The `release-signing` environment holds these secrets:
 | `WINDOWS_SIGNING_PFX_PASSWORD` | PFX password |
 | `MACOS_SIGNING_P12_BASE64` | Base64 of the encrypted project self-signed identity |
 | `MACOS_SIGNING_P12_PASSWORD` | PKCS#12 password |
-| `ANDROID_RELEASE_KEYSTORE_BASE64` | Base64 of the fixed Android release keystore |
-| `ANDROID_RELEASE_STORE_PASSWORD` | Keystore password |
-| `ANDROID_RELEASE_KEY_ALIAS` | Release key alias |
-| `ANDROID_RELEASE_KEY_PASSWORD` | Release key password |
+| `USQUE_ANDROID_KEYSTORE_BASE64` | Base64 of the fixed Android release keystore |
+| `USQUE_ANDROID_STORE_PASSWORD` | Keystore password |
+| `USQUE_ANDROID_KEY_ALIAS` | Release key alias |
+| `USQUE_ANDROID_KEY_PASSWORD` | Release key password |
 | `LINUX_SIGNING_KEY_BASE64` | Base64 of the fixed Ed25519 PEM key matching the checked-in Linux public key |
+
+Use the empty [template](../.env.example) as the list of names. On the isolated
+release maintenance host, restore the nine values from the encrypted backup
+into a mode-0600 `.env` on a private memory-backed volume outside the checkout.
+Keep Base64 values on a single line. Check all nine names, nonempty values and
+the backed-up identities before importing. An empty template can overwrite
+working credentials. Run from the private volume with shell tracing disabled.
+
+~~~sh
+gh secret set -R kismetpro/Voidline --env release-signing --env-file .env
+gh secret list -R kismetpro/Voidline --env release-signing --json name,updatedAt
+~~~
+
+Discard the temporary volume after import. GitHub returns only metadata.
+When migrating repository secrets, verify all nine environment entries and
+the original identities at the next approved signing before removing the
+repository copies. Repository secrets remain available outside the protected
+environment until removal. Keep signing credentials out of `release-publish`.
 
 These non-secret variables come from the repository or the same environments:
 
@@ -415,7 +442,14 @@ These non-secret variables come from the repository or the same environments:
 
 Keep encrypted offline backups of all four platform signing identities. Pre-1.0 packages use these fixed project identities. A v1.0.0 signing change is a separate release.
 
-The Windows job imports the private identity only into the runner user's personal certificate store. It does not add the certificate to Root or TrustedPublisher. It records the imported identity before checking the fingerprint or locating SignTool, so those failures still reach cleanup. Verification accepts the expected untrusted-root result and checks the DER SHA-256 fingerprint. An `always()` step removes both the certificate and its private key with `-DeleteKey`; its `finally` block deletes the temporary PFX even if certificate removal fails. Cleanup errors fail the job. The workflow never re-signs the official Wintun DLL. The Android job deletes its temporary keystore afterward.
+The Windows job imports the private identity into the runner user's personal
+certificate store, records the thumbprint for cleanup and deletes the temporary
+PFX. Verification accepts the expected untrusted-root result and checks the
+DER SHA-256 fingerprint. An `always()` step removes the certificate and private
+key with `-DeleteKey` and retries PFX cleanup before upload. Cleanup errors fail
+the job. The official Wintun DLL retains its original signature. The signed APK
+step creates a private temporary keystore after dependency resolution and
+removes it on exit, including failed builds.
 
 Android builds verify the Gradle 9.5.1 distribution against its published SHA-256, use the checked-in `app/gradle.lockfile`, and check resolved artifacts against `gradle/verification-metadata.xml`. Updating an Android dependency means reviewing and regenerating both files by hand. CI and release jobs must not use `--write-locks` or `--write-verification-metadata`.
 
@@ -555,7 +589,7 @@ SBOM, and provenance checks. Protected-runner validation is optional and
 non-blocking; its environments, evidence contract, and privacy boundary are
 documented in [RELIABILITY_TESTING.md](RELIABILITY_TESTING.md).
 
-The published v0.3.2 release predates Linux packaging. It contains only the
+The upstream v0.3.2 release predates Linux packaging. It contains only the
 eight Windows/Android primary files (`voidline-v0.3.2-windows-*` and
 `voidline-v0.3.2-android-*`), their SPDX SBOMs, `release-manifest.json` and
 `SHA256SUMS`: 18 public assets and no Linux files.

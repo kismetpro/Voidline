@@ -126,11 +126,37 @@ impl Lease {
             image_paths: images.direct,
             protected_image_paths: images.protected,
         };
-        let agent_response::Payload::ApplicationIngress(mut reply) =
+        let agent_response::Payload::ApplicationIngress(reply) =
             exchange(agent, &mut pipe, Action::Prepare(request)).await?
         else {
             return Err(WindowsVpnError::ApplicationIngress);
         };
+        let (scope, mapping) =
+            Self::accept_offer(reply, service, operation, agent_generation, image_count)?;
+        Ok((
+            Self {
+                agent: agent.clone(),
+                pipe,
+                scope,
+            },
+            mapping,
+        ))
+    }
+
+    pub(super) fn accept_offer(
+        mut reply: agent_v1::ApplicationIngress,
+        service: u32,
+        operation: Uuid,
+        agent_generation: u64,
+        image_count: usize,
+    ) -> Result<(Scope, Arc<PacketSessionMapping>), WindowsVpnError> {
+        let handles = reply
+            .packet_session
+            .as_mut()
+            .ok_or(WindowsVpnError::ApplicationIngress)?;
+        // Preserve field presence for Scope::validate and report any scope
+        // error before the mapping error. Early exits drop the entire offer.
+        let offer = PacketSessionOffer::take(mem::take(handles));
         let parse = |s: &str| Uuid::parse_str(s).map_err(|_| WindowsVpnError::ApplicationIngress);
         let scope = Scope {
             service,
@@ -141,19 +167,7 @@ impl Lease {
             agent_generation,
         };
         scope.validate(&reply, false)?;
-        let handles = reply
-            .packet_session
-            .take()
-            .ok_or(WindowsVpnError::ApplicationIngress)?;
-        let mapping = Arc::new(PacketSessionMapping::attach(handles)?);
-        Ok((
-            Self {
-                agent: agent.clone(),
-                pipe,
-                scope,
-            },
-            mapping,
-        ))
+        Ok((scope, Arc::new(offer?.attach()?)))
     }
 
     pub(super) async fn publish(&mut self) -> Result<(), WindowsVpnError> {

@@ -8,7 +8,15 @@ import re
 from pathlib import Path
 
 WIDGETS = [f"test-{index}" for index in range(4)]
-ARTIFACTS = ("update_goldens", "format_dart", "update_pub_lock", "update_android_lock")
+MANUAL_JOBS = (
+    "scan_history",
+    "update_goldens",
+    "format_dart",
+    "update_pub_lock",
+    "update_android_lock",
+    "upgrade_dependencies",
+    "prepare_patch_release",
+)
 ABIS = ("arm64-v8a", "armeabi-v7a", "x86_64")
 
 
@@ -89,7 +97,8 @@ def manual_plan(inputs: dict) -> dict:
     plan = {"rust": rust_tasks, "flutter": flutter, "android": android}
     if inputs.get("tooling"):
         return {**plan, "policy": True}
-    if not rust_tasks and not flutter and android == "none" and not any(map(inputs.get, ARTIFACTS)):
+    selected = any(map(inputs.get, MANUAL_JOBS))
+    if not rust_tasks and not flutter and android == "none" and not selected:
         return full_plan()
     return plan
 
@@ -108,7 +117,7 @@ def main() -> None:
             else None
         )
         plan = change_plan(paths, pull_request=event == "pull_request", batch=batch)
-    plan.update({key: True for key in ARTIFACTS if inputs.get(key)})
+    plan.update({key: True for key in MANUAL_JOBS if inputs.get(key)})
     android = plan.get("android", "none")
     tasks = [] if android == "none" else [android]
     if batch and tasks:

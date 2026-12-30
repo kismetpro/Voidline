@@ -351,25 +351,27 @@ async fn run(
 fn install_panic_logging(log_writer: voidline_engine::logging::LogWriterFactory) {
     let default_hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
-        let location = info.location();
-        let message = info
-            .payload()
-            .downcast_ref::<&str>()
-            .copied()
-            .or_else(|| info.payload().downcast_ref::<String>().map(String::as_str))
-            .unwrap_or("non-string panic payload");
-        tracing::error!(
-            panic_message = message,
-            panic_file = location.map(|location| location.file()),
-            panic_line = location.map(|location| location.line()),
-            panic_column = location.map(|location| location.column()),
-            "unhandled Engine panic"
+        // Panic payloads can contain arbitrary user input or error details.
+        record_panic(
+            info.location()
+                .map(|loc| (loc.file(), loc.line(), loc.column())),
         );
         if std::thread::current().name() != Some("voidline-log-writer") {
             let _ = log_writer.flush(Duration::from_millis(250));
         }
         default_hook(info);
     }));
+}
+
+fn record_panic(location: Option<(&str, u32, u32)>) {
+    let file = location.map(|(file, _, _)| voidline_core::panic_location::source_label(file));
+    tracing::error!(
+        parent: None,
+        panic_file = file.as_deref(),
+        panic_line = location.map(|(_, line, _)| line),
+        panic_column = location.map(|(_, _, column)| column),
+        "unhandled Engine panic"
+    );
 }
 
 struct LogShutdownGuard(voidline_engine::logging::LogWriterFactory);
@@ -464,6 +466,47 @@ async fn wait_for_parent_exit(parent_pid: Option<u32>) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn panic_log_persists_only_the_sanitized_location_and_fixed_message() {
+        use voidline_engine::logging::{LogWriterFactory, log_directory};
+
+        let directory = tempfile::tempdir().unwrap();
+        let config = directory.path().join("config.json");
+        let writer = LogWriterFactory::open(&config).unwrap();
+        let subscriber = tracing_subscriber::fmt()
+            .with_writer(writer.clone())
+            .json()
+            .finish();
+        tracing::subscriber::with_default(subscriber, || {
+            let file = "/home/build-user/work/crates/voidline-engine/src/main.rs";
+            record_panic(Some((file, 17, 9)));
+            record_panic(None);
+        });
+        writer.shutdown(Duration::from_secs(5)).unwrap();
+        let path = log_directory(&config).join("engine.jsonl");
+        let contents = std::fs::read_to_string(path).unwrap();
+        let fields: Vec<_> = contents
+            .lines()
+            .map(|line| {
+                let mut event: serde_json::Value = serde_json::from_str(line).unwrap();
+                event["fields"].take()
+            })
+            .collect();
+        assert_eq!(
+            fields,
+            [
+                serde_json::json!({
+                    "message": "unhandled Engine panic",
+                    "panic_file": "crates/voidline-engine/src/main.rs",
+                    "panic_line": 17,
+                    "panic_column": 9,
+                }),
+                serde_json::json!({"message": "unhandled Engine panic"}),
+            ]
+        );
+        assert!(!contents.contains("build-user"));
+    }
 
     #[cfg(target_os = "macos")]
     #[tokio::test]

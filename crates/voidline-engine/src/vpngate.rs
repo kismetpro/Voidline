@@ -17,6 +17,15 @@ pub(crate) struct FetchTask {
     cancellation: CancellationToken,
 }
 
+impl FetchTask {
+    async fn cancel_current(running: &mut Option<Self>) {
+        if let Some(job) = running.take() {
+            job.cancellation.cancel();
+            let _ = job.task.await;
+        }
+    }
+}
+
 #[cfg(any(target_os = "linux", test))]
 fn linux_gate_error(reason: GateFailure, underlay: RuntimeHealth) -> ControlServiceError {
     use voidline_transport::TransportError;
@@ -106,6 +115,12 @@ impl ControlService {
     /// node or server its predecessor used.
     pub(crate) fn reset_exit_affinity(&self) {
         self.gate_history.begin_connection();
+        // The supervisor outlives individual user connections. A new connection
+        // gets its own switch budget even when the same country is selected.
+        *self
+            .gate_switches
+            .lock()
+            .unwrap_or_else(|error| error.into_inner()) = NodeSwitches::default();
         // Replace the shared handle: an old cancelled worker cannot overwrite
         // affinity belonging to the next user connection.
         *self
@@ -114,10 +129,15 @@ impl ControlService {
             .unwrap_or_else(|error| error.into_inner()) = Default::default();
     }
 
-    /// A fresh explicit request may start after a completed cancellation.
-    /// Internal retries never reset the user's stop signal.
+    #[cfg(any(windows, target_os = "linux", target_os = "macos", test))]
     pub(crate) async fn gate_connection_request(&self) -> CancellationToken {
         let mut cancellation = self.gate_startup_cancel.lock().await;
+        Self::renew_gate_token(&mut cancellation)
+    }
+
+    /// A fresh explicit request may start after a completed cancellation.
+    /// Internal retries never reset the user's stop signal.
+    pub(super) fn renew_gate_token(cancellation: &mut CancellationToken) -> CancellationToken {
         if cancellation.is_cancelled() {
             *cancellation = CancellationToken::new();
         }
@@ -133,7 +153,6 @@ impl ControlService {
             async move {
                 let mut tick = tokio::time::interval(std::time::Duration::from_secs(1));
                 tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-                let mut switches = NodeSwitches::default();
                 #[cfg(target_os = "linux")]
                 let mut retained_generation = None;
                 loop {
@@ -145,7 +164,7 @@ impl ControlService {
                     let Ok(_mutation) = service.mutation_lock.clone().try_lock_owned() else {
                         continue;
                     };
-                    service.replace_lost_country_node(&mut switches).await;
+                    service.replace_lost_country_node().await;
                     #[cfg(target_os = "linux")]
                     if let Ok(failed) = service.stop_failed_gate_locked().await
                         && let Some(generation) = failed.or(retained_generation.take())
@@ -165,7 +184,7 @@ impl ControlService {
     /// exit stays blocked until a node is admitted, and a failed replacement
     /// has already stopped the chain when this returns. Everything that is not
     /// eligible is left to the caller's normal failure path.
-    pub(crate) async fn replace_lost_country_node(&self, switches: &mut NodeSwitches) {
+    pub(crate) async fn replace_lost_country_node(&self) {
         let cancel = self.gate_startup_cancel.lock().await.clone();
         // A user stop cancels this signal before it waits for the lifecycle.
         if cancel.is_cancelled() {
@@ -195,7 +214,12 @@ impl ControlService {
         {
             return;
         }
-        if !switches.admit(std::time::Instant::now()) {
+        if !self
+            .gate_switches
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .admit(std::time::Instant::now())
+        {
             return;
         }
         if self
@@ -593,10 +617,7 @@ impl ControlService {
     }
     pub(crate) async fn cancel_gate_refresh(&self) {
         let mut running = self.gate_fetch_task.lock().await;
-        if let Some(job) = running.take() {
-            job.cancellation.cancel();
-            let _ = job.task.await;
-        }
+        FetchTask::cancel_current(&mut running).await;
     }
     pub(crate) async fn list_vpn_gate(
         &self,
@@ -763,7 +784,6 @@ impl ControlService {
                 .map_err(|_| error(DirectoryError::CacheIo))?
                 .map_err(error);
         }
-        self.cancel_gate_refresh().await;
         self.start_gate_job(Some(request)).await
     }
     async fn start_gate_job(
@@ -771,7 +791,11 @@ impl ControlService {
         node_request: Option<NodeRequest>,
     ) -> Result<(), ControlServiceError> {
         let mut running = self.gate_fetch_task.lock().await;
-        if running.as_ref().is_some_and(|job| !job.task.is_finished()) {
+        // Only directory refreshes can coalesce. Keep the slot until the new
+        // node operation has published its ID or admission has failed.
+        if node_request.is_some() {
+            FetchTask::cancel_current(&mut running).await;
+        } else if running.as_ref().is_some_and(|job| !job.task.is_finished()) {
             return Ok(());
         }
         // The normal lifecycle cancels this job before waiting on the lock.

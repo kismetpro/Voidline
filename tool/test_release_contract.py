@@ -339,18 +339,18 @@ class ReleaseNotesContractTests(unittest.TestCase):
         rendered = self.render()
         main = rendered.split("## 📥 Downloads")[0]
         for phrase in (
-            "Choose a WARP exit country",
-            "Windows per-app routing",
-            "Choose a VPN Gate country",
-            "SOCKS5 UDP sessions survive idle periods",
-            "自选 WARP 出口国家或地区",
-            "Windows 新增分应用直连",
-            "VPN Gate 链式代理支持按国家选节点",
-            "修复 SOCKS5 UDP 会话空闲后失效的问题",
-            "v0.4.0 and earlier cannot read the new format",
+            "Follow traffic on Home",
+            "Change a chain node",
+            "Disconnect during startup",
+            "Subscription edits",
+            "首页流量图",
+            "更换链式代理节点",
+            "启动期间断开连接",
+            "编辑订阅",
+            "v0.0.2 and this release both use configuration schema 31",
         ):
             self.assertIn(phrase, main)
-        self.assertIn("/compare/v0.4.0...v9.8.7", rendered)
+        self.assertIn("/compare/v0.0.2...v9.8.7", rendered)
         self.assertIn("system-wide VPN (TUN)", rendered)
         self.assertIn("Apple notarization is unavailable", rendered)
         self.assertIn("Block connections without VPN", rendered)
@@ -471,14 +471,15 @@ class ReleaseNotesContractTests(unittest.TestCase):
         text = self.template.read_text(encoding="utf-8")
         rendered = self.render()
         self.assertEqual(rendered.count(url), 2)
-        self.assertEqual(
-            rendered.count("[#228](https://github.com/Example/Voidline/issues/228)"), 2
-        )
+        issue = "[#228](https://github.com/GeorgeXie2333/usque-app/issues/228)"
+        self.assertEqual(rendered.count(issue), 2)
         invalid = Path(self.temporary.name) / "invalid-credit.md"
         for change in (
             text.replace(url, url + "/other", 1),
             text.replace("### WARP exit regions", "### Other changes"),
             text.replace("/issues/228", "/issues/229", 1),
+            text.replace(issue, "!" + issue, 1),
+            text + f"\n{issue}\n",
             text.replace(f"@{author}", "@other", 1),
             text + f"\n[{project}]({url})\n",
         ):
@@ -610,15 +611,62 @@ class ReleaseWorkflowPolicyTests(unittest.TestCase):
         for job in (windows, macos):
             self.assertNotIn("LINUX_SIGNING_KEY", job)
             self.assertIn("name: voidline-connector-", job)
-        # Building the connector must not see the Windows signing identity.
-        build = windows.split("- name: Build the Cloudflare Tunnel connector", 1)[1]
-        build = build.split("- name:", 1)[0]
-        self.assertIn('WINDOWS_SIGNING_PFX_BASE64: ""', build)
-        self.assertIn('WINDOWS_SIGNING_PFX_PASSWORD: ""', build)
+        self.assertLess(
+            windows.index("Remove signing identity from runner"),
+            windows.index("name: voidline-connector-windows"),
+        )
         self.assertLess(
             windows.index("signed connector did not start"),
             windows.index("name: voidline-connector-windows"),
         )
+
+    def test_credentials_are_confined_to_approved_signing_steps(self) -> None:
+        manual_path = Path(__file__).resolve().parents[1] / ".github/workflows/voidline-release.yml"
+        manual = manual_path.read_text(encoding="utf-8")
+        self.assertIn("github.ref == 'refs/heads/main'", manual)
+        gate = manual.split("\n  release-gate:\n", 1)[1].split("\n  android:\n", 1)[0]
+        self.assertIn("tool/release_contract.py verify-version", gate)
+        self.assertIn('--tag "$RELEASE_TAG" --android-version-code "$ANDROID_VERSION_CODE"', gate)
+        self.assertIn("environment: release-publish", manual.split("\n  stage:\n")[1])
+        for workflow in (self.workflow, manual):
+            for name in ("android", "windows", "macos", "linux"):
+                job = workflow.split(f"\n  {name}:\n", 1)[1]
+                job = re.split(r"\n  [\w-]+:\n", job, maxsplit=1)[0]
+                self.assertIn("needs: release-gate", job)
+                if "uses: ./.github/workflows/linux.yml" in job:
+                    self.assertIn("release: true", job)
+                    self.assertEqual(job.count("secrets."), 1)
+                    self.assertEqual(
+                        job.partition("\n    secrets:\n")[2].strip(),
+                        "LINUX_SIGNING_KEY_BASE64: ${{ secrets.LINUX_SIGNING_KEY_BASE64 }}",
+                    )
+                    continue
+                self.assertIn("environment: release-signing", job)
+                header, *steps = job.split("\n      - ")
+                self.assertNotIn("secrets.", header)
+                protected = [step for step in steps if "secrets." in step]
+                self.assertEqual(len(protected), 1, name)
+                if name == "android":
+                    self.assertEqual(protected[0].count("secrets.USQUE_ANDROID_"), 4)
+                    self.assertIn("source ../../tool/android_release_signing.sh", protected[0])
+                    self.assertNotIn("$GITHUB_ENV", protected[0])
+                if name == "windows":
+                    self.assertIn("Import-PfxCertificate", protected[0])
+                    self.assertIn("Remove-Item -LiteralPath $pfx -Force", protected[0])
+                if name == "linux":
+                    self.assertIn("bash tool/package_linux_build.sh true", protected[0])
+
+    def test_unsigned_linux_callers_never_forward_signing_secrets(self) -> None:
+        workflows = Path(__file__).resolve().parents[1] / ".github/workflows"
+        for name in ("ci.yml", "build.yml"):
+            with self.subTest(workflow=name):
+                text = (workflows / name).read_text(encoding="utf-8")
+                after_linux = text.partition("\n  linux:\n")[2]
+                linux = re.split(r"\n  [\w-]+:\n", after_linux, maxsplit=1)[0]
+                self.assertIn("uses: ./.github/workflows/linux.yml", linux)
+                self.assertNotIn("secrets:", linux)
+                self.assertNotIn("release: true", linux)
+                self.assertNotIn("LINUX_SIGNING_KEY_BASE64", text)
 
     def test_signing_batch_retains_per_platform_protection_and_separate_publish(self) -> None:
         for name in ("windows", "android", "macos"):
@@ -631,7 +679,16 @@ class ReleaseWorkflowPolicyTests(unittest.TestCase):
         self.assertIn("uses: ./.github/workflows/linux.yml", linux)
         root = Path(__file__).resolve().parent.parent
         reusable = (root / ".github/workflows/linux.yml").read_text(encoding="utf-8")
+        self.assertIn("LINUX_SIGNING_KEY_BASE64:\n        required: false", reusable)
+        self.assertEqual(reusable.count("secrets."), 1)
+        self.assertIn("github.event_name == 'push' && github.ref_type == 'tag'", reusable)
         self.assertIn("environment: ${{ inputs.release && 'release-signing' || '' }}", reusable)
+        signing = next(step for step in reusable.split("\n      - ") if "secrets." in step)
+        self.assertIn("inputs.release && secrets.LINUX_SIGNING_KEY_BASE64 || ''", signing)
+        self.assertIn('bash tool/package_linux_build.sh "$RELEASE_BUILD"', signing)
+        package = (root / "tool/package_linux_build.sh").read_text(encoding="utf-8")
+        self.assertLess(package.index("trap "), package.index("base64 --decode"))
+        self.assertLess(package.index("unset LINUX_SIGNING_KEY_BASE64"), package.index("python3"))
         gate = self.job("release-gate")
         self.assertIn("release_signing_review.py", gate)
         self.assertIn("--wait-seconds 900", gate)
@@ -741,12 +798,27 @@ class ReleaseVersionContractTests(unittest.TestCase):
             '  ANDROID_VERSION_CODE: "34"\n',
             encoding="utf-8",
         )
+        self.manual_path = self.workflow_path.with_name("voidline-release.yml")
+        self.manual_path.write_text(
+            "on:\n  workflow_dispatch:\nenv:\n"
+            "  RELEASE_TAG: v0.4.1\n"
+            '  ANDROID_VERSION_CODE: "34"\n',
+            encoding="utf-8",
+        )
 
     def tearDown(self) -> None:
         self.temporary.cleanup()
 
     def test_accepts_consistent_release_version_surfaces(self) -> None:
         release_contract.verify_release_version(self.root, "v0.4.1", 34)
+
+    def test_rejects_manual_signing_version_drift(self) -> None:
+        original = self.manual_path.read_text(encoding="utf-8")
+        for old, new in (("v0.4.1", "v0.4.2"), ('"34"', '"35"')):
+            with self.subTest(old=old):
+                self.manual_path.write_text(original.replace(old, new), encoding="utf-8")
+                with self.assertRaisesRegex(release_contract.ContractError, "voidline-release"):
+                    release_contract.verify_release_version(self.root, "v0.4.1", 34)
 
     def test_accepts_supplemental_feature_translations(self) -> None:
         (self.locale_directory / "network_quality.dart").write_text(

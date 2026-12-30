@@ -7,6 +7,7 @@ on:
         type: boolean
         default: false
     secrets:
+      # CI and Build omit the key and use disposable signing identities.
       LINUX_SIGNING_KEY_BASE64:
         required: false
 
@@ -21,8 +22,10 @@ env:
 jobs:
   packages:
     name: Linux ${{ matrix.architecture }} AppImage deb rpm
+    if: ${{ !inputs.release || (github.repository == 'kismetpro/Voidline' && github.event_name == 'push' && github.ref_type == 'tag') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 180
+    # Only the packaging step consumes the key after the signing review.
     environment: ${{ inputs.release && 'release-signing' || '' }}
     # Keep the baseline flags identical for Rust builds and later native fixtures.
     env:
@@ -128,40 +131,13 @@ jobs:
           VOIDLINE_NM_DNS_FIXTURE="$PWD/build/linux/${{ matrix.flutter_arch }}/release/runner/voidline_nm_dns_fixture" \
             cargo test --locked -p voidline-agent --lib private_network_manager_bus -- --ignored
 
-      - name: Generate ephemeral compile-only signing identity
-        if: ${{ !inputs.release }}
-        run: |
-          umask 077
-          openssl genpkey -algorithm ED25519 -out "$RUNNER_TEMP/linux-signing.pem"
-
-      - name: Materialize protected Linux release signing identity
-        if: ${{ inputs.release }}
-        env:
-          LINUX_SIGNING_KEY_BASE64: ${{ secrets.LINUX_SIGNING_KEY_BASE64 }}
-        run: |
-          set -euo pipefail
-          umask 077
-          test -n "$LINUX_SIGNING_KEY_BASE64"
-          printf '%s' "$LINUX_SIGNING_KEY_BASE64" | base64 --decode > "$RUNNER_TEMP/linux-signing.pem"
-
       - name: Package and verify architecture and baseline
         env:
           RELEASE_BUILD: ${{ inputs.release }}
+          LINUX_SIGNING_KEY_BASE64: ${{ inputs.release && secrets.LINUX_SIGNING_KEY_BASE64 || '' }}
         run: |
-          set -euo pipefail
-          version="$(python3 -c 'import re,pathlib; print(re.search(r"(?ms)^\[workspace.package\].*?^version = \"([^\"]+)\"", pathlib.Path("Cargo.toml").read_text())[1])')"
-          extra=()
-          if [ "$RELEASE_BUILD" != true ]; then extra+=(--test-signing); fi
-          python3 tool/linux_package.py \
-            --bundle "apps/voidline_gui/build/linux/${{ matrix.flutter_arch }}/release/bundle" \
-            --rust "target/${{ matrix.rust_target }}/release" \
-            --output "$RUNNER_TEMP/linux-packages" \
-            --architecture "${{ matrix.architecture }}" --version "$version" \
-            --signing-key "$RUNNER_TEMP/linux-signing.pem" "${extra[@]}"
-
-      - name: Remove temporary signing identity
-        if: ${{ always() }}
-        run: rm -f -- "$RUNNER_TEMP/linux-signing.pem"
+          bash tool/package_linux_build.sh "$RELEASE_BUILD" "${{ matrix.flutter_arch }}" \
+            "${{ matrix.rust_target }}" "${{ matrix.architecture }}"
 
       - name: Retain package validation and exact signed artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

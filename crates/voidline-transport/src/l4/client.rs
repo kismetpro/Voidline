@@ -33,7 +33,7 @@ pub(crate) struct L4Client {
     pub(crate) health: watch::Receiver<RuntimeHealth>,
     pub(crate) cancellation: CancellationToken,
     pub(crate) changed: Arc<Notify>,
-    task: Mutex<Option<JoinHandle<()>>>,
+    task: tokio::sync::Mutex<Option<JoinHandle<()>>>,
     pool: Arc<super::pool::ReceivePool>,
 }
 
@@ -155,6 +155,14 @@ fn next_session_index(sessions: &[Session], cursor: &mut usize) -> Option<usize>
     None
 }
 
+fn ready_primary(sessions: &[Session], required: usize) -> Option<&Session> {
+    // A winning actor can close or receive GOAWAY before the supervisor runs.
+    // Select the primary and check startup capacity in the same pass.
+    let mut admitting = sessions.iter().filter(|session| session.admitting());
+    let primary = admitting.next()?;
+    (1 + admitting.count() >= required).then_some(primary)
+}
+
 async fn stop_sessions(sessions: &mut Vec<Session>) {
     for session in sessions.drain(..) {
         session.shutdown().await;
@@ -253,7 +261,7 @@ impl L4Client {
             health,
             cancellation,
             changed,
-            task: Mutex::new(None),
+            task: tokio::sync::Mutex::new(None),
             pool,
         });
         let continuous = telemetry.continuous_connection();
@@ -279,8 +287,7 @@ impl L4Client {
             startup_slots: Arc::new(Semaphore::new(8)),
             startup: Some(startup_tx),
         };
-        *client.task.lock().unwrap_or_else(|e| e.into_inner()) =
-            Some(tokio::spawn(supervisor.run()));
+        *client.task.lock().await = Some(tokio::spawn(supervisor.run()));
         if continuous {
             return Ok(client);
         }
@@ -311,9 +318,11 @@ impl L4Client {
 
     pub(crate) async fn shutdown(&self) {
         self.cancel();
-        let task = self.task.lock().unwrap_or_else(|e| e.into_inner()).take();
-        if let Some(task) = task {
-            let _ = task.await;
+        // Keep the supervisor owned across cancelled waits and serialize retries.
+        let mut task = self.task.lock().await;
+        if let Some(supervisor) = task.as_mut() {
+            let _ = supervisor.await;
+            task.take();
         }
     }
 }
@@ -322,7 +331,7 @@ impl Drop for L4Client {
     fn drop(&mut self) {
         self.cancellation.cancel();
         self.pool.close();
-        if let Some(task) = self.task.lock().unwrap_or_else(|e| e.into_inner()).take() {
+        if let Some(task) = self.task.get_mut().take() {
             task.abort();
         }
     }
@@ -602,9 +611,9 @@ impl Supervisor {
                             session.epoch = session_sequence;
                             session.handle.epoch.store(session.epoch, Ordering::Release);
                             sessions.push(session);
-                            if self.startup.is_none() { reconnects = reconnects.saturating_add(1); }
-                            if self.startup.is_none() || sessions.iter().filter(|s| s.admitting()).count() == requested {
-                                let primary = sessions.iter().find(|s| s.admitting()).expect("new member is active");
+                            let required = if self.startup.is_some() { requested } else { 1 };
+                            if let Some(primary) = ready_primary(&sessions, required) {
+                                if self.startup.is_none() { reconnects = reconnects.saturating_add(1); }
                                 let path = warp_path(&self.profile, Transport::Http3, primary.family);
                                 self.health.send_replace(RuntimeHealth::Connected { path, reconnect_count: reconnects });
                                 if let Some(startup) = self.startup.take() { let _ = startup.send(Ok(())); }
@@ -1117,5 +1126,78 @@ async fn wait_migration(
             crate::MigrationReasonCode::Unsupported,
         )),
         None => std::future::pending().await,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn cancelled_shutdown_leaves_the_supervisor_joinable_on_retry() {
+        let (mut identity, _) = crate::l4::client_tests::identities();
+        identity.provider = Some(voidline_core::IdentityProvider::Consumer);
+        let parent = CancellationToken::new();
+        parent.cancel();
+        let telemetry = ConnectionTelemetry::default();
+        telemetry.set_continuous_connection(true);
+        let client = L4Client::start(
+            Profile::default(),
+            identity,
+            Arc::new(crate::NoopSocketProtector),
+            None,
+            telemetry,
+            Arc::default(),
+            &parent,
+        )
+        .await
+        .unwrap();
+
+        // On the current-thread runtime the spawned supervisor cannot run
+        // until we yield. Both waits must still see its unfinished handle.
+        for _ in 0..2 {
+            tokio::select! {
+                biased;
+                _ = client.shutdown() => panic!("shutdown returned before supervisor exit"),
+                () = std::future::ready(()) => {}
+            }
+        }
+        tokio::time::timeout(Duration::from_secs(1), client.shutdown())
+            .await
+            .unwrap();
+        assert!(client.task.lock().await.is_none());
+    }
+
+    #[tokio::test]
+    async fn reconnect_needs_an_admitting_primary_even_after_winning_the_race() {
+        let metrics = Arc::new(L4Metrics::default());
+        let budget = Arc::new(BufferBudget::new(1 << 20, metrics.clone(), Arc::default()));
+        let actor = || L4Actor::new(budget.clone(), metrics.clone(), Arc::default());
+        let first = actor();
+        let second = actor();
+        let member = |actor: &L4Actor, family| Session {
+            epoch: 1,
+            tunnel: crate::h3::regression_tests::scripted_tunnel().0,
+            handle: actor.handle.clone(),
+            family,
+            generation: None,
+        };
+        let mut sessions = vec![
+            member(&first, AddressFamily::Ipv4),
+            member(&second, AddressFamily::Ipv6),
+        ];
+        assert_eq!(
+            ready_primary(&sessions, 2).unwrap().family,
+            AddressFamily::Ipv4
+        );
+        first.handle.draining.store(true, Ordering::Release);
+        assert!(ready_primary(&sessions, 2).is_none());
+        assert_eq!(
+            ready_primary(&sessions, 1).unwrap().family,
+            AddressFamily::Ipv6
+        );
+        drop(second);
+        assert!(ready_primary(&sessions, 1).is_none());
+        stop_sessions(&mut sessions).await;
     }
 }

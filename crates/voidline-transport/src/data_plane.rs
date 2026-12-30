@@ -1753,6 +1753,13 @@ impl DataPlaneRuntime {
     pub fn cancel_immediately(&mut self) {
         if !self.stopped {
             self.transition_status = self.gate_status();
+            // Status readers can run between the stop signal and async cleanup.
+            // Retain failure attribution while revoking the active network.
+            self.transition_status.network = None;
+            if self.transition_status.stage == GateStage::Connected {
+                self.transition_status.stage = GateStage::Disabled;
+                self.transition_status.warp_stage = None;
+            }
         }
         self.final_blocked = true;
         self.pending_frontends = None;
@@ -1769,10 +1776,17 @@ impl DataPlaneRuntime {
     }
     pub async fn shutdown(&mut self) {
         self.cancel_immediately();
-        if let Some(mut gate) = self.gate.take() {
+        if let Some(gate) = self.gate.take() {
             gate.driver.cancel();
-            gate.frontend.shutdown().await;
-            gate.driver.shutdown().await;
+            // Both sides have already received cancellation and own separate
+            // task trees. Join their cleanup together, while keeping the
+            // underlying runtime shutdown after the Gate has been released.
+            let GateRuntime {
+                frontend, driver, ..
+            } = *gate;
+            let mut frontend = frontend;
+            let mut driver = driver;
+            let (_, _) = tokio::join!(frontend.shutdown(), driver.shutdown());
         }
         match &mut self.inner {
             RuntimeInner::ConnectIp(r) => r.shutdown().await,
@@ -3186,6 +3200,36 @@ mod tests {
         assert!(runtime.activate_final().await.is_err());
         assert!(runtime.final_blocked);
         runtime.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn immediate_stop_retires_the_connected_exit_before_cleanup() {
+        use voidline_core::chain_exit::{ChainSource, ProxyDnsTransport};
+
+        let (mut runtime, _channels) = memory_proxy_exit(
+            Profile::default(),
+            ChainSource::Socks5Proxy,
+            ProxyDnsTransport::Auto,
+            vec![],
+        )
+        .await;
+        let ExitDriver::Proxy(driver) = &runtime.gate.as_ref().unwrap().driver else {
+            panic!("expected proxy driver");
+        };
+        driver
+            .status
+            .send_modify(|s| s.stage = GateStage::Connected);
+        let active = runtime.gate_status();
+        assert_eq!(active.stage, GateStage::Connected);
+        assert!(active.network.is_some());
+
+        runtime.cancel_immediately();
+        let stopped = runtime.gate_status();
+        assert_eq!(stopped.stage, GateStage::Disabled);
+        assert!(stopped.network.is_none());
+        assert!(stopped.warp_stage.is_none());
+        runtime.shutdown().await;
+        assert_eq!(runtime.gate_status(), stopped);
     }
 
     #[tokio::test]

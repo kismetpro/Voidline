@@ -68,6 +68,7 @@ security unlock-keychain -p "$password" "$keychain"
 security list-keychains -d user -s "$keychain" "${original[@]}"
 security import "$work/identity.p12" -k "$keychain" -P "$MACOS_SIGNING_P12_PASSWORD" -T /usr/bin/codesign
 unset MACOS_SIGNING_P12_PASSWORD
+rm -f -- "$work/identity.p12" "$work/fixture.key"
 security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" >/dev/null
 if [[ "$mode" == fixture-probe ]]; then
   printf 'int main(void) { return 0; }\n' | /usr/bin/clang -x c - -o "$work/probe"

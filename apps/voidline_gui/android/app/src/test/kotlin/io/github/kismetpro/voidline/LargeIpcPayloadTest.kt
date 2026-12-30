@@ -95,6 +95,19 @@ class LargeIpcPayloadTest {
         }
 
     @Test
+    fun rejectingAConnectDuringClearDiscardsOnlyItsProfileBeforeRead() =
+        withDirectory { directory ->
+            val rejected = LargeIpcPayload.write(directory, "x".repeat(40_000))
+            val other = LargeIpcPayload.write(directory, "y".repeat(40_000))
+            val key = VoidlineVpnService.EXTRA_PROFILE_JSON
+            val extras = mapOf("$key#handoff" to rejected.name, "other#handoff" to other.name)
+            repeat(2) { LargeIpcPayload.discardString(directory, key, extras::get) }
+            assertFalse(rejected.file.exists())
+            assertNull(LargeIpcPayload.read(directory, rejected.name, rejected.digest))
+            assertEquals("y".repeat(40_000), LargeIpcPayload.read(directory, other.name, other.digest))
+        }
+
+    @Test
     fun alteredMissingOrForeignHandoffsReadAsAbsentAndAreRemoved() =
         withDirectory { directory ->
             val altered = LargeIpcPayload.write(directory, "a".repeat(40_000))
@@ -107,6 +120,7 @@ class LargeIpcPayloadTest {
             assertNull(LargeIpcPayload.read(directory, "${UUID.randomUUID()}.json", altered.digest))
             val outside = File(directory.parentFile, "secret.json").apply { writeText("keep") }
             for (name in listOf("../secret.json", "secret.json", "${UUID.randomUUID()}.json/../x", null)) {
+                LargeIpcPayload.discardString(directory, "profile") { name }
                 assertNull(LargeIpcPayload.read(directory, name, altered.digest))
             }
             assertEquals("keep", outside.readText())

@@ -1,0 +1,84 @@
+name: Scan Git history for credentials
+description: Check incoming commits or all fetched refs with a pinned, redacting Gitleaks binary
+inputs:
+  full-history:
+    description: Scan all fetched branches and tags
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        FULL_HISTORY: ${{ inputs.full-history }}
+        GITLEAKS_CONFIG_TOML: |
+          [extend]
+          useDefault = true
+
+          [[rules]]
+          id = "voidline-signing-value"
+          description = "Literal platform signing credential"
+          regex = '''(?im)^[ \t]*(?:export[ \t]+)?(?:WINDOWS_SIGNING_PFX_(?:BASE64|PASSWORD)|MACOS_SIGNING_P12_(?:BASE64|PASSWORD)|(?:USQUE|VOIDLINE)_ANDROID_(?:KEYSTORE_BASE64|STORE_PASSWORD|KEY_PASSWORD)|LINUX_SIGNING_KEY_BASE64)[ \t]*[:=][ \t]*["']?([^\s"'$][^\r\n]*)'''
+          secretGroup = 1
+
+          [[allowlists]]
+          condition = "AND"
+          paths = ['''^tool/test_android_symbol_reuse\.py$''']
+          regexes = ['''^(?:fixture-store|fixture-password|Zml4dHVyZQ==)$''']
+
+          # Git blob IDs adjacent to .key filenames can match generic-api-key.
+          [[allowlists]]
+          condition = "AND"
+          paths = ['''^tool/check_repository_policy\.py$''']
+          regexes = ['''^(?:dfc9f937fc52cccaca3a45beee7790cb5e9e0e82|45b1423d7bca7eb58a64534c0795697c2f120e94|9e3c381363577345d6e38454dfd1f59fc1b0483a)$''']
+      run: |
+        set -euo pipefail
+        umask 077
+        scratch=$(mktemp -d "$RUNNER_TEMP/credential-scan.XXXXXXXX")
+        trap 'rm -rf -- "$scratch"' EXIT
+        git_dir=$(git rev-parse --absolute-git-dir)
+        test "$(git rev-parse --is-shallow-repository)" = false
+        range=HEAD
+        review=()
+        if [[ "$FULL_HISTORY" == true ]]; then
+          git rev-parse --verify --quiet "refs/remotes/origin/$DEFAULT_BRANCH^{commit}" >/dev/null
+          review=(--gitleaks-ignore-path "$GITHUB_ACTION_PATH/reviewed-history.txt")
+          range=--all
+          branches=$(git for-each-ref --format='%(objectname)' refs/remotes/origin | wc -l)
+          tags=$(git for-each-ref --format='%(objectname)' refs/tags | wc -l)
+          commits=$(git rev-list --all --count)
+          echo "Scanning $commits reachable commits across $branches remote refs and $tags tags."
+        elif [[ "$BASE" =~ ^[0-9a-f]{40}$ && ! "$BASE" =~ ^0+$ ]] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+          range="$BASE..HEAD"
+        elif [[ "$GITHUB_REF" != "refs/heads/$DEFAULT_BRANCH" ]]; then
+          # New branch or an unreachable pre-force-push tip. Include every non-default commit.
+          base=$(git rev-parse --verify "refs/remotes/origin/$DEFAULT_BRANCH^{commit}")
+          range="$base..HEAD"
+        fi
+
+        cd "$scratch"
+        curl --fail --silent --show-error --location --retry 3 --proto '=https' \
+          https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz \
+          --output gitleaks.tar.gz
+        echo '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz' | sha256sum --check
+        tar -xzf gitleaks.tar.gz gitleaks
+
+        # Scan the Git directory so a proposed .gitleaksignore cannot suppress findings.
+        status=0
+        ./gitleaks git "$git_dir" --log-opts="--diff-merges=first-parent $range" \
+          "${review[@]}" \
+          --ignore-gitleaks-allow --redact=100 --no-banner --exit-code=42 \
+          --report-format=json --report-path=findings.json >/dev/null 2>&1 || status=$?
+        if [[ "$status" == 42 ]]; then
+          echo '::error::Possible credentials in Git history. Review the indicated locations privately.'
+          jq -r '"Potential matches: \(length)"' findings.json
+          # A full history review needs the locations beyond the first page.
+          jq -ac --arg full "$FULL_HISTORY" '
+            (if $full == "true" then . else .[:50] end)[] |
+            {RuleID, Commit, File, StartLine}
+          ' findings.json
+        elif [[ "$status" != 0 ]]; then
+          echo '::error::Gitleaks could not complete the credential scan.'
+        fi
+        exit "$status"

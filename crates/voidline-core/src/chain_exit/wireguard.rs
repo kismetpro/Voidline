@@ -1,4 +1,4 @@
-use super::{Endpoint, ImportError};
+use super::{Endpoint, ImportError, ProfileInput};
 use base64::Engine;
 use ipnet::IpNet;
 use std::collections::BTreeMap;
@@ -22,7 +22,7 @@ impl WireGuardProfile {
         self.allowed_ips.iter().any(|net| net.contains(&ip))
     }
 }
-pub(super) fn parse(text: &str) -> Result<WireGuardProfile, ImportError> {
+pub(super) fn parse(text: &str, input: ProfileInput) -> Result<WireGuardProfile, ImportError> {
     let mut section = "";
     let mut interface = false;
     let mut peer = false;
@@ -150,7 +150,7 @@ pub(super) fn parse(text: &str) -> Result<WireGuardProfile, ImportError> {
         if host.contains(':') {
             return Err(ImportError::new(line, "Endpoint", "invalid_endpoint"));
         }
-        Endpoint::parse(host, port, line)?
+        input.endpoint(host, port, line)?
     };
     let mtu = if let Some((value, line)) = values.get("MTU") {
         value

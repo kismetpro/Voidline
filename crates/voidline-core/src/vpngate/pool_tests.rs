@@ -252,6 +252,37 @@ fn malformed_pool_fields_paths_counts_hashes_and_rollback_are_rejected() {
 }
 
 #[test]
+fn a_staged_refresh_cannot_replace_a_newer_pool_published_while_it_was_writing() {
+    let directory = tempfile::tempdir().unwrap();
+    let manual = CatalogueStore::new(directory.path());
+    let automatic = CatalogueStore::new(directory.path());
+    let mut fixture = Fixture::new();
+    let old = fixture.pool();
+    manual.save_pool(&old, 40, RAW_URL, false).unwrap();
+
+    // Pause an older writer after staging its file but before the rename.
+    let path = manual.directory.join("pool-cache.json");
+    let old_cache: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    let pending = stage_json(&path, &old_cache).unwrap();
+    fixture.edit_servers(|doc| doc["servers"].as_array_mut().unwrap().reverse());
+    let mut newer = fixture.pool();
+    newer.index.index_generated_at = "2026-09-13T07:00:00.000Z".into();
+    newer.index.data_commit = "a".repeat(40);
+    automatic.save_pool(&newer, 41, RAW_URL, true).unwrap();
+
+    assert_eq!(
+        manual.publish_pool(&old.index, pending),
+        Err(DirectoryError::InvalidDirectory)
+    );
+    let (saved, time, _, skip_raw) = manual.load_pool().unwrap().unwrap();
+    assert_eq!(saved.index.data_commit, newer.index.data_commit);
+    assert_eq!(saved.nodes[0].config_path(), newer.nodes[0].config_path());
+    assert_ne!(saved.nodes[0].config_path(), old.nodes[0].config_path());
+    assert_eq!(time, 41);
+    assert!(skip_raw);
+}
+
+#[test]
 fn favorites_survive_cache_removal_and_restart_and_removal_cannot_resurrect_update() {
     let f = Fixture::new();
     let p = f.pool();
@@ -770,6 +801,10 @@ fn malformed_or_foreign_vpn_probes_are_dropped_without_rejecting_the_pool() {
     for (name, edit) in [
         ("attempts", json!({"attempts": null})),
         ("counts", json!({"successes": 11, "attempts": 10})),
+        (
+            "verified without a successful pass",
+            json!({"successes": 0}),
+        ),
         ("success without time", json!({"last_success_at": null})),
     ] {
         let mut fixture = Fixture::new();
@@ -783,6 +818,7 @@ fn malformed_or_foreign_vpn_probes_are_dropped_without_rejecting_the_pool() {
         });
         let metadata = fixture.pool().nodes[0].summary().unwrap().pool.unwrap();
         assert!(metadata.sweep_probe.is_none(), "{name}");
+        assert_eq!(metadata.vpn_status, VpnProbeStatus::Unknown, "{name}");
     }
 }
 

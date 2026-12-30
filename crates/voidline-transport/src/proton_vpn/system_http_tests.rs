@@ -22,7 +22,7 @@ use tokio::{
 };
 use tokio_util::task::AbortOnDropHandle;
 
-fn certificates() -> (Arc<rustls::ServerConfig>, reqwest::Certificate) {
+fn certificates() -> (Arc<rustls::ServerConfig>, rustls::ClientConfig) {
     let group = EcGroup::from_curve_name(Nid::X9_62_PRIME256V1).unwrap();
     let key = PKey::from_ec_key(EcKey::generate(&group).unwrap()).unwrap();
     let mut name = X509NameBuilder::new().unwrap();
@@ -59,21 +59,27 @@ fn certificates() -> (Arc<rustls::ServerConfig>, reqwest::Certificate) {
     cert.append_extension(san).unwrap();
     cert.sign(&key, MessageDigest::sha256()).unwrap();
     let der = cert.build().to_der().unwrap();
-    let root = reqwest::Certificate::from_der(&der).unwrap();
-    let config = rustls::ServerConfig::builder_with_provider(Arc::new(
-        crate::rustls_provider::ring_provider(),
-    ))
-    .with_safe_default_protocol_versions()
-    .unwrap()
-    .with_no_client_auth()
-    .with_single_cert(
-        vec![CertificateDer::from(der)],
-        PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(
-            key.private_key_to_der_pkcs8().unwrap(),
-        )),
-    )
-    .unwrap();
-    (Arc::new(config), root)
+    let mut roots = rustls::RootCertStore::empty();
+    roots.add(CertificateDer::from(der.as_slice())).unwrap();
+    let provider = Arc::new(crate::rustls_provider::ring_provider());
+    let client = rustls::ClientConfig::builder_with_provider(provider.clone())
+        .with_safe_default_protocol_versions()
+        .unwrap()
+        .with_root_certificates(roots)
+        .with_no_client_auth();
+    let mut config = rustls::ServerConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .unwrap()
+        .with_no_client_auth()
+        .with_single_cert(
+            vec![CertificateDer::from(der)],
+            PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(
+                key.private_key_to_der_pkcs8().unwrap(),
+            )),
+        )
+        .unwrap();
+    config.alpn_protocols = vec![b"h2".to_vec(), b"http/1.1".to_vec()];
+    (Arc::new(config), client)
 }
 
 async fn peer(response: &'static str) -> (SystemHttp, String, AbortOnDropHandle<Vec<u8>>) {
@@ -125,11 +131,10 @@ async fn peer_with_timeout(
         .await
         .unwrap();
     let port = listener.local_addr().unwrap().port();
-    let (config, root) = certificates();
+    let (config, tls) = certificates();
     let http = SystemHttp {
-        client: builder()
+        client: builder(tls)
             .no_proxy()
-            .add_root_certificate(root)
             // Pin only this loopback fixture, avoiding platform localhost
             // family fallback or a system DNS delay before the test socket.
             .resolve("localhost", listener.local_addr().unwrap())
@@ -143,6 +148,10 @@ async fn peer_with_timeout(
         let Ok(mut tls) = tokio_rustls::TlsAcceptor::from(config).accept(socket).await else {
             return Vec::new();
         };
+        assert_eq!(
+            tls.get_ref().1.alpn_protocol(),
+            Some(b"http/1.1".as_slice())
+        );
         let mut input = Vec::new();
         while input.len() < 4096 && !input.windows(4).any(|chunk| chunk == b"\r\n\r\n") {
             let mut byte = [0];
@@ -194,7 +203,10 @@ fn request(url: &str, limit: usize) -> InternalRequest<'_> {
 async fn delivery_certainty_distinguishes_tls_rejection_from_a_submitted_timeout() {
     let (_, url, peer) = peer("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n").await;
     let untrusted = SystemHttp {
-        client: builder().no_proxy().build().unwrap(),
+        client: builder(crate::webpki_client_config().unwrap())
+            .no_proxy()
+            .build()
+            .unwrap(),
     };
     let failure = untrusted
         .exchange_delivery(request(&url, 256), &CancellationToken::new())
@@ -324,7 +336,10 @@ async fn cancellation_and_timeout_close_inflight_sockets_without_replay() {
 async fn untrusted_tls_and_invalid_requests_fail_closed() {
     let (_, url, peer) = peer("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n").await;
     let http = SystemHttp {
-        client: builder().no_proxy().build().unwrap(),
+        client: builder(crate::webpki_client_config().unwrap())
+            .no_proxy()
+            .build()
+            .unwrap(),
     };
     assert_eq!(
         http.exchange(request(&url, 256), &CancellationToken::new())

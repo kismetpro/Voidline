@@ -706,7 +706,17 @@ class AppController extends ChangeNotifier {
   // submit a concurrent Start or hide failed DNS/route/descriptor cleanup.
   void _settleLocalStop() {
     if (!stoppingLocally || _pendingConnection != null) return;
-    if (snapshot.phase == ConnectionPhase.disconnecting) return;
+    // Android acknowledges a user Stop before cleanup finishes. Read back
+    // that command only, leaving update and external stops to their owners.
+    if (snapshot.phase == ConnectionPhase.disconnecting) {
+      if (_pollAndroidStop) _startPolling();
+      return;
+    }
+    if (defaultTargetPlatform == TargetPlatform.android &&
+        _engine.supportsSnapshotEvents &&
+        !snapshotStreamDegraded) {
+      _stopPolling();
+    }
     final restart = _restartAfterStop;
     _localStopIntent = null;
     _restartAfterStop = false;
@@ -4850,16 +4860,24 @@ class AppController extends ChangeNotifier {
     }
   }
 
+  bool get _pollAndroidStop =>
+      defaultTargetPlatform == TargetPlatform.android &&
+      stoppingLocally &&
+      _pendingConnection == null &&
+      snapshot.phase == ConnectionPhase.disconnecting;
+
   void _startPolling({bool force = false}) {
     if (_disposed || !_observationVisible) return;
-    if (_engine.supportsSnapshotEvents && !force) {
+    if (_engine.supportsSnapshotEvents && !force && !_pollAndroidStop) {
       return;
     }
     if (_snapshotTimer != null) {
       return;
     }
     _snapshotTimer = Timer.periodic(
-      const Duration(seconds: 1),
+      _pollAndroidStop
+          ? const Duration(milliseconds: 300)
+          : const Duration(seconds: 1),
       (_) => unawaited(refreshSnapshot(silent: true)),
     );
   }
@@ -4928,7 +4946,7 @@ class AppController extends ChangeNotifier {
     _snapshotReconnectTimer = null;
     snapshotStreamDegraded = false;
     quality.markStreamUnavailable(false);
-    _stopPolling();
+    if (!_pollAndroidStop) _stopPolling();
     diagnostics.handleEngineEvent(event);
     if (wasDegraded) {
       unawaited(diagnostics.restore(silent: true));

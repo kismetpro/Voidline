@@ -302,6 +302,44 @@ async fn duplicate_disconnect_and_cancelled_wait_do_not_spawn_parallel_shutdown_
 }
 
 #[tokio::test]
+async fn failed_final_activation_keeps_the_proxy_owner_until_restore_succeeds() {
+    let (_directory, service) = service();
+    let profile = service.config_snapshot().await.active_profile().unwrap();
+    let mut runtime = HarnessRuntime::from_profile(&profile, false, 0);
+    runtime.shutdown_failures = 1;
+    let attempts = runtime.shutdown_attempts.clone();
+    let stop_requested = runtime.stop_requested.clone();
+    let stopped = runtime.stopped.clone();
+    let failure = voidline_core::vpngate::GateFailure::Transport;
+    runtime.gate_status.stage = voidline_core::vpngate::GateStage::Error;
+    runtime.gate_status.failure = Some(failure);
+    let result = service
+        .finish_proxy_activation(
+            ActiveRuntime::Harness(Box::new(runtime)),
+            Err(voidline_transport::TransportError::VpnGate(failure)),
+            true,
+            &CancellationToken::new(),
+        )
+        .await;
+    assert!(matches!(result, Err(ControlServiceError::Transport(_))));
+    assert!(stop_requested.is_cancelled());
+    assert_eq!(service.gate_status.borrow().failure, Some(failure));
+    assert!(matches!(
+        service.await_disconnect_cleanup().await,
+        Err(ControlServiceError::DisconnectCleanup(_))
+    ));
+    assert!(service.has_shutdown_owner());
+    assert!(!stopped.is_cancelled());
+    assert_eq!(attempts.load(Ordering::SeqCst), 1);
+
+    service.disconnect().await.unwrap();
+    service.await_disconnect_cleanup().await.unwrap();
+    assert!(stopped.is_cancelled());
+    assert_eq!(attempts.load(Ordering::SeqCst), 2);
+    assert!(!service.has_shutdown_owner());
+}
+
+#[tokio::test]
 async fn failed_startup_runtime_uses_the_same_retained_shutdown_owner_and_reports_cleanup_error() {
     let (_directory, service) = service();
     let mut profile = service.config_snapshot().await.active_profile().unwrap();
@@ -589,6 +627,7 @@ async fn recheck_signal_stop_during_busy_publication_and_mutation() {
 #[cfg(not(target_os = "macos"))]
 #[tokio::test]
 async fn recheck_fast_disconnect_reports_pending_then_completes() {
+    use std::time::Duration;
     use voidline_ipc::v1::{self, control_request, control_response};
     let (_dir, svc) = service();
     let mut profile = svc.config_snapshot().await.active_profile().unwrap();
@@ -596,27 +635,44 @@ async fn recheck_fast_disconnect_reports_pending_then_completes() {
     profile.canonicalize_mode();
     svc.install_test_session(profile, true, 0).await.unwrap();
     let release = CancellationToken::new();
-    {
+    let attempts = {
         let mut active = svc.data_plane.lock().await;
         let ActiveRuntime::Harness(rt) = &mut active.as_mut().unwrap().runtime else {
             panic!()
         };
         rt.shutdown_release = Some(release.clone());
-    }
-    let reply = svc
-        .handle(v1::ControlRequest {
-            request_id: "pending-cleanup".into(),
-            payload: Some(control_request::Payload::Disconnect(
-                v1::DisconnectRequest {},
-            )),
-        })
-        .await;
-    release.cancel();
-    let Some(control_response::Payload::Status(status)) = reply.payload else {
-        panic!()
+        rt.shutdown_attempts.clone()
     };
-    assert_eq!(status.phase, v1::ConnectionPhase::Disconnecting as i32);
+    let disconnect = |id: &str| v1::ControlRequest {
+        request_id: id.into(),
+        payload: Some(control_request::Payload::Disconnect(
+            v1::DisconnectRequest {},
+        )),
+    };
+    for id in ["pending-cleanup", "after-timeout"] {
+        let reply = tokio::time::timeout(Duration::from_secs(1), svc.handle(disconnect(id)))
+            .await
+            .expect("Disconnect must not wait for the shutdown owner's lock");
+        let Some(control_response::Payload::Status(status)) = reply.payload else {
+            panic!("expected a pending cleanup status");
+        };
+        assert_eq!(status.phase, v1::ConnectionPhase::Disconnecting as i32);
+        assert!(
+            tokio::time::timeout(Duration::from_millis(10), svc.await_disconnect_cleanup())
+                .await
+                .is_err()
+        );
+        assert_eq!(attempts.load(Ordering::SeqCst), 1);
+    }
+    release.cancel();
     svc.await_disconnect_cleanup().await.unwrap();
+    let reply = svc.handle(disconnect("after-cleanup")).await;
+    let Some(control_response::Payload::Status(status)) = reply.payload else {
+        panic!("expected a completed cleanup status");
+    };
+    assert_eq!(status.phase, v1::ConnectionPhase::Disconnected as i32);
+    assert_eq!(attempts.load(Ordering::SeqCst), 1);
+    assert!(svc.disconnect_owners.lock().await.is_empty());
     assert_eq!(
         svc.status_snapshot().await.phase,
         ConnectionPhase::Disconnected

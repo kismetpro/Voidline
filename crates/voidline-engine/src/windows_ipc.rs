@@ -141,25 +141,17 @@ fn current_user_sid() -> io::Result<String> {
     }
     let token = OwnedHandle(token);
 
+    // TOKEN_USER and the largest legal SID fit in 64 pointer-sized words.
+    let mut buffer = [0_usize; 64];
     let mut required = 0_u32;
-    // The first call determines the variable-sized TOKEN_USER buffer.
-    // SAFETY: token is live; null info pointer with zero length is the size probe.
-    unsafe {
-        GetTokenInformation(token.0, TokenUser, ptr::null_mut(), 0, &mut required);
-    }
-    if required == 0 {
-        return Err(io::Error::last_os_error());
-    }
-
-    let mut buffer = vec![0_u8; required as usize];
-    // SAFETY: the buffer has exactly the size requested by Windows and remains
-    // alive while TOKEN_USER and its embedded SID are inspected.
+    // SAFETY: Windows receives the byte capacity of aligned storage. Keep it
+    // in place until ConvertSidToStringSidW has copied the embedded SID.
     if unsafe {
         GetTokenInformation(
             token.0,
             TokenUser,
             buffer.as_mut_ptr().cast(),
-            required,
+            mem::size_of_val(&buffer) as u32,
             &mut required,
         )
     } == 0

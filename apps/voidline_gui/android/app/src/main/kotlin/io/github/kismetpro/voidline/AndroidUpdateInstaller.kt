@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
@@ -225,19 +226,7 @@ internal class AndroidUpdateInstaller(
             }
     }
 
-    fun consumeTerminalResult(): Pair<Boolean, String?>? {
-        val preferences = installPreferences()
-        if (!preferences.getBoolean(TERMINAL_PENDING, false)) return null
-        val result =
-            preferences.getBoolean(TERMINAL_SUCCESS, false) to
-                preferences.getString(TERMINAL_MESSAGE, null)
-        preferences.edit(commit = true) {
-            remove(TERMINAL_PENDING)
-            remove(TERMINAL_SUCCESS)
-            remove(TERMINAL_MESSAGE)
-        }
-        return result
-    }
+    fun deliverPendingResult() = deliverTerminalResult(installPreferences())
 
     private fun currentPackageInfo(): PackageInfo =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -404,6 +393,41 @@ internal class AndroidUpdateInstaller(
 
         internal fun sessionKey(sessionId: Int): String = "session_$sessionId"
 
+        internal fun finishSession(
+            preferences: SharedPreferences,
+            sessionId: Int,
+            success: Boolean,
+            message: String?,
+        ) {
+            val key = sessionKey(sessionId)
+            val path = preferences.getString(key, null) ?: return
+            val _ = runCatching { File(path).delete() }
+            val pendingPath = preferences.getString(PENDING_REQUEST_PATH, null)
+            preferences.edit(commit = true) {
+                remove(key)
+                if (pendingPath == path) remove(PENDING_REQUEST_PATH)
+                putBoolean(TERMINAL_PENDING, true)
+                putBoolean(TERMINAL_SUCCESS, success)
+                if (message == null) remove(TERMINAL_MESSAGE) else putString(TERMINAL_MESSAGE, message)
+            }
+            deliverTerminalResult(preferences)
+        }
+
+        // Receiver and Activity run on the main thread. Claim the same record
+        // before notifying Flutter, whether the Activity was present or recreated.
+        internal fun deliverTerminalResult(preferences: SharedPreferences) {
+            val listener = terminalListener ?: return
+            if (!preferences.getBoolean(TERMINAL_PENDING, false)) return
+            val success = preferences.getBoolean(TERMINAL_SUCCESS, false)
+            val message = preferences.getString(TERMINAL_MESSAGE, null)
+            preferences.edit(commit = true) {
+                remove(TERMINAL_PENDING)
+                remove(TERMINAL_SUCCESS)
+                remove(TERMINAL_MESSAGE)
+            }
+            listener(success, message)
+        }
+
         internal fun isManaged(file: File): Boolean =
             file.name.startsWith("voidline-v") &&
                 (file.name.endsWith(".apk") || file.name.endsWith(".apk.part"))
@@ -460,23 +484,19 @@ internal class UpdateInstallStatusReceiver : BroadcastReceiver() {
         intent: Intent,
     ) {
         if (intent.action != AndroidUpdateInstaller.ACTION_INSTALL_STATUS) return
+        val sessionId = intent.getIntExtra(AndroidUpdateInstaller.EXTRA_SESSION_ID, -1)
+        val preferences =
+            context.getSharedPreferences(AndroidUpdateInstaller.INSTALL_PREFERENCES, Context.MODE_PRIVATE)
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
         var terminalMessage: String? = null
         if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            if (!preferences.contains(AndroidUpdateInstaller.sessionKey(sessionId))) return
             @Suppress("DEPRECATION")
             val confirmation = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
             confirmation?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             val launched = confirmation != null && runCatching { context.startActivity(confirmation) }.isSuccess
             if (launched) return
             terminalMessage = "Android could not open the package installation confirmation."
-        }
-        val sessionId = intent.getIntExtra(AndroidUpdateInstaller.EXTRA_SESSION_ID, -1)
-        val preferences =
-            context.getSharedPreferences(AndroidUpdateInstaller.INSTALL_PREFERENCES, Context.MODE_PRIVATE)
-        val path = preferences.getString(AndroidUpdateInstaller.sessionKey(sessionId), null)
-        val pendingPath = preferences.getString(AndroidUpdateInstaller.PENDING_REQUEST_PATH, null)
-        if (path != null) {
-            val _ = runCatching { File(path).delete() }
         }
         val success = status == PackageInstaller.STATUS_SUCCESS
         val message =
@@ -489,18 +509,7 @@ internal class UpdateInstallStatusReceiver : BroadcastReceiver() {
                     ?: intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
                     ?: "Android could not install the update package."
             }
-        preferences.edit(commit = true) {
-            remove(AndroidUpdateInstaller.sessionKey(sessionId))
-            if (path != null && pendingPath == path) remove(AndroidUpdateInstaller.PENDING_REQUEST_PATH)
-            putBoolean(AndroidUpdateInstaller.TERMINAL_PENDING, true)
-            putBoolean(AndroidUpdateInstaller.TERMINAL_SUCCESS, success)
-            if (message == null) {
-                remove(AndroidUpdateInstaller.TERMINAL_MESSAGE)
-            } else {
-                putString(AndroidUpdateInstaller.TERMINAL_MESSAGE, message)
-            }
-        }
-        AndroidUpdateInstaller.terminalListener?.invoke(success, message)
+        AndroidUpdateInstaller.finishSession(preferences, sessionId, success, message)
     }
 }
 

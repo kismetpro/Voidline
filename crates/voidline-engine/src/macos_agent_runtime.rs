@@ -328,7 +328,7 @@ impl MacAgentRuntime {
                 failure_tx,
             )
             .await?;
-            agent.empty(Operation::Commit(fence.clone())).await?;
+            agent.commit_tun(fence.clone(), &cancel).await?;
             protector.mark_committed();
             let packets = packets.activate()?;
             tunnel.activate_final().await.map_err(io::Error::other)?;

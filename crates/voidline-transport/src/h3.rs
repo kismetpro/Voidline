@@ -303,11 +303,9 @@ impl H3Driver {
     pub(crate) fn abort_handle(&self) -> tokio::task::AbortHandle {
         self.task.as_ref().expect("driver is owned").abort_handle()
     }
-    pub(crate) async fn shutdown(mut self) {
+    pub(crate) async fn shutdown(self) {
         self.cancellation.cancel();
-        if let Some(task) = self.task.take() {
-            let _ = task.await;
-        }
+        let _ = self.wait().await;
     }
 
     pub async fn wait(mut self) -> Result<(), TransportError> {
@@ -1643,13 +1641,7 @@ fn process_http3_events(
                     Ok(0) => break,
                     Ok(length) => {
                         if Some(stream_id) == request_stream_id {
-                            if control.buffer.len().saturating_add(length)
-                                > MAX_CAPSULE_PAYLOAD + 16
-                            {
-                                return Err(TransportError::CapsuleTooLarge);
-                            }
-                            control.buffer.extend_from_slice(&body[..length]);
-                            control.drain()?;
+                            receive_control_body(control, &body[..length])?;
                         }
                     }
                     Err(quiche::h3::Error::Done) => break,
@@ -1686,6 +1678,25 @@ fn process_http3_events(
                 )));
             }
         }
+    }
+    Ok(())
+}
+
+fn receive_control_body(
+    control: &mut ConnectIpControlPlane,
+    mut data: &[u8],
+) -> Result<(), TransportError> {
+    // A read may finish a maximum-size capsule and start the next one. Drain
+    // complete capsules before charging the remaining bytes to the buffer.
+    while !data.is_empty() {
+        let room = (MAX_CAPSULE_PAYLOAD + 16).saturating_sub(control.buffer.len());
+        if room == 0 {
+            return Err(TransportError::CapsuleTooLarge);
+        }
+        let (prefix, rest) = data.split_at(room.min(data.len()));
+        control.buffer.extend_from_slice(prefix);
+        control.drain()?;
+        data = rest;
     }
     Ok(())
 }
@@ -2953,6 +2964,15 @@ pub(crate) mod tests {
 
     #[tokio::test]
     async fn dropping_driver_wait_aborts_the_old_actor() {
+        assert_dropped_driver_aborts_actor(H3Driver::wait).await;
+    }
+
+    #[tokio::test]
+    async fn dropping_driver_shutdown_aborts_the_old_actor() {
+        assert_dropped_driver_aborts_actor(H3Driver::shutdown).await;
+    }
+
+    async fn assert_dropped_driver_aborts_actor<F: Future>(stop: impl FnOnce(H3Driver) -> F) {
         let (started_tx, started_rx) = oneshot::channel();
         let (dropped_tx, dropped_rx) = oneshot::channel();
         let task = tokio::spawn(async move {
@@ -2965,16 +2985,55 @@ pub(crate) mod tests {
             task: Some(task),
             cancellation: CancellationToken::new(),
         };
-        let mut wait = Box::pin(driver.wait());
+        let mut wait = Box::pin(stop(driver));
         tokio::select! {
-            result = &mut wait => panic!("driver wait completed early: {result:?}"),
-            () = tokio::time::sleep(Duration::from_millis(10)) => {}
+            biased;
+            _ = &mut wait => panic!("driver wait completed early"),
+            () = std::future::ready(()) => {}
         }
         drop(wait);
         timeout(Duration::from_secs(1), dropped_rx)
             .await
             .expect("dropping the wait future did not abort the old actor")
             .unwrap();
+    }
+
+    #[test]
+    fn maximum_control_capsule_tail_and_assignment_can_share_a_read() {
+        use voidline_protocol::{AddressAssign, ConnectIpCapsule, IpPrefix};
+
+        let prefix = IpPrefix {
+            request_id: 0,
+            address: "2001:db8::1".parse().unwrap(),
+            prefix_len: 128,
+        };
+        let assignment = ConnectIpCapsule::AddressAssign(AddressAssign {
+            addresses: vec![prefix.clone()],
+        })
+        .encode()
+        .unwrap();
+        let mut wire = vec![0x3f]; // Unknown capsule, ignored after decoding.
+        encode_varint(MAX_CAPSULE_PAYLOAD as u64, &mut wire).unwrap();
+        wire.resize(wire.len() + MAX_CAPSULE_PAYLOAD, 0);
+        wire.extend_from_slice(&assignment);
+
+        let (tx, rx) = watch::channel(PeerNetworkState::default());
+        let mut control = ConnectIpControlPlane::new(tx);
+        for chunk in wire.chunks(4_096) {
+            receive_control_body(&mut control, chunk).unwrap();
+        }
+        assert!(control.buffer.is_empty());
+        assert_eq!(rx.borrow().assigned_addresses, vec![prefix]);
+    }
+
+    #[test]
+    fn oversized_control_capsule_is_rejected_at_the_header() {
+        let (tx, _rx) = watch::channel(PeerNetworkState::default());
+        let mut control = ConnectIpControlPlane::new(tx);
+        let mut header = vec![0x3f];
+        encode_varint(MAX_CAPSULE_PAYLOAD as u64 + 1, &mut header).unwrap();
+        receive_control_body(&mut control, &header[..2]).unwrap();
+        assert!(receive_control_body(&mut control, &header[2..]).is_err());
     }
 
     #[test]

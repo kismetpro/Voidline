@@ -297,11 +297,21 @@ impl Transaction {
         transaction.journal = Some(Journal {
             version: 1,
             desktop,
-            changes,
+            changes: Vec::with_capacity(changes.len()),
         });
-        transaction.persist()?;
-        let journal = transaction.journal.as_ref().ok_or_else(failed)?;
-        for change in &journal.changes {
+        for change in changes {
+            // An earlier write may have triggered a desktop settings change.
+            // Roll back our prefix before claiming a key the user edited.
+            if transaction.backend.read(desktop, &change.key, true)? != change.before {
+                return Err(failed());
+            }
+            let journal = transaction.journal.as_mut().ok_or_else(failed)?;
+            journal.changes.push(change.clone());
+            if let Err(error) = transaction.persist() {
+                let journal = transaction.journal.as_mut().ok_or_else(failed)?;
+                journal.changes.pop();
+                return Err(error);
+            }
             transaction
                 .backend
                 .write(desktop, &change.key, Some(&change.applied))?;
@@ -389,9 +399,11 @@ impl Transaction {
         // enabled proxy after its endpoint has already been removed.
         for change in journal.changes.iter().rev() {
             let restore = || {
+                // A user reset can expose a default equal to the applied value.
+                // Only an explicit override can still belong to this transaction.
                 if self
                     .backend
-                    .read(journal.desktop, &change.key, false)?
+                    .read(journal.desktop, &change.key, true)?
                     .as_deref()
                     == Some(&change.applied)
                 {
@@ -667,21 +679,21 @@ fn kde_entry<'a>(document: &'a str, key: &str) -> io::Result<Option<&'a str>> {
     Ok(result)
 }
 fn update_kde(document: &str, key: &str, value: Option<&str>) -> io::Result<String> {
-    kde_entry(document, key)?;
+    // KConfig may repeat the group with the existing key in a later section.
+    let mut needs_insert = kde_entry(document, key)?.is_none();
     if value.is_some_and(|value| value.contains(['\r', '\n'])) {
         return Err(failed());
     }
     let mut output = String::new();
     let mut proxy = false;
     let mut found_group = false;
-    let mut written = false;
     for line in document.lines() {
         if line.trim().starts_with('[') {
-            if proxy && !written {
+            if proxy && needs_insert {
                 if let Some(value) = value {
                     output.push_str(&format!("{key}={value}\n"));
                 }
-                written = true;
+                needs_insert = false;
             }
             proxy = line.trim() == "[Proxy Settings]";
             found_group |= proxy;
@@ -690,13 +702,12 @@ fn update_kde(document: &str, key: &str, value: Option<&str>) -> io::Result<Stri
             if let Some(value) = value {
                 output.push_str(&format!("{key}={value}\n"));
             }
-            written = true;
         } else {
             output.push_str(line);
             output.push('\n');
         }
     }
-    if !written && let Some(value) = value {
+    if needs_insert && let Some(value) = value {
         if !found_group {
             output.push_str("[Proxy Settings]\n");
         }
@@ -712,16 +723,27 @@ mod tests {
     struct FakeBackend {
         values: Mutex<BTreeMap<String, String>>,
         fail_key: Option<String>,
+        edit_on_write: Option<(&'static str, &'static str, &'static str)>,
     }
     impl Backend for FakeBackend {
-        fn read(&self, _: Desktop, key: &str, _: bool) -> io::Result<Option<String>> {
-            Ok(self.values.lock().unwrap().get(key).cloned())
+        fn read(&self, _: Desktop, key: &str, user_only: bool) -> io::Result<Option<String>> {
+            let value = self.values.lock().unwrap().get(key).cloned();
+            if !user_only && key == "http.use-authentication" && value.is_none() {
+                return Ok(Some("false".into()));
+            }
+            Ok(value)
         }
         fn write(&self, _: Desktop, key: &str, value: Option<&str>) -> io::Result<()> {
+            let mut values = self.values.lock().unwrap();
+            if let Some((trigger, name, replacement)) = self.edit_on_write
+                && key == trigger
+                && value.is_some()
+            {
+                values.insert(name.into(), replacement.into());
+            }
             if self.fail_key.as_deref() == Some(key) {
                 return Err(failed());
             }
-            let mut values = self.values.lock().unwrap();
             if let Some(value) = value {
                 values.insert(key.into(), value.into());
             } else {
@@ -758,6 +780,7 @@ mod tests {
         let backend = Arc::new(FakeBackend {
             values: Mutex::new(BTreeMap::from([("http.host".into(), "'prior'".into())])),
             fail_key: None,
+            edit_on_write: None,
         });
         let mut transaction = Transaction::start(
             path.clone(),
@@ -780,12 +803,40 @@ mod tests {
         assert!(!path.exists());
     }
     #[test]
+    fn restore_preserves_a_user_reset_even_when_the_default_matches_our_value() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("journal");
+        let key = "http.use-authentication";
+        let backend = Arc::new(FakeBackend {
+            values: Mutex::new(BTreeMap::from([(key.into(), "true".into())])),
+            fail_key: None,
+            edit_on_write: None,
+        });
+        let mut transaction = Transaction::start(
+            path.clone(),
+            Arc::new(TestCipher),
+            backend.clone(),
+            Desktop::Gnome,
+            "127.0.0.1:8080".parse().unwrap(),
+        )
+        .unwrap();
+        assert_eq!(backend.values.lock().unwrap()[key], "false");
+        backend.write(Desktop::Gnome, key, None).unwrap();
+        let effective = backend.read(Desktop::Gnome, key, false).unwrap();
+        assert_eq!(effective.as_deref(), Some("false"));
+        transaction.restore().unwrap();
+        assert!(backend.values.lock().unwrap().is_empty());
+        assert!(!path.exists());
+    }
+
+    #[test]
     fn retry_after_unlink_only_syncs_the_directory() {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("journal");
         let backend = Arc::new(FakeBackend {
             values: Mutex::default(),
             fail_key: None,
+            edit_on_write: None,
         });
         let mut transaction = Transaction::start(
             path.clone(),
@@ -814,6 +865,7 @@ mod tests {
             let backend = Arc::new(FakeBackend {
                 values: Mutex::new(BTreeMap::new()),
                 fail_key: Some(key),
+                edit_on_write: None,
             });
             assert!(
                 Transaction::start(
@@ -830,12 +882,64 @@ mod tests {
         }
     }
     #[test]
+    fn second_write_failure_preserves_an_external_edit_to_an_unattempted_key() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("journal");
+        let backend = Arc::new(FakeBackend {
+            values: Mutex::new(BTreeMap::from([("http.host".into(), "'prior'".into())])),
+            fail_key: Some("http.port".into()),
+            edit_on_write: Some(("http.port", "mode", "'manual'")),
+        });
+        assert!(
+            Transaction::start(
+                path.clone(),
+                Arc::new(TestCipher),
+                backend.clone(),
+                Desktop::Gnome,
+                "127.0.0.1:8080".parse().unwrap()
+            )
+            .is_err()
+        );
+        let values = backend.values.lock().unwrap();
+        assert_eq!(values["http.host"], "'prior'");
+        assert_eq!(values["mode"], "'manual'");
+        assert!(!values.contains_key("http.port"));
+        assert!(!path.exists());
+    }
+
+    #[test]
+    fn startup_preserves_a_pending_key_edited_during_an_earlier_write() {
+        for mode in ["'auto'", "'manual'"] {
+            let directory = tempfile::tempdir().unwrap();
+            let path = directory.path().join("journal");
+            let backend = Arc::new(FakeBackend {
+                values: Mutex::default(),
+                fail_key: None,
+                edit_on_write: Some(("http.host", "mode", mode)),
+            });
+            let result = Transaction::start(
+                path.clone(),
+                Arc::new(TestCipher),
+                backend.clone(),
+                Desktop::Gnome,
+                "127.0.0.1:8080".parse().unwrap(),
+            );
+            assert!(result.is_err());
+            let values = backend.values.lock().unwrap();
+            assert_eq!(values.len(), 1);
+            assert_eq!(values["mode"], mode);
+            assert!(!path.exists());
+        }
+    }
+
+    #[test]
     fn a_second_engine_cannot_take_over_a_live_proxy_journal() {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("journal");
         let backend = Arc::new(FakeBackend {
             values: Mutex::new(BTreeMap::new()),
             fail_key: None,
+            edit_on_write: None,
         });
         let transaction = Transaction::start(
             path.clone(),
@@ -863,6 +967,30 @@ mod tests {
         assert!(backend.values.lock().unwrap().is_empty());
         assert!(!path.exists());
     }
+    #[test]
+    fn kde_edits_target_the_existing_key_across_repeated_groups() {
+        let text = concat!(
+            "[Proxy Settings]\nNoProxyFor=local\n",
+            "[Other]\nkeep=unchanged\n",
+            "[Proxy Settings]\nhttpProxy=http://old\n",
+        );
+        let changed = update_kde(text, "httpProxy", Some("http://new")).unwrap();
+        assert_eq!(changed, text.replace("http://old", "http://new"));
+        assert_eq!(
+            kde_entry(&changed, "httpProxy").unwrap(),
+            Some("http://new")
+        );
+
+        let removed = update_kde(&changed, "httpProxy", None).unwrap();
+        assert_eq!(removed, text.replace("httpProxy=http://old\n", ""));
+        let added = update_kde(&removed, "httpProxy", Some("http://new")).unwrap();
+        assert_eq!(kde_entry(&added, "httpProxy").unwrap(), Some("http://new"));
+        assert_eq!(update_kde(&added, "httpProxy", None).unwrap(), removed);
+
+        let duplicate = format!("[Proxy Settings]\nhttpProxy=duplicate\n{text}");
+        assert!(update_kde(&duplicate, "httpProxy", None).is_err());
+    }
+
     #[test]
     fn kde_edits_preserve_other_groups_and_reject_immutable_overrides() {
         let text =
@@ -948,6 +1076,7 @@ mod tests {
                 ("http.host".into(), "'prior'".into()),
             ])),
             fail_key: None,
+            edit_on_write: None,
         });
         let mut transaction = Transaction::start(
             path.clone(),

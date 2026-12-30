@@ -538,6 +538,30 @@ async fn recovery_returns_to_the_working_node_until_it_fails_or_the_user_reconne
 }
 
 #[tokio::test]
+async fn cancelled_recovery_does_not_consume_the_working_node() {
+    let now = now_ms();
+    let assets = assets(&THREE, now);
+    let (_directory, store) = saved(&assets, now);
+    let target = target("JP", ConnectIp);
+    let mut seed = CountryRound::new(target.clone(), store.clone(), assets.http());
+    let node = seed.next(&CancellationToken::new()).await.unwrap();
+    target.history.connected(&node.0, &node.1);
+
+    let mut round = CountryRound::new(target.clone(), store, assets.http());
+    let cancelled = CancellationToken::new();
+    cancelled.cancel();
+    assert_eq!(
+        round.next(&cancelled).await.err(),
+        Some(CountryError::Cancelled)
+    );
+    assert_eq!(round.progress(), (0, 0));
+
+    let (recovered, _) = round.next(&CancellationToken::new()).await.unwrap();
+    assert_eq!(recovered.ip, node.0.ip);
+    assert_eq!(round.progress(), (1, 1));
+}
+
+#[tokio::test]
 async fn a_round_stops_after_eight_nodes_and_on_cancellation() {
     let now = now_ms();
     let ips: Vec<&'static str> = (1..=12)

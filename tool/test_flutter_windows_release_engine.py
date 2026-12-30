@@ -1,4 +1,4 @@
-"""Fail-closed checks for the reviewed v0.3.4 engine producer bridge."""
+"""Verify current and historical Windows engine provenance."""
 
 import copy
 import hashlib
@@ -16,6 +16,76 @@ import flutter_windows_release_engine as release
 
 
 class ReleaseEngineTests(unittest.TestCase):
+    def test_current_engine_requires_attestation_and_matching_source_history(self):
+        commit = "a" * 40
+        producer = "b" * 40
+        receipt = {
+            **package.identity("x64"),
+            "restored": True,
+            "artifact_id": 123,
+            "producer_run_id": 456,
+            "producer_commit": producer,
+            "artifact_digest": "sha256:" + "c" * 64,
+            "package_sha256": "d" * 64,
+        }
+        with (
+            tempfile.TemporaryDirectory() as temp,
+            patch.object(release, "git_bytes", return_value=commit.encode()) as git,
+            patch.object(package, "restore") as restore,
+        ):
+            destination = Path(temp)
+            path = destination / "engine-restore.json"
+            restore.return_value = {"restored": False}
+            with self.assertRaisesRegex(ValueError, "matching Flutter Windows engine"):
+                release.restore_current(engine.ROOT, "x64", destination, commit)
+            self.assertFalse(path.exists())
+            restore.return_value = receipt
+            release.restore_current(engine.ROOT, "x64", destination, commit)
+            git.assert_any_call(engine.ROOT, "merge-base", "--is-ancestor", producer, commit)
+            self.assertIn(package.WORKFLOW, git.call_args.args)
+            self.assertIn(release.RECIPE_PATH, git.call_args.args)
+            restored = engine.read_json(path)
+            self.assertEqual(restored["candidate_commit"], commit)
+            for change in (
+                {"architecture": "arm64"},
+                {"candidate_commit": producer},
+                {"producer_run_id": 0},
+                {"artifact_digest": "missing"},
+                {"input_sha256": "0" * 64},
+            ):
+                with self.subTest(change=change), self.assertRaises(ValueError):
+                    release.check_current_receipt(
+                        engine.ROOT, "x64", {**restored, **change}, commit
+                    )
+
+            run = {
+                "id": 456,
+                "event": "push",
+                "status": "completed",
+                "conclusion": "success",
+                "head_branch": "main",
+                "path": package.WORKFLOW,
+                "head_sha": producer,
+                "repository": {"full_name": package.REPOSITORY},
+                "head_repository": {"full_name": package.REPOSITORY},
+            }
+            artifact = {
+                "id": 123,
+                "name": receipt["artifact_name"],
+                "workflow_run": {"id": 456},
+                "expired": False,
+                "digest": receipt["artifact_digest"],
+            }
+            with patch.object(package, "api", side_effect=[run, artifact]):
+                release.verify_current_receipt(engine.ROOT, "x64", path, commit)
+            for invalid in ({"expired": True}, {"digest": "changed"}, {"workflow_run": {"id": 1}}):
+                with (
+                    self.subTest(invalid=invalid),
+                    patch.object(package, "api", side_effect=[run, {**artifact, **invalid}]),
+                    self.assertRaisesRegex(ValueError, "trusted Actions build"),
+                ):
+                    release.verify_current_receipt(engine.ROOT, "x64", path, commit)
+
     def test_archive_only_supplies_the_reviewed_download_and_preserves_online_checks(self):
         content = b"synthetic artifact"
         identity = {"x64": (123, hashlib.sha256(content).hexdigest())}
@@ -192,15 +262,23 @@ class ReleaseEngineTests(unittest.TestCase):
         workflow = (engine.ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
         self.assertIn("windows-engine-${{ matrix.variant }}/engine-restore.json", workflow)
         self.assertIn("Verify both release engine provenance records", workflow)
+        self.assertIn("tool/flutter_windows_release_engine.py verify-receipt --current", workflow)
+        for name in ("release.yml", "voidline-release.yml"):
+            signing = (engine.ROOT / ".github/workflows" / name).read_text(encoding="utf-8")
+            self.assertIn("tool/flutter_windows_release_engine.py restore --current", signing)
+            self.assertIn("tool/flutter_windows_release_engine.py verify-staged --current", signing)
         self.assertIn('--signer-digest "$GITHUB_SHA" --deny-self-hosted-runners', workflow)
 
     def test_current_dispatched_candidate_fails_before_any_source_build_on_mismatch(self):
         workflow = (engine.ROOT / ".github/workflows/build.yml").read_text(encoding="utf-8")
-        guard = workflow.index("if ($legacyExit -eq 3 -and $version -eq '0.4.1+34'")
-        failure = workflow.index('throw "The v0.4.1 release candidate', guard)
+        guard = workflow.index("if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch'")
+        restore = workflow.index("tool/flutter_windows_release_engine.py restore --current", guard)
+        failure = workflow.index('throw "Release candidate requires', restore)
         fallback = workflow.index("tool/flutter_windows_engine_package.py restore", failure)
         source_build = workflow.index("./tool/build_flutter_windows_engine.ps1", fallback)
-        self.assertLess(guard, failure)
+        self.assertLess(guard, restore)
+        self.assertLess(restore, failure)
+        self.assertIn("} else {", workflow[failure:fallback])
         self.assertLess(failure, fallback)
         self.assertLess(fallback, source_build)
 

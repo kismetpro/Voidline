@@ -151,7 +151,8 @@ impl UpdateChecker {
             ACCEPT,
             HeaderValue::from_static("application/vnd.github+json"),
         );
-        let client = Client::builder()
+        let client = crate::http_body::http_client_builder()
+            .map_err(|_| UpdateError::TlsSetup)?
             .default_headers(headers)
             .connect_timeout(Duration::from_secs(8))
             .timeout(Duration::from_secs(15))
@@ -295,9 +296,10 @@ struct ManifestArtifact {
 
 fn validate_stable_release(release: &GitHubRelease) -> Result<ComparableVersion, UpdateError> {
     let version = parse_version(&release.tag_name)?;
+    let stable_tag = format!("v{}.{}.{}", version.major, version.minor, version.patch);
     if release.draft
         || release.prerelease
-        || !version.prerelease.is_empty()
+        || release.tag_name != stable_tag
         || release.html_url != format!("{RELEASE_URL_PREFIX}tag/{}", release.tag_name)
     {
         return Err(UpdateError::InvalidRelease);
@@ -646,6 +648,8 @@ fn compare_prerelease(
 
 #[derive(Debug, Error)]
 pub enum UpdateError {
+    #[error("could not initialize update TLS")]
+    TlsSetup,
     #[error("could not initialize or contact the GitHub update endpoint: {0}")]
     Request(#[from] reqwest::Error),
     #[error("the GitHub update endpoint returned HTTP {0}")]
@@ -668,7 +672,7 @@ impl UpdateError {
     /// Fixed, non-sensitive codes shared by desktop IPC and Android JNI.
     pub fn code(&self) -> &'static str {
         match self {
-            Self::Request(_) => "UPDATE_CHECK_NETWORK",
+            Self::Request(_) | Self::TlsSetup => "UPDATE_CHECK_NETWORK",
             Self::RateLimited => "UPDATE_CHECK_RATE_LIMITED",
             Self::HttpStatus(_) => "UPDATE_CHECK_UNAVAILABLE",
             Self::ResponseTooLarge => "UPDATE_CHECK_RESPONSE_TOO_LARGE",
@@ -766,8 +770,16 @@ mod tests {
             release[field] = serde_json::json!(true);
             invalid.push(release);
         }
-        invalid.push(release_json("v0.3.1-beta.1"));
-        invalid.push(release_json("not-semver"));
+        for tag in [
+            "v0.3.1-beta.1",
+            "not-semver",
+            "0.3.1",
+            "v0.3.1-",
+            "v0.3.1+",
+            "v0.3.1+build.1",
+        ] {
+            invalid.push(release_json(tag));
+        }
         for url in [
             "https://attacker.invalid/release",
             "https://github.com/kismetpro/Voidline/releases/tag/v9.0.0",
@@ -832,7 +844,13 @@ mod tests {
             "UPDATE_CHECK_RESPONSE_TOO_LARGE"
         );
         assert!(!UpdateError::ResponseTooLarge.retryable());
-        let request_error = Client::new().get("http://[").send().await.unwrap_err();
+        let request_error = UpdateChecker::new()
+            .unwrap()
+            .client
+            .get("https://[")
+            .build()
+            .unwrap_err();
+        assert!(request_error.is_builder());
         assert_eq!(
             UpdateError::Request(request_error).code(),
             "UPDATE_CHECK_NETWORK"

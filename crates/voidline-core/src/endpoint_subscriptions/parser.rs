@@ -1,4 +1,5 @@
 use std::collections::HashSet;
+use std::fmt;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use reqwest::Url;
@@ -9,10 +10,19 @@ use super::{
     canonical_endpoint_id,
 };
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct ParsedSubscription {
     pub endpoints: Vec<SubscriptionEndpoint>,
     pub skipped_line_count: u32,
+}
+
+impl fmt::Debug for ParsedSubscription {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ParsedSubscription")
+            .field("endpoint_count", &self.endpoints.len())
+            .field("skipped_line_count", &self.skipped_line_count)
+            .finish_non_exhaustive()
+    }
 }
 
 /// Validates an external subscription URL (strictly HTTPS, bounded length,

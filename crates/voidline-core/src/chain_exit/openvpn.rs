@@ -1,14 +1,11 @@
 use super::{
-    ChainProtocol, ClientCertificateMode, Endpoint, ImportError, MAX_CONFIG_BYTES, MssModifier,
-    MssPolicy, OpenVpnEndpoint, OpenVpnProfile,
+    ChainProtocol, ClientCertificateMode, ImportError, MAX_CONFIG_BYTES, MssModifier, MssPolicy,
+    OpenVpnEndpoint, OpenVpnProfile, ProfileInput,
 };
 use std::collections::BTreeSet;
 use zeroize::Zeroizing;
 
-pub(super) fn parse(text: &str) -> Result<OpenVpnProfile, ImportError> {
-    parse_record(text, false)
-}
-pub(super) fn parse_record(text: &str, legacy: bool) -> Result<OpenVpnProfile, ImportError> {
+pub(super) fn parse(text: &str, input: ProfileInput) -> Result<OpenVpnProfile, ImportError> {
     let mut output = Zeroizing::new(String::new());
     let mut blocks = BTreeSet::new();
     let mut directives = BTreeSet::new();
@@ -75,16 +72,16 @@ pub(super) fn parse_record(text: &str, legacy: bool) -> Result<OpenVpnProfile, I
             ) => true,
             ("dev" | "dev-type", ["tun"]) => true,
             ("remote", [host]) => {
-                remotes.push((Endpoint::parse(host, "1194", line)?, None, line));
+                remotes.push((input.endpoint(host, "1194", line)?, None, line));
                 true
             }
             ("remote", [host, port]) => {
-                remotes.push((Endpoint::parse(host, port, line)?, None, line));
+                remotes.push((input.endpoint(host, port, line)?, None, line));
                 true
             }
             ("remote", [host, port, proto]) => {
                 remotes.push((
-                    Endpoint::parse(host, port, line)?,
+                    input.endpoint(host, port, line)?,
                     Some(parse_protocol(proto, line)?),
                     line,
                 ));
@@ -179,7 +176,7 @@ pub(super) fn parse_record(text: &str, legacy: bool) -> Result<OpenVpnProfile, I
     }
     let has_cert = blocks.contains("cert");
     if client_cert.is_some_and(|(required, _)| required != has_cert)
-        || !legacy && !has_cert && !auth
+        || !matches!(input, ProfileInput::LegacyOpenVpn) && !has_cert && !auth
     {
         return Err(ImportError::new(
             client_cert.map_or(0, |(_, line)| line),

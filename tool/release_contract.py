@@ -320,7 +320,7 @@ def render_release_notes(
     project = "warp-migration-engine-luajit"
     author = "FrgfA4ftfzTdfyyyr5f6tESD3"
     credit_link = f"[{project}](https://github.com/{author}/{project})"
-    issue_link = f"[#228]({repository_url}/issues/228)"
+    issue_link = "[#228](https://github.com/GeorgeXie2333/usque-app/issues/228)"
     checked_lines = []
     heading = ""
     credited = set()
@@ -335,9 +335,10 @@ def render_release_notes(
             and issue_link in line
             and credit_link in line
             and f"!{credit_link}" not in line
+            and f"!{issue_link}" not in line
         ):
             credited.add(heading)
-            line = line.replace(credit_link, "", 1)
+            line = line.replace(credit_link, "", 1).replace(issue_link, "", 1)
         checked_lines.append(line)
     external_urls = sorted(
         {
@@ -430,28 +431,22 @@ def verify_release_version(root: Path, tag: str, android_version_code: int) -> N
         if path.name not in catalog_files and APP_VERSION_KEY_PATTERN.search(_read_text(path)):
             raise ContractError(f"non-catalog translation table defines app_version: {path.name}")
 
-    workflow_path = root / ".github" / "workflows" / "release.yml"
-    workflow = _read_text(workflow_path)
-    workflow_tag = _single_match(RELEASE_TAG_ENV_PATTERN, workflow, "release workflow RELEASE_TAG")
-    trigger_tag = _single_match(
-        RELEASE_TAG_TRIGGER_PATTERN, workflow, "release workflow tag trigger"
-    )
-    workflow_build = int(
-        _single_match(
-            ANDROID_VERSION_CODE_ENV_PATTERN,
-            workflow,
-            "release workflow ANDROID_VERSION_CODE",
+    for name in ("release.yml", "voidline-release.yml"):
+        workflow = _read_text(root / ".github" / "workflows" / name)
+        workflow_tag = _single_match(RELEASE_TAG_ENV_PATTERN, workflow, f"{name} RELEASE_TAG")
+        if workflow_tag != tag:
+            raise ContractError(f"{name} RELEASE_TAG {workflow_tag!r} does not match {tag!r}")
+        workflow_build = _single_match(
+            ANDROID_VERSION_CODE_ENV_PATTERN, workflow, f"{name} ANDROID_VERSION_CODE"
         )
-    )
-    if workflow_tag != tag or trigger_tag != tag:
-        raise ContractError(
-            f"release workflow tags {workflow_tag!r}/{trigger_tag!r} do not match {tag!r}"
-        )
-    if workflow_build != android_version_code:
-        raise ContractError(
-            "release workflow ANDROID_VERSION_CODE "
-            f"{workflow_build} does not match {android_version_code}"
-        )
+        if int(workflow_build) != android_version_code:
+            raise ContractError(
+                f"{name} ANDROID_VERSION_CODE {workflow_build} does not match {android_version_code}"
+            )
+        if name == "release.yml":
+            trigger = _single_match(RELEASE_TAG_TRIGGER_PATTERN, workflow, f"{name} tag trigger")
+            if trigger != tag:
+                raise ContractError(f"{name} tag trigger {trigger!r} does not match {tag!r}")
 
 
 def create_manifest(

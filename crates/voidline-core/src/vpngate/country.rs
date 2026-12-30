@@ -267,6 +267,9 @@ impl CountryRound {
         &mut self,
         cancel: &CancellationToken,
     ) -> Result<(ServerSummary, PreparedProfile), CountryError> {
+        if cancel.is_cancelled() {
+            return Err(CountryError::Cancelled);
+        }
         if self.attempts == 0
             && let Some(node) = self.target.history.working(&self.target)
         {

@@ -48,7 +48,7 @@ enum PathKind {
 
 #[tokio::test]
 async fn the_first_of_three_migrations_wins_and_the_others_release_their_sockets() {
-    let (tls, _) = crate::encrypted_dns::tests::test_certificates(
+    let (tls, client_tls) = crate::encrypted_dns::tests::test_certificates(
         voidline_core::DirectDnsMode::PhysicalSystem,
         "1.1.1.1",
         false,
@@ -68,13 +68,13 @@ async fn the_first_of_three_migrations_wins_and_the_others_release_their_sockets
         let relay = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
         let target = server.local_addr().unwrap();
         let forwarded = relay.local_addr().unwrap();
-        let (served, complete) = oneshot::channel();
-        probes.push(complete);
+        let (requested, probe) = oneshot::channel();
+        probes.push(probe);
         let trace = Trace {
             tls: tls.clone(),
             country: "US",
             ipv6: false,
-            served,
+            requested,
             answer: Arc::default(),
         };
         let via = if index == 0 {
@@ -190,7 +190,10 @@ async fn the_first_of_three_migrations_wins_and_the_others_release_their_sockets
         winner.shutdown().await;
         assert_eq!(leases.live(), 0);
     };
-    tokio::time::timeout(Duration::from_secs(15), Box::pin(test))
-        .await
-        .unwrap();
+    tokio::time::timeout(
+        Duration::from_secs(15),
+        crate::internal_network::FIXTURE_HTTPS_TLS.scope(client_tls, Box::pin(test)),
+    )
+    .await
+    .unwrap();
 }

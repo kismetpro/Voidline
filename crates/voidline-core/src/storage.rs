@@ -465,8 +465,18 @@ impl ConfigStore {
             serde_json::from_value(value)?
         };
         if persist_migration && schema < CURRENT_SCHEMA_VERSION {
-            config.validate()?;
-            self.save_validated(&config, Some(file))?;
+            match config.validate() {
+                Ok(()) => self.save_validated(&config, Some(file))?,
+                Err(ConfigError::WarpDnsRequiresIpv4) => {
+                    // Schema 30 allowed this combination. Keep the migration
+                    // in memory until the user fixes DNS. The later save has
+                    // no migration context, so preserve the original now.
+                    config.validate_for_read()?;
+                    self.validate_geo_cache(&config)?;
+                    self.back_up_existing(file)?;
+                }
+                Err(error) => return Err(error.into()),
+            }
         } else {
             config.validate_for_read()?;
         }
@@ -478,14 +488,19 @@ impl ConfigStore {
         self.save_validated(config, None)
     }
 
+    fn validate_geo_cache(&self, config: &AppConfig) -> Result<(), ConfigError> {
+        if let Some(profile) = config.active_profile() {
+            profile.validate_geo_cache(&self.cache_directory())?;
+        }
+        Ok(())
+    }
+
     fn save_validated(&self, config: &AppConfig, original: Option<File>) -> Result<(), StoreError> {
         let parent = self
             .path
             .parent()
             .ok_or_else(|| StoreError::MissingParent(self.path.clone()))?;
-        if let Some(profile) = config.active_profile() {
-            profile.validate_geo_cache(&self.cache_directory())?;
-        }
+        self.validate_geo_cache(config)?;
         fs::create_dir_all(parent)?;
 
         let mut temporary = NamedTempFile::new_in(parent)?;
@@ -957,6 +972,12 @@ fn replace_windows_file(
 fn sync_parent(parent: &Path) -> io::Result<()> {
     #[cfg(unix)]
     {
+        // A bare filename has an empty parent, which open(2) rejects.
+        let parent = if parent.as_os_str().is_empty() {
+            Path::new(".")
+        } else {
+            parent
+        };
         File::open(parent)?.sync_all()
     }
     #[cfg(not(unix))]
@@ -1393,6 +1414,17 @@ mod tests {
         assert_eq!(store.load().unwrap(), config);
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn bare_filename_save_confirms_the_replacement() {
+        // Reserve a unique name without changing the working directory of other tests.
+        let path = NamedTempFile::new_in(".").unwrap().into_temp_path();
+        let store = ConfigStore::new(path.file_name().unwrap());
+        let config = AppConfig::default();
+        store.save(&config).unwrap();
+        assert_eq!(store.load().unwrap(), config);
+    }
+
     #[test]
     fn older_ipv4_exit_with_ipv6_only_dns_can_be_read_and_corrected() {
         let directory = tempfile::tempdir().unwrap();
@@ -1410,6 +1442,50 @@ mod tests {
         config.network.dns_servers.push("1.1.1.1".parse().unwrap());
         store.save(&config).unwrap();
         assert_eq!(store.load().unwrap(), config);
+    }
+
+    #[test]
+    fn schema_30_defers_migration_until_ipv4_exit_dns_is_corrected() {
+        let directory = tempfile::tempdir().unwrap();
+        let store = ConfigStore::new(directory.path().join("config.json"));
+        let mut legacy = AppConfig {
+            schema_version: 30,
+            ..Default::default()
+        };
+        legacy.network.warp_ipv4_only = true;
+        legacy.network.dns_servers = vec!["2606:4700:4700::1111".parse().unwrap()];
+        let bytes = serde_json::to_vec(&legacy).unwrap();
+        fs::write(store.path(), &bytes).unwrap();
+
+        let preview = store.load_read_only_or_default().unwrap();
+        assert!(!store.backup_path().exists());
+        assert_eq!(preview.schema_version, CURRENT_SCHEMA_VERSION);
+        assert_eq!(preview.network, legacy.network);
+        assert_eq!(store.load().unwrap(), preview);
+        assert!(matches!(
+            store.update::<_, StoreError>(|config| {
+                config.network.mtu = 1400;
+                Ok(())
+            }),
+            Err(StoreError::Config(ConfigError::WarpDnsRequiresIpv4))
+        ));
+        assert_eq!(fs::read(store.path()).unwrap(), bytes);
+
+        let (corrected, ()) = store
+            .update::<_, StoreError>(|config| {
+                config.network.dns_servers.push("1.1.1.1".parse().unwrap());
+                Ok(())
+            })
+            .unwrap();
+        let saved: AppConfig = serde_json::from_slice(&fs::read(store.path()).unwrap()).unwrap();
+        assert_eq!(saved, corrected);
+        let mut expected = preview;
+        expected
+            .network
+            .dns_servers
+            .push("1.1.1.1".parse().unwrap());
+        assert_eq!(saved, expected);
+        assert_eq!(fs::read(store.backup_path()).unwrap(), bytes);
     }
 
     #[test]
@@ -1437,11 +1513,19 @@ mod tests {
             ..Default::default()
         };
         missing_geo.network.geo_direct_countries = vec!["CN".to_owned()];
+        let mut invalid_account = AppConfig {
+            schema_version: 30,
+            active_profile_id: None,
+            ..Default::default()
+        };
+        invalid_account.network.warp_ipv4_only = true;
+        invalid_account.network.dns_servers = vec!["2606:4700:4700::1111".parse().unwrap()];
         for bytes in [
             b"{}".to_vec(),
             br#"{"schema_version":1}"#.to_vec(),
             serde_json::to_vec(&invalid).unwrap(),
             serde_json::to_vec(&missing_geo).unwrap(),
+            serde_json::to_vec(&invalid_account).unwrap(),
         ] {
             let directory = tempfile::tempdir().unwrap();
             let store = ConfigStore::new(directory.path().join("config.json"));

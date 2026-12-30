@@ -1865,6 +1865,13 @@ fn android_profile_to_core(source: AndroidProfile) -> Result<Profile, String> {
     let socks_ipv6: IpAddr = parse_value(&source.proxy.socks_ipv6, "SOCKS5 IPv6 listener")?;
     let http_ipv4: IpAddr = parse_value(&source.proxy.http_ipv4, "HTTP IPv4 listener")?;
     let http_ipv6: IpAddr = parse_value(&source.proxy.http_ipv6, "HTTP IPv6 listener")?;
+    let mut dns_servers = Vec::new();
+    if !source.dns_v4.is_empty() {
+        dns_servers.push(IpAddr::V4(parse_value(&source.dns_v4, "DNS IPv4")?));
+    }
+    if !source.dns_v6.is_empty() {
+        dns_servers.push(IpAddr::V6(parse_value(&source.dns_v6, "DNS IPv6")?));
+    }
     let mut profile = Profile {
         chain_exit: source.chain_exit,
         vpn_gate: source.vpn_gate,
@@ -1889,10 +1896,7 @@ fn android_profile_to_core(source: AndroidProfile) -> Result<Profile, String> {
         ip_policy,
         mtu: source.mtu,
         dns_mode,
-        dns_servers: vec![
-            parse_value(&source.dns_v4, "DNS IPv4")?,
-            parse_value(&source.dns_v6, "DNS IPv6")?,
-        ],
+        dns_servers,
         private_network: source.private_network,
         mesh_inbound: source.mesh_inbound,
         exit_region: source.exit_region,
@@ -1997,8 +2001,8 @@ enum AndroidConfigCommand {
         endpoint_ipv6: Option<String>,
         #[serde(default)]
         entitlement: Option<ConsumerEntitlement>,
-        /// The endpoint pair of an imported Consumer `config.json`, applied to
-        /// the shared endpoint. Zero Trust uses `endpoint_ipv4/6` above.
+        /// The optional pair of an imported Consumer `config.json`, saved as
+        /// a scene. Zero Trust uses `endpoint_ipv4/6` above.
         #[serde(default)]
         consumer_endpoint_ipv4: Option<String>,
         #[serde(default)]
@@ -2105,6 +2109,22 @@ fn validate_android_routing_client(
     Ok(())
 }
 
+/// Legacy migration can preserve managed addresses before a provider is
+/// bound. Leaving them on a Consumer identity would select the Zero Trust
+/// tier and override the shared endpoint even when the file carried no pair.
+fn clear_legacy_managed_endpoints(
+    config: &mut AppConfig,
+    profile_id: uuid::Uuid,
+) -> Result<(), String> {
+    let account = config
+        .account_mut(profile_id)
+        .ok_or_else(|| "profile does not exist".to_owned())?;
+    account.managed_endpoint_ips = None;
+    account.zero_trust_endpoint_override = None;
+    account.zero_trust_subscription_id = None;
+    Ok(())
+}
+
 /// Saves the endpoint pair of an imported Consumer `config.json` as a new
 /// scene bound to `profile_id`. The shared endpoint every Consumer account
 /// dials is left alone. Both fields absent is the ordinary case and changes
@@ -2151,6 +2171,17 @@ fn apply_profile_command(config_path: &str, request_json: &str) -> Result<String
     }
     let command: AndroidConfigCommand = serde_json::from_str(request_json)
         .map_err(|error| format!("invalid profile-store command: {error}"))?;
+    // Flutter refreshes the catalog with an empty import, including after
+    // reset. It must neither stop a provider job nor consume the migration.
+    let command = match command {
+        AndroidConfigCommand::ImportLegacyProfiles {
+            profiles,
+            active_profile_id,
+        } if profiles.is_empty() && active_profile_id.trim().is_empty() => {
+            AndroidConfigCommand::ListProfiles
+        }
+        other => other,
+    };
     let provider_mutation = matches!(
         &command,
         AndroidConfigCommand::ClearAllData
@@ -2301,6 +2332,7 @@ fn apply_profile_command(config_path: &str, request_json: &str) -> Result<String
                     if endpoint_ipv4.is_some() || endpoint_ipv6.is_some() {
                         return Err("Consumer initial identity has managed endpoints".into());
                     }
+                    clear_legacy_managed_endpoints(&mut config, profile_id)?;
                     // The new identity's tier, or none when it is unknown: a
                     // tier left from an earlier identity never carries over.
                     config.set_consumer_entitlement(profile_id, entitlement);
@@ -2335,9 +2367,7 @@ fn apply_profile_command(config_path: &str, request_json: &str) -> Result<String
                 }
                 if !active_profile_id.trim().is_empty() {
                     let active_profile_id = parse_value(&active_profile_id, "active profile ID")?;
-                    if !incoming_ids.contains(&active_profile_id)
-                        && config.account(active_profile_id).is_none()
-                    {
+                    if !incoming_ids.contains(&active_profile_id) {
                         return Err("legacy active profile does not exist".to_owned());
                     }
                     config.active_profile_id = Some(active_profile_id);
@@ -2345,7 +2375,9 @@ fn apply_profile_command(config_path: &str, request_json: &str) -> Result<String
                 if let Some(active) = incoming
                     .iter()
                     .find(|profile| Some(profile.id) == config.active_profile_id)
+                    .or_else(|| incoming.first())
                 {
+                    config.active_profile_id = Some(active.id);
                     if active.chain_exit.is_none()
                         && config.network.chain_exit.as_ref().is_some_and(|s| {
                             s.source != voidline_core::chain_exit::ChainSource::VpnGate
@@ -2376,9 +2408,6 @@ fn apply_profile_command(config_path: &str, request_json: &str) -> Result<String
                     config
                         .insert_account(profile.id, profile.name, managed_endpoint_ips)
                         .map_err(|error| error.to_string())?;
-                }
-                if config.active_profile().is_none() {
-                    config.active_profile_id = config.profiles.first().map(|account| account.id);
                 }
                 config.preferences.profiles_migrated_from_flutter = true;
                 changed = true;
@@ -2672,9 +2701,7 @@ fn apply_profile_command(config_path: &str, request_json: &str) -> Result<String
                 // save. Rewriting the shared network from the profile it carries
                 // would rebind or drop a subscription: that profile was rendered
                 // for the account's previous tier, not the one just verified.
-                if config.account(profile_id).is_none() {
-                    return Err("profile does not exist".to_owned());
-                }
+                clear_legacy_managed_endpoints(&mut config, profile_id)?;
             } else {
                 config
                     .upsert_runtime_profile(profile)
@@ -2954,14 +2981,14 @@ fn android_profile_fields(
         .dns_servers
         .iter()
         .find(|address| address.is_ipv4())
-        .copied()
-        .unwrap_or_else(|| voidline_core::config::DEFAULT_DNS_V4.into());
+        .map(ToString::to_string)
+        .unwrap_or_default();
     let dns_ipv6 = profile
         .dns_servers
         .iter()
         .find(|address| address.is_ipv6())
-        .copied()
-        .unwrap_or_else(|| voidline_core::config::DEFAULT_DNS_V6.into());
+        .map(ToString::to_string)
+        .unwrap_or_default();
     let socks_ipv4 = listener_for_family(&profile.proxy.socks5_listeners, true);
     let socks_ipv6 = listener_for_family(&profile.proxy.socks5_listeners, false);
     let http_ipv4 = listener_for_family(&profile.proxy.http_listeners, true);
@@ -3017,8 +3044,8 @@ fn android_profile_fields(
         "zero_trust_endpoint_ready": !matches!(binding, Some(IdentityProvider::ZeroTrust { .. }))
             || managed_endpoint_ips_present,
         "mtu": profile.mtu,
-        "dns_v4": dns_ipv4.to_string(),
-        "dns_v6": dns_ipv6.to_string(),
+        "dns_v4": dns_ipv4,
+        "dns_v6": dns_ipv6,
         "dns_mode": match profile.dns_mode {
             DnsMode::Tunnel => "tunnel",
             DnsMode::LocalConfigured => "localConfigured",
@@ -4428,10 +4455,17 @@ fn stop_engine_confirmed() -> bool {
     let stopped = android_runtime::stop();
     #[cfg(not(target_os = "android"))]
     let stopped = true;
-    // Cancelled downloads return promptly; join them so none outlives the
-    // stopped session (their commits are epoch-checked regardless).
-    endpoint_subscriptions::join_in_flight_downloads();
-    vpngate::cancel_refresh() && stopped
+    // These helpers are independent of the stopped runtime. Join them
+    // together so a cancelled download and a catalogue/provider job do not
+    // add their cleanup waits linearly. Their commits remain epoch-checked.
+    let auxiliary_stopped = std::thread::scope(|scope| {
+        let downloads = scope.spawn(endpoint_subscriptions::join_in_flight_downloads);
+        let catalogue = scope.spawn(vpngate::cancel_refresh);
+        let downloads_stopped = downloads.join().is_ok();
+        let catalogue_stopped = catalogue.join().unwrap_or(false);
+        downloads_stopped && catalogue_stopped
+    });
+    auxiliary_stopped && stopped
 }
 
 fn cancel_engine() {
@@ -4557,7 +4591,9 @@ fn register_consumer_warp_with_license(
 fn safe_consumer_registration_error(error: &RegistrationError) -> String {
     match error {
         RegistrationError::InvalidLicenseKey => "VOIDLINE_CONSUMER_INVALID_LICENSE_KEY".to_owned(),
-        RegistrationError::Http(_) => "VOIDLINE_CONSUMER_NETWORK".to_owned(),
+        RegistrationError::Http(_) | RegistrationError::TlsSetup => {
+            "VOIDLINE_CONSUMER_NETWORK".to_owned()
+        }
         RegistrationError::Api { status, .. } => {
             format!("VOIDLINE_CONSUMER_HTTP:{}", status.as_u16())
         }
@@ -4668,7 +4704,9 @@ fn safe_zero_trust_registration_error(error: &RegistrationError) -> String {
         RegistrationError::Api { status, .. } => {
             format!("VOIDLINE_ZT_HTTP:unknown:{}", status.as_u16())
         }
-        RegistrationError::Http(_) => "VOIDLINE_ZT_NETWORK:unknown".to_owned(),
+        RegistrationError::Http(_) | RegistrationError::TlsSetup => {
+            "VOIDLINE_ZT_NETWORK:unknown".to_owned()
+        }
         RegistrationError::Identity(_) => "VOIDLINE_ZT_DIAGNOSTIC:identity_contract".to_owned(),
     }
 }
@@ -5678,6 +5716,66 @@ mod tests {
     }
 
     #[test]
+    fn consumer_import_without_endpoints_drops_managed_ips_from_an_unbound_legacy_profile() {
+        use serde_json::{Value, json};
+
+        for first_run in [true, false] {
+            let directory = tempfile::tempdir().unwrap();
+            let file = directory.path().join("profiles-v2.json");
+            let path = file.to_str().unwrap();
+            let store = ConfigStore::new(&file);
+            let send = |request: Value| -> Value {
+                let response = apply_profile_command(path, &request.to_string()).unwrap();
+                serde_json::from_str(&response).unwrap()
+            };
+            let id = voidline_core::DEFAULT_PROFILE_ID;
+            let mut legacy: Value = serde_json::from_str(&valid_profile_json()).unwrap();
+            legacy["id"] = json!(id);
+            legacy["endpoint_v4"] = json!("162.159.197.2");
+            legacy["endpoint_v6"] = json!("2606:4700:102::2");
+            let catalog = send(json!({
+                "command": "import_legacy_profiles", "profiles": [legacy], "active_profile_id": id,
+            }));
+            let before = store.load().unwrap();
+            assert!(!before.identity_bindings.contains_key(&id));
+            assert!(before.account(id).unwrap().managed_endpoint_ips.is_some());
+
+            // Kotlin omits both consumer_endpoint fields for an older export.
+            if first_run {
+                let operation = uuid::Uuid::new_v4();
+                send(json!({
+                    "command": "begin_initial_identity", "profile_id": id,
+                    "operation_id": operation, "method": "register", "owner_epoch": uuid::Uuid::new_v4(),
+                }));
+                send(json!({
+                    "command": "finish_initial_identity", "profile_id": id,
+                    "operation_id": operation, "phase": "completed", "entitlement": "free",
+                }));
+            } else {
+                for command in ["begin_identity_replacement", "arm_identity_replacement"] {
+                    send(json!({"command": command, "profile_id": id}));
+                }
+                send(json!({
+                    "command": "commit_identity_replacement", "profile": catalog["profiles"][0],
+                    "identity_provider": "consumer", "entitlement": "free",
+                }));
+            }
+
+            let after = store.load().unwrap();
+            assert_eq!(after.network, before.network);
+            assert!(after.scenarios.is_empty());
+            assert_eq!(
+                after.runtime_profile(id).unwrap().endpoint,
+                before.network.endpoint
+            );
+            assert_eq!(
+                after.account_tier(id),
+                Some(voidline_core::EndpointPresetTier::Free)
+            );
+        }
+    }
+
+    #[test]
     fn a_zero_trust_commit_never_accepts_a_consumer_pair_and_writes_nothing() {
         let directory = tempfile::tempdir().unwrap();
         let file = directory.path().join("profiles-v2.json");
@@ -6276,6 +6374,17 @@ mod tests {
     fn rust_profile_store_imports_flutter_data_only_once() {
         let directory = tempfile::tempdir().unwrap();
         let config_path = directory.path().join("voidline_config/profiles-v2.json");
+        let path = config_path.to_str().unwrap();
+        let refresh = apply_profile_command(
+            path,
+            r#"{"command":"import_legacy_profiles","profiles":[],"active_profile_id":""}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            refresh,
+            apply_profile_command(path, r#"{"command":"list_profiles"}"#).unwrap()
+        );
+        assert!(!config_path.exists());
         let profile: serde_json::Value = serde_json::from_str(&valid_profile_json()).unwrap();
         let import = serde_json::json!({
             "command": "import_legacy_profiles",
@@ -6320,23 +6429,33 @@ mod tests {
         let mut profile: serde_json::Value = serde_json::from_str(&valid_profile_json()).unwrap();
         profile["id"] = serde_json::json!(imported_id);
         profile["name"] = serde_json::json!("Imported");
-        let import = serde_json::json!({
+        profile["endpoint_port"] = serde_json::json!(8443);
+        let mut import = serde_json::json!({
             "command": "import_legacy_profiles",
             "profiles": [profile],
-            "active_profile_id": "",
+            "active_profile_id": voidline_core::DEFAULT_PROFILE_ID,
         });
-        let response =
-            apply_profile_command(config_path.to_str().unwrap(), &import.to_string()).unwrap();
+        let path = config_path.to_str().unwrap();
+        assert_eq!(
+            apply_profile_command(path, &import.to_string()).unwrap_err(),
+            "legacy active profile does not exist"
+        );
+        assert!(!config_path.exists());
+
+        import["active_profile_id"] = serde_json::json!("");
+        let response = apply_profile_command(path, &import.to_string()).unwrap();
         let response: serde_json::Value = serde_json::from_str(&response).unwrap();
         assert_eq!(response["active_profile_id"], imported_id);
         assert_eq!(response["profiles"].as_array().unwrap().len(), 1);
         assert_eq!(response["profiles"][0]["id"], imported_id);
+        assert_eq!(response["profiles"][0]["endpoint_port"], 8443);
 
         let stored = ConfigStore::new(config_path).load().unwrap();
         assert!(stored.preferences.profiles_migrated_from_flutter);
         assert_eq!(stored.profiles.len(), 1);
         assert_eq!(stored.profiles[0].id.to_string(), imported_id);
         assert_eq!(stored.active_profile().unwrap().id.to_string(), imported_id);
+        assert_eq!(stored.network.endpoint.port, 8443);
     }
 
     #[test]

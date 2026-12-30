@@ -260,14 +260,15 @@ impl UpstreamConfigImport {
 
 #[derive(Deserialize)]
 struct UpstreamEnvelope {
+    // Serde can reject a later field before the envelope's Drop can run.
     #[serde(default)]
-    private_key: String,
+    private_key: Zeroizing<String>,
     #[serde(default)]
     endpoint_pub_key: String,
     #[serde(default)]
-    id: String,
+    id: Zeroizing<String>,
     #[serde(default)]
-    access_token: String,
+    access_token: Zeroizing<String>,
     #[serde(default)]
     ipv4: String,
     #[serde(default)]
@@ -326,8 +327,8 @@ impl UpstreamEnvelope {
         Ok(UpstreamConfigImport {
             key_pair,
             endpoint_pin,
-            device_id: Zeroizing::new(std::mem::take(&mut self.id)),
-            access_token: Zeroizing::new(std::mem::take(&mut self.access_token)),
+            device_id: std::mem::take(&mut self.id),
+            access_token: std::mem::take(&mut self.access_token),
             assigned_ipv4,
             assigned_ipv6,
             declared,
@@ -338,10 +339,7 @@ impl UpstreamEnvelope {
     }
 
     fn zeroize_secrets(&mut self) {
-        self.private_key.zeroize();
         self.endpoint_pub_key.zeroize();
-        self.id.zeroize();
-        self.access_token.zeroize();
         self.ipv4.zeroize();
         self.ipv6.zeroize();
         if let Some(value) = &mut self.endpoint_v4 {
@@ -659,8 +657,8 @@ mod tests {
         let reparsed = imported
             .into_identity(IdentityProvider::Consumer, None)
             .unwrap();
-        assert_eq!(reparsed.device_id(), identity.device_id());
-        assert_eq!(reparsed.access_token(), identity.access_token());
+        assert!(reparsed.device_id() == identity.device_id());
+        assert!(reparsed.access_token() == identity.access_token());
         assert_eq!(reparsed.assigned_ipv4, identity.assigned_ipv4);
         assert_eq!(reparsed.assigned_ipv6, identity.assigned_ipv6);
         assert_eq!(reparsed.endpoint_pin, identity.endpoint_pin);
@@ -668,14 +666,11 @@ mod tests {
             reparsed.key_pair.public_spki_der().unwrap(),
             identity.key_pair.public_spki_der().unwrap()
         );
-        // The export is a fixed point.
-        assert_eq!(
-            reparsed
-                .to_upstream_config_json(&UpstreamEndpoints::consumer_custom(v4, v6))
-                .unwrap()
-                .as_str(),
-            text.as_str()
-        );
+        // Compare the entire export without printing either private key on failure.
+        let exported = reparsed
+            .to_upstream_config_json(&UpstreamEndpoints::consumer_custom(v4, v6))
+            .unwrap();
+        assert!(exported.as_str() == text.as_str());
     }
 
     #[test]
@@ -757,7 +752,7 @@ mod tests {
         let reparsed = imported
             .into_identity(IdentityProvider::Consumer, None)
             .unwrap();
-        assert_eq!(reparsed.device_id(), identity.device_id());
+        assert!(reparsed.device_id() == identity.device_id());
     }
 
     #[test]
@@ -796,7 +791,7 @@ mod tests {
     #[test]
     fn only_a_single_json_object_is_accepted() {
         let valid = document(&material()).to_string();
-        for bad in [
+        let cases = [
             String::new(),
             "   ".to_owned(),
             "null".to_owned(),
@@ -806,15 +801,26 @@ mod tests {
             format!("{valid} trailing"),
             format!("{valid}{valid}"),
             format!("{} ", &valid[..valid.len() - 1]),
-        ] {
+        ];
+        for (index, bad) in cases.iter().enumerate() {
             assert_eq!(
                 UpstreamConfigImport::parse(bad.as_bytes()).unwrap_err(),
                 UpstreamConfigError::InvalidDocument,
-                "{bad:?}"
+                "invalid document case {index}"
             );
         }
         // Surrounding whitespace is fine.
         assert!(UpstreamConfigImport::parse(format!("\n  {valid}\n").as_bytes()).is_ok());
+    }
+
+    #[test]
+    fn credential_fields_are_protected_before_the_envelope_is_complete() {
+        fn requires_zeroize_on_drop(_: &impl zeroize::ZeroizeOnDrop) {}
+
+        let envelope: UpstreamEnvelope = serde_json::from_value(document(&material())).unwrap();
+        requires_zeroize_on_drop(&envelope.private_key);
+        requires_zeroize_on_drop(&envelope.id);
+        requires_zeroize_on_drop(&envelope.access_token);
     }
 
     #[test]

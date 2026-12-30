@@ -90,7 +90,8 @@ pub struct DirectCatalogueHttp {
 }
 impl DirectCatalogueHttp {
     pub fn new() -> Result<Self, DirectoryError> {
-        let client = reqwest::Client::builder()
+        let client = crate::http_body::http_client_builder()
+            .map_err(|_| DirectoryError::Request)?
             .no_proxy()
             // Keep the wire budget and coding checks even if another crate
             // enables reqwest's transparent decoding features.

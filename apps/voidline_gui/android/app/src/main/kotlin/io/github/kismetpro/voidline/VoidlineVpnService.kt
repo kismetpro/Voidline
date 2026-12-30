@@ -569,6 +569,9 @@ class VoidlineVpnService : VpnService() {
     ): Int {
         if (snapshotState.clearing) {
             acknowledgeForegroundStart()
+            if (intent?.action == ACTION_CONNECT) {
+                LargeIpcPayload.discardString(handoffDirectory, EXTRA_PROFILE_JSON, intent::getStringExtra)
+            }
             if (snapshotState.clearAcknowledged) {
                 foreground.demote()
                 if (stopSelfResult(startId)) startedConnectionOwner = false

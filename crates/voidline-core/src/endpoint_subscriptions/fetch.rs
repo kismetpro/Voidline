@@ -1,14 +1,15 @@
 //! Direct bounded HTTPS downloader for disconnected endpoint subscription refreshes.
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use futures::StreamExt;
 use reqwest::{
-    Client, StatusCode, Url,
+    StatusCode, Url,
     header::{ACCEPT, LOCATION, USER_AGENT},
     redirect::Policy,
 };
+use tokio::time::{Instant, sleep_until};
 use tokio_util::sync::CancellationToken;
 
 use super::{
@@ -64,8 +65,7 @@ pub async fn fetch_subscription_direct(
         if cancel.is_cancelled() {
             return Err(SubscriptionFetchError::Cancelled);
         }
-        let remaining = deadline.saturating_duration_since(Instant::now());
-        if remaining.is_zero() {
+        if Instant::now() >= deadline {
             return Err(SubscriptionFetchError::Timeout);
         }
 
@@ -75,9 +75,14 @@ pub async fn fetch_subscription_direct(
             .ok_or(SubscriptionFetchError::InvalidUrl)?;
         let port = parsed.port_or_known_default().unwrap_or(443);
         let (is_ip_literal, resolved) =
-            resolve_public_target(raw_host, port, remaining, cancel).await?;
+            resolve_public_target(raw_host, port, deadline, cancel).await?;
 
-        let mut builder = Client::builder()
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            return Err(SubscriptionFetchError::Timeout);
+        }
+        let mut builder = crate::http_body::http_client_builder()
+            .map_err(|_| SubscriptionFetchError::Network)?
             .no_proxy()
             .redirect(Policy::none())
             .connect_timeout(CONNECT_TIMEOUT.min(remaining))
@@ -89,23 +94,13 @@ pub async fn fetch_subscription_direct(
             .build()
             .map_err(|_| SubscriptionFetchError::Network)?;
 
-        let response = tokio::select! {
-            biased;
-            _ = cancel.cancelled() => return Err(SubscriptionFetchError::Cancelled),
-            res = tokio::time::timeout(
-                remaining,
-                client
-                    .get(current_url.as_str())
-                    .header(USER_AGENT, USER_AGENT_VALUE)
-                    .header(ACCEPT, "text/plain, */*;q=0.5")
-                    .send(),
-            ) => match res {
-                Ok(Ok(response)) => response,
-                Ok(Err(error)) if error.is_timeout() => return Err(SubscriptionFetchError::Timeout),
-                Ok(Err(_)) => return Err(SubscriptionFetchError::Network),
-                Err(_) => return Err(SubscriptionFetchError::Timeout),
-            },
-        };
+        let request = client
+            .get(current_url.as_str())
+            .header(USER_AGENT, USER_AGENT_VALUE)
+            .header(ACCEPT, "text/plain, */*;q=0.5");
+        let response = before_deadline(deadline, cancel, request.send())
+            .await?
+            .map_err(request_error)?;
 
         let status = response.status();
         if status.is_redirection()
@@ -150,23 +145,10 @@ pub async fn fetch_subscription_direct(
         );
         let mut stream = response.bytes_stream();
         loop {
-            let remaining = deadline.saturating_duration_since(Instant::now());
-            if remaining.is_zero() {
-                return Err(SubscriptionFetchError::Timeout);
-            }
-            let chunk = tokio::select! {
-                biased;
-                _ = cancel.cancelled() => return Err(SubscriptionFetchError::Cancelled),
-                res = tokio::time::timeout(remaining, stream.next()) => match res {
-                    Ok(Some(Ok(chunk))) => chunk,
-                    Ok(Some(Err(error))) if error.is_timeout() => {
-                        return Err(SubscriptionFetchError::Timeout);
-                    }
-                    Ok(Some(Err(_))) => return Err(SubscriptionFetchError::Network),
-                    Ok(None) => return Ok(bytes),
-                    Err(_) => return Err(SubscriptionFetchError::Timeout),
-                },
+            let Some(chunk) = before_deadline(deadline, cancel, stream.next()).await? else {
+                return Ok(bytes);
             };
+            let chunk = chunk.map_err(request_error)?;
             if bytes.len().saturating_add(chunk.len()) > max_bytes {
                 return Err(SubscriptionFetchError::TooLarge);
             }
@@ -177,10 +159,32 @@ pub async fn fetch_subscription_direct(
     Err(SubscriptionFetchError::Network)
 }
 
+fn request_error(error: reqwest::Error) -> SubscriptionFetchError {
+    if error.is_timeout() {
+        SubscriptionFetchError::Timeout
+    } else {
+        SubscriptionFetchError::Network
+    }
+}
+
+// DNS, response headers and every body chunk share one deadline across redirects.
+async fn before_deadline<T>(
+    deadline: Instant,
+    cancel: &CancellationToken,
+    operation: impl Future<Output = T>,
+) -> Result<T, SubscriptionFetchError> {
+    tokio::select! {
+        biased;
+        _ = cancel.cancelled() => Err(SubscriptionFetchError::Cancelled),
+        _ = sleep_until(deadline) => Err(SubscriptionFetchError::Timeout),
+        result = operation => Ok(result),
+    }
+}
+
 async fn resolve_public_target(
     raw_host: &str,
     port: u16,
-    remaining: Duration,
+    deadline: Instant,
     cancel: &CancellationToken,
 ) -> Result<(bool, Vec<SocketAddr>), SubscriptionFetchError> {
     if let Some(bracketed) = raw_host
@@ -202,17 +206,11 @@ async fn resolve_public_target(
         };
     }
 
-    let lookup_budget = CONNECT_TIMEOUT.min(remaining);
-    let lookup_host = raw_host.to_owned();
-    let addrs = tokio::select! {
-        biased;
-        _ = cancel.cancelled() => return Err(SubscriptionFetchError::Cancelled),
-        res = tokio::time::timeout(lookup_budget, tokio::net::lookup_host((lookup_host.as_str(), port))) => match res {
-            Ok(Ok(iter)) => iter.collect::<Vec<_>>(),
-            Ok(Err(_)) => return Err(SubscriptionFetchError::Network),
-            Err(_) => return Err(SubscriptionFetchError::Timeout),
-        },
-    };
+    let lookup_deadline = deadline.min(Instant::now() + CONNECT_TIMEOUT);
+    let lookup = tokio::net::lookup_host((raw_host, port));
+    let addrs = before_deadline(lookup_deadline, cancel, lookup)
+        .await?
+        .map_err(|_| SubscriptionFetchError::Network)?;
     let mut public_addrs = Vec::new();
     for addr in addrs {
         if is_usable_public_endpoint_ip(addr.ip()) && !public_addrs.contains(&addr) {
@@ -228,6 +226,23 @@ async fn resolve_public_target(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn dns_and_request_share_the_total_timeout() {
+        let cancel = CancellationToken::new();
+        let start = Instant::now();
+        let deadline = start + Duration::from_secs(5);
+        let dns = tokio::time::sleep(Duration::from_secs(3));
+        before_deadline(deadline, &cancel, dns).await.unwrap();
+
+        // Each stage fits alone, but only two seconds remain for headers.
+        let headers = tokio::time::sleep(Duration::from_secs(3));
+        assert_eq!(
+            before_deadline(deadline, &cancel, headers).await,
+            Err(SubscriptionFetchError::Timeout)
+        );
+        assert!(Instant::now() < start + Duration::from_secs(6));
+    }
 
     #[tokio::test]
     async fn direct_fetch_rejects_local_private_and_non_https_urls() {

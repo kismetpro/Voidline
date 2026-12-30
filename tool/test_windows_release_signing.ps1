@@ -104,7 +104,6 @@ try {
         $script:CertificatePresent = $false
         $script:PrivateKeyPresent = $false
         $env:VOIDLINE_CERT_THUMBPRINT = $null
-        $env:VOIDLINE_PFX_PATH = $null
         $env:VOIDLINE_SIGNTOOL = $null
         $env:WINDOWS_SIGNER_SHA256 = if ($scenario -eq "wrong-fingerprint") { "0" * 64 } else { $fingerprint }
         $env:WINDOWS_SIGNING_PFX_PASSWORD = if ($scenario -eq "missing-secret") { "" } else { "inert-test-password" }
@@ -119,11 +118,14 @@ try {
             default { $null }
         }
         Assert-SigningTest ($importError -eq $expectedImportError) "$scenario import error changed: $importError"
+        if ($scenario -ne "import-failure") {
+            Assert-SigningTest (-not [IO.File]::Exists($script:FixturePfx)) "$scenario left a PFX after import"
+        }
         # Model the runner's GITHUB_ENV transfer even when the import step fails.
         foreach ($line in [IO.File]::ReadAllLines($env:GITHUB_ENV)) {
             if ([string]::IsNullOrWhiteSpace($line)) { continue }
             $name, $value = $line.Split('=', 2)
-            Assert-SigningTest ($name -in @("VOIDLINE_CERT_THUMBPRINT", "VOIDLINE_PFX_PATH", "VOIDLINE_SIGNTOOL")) "unexpected environment output"
+            Assert-SigningTest ($name -in @("VOIDLINE_CERT_THUMBPRINT", "VOIDLINE_SIGNTOOL")) "unexpected environment output"
             [Environment]::SetEnvironmentVariable($name, $value, "Process")
         }
         $cleanupError = $null

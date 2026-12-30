@@ -110,9 +110,9 @@ proptest! {
         prop_assert_eq!(imported.file_team(), team.as_deref());
         prop_assert_eq!(imported.resolve_provider(None, None).unwrap(), provider.clone());
         let reparsed = imported.into_identity(provider, None).unwrap();
-        prop_assert_eq!(fingerprint(&reparsed), fingerprint(&original));
+        prop_assert!(fingerprint(&reparsed) == fingerprint(&original));
         let again = reparsed.to_upstream_config_json(&endpoints).unwrap();
-        prop_assert_eq!(again.as_str(), text.as_str());
+        prop_assert!(again.as_str() == text.as_str());
     }
 
     #[test]
@@ -142,7 +142,7 @@ proptest! {
             // exactly the same credentials and endpoints.
             let exported = accepted.to_upstream_config_json(&endpoints).unwrap();
             let (again, again_endpoints) = reimport(exported.as_bytes()).unwrap();
-            prop_assert_eq!(fingerprint(&again), fingerprint(&accepted));
+            prop_assert!(fingerprint(&again) == fingerprint(&accepted));
             prop_assert_eq!(again_endpoints, endpoints);
         }
     }

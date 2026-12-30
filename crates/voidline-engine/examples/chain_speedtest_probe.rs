@@ -1,4 +1,15 @@
 //! Explicit live-test harness: loopback SOCKS only, physical socket binding, no Agent/TUN.
+#[cfg(any(windows, test))]
+fn physical_interface_index(physical: &serde_json::Value) -> Result<u32, &'static str> {
+    let index = physical["interface_index"]
+        .as_u64()
+        .ok_or("interface_index_missing")?;
+    u32::try_from(index)
+        .ok()
+        .filter(|index| *index != 0)
+        .ok_or("invalid_interface_index")
+}
+
 #[cfg(windows)]
 mod windows_probe {
     use std::net::{Ipv4Addr, SocketAddr};
@@ -223,10 +234,7 @@ mod windows_probe {
             return Err("physical_interface_required".into());
         }
         let protector = Arc::new(PhysicalOnly {
-            index: physical["interface_index"]
-                .as_u64()
-                .ok_or("interface_index_missing")?
-                .try_into()?,
+            index: super::physical_interface_index(&physical)?,
             ipv4: physical["ipv4"]
                 .as_str()
                 .ok_or("physical_ipv4_missing")?
@@ -371,4 +379,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 fn main() {
     eprintln!("This explicit live-test harness requires Windows DPAPI and socket binding.");
     std::process::exit(1);
+}
+
+#[test]
+fn physical_probe_requires_a_nonzero_interface_index() {
+    use serde_json::json;
+
+    assert!(physical_interface_index(&json!({})).is_err());
+    for index in [0, u64::from(u32::MAX) + 1] {
+        let physical = json!({"hardware_interface": true, "interface_index": index});
+        assert!(physical_interface_index(&physical).is_err());
+    }
+    let physical = json!({"hardware_interface": true, "interface_index": 7});
+    assert_eq!(physical_interface_index(&physical), Ok(7));
 }

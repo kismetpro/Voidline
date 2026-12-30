@@ -805,6 +805,7 @@ impl MacVpnRuntime {
                     .map_err(ControlServiceError::Transport)?;
                 self.start_polling();
                 self.frontends.activate_final();
+                self.local_failure = None;
                 Ok(())
             }
             Err(failure) => {
@@ -1085,6 +1086,7 @@ impl ControlService {
         let identity = self.load_warp_identity(target.id).await?;
         let selected = self.prepare_gate_selection(target)?;
         let continuous = self.continuous_enabled().await;
+        let mut ads_revision = None;
         let (generation, health, gate, quality, frontends, l4, reconnect_count, listeners) = {
             let mut owner = self
                 .data_plane
@@ -1118,6 +1120,7 @@ impl ControlService {
                         identity: tokio::sync::Mutex::new(identity),
                     });
                     let policy = Arc::new(crate::load_geo_direct_policy(target, &self.cache_dir)?);
+                    ads_revision = Some(policy.ads_revision().unwrap_or_default());
                     // Resume can change the guard even if this future loses its reply.
                     self.state
                         .lock()
@@ -1203,8 +1206,13 @@ impl ControlService {
                 false
             };
             state.update_frontends(frontends);
-            let warnings = state.snapshot().warnings.clone();
-            state.update_runtime_metadata(reconnect_count, listeners, warnings);
+            crate::publish_runtime_metadata(
+                &mut state,
+                target,
+                reconnect_count,
+                listeners,
+                ads_revision,
+            );
             state.update_safety_state(
                 if target.kill_switch {
                     KillSwitchState::Active

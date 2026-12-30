@@ -122,7 +122,7 @@ struct UpdateSubscriptionParams {
     expected_revision: Uuid,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Clone, Serialize)]
 struct ProbeEndpointResult {
     endpoint_id: String,
     status: &'static str,
@@ -256,8 +256,23 @@ impl EndpointSubscriptionRuntime {
         drop(self.physical_downloads.write().await);
     }
 
+    async fn register_download(
+        &self,
+        id: Uuid,
+        started_epoch: u64,
+    ) -> Result<(u64, CancellationToken), ControlServiceError> {
+        let mut registry = self.refresh_cancels.lock().await;
+        if self.store_epoch.current() != started_epoch {
+            return Err(SubscriptionError::Cancelled.into());
+        }
+        Ok(registry.register(id))
+    }
+
     pub(crate) async fn cancel_active_tasks_and_clear(&self) -> Result<(), ControlServiceError> {
-        self.refresh_cancels.lock().await.cancel_all();
+        // A pending catalog read must not register between cancellation and
+        // epoch retirement, even if it already has a copy of the old URL.
+        let mut registry = self.refresh_cancels.lock().await;
+        registry.cancel_all();
         if let Some(session) = self.active_probe.lock().await.take() {
             session.cancel.cancel();
         }
@@ -266,6 +281,7 @@ impl EndpointSubscriptionRuntime {
         tokio::task::spawn_blocking(move || epoch.retire(|| store.clear()))
             .await
             .map_err(|err| ControlServiceError::PersistenceWorker(err.to_string()))??;
+        drop(registry);
         Ok(())
     }
 }
@@ -768,10 +784,8 @@ impl ControlService {
 
         let (ticket, cancel) = self
             .endpoint_subscriptions
-            .refresh_cancels
-            .lock()
-            .await
-            .register(id);
+            .register_download(id, started_epoch)
+            .await?;
 
         let url = current.url;
         let fetched = self.fetch_and_parse_subscription(&url, &cancel).await;
@@ -863,6 +877,7 @@ impl ControlService {
             .lock()
             .await
             .as_ref()
+            .filter(|p| !p.cancel.is_cancelled())
             .map(|p| ActiveProbeInfo {
                 probe_id: p.probe_id,
                 subscription_id: p.subscription_id,
@@ -1045,19 +1060,17 @@ impl ControlService {
     ) -> Result<DesktopSubscriptionList, ControlServiceError> {
         let name = validate_subscription_name(&name)?;
         let url = validate_subscription_url(&url)?;
+        let epoch = self.endpoint_subscriptions.store_epoch.clone();
+        let started_epoch = epoch.current();
         if self.load_catalog().await?.subscriptions.len() >= MAX_ENDPOINT_SUBSCRIPTIONS {
             return Err(SubscriptionError::Limit.into());
         }
 
         let id = Uuid::new_v4();
-        let epoch = self.endpoint_subscriptions.store_epoch.clone();
-        let started_epoch = epoch.current();
         let (ticket, cancel) = self
             .endpoint_subscriptions
-            .refresh_cancels
-            .lock()
-            .await
-            .register(id);
+            .register_download(id, started_epoch)
+            .await?;
         let fetched = self.fetch_and_parse_subscription(&url, &cancel).await;
         self.endpoint_subscriptions
             .refresh_cancels
@@ -1121,6 +1134,7 @@ impl ControlService {
         } = params;
         let name = validate_subscription_name(&name)?;
         let url = validate_subscription_url(&url)?;
+        let started_epoch = self.endpoint_subscriptions.store_epoch.current();
         let existing = self
             .load_catalog()
             .await?
@@ -1132,15 +1146,11 @@ impl ControlService {
             return Err(SubscriptionError::StaleRevision.into());
         }
 
-        let epoch = self.endpoint_subscriptions.store_epoch.clone();
-        let started_epoch = epoch.current();
         let parsed = if existing.url != url {
             let (ticket, cancel) = self
                 .endpoint_subscriptions
-                .refresh_cancels
-                .lock()
-                .await
-                .register(id);
+                .register_download(id, started_epoch)
+                .await?;
             let result = self.fetch_and_parse_subscription(&url, &cancel).await;
             self.endpoint_subscriptions
                 .refresh_cancels
@@ -1199,14 +1209,6 @@ impl ControlService {
             .lock()
             .await
             .cancel(id);
-        {
-            let guard = self.endpoint_subscriptions.active_probe.lock().await;
-            if let Some(session) = guard.as_ref()
-                && session.subscription_id == id
-            {
-                session.cancel.cancel();
-            }
-        }
         let epoch = self.endpoint_subscriptions.store_epoch.current();
         self.edit_subscription_with_bindings(id, None, epoch, move |catalog| {
             let idx = catalog
@@ -1221,6 +1223,16 @@ impl ControlService {
             Ok(())
         })
         .await?;
+        // A start admitted before the deletion committed is now visible.
+        // Keep the slot until its worker has released any Agent lease.
+        {
+            let guard = self.endpoint_subscriptions.active_probe.lock().await;
+            if let Some(session) = guard.as_ref()
+                && session.subscription_id == id
+            {
+                session.cancel.cancel();
+            }
+        }
         self.build_list(None).await
     }
 
@@ -1783,6 +1795,39 @@ impl ControlService {
         });
     }
 
+    async fn register_probe(
+        &self,
+        session: ActiveProbeSession,
+        account_id: Uuid,
+        tier: EndpointPresetTier,
+    ) -> Result<Option<tokio::sync::watch::Receiver<bool>>, ControlServiceError> {
+        // Identity and platform reads can outlive a delete or reset. Serialize
+        // only the final admission with settings writes, not those slow reads.
+        let _submission = self.settings_submission.lock().await;
+        {
+            let config = self.config.read().await;
+            if config.active_profile_id != Some(account_id)
+                || config.account_tier(account_id) != Some(tier)
+            {
+                return Err(SubscriptionError::VerifyAccount.into());
+            }
+        }
+        let catalog = self.load_catalog().await?;
+        let subscription = catalog
+            .subscriptions
+            .iter()
+            .find(|s| s.id == session.subscription_id)
+            .ok_or(SubscriptionError::NotFound)?;
+        if subscription.account_tier != tier {
+            return Err(SubscriptionError::TierMismatch.into());
+        }
+        let mut active = self.endpoint_subscriptions.active_probe.lock().await;
+        Ok(active.replace(session).map(|previous| {
+            previous.cancel.cancel();
+            previous.finished
+        }))
+    }
+
     async fn start_probe(
         &self,
         subscription_id: Uuid,
@@ -1901,20 +1946,18 @@ impl ControlService {
 
         let cancel = CancellationToken::new();
         let (finished_tx, finished_rx) = tokio::sync::watch::channel(false);
-        let previous_finished = {
-            let mut active_probe = self.endpoint_subscriptions.active_probe.lock().await;
-            active_probe
-                .replace(ActiveProbeSession {
+        let previous_finished = self
+            .register_probe(
+                ActiveProbeSession {
                     probe_id,
                     subscription_id,
                     cancel: cancel.clone(),
                     finished: finished_rx,
-                })
-                .map(|previous| {
-                    previous.cancel.cancel();
-                    previous.finished
-                })
-        };
+                },
+                active_id,
+                tier,
+            )
+            .await?;
 
         let total = targets.len();
         let service = self.clone();
@@ -2850,6 +2893,109 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn clear_retires_an_add_waiting_to_register_its_download() {
+        let (_dir, service) = service_fixture();
+        // Even a regression cannot reach the network in this phase.
+        service
+            .state
+            .lock()
+            .await
+            .transition(ConnectionPhase::Preparing)
+            .unwrap();
+        let runtime = &service.endpoint_subscriptions;
+        // Pause clear after it cancels downloads but before epoch retirement.
+        let probe = runtime.active_probe.lock().await;
+        let clear = runtime.cancel_active_tasks_and_clear();
+        tokio::pin!(clear);
+        tokio::select! {
+            biased;
+            _ = &mut clear => panic!("clear must wait for the active probe slot"),
+            _ = std::future::ready(()) => {}
+        }
+        let add = service.add_subscription(
+            "Pending".into(),
+            "https://example.com/pending.txt".into(),
+            EndpointPresetTier::Free,
+            SubscriptionRefreshInterval::Off,
+        );
+        tokio::pin!(add);
+        tokio::select! {
+            biased;
+            _ = &mut add => panic!("add must wait for the catalog or registration"),
+            _ = std::future::ready(()) => {}
+        }
+        drop(probe);
+        clear.await.unwrap();
+        assert!(matches!(
+            add.await,
+            Err(ControlServiceError::EndpointSubscription(
+                SubscriptionError::Cancelled
+            ))
+        ));
+        assert!(runtime.refresh_cancels.lock().await.ids().is_empty());
+        assert!(!runtime.store.path().exists());
+
+        // A request started after clear can still reach route selection.
+        assert!(matches!(
+            service
+                .add_subscription(
+                    "New".into(),
+                    "https://example.com/new.txt".into(),
+                    EndpointPresetTier::Free,
+                    SubscriptionRefreshInterval::Off,
+                )
+                .await,
+            Err(ControlServiceError::EndpointSubscription(
+                SubscriptionError::ProtectedPathUnavailable
+            ))
+        ));
+    }
+
+    #[tokio::test]
+    async fn late_reconnect_errors_do_not_replace_a_newer_deactivation_receipt() {
+        let (_dir, service) = service_fixture();
+        let profile = service.config_snapshot().await.active_profile().unwrap();
+        service
+            .install_test_session(profile, false, 0)
+            .await
+            .unwrap();
+        let _lifecycle = service.mutation_lock.lock().await;
+        let previous = Uuid::new_v4();
+        let newer = Uuid::new_v4();
+        service.deactivate_subscription(previous).await.unwrap();
+        service.deactivate_subscription(newer).await.unwrap();
+        let saved = service.network_settings_state().await;
+        assert_eq!(saved.operation_id, newer.to_string());
+        assert_eq!(saved.apply_status, 4);
+        assert!(saved.applied_profile.is_some());
+
+        service
+            .finish_settings_error(
+                previous,
+                "NETWORK_SETTINGS_APPLY_FAILED",
+                ApplyStatus::Failed,
+                false,
+            )
+            .await;
+        assert_eq!(service.network_settings_state().await, saved);
+
+        service
+            .finish_settings_error(
+                previous,
+                "NETWORK_SETTINGS_RUNTIME_PENDING",
+                ApplyStatus::Applying,
+                true,
+            )
+            .await;
+        let state = service.network_settings_state().await;
+        assert!(state.applied_profile.is_none());
+        assert_eq!(state.operation_id, saved.operation_id);
+        assert_eq!(state.persisted_operation_ids, saved.persisted_operation_ids);
+        assert_eq!(state.apply_status, saved.apply_status);
+        assert!(state.error_code.is_empty());
+    }
+
+    #[tokio::test]
     async fn select_and_hydrate_enforces_tier_zt_warning_and_no_scene_drift() {
         let (dir, service) = service_fixture();
         let active_id = service.config_snapshot().await.active_profile_id.unwrap();
@@ -3053,6 +3199,57 @@ mod tests {
             needs_ack,
             ControlServiceError::EndpointSubscription(SubscriptionError::ZeroTrustRiskRequired)
         ));
+    }
+
+    #[tokio::test]
+    async fn delete_cancels_an_admitted_probe_and_rejects_a_late_start() {
+        let (dir, service) = service_fixture();
+        let account = service.config_snapshot().await.active_profile_id.unwrap();
+        service
+            .update_config(move |cfg| {
+                cfg.identity_bindings
+                    .insert(account, IdentityProvider::Consumer);
+                cfg.set_consumer_entitlement(account, Some(ConsumerEntitlement::Free));
+                Ok(())
+            })
+            .await
+            .unwrap();
+        let tier = EndpointPresetTier::Free;
+        let sub = seed_subscription(dir.path(), tier, "https://example.com/sub.txt");
+        let (_finished, receiver) = tokio::sync::watch::channel(false);
+        let probe = || ActiveProbeSession {
+            probe_id: Uuid::new_v4(),
+            subscription_id: sub.id,
+            cancel: CancellationToken::new(),
+            finished: receiver.clone(),
+        };
+
+        // A probe is finishing its admission while delete waits to edit.
+        let submission = service.settings_submission.lock().await;
+        let delete = service.delete_subscription(sub.id, sub.revision);
+        tokio::pin!(delete);
+        tokio::select! {
+            biased;
+            _ = &mut delete => panic!("delete must wait for settings submission"),
+            _ = std::future::ready(()) => {}
+        }
+        let active = probe();
+        *service.endpoint_subscriptions.active_probe.lock().await = Some(active.clone());
+        drop(submission);
+        let response = delete.await.unwrap();
+        assert!(active.cancel.is_cancelled());
+        assert!(json!(response)["active_probe"].is_null());
+
+        // A second start prepared from the old catalog must not replace
+        // the draining session or publish any new probe progress.
+        assert!(matches!(
+            service.register_probe(probe(), account, tier).await,
+            Err(ControlServiceError::EndpointSubscription(
+                SubscriptionError::NotFound
+            ))
+        ));
+        let slot = service.endpoint_subscriptions.active_probe.lock().await;
+        assert_eq!(slot.as_ref().unwrap().probe_id, active.probe_id);
     }
 
     #[tokio::test]

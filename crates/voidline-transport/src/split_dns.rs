@@ -1408,7 +1408,9 @@ pub(crate) fn validate_dns_query(query: &[u8]) -> Result<(), String> {
     parse_query(query).map(|_| ())
 }
 
-pub(crate) fn validate_dns_exchange(query: &[u8], response: &[u8]) -> Result<(), String> {
+/// Match a DNS reply to its query and check record framing. The caller
+/// decides which response codes and truncation flags are acceptable.
+pub fn validate_dns_exchange(query: &[u8], response: &[u8]) -> Result<(), String> {
     let query = parse_query(query)?;
     response_hints(response, &query).map(|_| ())
 }

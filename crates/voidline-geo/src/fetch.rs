@@ -49,7 +49,8 @@ pub struct ReqwestFetch {
 impl ReqwestFetch {
     pub fn new() -> Result<Self, GeoError> {
         Self::from_builder(
-            Client::builder()
+            voidline_http_body::http_client_builder()
+                .map_err(|_| GeoError::Http("could not initialize download TLS".into()))?
                 .connect_timeout(Duration::from_secs(8))
                 .timeout(Duration::from_secs(30)),
         )

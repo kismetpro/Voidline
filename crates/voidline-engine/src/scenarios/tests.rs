@@ -821,6 +821,48 @@ async fn applying_flags_clear_when_the_owned_worker_unwinds() {
     assert!(!service.settings_applying.load(Ordering::SeqCst));
 }
 
+#[test]
+fn uncertain_scene_recovery_preserves_a_concurrent_account_write() {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .max_blocking_threads(1)
+        .build()
+        .unwrap()
+        .block_on(async {
+            let (_directory, service) = fixture().await;
+            *service.scenario_unconfirmed_operation.lock().await = Some(Uuid::new_v4());
+            let mut writer = service.config.write().await;
+            let recovery = service.resolve_unconfirmed_scenario();
+            tokio::pin!(recovery);
+            tokio::select! {
+                biased;
+                () = &mut recovery => panic!("account writer still owns the configuration"),
+                () = std::future::ready(()) => {}
+            }
+            // The single blocking worker runs any prematurely submitted
+            // recovery read before this writer commits its account edit.
+            let store = service.store.clone();
+            let (updated, ()) = tokio::task::spawn_blocking(move || {
+                store.update::<_, StoreError>(|config| {
+                    config.profiles[0].name = "Concurrent edit".into();
+                    Ok(())
+                })
+            })
+            .await
+            .unwrap()
+            .unwrap();
+            *writer = updated;
+            drop(writer);
+            recovery.await;
+
+            let disk = service.store.load().unwrap();
+            assert_eq!(disk.profiles[0].name, "Concurrent edit");
+            assert_eq!(service.config_snapshot().await, disk);
+            let settings = service.settings.lock().await;
+            assert_eq!(settings.stored_profile, disk.active_profile());
+        });
+}
+
 #[tokio::test]
 async fn uncertain_activation_is_settled_from_storage_without_replay() {
     let (_directory, service) = fixture().await;

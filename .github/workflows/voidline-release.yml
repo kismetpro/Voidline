@@ -28,13 +28,39 @@ env:
   CARGO_INCREMENTAL: "0"
   FLUTTER_COMMIT: fd84ba6db81a704a5cc59ea539c3ecc244c930b3
   FLUTTER_VERSION: 3.50.4
-  RELEASE_TAG: v0.0.2
-  ANDROID_VERSION_CODE: "2"
+  RELEASE_TAG: v0.0.3
+  ANDROID_VERSION_CODE: "3"
   WINDOWS_TIMESTAMP_URL: http://timestamp.digicert.com
 
 jobs:
+  release-gate:
+    name: Require the current main commit
+    if: github.repository == 'kismetpro/Voidline' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Reject a stale dispatch before signing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tip="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
+          test "$tip" = "$GITHUB_SHA"
+
+      - name: Checkout release inputs
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify release version before signing
+        run: >-
+          python3 tool/release_contract.py verify-version --root .
+          --tag "$RELEASE_TAG" --android-version-code "$ANDROID_VERSION_CODE"
+
   android:
     name: Signed Android APKs
+    needs: release-gate
+    environment: release-signing
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     steps:
@@ -83,29 +109,6 @@ jobs:
             "ndk;29.0.14206865" \
             "cmake;3.22.1"
 
-      - name: Restore fixed Android signing identity
-        env:
-          SIGNING_KEYSTORE_BASE64: ${{ secrets.VOIDLINE_ANDROID_KEYSTORE_BASE64 }}
-          SIGNING_STORE_PASSWORD: ${{ secrets.VOIDLINE_ANDROID_STORE_PASSWORD }}
-          SIGNING_KEY_ALIAS: ${{ secrets.VOIDLINE_ANDROID_KEY_ALIAS }}
-          SIGNING_KEY_PASSWORD: ${{ secrets.VOIDLINE_ANDROID_KEY_PASSWORD }}
-        run: |
-          set -euo pipefail
-          for value in \
-            "$SIGNING_KEYSTORE_BASE64" \
-            "$SIGNING_STORE_PASSWORD" \
-            "$SIGNING_KEY_ALIAS" \
-            "$SIGNING_KEY_PASSWORD"; do
-            test -n "$value" || {
-              echo "::error::Fixed Android signing secrets are missing."
-              exit 1
-            }
-          done
-          keystore="$RUNNER_TEMP/voidline-release.jks"
-          printf '%s' "$SIGNING_KEYSTORE_BASE64" | base64 --decode > "$keystore"
-          chmod 600 "$keystore"
-          echo "VOIDLINE_ANDROID_KEYSTORE=$keystore" >> "$GITHUB_ENV"
-
       - name: Resolve locked Flutter packages
         working-directory: apps/voidline_gui
         run: flutter --suppress-analytics pub get --enforce-lockfile
@@ -114,11 +117,14 @@ jobs:
         working-directory: apps/voidline_gui
         env:
           VOIDLINE_ANDROID_ABI: all
-          VOIDLINE_ANDROID_STORE_PASSWORD: ${{ secrets.VOIDLINE_ANDROID_STORE_PASSWORD }}
-          VOIDLINE_ANDROID_KEY_ALIAS: ${{ secrets.VOIDLINE_ANDROID_KEY_ALIAS }}
-          VOIDLINE_ANDROID_KEY_PASSWORD: ${{ secrets.VOIDLINE_ANDROID_KEY_PASSWORD }}
+          VOIDLINE_ANDROID_KEYSTORE_BASE64: ${{ secrets.USQUE_ANDROID_KEYSTORE_BASE64 }}
+          VOIDLINE_ANDROID_STORE_PASSWORD: ${{ secrets.USQUE_ANDROID_STORE_PASSWORD }}
+          VOIDLINE_ANDROID_KEY_ALIAS: ${{ secrets.USQUE_ANDROID_KEY_ALIAS }}
+          VOIDLINE_ANDROID_KEY_PASSWORD: ${{ secrets.USQUE_ANDROID_KEY_PASSWORD }}
+          GRADLE_OPTS: -Dorg.gradle.daemon=false -Dorg.gradle.caching=false -Dorg.gradle.configuration-cache=false
         run: |
           set -euo pipefail
+          source ../../tool/android_release_signing.sh
           flutter --suppress-analytics build apk \
             --release \
             --split-per-abi \
@@ -198,11 +204,9 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Remove Android signing material
-        if: ${{ always() }}
-        run: rm -f "$RUNNER_TEMP/voidline-release.jks"
-
   windows:
+    needs: release-gate
+    environment: release-signing
     env:
       # The patched Windows engine and its framework must be upgraded together.
       FLUTTER_COMMIT: 84fc5cbb223bc12f83d65b647ff8a56caf779ffd
@@ -280,7 +284,7 @@ jobs:
           python tool/flutter_windows_engine.py verify-framework "$env:VOIDLINE_FLUTTER_ROOT"
           if ($LASTEXITCODE -ne 0) { throw "Flutter framework and engine recipe differ." }
           $engineDirectory = Join-Path $env:RUNNER_TEMP ("release-engine-" + [Guid]::NewGuid().ToString("N"))
-          python tool/flutter_windows_release_engine.py restore `
+          python tool/flutter_windows_release_engine.py restore --current `
             --architecture "${{ matrix.flutter_arch }}" --destination $engineDirectory --commit "$env:GITHUB_SHA"
           if ($LASTEXITCODE -ne 0) { throw "Reviewed engine artifact or provenance verification failed." }
           "VOIDLINE_FLUTTER_ENGINE_ROOT=$engineDirectory" | Out-File -FilePath $env:GITHUB_ENV -Append
@@ -306,7 +310,7 @@ jobs:
           $releaseDirectory = (
             Resolve-Path "apps/voidline_gui/build/windows/${{ matrix.flutter_arch }}/runner/Release"
           ).Path
-          python tool/flutter_windows_release_engine.py verify-staged `
+          python tool/flutter_windows_release_engine.py verify-staged --current `
             --dll (Join-Path $releaseDirectory "flutter_windows.dll") --build-root "$env:VOIDLINE_FLUTTER_ENGINE_ROOT" `
             --architecture "${{ matrix.flutter_arch }}" --commit "$env:GITHUB_SHA"
           if ($LASTEXITCODE -ne 0) { throw "Application does not contain the verified patched engine." }
@@ -357,6 +361,7 @@ jobs:
             throw "PFX does not contain one private code-signing identity."
           }
           "VOIDLINE_CERT_THUMBPRINT=$($certificate.Thumbprint)" | Out-File $env:GITHUB_ENV -Append
+          Remove-Item -LiteralPath $pfx -Force
           $sha = [Security.Cryptography.SHA256]::Create()
           try {
             $rawFingerprint = (
@@ -501,16 +506,6 @@ jobs:
             -VerifyAuthenticode `
             -AllowPinnedUntrustedRoot | Out-Null
 
-      - name: Upload signed Windows installer
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: voidline-release-windows-${{ matrix.variant }}
-          path: |
-            ${{ runner.temp }}/windows-release/*.msi
-            ${{ runner.temp }}/windows-release/*.exe
-          if-no-files-found: error
-          retention-days: 14
-
       - name: Remove Windows signing identity
         if: ${{ always() }}
         shell: pwsh
@@ -526,7 +521,19 @@ jobs:
             if (Test-Path -LiteralPath $pfx) { Remove-Item -LiteralPath $pfx -Force }
           }
 
+      - name: Upload signed Windows installer
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: voidline-release-windows-${{ matrix.variant }}
+          path: |
+            ${{ runner.temp }}/windows-release/*.msi
+            ${{ runner.temp }}/windows-release/*.exe
+          if-no-files-found: error
+          retention-days: 14
+
   linux:
+    needs: release-gate
+    environment: release-signing
     if: ${{ !inputs.android_only }}
     name: Signed Linux packages (${{ matrix.architecture }})
     runs-on: ${{ matrix.runner }}
@@ -593,29 +600,12 @@ jobs:
         working-directory: apps/voidline_gui
         run: flutter --suppress-analytics build linux --release --no-pub -t lib/main.dart
 
-      - name: Restore fixed Linux signing identity
+      - name: Package and verify Linux release
         env:
           LINUX_SIGNING_KEY_BASE64: ${{ secrets.LINUX_SIGNING_KEY_BASE64 }}
         run: |
-          set -euo pipefail
-          test -n "$LINUX_SIGNING_KEY_BASE64"
-          umask 077
-          printf '%s' "$LINUX_SIGNING_KEY_BASE64" | base64 --decode > "$RUNNER_TEMP/linux-signing.pem"
-
-      - name: Package and verify Linux release
-        run: |
-          set -euo pipefail
-          version="$(python3 -c 'import re,pathlib; print(re.search(r"(?ms)^\[workspace\.package\].*?^version = \"([^\"]+)\"", pathlib.Path("Cargo.toml").read_text())[1])')"
-          python3 tool/linux_package.py \
-            --bundle "apps/voidline_gui/build/linux/${{ matrix.flutter_arch }}/release/bundle" \
-            --rust "target/${{ matrix.rust_target }}/release" \
-            --output "$RUNNER_TEMP/linux-packages" \
-            --architecture "${{ matrix.architecture }}" --version "$version" \
-            --signing-key "$RUNNER_TEMP/linux-signing.pem"
-
-      - name: Remove Linux signing material
-        if: ${{ always() }}
-        run: rm -f "$RUNNER_TEMP/linux-signing.pem"
+          bash tool/package_linux_build.sh true "${{ matrix.flutter_arch }}" \
+            "${{ matrix.rust_target }}" "${{ matrix.architecture }}"
 
       - name: Upload signed Linux packages
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -631,6 +621,8 @@ jobs:
           retention-days: 14
 
   macos:
+    needs: release-gate
+    environment: release-signing
     if: ${{ !inputs.android_only && !inputs.android_linux }}
     name: Signed macOS image (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
@@ -689,6 +681,7 @@ jobs:
 
   stage:
     name: Verify packages and stage the GitHub release
+    environment: release-publish
     if: inputs.stage_release && github.ref == 'refs/heads/main'
     needs: [android, windows, linux, macos]
     runs-on: ubuntu-24.04

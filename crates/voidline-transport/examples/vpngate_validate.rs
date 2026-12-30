@@ -61,7 +61,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     println!(
-        "Validated records: {}; native-compatible TCP profiles: {accepted}; unsupported: {counts:?}",
+        "Validated records: {}; native-compatible profiles: {accepted}; unsupported: {counts:?}",
         list.total
     );
     Ok(())

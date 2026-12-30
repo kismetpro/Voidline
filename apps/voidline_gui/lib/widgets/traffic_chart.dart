@@ -5,8 +5,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../ui/voidline_theme.dart';
 
-/// Each time slot has a pair of rounded columns on a shared rate scale. Missing
-/// samples keep their time slot, and zero has no ink (not even a baseline).
+/// Each time slot contributes to a pair of smooth traces on a shared rate
+/// scale. Missing samples keep their time slot and split a trace into segments.
 class TrafficChart extends StatefulWidget {
   const TrafficChart({
     required this.download,
@@ -55,6 +55,8 @@ class _TrafficChartState extends State<TrafficChart> {
                 upload: widget.upload,
                 downloadColor: widget.downloadColor,
                 uploadColor: widget.uploadColor,
+                gridColor: colors.outlineVariant,
+                selectionBackground: colors.surfaceContainerLow,
                 labelStyle: VoidlineTheme.readout(
                   context,
                   size: 11,
@@ -107,6 +109,8 @@ class _TrafficChartPainter extends CustomPainter {
     required this.upload,
     required this.downloadColor,
     required this.uploadColor,
+    required this.gridColor,
+    required this.selectionBackground,
     required this.labelStyle,
     required this.textDirection,
     required this.hoverX,
@@ -116,6 +120,8 @@ class _TrafficChartPainter extends CustomPainter {
   final List<int?> upload;
   final Color downloadColor;
   final Color uploadColor;
+  final Color gridColor;
+  final Color selectionBackground;
   final TextStyle labelStyle;
   final TextDirection textDirection;
   final double? hoverX;
@@ -148,48 +154,132 @@ class _TrafficChartPainter extends CustomPainter {
       maxLines: 1,
       ellipsis: '…',
     )..layout(maxWidth: size.width);
+    double xAt(int index) => count == 1
+        ? size.width / 2
+        : slot / 2 + index * (size.width - slot) / (count - 1);
+
     final labelX = selected == null
         ? (textDirection == TextDirection.rtl ? size.width - label.width : 0.0)
-        : ((selected + .5) * slot - label.width / 2).clamp(
+        : (xAt(selected) - label.width / 2).clamp(
             0.0,
             size.width - label.width,
           );
     label.paint(canvas, Offset(labelX, 0));
-    final top = label.height + 4;
+    final top = label.height + 10;
     label.dispose();
-    final bottom = size.height - 4;
-    if (top >= bottom || peak == 0) return;
+    final bottom = size.height - 8;
+    if (top >= bottom) return;
 
-    final width = math.min(slot * .36, 10.0);
-    final radius = Radius.circular(width / 2);
-    void series(List<int?> values, Color color, double side) {
-      final paint = Paint()
+    final plot = Rect.fromLTRB(0, top, size.width, bottom);
+    final guide = Paint()
+      ..color = gridColor.withValues(alpha: .32)
+      ..strokeWidth = 1;
+    for (final fraction in const [.25, .5, .75]) {
+      final y = bottom - (bottom - top) * fraction;
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), guide);
+    }
+    canvas.drawLine(
+      Offset(0, bottom),
+      Offset(size.width, bottom),
+      guide..color = gridColor.withValues(alpha: .52),
+    );
+
+    if (selected != null) {
+      final x = xAt(selected);
+      canvas.drawLine(
+        Offset(x, top),
+        Offset(x, bottom),
+        guide..color = gridColor.withValues(alpha: .68),
+      );
+    }
+
+    List<Offset?> pointsFor(List<int?> values) {
+      final points = List<Offset?>.filled(count, null);
+      for (var i = 0; i < count; i++) {
+        final value = sample(values, i);
+        if (value == null) continue;
+        final normalized = (value / scale).clamp(0.0, 1.0).toDouble();
+        points[i] = Offset(xAt(i), bottom - normalized * (bottom - top));
+      }
+      return points;
+    }
+
+    List<List<Offset>> segments(List<Offset?> points) {
+      final result = <List<Offset>>[];
+      var segment = <Offset>[];
+      for (final point in points) {
+        if (point == null) {
+          if (segment.isNotEmpty) result.add(segment);
+          segment = <Offset>[];
+        } else {
+          segment.add(point);
+        }
+      }
+      if (segment.isNotEmpty) result.add(segment);
+      return result;
+    }
+
+    Path smoothPath(List<Offset> points) {
+      final path = Path()..moveTo(points.first.dx, points.first.dy);
+      if (points.length == 1) return path;
+      for (var i = 0; i < points.length - 1; i++) {
+        final start = points[i];
+        final end = points[i + 1];
+        final handle = (end.dx - start.dx) * .42;
+        path.cubicTo(
+          start.dx + handle,
+          start.dy,
+          end.dx - handle,
+          end.dy,
+          end.dx,
+          end.dy,
+        );
+      }
+      return path;
+    }
+
+    void series(List<int?> values, Color color) {
+      final segmentsForSeries = segments(pointsFor(values));
+      final areaPaint = Paint()
         ..shader = LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [color, color.withValues(alpha: .55)],
-        ).createShader(Rect.fromLTRB(0, top, size.width, bottom));
-      final focus = Paint()..color = color;
-      for (var i = 0; i < count; i++) {
-        final value = sample(values, i);
-        if (value == null || value <= 0) continue;
-        final height = (bottom - top) * (value / scale);
-        final x = (i + .5) * slot + side * width * .6;
-        final rect = Rect.fromLTWH(
-          x - width / 2,
-          bottom - height,
-          width,
-          height,
-        );
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(rect, radius),
-          i == selected ? focus : paint,
-        );
+          colors: [color.withValues(alpha: .18), color.withValues(alpha: 0)],
+        ).createShader(plot);
+      final linePaint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.25
+        ..strokeJoin = StrokeJoin.round
+        ..strokeCap = StrokeCap.round
+        ..color = color;
+      for (final points in segmentsForSeries) {
+        if (points.length > 1) {
+          final line = smoothPath(points);
+          final area = Path.from(line)
+            ..lineTo(points.last.dx, bottom)
+            ..lineTo(points.first.dx, bottom)
+            ..close();
+          canvas.drawPath(area, areaPaint);
+          canvas.drawPath(line, linePaint);
+        } else {
+          canvas.drawCircle(
+            points.first,
+            2.5,
+            linePaint..style = PaintingStyle.fill,
+          );
+          linePaint.style = PaintingStyle.stroke;
+        }
       }
+      if (selected == null) return;
+      final points = pointsFor(values);
+      final focus = points[selected];
+      if (focus == null) return;
+      canvas.drawCircle(focus, 5, Paint()..color = selectionBackground);
+      canvas.drawCircle(focus, 3.25, Paint()..color = color);
     }
 
-    series(download, downloadColor, -1);
-    series(upload, uploadColor, 1);
+    series(download, downloadColor);
+    series(upload, uploadColor);
   }
 
   @override
@@ -198,6 +288,8 @@ class _TrafficChartPainter extends CustomPainter {
       !listEquals(old.upload, upload) ||
       old.downloadColor != downloadColor ||
       old.uploadColor != uploadColor ||
+      old.gridColor != gridColor ||
+      old.selectionBackground != selectionBackground ||
       old.hoverX != hoverX ||
       old.labelStyle != labelStyle ||
       old.textDirection != textDirection;

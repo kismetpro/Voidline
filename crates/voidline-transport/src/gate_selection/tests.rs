@@ -445,6 +445,43 @@ async fn time_without_warp_never_counts_against_a_chosen_exit() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn an_already_connected_warp_cannot_start_a_cancelled_or_expired_dial() {
+    for (cancelled, expired) in [(true, false), (false, true), (true, true)] {
+        let round = Round::new();
+        if cancelled {
+            round.cancel.cancel();
+        }
+        let deadline = if expired {
+            Instant::now()
+        } else {
+            Instant::now() + Duration::from_secs(1)
+        };
+        let mut attempts = 0;
+        let result = dial_fixed(
+            false,
+            None,
+            round.health.subscribe(),
+            &round.cancel,
+            deadline,
+            || {
+                attempts += 1;
+                std::future::ready(Ok(()))
+            },
+        )
+        .await;
+        assert_eq!(attempts, 0);
+        if cancelled {
+            assert!(matches!(result, Err(TransportError::TunnelClosed)));
+        } else {
+            assert!(matches!(
+                result,
+                Err(TransportError::VpnGate(GateFailure::Transport))
+            ));
+        }
+    }
+}
+
+#[tokio::test(start_paused = true)]
 async fn cancelling_a_chosen_exit_starts_no_further_attempt() {
     let round = Round::new();
     let dials = std::cell::Cell::new(0);

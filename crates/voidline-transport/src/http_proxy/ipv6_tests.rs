@@ -347,10 +347,24 @@ async fn ipv6_targets_reach_the_http_frontend_dialer_in_every_dns_mode() {
     }
 }
 
+#[test]
+fn ipv6_connect_defaults_only_an_omitted_port() {
+    for (authority, port) in [("[2001:db8::1]", 443), ("[2001:db8::1]:8443", 8443)] {
+        let destination = connect_destination(&authority.parse().unwrap()).unwrap();
+        assert_eq!(destination.host, "2001:db8::1");
+        assert_eq!(destination.port, port);
+    }
+}
+
 #[tokio::test]
 async fn invalid_ipv6_authorities_are_rejected_before_the_frontend_dials() {
     for (form, authority) in [
         (RequestForm::Connect, "[not-an-ip]:443"),
+        (RequestForm::Connect, "[2001:db8::1]:99999"),
+        (RequestForm::Connect, "[2001:db8::1]:notaport"),
+        (RequestForm::Connect, "[2001:db8::1]:"),
+        (RequestForm::Connect, "[2001:db8::1]:+443"),
+        (RequestForm::Connect, "[2001:db8::1]extra:443"),
         (RequestForm::Absolute, "[2001:db8::1]:0"),
         (RequestForm::Origin, "user@[2001:db8::1]:443"),
         (RequestForm::Origin, "[2001:db8::1:443"),

@@ -56,6 +56,7 @@ Future<AppController> advancedHost(
   await tester.binding.setSurfaceSize(const Size(1000, 1200));
   addTearDown(() => tester.binding.setSurfaceSize(null));
   final app = AppController(engine)
+    ..sharedNetwork = engine.storedProfiles.single
     ..localePreference = LocalePreference.english;
   addTearDown(app.dispose);
   app.engineCapabilities = const EngineCapabilities(
@@ -383,6 +384,64 @@ void main() {
       expect(value, const WarpDnsSettings());
     },
   );
+
+  testWidgets(
+    'adding the default IPv4 resolver repairs legacy IPv6-only WARP DNS',
+    (tester) async {
+      final legacy = VoidlineProfile.defaultProfile().copyWith(
+        warpIpv4Only: true,
+        dnsIpv4: '',
+        dnsIpv6: '2620:fe::fe',
+      );
+      final decoded = decode(const ControlCodec().encodeProfile(legacy));
+      final engine = ScopedDnsEngine()..storedProfiles = [decoded];
+      final app = await advancedHost(tester, engine);
+      final ipv4 = fieldWithLabel('DNS IPv4');
+      await tester.ensureVisible(ipv4);
+      expect(fieldText(tester, 'DNS IPv4'), isEmpty);
+      expect(fieldText(tester, 'DNS IPv6'), legacy.dnsIpv6);
+      await tester.enterText(ipv4, '1.1.1.1');
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<SaveChangesBar>(find.byType(SaveChangesBar)).dirty,
+        isTrue,
+      );
+      await applyAdvanced(tester);
+      expect(engine.savedFields, ['dns_servers']);
+      expect(app.activeProfile.dnsIpv4, '1.1.1.1');
+      expect(app.activeProfile.dnsIpv6, legacy.dnsIpv6);
+      expect(app.activeProfile.warpIpv4Only, isTrue);
+
+      await tester.enterText(ipv4, '');
+      await tester.pumpAndSettle();
+      await applyAdvanced(tester);
+      expect(engine.saves, 1);
+      expect(
+        find.text(app.strings.get('warp_dns_ipv4_required')),
+        findsOneWidget,
+      );
+    },
+  );
+
+  for (final missing in ['dns_v4', 'dns_v6']) {
+    testWidgets('MTU edits leave a missing $missing unset', (tester) async {
+      final map = VoidlineProfile.defaultProfile().toMap()..[missing] = '';
+      final profile = VoidlineProfile.fromMap(map);
+      expect(profile.toMap()[missing], isEmpty);
+      final decoded = decode(const ControlCodec().encodeProfile(profile));
+      final engine = ScopedDnsEngine()..storedProfiles = [decoded];
+      final app = await advancedHost(tester, engine);
+      final mtu = fieldWithLabel(app.strings.get('mtu'));
+      await tester.ensureVisible(mtu);
+      await tester.enterText(mtu, '1400');
+      await tester.pumpAndSettle();
+      await applyAdvanced(tester);
+      expect(engine.savedFields, ['mtu']);
+      expect(app.activeProfile.mtu, 1400);
+      expect(app.activeProfile.dnsIpv4, profile.dnsIpv4);
+      expect(app.activeProfile.dnsIpv6, profile.dnsIpv6);
+    });
+  }
 
   testWidgets('plain DNS drafts persist when applied after an encrypted save', (
     tester,

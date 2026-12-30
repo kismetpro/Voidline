@@ -130,12 +130,12 @@ impl<'a> ChainProfileStore<'a> {
         let validated = if record.version == 1
             && record.summary.protocol.source() == ChainSource::OpenvpnCustom
         {
-            ValidatedProfile::OpenVpn(super::openvpn::parse_record(
+            ValidatedProfile::OpenVpn(super::openvpn::parse(
                 &record.secrets.configuration,
-                true,
+                ProfileInput::LegacyOpenVpn,
             )?)
         } else {
-            ValidatedProfile::parse(record.summary.source, &record.secrets)?
+            ValidatedProfile::parse_stored(record.summary.source, &record.secrets)?
         };
         let mut expected = validated.summary(&record.summary.name, id, record.summary.revision)?;
         expected.edit_revision = record.summary.edit_revision;
@@ -245,7 +245,7 @@ impl<'a> ChainProfileStore<'a> {
     fn write(&self, record: &Record) -> Result<(), ImportError> {
         // Legacy compatibility is read-only. Never promote an old invalid
         // configuration into a current object that cannot be read again.
-        let parsed = ValidatedProfile::parse(record.summary.source, &record.secrets)?;
+        let parsed = ValidatedProfile::parse_stored(record.summary.source, &record.secrets)?;
         let mut expected = parsed.summary(
             &record.summary.name,
             record.summary.id,
@@ -314,7 +314,7 @@ impl<'a> ChainProfileStore<'a> {
         {
             return Err(ImportError::new(0, "selection", "stale_revision"));
         }
-        let parsed = ValidatedProfile::parse(settings.source, &record.secrets)?;
+        let parsed = ValidatedProfile::parse_stored(settings.source, &record.secrets)?;
         Ok((record.summary, parsed, record.secrets))
     }
     pub fn rename(
@@ -328,7 +328,7 @@ impl<'a> ChainProfileStore<'a> {
         if record.summary.edit_revision != revision {
             return Err(ImportError::new(0, "revision", "stale_revision"));
         }
-        let parsed = ValidatedProfile::parse(record.summary.source, &record.secrets)?;
+        let parsed = ValidatedProfile::parse_stored(record.summary.source, &record.secrets)?;
         // Display-only edits do not invalidate a selected immutable protocol revision.
         let source = record.summary.source;
         record.summary = parsed.summary(name, id, record.summary.revision)?;
@@ -371,7 +371,7 @@ impl<'a> ChainProfileStore<'a> {
             .clone_from(&credentials.private_key_password);
         record.secrets.validate()?;
         if let ValidatedProfile::Proxy(p) =
-            ValidatedProfile::parse(record.summary.source, &record.secrets)?
+            ValidatedProfile::parse_stored(record.summary.source, &record.secrets)?
         {
             super::proxy::validate_credentials(
                 record.summary.source,

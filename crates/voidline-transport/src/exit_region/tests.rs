@@ -139,10 +139,25 @@ async fn a_denied_physical_grant_is_terminal_and_never_exposes_the_error_text() 
     let prepared = helper_at("10.8.0.2", 1080);
     let summary = prepared.summary.as_ref().unwrap().server_summary();
     let (profile, mut identity) = manual_profile(&prepared, 443);
+    let protector = Arc::new(Deny::default());
+    let cancel = CancellationToken::new();
+    let network = direct::network(&profile, &prepared, protector.clone(), cancel.clone()).unwrap();
+    let endpoint = &prepared.summary.as_ref().unwrap().endpoint;
+    let remote = network
+        .resolve_endpoint(endpoint, None, &cancel)
+        .await
+        .unwrap();
+    let expired = Instant::now() - Duration::from_secs(1);
+    assert!(matches!(
+        network.connect_carrier(remote, &cancel, expired).await,
+        Err(crate::tcp::DialError::Timeout)
+    ));
+    assert_eq!(protector.0.load(Ordering::Relaxed), 0);
+    assert!(!cancel.is_cancelled());
+
     identity
         .bind_exit_region(&profile, Path::new("unused"), Some((summary, prepared)))
         .unwrap();
-    let protector = Arc::new(Deny::default());
     let result = connect(
         &profile,
         &identity,

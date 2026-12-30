@@ -18,6 +18,10 @@ on:
         description: Run repository, Python, and workflow checks
         type: boolean
         default: false
+      scan_history:
+        description: Scan all reachable branch and tag history for credentials
+        type: boolean
+        default: false
       android:
         description: Android host checks or single-ABI debug APK
         type: choice
@@ -43,6 +47,14 @@ on:
         description: Resolve Flutter packages and upload the resulting pubspec.lock
         type: boolean
         default: false
+      upgrade_dependencies:
+        description: Upgrade compatible Cargo and Flutter dependencies and upload lockfile patches
+        type: boolean
+        default: false
+      prepare_patch_release:
+        description: Prepare the next stable patch version in Cargo.toml and Cargo.lock for review
+        type: boolean
+        default: false
       analyze_dart:
         description: Run Dart format and static analysis on Flutter lib and tests
         type: boolean
@@ -58,7 +70,7 @@ on:
 
 concurrency:
   # Each batch push keeps its own jobs and artifacts while newer work starts.
-  group: dev-${{ github.event_name }}-${{ github.event_name == 'push' && startsWith(github.ref, 'refs/heads/batch/') && github.run_id || github.event.pull_request.number || github.ref }}-${{ inputs.tooling }}-${{ inputs.rust }}-${{ inputs.android }}-${{ inputs.cloud_build }}-${{ inputs.analyze_dart }}-${{ inputs.test_dart }}-${{ inputs.focus }}-${{ inputs.update_goldens }}-${{ inputs.format_dart }}-${{ inputs.update_pub_lock }}-${{ inputs.update_android_lock }}
+  group: dev-${{ github.event_name }}-${{ github.event_name == 'push' && startsWith(github.ref, 'refs/heads/batch/') && github.run_id || github.event.pull_request.number || github.ref }}-${{ inputs.tooling }}-${{ inputs.rust }}-${{ inputs.android }}-${{ inputs.cloud_build }}-${{ inputs.analyze_dart }}-${{ inputs.test_dart }}-${{ inputs.focus }}-${{ inputs.update_goldens }}-${{ inputs.format_dart }}-${{ inputs.update_pub_lock }}-${{ inputs.update_android_lock }}-${{ inputs.upgrade_dependencies }}-${{ inputs.prepare_patch_release }}-${{ inputs.scan_history }}
   cancel-in-progress: true
 
 permissions:
@@ -138,6 +150,21 @@ jobs:
           DEV_INPUTS: ${{ toJSON(inputs) }}
         run: python3 tool/dev_plan.py
 
+  scan-history:
+    name: Scan all Git history for credentials
+    needs: plan
+    if: github.event_name == 'workflow_dispatch' && inputs.scan_history
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/scan-credentials
+        with:
+          full-history: 'true'
+
   policy:
     name: Policy, Python, and workflow lint
     needs: plan
@@ -148,6 +175,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: ${{ github.event_name == 'push' && '0' || '1' }}
+
+      - name: Scan pushed commits for credentials
+        if: github.event_name == 'push'
+        uses: ./.github/actions/scan-credentials
 
       - name: Install Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -181,6 +213,28 @@ jobs:
           python -m unittest discover -s tool -p "test_linux_dev.py" -v
           python -m unittest discover -s tool -p "test_check_repository_policy.py" -v
           python -m unittest discover -s tool -p "test_check_openvpn_sources.py" -v
+          python -m unittest discover -s tool -p "test_release_contract.py" -k ReleaseWorkflowPolicyTests -v
+
+  macos-engine:
+    name: Rust · macOS Engine fixtures
+    needs: plan
+    if: github.event_name == 'workflow_dispatch' && inputs.rust == 'test' && inputs.focus == 'voidline-engine'
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-rust
+        with:
+          scope: macos-engine-tests
+      - name: Test isolated macOS Engine, TUN and VPN Gate fixtures
+        run: |
+          cargo test --locked -p voidline-engine --lib -- \
+            macos_agent:: macos_agent_runtime:: macos_ipc:: macos_parity_tests:: \
+            macos_rpc:: macos_runtime:: macos_socket:: macos_system_proxy:: \
+            macos_tun_io:: logging::tests:: unix_tun_pump::tests:: \
+            vpngate::epoch_tests:: vpngate_connection_tests::
 
   rust:
     name: Rust · ${{ matrix.task }}
@@ -458,7 +512,7 @@ jobs:
           esac
 
   batch-report:
-    needs: [plan, policy, rust, flutter, windows-goldens, android, gate]
+    needs: [plan, policy, rust, macos-engine, flutter, windows-goldens, android, gate]
     if: >-
       always() && !cancelled() && !github.event.deleted &&
       ((github.event_name == 'push' && startsWith(github.ref, 'refs/heads/batch/') &&
@@ -534,6 +588,13 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon --write-verification-metadata sha256 :app:dependencies --write-locks
 
+      # Lint resolves Flutter plugins' own unit-test classpaths outside :app.
+      # Collect those checksums only in this manual maintenance job, then
+      # run the normal host checks with strict dependency verification.
+      - name: Include plugin unit-test lint dependencies in the verification metadata
+        working-directory: apps/voidline_gui/android
+        run: ./gradlew --no-daemon --write-verification-metadata sha256 generateDebugUnitTestLintModel
+
       - name: Upload Gradle lockfile
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -556,7 +617,158 @@ jobs:
         working-directory: apps/voidline_gui/android
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon :app:ktlintCheck :app:testDebugUnitTest :app:lintDebug
+          ./gradlew --no-daemon --dependency-verification strict :app:ktlintCheck :app:testDebugUnitTest :app:lintDebug
+
+  prepare-patch-release:
+    name: Prepare a workspace patch version
+    needs: plan
+    if: github.event_name == 'workflow_dispatch' && inputs.prepare_patch_release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-rust
+        with:
+          scope: workspace-version
+          cache: 'false'
+      - name: Resolve only the workspace version with Cargo
+        run: |
+          python3 - <<'PY'
+          import re
+          import tomllib
+          from pathlib import Path
+
+          path = Path("Cargo.toml")
+          source = path.read_text()
+          current = tomllib.loads(source)["workspace"]["package"]["version"]
+          if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", current):
+              raise SystemExit("Expected a stable workspace version")
+          prefix, patch = current.rsplit(".", 1)
+          target = f"{prefix}.{int(patch) + 1}"
+          before = f'version = "{current}"'
+          if source.count(before) != 1:
+              raise SystemExit("Ambiguous workspace version")
+          path.write_text(source.replace(before, f'version = "{target}"'))
+          PY
+          cargo update --workspace
+          cargo metadata --locked --format-version 1 --no-deps > /dev/null
+          git diff -- Cargo.toml Cargo.lock > "$RUNNER_TEMP/workspace-version.patch"
+          test -s "$RUNNER_TEMP/workspace-version.patch"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: workspace-version
+          path: ${{ runner.temp }}/workspace-version.patch
+          if-no-files-found: error
+          retention-days: 7
+
+  upgrade-dependencies:
+    name: Resolve dependency upgrades · ${{ matrix.target }}
+    needs: plan
+    if: github.event_name == 'workflow_dispatch' && inputs.upgrade_dependencies
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: cargo, lockfile: Cargo.lock }
+          - { target: flutter, lockfile: apps/voidline_gui/pubspec.lock }
+          - { target: windows, lockfile: apps/voidline_gui/windows/pubspec.lock }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-rust
+        if: matrix.target == 'cargo'
+        with:
+          scope: dependency-upgrade
+          cache: 'false'
+      - name: Upgrade Cargo and verify the workspace still uses its local patches
+        if: matrix.target == 'cargo'
+        run: |
+          cargo update --verbose
+          cargo metadata --locked --format-version 1 > "$RUNNER_TEMP/metadata.json"
+          python3 - "$RUNNER_TEMP/metadata.json" <<'PY'
+          import json
+          import sys
+          import tomllib
+          from pathlib import Path
+
+          packages = json.loads(Path(sys.argv[1]).read_text())["packages"]
+          manifests = {Path(p["manifest_path"]).resolve() for p in packages}
+          patches = tomllib.loads(Path("Cargo.toml").read_text())["patch"]["crates-io"]
+          for name, patch in patches.items():
+              if "path" in patch and Path(patch["path"], "Cargo.toml").resolve() not in manifests:
+                  sys.exit(f"Cargo dropped the local patch for {name}")
+          tracked = {"rsa", "boring-sys", "derive-deftly", "generic-array"}
+          for package in packages:
+              for dep in package["dependencies"]:
+                  if dep["name"] in tracked and dep["kind"] != "dev":
+                      print(f'{package["name"]} {package["version"]} requires {dep["name"]} {dep["req"]}')
+          PY
+
+      - name: Compare published transport dependencies outside the locked workspace
+        if: matrix.target == 'cargo'
+        working-directory: ${{ runner.temp }}
+        run: |
+          for package in arti-client tor-llcrypto tor-key-forge ssh-key-fork-arti boring tokio-boring reqwest; do
+            echo "::group::$package"
+            cargo info --verbose --color never "$package" | \
+              grep -E '^(version:|rust-version:| [ +├└─]*(rsa|tor-key-forge|ssh-key-fork-arti|boring|boring-sys|rustls)@)'
+            echo "::endgroup::"
+          done
+
+      - name: Select the Flutter SDK pinned for the Windows engine
+        if: matrix.target == 'windows'
+        run: |
+          recipe=tool/flutter_windows_engine_manifest.json
+          version=$(jq -er '.flutter_version' "$recipe")
+          commit=$(jq -er '.framework_commit' "$recipe")
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$commit" =~ ^[0-9a-f]{40}$ ]]
+          echo "FLUTTER_VERSION=$version" >> "$GITHUB_ENV"
+          echo "FLUTTER_COMMIT=$commit" >> "$GITHUB_ENV"
+          cp apps/voidline_gui/windows/pubspec.lock apps/voidline_gui/pubspec.lock
+      - uses: ./.github/actions/setup-flutter
+        if: matrix.target != 'cargo'
+        with:
+          cache: 'false'
+      - name: Upgrade and verify locked Flutter packages
+        if: matrix.target != 'cargo'
+        working-directory: apps/voidline_gui
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          flutter --suppress-analytics pub upgrade
+          flutter --suppress-analytics pub get --enforce-lockfile
+          flutter --suppress-analytics pub outdated
+          if [[ "$TARGET" == windows ]]; then
+            cp pubspec.lock windows/pubspec.lock
+            git restore --worktree -- pubspec.lock
+          fi
+
+      - name: Prepare the selected lockfile diff
+        id: diff
+        env:
+          LOCKFILE: ${{ matrix.lockfile }}
+        run: |
+          git diff -- "$LOCKFILE" > "$RUNNER_TEMP/dependencies.patch"
+          if [[ -s "$RUNNER_TEMP/dependencies.patch" ]]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            git diff --stat -- "$LOCKFILE" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "$LOCKFILE is current within its constraints." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Upload the dependency patch for review
+        if: steps.diff.outputs.changed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dependencies-${{ matrix.target }}
+          path: ${{ runner.temp }}/dependencies.patch
+          if-no-files-found: error
+          retention-days: 7
 
   update-pub-lock:
     name: Upload resolved pubspec.lock

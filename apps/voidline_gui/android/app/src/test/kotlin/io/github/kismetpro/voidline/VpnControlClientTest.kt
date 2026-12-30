@@ -113,18 +113,31 @@ class VpnControlClientTest {
         assertFalse(oldReceiver === currentReceiver)
         val marker = mapOf("phase" to "connected", "instance_id" to "replacement")
         live.deliverEvent(marker)
+        val expired = RecordingResult()
+        live.requestSnapshot(expired)
+        val expiredId = endpoint.messages.last().requestId
         val result = RecordingResult()
         live.requestSnapshot(result)
         val requestId = endpoint.messages.last().requestId
         val empty = Bundle()
         assertTrue(oldReceiver(VoidlineVpnService.MSG_EVENT, 0, empty))
+        assertTrue(oldReceiver(VoidlineVpnService.MSG_SNAPSHOT, expiredId, empty))
         assertTrue(oldReceiver(VoidlineVpnService.MSG_SNAPSHOT, requestId, empty))
         assertSame(marker, live.lastSnapshot)
         assertEquals(0, result.completionCount)
-        assertEquals(1, live.pendingSnapshotCountForTest())
+        assertEquals(0, expired.completionCount)
+        assertEquals(2, live.pendingSnapshotCountForTest())
         assertFalse(currentReceiver(-1, 0, empty))
         live.deliverSnapshotReply(requestId, null, null, marker)
+        scheduler.fireAllDelayed()
+        assertEquals("ENGINE_IPC_TIMEOUT", expired.errorCode)
+        // Even the current Binder can deliver an expired or duplicate reply.
+        assertTrue(currentReceiver(VoidlineVpnService.MSG_SNAPSHOT, expiredId, empty))
+        assertTrue(currentReceiver(VoidlineVpnService.MSG_SNAPSHOT, requestId, empty))
+        assertSame(marker, live.lastSnapshot)
+        assertEquals(1, expired.completionCount)
         assertEquals(1, result.completionCount)
+        assertEquals(0, live.pendingSnapshotCountForTest())
         live.destroy()
     }
 

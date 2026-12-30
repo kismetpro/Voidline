@@ -72,8 +72,8 @@ Smart 核验最终 WARP 出口地区，手动模式显示建连时的辅助节�
 ## Parallel MASQUE connections
 
 Open **Advanced network settings → MASQUE multiplexed connections**, enter **1–8** (default
-**1**), then **Apply changes**. Changing the count uses the existing reconnect
-transaction. Reset stages `1` in the draft. This is a shared advanced setting;
+**3**), then **Apply changes**. Changing the count uses the existing reconnect
+transaction. Reset stages `3` in the draft. This is a shared advanced setting;
 changing accounts or applying a scene retains it. HTTP/2/HTTP/3 CONNECT-IP and
 L4 TCP CONNECT use the same count.
 Older native components without the capability leave the input read-only and
@@ -112,12 +112,12 @@ describe one representative active member; traffic and application counters cove
 the pool.
 
 Schema 28 adds `masque_connections` to shared settings. Configurations from
-versions before schema 28 migrate to `1`; missing JSON fields also default to `1`.
+versions before schema 28 migrate to `3`. Missing JSON fields also default to `3`.
 Core validation rejects values outside `1–8`. Profile protobuf field 27 is optional,
-so absent means `1` and explicit `0` is rejected. Capability field 56 advertises
+so absent means `3` and explicit `0` is rejected. Capability field 56 advertises
 `max_masque_connections = 8`; capability field 57, `l4_masque_connections`, separately
-gates L4 editing. Older native components that advertise a lower maximum retain
-that limit in the input and its help text. Missing capabilities mean unsupported.
+gates L4 editing. The input uses the advertised maximum up to 8. An engine that
+advertises fewer than 3 connections or omits this capability gets a read-only field.
 Android JSON uses the same names and validation. No packet addresses, flow keys or credentials
 are added to logs. Socket protection, endpoint authorization and native cleanup
 remain owned by the existing platform interfaces.
@@ -126,9 +126,10 @@ connection count (32), accommodating pools and bounded recovery/racing work.
 Permits remain scoped to exact authorized endpoints, operations and network
 generations, with reference-counted release and the existing global target cap.
 
-打开 **高级网络设置 → MASQUE 多路复用连接数**，填写 **1–8**（默认 **1**），点击
-**应用修改** 后，连接数变化会通过现有事务重新连接。重置只将 `1` 放入草稿。
-不支持自定义连接数的旧版本升级后默认使用 `1`，已支持该设置的版本保留有效的已保存值。
+打开 **高级网络设置 → MASQUE 多路复用连接数**，填写 **1–8**（默认 **3**），点击
+**应用修改** 后，连接数变化会通过现有事务重新连接。重置只将 `3` 放入草稿。
+从版本 28 以前的配置升级时默认使用 `3`，配置版本 28 起保留已保存的有效值。
+引擎支持的上限低于 3 或未声明此能力时，连接数字段只读。
 此项是全局高级设置，切换账号或应用场景会保留它。不同流可分配到
 不同连接，同一条流及其分片固定使用同一连接。任一成员失败会关闭整组并由现有监督器
 重连。并行数增加会使用更多内存和套接字，实际吞吐取决于并发流和网络条件。
@@ -497,6 +498,11 @@ session, and waits for the listener result. An application failure returns
 `PROXY_AUTH_APPLY_FAILED` and stops the old listeners. A disconnected session
 stays disconnected. A persistence error across the vault and configuration is
 not a success: the connection is retired and the user must save again.
+
+During desktop startup, a listener may already have loaded its credentials
+before the Engine can apply live changes. In this interval the Engine returns
+retryable `PROXY_AUTH_SAVE_FAILED` before writing either value. Retry the save
+after startup finishes or the connection stops.
 
 Android stores one encrypted shared password and serializes its migration,
 write and runtime read with a stable file lock. Account deletion retains the

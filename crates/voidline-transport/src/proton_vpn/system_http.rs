@@ -19,8 +19,10 @@ pub(super) struct SystemHttp {
     client: Client,
 }
 
-fn builder() -> ClientBuilder {
+fn builder(mut tls: rustls::ClientConfig) -> ClientBuilder {
+    tls.alpn_protocols = vec![b"http/1.1".to_vec()];
     Client::builder()
+        .tls_backend_preconfigured(tls)
         .https_only(true)
         .connect_timeout(CONNECT_TIMEOUT)
         .timeout(RESPONSE_TIMEOUT)
@@ -38,8 +40,10 @@ fn builder() -> ClientBuilder {
 
 impl SystemHttp {
     pub fn new() -> Result<Self, Failure> {
+        let tls =
+            crate::webpki_client_config().map_err(|_| Failure::new("api_transport_failed"))?;
         Ok(Self {
-            client: builder()
+            client: builder(tls)
                 .build()
                 .map_err(|_| Failure::new("api_transport_failed"))?,
         })

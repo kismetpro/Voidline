@@ -4,9 +4,8 @@ The repository retains the dependency repair, standalone regression tests, and
 a Windows engine source-build recipe for
 [#142](https://github.com/GeorgeXie2333/usque-app/issues/142). Windows build and
 release workflows verify that the application contains this pinned engine's
-exact DLL. Current releases (v0.3.5 and later using the same pinned engine) may reuse the specifically reviewed attested
-source-build artifacts; their original build inputs and producer identity are
-verified before extraction. The helper builds in a separate
+exact DLL. Voidline verifies the matching source build and its GitHub
+attestation before extracting the engine. The helper builds in a separate
 directory and does not replace an installed Flutter SDK. Maintainer live
 testing on the integrated Windows release build has confirmed the fix in real
 application usage.
@@ -173,9 +172,9 @@ platform files, `sky_engine`, font tools, and tessellator needed by the framewor
 required output hashes, DLL architecture, and engine test status. Assembly checks
 the actual staged DLL against that record before signing. The build record and
 matching engine PDB join the existing separate Windows symbols artifact; they
-are not added to the installable payload. Releases reusing the pinned engine accept only the
-attested source-build producer recorded by the compatibility adapter.
-Its restore receipt is independently attested and retained with the PDB. The
+are kept outside the installable payload. The release adapter checks the engine
+producer's ancestry and compares its inputs with the candidate commit.
+The tag workflow attests the restore receipt and retains it with the PDB. The
 restore step receives no release PFX or password. Standard release signing
 and approval rules continue to apply.
 
@@ -216,34 +215,20 @@ checked again. Application/native fixtures and the final staged-DLL check still
 run for each build. The restore receipt records the selected artifact and
 producer identities separately from the current application commit.
 
-If no successful matching package exists, or all matches have expired, Build
-uses its existing fresh source compilation and applicable full engine tests.
-An invalid download, failed provenance check or corrupt package fails the job;
-it never counts as a cache miss. Lookup or download service failures also fail
-explicitly. PRs cannot create trusted engine packages. A changed recipe or build
-tool naturally misses until a trusted producer has built the new input set.
-Artifacts are retained for 90 days; the first build before the new workflow is
-available also follows the source path. For v0.3.5 and compatible candidates, Build and Release additionally
-accept the two pinned artifacts from producer run `41924429831` through the
-reviewed compatibility adapter. It checks the producer is an ancestor, proves
-build inputs are unchanged apart from the old policy wording and reviewed test
-updates, verifies the artifact digest and GitHub attestation before unpacking,
-and fails closed on any mismatch. The x64 engine tests and ARM64 `not_run`
-status remain distinct. The release workflow does not silently rebuild on a miss.
+For PRs and development branches, a missing or expired package triggers a
+fresh source build and applicable engine tests. An invalid download, failed
+provenance check or corrupt package fails the job. Artifacts expire after 90 days.
 
-When downloading the reviewed artifact through GitHub CLI times out, a local
-build may supply the original GitHub Actions artifact ZIP with
-`--artifact-archive <path>` on the release adapter's `restore` command.
-Use the outer ZIP containing `engine.zip`. The adapter checks its pinned
-digest before use. The historical verifier checks the copied bytes again,
-queries the producer and artifact metadata online and runs GitHub attestation
-verification as usual. An extracted directory or repackaged engine cannot
-replace the archive. Use a new destination and the current candidate commit.
-
-For local engine iteration, keep the owned directory for the same recipe and
-use `-Phase Build` to retain Ninja's incremental outputs and skip dependency
-preparation. A changed source-build recipe still requires a fresh directory.
-Compatible releases use the reviewed restore path described above.
+For a release candidate, run **Flutter Windows engine** on `main` if the
+matching artifacts are missing or expired. A manual **Build** of the configured
+release version on `main` or `dev` and both signing workflows use the release
+adapter's `--current` path.
+It requires a successful attested build from this repository, verifies the
+producer commit is an ancestor of the candidate, and compares the recipe,
+patches, build helpers, tests and workflow at both commits. After the app
+build it checks the staged DLL, PDB and native test status. The tag workflow
+also checks both attested restore receipts against GitHub run and artifact
+metadata before staging the release.
 
 ## Validation boundary
 

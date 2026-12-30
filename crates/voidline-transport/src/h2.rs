@@ -737,15 +737,31 @@ where
         return Err(TransportError::UnderlyingNetworkChanged);
     }
 
+    start_h2_session(tls, attempt, connect_timeout, cancellation).await
+}
+
+async fn start_h2_session<S>(
+    io: S,
+    attempt: Option<&ConnectionAttemptTelemetry>,
+    connect_timeout: Duration,
+    cancellation: &CancellationToken,
+) -> Result<H2Tunnel, TransportError>
+where
+    S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
+{
     let quality = attempt
         .map(ConnectionAttemptTelemetry::quality)
         .unwrap_or_default();
     let flow_control = H2FlowControlConfig::for_features(quality.features());
     let builder = connect_ip_h2_builder(flow_control);
+    // Writing the preface and waiting for stream capacity share the CONNECT budget.
+    let deadline = tokio::time::sleep(connect_timeout);
+    tokio::pin!(deadline);
     let (mut sender, mut connection) = tokio::select! {
         biased;
         _ = cancellation.cancelled() => return Err(TransportError::TunnelClosed),
-        result = builder.handshake(tls) => result?,
+        _ = &mut deadline => return Err(TransportError::ConnectTimeout),
+        result = builder.handshake(io) => result?,
     };
     let ping_pong = connection.ping_pong();
     let ping_supported = ping_pong.is_some();
@@ -766,9 +782,7 @@ where
         }
         let request = connect_request()?;
         let (response, stream) = sender.send_request(request, false)?;
-        let response = timeout(connect_timeout, response)
-            .await
-            .map_err(|_| TransportError::ConnectTimeout)??;
+        let response = response.await?;
         if response.status() != StatusCode::OK {
             return Err(TransportError::ConnectRejected(response.status()));
         }
@@ -783,6 +797,7 @@ where
     let startup = tokio::select! {
         biased;
         _ = cancellation.cancelled() => Err(TransportError::TunnelClosed),
+        _ = &mut deadline => Err(TransportError::ConnectTimeout),
         result = startup => result,
     };
     let (stream, receive) = match startup {
@@ -3138,6 +3153,43 @@ mod tests {
             tokio::task::yield_now().await;
         }
         assert_eq!(quality.active_h2_ping_tasks(), 0);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn h2_connect_deadline_covers_blocked_preface_and_silent_peer() {
+        use tokio::io::AsyncReadExt;
+
+        // One byte blocks the preface. A larger buffer lets CONNECT reach the peer.
+        for capacity in [1, 4096] {
+            let (client, mut peer) = tokio::io::duplex(capacity);
+            let attempt = ConnectionAttemptTelemetry::new(
+                crate::telemetry::ConnectionTelemetry::default(),
+                Transport::Http2,
+                AddressFamily::Ipv4,
+            );
+            let cancel = CancellationToken::new();
+            let budget = Duration::from_secs(1);
+            let started = Instant::now();
+            let result = timeout(
+                budget * 2,
+                start_h2_session(client, Some(&attempt), budget, &cancel),
+            )
+            .await
+            .expect("HTTP/2 startup exceeded the CONNECT deadline");
+            assert!(matches!(result, Err(TransportError::ConnectTimeout)));
+            assert_eq!(started.elapsed(), budget);
+            assert_eq!(attempt.quality().active_h2_ping_tasks(), 0);
+            let mut sent = Vec::new();
+            timeout(budget, peer.read_to_end(&mut sent))
+                .await
+                .expect("timed out transport still owns the stream")
+                .unwrap();
+            if capacity == 1 {
+                assert_eq!(sent, b"P");
+            } else {
+                assert!(sent.starts_with(b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n"));
+            }
+        }
     }
 
     #[tokio::test]

@@ -73,7 +73,6 @@ impl crate::ActiveRuntime {
 }
 
 impl ControlService {
-    #[cfg(not(test))]
     pub(crate) async fn recover_linux_orphan_on_disconnect(
         &self,
     ) -> Result<(), crate::ControlServiceError> {
@@ -86,7 +85,8 @@ impl ControlService {
             .is_some_and(|v| {
                 v.state.phase != AgentPhase::Clean as i32 && !other_user_session(&v.state)
             });
-        if !pending {
+        // Exercise the ownership check in unit tests without contacting the Agent.
+        if !pending || cfg!(test) {
             return Ok(());
         }
         let attempt = async {

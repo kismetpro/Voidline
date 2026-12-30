@@ -133,17 +133,25 @@ pub fn parse_zero_trust_callback(
 
     let mut assertion = None;
     for (key, value) in callback.query_pairs() {
-        if key != "token" || assertion.is_some() || value.is_empty() {
+        let value = Zeroizing::new(value.into_owned());
+        if key != "token" || assertion.is_some() || value.trim().is_empty() {
             return Err(RegistrationError::InvalidZeroTrustCallback);
         }
-        assertion = Some(value.into_owned());
+        assertion = Some(value);
     }
     let assertion = assertion.ok_or(RegistrationError::InvalidZeroTrustCallback)?;
-    HeaderValue::from_str(&assertion).map_err(|_| RegistrationError::InvalidZeroTrustCallback)?;
+    access_assertion_header(&assertion)?;
     Ok(ZeroTrustCallback {
         organization,
-        assertion: Zeroizing::new(assertion),
+        assertion,
     })
+}
+
+fn access_assertion_header(assertion: &str) -> Result<HeaderValue, RegistrationError> {
+    let mut header = HeaderValue::from_str(assertion)
+        .map_err(|_| RegistrationError::InvalidZeroTrustCallback)?;
+    header.set_sensitive(true);
+    Ok(header)
 }
 
 #[derive(Debug, Clone)]
@@ -296,7 +304,7 @@ pub fn parse_endpoint_pin_refresh_response(
     }
     let status = StatusCode::from_u16(status).map_err(|_| RegistrationError::InvalidApiResponse)?;
     if status != StatusCode::OK {
-        return Err(api_error(status, bytes));
+        return Err(api_error(status));
     }
     let enrollment = serde_json::from_slice::<AccountData>(bytes)
         .map_err(|_| RegistrationError::InvalidApiResponse)?;
@@ -311,8 +319,15 @@ pub struct ConsumerRegistrationClient {
 }
 
 impl ConsumerRegistrationClient {
+    fn http_builder() -> Result<reqwest::ClientBuilder, RegistrationError> {
+        // Only send() may retry a registration request, using the configured fallback.
+        Ok(crate::http_body::http_client_builder()
+            .map_err(|_| RegistrationError::TlsSetup)?
+            .redirect(reqwest::redirect::Policy::none()))
+    }
+
     pub fn new() -> Result<Self, RegistrationError> {
-        let http = Client::builder()
+        let http = Self::http_builder()?
             .connect_timeout(Duration::from_secs(10))
             .timeout(Duration::from_secs(20))
             .build()?;
@@ -328,7 +343,8 @@ impl ConsumerRegistrationClient {
 
     #[cfg(test)]
     fn with_api_root(api_root: Url) -> Result<Self, RegistrationError> {
-        let http = Client::builder()
+        let http = Self::http_builder()?
+            .no_proxy()
             .connect_timeout(Duration::from_secs(2))
             .timeout(Duration::from_secs(5))
             .build()?;
@@ -440,7 +456,7 @@ impl ConsumerRegistrationClient {
         options: &RegistrationOptions,
         license_key: &str,
     ) -> Result<WarpIdentity, RegistrationError> {
-        validate_license_key(license_key)?;
+        let license_key = validate_license_key(license_key)?;
         let identity = self.register(options).await?;
         self.bind_license(&identity, license_key).await?;
         let access_token = identity.access_token().to_owned();
@@ -500,7 +516,7 @@ impl ConsumerRegistrationClient {
         identity: &WarpIdentity,
         license_key: &str,
     ) -> Result<(), RegistrationError> {
-        validate_license_key(license_key)?;
+        let license_key = validate_license_key(license_key)?;
         self.send_empty(
             Method::PUT,
             self.account_url(identity.device_id())?,
@@ -597,8 +613,7 @@ impl ConsumerRegistrationClient {
             RequestAuthentication::None => {}
             RequestAuthentication::Bearer(token) => request = request.bearer_auth(token),
             RequestAuthentication::AccessAssertion(assertion) => {
-                let assertion = HeaderValue::from_str(assertion)
-                    .map_err(|_| RegistrationError::InvalidZeroTrustCallback)?;
+                let assertion = access_assertion_header(assertion)?;
                 request = request.header("CF-Access-Jwt-Assertion", assertion);
             }
         }
@@ -611,7 +626,7 @@ impl ConsumerRegistrationClient {
             .await
             .map_err(|error| response_error_for_context(error_context, error))?;
         if status != StatusCode::OK {
-            return Err(api_error_for_context(error_context, status, &bytes));
+            return Err(api_error_for_context(error_context, status));
         }
         serde_json::from_slice(&bytes).map_err(|_| match error_context {
             ApiErrorContext::Consumer => RegistrationError::InvalidApiResponse,
@@ -640,7 +655,7 @@ impl ConsumerRegistrationClient {
         let response = self.send(request).await?;
         let (status, bytes) = bounded_response(response).await?;
         if status != StatusCode::OK {
-            return Err(api_error(status, &bytes));
+            return Err(api_error(status));
         }
         serde_json::from_slice(&bytes).map_err(|_| RegistrationError::InvalidApiResponse)
     }
@@ -668,9 +683,9 @@ impl ConsumerRegistrationClient {
                 .json(body);
         }
         let response = self.send(request).await?;
-        let (status, bytes) = bounded_response(response).await?;
+        let (status, _) = bounded_response(response).await?;
         if status != StatusCode::OK {
-            return Err(api_error(status, &bytes));
+            return Err(api_error(status));
         }
         Ok(())
     }
@@ -868,18 +883,6 @@ struct AssignedAddresses {
     v6: String,
 }
 
-#[derive(Deserialize)]
-struct ApiErrorEnvelope {
-    #[serde(default)]
-    errors: Vec<ApiErrorItem>,
-}
-
-#[derive(Deserialize)]
-struct ApiErrorItem {
-    #[serde(default)]
-    message: String,
-}
-
 fn validate_options(options: &RegistrationOptions) -> Result<(), RegistrationError> {
     if !options.terms_accepted {
         return Err(RegistrationError::TermsNotAccepted);
@@ -940,7 +943,7 @@ fn registration_path(device_id: &str) -> Result<String, RegistrationError> {
     Ok(url.path().to_owned())
 }
 
-fn validate_license_key(license_key: &str) -> Result<(), RegistrationError> {
+fn validate_license_key(license_key: &str) -> Result<&str, RegistrationError> {
     let value = license_key.trim();
     let valid = value.len() == 26
         && value.as_bytes().get(8) == Some(&b'-')
@@ -950,7 +953,7 @@ fn validate_license_key(license_key: &str) -> Result<(), RegistrationError> {
             .enumerate()
             .all(|(index, byte)| matches!(index, 8 | 17) || byte.is_ascii_alphanumeric());
     if valid {
-        Ok(())
+        Ok(value)
     } else {
         Err(RegistrationError::InvalidLicenseKey)
     }
@@ -1121,13 +1124,9 @@ fn response_error_for_context(
     }
 }
 
-fn api_error_for_context(
-    context: ApiErrorContext,
-    status: StatusCode,
-    bytes: &[u8],
-) -> RegistrationError {
+fn api_error_for_context(context: ApiErrorContext, status: StatusCode) -> RegistrationError {
     match context {
-        ApiErrorContext::Consumer => api_error(status, bytes),
+        ApiErrorContext::Consumer => api_error(status),
         ApiErrorContext::ZeroTrustLogin | ApiErrorContext::ZeroTrustEnrollment
             if status == StatusCode::UNAUTHORIZED =>
         {
@@ -1149,18 +1148,12 @@ fn api_error_for_context(
     }
 }
 
-fn api_error(status: StatusCode, bytes: &[u8]) -> RegistrationError {
-    let message = serde_json::from_slice::<ApiErrorEnvelope>(bytes)
-        .ok()
-        .and_then(|envelope| {
-            envelope
-                .errors
-                .into_iter()
-                .find_map(|error| (!error.message.trim().is_empty()).then_some(error.message))
-        })
-        .map(|message| message.chars().take(256).collect())
-        .unwrap_or_else(|| "Cloudflare registration request failed".to_owned());
-    RegistrationError::Api { status, message }
+fn api_error(status: StatusCode) -> RegistrationError {
+    // The engine forwards this error to the UI. Provider text may echo request data.
+    RegistrationError::Api {
+        status,
+        message: "Cloudflare registration request failed".to_owned(),
+    }
 }
 
 fn hex_lower(bytes: &[u8]) -> String {
@@ -1206,6 +1199,8 @@ pub enum RegistrationError {
     Api { status: StatusCode, message: String },
     #[error("registration network error: {0}")]
     Http(#[from] reqwest::Error),
+    #[error("could not initialize registration TLS")]
+    TlsSetup,
     #[error(transparent)]
     Identity(#[from] IdentityError),
 }
@@ -1302,8 +1297,13 @@ mod tests {
             request.extend_from_slice(&chunk[..read]);
         }
         if let Some(status) = status {
+            let location = if status.is_redirection() {
+                "Location: /other\r\n"
+            } else {
+                ""
+            };
             let head = format!(
-                "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                "HTTP/1.1 {status}\r\n{location}Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
                 response.len()
             );
             stream.write_all(head.as_bytes()).await.unwrap();
@@ -1356,7 +1356,7 @@ mod tests {
                         terms_accepted: true,
                         ..RegistrationOptions::default()
                     },
-                    "12345678-abcdefgh-ABCDEFGH",
+                    " 12345678-abcdefgh-ABCDEFGH\r\n",
                 )
                 .await
                 .unwrap();
@@ -1369,6 +1369,11 @@ mod tests {
             );
             let primary_requests = primary_server.await.unwrap();
             let fallback_requests = fallback_server.await.unwrap();
+            for binding in [&primary_requests[2], &fallback_requests[2]] {
+                let body = binding.split_once("\r\n\r\n").unwrap().1;
+                let json: serde_json::Value = serde_json::from_str(body).unwrap();
+                assert_eq!(json["license"], "12345678-abcdefgh-ABCDEFGH");
+            }
             for ((primary, fallback), path) in
                 primary_requests.iter().zip(&fallback_requests).zip([
                     "POST /v0a4471/reg ",
@@ -1555,6 +1560,24 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn registration_reports_redirects_as_the_original_response() {
+        let (mut client, primary, _fallback) = local_client().await;
+        client.fallback_api_root = None;
+        let server = tokio::spawn(async move {
+            serve_api_response(&primary, Some(StatusCode::TEMPORARY_REDIRECT), b"").await
+        });
+        let result = client.account_status(&imported_identity()).await;
+        server.await.unwrap();
+        assert!(matches!(
+            result,
+            Err(RegistrationError::Api {
+                status: StatusCode::TEMPORARY_REDIRECT,
+                ..
+            })
+        ));
+    }
+
+    #[tokio::test]
     async fn fallback_failure_is_returned_without_further_retries() {
         for fallback_status in [
             None,
@@ -1604,10 +1627,7 @@ mod tests {
             StatusCode::FORBIDDEN,
             StatusCode::NOT_FOUND,
         ] {
-            assert!(
-                api_error(status, b"{}").is_credential_rejection(),
-                "{status}"
-            );
+            assert!(api_error(status).is_credential_rejection(), "{status}");
         }
         for status in [
             StatusCode::BAD_REQUEST,
@@ -1617,10 +1637,7 @@ mod tests {
             StatusCode::BAD_GATEWAY,
             StatusCode::SERVICE_UNAVAILABLE,
         ] {
-            assert!(
-                !api_error(status, b"{}").is_credential_rejection(),
-                "{status}"
-            );
+            assert!(!api_error(status).is_credential_rejection(), "{status}");
         }
         assert!(!RegistrationError::InvalidApiResponse.is_credential_rejection());
         assert!(!RegistrationError::ApiResponseTooLarge.is_credential_rejection());
@@ -1646,6 +1663,9 @@ mod tests {
         .unwrap();
         assert_eq!(callback.organization(), "example-team");
         assert!(!format!("{callback:?}").contains("secret-assertion"));
+        let header = access_assertion_header(callback.assertion()).unwrap();
+        assert!(header.is_sensitive());
+        assert!(!format!("{header:?}").contains("secret-assertion"));
 
         for invalid in [
             "https://example-team.cloudflareaccess.com/auth?token=x",
@@ -1656,6 +1676,7 @@ mod tests {
             "com.cloudflare.warp://example-team.cloudflareaccess.com/auth?token=x#fragment",
             "com.cloudflare.warp://example-team.cloudflareaccess.com/auth",
             "com.cloudflare.warp://example-team.cloudflareaccess.com/auth?token=",
+            "com.cloudflare.warp://example-team.cloudflareaccess.com/auth?token=%20%09",
             "com.cloudflare.warp://example-team.cloudflareaccess.com/auth?token=x&token=y",
             "com.cloudflare.warp://example-team.cloudflareaccess.com/auth?token=x&state=y",
         ] {
@@ -1879,7 +1900,15 @@ mod tests {
             let _ = stream.write_all(&body).await;
             let _ = stream.write_all(b"\r\n0\r\n\r\n").await;
         });
-        let response = reqwest::get(format!("http://{socket}/")).await.unwrap();
+        let response = crate::http_body::http_client_builder()
+            .unwrap()
+            .no_proxy()
+            .build()
+            .unwrap()
+            .get(format!("http://{socket}/"))
+            .send()
+            .await
+            .unwrap();
         assert!(matches!(
             bounded_response(response).await,
             Err(RegistrationError::ApiResponseTooLarge)
@@ -1887,38 +1916,64 @@ mod tests {
         server.await.unwrap();
     }
 
-    #[test]
-    fn zero_trust_http_errors_are_structured_without_response_text() {
-        let secret_body = br#"{"errors":[{"message":"assertion-for-test"}]}"#;
+    #[tokio::test]
+    async fn registration_errors_omit_provider_text_from_display_and_debug() {
+        let body = br#"{"errors":[{"message":"echoed-input-for-test"}]}"#;
+        let (client, primary, _fallback) = local_client().await;
+        let server = tokio::spawn(async move {
+            serve_api_response(&primary, Some(StatusCode::FORBIDDEN), body).await
+        });
+        let error = client
+            .account_status(&imported_identity())
+            .await
+            .unwrap_err();
+        server.await.unwrap();
+        let refresh = parse_endpoint_pin_refresh_response(403, body).unwrap_err();
+        for failure in [error, refresh] {
+            assert!(failure.is_credential_rejection());
+            assert!(failure.to_string().contains("403"));
+            assert!(!failure.to_string().contains("echoed-input-for-test"));
+            assert!(!format!("{failure:?}").contains("echoed-input-for-test"));
+        }
+    }
+
+    #[tokio::test]
+    async fn zero_trust_http_errors_are_structured_without_response_text() {
         assert!(matches!(
-            api_error_for_context(
-                ApiErrorContext::ZeroTrustLogin,
-                StatusCode::UNAUTHORIZED,
-                secret_body,
-            ),
+            api_error_for_context(ApiErrorContext::ZeroTrustLogin, StatusCode::UNAUTHORIZED),
             RegistrationError::ZeroTrustLoginExpired
         ));
         assert!(matches!(
-            api_error_for_context(
-                ApiErrorContext::ZeroTrustLogin,
-                StatusCode::FORBIDDEN,
-                secret_body,
-            ),
+            api_error_for_context(ApiErrorContext::ZeroTrustLogin, StatusCode::FORBIDDEN),
             RegistrationError::ZeroTrustLoginDenied
         ));
         assert!(matches!(
             api_error_for_context(
                 ApiErrorContext::ZeroTrustEnrollment,
-                StatusCode::UNAUTHORIZED,
-                secret_body,
+                StatusCode::UNAUTHORIZED
             ),
             RegistrationError::ZeroTrustLoginExpired
         ));
-        let error = api_error_for_context(
-            ApiErrorContext::ZeroTrustEnrollment,
-            StatusCode::BAD_GATEWAY,
-            secret_body,
-        );
+        let (mut client, primary, _fallback) = local_client().await;
+        client.fallback_api_root = None;
+        let server = tokio::spawn(async move {
+            let body = br#"{"errors":[{"message":"assertion-for-test"}]}"#;
+            serve_api_response(&primary, Some(StatusCode::BAD_GATEWAY), body).await
+        });
+        let identity = imported_identity();
+        let Err(error) = client
+            .enroll(
+                identity.device_id(),
+                identity.access_token(),
+                &identity.key_pair.public_spki_der().unwrap(),
+                None,
+                ApiErrorContext::ZeroTrustEnrollment,
+            )
+            .await
+        else {
+            panic!("expected enrollment to fail");
+        };
+        server.await.unwrap();
         match &error {
             RegistrationError::ZeroTrustRegistrationFailed { stage, status } => {
                 assert_eq!(*stage, ZeroTrustRegistrationStage::MasqueEnrollment);
@@ -2003,8 +2058,7 @@ mod tests {
             };
             assert_eq!(
                 consumer_entitlement(&unlimited),
-                ConsumerEntitlement::WarpPlus,
-                "{account_type}"
+                ConsumerEntitlement::WarpPlus
             );
         }
     }

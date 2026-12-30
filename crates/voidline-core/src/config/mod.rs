@@ -149,6 +149,14 @@ impl Default for AppConfig {
     }
 }
 
+fn validate_profile_name(name: &str) -> Result<(), ConfigError> {
+    let name = name.trim();
+    if name.is_empty() || name.chars().count() > 64 {
+        return Err(ConfigError::InvalidProfileName);
+    }
+    Ok(())
+}
+
 impl AppConfig {
     pub fn account(&self, id: Uuid) -> Option<&Account> {
         self.profiles.iter().find(|account| account.id == id)
@@ -227,6 +235,7 @@ impl AppConfig {
         let account = self
             .account_mut(id)
             .ok_or(ConfigError::MissingActiveProfile(id))?;
+        validate_profile_name(&name)?;
         account.name = name;
         self.runtime_profile(id)
             .ok_or(ConfigError::MissingActiveProfile(id))
@@ -342,19 +351,18 @@ impl AppConfig {
         if self.account(id).is_some() {
             return Err(ConfigError::DuplicateProfileId(id));
         }
-        self.profiles.push(Account {
-            id,
-            name,
+        let account = Account {
             managed_endpoint_ips,
-            zero_trust_endpoint_override: None,
-            zero_trust_subscription_id: None,
-            private_network: Default::default(),
-            mesh_inbound: false,
-        });
-        let profile = self
-            .runtime_profile(id)
-            .ok_or(ConfigError::MissingActiveProfile(id))?;
+            ..Account::new(id, name)
+        };
+        let tier = if account.managed_endpoint_ips.is_some() {
+            Some(EndpointPresetTier::ZeroTrust)
+        } else {
+            self.account_tier(id)
+        };
+        let profile = self.network.hydrate_for_tier(&account, tier);
         profile.validate()?;
+        self.profiles.push(account);
         Ok(profile)
     }
 
@@ -364,15 +372,21 @@ impl AppConfig {
         managed_endpoint_ips: ManagedEndpointIps,
     ) -> Result<Profile, ConfigError> {
         let account = self
-            .account_mut(id)
+            .profiles
+            .iter_mut()
+            .find(|account| account.id == id)
             .ok_or(ConfigError::MissingActiveProfile(id))?;
-        account.managed_endpoint_ips = Some(managed_endpoint_ips);
-        account.zero_trust_endpoint_override = None;
-        account.zero_trust_subscription_id = None;
+        let updated = Account {
+            managed_endpoint_ips: Some(managed_endpoint_ips),
+            zero_trust_endpoint_override: None,
+            zero_trust_subscription_id: None,
+            ..account.clone()
+        };
         let profile = self
-            .runtime_profile(id)
-            .ok_or(ConfigError::MissingActiveProfile(id))?;
+            .network
+            .hydrate_for_tier(&updated, Some(EndpointPresetTier::ZeroTrust));
         profile.validate()?;
+        *account = updated;
         Ok(profile)
     }
 
@@ -437,10 +451,7 @@ impl AppConfig {
             if !ids.insert(account.id) {
                 return Err(ConfigError::DuplicateProfileId(account.id));
             }
-            let name = account.name.trim();
-            if name.is_empty() || name.chars().count() > 64 {
-                return Err(ConfigError::InvalidProfileName);
-            }
+            validate_profile_name(&account.name)?;
             if (account.mesh_inbound || !account.private_network.is_empty())
                 && !self.is_zero_trust_account(account.id)
             {
@@ -815,10 +826,7 @@ impl Profile {
                 return Err(ConfigError::InvalidExitRegion);
             }
         }
-        let trimmed_name = self.name.trim();
-        if trimmed_name.is_empty() || trimmed_name.chars().count() > 64 {
-            return Err(ConfigError::InvalidProfileName);
-        }
+        validate_profile_name(&self.name)?;
         if !(1..=MAX_MASQUE_CONNECTIONS).contains(&self.masque_connections) {
             return Err(ConfigError::InvalidMasqueConnections(
                 self.masque_connections,
@@ -1543,7 +1551,10 @@ impl fmt::Debug for ProxySettings {
             .field("udp_idle_timeout_seconds", &self.udp_idle_timeout_seconds)
             .field("dns_mode", &self.dns_mode)
             .field("dns_servers", &self.dns_servers)
-            .field("auth_username", &self.auth_username)
+            .field(
+                "auth_username",
+                &self.auth_username.as_ref().map(|_| "[REDACTED]"),
+            )
             .field(
                 "auth_password",
                 &self.auth_password.as_ref().map(|_| "[REDACTED]"),
@@ -1690,7 +1701,7 @@ pub struct ProxyAuthCredentials {
 impl fmt::Debug for ProxyAuthCredentials {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("ProxyAuthCredentials")
-            .field("username", &self.username)
+            .field("username", &"[REDACTED]")
             .field("password", &"[REDACTED]")
             .finish()
     }
@@ -1723,17 +1734,26 @@ impl ProxyAuthCredentials {
     }
 
     pub fn decode_http_basic(header: &str) -> Option<(Vec<u8>, Vec<u8>)> {
+        Self::with_http_basic(header, |user, pass| (user.to_vec(), pass.to_vec()))
+    }
+
+    pub fn matches_http_basic(&self, header: &str) -> bool {
+        Self::with_http_basic(header, |user, pass| self.matches(user, pass)).unwrap_or(false)
+    }
+
+    fn with_http_basic<T>(header: &str, check: impl FnOnce(&[u8], &[u8]) -> T) -> Option<T> {
         let mut parts = header.splitn(2, char::is_whitespace);
         let scheme = parts.next()?;
         let encoded = parts.next()?.trim();
         if !scheme.eq_ignore_ascii_case("basic") || encoded.is_empty() {
             return None;
         }
-        let decoded = BASE64_STANDARD.decode(encoded).ok()?;
+        // Guard the destination before decoding so malformed input is wiped too.
+        let mut buffer = Zeroizing::new(vec![0u8; encoded.len()]);
+        let written = BASE64_STANDARD.decode_slice(encoded, &mut buffer).ok()?;
+        let decoded = &buffer[..written];
         let separator = decoded.iter().position(|byte| *byte == b':')?;
-        let username = decoded[..separator].to_vec();
-        let password = decoded[separator + 1..].to_vec();
-        Some((username, password))
+        Some(check(&decoded[..separator], &decoded[separator + 1..]))
     }
 }
 
@@ -2048,6 +2068,22 @@ mod tests {
     }
 
     #[test]
+    fn listener_debug_redacts_both_parts_of_the_credentials() {
+        let proxy = ProxySettings {
+            auth_username: Some("listener-name-sentinel".into()),
+            auth_password: Some(Zeroizing::new(b"listener-pass-sentinel".to_vec())),
+            ..Default::default()
+        };
+        let credentials = proxy.listener_credentials().unwrap().unwrap();
+        for output in [format!("{proxy:?}"), format!("{credentials:#?}")] {
+            assert!(!output.contains("listener-name-sentinel"));
+            assert!(!output.contains("listener-pass-sentinel"));
+            assert_eq!(output.matches("[REDACTED]").count(), 2);
+        }
+        assert_eq!(credentials.username(), "listener-name-sentinel");
+    }
+
+    #[test]
     fn defaults_match_the_product_contract() {
         let fixture: serde_json::Value =
             serde_json::from_str(include_str!("../../../../oracle/fixtures/defaults.json"))
@@ -2208,6 +2244,17 @@ mod tests {
             ProxyAuthCredentials::decode_http_basic("Basic bGFuLXVzZXI6czNjcmV0").unwrap();
         assert_eq!(user, b"lan-user");
         assert_eq!(pass, b"s3cret");
+    }
+
+    #[test]
+    fn basic_auth_compares_the_complete_password_in_the_decode_buffer() {
+        let password = format!("{}:suffix", Uuid::new_v4());
+        let expected = ProxyAuthCredentials::parse("fixture", password.as_bytes()).unwrap();
+        let encoded = BASE64_STANDARD.encode(format!("fixture:{password}"));
+        assert!(expected.matches_http_basic(&format!("bAsIc  {encoded} ")));
+        assert!(!expected.matches_http_basic(&format!("Basic {encoded}!")));
+        let missing_separator = BASE64_STANDARD.encode("fixture");
+        assert!(!expected.matches_http_basic(&format!("Basic {missing_separator}")));
     }
 
     #[test]

@@ -723,7 +723,7 @@ async fn http_chain_to_direct_retry_get_state_failure_preserves_old_profile_and_
         runtime: crate::ActiveRuntime::Vpn(Box::new(rt)),
     };
     let finished = service
-        .finish_protected_reconnect(active, &direct_profile, retry_result)
+        .finish_protected_reconnect(active, &direct_profile, retry_result, None)
         .await;
     assert!(finished.is_err());
 

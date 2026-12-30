@@ -1044,6 +1044,37 @@ void main() {
     );
   }
 
+  testWidgets(
+    'Android rechecks a pending Stop when the final event is missing',
+    (tester) async {
+      const stopping = EngineSnapshot(phase: ConnectionPhase.disconnecting);
+      final engine = _RecoveryControlsEngine()
+        ..snapshotReply = const EngineSnapshot(phase: ConnectionPhase.connected)
+        ..pendingDisconnect = Completer<EngineSnapshot>();
+      final app = await engine.openController();
+      final stop = app.disconnect();
+      engine.pendingDisconnect!.complete(stopping);
+      await stop;
+      engine.snapshotReply = stopping;
+      engine.events.add(const EngineSnapshotEvent(activeTunnelHosts: 0));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(app.stoppingLocally, isTrue);
+      expect(app.snapshot.phase, ConnectionPhase.disconnecting);
+
+      engine.snapshotReply = const EngineSnapshot();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(app.snapshot.phase, ConnectionPhase.disconnected);
+      expect(app.stoppingLocally, isFalse);
+      expect(engine.disconnectCalls, 1);
+
+      engine.snapshotReply = stopping;
+      await tester.pump(const Duration(seconds: 1));
+      expect(app.snapshot.phase, ConnectionPhase.disconnected);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
+
   for (final finish in ['clean', 'cancel', 'failure']) {
     test('Stop leaves Connect usable during cleanup: $finish', () async {
       final engine = _RecoveryControlsEngine()

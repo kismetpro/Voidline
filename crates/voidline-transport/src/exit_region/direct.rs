@@ -394,7 +394,9 @@ impl TcpDialer for Access {
             biased;
             _ = self.cancel.cancelled() => Err(DialError::Cancelled),
             _ = cancel.cancelled() => Err(DialError::Cancelled),
-            result = tokio::time::timeout_at(deadline, work) => result.map_err(|_| DialError::Timeout)?,
+            // Resolution or a previous address may have spent the entire budget.
+            _ = tokio::time::sleep_until(deadline) => Err(DialError::Timeout),
+            result = work => result,
         }
     }
 }

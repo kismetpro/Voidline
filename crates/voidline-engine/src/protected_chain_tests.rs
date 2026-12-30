@@ -398,14 +398,21 @@ async fn deferred_kill_switch_off_cannot_release_old_applied_guard_but_retry_can
         drop(busy);
         inject_terminal_failure(&service, GateFailure::Transport).await;
         assert!(!stopped.is_cancelled());
-        assert_eq!(
-            service.status_snapshot().await.kill_switch_state,
-            KillSwitchState::Active
-        );
+        let retained = service.status_snapshot().await;
+        assert_eq!(retained.kill_switch_state, KillSwitchState::Active);
+        let has_warning = |snapshot: &ConnectionSnapshot| {
+            snapshot
+                .warnings
+                .iter()
+                .any(|warning| warning.code == "KILL_SWITCH_DISABLED")
+        };
+        assert!(!has_warning(&retained));
 
         let retried = service.retry().await.unwrap();
         assert_eq!(retried.phase, ConnectionPhase::Connected);
         assert_eq!(retried.kill_switch_state, KillSwitchState::Inactive);
+        assert!(has_warning(&retried));
+        assert!(has_warning(&service.status_snapshot().await));
         assert!(
             !service
                 .data_plane

@@ -17,6 +17,30 @@ import release_contract
 
 
 class LinuxPackageTests(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == "linux", "Linux packaging fixture")
+    def test_signing_umask_is_scoped_to_the_key(self) -> None:
+        script = linux_package.ROOT / "tool/package_linux_build.sh"
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "tool").mkdir()
+            (root / "Cargo.toml").write_text('[workspace.package]\nversion = "1.2.3"\n')
+            (root / "tool/linux_package.py").write_text(
+                "import sys\n"
+                "from pathlib import Path\n"
+                "key = Path(sys.argv[sys.argv.index('--signing-key') + 1])\n"
+                "assert key.stat().st_mode & 0o777 == 0o600\n"
+                "Path('payload').touch()\n"
+            )
+            subprocess.run(  # noqa: S603
+                ["/bin/bash", script, "false", "x64", "x86_64-unknown-linux-gnu", "amd64"],
+                cwd=root,
+                env={**os.environ, "RUNNER_TEMP": directory},
+                umask=0o022,
+                check=True,
+            )
+            self.assertEqual((root / "payload").stat().st_mode & 0o777, 0o644)
+            self.assertEqual(list(root.glob("voidline-signing.*")), [])
+
     @unittest.skipUnless(
         shutil.which("update-desktop-database"), "desktop-file-utils required for MIME fixture"
     )
@@ -557,6 +581,29 @@ class LinuxPackageTests(unittest.TestCase):
             payload.symlink_to("../outside")
             with self.assertRaises(ValueError):
                 linux_package.payload_inventory(root)
+
+    @unittest.skipUnless(sys.platform == "linux", "Linux package path semantics required")
+    def test_rpm_keeps_nested_payload_paths_with_spaces_as_single_entries(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            temporary = Path(directory)
+            root = temporary / "root"
+            engine = "usr/lib/voidline/voidline-engine"
+            first = "usr/lib/voidline/data/help files/start here.txt"
+            second = "usr/lib/voidline/data/other/start here.txt"
+            output = temporary / "fixture.rpm"
+            for name in (engine, first, second):
+                linux_package.write(root / name, "inert")
+            with (
+                patch.object(linux_package, "run", side_effect=RuntimeError("stop before build")),
+                self.assertRaisesRegex(RuntimeError, "stop before build"),
+            ):
+                linux_package.build_rpm(root, output, "1.2.3", "amd64", temporary)
+
+            expected = [engine, first, second, "etc/voidline/install.json"]
+            self.assertCountEqual(linux_package.payload_inventory(root), expected)
+            spec = (temporary / "voidline.spec").read_text(encoding="utf-8")
+            entries = spec.split("%defattr(-,root,root,-)\n", 1)[1].splitlines()
+            self.assertCountEqual(entries, [f'"/{name}"' for name in expected])
 
     def test_rpm_headers_and_all_install_remove_scriptlets_are_verified_without_execution(
         self,

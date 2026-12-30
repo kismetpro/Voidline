@@ -37,7 +37,7 @@ existing application connections are not preserved across those changes.
 Listener and authentication edits apply as in other modes. Congestion control
 remains a saved preference for the next manual connection.
 
-In the same page, **MASQUE multiplexed connections** accepts **1–8**, default **1**. Apply a
+In the same page, **MASQUE multiplexed connections** accepts **1–8**, default **3**. Apply a
 changed count to reconnect with that many independent HTTP/3 connections. New TCP
 CONNECT streams rotate across ready members; each established stream stays on
 its member. Initial startup waits for every requested member. During recovery,
@@ -165,7 +165,8 @@ download packet. See [packet queue accounting](network-quality-metrics.md#bounde
 The receive-window ceiling is divided by **connection count + 1** before
 advertisement; one slot is reserved for a draining/replacement session. Initial
 connection/stream credit and the stream window are capped to that share. The
-default count of one retains the previous half-ceiling behavior.
+default of three gives each connection one quarter of the budget. Setting the
+count to one gives it half the budget.
 Already advertised QUIC credit cannot be revoked when a replacement appears.
 Global stream counts and the application buffer budget remain unchanged.
 Actual stream admission is also bounded

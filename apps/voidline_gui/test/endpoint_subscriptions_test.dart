@@ -382,6 +382,21 @@ void main() {
     });
   });
 
+  test('a missing selection does not mark the first endpoint active', () {
+    final saved = SubscriptionTestEngine().subscriptions.first;
+    final data = {...saved, 'selected_endpoint_id': 'missing'};
+    final sub = EndpointSubscription.fromMap(data);
+    expect(sub.endpoints, isNotEmpty);
+    expect(sub.activeEndpoint, isNull);
+
+    data.remove('selected_endpoint_id');
+    final unselected = EndpointSubscription.fromMap(data);
+    expect(unselected.activeEndpoint?.endpoint.id, 'ep-1');
+    data['selected_endpoint_id'] = 'ep-2';
+    final selected = EndpointSubscription.fromMap(data);
+    expect(selected.activeEndpoint?.endpoint.id, 'ep-2');
+  });
+
   test(
     'clear data retires an add waiting behind a slow catalog read',
     () async {
@@ -488,6 +503,139 @@ void main() {
       expect(controller.probeRunning, isFalse);
     },
   );
+
+  for (final delayed in ['start_probe', 'cancel_probe', 'remote']) {
+    test('deleting a subscription retires its $delayed probe', () async {
+      final engine = SubscriptionTestEngine();
+      addTearDown(engine.closeEvents);
+      if (delayed == 'remote') {
+        engine.activeProbeId = 'remote-probe';
+        engine.activeProbeSubId = 'sub-free-a';
+      }
+      final pending = Completer<Map<String, Object?>>();
+      final controller = EndpointSubscriptionsController((request) async {
+        if (request['action'] == delayed) return pending.future;
+        if (request['action'] == 'delete') {
+          engine.subscriptions.removeWhere((sub) => sub['id'] == request['id']);
+          return engine.catalogPayload();
+        }
+        return engine.endpointSubscriptionCommand(request);
+      });
+      addTearDown(controller.dispose);
+      controller.setCapabilities(await engine.getCapabilities());
+      await controller.refresh();
+      Future<void>? cancel;
+      final start = delayed == 'remote'
+          ? null
+          : controller.startProbe('sub-free-a');
+      final probeId = controller.runningProbeId;
+      expect(probeId, isNotNull);
+      if (delayed == 'cancel_probe') {
+        await start;
+        cancel = controller.cancelProbe();
+      }
+      final beforeDelete = engine.catalogPayload();
+      final deleted = await controller.deleteSubscription(
+        id: 'sub-free-a',
+        expectedRevision: 'rev-1',
+      );
+      expect(deleted.ok, isTrue);
+      expect(controller.probeRunning, isFalse);
+      pending.complete(beforeDelete);
+      await start;
+      await cancel;
+      expect(controller.catalog?.byId('sub-free-a'), isNull);
+      expect(controller.catalog?.byId('sub-free-b'), isNotNull);
+      for (final state in ['running', 'cancelled']) {
+        controller.acceptProbeProgress({
+          'probe_id': probeId,
+          'subscription_id': 'sub-free-a',
+          'state': state,
+          'results': [
+            {'endpoint_id': 'ep-1', 'status': 'reachable', 'rtt_ms': 23},
+          ],
+        });
+        expect(controller.probeRunning, isFalse);
+        expect(controller.activeProbeProgress, isNull);
+        expect(controller.probeResultsFor('sub-free-a'), isEmpty);
+      }
+    });
+  }
+
+  test('deleting another subscription preserves a pending probe', () async {
+    final engine = SubscriptionTestEngine();
+    addTearDown(engine.closeEvents);
+    final pending = Completer<Map<String, Object?>>();
+    final controller = EndpointSubscriptionsController((request) async {
+      if (request['action'] == 'start_probe') return pending.future;
+      if (request['action'] == 'delete') {
+        engine.subscriptions.removeWhere((sub) => sub['id'] == request['id']);
+      }
+      return engine.catalogPayload();
+    });
+    addTearDown(controller.dispose);
+    controller.setCapabilities(await engine.getCapabilities());
+    await controller.refresh();
+    final start = controller.startProbe('sub-free-b');
+    final previous = engine.catalogPayload();
+    final deleted = await controller.deleteSubscription(
+      id: 'sub-free-a',
+      expectedRevision: 'rev-1',
+    );
+    expect(deleted.ok, isTrue);
+    pending.complete(previous);
+    await start;
+    expect(controller.catalog?.byId('sub-free-a'), isNull);
+    expect(controller.runningProbeSubscriptionId, 'sub-free-b');
+  });
+
+  for (final delayed in ['start_probe', 'cancel_probe']) {
+    test('late $delayed preserves a probe after an account switch', () async {
+      final pending = Completer<Map<String, Object?>>();
+      var account = 'previous';
+      Map<String, Object?> catalog() => {
+        'revision': 'r1',
+        'subscriptions': const <Object>[],
+        'active_account_id': account,
+      };
+
+      final controller = EndpointSubscriptionsController((request) async {
+        if (account == 'previous' && request['action'] == delayed) {
+          return pending.future;
+        }
+        return catalog();
+      });
+      addTearDown(controller.dispose);
+      controller.setCapabilities(
+        const EngineCapabilities(
+          endpointSubscriptions: true,
+          endpointSubscriptionProbe: true,
+        ),
+      );
+      await controller.refresh();
+      final previous = catalog();
+      final start = controller.startProbe('sub-a');
+      Future<void>? cancel;
+      if (delayed == 'cancel_probe') {
+        await start;
+        cancel = controller.cancelProbe();
+      }
+      controller.invalidateProbeResults();
+      account = 'current';
+      await controller.refresh(force: true);
+      await controller.startProbe('sub-a', endpointIds: ['ep-2']);
+      final current = controller.runningProbeId;
+      expect(current, isNotNull);
+
+      pending.complete(previous);
+      await start;
+      await cancel;
+      expect(controller.catalog?.activeAccountId, 'current');
+      expect(controller.runningProbeId, current);
+      expect(controller.isProbingEndpoint('sub-a', 'ep-2'), isTrue);
+      expect(controller.isProbingEndpoint('sub-a', 'ep-1'), isFalse);
+    });
+  }
 
   test('a single-endpoint probe marks only that endpoint as loading', () async {
     final controller = EndpointSubscriptionsController(

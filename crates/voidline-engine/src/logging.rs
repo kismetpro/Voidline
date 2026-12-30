@@ -664,10 +664,16 @@ impl LogState {
                     // Isolate a crash/partial-write fragment before accepting
                     // a fresh record. Keep the fragment for omission reporting;
                     // never concatenate it with a successfully written event.
-                    let repair = file
-                        .write_all(b"\n")
-                        .and_then(|()| file.flush())
-                        .and_then(|()| file.get_ref().sync_data());
+                    let repair = (|| {
+                        file.write_all(b"\n")?;
+                        file.flush()?;
+                        // A separator is not a new event. Keep the segment's
+                        // original age for archive expiry and export ordering.
+                        if let Some(modified) = existing.as_ref().and_then(|m| m.modified().ok()) {
+                            file.get_ref().set_modified(modified)?;
+                        }
+                        file.get_ref().sync_data()
+                    })();
                     if let Err(error) = repair {
                         let _ = file.into_parts();
                         return Err(error);
@@ -1653,6 +1659,31 @@ mod tests {
         assert!(fs::read(&active).unwrap().is_empty());
         assert_eq!(fs::read_dir(&logs).unwrap().count(), 1);
         factory.shutdown(Duration::from_secs(5)).unwrap();
+    }
+
+    #[test]
+    fn startup_prunes_an_expired_partial_tail_without_renewing_its_age() {
+        let directory = tempfile::tempdir().unwrap();
+        let config = directory.path().join("config.json");
+        let logs = log_directory(&config);
+        fs::create_dir(&logs).unwrap();
+        let active = logs.join(ACTIVE_LOG_NAME);
+        fs::write(&active, b"{\"sequence\":1}\n{\"sequence\":").unwrap();
+        let old = SystemTime::now() - MAX_AGE - Duration::from_secs(60);
+        File::options()
+            .write(true)
+            .open(&active)
+            .unwrap()
+            .set_modified(old)
+            .unwrap();
+
+        let factory = LogWriterFactory::open(&config).unwrap();
+        record_sequence(&factory, 2);
+        factory.shutdown(Duration::from_secs(5)).unwrap();
+        assert_eq!(factory.health().repaired_tail_fragments, 1);
+        assert_eq!(fs::read_dir(&logs).unwrap().count(), 1);
+        let current: Value = serde_json::from_slice(&fs::read(active).unwrap()).unwrap();
+        assert_eq!(current["sequence"], 2);
     }
 
     #[test]

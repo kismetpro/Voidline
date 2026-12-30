@@ -670,6 +670,34 @@ fn v1_records_migrate_without_inventing_a_certificate_or_changing_the_logical_se
     assert!(restored.validate().is_err());
 }
 #[test]
+fn summary_uses_the_saved_server_location_before_the_next_connection() {
+    let mut record = record();
+    let legacy = record.summary();
+    assert_eq!(legacy.node_name, "Node one");
+    assert_eq!(legacy.country, "CH");
+
+    record.promote();
+    record.server_catalog.push(Node {
+        id: "logical-two".into(),
+        name: "Node two".into(),
+        country: "IS".into(),
+        city: String::new(),
+        load: 0,
+    });
+    record.server_id = Some("logical-two".into());
+    record.validate().unwrap();
+    let selected = record.summary();
+    assert_eq!(selected.server_id.as_deref(), Some("logical-two"));
+    assert_eq!(selected.node_name, "Node two");
+    assert_eq!(selected.country, "IS");
+
+    record.server_id = None;
+    let automatic = record.summary();
+    assert!(automatic.node_name.is_empty());
+    assert_eq!(automatic.country, "CH");
+}
+
+#[test]
 fn complete_catalogues_are_encrypted_and_reject_duplicates_and_invalid_metadata() {
     let parent = tempfile::tempdir().unwrap();
     let cipher = TestCipher::new();

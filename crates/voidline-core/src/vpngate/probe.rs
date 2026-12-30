@@ -135,6 +135,7 @@ impl WireVpnProbe {
             || !valid_time(&self.last_success_at)
             || attempts.is_some_and(|n| n > MAX_SWEEP_ATTEMPTS)
             || successes > attempts
+            || (status == VpnProbeStatus::Verified && successes == Some(0))
             || (sweep && (status == VpnProbeStatus::Verified) != self.last_success_at.is_some())
         {
             return None;

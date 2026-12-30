@@ -10,6 +10,14 @@ pub(crate) struct ShutdownOwner {
 }
 
 impl ControlService {
+    pub(super) fn has_shutdown_owner(&self) -> bool {
+        // The worker holds this lock throughout platform restoration. Treat
+        // contention as pending cleanup so status and repeated Stops can reply.
+        self.disconnect_owners
+            .try_lock()
+            .map_or(true, |owners| !owners.is_empty())
+    }
+
     pub(crate) async fn queue_runtime_shutdown(
         &self,
         mut runtime: ActiveRuntime,
