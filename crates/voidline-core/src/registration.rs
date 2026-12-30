@@ -1948,7 +1948,10 @@ mod tests {
             RegistrationError::ZeroTrustLoginDenied
         ));
         assert!(matches!(
-            api_error_for_context(ApiErrorContext::ZeroTrustEnrollment, StatusCode::UNAUTHORIZED),
+            api_error_for_context(
+                ApiErrorContext::ZeroTrustEnrollment,
+                StatusCode::UNAUTHORIZED
+            ),
             RegistrationError::ZeroTrustLoginExpired
         ));
         let (mut client, primary, _fallback) = local_client().await;
