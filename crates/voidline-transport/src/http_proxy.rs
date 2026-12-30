@@ -452,14 +452,7 @@ fn authenticate_http_proxy(
     let Ok(value) = header.to_str() else {
         return Some(proxy_auth_required());
     };
-    let Some((username, password)) = ProxyAuthCredentials::decode_http_basic(value) else {
-        return Some(proxy_auth_required());
-    };
-    if expected.matches(&username, &password) {
-        None
-    } else {
-        Some(proxy_auth_required())
-    }
+    (!expected.matches_http_basic(value)).then(proxy_auth_required)
 }
 
 fn proxy_auth_required() -> Response<ProxyBody> {

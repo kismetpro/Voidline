@@ -1734,17 +1734,26 @@ impl ProxyAuthCredentials {
     }
 
     pub fn decode_http_basic(header: &str) -> Option<(Vec<u8>, Vec<u8>)> {
+        Self::with_http_basic(header, |user, pass| (user.to_vec(), pass.to_vec()))
+    }
+
+    pub fn matches_http_basic(&self, header: &str) -> bool {
+        Self::with_http_basic(header, |user, pass| self.matches(user, pass)).unwrap_or(false)
+    }
+
+    fn with_http_basic<T>(header: &str, check: impl FnOnce(&[u8], &[u8]) -> T) -> Option<T> {
         let mut parts = header.splitn(2, char::is_whitespace);
         let scheme = parts.next()?;
         let encoded = parts.next()?.trim();
         if !scheme.eq_ignore_ascii_case("basic") || encoded.is_empty() {
             return None;
         }
-        let decoded = BASE64_STANDARD.decode(encoded).ok()?;
+        // Guard the destination before decoding so malformed input is wiped too.
+        let mut buffer = Zeroizing::new(vec![0u8; encoded.len()]);
+        let written = BASE64_STANDARD.decode_slice(encoded, &mut buffer).ok()?;
+        let decoded = &buffer[..written];
         let separator = decoded.iter().position(|byte| *byte == b':')?;
-        let username = decoded[..separator].to_vec();
-        let password = decoded[separator + 1..].to_vec();
-        Some((username, password))
+        Some(check(&decoded[..separator], &decoded[separator + 1..]))
     }
 }
 
@@ -2235,6 +2244,17 @@ mod tests {
             ProxyAuthCredentials::decode_http_basic("Basic bGFuLXVzZXI6czNjcmV0").unwrap();
         assert_eq!(user, b"lan-user");
         assert_eq!(pass, b"s3cret");
+    }
+
+    #[test]
+    fn basic_auth_compares_the_complete_password_in_the_decode_buffer() {
+        let password = format!("{}:suffix", Uuid::new_v4());
+        let expected = ProxyAuthCredentials::parse("fixture", password.as_bytes()).unwrap();
+        let encoded = BASE64_STANDARD.encode(format!("fixture:{password}"));
+        assert!(expected.matches_http_basic(&format!("bAsIc  {encoded} ")));
+        assert!(!expected.matches_http_basic(&format!("Basic {encoded}!")));
+        let missing_separator = BASE64_STANDARD.encode("fixture");
+        assert!(!expected.matches_http_basic(&format!("Basic {missing_separator}")));
     }
 
     #[test]
