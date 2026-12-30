@@ -28,6 +28,8 @@ jobs:
     uses: ./.github/workflows/linux.yml
     with:
       release: true
+    secrets:
+      LINUX_SIGNING_KEY_BASE64: ${{ secrets.LINUX_SIGNING_KEY_BASE64 }}
 
   release-gate:
     name: Validate protected release inputs

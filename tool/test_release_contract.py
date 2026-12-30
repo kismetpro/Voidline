@@ -634,8 +634,12 @@ class ReleaseWorkflowPolicyTests(unittest.TestCase):
                 job = re.split(r"\n  [\w-]+:\n", job, maxsplit=1)[0]
                 self.assertIn("needs: release-gate", job)
                 if "uses: ./.github/workflows/linux.yml" in job:
-                    self.assertNotIn("secrets:", job)
-                    self.assertNotIn("secrets.", job)
+                    self.assertIn("release: true", job)
+                    self.assertEqual(job.count("secrets."), 1)
+                    self.assertEqual(
+                        job.partition("\n    secrets:\n")[2].strip(),
+                        "LINUX_SIGNING_KEY_BASE64: ${{ secrets.LINUX_SIGNING_KEY_BASE64 }}",
+                    )
                     continue
                 self.assertIn("environment: release-signing", job)
                 header, *steps = job.split("\n      - ")
@@ -652,6 +656,18 @@ class ReleaseWorkflowPolicyTests(unittest.TestCase):
                 if name == "linux":
                     self.assertIn("bash tool/package_linux_build.sh true", protected[0])
 
+    def test_unsigned_linux_callers_never_forward_signing_secrets(self) -> None:
+        workflows = Path(__file__).resolve().parents[1] / ".github/workflows"
+        for name in ("ci.yml", "build.yml"):
+            with self.subTest(workflow=name):
+                text = (workflows / name).read_text(encoding="utf-8")
+                after_linux = text.partition("\n  linux:\n")[2]
+                linux = re.split(r"\n  [\w-]+:\n", after_linux, maxsplit=1)[0]
+                self.assertIn("uses: ./.github/workflows/linux.yml", linux)
+                self.assertNotIn("secrets:", linux)
+                self.assertNotIn("release: true", linux)
+                self.assertNotIn("LINUX_SIGNING_KEY_BASE64", text)
+
     def test_signing_batch_retains_per_platform_protection_and_separate_publish(self) -> None:
         for name in ("windows", "android", "macos"):
             job = self.job(name)
@@ -663,11 +679,13 @@ class ReleaseWorkflowPolicyTests(unittest.TestCase):
         self.assertIn("uses: ./.github/workflows/linux.yml", linux)
         root = Path(__file__).resolve().parent.parent
         reusable = (root / ".github/workflows/linux.yml").read_text(encoding="utf-8")
-        self.assertNotIn("secrets:", reusable)
+        self.assertIn("LINUX_SIGNING_KEY_BASE64:\n        required: false", reusable)
         self.assertEqual(reusable.count("secrets."), 1)
+        self.assertIn("github.event_name == 'push' && github.ref_type == 'tag'", reusable)
         self.assertIn("environment: ${{ inputs.release && 'release-signing' || '' }}", reusable)
-        self.assertIn("inputs.release && secrets.LINUX_SIGNING_KEY_BASE64 || ''", reusable)
-        self.assertIn('bash tool/package_linux_build.sh "$RELEASE_BUILD"', reusable)
+        signing = next(step for step in reusable.split("\n      - ") if "secrets." in step)
+        self.assertIn("inputs.release && secrets.LINUX_SIGNING_KEY_BASE64 || ''", signing)
+        self.assertIn('bash tool/package_linux_build.sh "$RELEASE_BUILD"', signing)
         package = (root / "tool/package_linux_build.sh").read_text(encoding="utf-8")
         self.assertLess(package.index("trap "), package.index("base64 --decode"))
         self.assertLess(package.index("unset LINUX_SIGNING_KEY_BASE64"), package.index("python3"))

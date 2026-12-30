@@ -397,6 +397,12 @@ step maps them to `VOIDLINE_ANDROID_` variables for Gradle. Manual builds requir
 the current `main` commit and signing approval. Draft staging needs a separate
 `release-publish` approval.
 
+The tag workflow passes only `LINUX_SIGNING_KEY_BASE64` by name to the reusable
+Linux workflow. Both architectures require the `release-signing` review before
+the packaging step can use it. An environment secret takes precedence over a
+repository secret with the same name. CI and Build omit this input and create
+disposable keys. [Reusable workflow secrets](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows#using-inputs-and-secrets-in-a-reusable-workflow)
+
 | Name | Meaning |
 | --- | --- |
 | `WINDOWS_SIGNING_PFX_BASE64` | Base64 of the stable self-signed Authenticode PFX |

@@ -6,6 +6,10 @@ on:
       release:
         type: boolean
         default: false
+    secrets:
+      # CI and Build omit the key and use disposable signing identities.
+      LINUX_SIGNING_KEY_BASE64:
+        required: false
 
 permissions:
   contents: read
@@ -21,7 +25,7 @@ jobs:
     if: ${{ !inputs.release || (github.repository == 'kismetpro/Voidline' && github.event_name == 'push' && github.ref_type == 'tag') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 180
-    # Resolve the signing key from the approved environment in the packaging step.
+    # Only the packaging step consumes the key after the signing review.
     environment: ${{ inputs.release && 'release-signing' || '' }}
     # Keep the baseline flags identical for Rust builds and later native fixtures.
     env:
