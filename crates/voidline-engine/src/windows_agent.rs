@@ -3443,17 +3443,19 @@ async fn bind_agent_session(
 
 #[cfg(not(test))]
 pub(crate) async fn catalogue_physical_network_permitted() -> bool {
+    catalogue_egress_allowed(&WindowsAgentClient::production()).await
+}
+
+async fn catalogue_egress_allowed(agent: &WindowsAgentClient) -> bool {
     // Read only. A refresh never starts recovery, the Agent service, or
     // changes an Agent policy. A stopped Agent holds no session: a persistent
     // guard left behind would block the direct request (fail closed), so
     // there is nothing to wait for. Starting the idle-exited service here
     // made every disconnected download wait for a service start.
-    match WindowsAgentClient::production()
-        .get_state_if_running()
-        .await
-    {
+    match agent.get_state_if_running().await {
         Ok(None) => true,
-        Ok(Some(state)) => state.phase == agent_v1::AgentPhase::Clean as i32,
+        // The journal can be Clean while a managed device still needs recovery.
+        Ok(Some(state)) => platform_state_clean(&state),
         Err(_) => false,
     }
 }
@@ -7286,6 +7288,34 @@ mod tests {
         assert!(!reply.retryable);
         assert!(!reply.message.contains("private details"));
         assert_eq!(task.await.unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn catalogue_refresh_checks_device_recovery_without_starting_cleanup() {
+        use agent_v1::ManagedDevicePhase;
+
+        for (phase, allowed) in [
+            (ManagedDevicePhase::Absent, true),
+            (ManagedDevicePhase::Idle, true),
+            (ManagedDevicePhase::RecoveryRequired, false),
+            (ManagedDevicePhase::Retiring, false),
+            (ManagedDevicePhase::InUse, false),
+        ] {
+            let mut response = recovery_state_response(agent_v1::AgentPhase::Clean);
+            let Some(agent_response::Payload::State(state)) = response.payload.as_mut() else {
+                unreachable!()
+            };
+            state.device = Some(agent_v1::ManagedDeviceStatus {
+                phase: phase as i32,
+                ..Default::default()
+            });
+            let (client, task) = scripted_recovery_client(vec![response]);
+            assert_eq!(catalogue_egress_allowed(&client).await, allowed);
+            assert!(matches!(
+                task.await.unwrap().as_slice(),
+                [agent_request::Payload::GetState(_)]
+            ));
+        }
     }
 
     #[test]
