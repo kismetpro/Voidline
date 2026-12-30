@@ -409,7 +409,9 @@ impl ProfileInput {
         // Reproduce the old spelling rules only when checking those records.
         let host = match self {
             Self::Import => host,
-            Self::Stored | Self::LegacyOpenVpn => host.trim_start_matches('[').trim_end_matches(']'),
+            Self::Stored | Self::LegacyOpenVpn => {
+                host.trim_start_matches('[').trim_end_matches(']')
+            }
         };
         Endpoint::parse(host, port, line)
     }

@@ -116,7 +116,10 @@ fn proxy_configuration_and_storage_preserve_secrets_and_immutable_selection() {
 #[test]
 fn only_ipv6_literals_accept_one_pair_of_endpoint_brackets() {
     let expected = Endpoint::parse("2001:db8::1", "443", 0).unwrap();
-    assert_eq!(Endpoint::parse("[2001:0db8::1]", "443", 0).unwrap(), expected);
+    assert_eq!(
+        Endpoint::parse("[2001:0db8::1]", "443", 0).unwrap(),
+        expected
+    );
     for host in [
         "[2001:db8::1",
         "2001:db8::1]",
@@ -130,7 +133,9 @@ fn only_ipv6_literals_accept_one_pair_of_endpoint_brackets() {
     let openvpn = ovpn("remote [proxy.example 443");
     assert!(ValidatedProfile::parse(ChainSource::OpenvpnCustom, &openvpn).is_err());
     let mut wireguard = wg("");
-    wireguard.configuration = wireguard.configuration.replace("vpn.example.org", "vpn.example.org]");
+    wireguard.configuration = wireguard
+        .configuration
+        .replace("vpn.example.org", "vpn.example.org]");
     assert!(ValidatedProfile::parse(ChainSource::WireguardCustom, &wireguard).is_err());
 }
 
