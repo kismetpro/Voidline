@@ -289,6 +289,13 @@ async fn wait_for_warp(
     deadline: Instant,
 ) -> Result<u32, TransportError> {
     loop {
+        // A ready session skips the select below. Apply the same stop order here.
+        if cancel.is_cancelled() {
+            return Err(TransportError::TunnelClosed);
+        }
+        if Instant::now() >= deadline {
+            return Err(failed(GateFailure::Transport));
+        }
         {
             let current = health.borrow_and_update();
             if let Some(session) = warp_session(&current) {
