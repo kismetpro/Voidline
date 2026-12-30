@@ -5259,7 +5259,8 @@ impl PacketSessionMapping {
             handles.agent_to_engine_event_handle,
             "agent_to_engine_event",
         );
-        let shutdown_event = OwnedHandle::from_wire(handles.shutdown_event_handle, "shutdown_event");
+        let shutdown_event =
+            OwnedHandle::from_wire(handles.shutdown_event_handle, "shutdown_event");
         if handles.layout_version != PACKET_RING_LAYOUT_VERSION {
             return Err(WindowsVpnError::PacketLayoutVersion(handles.layout_version));
         }
