@@ -133,17 +133,25 @@ pub fn parse_zero_trust_callback(
 
     let mut assertion = None;
     for (key, value) in callback.query_pairs() {
-        if key != "token" || assertion.is_some() || value.is_empty() {
+        let value = Zeroizing::new(value.into_owned());
+        if key != "token" || assertion.is_some() || value.trim().is_empty() {
             return Err(RegistrationError::InvalidZeroTrustCallback);
         }
-        assertion = Some(value.into_owned());
+        assertion = Some(value);
     }
     let assertion = assertion.ok_or(RegistrationError::InvalidZeroTrustCallback)?;
-    HeaderValue::from_str(&assertion).map_err(|_| RegistrationError::InvalidZeroTrustCallback)?;
+    access_assertion_header(&assertion)?;
     Ok(ZeroTrustCallback {
         organization,
-        assertion: Zeroizing::new(assertion),
+        assertion,
     })
+}
+
+fn access_assertion_header(assertion: &str) -> Result<HeaderValue, RegistrationError> {
+    let mut header = HeaderValue::from_str(assertion)
+        .map_err(|_| RegistrationError::InvalidZeroTrustCallback)?;
+    header.set_sensitive(true);
+    Ok(header)
 }
 
 #[derive(Debug, Clone)]
@@ -599,8 +607,7 @@ impl ConsumerRegistrationClient {
             RequestAuthentication::None => {}
             RequestAuthentication::Bearer(token) => request = request.bearer_auth(token),
             RequestAuthentication::AccessAssertion(assertion) => {
-                let assertion = HeaderValue::from_str(assertion)
-                    .map_err(|_| RegistrationError::InvalidZeroTrustCallback)?;
+                let assertion = access_assertion_header(assertion)?;
                 request = request.header("CF-Access-Jwt-Assertion", assertion);
             }
         }
@@ -1655,6 +1662,9 @@ mod tests {
         .unwrap();
         assert_eq!(callback.organization(), "example-team");
         assert!(!format!("{callback:?}").contains("secret-assertion"));
+        let header = access_assertion_header(callback.assertion()).unwrap();
+        assert!(header.is_sensitive());
+        assert!(!format!("{header:?}").contains("secret-assertion"));
 
         for invalid in [
             "https://example-team.cloudflareaccess.com/auth?token=x",
@@ -1665,6 +1675,7 @@ mod tests {
             "com.cloudflare.warp://example-team.cloudflareaccess.com/auth?token=x#fragment",
             "com.cloudflare.warp://example-team.cloudflareaccess.com/auth",
             "com.cloudflare.warp://example-team.cloudflareaccess.com/auth?token=",
+            "com.cloudflare.warp://example-team.cloudflareaccess.com/auth?token=%20%09",
             "com.cloudflare.warp://example-team.cloudflareaccess.com/auth?token=x&token=y",
             "com.cloudflare.warp://example-team.cloudflareaccess.com/auth?token=x&state=y",
         ] {
