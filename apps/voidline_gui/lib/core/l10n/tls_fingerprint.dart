@@ -1,7 +1,7 @@
 const kTlsFingerprintCatalogs = <String, Map<String, String>>{
   'en': {
     "masque_connections": "MASQUE multiplexed connections",
-    "masque_connections_help": "1–{max}, default 1. Changes reconnect.",
+    "masque_connections_help": "1–{max}, default {default}. Changes reconnect.",
     "masque_connections_unsupported":
         "Update Voidline to configure multiple MASQUE connections.",
     'device_p384': 'P-384 device key (experimental)',
@@ -20,7 +20,7 @@ const kTlsFingerprintCatalogs = <String, Map<String, String>>{
   },
   'zh_CN': {
     "masque_connections": "MASQUE 多路复用连接数",
-    "masque_connections_help": "1–{max}，默认 1；修改后重新连接。",
+    "masque_connections_help": "1–{max}，默认 {default}；修改后重新连接。",
     "masque_connections_unsupported": "请更新 Voidline 后配置多条 MASQUE 连接。",
     'device_p384': 'P-384 设备密钥（实验性）',
     'device_p384_help': '本次注册使用 P-384，默认使用 P-256。官方 WARP 客户端可能不兼容。',
@@ -34,7 +34,7 @@ const kTlsFingerprintCatalogs = <String, Map<String, String>>{
   },
   'zh_TW': {
     "masque_connections": "MASQUE 多工連線數",
-    "masque_connections_help": "1–{max}，預設 1；變更後重新連線。",
+    "masque_connections_help": "1–{max}，預設 {default}；變更後重新連線。",
     "masque_connections_unsupported": "請更新 Voidline 後設定多條 MASQUE 連線。",
     'device_p384': 'P-384 裝置金鑰（實驗性）',
     'device_p384_help': '本次註冊使用 P-384，預設為 P-256。官方 WARP 用戶端可能不相容。',
@@ -48,7 +48,7 @@ const kTlsFingerprintCatalogs = <String, Map<String, String>>{
   },
   'zh_HK': {
     "masque_connections": "MASQUE 多路複用連線數",
-    "masque_connections_help": "1–{max}，預設 1；變更後重新連線。",
+    "masque_connections_help": "1–{max}，預設 {default}；變更後重新連線。",
     "masque_connections_unsupported": "請更新 Voidline 後設定多條 MASQUE 連線。",
     'device_p384': 'P-384 裝置密鑰（實驗性）',
     'device_p384_help': '今次註冊使用 P-384，預設為 P-256。官方 WARP 客戶端可能不相容。',
@@ -62,7 +62,7 @@ const kTlsFingerprintCatalogs = <String, Map<String, String>>{
   },
   'ja': {
     "masque_connections": "MASQUE 多重化接続数",
-    "masque_connections_help": "1～{max}、既定値は 1。変更後に再接続します。",
+    "masque_connections_help": "1～{max}、既定値は {default}。変更後に再接続します。",
     "masque_connections_unsupported":
         "複数の MASQUE 接続を設定するには Voidline を更新してください。",
     'device_p384': 'P-384 デバイス鍵（試験的）',
@@ -79,7 +79,7 @@ const kTlsFingerprintCatalogs = <String, Map<String, String>>{
   },
   'ko': {
     "masque_connections": "MASQUE 다중화 연결 수",
-    "masque_connections_help": "1~{max}, 기본값 1. 변경하면 다시 연결합니다.",
+    "masque_connections_help": "1~{max}, 기본값 {default}. 변경하면 다시 연결합니다.",
     "masque_connections_unsupported": "여러 MASQUE 연결을 설정하려면 Voidline를 업데이트하세요.",
     'device_p384': 'P-384 기기 키(실험적)',
     'device_p384_help':
@@ -96,7 +96,7 @@ const kTlsFingerprintCatalogs = <String, Map<String, String>>{
   'es': {
     "masque_connections": "Conexiones multiplexadas MASQUE",
     "masque_connections_help":
-        "1–{max}, predeterminado: 1. Cambiar vuelve a conectar.",
+        "1–{max}, predeterminado: {default}. Cambiar vuelve a conectar.",
     "masque_connections_unsupported":
         "Actualiza Voidline para configurar varias conexiones MASQUE.",
     'device_p384': 'Clave de dispositivo P-384 (experimental)',
@@ -116,7 +116,7 @@ const kTlsFingerprintCatalogs = <String, Map<String, String>>{
   },
   'pt': {
     "masque_connections": "Conexões multiplexadas MASQUE",
-    "masque_connections_help": "1–{max}, padrão: 1. Alterar reconecta.",
+    "masque_connections_help": "1–{max}, padrão: {default}. Alterar reconecta.",
     "masque_connections_unsupported":
         "Atualize o Voidline para configurar várias conexões MASQUE.",
     'device_p384': 'Chave de dispositivo P-384 (experimental)',
@@ -135,7 +135,8 @@ const kTlsFingerprintCatalogs = <String, Map<String, String>>{
   },
   'fr': {
     "masque_connections": "Connexions multiplexées MASQUE",
-    "masque_connections_help": "1–{max}, défaut : 1. Modifier reconnecte.",
+    "masque_connections_help":
+        "1–{max}, défaut : {default}. Modifier reconnecte.",
     "masque_connections_unsupported":
         "Mettez Voidline à jour pour configurer plusieurs connexions MASQUE.",
     'device_p384': 'Clé d’appareil P-384 (expérimental)',
@@ -156,7 +157,7 @@ const kTlsFingerprintCatalogs = <String, Map<String, String>>{
   'nl': {
     "masque_connections": "Gemultiplexte MASQUE-verbindingen",
     "masque_connections_help":
-        "1–{max}, standaard 1. Wijzigen verbindt opnieuw.",
+        "1–{max}, standaard {default}. Wijzigen verbindt opnieuw.",
     "masque_connections_unsupported":
         "Werk Voidline bij om meerdere MASQUE-verbindingen in te stellen.",
     'device_p384': 'P-384-apparaatsleutel (experimenteel)',
@@ -177,7 +178,7 @@ const kTlsFingerprintCatalogs = <String, Map<String, String>>{
   'tr': {
     "masque_connections": "MASQUE çoklanmış bağlantı sayısı",
     "masque_connections_help":
-        "1–{max}, varsayılan 1. Değişiklik yeniden bağlar.",
+        "1–{max}, varsayılan {default}. Değişiklik yeniden bağlar.",
     "masque_connections_unsupported":
         "Birden fazla MASQUE bağlantısı ayarlamak için Voidline’yi güncelleyin.",
     'device_p384': 'P-384 cihaz anahtarı (deneysel)',
@@ -198,7 +199,7 @@ const kTlsFingerprintCatalogs = <String, Map<String, String>>{
   'ru': {
     "masque_connections": "Мультиплексированные соединения MASQUE",
     "masque_connections_help":
-        "1–{max}, по умолчанию 1. Изменение переподключает.",
+        "1–{max}, по умолчанию {default}. Изменение переподключает.",
     "masque_connections_unsupported":
         "Обновите Voidline, чтобы настроить несколько соединений MASQUE.",
     'device_p384': 'Ключ устройства P-384 (экспериментально)',
@@ -218,7 +219,7 @@ const kTlsFingerprintCatalogs = <String, Map<String, String>>{
   'fa': {
     "masque_connections": "تعداد اتصال‌های تسهیم‌شدهٔ MASQUE",
     "masque_connections_help":
-        "۱ تا {max}، پیش‌فرض ۱. تغییر باعث اتصال دوباره می‌شود.",
+        "۱ تا {max}، پیش‌فرض {default}. تغییر باعث اتصال دوباره می‌شود.",
     "masque_connections_unsupported":
         "برای تنظیم چند اتصال MASQUE، Voidline را به‌روز کنید.",
     'device_p384': 'کلید دستگاه P-384 (آزمایشی)',
@@ -238,7 +239,8 @@ const kTlsFingerprintCatalogs = <String, Map<String, String>>{
   },
   'ar': {
     "masque_connections": "عدد اتصالات MASQUE متعددة الإرسال",
-    "masque_connections_help": "1–{max}، الافتراضي 1. التغيير يعيد الاتصال.",
+    "masque_connections_help":
+        "1–{max}، الافتراضي {default}. التغيير يعيد الاتصال.",
     "masque_connections_unsupported": "حدّث Voidline لضبط عدة اتصالات MASQUE.",
     'device_p384': 'مفتاح جهاز P-384 (تجريبي)',
     'device_p384_help':
@@ -256,7 +258,7 @@ const kTlsFingerprintCatalogs = <String, Map<String, String>>{
   'de': {
     "masque_connections": "Multiplex-Verbindungen für MASQUE",
     "masque_connections_help":
-        "1–{max}, Standard: 1. Änderungen verbinden neu.",
+        "1–{max}, Standard: {default}. Änderungen verbinden neu.",
     "masque_connections_unsupported":
         "Voidline aktualisieren, um mehrere MASQUE-Verbindungen einzustellen.",
     'device_p384': 'P-384-Geräteschlüssel (experimentell)',
@@ -276,7 +278,8 @@ const kTlsFingerprintCatalogs = <String, Map<String, String>>{
   },
   'id': {
     "masque_connections": "Jumlah koneksi multipleks MASQUE",
-    "masque_connections_help": "1–{max}, bawaan 1. Perubahan menyambung ulang.",
+    "masque_connections_help":
+        "1–{max}, bawaan {default}. Perubahan menyambung ulang.",
     "masque_connections_unsupported":
         "Perbarui Voidline untuk mengatur beberapa koneksi MASQUE.",
     'device_p384': 'Kunci perangkat P-384 (eksperimental)',
@@ -297,7 +300,7 @@ const kTlsFingerprintCatalogs = <String, Map<String, String>>{
   'it': {
     "masque_connections": "Connessioni multiplexate MASQUE",
     "masque_connections_help":
-        "1–{max}, predefinito: 1. La modifica riconnette.",
+        "1–{max}, predefinito: {default}. La modifica riconnette.",
     "masque_connections_unsupported":
         "Aggiorna Voidline per configurare più connessioni MASQUE.",
     'device_p384': 'Chiave dispositivo P-384 (sperimentale)',
@@ -317,7 +320,8 @@ const kTlsFingerprintCatalogs = <String, Map<String, String>>{
   },
   'pl': {
     "masque_connections": "Multipleksowane połączenia MASQUE",
-    "masque_connections_help": "1–{max}, domyślnie 1. Zmiana łączy ponownie.",
+    "masque_connections_help":
+        "1–{max}, domyślnie {default}. Zmiana łączy ponownie.",
     "masque_connections_unsupported":
         "Zaktualizuj Voidline, aby skonfigurować wiele połączeń MASQUE.",
     'device_p384': 'Klucz urządzenia P-384 (eksperymentalny)',
@@ -337,7 +341,8 @@ const kTlsFingerprintCatalogs = <String, Map<String, String>>{
   },
   'th': {
     "masque_connections": "จำนวนการเชื่อมต่อมัลติเพล็กซ์ MASQUE",
-    "masque_connections_help": "1–{max} ค่าเริ่มต้น 1 เปลี่ยนแล้วเชื่อมต่อใหม่",
+    "masque_connections_help":
+        "1–{max} ค่าเริ่มต้น {default} เปลี่ยนแล้วเชื่อมต่อใหม่",
     "masque_connections_unsupported":
         "อัปเดต Voidline เพื่อตั้งค่าการเชื่อมต่อ MASQUE หลายรายการ",
     'device_p384': 'กุญแจอุปกรณ์ P-384 (ทดลอง)',
@@ -356,7 +361,8 @@ const kTlsFingerprintCatalogs = <String, Map<String, String>>{
   },
   'uk': {
     "masque_connections": "Мультиплексовані з’єднання MASQUE",
-    "masque_connections_help": "1–{max}, типово 1. Зміна перепідключає.",
+    "masque_connections_help":
+        "1–{max}, типово {default}. Зміна перепідключає.",
     "masque_connections_unsupported":
         "Оновіть Voidline, щоб налаштувати кілька з’єднань MASQUE.",
     'device_p384': 'Ключ пристрою P-384 (експериментально)',
@@ -376,7 +382,8 @@ const kTlsFingerprintCatalogs = <String, Map<String, String>>{
   },
   'vi': {
     "masque_connections": "Số kết nối ghép kênh MASQUE",
-    "masque_connections_help": "1–{max}, mặc định 1. Đổi sẽ kết nối lại.",
+    "masque_connections_help":
+        "1–{max}, mặc định {default}. Đổi sẽ kết nối lại.",
     "masque_connections_unsupported":
         "Cập nhật Voidline để thiết lập nhiều kết nối MASQUE.",
     'device_p384': 'Khóa thiết bị P-384 (thử nghiệm)',

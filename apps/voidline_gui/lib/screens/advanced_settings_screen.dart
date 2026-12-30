@@ -1266,7 +1266,11 @@ class _AdvancedSettingsScreenState extends State<AdvancedSettingsScreen> {
                       ? 'masque_connections_help'
                       : 'masque_connections_unsupported',
                 )
-                .replaceAll('{max}', _maxMasqueConnections.toString()),
+                .replaceAll('{max}', _maxMasqueConnections.toString())
+                .replaceAll(
+                  '{default}',
+                  VoidlineProfile.defaultMasqueConnections.toString(),
+                ),
           ),
         ],
       );

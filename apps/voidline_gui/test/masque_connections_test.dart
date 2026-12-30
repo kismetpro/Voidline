@@ -141,6 +141,7 @@ void main() {
   ) async {
     final app = await screen(tester);
     expect(tester.widget<TextFormField>(field()).controller!.text, '3');
+    expect(find.text('1–8, default 3. Changes reconnect.'), findsOneWidget);
     for (final invalid in ['0', '9', '100', '']) {
       await tester.enterText(field(), invalid);
       await tester.pumpAndSettle();
@@ -162,6 +163,7 @@ void main() {
 
   testWidgets('a lower advertised maximum remains enforced', (tester) async {
     final app = await screen(tester, maximum: 6);
+    expect(find.text('1–6, default 3. Changes reconnect.'), findsOneWidget);
     await tester.enterText(field(), '7');
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Apply changes'));
