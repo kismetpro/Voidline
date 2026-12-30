@@ -634,6 +634,8 @@ class ReleaseWorkflowPolicyTests(unittest.TestCase):
                 job = re.split(r"\n  [\w-]+:\n", job, maxsplit=1)[0]
                 self.assertIn("needs: release-gate", job)
                 if "uses: ./.github/workflows/linux.yml" in job:
+                    self.assertNotIn("secrets:", job)
+                    self.assertNotIn("secrets.", job)
                     continue
                 self.assertIn("environment: release-signing", job)
                 header, *steps = job.split("\n      - ")
@@ -661,6 +663,8 @@ class ReleaseWorkflowPolicyTests(unittest.TestCase):
         self.assertIn("uses: ./.github/workflows/linux.yml", linux)
         root = Path(__file__).resolve().parent.parent
         reusable = (root / ".github/workflows/linux.yml").read_text(encoding="utf-8")
+        self.assertNotIn("secrets:", reusable)
+        self.assertEqual(reusable.count("secrets."), 1)
         self.assertIn("environment: ${{ inputs.release && 'release-signing' || '' }}", reusable)
         self.assertIn("inputs.release && secrets.LINUX_SIGNING_KEY_BASE64 || ''", reusable)
         self.assertIn('bash tool/package_linux_build.sh "$RELEASE_BUILD"', reusable)

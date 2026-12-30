@@ -6,9 +6,6 @@ on:
       release:
         type: boolean
         default: false
-    secrets:
-      LINUX_SIGNING_KEY_BASE64:
-        required: false
 
 permissions:
   contents: read
@@ -24,6 +21,7 @@ jobs:
     if: ${{ !inputs.release || (github.repository == 'kismetpro/Voidline' && github.event_name == 'push' && github.ref_type == 'tag') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 180
+    # Resolve the signing key from the approved environment in the packaging step.
     environment: ${{ inputs.release && 'release-signing' || '' }}
     # Keep the baseline flags identical for Rust builds and later native fixtures.
     env:
