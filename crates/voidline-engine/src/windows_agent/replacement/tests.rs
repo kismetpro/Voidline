@@ -100,6 +100,11 @@ fn regional_handoff_preserves_warp_plan_and_requires_its_exact_guard() {
     assert!(!japan.vpn_chain && !japan.defer_network_configuration);
     profile.exit_region = None;
     profile.allow_lan = false;
+    profile.kill_switch = false;
+    let unguarded = replacement_plan(&profile, &identity, &api);
+    assert_agent_round_trip(&unguarded);
+    assert!(unguarded.split_dns && !unguarded.kill_switch);
+    profile.kill_switch = true;
     let warp = replacement_plan(&profile, &identity, &api);
     assert_agent_round_trip(&warp);
     assert!(warp.split_dns && warp.kill_switch);

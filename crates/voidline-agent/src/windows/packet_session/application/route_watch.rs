@@ -40,7 +40,7 @@ impl RouteWatch {
                 AF_UNSPEC,
                 Some(changed),
                 Arc::as_ptr(&context).cast(),
-                false,
+                0,
                 &raw mut handle,
             )
         };
