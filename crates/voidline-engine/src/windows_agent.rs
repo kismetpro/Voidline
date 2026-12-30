@@ -5242,21 +5242,26 @@ unsafe impl Sync for PacketSessionMapping {}
 
 impl PacketSessionMapping {
     fn attach(handles: PacketSessionHandles) -> Result<Self, WindowsVpnError> {
+        // The Agent has transferred all four handles. Take ownership of each
+        // before any early return, even if a sibling handle is missing.
+        let mapping = OwnedHandle::from_wire(handles.mapping_handle, "mapping");
+        let engine_to_agent_event = OwnedHandle::from_wire(
+            handles.engine_to_agent_event_handle,
+            "engine_to_agent_event",
+        );
+        let agent_to_engine_event = OwnedHandle::from_wire(
+            handles.agent_to_engine_event_handle,
+            "agent_to_engine_event",
+        );
+        let shutdown_event = OwnedHandle::from_wire(handles.shutdown_event_handle, "shutdown_event");
         if handles.layout_version != PACKET_RING_LAYOUT_VERSION {
             return Err(WindowsVpnError::PacketLayoutVersion(handles.layout_version));
         }
         let mapped_bytes = SharedPacketRing::mapped_bytes(handles.ring_capacity)?;
-        let mapping = OwnedHandle::from_wire(handles.mapping_handle, "mapping")?;
-        let engine_to_agent_event = OwnedHandle::from_wire(
-            handles.engine_to_agent_event_handle,
-            "engine_to_agent_event",
-        )?;
-        let agent_to_engine_event = OwnedHandle::from_wire(
-            handles.agent_to_engine_event_handle,
-            "agent_to_engine_event",
-        )?;
-        let shutdown_event =
-            OwnedHandle::from_wire(handles.shutdown_event_handle, "shutdown_event")?;
+        let mapping = mapping?;
+        let engine_to_agent_event = engine_to_agent_event?;
+        let agent_to_engine_event = agent_to_engine_event?;
+        let shutdown_event = shutdown_event?;
         // SAFETY: the authenticated Agent duplicated a live mapping handle into
         // this process and declared a size checked by the shared layout.
         let address = unsafe { MapViewOfFile(mapping.0, FILE_MAP_ALL_ACCESS, 0, 0, mapped_bytes) };
@@ -5659,6 +5664,36 @@ mod tests {
     };
 
     use tokio::net::windows::named_pipe::ServerOptions;
+
+    #[test]
+    fn rejected_packet_mapping_releases_later_handles() {
+        use windows_sys::Win32::System::Threading::{CreateEventW, EVENT_MODIFY_STATE, OpenEventW};
+
+        for (layout_version, ring_capacity) in [
+            (PACKET_RING_LAYOUT_VERSION + 1, DEFAULT_PACKET_RING_CAPACITY),
+            (PACKET_RING_LAYOUT_VERSION, 0),
+            (PACKET_RING_LAYOUT_VERSION, DEFAULT_PACKET_RING_CAPACITY),
+        ] {
+            let name = wide(&format!("Voidline-test-{}", Uuid::new_v4()));
+            // SAFETY: the name is unique and NUL-terminated. The sole handle
+            // is transferred to attach, just as in a packet-session response.
+            let event = unsafe { CreateEventW(ptr::null(), 1, 0, name.as_ptr()) };
+            assert!(!event.is_null());
+            let handles = PacketSessionHandles {
+                shutdown_event_handle: event as usize as u64,
+                layout_version,
+                ring_capacity,
+                ..Default::default()
+            };
+            assert!(PacketSessionMapping::attach(handles).is_err());
+            // SAFETY: the name is still live. Reopening by name avoids
+            // mistaking a recycled numeric handle for the original event.
+            let reopened = OwnedHandle(unsafe { OpenEventW(EVENT_MODIFY_STATE, 0, name.as_ptr()) });
+            let error = io::Error::last_os_error();
+            assert!(reopened.0.is_null());
+            assert_eq!(error.raw_os_error(), Some(ERROR_FILE_NOT_FOUND as i32));
+        }
+    }
 
     // Anonymous memory and events only: no Agent, Wintun DLL or network mutation.
     pub(super) fn packet_mapping_fixture() -> Arc<PacketSessionMapping> {
