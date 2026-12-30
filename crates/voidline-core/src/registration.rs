@@ -442,7 +442,7 @@ impl ConsumerRegistrationClient {
         options: &RegistrationOptions,
         license_key: &str,
     ) -> Result<WarpIdentity, RegistrationError> {
-        validate_license_key(license_key)?;
+        let license_key = validate_license_key(license_key)?;
         let identity = self.register(options).await?;
         self.bind_license(&identity, license_key).await?;
         let access_token = identity.access_token().to_owned();
@@ -502,7 +502,7 @@ impl ConsumerRegistrationClient {
         identity: &WarpIdentity,
         license_key: &str,
     ) -> Result<(), RegistrationError> {
-        validate_license_key(license_key)?;
+        let license_key = validate_license_key(license_key)?;
         self.send_empty(
             Method::PUT,
             self.account_url(identity.device_id())?,
@@ -942,7 +942,7 @@ fn registration_path(device_id: &str) -> Result<String, RegistrationError> {
     Ok(url.path().to_owned())
 }
 
-fn validate_license_key(license_key: &str) -> Result<(), RegistrationError> {
+fn validate_license_key(license_key: &str) -> Result<&str, RegistrationError> {
     let value = license_key.trim();
     let valid = value.len() == 26
         && value.as_bytes().get(8) == Some(&b'-')
@@ -952,7 +952,7 @@ fn validate_license_key(license_key: &str) -> Result<(), RegistrationError> {
             .enumerate()
             .all(|(index, byte)| matches!(index, 8 | 17) || byte.is_ascii_alphanumeric());
     if valid {
-        Ok(())
+        Ok(value)
     } else {
         Err(RegistrationError::InvalidLicenseKey)
     }
@@ -1360,7 +1360,7 @@ mod tests {
                         terms_accepted: true,
                         ..RegistrationOptions::default()
                     },
-                    "12345678-abcdefgh-ABCDEFGH",
+                    " 12345678-abcdefgh-ABCDEFGH\r\n",
                 )
                 .await
                 .unwrap();
@@ -1373,6 +1373,11 @@ mod tests {
             );
             let primary_requests = primary_server.await.unwrap();
             let fallback_requests = fallback_server.await.unwrap();
+            for binding in [&primary_requests[2], &fallback_requests[2]] {
+                let body = binding.split_once("\r\n\r\n").unwrap().1;
+                let json: serde_json::Value = serde_json::from_str(body).unwrap();
+                assert_eq!(json["license"], "12345678-abcdefgh-ABCDEFGH");
+            }
             for ((primary, fallback), path) in
                 primary_requests.iter().zip(&fallback_requests).zip([
                     "POST /v0a4471/reg ",
