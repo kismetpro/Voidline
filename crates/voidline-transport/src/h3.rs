@@ -1641,13 +1641,7 @@ fn process_http3_events(
                     Ok(0) => break,
                     Ok(length) => {
                         if Some(stream_id) == request_stream_id {
-                            if control.buffer.len().saturating_add(length)
-                                > MAX_CAPSULE_PAYLOAD + 16
-                            {
-                                return Err(TransportError::CapsuleTooLarge);
-                            }
-                            control.buffer.extend_from_slice(&body[..length]);
-                            control.drain()?;
+                            receive_control_body(control, &body[..length])?;
                         }
                     }
                     Err(quiche::h3::Error::Done) => break,
@@ -1684,6 +1678,25 @@ fn process_http3_events(
                 )));
             }
         }
+    }
+    Ok(())
+}
+
+fn receive_control_body(
+    control: &mut ConnectIpControlPlane,
+    mut data: &[u8],
+) -> Result<(), TransportError> {
+    // A read may finish a maximum-size capsule and start the next one. Drain
+    // complete capsules before charging the remaining bytes to the buffer.
+    while !data.is_empty() {
+        let room = (MAX_CAPSULE_PAYLOAD + 16).saturating_sub(control.buffer.len());
+        if room == 0 {
+            return Err(TransportError::CapsuleTooLarge);
+        }
+        let (prefix, rest) = data.split_at(room.min(data.len()));
+        control.buffer.extend_from_slice(prefix);
+        control.drain()?;
+        data = rest;
     }
     Ok(())
 }
@@ -2983,6 +2996,44 @@ pub(crate) mod tests {
             .await
             .expect("dropping the wait future did not abort the old actor")
             .unwrap();
+    }
+
+    #[test]
+    fn maximum_control_capsule_tail_and_assignment_can_share_a_read() {
+        use voidline_protocol::{AddressAssign, ConnectIpCapsule, IpPrefix};
+
+        let prefix = IpPrefix {
+            request_id: 0,
+            address: "2001:db8::1".parse().unwrap(),
+            prefix_len: 128,
+        };
+        let assignment = ConnectIpCapsule::AddressAssign(AddressAssign {
+            addresses: vec![prefix.clone()],
+        })
+        .encode()
+        .unwrap();
+        let mut wire = vec![0x3f]; // Unknown capsule, ignored after decoding.
+        encode_varint(MAX_CAPSULE_PAYLOAD as u64, &mut wire).unwrap();
+        wire.resize(wire.len() + MAX_CAPSULE_PAYLOAD, 0);
+        wire.extend_from_slice(&assignment);
+
+        let (tx, rx) = watch::channel(PeerNetworkState::default());
+        let mut control = ConnectIpControlPlane::new(tx);
+        for chunk in wire.chunks(4_096) {
+            receive_control_body(&mut control, chunk).unwrap();
+        }
+        assert!(control.buffer.is_empty());
+        assert_eq!(rx.borrow().assigned_addresses, vec![prefix]);
+    }
+
+    #[test]
+    fn oversized_control_capsule_is_rejected_at_the_header() {
+        let (tx, _rx) = watch::channel(PeerNetworkState::default());
+        let mut control = ConnectIpControlPlane::new(tx);
+        let mut header = vec![0x3f];
+        encode_varint(MAX_CAPSULE_PAYLOAD as u64 + 1, &mut header).unwrap();
+        receive_control_body(&mut control, &header[..2]).unwrap();
+        assert!(receive_control_body(&mut control, &header[2..]).is_err());
     }
 
     #[test]
