@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::sync::Semaphore;
-use tokio::time::{Instant, timeout_at};
+use tokio::time::{Instant, sleep_until};
 use tokio_util::sync::CancellationToken;
 
 use crate::tcp::{DialError, FlowClass, TcpDialer, TcpStream, TcpTarget};
@@ -220,9 +220,13 @@ impl StreamDns {
             }
             Ok(response)
         };
+        // A newly available slot can wake a query after its deadline. Poll
+        // cancellation and expiry before taking a pooled stream or dialing.
         let result = tokio::select! {
+            biased;
             _ = self.cancellation.cancelled() => Err(DialError::Cancelled),
-            result = timeout_at(deadline, work) => result.unwrap_or(Err(DialError::Timeout)),
+            _ = sleep_until(deadline) => Err(DialError::Timeout),
+            result = work => result,
         };
         observation.record(&result);
         result
@@ -478,6 +482,33 @@ mod tests {
         assert_eq!(dns.admitted.available_permits(), 80);
         assert_eq!(dns.operations.available_permits(), 16);
         cancel.cancel();
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_expired_queued_query_never_starts_a_dial() {
+        let dialer = Arc::new(MemoryDialer::default());
+        let dns = pool(dialer.clone(), CancellationToken::new());
+        let held = dns.operations.acquire_many(16).await.unwrap();
+        let request = query();
+        let server = "192.0.2.53:53".parse().unwrap();
+        let deadline = Instant::now() + DNS_TIMEOUT;
+        let mut operation = Box::pin(dns.query(server, &request, deadline));
+        tokio::select! {
+            biased;
+            _ = &mut operation => panic!("query completed while all slots were held"),
+            _ = std::future::ready(()) => {}
+        }
+        assert_eq!(dns.admitted.available_permits(), 79);
+        // Resume the query only once both the timer and a slot are ready.
+        tokio::time::sleep(DNS_TIMEOUT + Duration::from_millis(1)).await;
+        drop(held);
+        assert_eq!(operation.await, Err(DialError::Timeout));
+        assert!(dialer.targets.lock().unwrap().is_empty());
+        assert_eq!(dns.admitted.available_permits(), 80);
+        assert_eq!(dns.operations.available_permits(), 16);
+        let snapshot = dns.metrics.snapshot();
+        assert_eq!(snapshot.dns_failures, 1);
+        assert_eq!(snapshot.dns_timeouts, 1);
     }
 
     #[tokio::test(start_paused = true)]
