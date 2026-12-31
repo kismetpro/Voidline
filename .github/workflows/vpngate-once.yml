@@ -9,7 +9,7 @@ jobs:
   download:
     if: github.repository == 'kismetpro/Voidline'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -17,26 +17,11 @@ jobs:
       - uses: ./.github/actions/setup-rust
         with:
           scope: public-csv
-          cache: 'false'
-      - name: Compare verified HTTPS responses without retaining bodies
+      - name: Validate official profiles and simulate same-country selection without dialing
         run: |
           set -euo pipefail
-          for coding in 'br, gzip;q=0.8' identity gzip; do
-            curl --silent --show-error --max-time 15 --max-filesize 16777216 \
-              --proto '=https' -H "Accept-Encoding: $coding" -o /dev/null \
-              -w "$coding http=%{http_version} status=%{response_code} tls_verify=%{ssl_verify_result} bytes=%{size_download} encoding=%header{content-encoding}\\n" \
-              https://www.vpngate.net/api/iphone/ || true
-          done
-          openssl s_client -connect www.vpngate.net:443 -servername www.vpngate.net -verify_hostname www.vpngate.net -verify_return_error -brief </dev/null || true
-      - name: Isolate the official CSV and report TLS or status errors
-        env:
-          CARGO_PROFILE_DEV_DEBUG: '0'
-        run: |
-          set -euo pipefail
-          sed -i '/fn request_error(error: reqwest::Error)/a\    eprintln!("Transport: {error:?}");' crates/voidline-core/src/vpngate/download.rs
-          sed -i '/if response.status() != reqwest::StatusCode::OK/i\        eprintln!("Status: {} {:?}", response.status(), response.version());' crates/voidline-core/src/vpngate/download.rs
-          mkdir -p crates/voidline-core/examples
-          cat > crates/voidline-core/examples/official_once.rs <<'RUST'
+          mkdir -p crates/voidline-transport/examples
+          cat > crates/voidline-transport/examples/official_once.rs <<'RUST'
           use async_trait::async_trait;
           use std::sync::{Arc, atomic::{AtomicBool, Ordering}};
           use tokio_util::sync::CancellationToken;
@@ -48,7 +33,7 @@ jobs:
                   if url != OFFICIAL_URL || self.0.swap(true, Ordering::SeqCst) {
                       return Err(DirectoryError::Request);
                   }
-                  let body = DirectCatalogueHttp::new()?.get(OFFICIAL_URL, cancel).await?;
+                  let body = voidline_transport::DirectGateHttp::new()?.get(OFFICIAL_URL, cancel).await?;
                   println!("Official CSV bytes={}", body.len());
                   Ok(body)
               }
@@ -81,7 +66,22 @@ jobs:
               println!("Accepted profiles={} countries={} distinct_ips={} multi_candidate_countries={}", page.total, groups, ips, switches);
               assert!(groups > 0 && switches > 0);
               assert!(page.countries.iter().all(|c| c.verified_count == 0));
+              let mut simulated = 0;
+              for group in page.countries.iter().filter(|c| c.candidate_count > 1) {
+                  let target = country::CountryTarget {
+                      country: group.country_code.clone().unwrap(),
+                      data_plane: voidline_core::DataPlaneMode::ConnectIp,
+                      history: Default::default(),
+                  };
+                  let mut round = country::CountryRound::new(target.clone(), store.clone(), only.clone());
+                  let first = round.next(&token).await?.0;
+                  target.history.failed(&first);
+                  let second = round.next(&token).await?.0;
+                  assert!(first.ip != second.ip && first.country_code == group.country_code && second.country_code == group.country_code);
+                  simulated += 1;
+              }
+              println!("Simulated same-country replacements={simulated}; volunteer connections=0");
               Ok(())
           }
           RUST
-          cargo run --locked -p voidline-core --example official_once
+          cargo run --locked -p voidline-transport --example official_once
