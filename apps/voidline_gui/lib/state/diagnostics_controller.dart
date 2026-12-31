@@ -60,7 +60,8 @@ class DiagnosticsController extends ChangeNotifier {
 
   /// A run that has not already been asked to stop.
   bool get canCancel =>
-      isActive || state == DiagnosticsControllerState.starting;
+      state != DiagnosticsControllerState.cancelling &&
+      (isActive || state == DiagnosticsControllerState.starting);
   DiagnosticMode? get requestedMode => _requestedMode;
 
   /// Visibility controls readback only; an explicit probe or export keeps ownership.
@@ -154,7 +155,7 @@ class DiagnosticsController extends ChangeNotifier {
         // once this request settles, at the normal recovery cadence.
         _scheduleConflictRestore();
       }
-    } on EngineException catch (error) {
+    } on Object catch (error) {
       if (!silent &&
           !_disposed &&
           _observationVisible &&
@@ -171,7 +172,8 @@ class DiagnosticsController extends ChangeNotifier {
   }
 
   Future<void> start(DiagnosticMode mode) async {
-    if (_resetting ||
+    if (_disposed ||
+        _resetting ||
         _startRequestInFlight ||
         state == DiagnosticsControllerState.starting ||
         state == DiagnosticsControllerState.cancelling ||
@@ -218,7 +220,7 @@ class DiagnosticsController extends ChangeNotifier {
       _cancelRequestedDuringStart = false;
       _applySession(started);
       unawaited(loadTimeline(silent: true));
-    } on EngineException catch (error) {
+    } on Object catch (error) {
       if (_disposed || generation != _operationGeneration) {
         return;
       }
@@ -236,7 +238,7 @@ class DiagnosticsController extends ChangeNotifier {
   }
 
   Future<void> cancel() async {
-    if (_resetting) return;
+    if (_disposed || _resetting || !canCancel) return;
     if (_startRequestInFlight) {
       _cancelRequestedDuringStart = true;
       state = DiagnosticsControllerState.cancelling;
@@ -244,7 +246,6 @@ class DiagnosticsController extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    if (state == DiagnosticsControllerState.cancelling) return;
     final current = session;
     if (current == null || !current.isActive) {
       return;
@@ -271,7 +272,7 @@ class DiagnosticsController extends ChangeNotifier {
       if (!stillActive()) return;
       _applySession(cancelling);
       _startActiveRefresh();
-    } on EngineException catch (error) {
+    } on Object catch (error) {
       if (!stillActive()) return;
       lastError = userFacingError(resolveStrings(), error);
       state = DiagnosticsControllerState.failed;
@@ -511,6 +512,14 @@ class DiagnosticsController extends ChangeNotifier {
   void _applySession(DiagnosticSession next) {
     final current = session;
     if (current != null && _olderSession(next, current)) return;
+    // Progress already queued by the worker can arrive while Cancel is in
+    // flight. Only its acknowledgement or a terminal state settles that run.
+    if (state == DiagnosticsControllerState.cancelling &&
+        current?.sessionId == next.sessionId &&
+        next.isActive &&
+        next.state != DiagnosticSessionState.cancelling) {
+      return;
+    }
     _sessionVersion++;
     _requestedMode = null;
     session = next;
@@ -581,6 +590,12 @@ bool _olderSession(DiagnosticSession next, DiagnosticSession previous) {
   if (next.sessionId != previous.sessionId) return false;
   if (!previous.isActive && next.isActive) return true;
   final previousRevision = previous.revision;
+  if (previousRevision == null && next.revision == null && next.isActive) {
+    // Android snapshots have no revision. A delayed read or start event
+    // must not rewind progress for the same session.
+    return next.state != DiagnosticSessionState.cancelling &&
+        next.progressPercent < previous.progressPercent;
+  }
   return previousRevision != null &&
       (next.revision == null || next.revision! < previousRevision);
 }
