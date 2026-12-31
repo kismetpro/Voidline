@@ -141,7 +141,7 @@ flowchart LR
 
 ## 다운로드
 
-**v0.0.3(개발 중)** — 홈에서 업로드와 다운로드 그래프를 함께 보고 출구를 선택하거나 업데이트를 시작할 수 있습니다. 연결을 끊으면 대기 중인 연결 요청도 취소됩니다.
+**v0.0.4** — 홈에서 업로드와 다운로드 그래프를 함께 보고 출구를 선택하거나 업데이트를 시작할 수 있습니다. 연결을 끊으면 대기 중인 연결 요청도 취소됩니다.
 
 | 플랫폼 | 최소 OS | 패키지 |
 | --- | --- | --- |
@@ -159,7 +159,7 @@ Windows x64에는 **x86-64-v2**를 지원하는 CPU가 필요하며, ARM64 Windo
 >
 > **경고를 우회하지 마세요.** 1.0 이전 Windows, macOS, Android 패키지는 프로젝트에서 관리하는 고정된 자체 서명 인증서를 사용합니다. Windows에는 알 수 없는 게시자 경고가 나타날 수 있고, macOS DMG는 Apple 공증을 받지 않았으며, Android 패키지는 Google Play 밖에서 설치합니다. 경고를 우회하려고 백신, Gatekeeper 또는 방화벽을 끄거나 비공식 패키지에 포함된 인증서를 가져오지 마세요.
 
-- Voidline v0.0.2와 v0.0.3은 모두 구성 스키마 31을 사용합니다. 업그레이드 전에 설정과 자격 증명을 백업하세요. [구성 호환성](docs/INSTALLATION.md#configuration-compatibility-when-upgrading)을 참고하세요.
+- Voidline v0.0.2와 v0.0.4은 모두 구성 스키마 31을 사용합니다. 업그레이드 전에 설정과 자격 증명을 백업하세요. [구성 호환성](docs/INSTALLATION.md#configuration-compatibility-when-upgrading)을 참고하세요.
 - **Linux:** AppImage에서 처음 VPN을 설정할 때 관리자 승인으로 백그라운드 서비스를 설치합니다. 인증 정보에는 잠금 해제된 Secret Service 키링이 필요합니다. GNOME/KDE, X11/Wayland, 복구 및 테스트 범위는 [Linux 데스크톱 가이드](docs/LINUX_DESKTOP.md)를 참고하세요.
 - **업데이트**는 다운로드 전에 확인이 필요하며, 플랫폼 설치 프로그램으로 설치합니다. 사용자 확인 없이 자동으로 설치하지 않습니다.
 - 업그레이드, 제거, 복구, Android 개발자 인증에 관한 설명은 [설치 및 제거](docs/INSTALLATION.md)를, 공식 서명에 사용하는 인증서 정보는 [코드 서명](docs/CODE_SIGNING.md)을 참고하세요.

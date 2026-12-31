@@ -83,7 +83,7 @@ or automatically retry a partial/uncertain approval. `release-publish` remains
 an independent approval after exact-candidate verification. See
 [batch signing reviews](RELEASE.md#batch-the-signing-review).
 
-For Voidline v0.0.3, retain the Windows and Android identities, the Linux key
+For Voidline v0.0.4, retain the Windows and Android identities, the Linux key
 and the pinned macOS project certificate from Voidline v0.0.2. Before approving
 signing, confirm the live environment protection
 settings, the public certificate fingerprints, the checked-in Linux public

@@ -7,11 +7,11 @@ Download packages from this repository's
 
 These instructions cover Voidline. Use the notes and filenames from the release
 you downloaded. The v0.0.2 release includes Windows, Linux, macOS and Android
-packages. Voidline v0.0.3 uses the same configuration schema.
+packages. Voidline v0.0.4 uses the same configuration schema.
 
 ### Configuration compatibility when upgrading
 
-Voidline v0.0.2 and v0.0.3 use schema 31, including connection scenes,
+Voidline v0.0.2 and v0.0.4 use schema 31, including connection scenes,
 endpoint subscriptions and the VPN Gate country selection. An upgrade between
 these versions keeps the schema version. The upstream client's version numbers
 follow a separate release sequence.
@@ -154,7 +154,7 @@ the manual release workflow on main. Use the manifest and platform signature
 checks above for that version. [v0.0.2 build](https://github.com/kismetpro/Voidline/actions/runs/52023085561)
 
 ```powershell
-$tag = 'v0.0.3'  # Replace with the published tag for this package.
+$tag = 'v0.0.4'  # Replace with the published tag for this package.
 $package = ".\voidline-$tag-windows-x64-v2.exe"
 gh attestation verify $package --repo kismetpro/Voidline --source-ref "refs/tags/$tag" --signer-workflow kismetpro/Voidline/.github/workflows/release.yml
 if ($LASTEXITCODE -ne 0) { throw 'Build provenance verification failed.' }

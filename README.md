@@ -71,7 +71,7 @@
 - **Save a setup.** Switch accounts, endpoints and chain settings with [scenes](docs/SCENARIOS.md). Import [endpoint subscriptions](docs/ENDPOINT_SUBSCRIPTIONS.md) for Free, WARP+ or Zero Trust accounts and compare handshake times.
 - **Check connection quality.** See traffic on Home and inspect latency, packet loss and 60-second trends in Network Quality. Deep checks ask for confirmation before sending requests.
 
-### Changes in v0.0.3
+### Changes in v0.0.4
 
 - **Home** shows upload and download activity together. You can switch chain nodes, pick a regional helper and start an update from the same screen.
 - **Disconnect** cancels queued attempts during startup. Android checks the final connection state if it misses the last notification.
@@ -143,7 +143,7 @@ flowchart LR
 
 ## Download
 
-This guide covers **v0.0.3**. Check the [latest published release](https://github.com/kismetpro/Voidline/releases/latest) for the available version, installers and verification files.
+This guide covers **v0.0.4**. Check the [latest published release](https://github.com/kismetpro/Voidline/releases/latest) for the available version, installers and verification files.
 
 | Platform | Minimum system | Package |
 | --- | --- | --- |
@@ -161,7 +161,7 @@ Windows x64 requires a CPU supporting **x86-64-v2**; ARM64 Windows uses the nati
 >
 > **Never bypass a warning.** Pre-1.0 Windows, macOS and Android packages use fixed, project-controlled self-signed certificates: Windows may show an unknown-publisher warning, macOS DMGs are not notarized by Apple, and Android packages are installed outside Google Play. Do not disable antivirus, Gatekeeper or the firewall, or import certificates from unofficial packages, to bypass a warning.
 
-- Voidline v0.0.2 and v0.0.3 both use configuration schema 31. Back up your settings and credentials before upgrading. See [configuration compatibility](docs/INSTALLATION.md#configuration-compatibility-when-upgrading).
+- Voidline v0.0.2 and v0.0.4 both use configuration schema 31. Back up your settings and credentials before upgrading. See [configuration compatibility](docs/INSTALLATION.md#configuration-compatibility-when-upgrading).
 - **Linux:** RPM/deb installation enables `voidline-agent.service` once. Start TUN from your desktop account without entering a sudo password. Installing the AppImage service still requires administrator approval. This Linux package uses separate paths and credentials from the upstream client; see [migration and setup](docs/LINUX_DESKTOP.md#install-and-start). Credentials require an unlocked Secret Service keyring.
 - **Updates** require confirmation before downloading and use the platform installer; there is no unattended installation.
 - [Installation and removal](docs/INSTALLATION.md) covers upgrades, uninstall, recovery and Android developer verification; [Code signing](docs/CODE_SIGNING.md) lists the official identities.

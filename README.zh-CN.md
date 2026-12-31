@@ -141,7 +141,7 @@ flowchart LR
 
 ## 下载
 
-**v0.0.3（开发中）** — 首页同时显示上传和下载曲线，可直接选择出口或发起更新。断开连接时，排队中的连接请求也会取消。
+**v0.0.4** — 首页同时显示上传和下载曲线，可直接选择出口或发起更新。断开连接时，排队中的连接请求也会取消。
 
 | 平台 | 最低系统 | 安装包 |
 | --- | --- | --- |
@@ -159,7 +159,7 @@ Windows x64 需要支持 **x86-64-v2** 的 CPU；ARM64 Windows 使用原生 ARM6
 >
 > **不要绕过安全警告。** 1.0 之前的 Windows、macOS 和 Android 安装包均使用项目自行管理的固定自签名证书：Windows 可能显示“未知发布者”警告，macOS DMG 未经 Apple 公证，Android 安装包也不通过 Google Play 分发。请勿通过关闭杀毒软件、Gatekeeper、防火墙或导入非官方安装包证书来绕过警告。
 
-- Voidline v0.0.2 与 v0.0.3 均使用配置 schema 31。升级前请备份设置和凭据，详见[配置兼容性](docs/INSTALLATION.md#configuration-compatibility-when-upgrading)。
+- Voidline v0.0.2 与 v0.0.4 均使用配置 schema 31。升级前请备份设置和凭据，详见[配置兼容性](docs/INSTALLATION.md#configuration-compatibility-when-upgrading)。
 - **Linux：** 安装 RPM / deb 时会启用 `voidline-agent.service`，之后普通用户可直接开启 TUN，无需每次输入 sudo 密码。AppImage 首次安装后台服务仍需管理员授权。此版本使用独立的 `voidline` 包和配置目录，不覆盖上游客户端，旧账号需手动导入。凭据依赖已解锁的 Secret Service 钥匙串。参阅 [Linux 桌面指南](docs/LINUX_DESKTOP.md#install-and-start)。
 - **更新**下载需要用户确认，安装通过平台安装程序完成，不会未经确认自动安装。
 - 升级、卸载、恢复及 Android 开发者验证说明见[安装指南](docs/INSTALLATION.md)，官方签名身份见[代码签名策略](docs/CODE_SIGNING.md)。
