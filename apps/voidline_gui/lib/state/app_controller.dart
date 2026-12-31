@@ -616,37 +616,40 @@ class AppController extends ChangeNotifier {
     final previous = before?.profileId;
     final current = after?.profileId;
     if (previous == current) return;
-    final choices = _chainChoices();
-    // The settings hold the current one again.
-    var changed = choices.remove(current) != null;
-    if (previous != null &&
-        (before!.endpointOverride != null || before.protonServerId != null)) {
-      choices.remove(previous);
-      choices[previous] = before.copyWith(enabled: false);
-      if (choices.length > 16) choices.remove(choices.keys.first);
-      changed = true;
-    }
-    if (!changed) return;
-    final encoded = jsonEncode({
-      for (final MapEntry(:key, :value) in choices.entries) key: value.toMap(),
-    });
     try {
-      await _writePreference(
-        (preferences) => preferences.setString(_chainChoicesKey, encoded),
-      );
+      await _writePreference((preferences) async {
+        final choices = _chainChoices();
+        // The settings hold the current one again.
+        var changed = choices.remove(current) != null;
+        if (previous != null &&
+            (before!.endpointOverride != null ||
+                before.protonServerId != null)) {
+          choices.remove(previous);
+          choices[previous] = before.copyWith(enabled: false);
+          if (choices.length > 16) choices.remove(choices.keys.first);
+          changed = true;
+        }
+        if (!changed) return true;
+        final encoded = jsonEncode({
+          for (final entry in choices.entries) entry.key: entry.value.toMap(),
+        });
+        return preferences.setString(_chainChoicesKey, encoded);
+      });
     } on Object {
       // The chain itself is saved; only this convenience is lost.
     }
   }
 
   Future<void> _rememberRegion(String code) async {
-    final recent = recentRegions;
-    if (recent.isNotEmpty && recent.first == code) return;
-    final next = [code, ...recent.where((c) => c != code)].take(5).toList();
     try {
-      await _writePreference(
-        (preferences) => preferences.setStringList(_recentRegionsKey, next),
-      );
+      // Two verified exits can arrive before the first write completes.
+      // Read the list inside the same queue that commits the new order.
+      await _writePreference((preferences) async {
+        final recent = recentRegions;
+        if (recent.isNotEmpty && recent.first == code) return true;
+        final next = [code, ...recent.where((c) => c != code)].take(5).toList();
+        return preferences.setStringList(_recentRegionsKey, next);
+      });
     } on Object {
       // History is a convenience; the selection itself is already saved.
     }

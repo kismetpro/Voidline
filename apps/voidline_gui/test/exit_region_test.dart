@@ -1761,6 +1761,36 @@ void main() {
       variant: TargetPlatformVariant.only(TargetPlatform.macOS),
     );
 
+    testWidgets('queued Smart exits keep the last five verified countries', (
+      tester,
+    ) async {
+      final app = await home(tester, _Engine());
+      var sequence = 0;
+      for (final code in ['JP', 'DE', 'US', 'CA', 'GB', 'US', 'FR']) {
+        app.networkSettings.accept(
+          NetworkSettingsState(
+            sourceEpoch: 'regions',
+            sequence: ++sequence,
+            appliedProfile: app.activeProfile.copyWith(
+              exitRegion: ExitRegionSettings(country: code),
+            ),
+          ),
+        );
+        app.snapshot = EngineSnapshot(
+          phase: ConnectionPhase.connected,
+          region: RegionStatus(
+            targetCountry: code,
+            verifiedCountry: code,
+            source: 'tor',
+            attempts: 1,
+            maxAttempts: 5,
+          ),
+        );
+      }
+      await tester.pumpAndSettle();
+      expect(app.recentRegions, ['FR', 'US', 'GB', 'CA', 'DE']);
+    });
+
     testWidgets(
       'verified Smart exits become recent choices and Ctrl+L opens the picker',
       (tester) async {
@@ -1878,6 +1908,7 @@ void main() {
           {...valid, 'attempts': 6},
           {...valid, 'max_attempts': 0},
           {...valid, 'deadline_unix_ms': -1},
+          {...valid, 'deadline_unix_ms': 8640000000000001},
           {...valid, 'searching': 'yes'},
           {
             ...valid,
