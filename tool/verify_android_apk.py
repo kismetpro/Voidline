@@ -12,6 +12,7 @@ from pathlib import Path
 
 ABI_MACHINES = {"armeabi-v7a": (1, 40), "arm64-v8a": (2, 183), "x86_64": (2, 62)}
 REQUIRED_LIBRARIES = {"libapp.so", "libflutter.so", "libvoidline_android.so"}
+RELEASE_PACKAGE = "io.github.kismetpro.voidline"
 
 
 def verify_no_dependency_info(apk: Path, central_directory: int) -> None:
@@ -135,11 +136,12 @@ def verify_zip(apk: Path, expected_abis: set[str]) -> None:
 
 
 def verify_manifest(text: str, expected_version_code: int) -> None:
-    """Require the application attribute, not a similarly named child attribute."""
+    """Check the release identity and version on the manifest and native libs on application."""
     if not 1 <= expected_version_code <= 2**31 - 1:
         raise ValueError("Expected APK versionCode must be a positive 32-bit integer")
     manifest_indent: int | None = None
     manifests = 0
+    packages: list[str] = []
     version_codes: list[int] = []
     application_indent: int | None = None
     values: list[str] = []
@@ -158,6 +160,8 @@ def verify_manifest(text: str, expected_version_code: int) -> None:
                 application_indent = indent
                 applications += 1
         if manifest_indent is not None and indent == manifest_indent + 2:
+            if line.lstrip().startswith("A: package="):
+                packages.append(line.strip().removeprefix("A: package="))
             attribute = re.fullmatch(
                 r"\s*A: (?:android|http://schemas\.android\.com/apk/res/android):"
                 r"versionCode(?:\(0x[0-9a-fA-F]+\))?=(.*)",
@@ -187,6 +191,10 @@ def verify_manifest(text: str, expected_version_code: int) -> None:
             f"APK manifest must set versionCode={expected_version_code} exactly once, "
             f"found {version_codes} in {manifests} manifest(s)"
         )
+    # aapt2 may also print the original string alongside the compiled value.
+    package = f'"{RELEASE_PACKAGE}"'
+    if packages not in ([package], [f"{package} (Raw: {package})"]):
+        raise ValueError(f"APK manifest must declare package {RELEASE_PACKAGE} exactly once")
 
 
 def verify(
