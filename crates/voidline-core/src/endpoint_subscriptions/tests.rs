@@ -365,6 +365,43 @@ fn missing_explicit_selection_never_dials_the_first_endpoint() {
 }
 
 #[test]
+fn metadata_edits_preserve_due_refreshes_and_failure_backoff() {
+    use SubscriptionRefreshInterval::{Daily, Off, Weekly};
+
+    let mut sub: EndpointSubscription = serde_json::from_value(serde_json::json!({
+        "id": Uuid::new_v4(),
+        "revision": Uuid::new_v4(),
+        "name": "Saved",
+        "url": "https://example.org/list",
+        "account_tier": EndpointPresetTier::Free,
+        "auto_refresh": Weekly,
+        "next_refresh_at_unix_ms": 1000,
+    }))
+    .unwrap();
+    let revision = sub.revision;
+    sub.apply_refresh_settings(Weekly, None, 2_000);
+    assert_ne!(sub.revision, revision);
+    assert!(sub.refresh_due_at(2_000));
+
+    sub.record_refresh_failure("SUBSCRIPTION_TIMEOUT", 3_000);
+    sub.apply_refresh_settings(Weekly, None, 4_000);
+    let retry = 3_000 + SUBSCRIPTION_AUTO_REFRESH_RETRY_MS;
+    assert!(!sub.refresh_due_at(retry - 1));
+    assert!(sub.refresh_due_at(retry));
+
+    sub.apply_refresh_settings(Off, None, 5_000);
+    assert_eq!(sub.next_refresh_at_unix_ms, None);
+    sub.apply_refresh_settings(Daily, None, 6_000);
+    let daily = Daily.interval_ms().unwrap();
+    assert_eq!(sub.next_refresh_at_unix_ms, Some(6_000 + daily));
+    let parsed = parse_subscription_body(b"edge.example.com:443").unwrap();
+    sub.apply_refresh_settings(Daily, Some(parsed), 7_000);
+    assert_eq!(sub.next_refresh_at_unix_ms, Some(7_000 + daily));
+    assert_eq!(sub.last_refresh_error, None);
+    assert_eq!(sub.endpoints.len(), 1);
+}
+
+#[test]
 fn reconcile_preserves_pins_and_retains_removed_active_endpoint() {
     let initial =
         parse_subscription_body(b"162.159.193.10:443@Node A\n162.159.193.11:443@Node B\n").unwrap();
