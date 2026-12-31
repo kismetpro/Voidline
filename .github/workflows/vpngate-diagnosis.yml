@@ -9,6 +9,93 @@ permissions:
   contents: read
 
 jobs:
+  public-source:
+    if: github.repository == 'kismetpro/Voidline' && github.event.before == 'dc55b097acb3033b2c30d23080719ae5cf20a9e4'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions: {}
+    steps:
+      - name: Count records in one official public CSV response
+        shell: python
+        run: |
+          import csv, io, urllib.request
+
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args):
+                  return None
+
+          client = urllib.request.build_opener(NoRedirect)
+          with client.open("https://www.vpngate.net/api/iphone/", timeout=20) as response:
+              data = response.read(16 * 1024 * 1024 + 1)
+              print(f"Official HTTP={response.status} bytes={len(data)}")
+          assert len(data) <= 16 * 1024 * 1024
+          reader = csv.reader(io.StringIO(data.decode("utf-8-sig"), newline=""), strict=True)
+          assert next(reader) == ["*vpn_servers"]
+          header = next(reader)
+          assert header[0].startswith("#")
+          header[0] = header[0][1:]
+          required = {"HostName", "IP", "Score", "Ping", "Speed", "CountryLong",
+                      "CountryShort", "NumVpnSessions", "OpenVPN_ConfigData_Base64"}
+          assert required.issubset(header) and len(header) == len(set(header))
+          count = 0
+          end = False
+          for row in reader:
+              if not row:
+                  continue
+              assert not end
+              if row == ["*"]:
+                  end = True
+                  continue
+              assert len(row) == len(header)
+              count += 1
+          print(f"Official required_fields=present columns={len(header)} rows={count} end_marker={end}")
+          assert end and count
+      - name: Compare published pool timestamps and counts before and after expiry
+        if: always() && !cancelled()
+        shell: python
+        run: |
+          import datetime as dt
+          import hashlib, json, re, urllib.request
+
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args):
+                  return None
+
+          client = urllib.request.build_opener(NoRedirect)
+          def read(ref, path, limit=65536):
+              assert re.fullmatch("main|[0-9a-f]{40}", ref)
+              url = f"https://raw.githubusercontent.com/GeorgeXie2333/vpngate-list-mirror/{ref}/{path}"
+              with client.open(url, timeout=20) as response:
+                  data = response.read(limit + 1)
+                  assert response.status == 200 and len(data) <= limit
+                  return data
+
+          for ref in ("c616a34a7cb0f3bdfffd24fd4ff380f736ab464c",
+                      "27d88a85a8626d3a4814d538ef37e1d55c87c9d6", "main"):
+              source = json.loads(read(ref, "latest.json"))
+              index = json.loads(read(ref, "pool/latest.json"))
+              at = dt.datetime.fromisoformat(index["source_fetched_at"])
+              print(f"Snapshot={at.isoformat()} source_rows={int(source['source_record_count'])} "
+                    f"same_fetch={source['fetched_at'] == index['source_fetched_at']}")
+              path = "pool/servers.json"
+              expected = index["files"][path]
+              data = read(index["data_commit"], path, 16 * 1024 * 1024)
+              assert len(data) == expected["bytes"] and hashlib.sha256(data).hexdigest() == expected["sha256"]
+              nodes = json.loads(data)["servers"]
+              assert len(nodes) == index["server_count"]
+              print(f"Pool={len(nodes)} present_in_latest={sum(bool(n['present_in_latest_source']) for n in nodes)}")
+              for key in ("vpn_probe", "local_vpn_probe"):
+                  probes = [n[key] for n in nodes if n.get(key)]
+                  def timestamps(field, status=None):
+                      return [dt.datetime.fromisoformat(p[field]) for p in probes
+                              if p.get(field) and (status is None or p.get("status") == status)]
+                  passed = timestamps("checked_at", "verified")
+                  recent = sum(dt.timedelta() <= at - t <= dt.timedelta(days=1) for t in passed)
+                  print(f"{key} latest_attempt={max(timestamps('attempted_at'), default=None)} "
+                        f"latest_check={max(timestamps('checked_at'), default=None)} "
+                        f"latest_success={max(timestamps('last_success_at'), default=None)} "
+                        f"verified_records={len(passed)} verified_within_24h_of_fetch={recent}")
+
   directory:
     if: github.repository == 'kismetpro/Voidline' && github.event.created
     runs-on: ubuntu-24.04
