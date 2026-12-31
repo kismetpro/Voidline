@@ -1,0 +1,51 @@
+name: VPN Gate directory diagnosis
+
+on:
+  push:
+    branches: [batch/vpngate-directory-diagnosis]
+    paths: ['.github/workflows/vpngate-diagnosis.yml', 'tool/diagnostics/vpngate_directory.rs']
+
+permissions:
+  contents: read
+
+jobs:
+  directory:
+    if: github.repository == 'kismetpro/Voidline' && github.event.created
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Require unchanged v0.0.4 production code
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = aa31c9256c4506e251e0fd31d60dbe75b9f85db1
+          git diff --exit-code HEAD^ HEAD -- . ':!.github/workflows/vpngate-diagnosis.yml' ':!tool/diagnostics/vpngate_directory.rs'
+      - uses: ./.github/actions/setup-rust
+        with:
+          scope: vpngate-directory
+          cache: 'false'
+      - name: Compile the catalogue-only diagnostic
+        env:
+          CARGO_PROFILE_DEV_DEBUG: '0'
+        run: |
+          set -euo pipefail
+          install -D tool/diagnostics/vpngate_directory.rs crates/voidline-core/examples/vpngate_directory.rs
+          cargo build --locked --example vpngate_directory -p voidline-core
+      - name: Run the release downloader with empty caches
+        run: target/debug/examples/vpngate_directory
+      - name: Compare anonymous index responses without following redirects
+        if: always() && !cancelled()
+        run: |
+          set -eu
+          index() {
+            curl -qsS --connect-timeout 5 --max-time 15 --max-filesize 65536 \
+              -H 'Accept-Encoding: br, gzip;q=0.8' -o /dev/null \
+              -w '%{url_effective} HTTP=%{response_code} encoding=%header{content-encoding} bytes=%{size_download} seconds=%{time_total}\n' "$1" || echo "curl status $?"
+          }
+          index https://raw.githubusercontent.com/GeorgeXie2333/vpngate-list-mirror/main/pool/latest.json
+          for host in cdn fastly gcore testingcf quantil; do
+            index "https://$host.jsdelivr.net/gh/GeorgeXie2333/vpngate-list-mirror@latest/pool/latest.json"
+          done
