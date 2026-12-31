@@ -3161,6 +3161,11 @@ class EngineSnapshot {
   bool get needsDisconnectCleanup =>
       phase == ConnectionPhase.error && isDisconnectCleanupError(errorCode);
 
+  /// Forwarding can stop before the platform finishes restoring its state.
+  bool get awaitingDisconnectCleanup =>
+      phase == ConnectionPhase.disconnecting ||
+      (phase == ConnectionPhase.disconnected && pendingCleanup);
+
   static bool isDisconnectCleanupError(String? code) =>
       code == 'DISCONNECT_CLEANUP_FAILED' ||
       code == 'DISCONNECT_CLEANUP_UNCONFIRMED' ||

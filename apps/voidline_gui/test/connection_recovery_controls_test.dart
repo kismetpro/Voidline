@@ -1076,6 +1076,66 @@ void main() {
   );
 
   for (final finish in ['clean', 'cancel', 'failure']) {
+    testWidgets(
+      'a disconnected Stop with cleanup pending retains the restart until $finish',
+      (tester) async {
+        const pending = EngineSnapshot(pendingCleanup: true);
+        final engine = _RecoveryControlsEngine()
+          ..snapshotReply = const EngineSnapshot(phase: ConnectionPhase.connected)
+          ..pendingDisconnect = Completer<EngineSnapshot>();
+        final app = await engine.openController();
+        final stop = app.disconnect();
+        await app.connectOrDisconnect();
+        engine.pendingDisconnect!.complete(pending);
+        await stop;
+        engine.snapshotReply = pending;
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(app.stoppingLocally, isTrue);
+        expect(app.restartQueued, isTrue);
+        await app.retry();
+        expect(engine.retryCalls, 0);
+        expect(engine.calls, isNot(contains('connect')));
+        if (finish == 'cancel') await app.connectOrDisconnect();
+
+        engine.snapshotReply = finish == 'failure'
+            ? const EngineSnapshot(
+                phase: ConnectionPhase.error,
+                errorCode: 'DISCONNECT_CLEANUP_FAILED',
+              )
+            : const EngineSnapshot();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(app.stoppingLocally, isFalse);
+        expect(app.restartQueued, isFalse);
+        expect(app.needsDisconnectCleanup, finish == 'failure');
+        expect(engine.disconnectCalls, 1);
+        expect(
+          engine.calls.where((e) => e == 'connect'),
+          hasLength(finish == 'clean' ? 1 : 0),
+        );
+      },
+      variant: const TargetPlatformVariant({
+        TargetPlatform.android,
+        TargetPlatform.linux,
+        TargetPlatform.windows,
+      }),
+    );
+  }
+
+  test('external cleanup blocks new connections and retries', () async {
+    final engine = _RecoveryControlsEngine()
+      ..snapshotReply = const EngineSnapshot(pendingCleanup: true);
+    final app = await engine.openController();
+    expect(app.connectionActionEnabled, isFalse);
+    await app.connectOrDisconnect();
+    await app.retry();
+    engine.emit(const EngineSnapshot());
+    await Future<void>.delayed(Duration.zero);
+    expect(app.connectionActionEnabled, isTrue);
+    expect(engine.calls, isNot(contains('connect')));
+    expect(engine.retryCalls, 0);
+  });
+
+  for (final finish in ['clean', 'cancel', 'failure']) {
     test('Stop leaves Connect usable during cleanup: $finish', () async {
       final engine = _RecoveryControlsEngine()
         ..snapshotReply = const EngineSnapshot(phase: ConnectionPhase.connected)

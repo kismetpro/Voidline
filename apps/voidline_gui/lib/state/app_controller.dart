@@ -551,7 +551,7 @@ class AppController extends ChangeNotifier {
       (!busy ||
           snapshot.isTransitional ||
           _pendingConnection?.intent == _connectionIntent) &&
-      (snapshot.phase != ConnectionPhase.disconnecting || stoppingLocally) &&
+      (!snapshot.awaitingDisconnectCleanup || stoppingLocally) &&
       snapshot.errorCode != 'WINDOWS_RECOVERY_BLOCKED';
 
   /// True while the Home and tray output shortcuts must not start a save.
@@ -717,15 +717,12 @@ class AppController extends ChangeNotifier {
   // submit a concurrent Start or hide failed DNS/route/descriptor cleanup.
   void _settleLocalStop() {
     if (!stoppingLocally || _pendingConnection != null) return;
-    // Android acknowledges a user Stop before cleanup finishes. Read back
-    // that command only, leaving update and external stops to their owners.
-    if (snapshot.phase == ConnectionPhase.disconnecting) {
-      if (_pollAndroidStop) _startPolling();
+    // Keep a queued restart cancellable until the platform finishes cleanup.
+    if (snapshot.awaitingDisconnectCleanup) {
+      _startPolling();
       return;
     }
-    if (defaultTargetPlatform == TargetPlatform.android &&
-        _engine.supportsSnapshotEvents &&
-        !snapshotStreamDegraded) {
+    if (_engine.supportsSnapshotEvents && !snapshotStreamDegraded) {
       _stopPolling();
     }
     final restart = _restartAfterStop;
@@ -2533,6 +2530,7 @@ class AppController extends ChangeNotifier {
         await _acceptConnectionReply(stop, await _engine.disconnect());
         if (stop.intent != _connectionIntent) return;
         if (snapshot.phase == ConnectionPhase.disconnected &&
+            !snapshot.pendingCleanup &&
             !snapshotStreamDegraded) {
           _stopPolling();
         } else {
@@ -2572,6 +2570,7 @@ class AppController extends ChangeNotifier {
     bool background = false,
   }) async {
     if (_disposed || _clearing || _exitCleanup != null) return;
+    if (stoppingLocally || snapshot.awaitingDisconnectCleanup) return;
     final start = _ConnectionCommand(
       ++_connectionIntent,
       _pendingConnection?.latest ?? snapshot,
@@ -2723,9 +2722,7 @@ class AppController extends ChangeNotifier {
         const limit = Duration(seconds: 15);
         const interval = Duration(milliseconds: 150);
         final deadline = Stopwatch()..start();
-        while (reply.phase == ConnectionPhase.disconnecting ||
-            (reply.phase == ConnectionPhase.disconnected &&
-                reply.pendingCleanup)) {
+        while (reply.awaitingDisconnectCleanup) {
           snapshot = reply;
           _notifyListeners();
           await Future<void>.delayed(interval);
@@ -2808,18 +2805,24 @@ class AppController extends ChangeNotifier {
       );
       final eventsRestored =
           _engine.supportsSnapshotEvents && _snapshotStreamEstablished;
+      final pendingCleanup =
+          snapshot.phase == ConnectionPhase.disconnected &&
+          snapshot.pendingCleanup;
       if (!snapshotStreamDegraded &&
-          !_pollAndroidStop &&
+          !_pollLocalStop &&
           (eventsRestored ||
-              (!snapshot.isConnected && !snapshot.isTransitional))) {
+              (!snapshot.isConnected &&
+                  !snapshot.isTransitional &&
+                  !pendingCleanup))) {
         _stopPolling();
       }
       // Ordinary bootstrap keeps its existing polling policy. A visibility
       // resume must also recover engines whose authority changed while hidden.
-      if (_observationGeneration != 0 &&
-          (snapshot.isConnected ||
-              snapshot.isTransitional ||
-              snapshotStreamDegraded)) {
+      if (pendingCleanup ||
+          _observationGeneration != 0 &&
+              (snapshot.isConnected ||
+                  snapshot.isTransitional ||
+                  snapshotStreamDegraded)) {
         _startPolling();
       }
       _notifyListeners();
@@ -3232,15 +3235,12 @@ class AppController extends ChangeNotifier {
       if (intent != _connectionIntent) throw unsafe;
       bool stopped(EngineSnapshot value) =>
           value.phase == ConnectionPhase.disconnected && !value.pendingCleanup;
-      bool pending(EngineSnapshot value) =>
-          value.phase == ConnectionPhase.disconnecting ||
-          (value.phase == ConnectionPhase.disconnected && value.pendingCleanup);
-      if (!stopped(snapshot) && !pending(snapshot)) {
+      if (!stopped(snapshot) && !snapshot.awaitingDisconnectCleanup) {
         final revision = _snapshotRevision;
         final reply = await _engine.disconnect();
         if (_disposed || generation != _updateOperationGeneration) return;
         if (intent != _connectionIntent) throw unsafe;
-        if (!pending(reply) && !stopped(reply)) throw unsafe;
+        if (!reply.awaitingDisconnectCleanup && !stopped(reply)) throw unsafe;
         if (_snapshotRevision == revision || !stopped(snapshot)) {
           snapshot = reply;
           _notifyListeners();
@@ -3248,7 +3248,7 @@ class AppController extends ChangeNotifier {
       }
       final wait = Stopwatch()..start();
       const limit = Duration(seconds: 5);
-      while (pending(snapshot)) {
+      while (snapshot.awaitingDisconnectCleanup) {
         if (wait.elapsed >= limit || intent != _connectionIntent) throw unsafe;
         await Future<void>.delayed(const Duration(milliseconds: 100));
         if (_disposed || generation != _updateOperationGeneration) return;
@@ -4972,6 +4972,7 @@ class AppController extends ChangeNotifier {
       }
       if (snapshot.isConnected ||
           snapshot.isTransitional ||
+          _pollLocalStop ||
           snapshotStreamDegraded) {
         _startPolling();
       }
@@ -4979,24 +4980,27 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  bool get _pollAndroidStop =>
-      defaultTargetPlatform == TargetPlatform.android &&
+  // Only the user's Stop owns these readbacks. Update and external stops
+  // have their own lifetimes and must never inherit a queued restart.
+  bool get _pollLocalStop =>
       stoppingLocally &&
       _pendingConnection == null &&
-      snapshot.phase == ConnectionPhase.disconnecting;
+      snapshot.awaitingDisconnectCleanup &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          snapshot.pendingCleanup);
 
   void _startPolling() {
     if (_disposed || !_observationVisible) return;
     if (_engine.supportsSnapshotEvents &&
         !_snapshotEventsUnavailable &&
-        !_pollAndroidStop) {
+        !_pollLocalStop) {
       return;
     }
     if (_snapshotTimer != null) {
       return;
     }
     _snapshotTimer = Timer.periodic(
-      _pollAndroidStop
+      _pollLocalStop
           ? const Duration(milliseconds: 300)
           : const Duration(seconds: 1),
       (_) => unawaited(refreshSnapshot(silent: true)),
@@ -5060,7 +5064,7 @@ class AppController extends ChangeNotifier {
     // Keep a fallback read alive until a full status can settle the gap.
     if (next != null && !deferError) {
       _snapshotRevision++;
-      if (!_pollAndroidStop) _stopPolling();
+      if (!_pollLocalStop) _stopPolling();
     }
     final wasDegraded = snapshotStreamDegraded;
     _snapshotStreamEstablished = true;
@@ -5282,6 +5286,7 @@ class _ConnectionCommand {
 
   static bool sameState(EngineSnapshot a, EngineSnapshot b) =>
       a.phase == b.phase &&
+      a.pendingCleanup == b.pendingCleanup &&
       a.transport == b.transport &&
       a.addressFamily == b.addressFamily &&
       a.dataPlane == b.dataPlane &&
