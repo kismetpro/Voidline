@@ -141,7 +141,7 @@ flowchart LR
 
 ## ダウンロード
 
-**v0.0.3（開発中）** — ホームでアップロードとダウンロードのグラフを同時に確認し、出口を選んだり更新を開始したりできます。切断すると、待機中の接続要求も取り消されます。
+**v0.0.4** — ホームでアップロードとダウンロードのグラフを同時に確認し、出口を選んだり更新を開始したりできます。切断すると、待機中の接続要求も取り消されます。
 
 | プラットフォーム | 最低 OS 要件 | パッケージ |
 | --- | --- | --- |
@@ -153,13 +153,15 @@ flowchart LR
 Windows x64 には **x86-64-v2** 対応 CPU が必要で、ARM64 Windows にはネイティブ ARM64 パッケージを使用します。Android の ABI が不明な場合は、3 種類の ABI をすべて含む、サイズの大きいユニバーサル APK を使用できます。各リリースにはアプリ内更新専用の Windows MSI も 2 個含まれます。Windows を手動でインストールする場合は EXE を使用してください。
 
 > [!IMPORTANT]
+> **Android と Android TV** の APK は GitHub Releases でのみ配布します。v0.0.4 のパッケージ名と署名証明書の組み合わせは Android Developer Console に未登録です。端末によっては[インストールや更新が制限されます](docs/INSTALLATION.md#android-and-android-tv)。
+>
 > **正式なパッケージは [GitHub Releases](https://github.com/kismetpro/Voidline/releases) からのみダウンロードしてください。** Pull Request の成果物、ローカルビルド、タグのないバイナリは正式リリースではありません。
 >
 > **インストール前に検証してください。** パッケージの SHA-256 と署名者のフィンガープリントを `release-manifest.json` と照合してください。GitHub のファイルダイジェストと、提供されている場合は `SHA256SUMS` も確認します。Linux ではパッケージマニフェストの Ed25519 署名も検証します。不一致があればインストールを中止してください。
 >
 > **警告を回避しないでください。** 1.0 より前の Windows、macOS、Android パッケージは、プロジェクトで管理する固定の自己署名証明書を使用します。Windows では発行元が不明という警告が表示されることがあり、macOS DMG は Apple の公証を受けておらず、Android パッケージは Google Play 外からインストールします。警告を回避するためにウイルス対策、Gatekeeper、ファイアウォールを無効にしたり、非公式パッケージに付属する証明書をインポートしたりしないでください。
 
-- Voidline v0.0.2 と v0.0.3 はどちらも設定スキーマ 31 を使用します。アップグレード前に設定と認証情報をバックアップしてください。[設定の互換性](docs/INSTALLATION.md#configuration-compatibility-when-upgrading)もご覧ください。
+- Voidline v0.0.2 と v0.0.4 はどちらも設定スキーマ 31 を使用します。アップグレード前に設定と認証情報をバックアップしてください。[設定の互換性](docs/INSTALLATION.md#configuration-compatibility-when-upgrading)もご覧ください。
 - **Linux：** AppImage の初回 VPN 設定では管理者承認でバックグラウンドサービスを導入します。認証情報にはロック解除済みの Secret Service キーリングが必要です。GNOME/KDE、X11/Wayland、復旧手順とテスト範囲は [Linux デスクトップガイド](docs/LINUX_DESKTOP.md) を参照してください。
 - **更新** のダウンロードには確認が必要で、インストールには各プラットフォームのインストーラーを使用します。無人での自動インストールは行いません。
 - アップグレード、アンインストール、復旧、Android の開発者確認については[インストールと削除](docs/INSTALLATION.md)、正式な署名に使う証明書については[コード署名](docs/CODE_SIGNING.md)を参照してください。

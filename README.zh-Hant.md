@@ -141,7 +141,7 @@ flowchart LR
 
 ## 下載
 
-**v0.0.3（開發中）** — 首頁同時顯示上傳與下載曲線，可直接選擇出口或啟動更新。中斷連線時，也會取消佇列中的連線請求。
+**v0.0.4** — 首頁同時顯示上傳與下載曲線，可直接選擇出口或啟動更新。中斷連線時，也會取消佇列中的連線請求。
 
 | 平台 | 最低系統 | 安裝套件 |
 | --- | --- | --- |
@@ -153,13 +153,15 @@ flowchart LR
 Windows x64 需要支援 **x86-64-v2** 的 CPU；ARM64 Windows 使用原生 ARM64 安裝套件。不清楚 Android 裝置架構時，可使用體積更大、包含全部三種 ABI 的通用 APK。每個版本另有兩個僅供應用程式內更新使用的 Windows MSI 檔案；手動安裝 Windows 版請使用 EXE。
 
 > [!IMPORTANT]
+> **Android 和 Android TV** 的 APK 僅透過 GitHub Releases 發佈。v0.0.4 的套件名稱與簽署憑證組合尚未在 Android Developer Console 註冊，部分裝置可能[限制安裝或更新](docs/INSTALLATION.md#android-and-android-tv)。
+>
 > **請僅從 [GitHub Releases](https://github.com/kismetpro/Voidline/releases) 下載正式安裝套件。** Pull Request 建置、本機建置及未加標籤的二進位檔案均非正式發佈。
 >
 > **安裝前先驗證。** 對照 `release-manifest.json` 檢查安裝檔的 SHA-256 與簽署者指紋，並核對 GitHub 顯示的檔案摘要。若該版本提供 `SHA256SUMS`，也請一併比對。Linux 還需驗證套件清單的 Ed25519 簽章。任何一項不符都應停止安裝。
 >
 > **不要繞過安全警告。** 1.0 之前的 Windows、macOS 和 Android 安裝套件均使用專案自行管理的固定自我簽署憑證：Windows 可能顯示「未知發佈者」警告，macOS DMG 未經 Apple 公證，Android 安裝套件亦不經 Google Play 發佈。請勿透過關閉防毒軟體、Gatekeeper、防火牆或匯入非官方安裝套件憑證來繞過警告。
 
-- Voidline v0.0.2 與 v0.0.3 均使用設定 schema 31。升級前請備份設定與認證資料，詳見[設定相容性](docs/INSTALLATION.md#configuration-compatibility-when-upgrading)。
+- Voidline v0.0.2 與 v0.0.4 均使用設定 schema 31。升級前請備份設定與認證資料，詳見[設定相容性](docs/INSTALLATION.md#configuration-compatibility-when-upgrading)。
 - **Linux：** AppImage 首次使用 VPN 時需要管理員授權安裝背景服務；認證資料依賴已解鎖的 Secret Service 鑰匙串。[Linux 桌面指南](docs/LINUX_DESKTOP.md) 說明 GNOME/KDE、X11/Wayland、復原流程與已測試範圍。
 - **更新**下載需要使用者確認，安裝透過平台安裝程式完成，不會未經確認自動安裝。
 - 升級、解除安裝、復原及 Android 開發者驗證說明請參閱[安裝指南](docs/INSTALLATION.md)，官方簽署身分請參閱[程式碼簽署策略](docs/CODE_SIGNING.md)。

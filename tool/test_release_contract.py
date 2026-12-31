@@ -450,6 +450,10 @@ class ReleaseNotesContractTests(unittest.TestCase):
             )
             self.assertTrue(url.endswith(".svg?raw=true"))
         self.assertIn("Android 8.0+ (API 26)", download)
+        self.assertIn("only from GitHub Releases", download)
+        self.assertIn("unregistered in Android Developer Console", download)
+        self.assertIn("restrict installation or updates", download)
+        self.assertIn("/blob/v9.8.7/docs/INSTALLATION.md#android-and-android-tv", download)
         self.assertIn("Windows 10 2004+ (build 19041)", download)
 
     def test_rejects_missing_or_unknown_template_tokens(self) -> None:

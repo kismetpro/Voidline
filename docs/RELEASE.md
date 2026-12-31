@@ -5,16 +5,16 @@ record that the current checkout has been published. The authoritative
 executable contracts are [release.yml](../.github/workflows/release.yml) and
 [release_contract.py](../tool/release_contract.py).
 
-## Preparing Voidline v0.0.3
+## Preparing Voidline v0.0.4
 
 Compare the release notes against the previous stable release. Its manual
 workflow produced 16 packages and a release manifest. The current tag workflow
 also builds six connector packages. [Voidline v0.0.2](https://github.com/kismetpro/Voidline/releases/tag/v0.0.2)
 
-Use `0.0.3` for the 14 workspace packages and 21 app catalogs, and
-`0.0.3+3` for Flutter. The Android universal, ARMv7, ARM64 and x86_64 codes
-are 3000, 3001, 3002 and 3004 respectively. MSI ProductVersion is `0.0.399`,
-Agent PE is `0.0.399.0` and macOS uses build 3. Both Voidline versions use
+Use `0.0.4` for the 14 workspace packages and 21 app catalogs, and
+`0.0.4+4` for Flutter. The Android universal, ARMv7, ARM64 and x86_64 codes
+are 4000, 4001, 4002 and 4004 respectively. MSI ProductVersion is `0.0.499`,
+Agent PE is `0.0.499.0` and macOS uses build 4. Both Voidline versions use
 configuration schema 31. [Upgrade guide](INSTALLATION.md#configuration-compatibility-when-upgrading)
 
 Verify the version contract in both release workflows. Require the candidate
@@ -326,7 +326,11 @@ Which signatures count as official, how fingerprints are published, and what hap
   PRs and `release/<tag>` pushes keep their normal checks. A Beta candidate
   requires its own release-branch push CI and CodeQL and a successful Build.
 - `release-signing` and `release-publish` both require approval.
-- Android Developer Console must show `io.github.kismetpro.voidline` and the certificate fingerprint in `ANDROID_SIGNER_SHA256` as **Registered**.
+- Distribute the four signed APKs only through GitHub Releases. Keep
+  `io.github.kismetpro.voidline` and the existing `ANDROID_SIGNER_SHA256`.
+  For v0.0.4, disclose the unregistered package and possible installation and
+  update restrictions in the download instructions. Check each APK against
+  both identities before publication. See [Android signing policy](CODE_SIGNING.md#android-developer-verification).
 - Signing material stays in environment secrets. Do not put it in repository variables, files, artifacts, logs, or caches.
 
 Review the live `main` ruleset, tag restrictions and both environment approval

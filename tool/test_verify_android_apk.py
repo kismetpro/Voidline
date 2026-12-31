@@ -22,6 +22,7 @@ from verify_android_apk import (
 
 MANIFEST = """E: manifest (line=1)
   A: android:versionCode(0x0101021b)=(type 0x10)0x6592
+  A: package="io.github.kismetpro.voidline"
   E: application (line=2)
     A: android:extractNativeLibs(0x010104ea)=(type 0x12)0xffffffff
 """
@@ -205,6 +206,20 @@ class ApkPackagingTests(unittest.TestCase):
         ):
             with self.assertRaises(ValueError):
                 verify_manifest(invalid, 26002)
+
+    def test_release_package_is_required_on_manifest(self) -> None:
+        package = '  A: package="io.github.kismetpro.voidline"'
+        raw = ' (Raw: "io.github.kismetpro.voidline")'
+        verify_manifest(MANIFEST.replace(package, package + raw), 26002)
+        for replacement in (
+            "",
+            "  " + package,
+            package + "\n" + package,
+            package.replace('voidline"', 'voidline.preview"'),
+            package + raw.replace('voidline"', 'voidline.preview"'),
+        ):
+            with self.subTest(value=replacement), self.assertRaisesRegex(ValueError, "package"):
+                verify_manifest(MANIFEST.replace(package, replacement), 26002)
 
     def test_version_code_is_required_on_manifest_and_matches_release(self) -> None:
         verify_manifest(MANIFEST, 26002)

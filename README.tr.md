@@ -141,7 +141,7 @@ flowchart LR
 
 ## İndirme
 
-**v0.0.3 (geliştirme aşamasında)** — Ana ekranda yükleme ve indirme grafiklerini birlikte görebilir, çıkış seçebilir veya güncelleme başlatabilirsiniz. Bağlantı kesildiğinde sıradaki bağlantı istekleri de iptal edilir.
+**v0.0.4** — Ana ekranda yükleme ve indirme grafiklerini birlikte görebilir, çıkış seçebilir veya güncelleme başlatabilirsiniz. Bağlantı kesildiğinde sıradaki bağlantı istekleri de iptal edilir.
 
 | Platform | Minimum sistem | Paket |
 | --- | --- | --- |
@@ -153,13 +153,15 @@ flowchart LR
 Windows x64, **x86-64-v2** destekleyen bir CPU gerektirir; ARM64 Windows yerel ARM64 paketini kullanır. Android ABI bilinmiyorsa, her üç ABI'yi de içeren daha büyük evrensel APK'yı kullanın. Her sürümde uygulama içi güncellemeler için ayrılmış iki Windows MSI dosyası da bulunur; Windows'a elle kurulumu EXE ile yapın.
 
 > [!IMPORTANT]
+> **Android ve Android TV** APK dosyaları yalnızca GitHub Releases üzerinden dağıtılır. v0.0.4 sürümünün paket adı ve imza sertifikası Android Developer Console'a kayıtlı değildir. Bazı cihazlarda [yükleme veya güncelleme kısıtlanabilir](docs/INSTALLATION.md#android-and-android-tv).
+>
 > **Resmi paketleri yalnızca [GitHub Releases](https://github.com/kismetpro/Voidline/releases) üzerinden indirin.** Pull Request derleme çıktıları, yerel derlemeler ve etiketlenmemiş ikili dosyalar resmi değildir.
 >
 > **Kurmadan önce doğrulayın.** Paketin SHA-256 değerini ve imzalayanın parmak izini `release-manifest.json` ile karşılaştırın. GitHub’daki dosya özetini ve varsa `SHA256SUMS` dosyasını da kontrol edin. Linux’ta paket bildiriminin Ed25519 imzasını doğrulayın. Herhangi bir uyuşmazlıkta kurulumu durdurun.
 >
 > **Bir uyarıyı asla atlamayın.** 1.0 öncesi Windows, macOS ve Android paketleri sabit, proje kontrollü kendinden imzalı sertifikalar kullanır: Windows bilinmeyen yayıncı uyarısı gösterebilir, macOS DMG paketleri Apple tarafından onaylanmamıştır (notarized değildir) ve Android paketleri Google Play dışından kurulur. Bir uyarıyı atlamak için antivirüsü, Gatekeeper'ı veya güvenlik duvarını devre dışı bırakmayın ya da resmi olmayan paketlerden sertifika içe aktarmayın.
 
-- Voidline v0.0.2 ve v0.0.3 yapılandırma şeması 31’i kullanır. Yükseltmeden önce ayarlarınızı ve kimlik bilgilerinizi yedekleyin. [Yapılandırma uyumluluğuna](docs/INSTALLATION.md#configuration-compatibility-when-upgrading) bakın.
+- Voidline v0.0.2 ve v0.0.4 yapılandırma şeması 31’i kullanır. Yükseltmeden önce ayarlarınızı ve kimlik bilgilerinizi yedekleyin. [Yapılandırma uyumluluğuna](docs/INSTALLATION.md#configuration-compatibility-when-upgrading) bakın.
 - **Linux:** ilk AppImage VPN kurulumu yönetici yetkilendirmesiyle bir arka plan servisi kurar ve kimlik bilgileri kilidi açılmış bir Secret Service anahtarlığı gerektirir. [Linux masaüstü kılavuzu](docs/LINUX_DESKTOP.md) GNOME/KDE, X11/Wayland, kurtarma ve test edilen kapsamı ele alır.
 - **Güncellemeler** indirmeden önce onay gerektirir ve platform yükleyicisini kullanır; katılımsız kurulum yoktur.
 - [Kurulum ve kaldırma](docs/INSTALLATION.md) yükseltmeleri, kaldırmayı, kurtarmayı ve Android geliştirici doğrulamasını kapsar; [Kod imzalama](docs/CODE_SIGNING.md) resmi kimlikleri listeler.

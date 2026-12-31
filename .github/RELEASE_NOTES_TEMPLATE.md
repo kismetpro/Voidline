@@ -60,6 +60,9 @@ Home now shows upload and download activity together. You can change the exit or
 
 ## 📥 Downloads
 
+> [!IMPORTANT]
+> **Android and Android TV** APKs are available only from GitHub Releases. The package and signing certificate are unregistered in Android Developer Console. Android may restrict installation or updates on your device. [Check installation requirements](https://github.com/{{repository}}/blob/{{release_tag}}/docs/INSTALLATION.md#android-and-android-tv).
+
 | Platform | Download |
 | :---: | :---: |
 | ![Windows](https://github.com/{{repository}}/blob/{{release_tag}}/docs/assets/release/windows.svg?raw=true)<br>**Windows 10 2004+ (build 19041)** | [![EXE x64-v2](https://github.com/{{repository}}/blob/{{release_tag}}/docs/assets/release/windows-x64-v2.svg?raw=true)](https://github.com/{{repository}}/releases/download/{{release_tag}}/voidline-{{release_tag}}-windows-x64-v2.exe) [![EXE ARM64](https://github.com/{{repository}}/blob/{{release_tag}}/docs/assets/release/windows-arm64.svg?raw=true)](https://github.com/{{repository}}/releases/download/{{release_tag}}/voidline-{{release_tag}}-windows-arm64.exe) |
