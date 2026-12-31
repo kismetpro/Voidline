@@ -1128,6 +1128,8 @@ class AppController extends ChangeNotifier {
   }
 
   EngineCapabilities? _engineCapabilities;
+  int _capabilitySequence = 0;
+  int _lastCapabilityUpdate = 0;
   EngineCapabilities? get engineCapabilities => _engineCapabilities;
   set engineCapabilities(EngineCapabilities? value) {
     _engineCapabilities = value;
@@ -1902,6 +1904,7 @@ class AppController extends ChangeNotifier {
 
   Future<void> _refreshCapabilities({bool idleOnly = false}) async {
     final generation = _dataGeneration;
+    final read = ++_capabilitySequence;
     final observed = engineCapabilities;
     EngineCapabilities? value;
     try {
@@ -1910,11 +1913,13 @@ class AppController extends ChangeNotifier {
       // Older engines have no optional quality surface.
     }
     if (_disposed || generation != _dataGeneration || _clearing) return;
+    if (read < _lastCapabilityUpdate) return;
     if (idleOnly &&
         (!_idleForTunnelCheck || !identical(observed, engineCapabilities))) {
       return;
     }
     if (value != null) {
+      _lastCapabilityUpdate = read;
       engineCapabilities = value;
       unawaited(_syncTorWarmup());
       _notifyListeners();
@@ -5097,6 +5102,11 @@ class AppController extends ChangeNotifier {
     }
     final handledCapabilities =
         event.capabilities != null && event.capabilities != engineCapabilities;
+    // A new stream can repeat the current capabilities. It still supersedes
+    // any handshake started before that observation.
+    if (event.capabilities != null) {
+      _lastCapabilityUpdate = ++_capabilitySequence;
+    }
     if (handledCapabilities) {
       engineCapabilities = event.capabilities;
       unawaited(_syncTorWarmup());

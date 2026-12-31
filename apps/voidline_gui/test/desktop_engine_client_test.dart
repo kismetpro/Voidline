@@ -278,6 +278,57 @@ void main() {
     expect(frames[2].sublist(frames[2].length - 2), [8, 1]);
   });
 
+  test('a new event stream updates continuous Connect and Retry', () async {
+    final events = StreamController<Uint8List>(sync: true);
+    final frames = <Uint8List>[];
+    final sent = Completer<void>();
+    final reply = Completer<Uint8List>();
+    final client = DesktopEngineClient.forTest(
+      transport: DesktopEngineTransport.forTest(
+        requestIdFactory: () => 'r',
+        rawEventFrames: events.stream,
+        exchange: (frame) async {
+          frames.add(frame);
+          if (frames.length == 1) {
+            sent.complete();
+            return reply.future;
+          }
+          return _statusResponse('r');
+        },
+      ),
+    );
+    final subscription = client.snapshotEvents.listen((_) {});
+    addTearDown(() async {
+      await subscription.cancel();
+      await events.close();
+      client.dispose();
+    });
+
+    void signal(bool enabled) {
+      final caps = ControlPayloadWriter()..boolean(51, enabled);
+      final changed = ControlPayloadWriter()..message(1, caps.takeBytes());
+      events.add(
+        const ControlCodec().frame(
+          (ControlPayloadWriter()..message(14, changed.takeBytes())).takeBytes(),
+        ),
+      );
+    }
+
+    final query = client.getCapabilities();
+    await sent.future;
+    signal(true);
+    reply.complete(_framed([10, 1, 114, 122, 0]));
+    await query;
+    await client.connect(_goldenProfile);
+    await client.retry();
+    expect(frames[1].sublist(frames[1].length - 2), [16, 1]);
+    expect(frames[2].sublist(frames[2].length - 2), [8, 1]);
+
+    signal(false);
+    await client.retry();
+    expect(frames.last.sublist(7), [0x72, 0]);
+  });
+
   test(
     'lost continuous acknowledgement queries status without resubmission',
     () async {

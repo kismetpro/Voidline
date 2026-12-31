@@ -11,7 +11,18 @@ import 'package:voidline/services/desktop_engine_transport.dart';
 import 'package:voidline/services/engine_client.dart';
 import 'package:voidline/state/app_controller.dart';
 
-import 'app_test.dart' show FakeEngineClient;
+import 'app_test.dart' show EventEngineClient, FakeEngineClient;
+
+class DelayedEventCapabilities extends EventEngineClient {
+  final requested = Completer<void>();
+  final reply = Completer<EngineCapabilities?>();
+
+  @override
+  Future<EngineCapabilities?> getCapabilities() {
+    requested.complete();
+    return reply.future;
+  }
+}
 
 class DelayedBootstrap extends FakeEngineClient {
   final capabilitiesRequested = Completer<void>();
@@ -122,6 +133,30 @@ void main() {
       'update_checks_enabled': false,
     }),
   );
+
+  for (final repeated in [false, true]) {
+    test('capability events win over late reads (repeat $repeated)', () async {
+      const current = EngineCapabilities(
+        vpn: true,
+        automaticEndpoints: true,
+        continuousConnection: true,
+      );
+      final engine = DelayedEventCapabilities();
+      final app = AppController(engine);
+      addTearDown(app.dispose);
+      if (repeated) app.engineCapabilities = current;
+      final startup = app.initialize();
+      await engine.requested.future;
+      engine.eventControllers.single.add(
+        const EngineSnapshotEvent(capabilities: current),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(app.engineCapabilities, current);
+      engine.reply.complete(const EngineCapabilities());
+      await startup;
+      expect(app.engineCapabilities, current);
+    });
+  }
 
   test('startup waits for both capabilities and the initial status', () async {
     for (final connected in [false, true]) {

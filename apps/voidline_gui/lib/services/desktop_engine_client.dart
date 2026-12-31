@@ -614,6 +614,7 @@ class DesktopEngineClient
   Future<void> _requestTail = Future<void>.value();
   int _connectionIntent = 0;
   bool _continuousConnection = false;
+  int _capabilityEvents = 0;
   bool _desktopPerAppEnabled = false;
   bool _desktopSessionsEnabled = false;
   DesktopPerAppStatus? _perAppStatus;
@@ -664,6 +665,8 @@ class DesktopEngineClient
           try {
             final event = _codec.decodeEvent(value);
             if (event.capabilities case final caps?) {
+              _capabilityEvents++;
+              _continuousConnection = caps.continuousConnection;
               if (!caps.desktopPerAppSessions || !caps.supportsDesktopPerApp) {
                 _sessionRevocations++;
                 _desktopSessionsEnabled = false;
@@ -1672,6 +1675,7 @@ class DesktopEngineClient
     Duration? timeout,
   }) async {
     _checkConnectionIntent(connectionIntent);
+    final capabilityEvents = _capabilityEvents;
     if (_transport.isDisposed) {
       throw const EngineException(
         'ENGINE_CLOSED',
@@ -1735,7 +1739,9 @@ class DesktopEngineClient
             requestId,
             requireEmptyAck: payloadField == 22,
           );
-          if (response.capabilities != null) {
+          if (payloadField == 24 &&
+              capabilityEvents == _capabilityEvents &&
+              response.capabilities != null) {
             _continuousConnection = response.capabilities!.continuousConnection;
           }
           return response;
