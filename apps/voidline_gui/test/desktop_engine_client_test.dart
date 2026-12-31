@@ -1268,15 +1268,20 @@ void main() {
         );
       },
     );
-    test(
-      'clear timeout sends only an unconfirmed query for the same operation',
-      () async {
+    for (final lost in ['timeout', 'truncated', 'mismatched']) {
+      test('clear queries its own receipt after a $lost reply', () async {
         final frames = <Uint8List>[];
         final transport = DesktopEngineTransport.forTest(
           exchange: (frame) async {
             frames.add(Uint8List.fromList(frame));
-            if (frames.length == 1) throw TimeoutException('reply lost');
-            return Uint8List.fromList([0, 0, 0, 6, 10, 2, 114, 49, 82, 0]);
+            if (frames.length == 1) {
+              return switch (lost) {
+                'truncated' => Uint8List(2),
+                'mismatched' => _framed([10, 2, 114, 50, 82, 0]),
+                _ => throw TimeoutException('reply lost'),
+              };
+            }
+            return _framed([10, 2, 114, 49, 82, 0]);
           },
           requestIdFactory: () => 'r1',
         );
@@ -1290,8 +1295,27 @@ void main() {
         expect(id, hasLength(36));
         expect(frames.first.sublist(8, 15), [178, 1, 40, 8, 1, 18, 36]);
         expect(frames.last.sublist(8), [178, 1, 40, 18, 36, ...id, 24, 1]);
-      },
-    );
+      });
+    }
+
+    test('an unconfirmed reset cannot query a lost receipt', () async {
+      var exchanges = 0;
+      final client = DesktopEngineClient.forTest(
+        transport: DesktopEngineTransport.forTest(
+          requestIdFactory: () => 'r1',
+          exchange: (_) async {
+            exchanges++;
+            return Uint8List(2);
+          },
+        ),
+      );
+      addTearDown(client.dispose);
+      await expectLater(
+        client.clearAllData(confirmed: false),
+        throwsA(isA<EngineException>()),
+      );
+      expect(exchanges, 1);
+    });
 
     test(
       'hanging exchange maps to ENGINE_REQUEST_TIMEOUT without retry',

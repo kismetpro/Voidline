@@ -624,6 +624,15 @@ class DesktopEngineClient
   String? _lastObservedErrorSignature;
   int _nonErrorObservationEpoch = 0;
 
+  // The mutation may already have committed. Only a readback can resolve it.
+  static const _ambiguousReplyCodes = {
+    'ENGINE_REQUEST_TIMEOUT',
+    'ENGINE_IPC_UNAVAILABLE',
+    'ENGINE_IPC_TRUNCATED',
+    'ENGINE_IPC_INVALID_RESPONSE',
+    'ENGINE_IPC_REQUEST_MISMATCH',
+  };
+
   void _observeSnapshot(EngineSnapshot? snapshot) {
     if (snapshot == null) return;
     if (snapshot.phase != ConnectionPhase.error) {
@@ -1567,12 +1576,7 @@ class DesktopEngineClient
         try {
           await _request(22, payload.takeBytes());
         } on EngineException catch (error) {
-          if (!confirmed ||
-              !const {
-                'ENGINE_REQUEST_TIMEOUT',
-                'ENGINE_IPC_UNAVAILABLE',
-                'ENGINE_IPC_INVALID_RESPONSE',
-              }.contains(error.code)) {
+          if (!confirmed || !_ambiguousReplyCodes.contains(error.code)) {
             rethrow;
           }
           // An old Engine sees confirmed=false. A new Engine waits for this
@@ -1628,15 +1632,7 @@ class DesktopEngineClient
     } on EngineException catch (error) {
       // The command may have committed before the reply was lost. Only read
       // status here, without replaying Connect or Retry on either protocol.
-      if (!const {
-        'ENGINE_REQUEST_TIMEOUT',
-        'ENGINE_IPC_UNAVAILABLE',
-        'ENGINE_IPC_TRUNCATED',
-        'ENGINE_IPC_INVALID_RESPONSE',
-        'ENGINE_IPC_REQUEST_MISMATCH',
-      }.contains(error.code)) {
-        rethrow;
-      }
+      if (!_ambiguousReplyCodes.contains(error.code)) rethrow;
       final observed = await _request(
         10,
         Uint8List(0),
