@@ -159,6 +159,38 @@ async fn cleanup_failure_pin_or_lost_generation_can_veto_a_winner() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn late_pin_rejection_cannot_trigger_refresh_after_cleanup_or_authentication_failure() {
+    for denial in [
+        TransportError::ExitRegion(RegionError::Cleanup),
+        TransportError::Http3ConnectRejected(403),
+        TransportError::SocketProtection("denied".into()),
+    ] {
+        let result = run(
+            vec![Some(denial), None],
+            Round::new(true, 0),
+            |_| None,
+            |denial, cancel, _| {
+                Box::pin(async move {
+                    if let Some(error) = denial {
+                        return (None, Err::<Peer, _>(error));
+                    }
+                    cancel.cancelled().await;
+                    (None, Err(TransportError::EndpointPinMismatch))
+                })
+            },
+            std::future::pending(),
+        )
+        .await;
+        assert!(matches!(
+            result,
+            Err(TransportError::ExitRegion(RegionError::Cleanup)
+                | TransportError::Http3ConnectRejected(403)
+                | TransportError::SocketProtection(_))
+        ));
+    }
+}
+
+#[tokio::test(start_paused = true)]
 async fn slow_source_can_receive_the_full_round_budget() {
     let start = Instant::now();
     let deadlines = Arc::new(std::sync::Mutex::new(Vec::new()));

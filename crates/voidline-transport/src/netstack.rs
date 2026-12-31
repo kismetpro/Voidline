@@ -1631,6 +1631,8 @@ async fn connect_with_policy(
     protector: Arc<dyn SocketProtector>,
     telemetry: &ConnectionTelemetry,
 ) -> Result<(MasqueTunnel, AddressFamily), TransportError> {
+    use crate::endpoint_race::{RaceConnection, retain_failure};
+
     if profile.active_region().is_some() {
         return crate::exit_region::connect(profile, identity, protector, telemetry).await;
     }
@@ -1640,6 +1642,7 @@ async fn connect_with_policy(
             "MASQUE connection count must be 1–8".into(),
         ));
     }
+    let generation = protector.network_generation();
     let (first, family) = Box::pin(connect_single_with_policy(
         profile,
         identity,
@@ -1661,10 +1664,7 @@ async fn connect_with_policy(
     // Keep the first carrier's transport. Bring up at most two additional
     // members at once so their independent handshake delays overlap.
     let open_member = || async {
-        let child = ConnectionTelemetry::with_features(
-            crate::CONNECTION_TIMELINE_CAPACITY,
-            telemetry.network_quality().features(),
-        );
+        let child = telemetry.for_auxiliary_dial(telemetry.startup_cancellation());
         tokio::select! {
             biased;
             _ = telemetry.startup_cancelled() => Err(TransportError::TunnelClosed),
@@ -1675,23 +1675,32 @@ async fn connect_with_policy(
     let dynamic =
         profile.endpoint.subscription_id.is_some() || profile.endpoint.preset_region.is_some();
     let parallelism = if dynamic { 1 } else { 2 };
-    while members.len() < usize::from(count) {
-        let remaining = usize::from(count) - members.len();
-        let batch = (0..remaining.min(parallelism)).map(|_| open_member());
-        let mut failure = None;
-        for result in futures::future::join_all(batch).await {
-            match result {
-                Ok((tunnel, _)) => members.push(tunnel),
-                Err(error) => {
-                    failure.get_or_insert(error);
-                }
-            }
+    let mut failure = None;
+    loop {
+        // Earlier members may have closed or been superseded while the last
+        // batch was opening. A terminal denial still takes precedence.
+        if generation != protector.network_generation() {
+            retain_failure(&mut failure, TransportError::UnderlyingNetworkChanged);
+        }
+        if !members.iter().all(RaceConnection::is_alive) {
+            retain_failure(&mut failure, TransportError::TunnelClosed);
         }
         if let Some(error) = failure {
             for member in members {
-                crate::endpoint_race::RaceConnection::shutdown(member).await;
+                member.shutdown().await;
             }
             return Err(error);
+        }
+        let remaining = usize::from(count) - members.len();
+        if remaining == 0 {
+            break;
+        }
+        let batch = (0..remaining.min(parallelism)).map(|_| open_member());
+        for result in futures::future::join_all(batch).await {
+            match result {
+                Ok((tunnel, _)) => members.push(tunnel),
+                Err(error) => retain_failure(&mut failure, error),
+            }
         }
     }
     Ok((
@@ -1933,11 +1942,16 @@ async fn connect_happy_eyeballs(
     }
 
     if telemetry.region_race.is_some() && !single_family && alternate_available != Some(false) {
-        // Smart must join the losing family before it can release a helper.
-        // Use the owned batch race with the usual Happy Eyeballs head start.
+        // The caller already races H3 against H2. Race only the two families
+        // for this carrier and join the loser before releasing the helper.
+        let mut carrier = profile.clone();
+        carrier.transport = match transport {
+            Transport::Http3 => TransportPolicy::Http3,
+            Transport::Http2 => TransportPolicy::Http2,
+        };
         let generation = protector.network_generation().unwrap_or_default();
-        return Box::pin(connect_resolved_candidate_set(
-            profile,
+        return Box::pin(connect_preset_candidate_set(
+            &carrier,
             identity,
             &[preferred, alternate],
             generation,
@@ -2274,9 +2288,8 @@ async fn connect_automatic_policy(
         profile.clone(),
         pool,
         protector,
-        telemetry
-            .region_race
-            .map(|policy| (telemetry.startup_cancellation(), policy)),
+        telemetry.startup_cancellation(),
+        telemetry.region_race,
         telemetry.candidate_slots.clone(),
         move |transport, endpoint: std::net::SocketAddr, cancellation| {
             let profile = candidate_profile.clone();
@@ -4661,6 +4674,42 @@ mod tests {
             tokio::task::yield_now().await;
         }
         assert_eq!(protector.calls.lock().unwrap().len(), expected);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn regional_auto_opens_each_fixed_carrier_and_family_only_once() {
+        let protector = Arc::new(DeferredEndpointProtection {
+            calls: Default::default(),
+            active: Arc::new(0.into()),
+            released: CancellationToken::new(),
+            ipv4: true,
+            ipv6: true,
+        });
+        let mut profile = Profile {
+            transport: TransportPolicy::Auto,
+            ip_policy: IpPolicy::Auto,
+            ..Profile::default()
+        };
+        profile.endpoint.selection = voidline_core::EndpointSelection::Custom;
+        let mut telemetry = ConnectionTelemetry::default();
+        telemetry.region_race = Some(crate::endpoint_race::RacePolicy::Strict);
+        let identity = automatic_test_identity();
+        let mut dial = Box::pin(connect_single_with_policy(
+            &profile,
+            &identity,
+            protector.clone(),
+            &telemetry,
+        ));
+        let pending = timeout(Duration::from_millis(800), &mut dial).await;
+        assert!(pending.is_err());
+        let calls = protector.calls.lock().unwrap().clone();
+        assert_eq!(calls.len(), 4);
+        assert_eq!(calls.iter().filter(|(peer, _)| peer.is_ipv4()).count(), 2);
+        protector.released.cancel();
+        assert!(matches!(
+            dial.await,
+            Err(TransportError::SocketProtection(_))
+        ));
     }
 
     #[tokio::test(start_paused = true)]

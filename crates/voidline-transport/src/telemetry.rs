@@ -493,8 +493,10 @@ impl ConnectionTelemetry {
         self
     }
 
-    pub(crate) fn for_region_underlay(&self, token: CancellationToken) -> Self {
-        let mut private = Self::default().with_startup_cancellation(token);
+    /// Separate timeline and quality sampler, shared admission and endpoints.
+    pub(crate) fn for_auxiliary_dial(&self, token: CancellationToken) -> Self {
+        let mut private = Self::with_features(CONNECTION_TIMELINE_CAPACITY, self.quality.features())
+            .with_startup_cancellation(token);
         private.candidate_slots = self.candidate_slots.clone();
         private.region_race = self.region_race;
         private.region_endpoints.clone_from(&self.region_endpoints);
@@ -779,6 +781,26 @@ impl ConnectionTelemetry {
 mod tests {
     use super::*;
 
+    #[test]
+    fn parallel_members_keep_shared_region_authorizations_and_cancellation() {
+        let mut owner = ConnectionTelemetry::default();
+        owner.region_race = Some(crate::endpoint_race::RacePolicy::Automatic);
+        owner.region_endpoints = Some(Arc::new(crate::exit_region::Endpoints {
+            generation: 7,
+            candidates: vec!["[2001:db8::2]:443".parse().unwrap()],
+            fallback: None,
+        }));
+        let member = owner.for_auxiliary_dial(owner.startup_cancellation());
+        assert_eq!(member.region_race, owner.region_race);
+        assert!(Arc::ptr_eq(&owner.candidate_slots, &member.candidate_slots));
+        assert!(Arc::ptr_eq(
+            owner.region_endpoints.as_ref().unwrap(),
+            member.region_endpoints.as_ref().unwrap()
+        ));
+        owner.cancel_startup();
+        assert!(member.startup_is_cancelled());
+    }
+
     #[tokio::test]
     async fn region_progress_reaches_the_owner_from_every_clone() {
         let telemetry = ConnectionTelemetry::default();
@@ -826,7 +848,7 @@ mod tests {
         let failed = updates.borrow_and_update().clone().unwrap();
         assert!(!failed.searching && failed.verified_country.is_empty());
         // The regional underlay never reports to the owner.
-        let private = telemetry.for_region_underlay(CancellationToken::new());
+        let private = telemetry.for_auxiliary_dial(CancellationToken::new());
         private.begin_region_round(Some("US"), 0, 5, expires, Vec::new());
         assert!(!updates.has_changed().unwrap());
     }

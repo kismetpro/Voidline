@@ -177,6 +177,15 @@ fn recovery_priority(error: &TransportError) -> u8 {
     }
 }
 
+pub(crate) fn retain_failure(failure: &mut Option<TransportError>, error: TransportError) {
+    if failure
+        .as_ref()
+        .is_none_or(|prior| recovery_priority(&error) > recovery_priority(prior))
+    {
+        *failure = Some(error);
+    }
+}
+
 impl Drop for CancelCandidates {
     fn drop(&mut self) {
         for token in self.0.iter().flatten() {

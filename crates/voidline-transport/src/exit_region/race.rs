@@ -17,17 +17,24 @@ pub(super) fn authentication_rejected(error: &TransportError) -> bool {
 }
 
 pub(crate) fn terminal(error: &TransportError) -> bool {
-    matches!(
-        error,
+    failure_priority(error) != 0
+}
+
+// A late sibling may report a rejected pin while a different helper is
+// shutting down. Never start a refresh over a failed cleanup or a denial.
+fn failure_priority(error: &TransportError) -> u8 {
+    match error {
+        TransportError::ExitRegion(RegionError::Cleanup)
+        | TransportError::VpnGate(GateFailure::Cleanup) => 4,
         TransportError::InvalidIdentity
-            | TransportError::InvalidPrivateKey
-            | TransportError::InvalidEndpointPin
-            | TransportError::EndpointPinMismatch
-            | TransportError::SocketProtection(_)
-            | TransportError::UnderlyingNetworkChanged
-            | TransportError::ExitRegion(RegionError::Cleanup)
-            | TransportError::VpnGate(GateFailure::Cleanup)
-    ) || authentication_rejected(error)
+        | TransportError::InvalidPrivateKey
+        | TransportError::InvalidEndpointPin
+        | TransportError::SocketProtection(_) => 3,
+        error if authentication_rejected(error) => 3,
+        TransportError::EndpointPinMismatch => 2,
+        TransportError::UnderlyingNetworkChanged => 1,
+        _ => 0,
+    }
 }
 
 async fn timed<S, T: RaceConnection>(
@@ -135,7 +142,12 @@ pub(super) async fn run<'a, S: Send + 'a, T: RaceConnection>(
                 }
                 Ok(late) => late.shutdown().await,
                 Err(error) if terminal(&error) => {
-                    fatal = Some(error);
+                    if fatal
+                        .as_ref()
+                        .is_none_or(|prior| failure_priority(&error) > failure_priority(prior))
+                    {
+                        fatal = Some(error);
+                    }
                     cancel.cancel();
                 }
                 Err(error) if !cancel.is_cancelled() => {

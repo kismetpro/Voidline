@@ -434,6 +434,16 @@ async fn connect_round(
         };
         let mut round = Round::new(false, 0);
         let source = manual_source(settings);
+        // A manual Tor underlay shares Smart Tor's bounded automatic search.
+        // Leave time for the authenticated refresh after a rejected pin.
+        let mut scoped = telemetry.clone();
+        if source == "tor"
+            && profile.endpoint.selection == voidline_core::EndpointSelection::Automatic
+            && profile.endpoint.preset_region.is_none()
+            && profile.endpoint.subscription_id.is_none()
+        {
+            scoped.region_race = Some(crate::endpoint_race::RacePolicy::Automatic);
+        }
         telemetry.begin_region_round(None, 0, round.remaining, round.expires, vec![source]);
         let mut last = RegionError::HelperUnavailable;
         while let Some(deadline) = round.next_deadline()? {
@@ -448,7 +458,7 @@ async fn connect_round(
                 profile,
                 identity,
                 protector: protector.clone(),
-                telemetry,
+                telemetry: &scoped,
                 generation,
                 cancel: cancel.clone(),
                 deadline,
@@ -586,7 +596,7 @@ impl Attempt<'_> {
                 self.protector.clone(),
                 None,
                 Arc::new(GeoDirectPolicy::disabled()),
-                self.telemetry.for_region_underlay(self.cancel.clone()),
+                self.telemetry.for_auxiliary_dial(self.cancel.clone()),
             ))
             .await
             .inspect_err(|error| {

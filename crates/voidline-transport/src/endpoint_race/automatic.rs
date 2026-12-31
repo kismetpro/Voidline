@@ -55,7 +55,8 @@ pub(crate) async fn race_automatic<T, F, Fut>(
     profile: Profile,
     pool: EndpointPool,
     protector: Arc<dyn crate::socket::SocketProtector>,
-    region: Option<(CancellationToken, RacePolicy)>,
+    startup: CancellationToken,
+    region_policy: Option<RacePolicy>,
     slots: Arc<tokio::sync::Semaphore>,
     connect: F,
 ) -> Result<T, TransportError>
@@ -64,10 +65,7 @@ where
     F: Fn(Transport, SocketAddr, CancellationToken) -> Fut + Clone + Send + 'static,
     Fut: Future<Output = Result<T, TransportError>> + Send + 'static,
 {
-    let (cancellation, region_policy) = match region {
-        Some((token, policy)) => (token.child_token(), Some(policy)),
-        None => (CancellationToken::new(), None),
-    };
+    let cancellation = startup.child_token();
     let mut owner = RaceOwner {
         task: Some(tokio::spawn(run(
             profile,
@@ -94,13 +92,15 @@ where
 
 fn targets(
     profile: &Profile,
-    policy: AutomaticEndpointPolicy,
+    mut policy: AutomaticEndpointPolicy,
     protector: &dyn crate::socket::SocketProtector,
 ) -> Result<(Vec<RaceTarget>, VecDeque<ScheduledTarget>), TransportError> {
-    let allowed = |endpoint: &SocketAddr| {
-        protector.endpoint_family_available(*endpoint) != Some(false)
-            && !excludes_dns_server(profile, *endpoint)
-    };
+    // One link observation per enabled family avoids a platform call for
+    // every address. Socket authorization still checks each exact target.
+    let (v4, v6) = policy.representative_pair();
+    policy.ipv4 = policy.ipv4 && protector.endpoint_family_available(v4) != Some(false);
+    policy.ipv6 = policy.ipv6 && protector.endpoint_family_available(v6) != Some(false);
+    let allowed = |endpoint: &SocketAddr| !excludes_dns_server(profile, *endpoint);
     let h3 = if policy.udp {
         h3_targets(policy, profile.ip_policy)
             .into_iter()
@@ -143,6 +143,9 @@ where
     F: Fn(Transport, SocketAddr, CancellationToken) -> Fut + Clone + Send + 'static,
     Fut: Future<Output = Result<T, TransportError>> + Send + 'static,
 {
+    if cancellation.is_cancelled() {
+        return Err(TransportError::TunnelClosed);
+    }
     let generation = protector.network_generation();
     let policy = AutomaticEndpointPolicy::for_profile(&profile, pool);
     let (h3_targets, mut h2) = targets(&profile, policy, protector.as_ref())?;
@@ -176,6 +179,10 @@ where
     let mut winner = None;
 
     loop {
+        if cancellation.is_cancelled() {
+            terminal = Some(TransportError::TunnelClosed);
+            break;
+        }
         if protector.network_generation() != generation {
             terminal = Some(TransportError::UnderlyingNetworkChanged);
             break;
@@ -314,12 +321,8 @@ where
         match joined {
             Ok((_, _, Ok((connection, _slot)))) => connection.shutdown().await,
             Ok((_, _, Err(error))) if !matches!(error, TransportError::TunnelClosed) => {
-                if let Err(error) = record(error)
-                    && terminal.as_ref().is_none_or(|previous| {
-                        recovery_priority(previous) < recovery_priority(&error)
-                    })
-                {
-                    terminal = Some(error);
+                if let Err(error) = record(error) {
+                    retain_failure(&mut terminal, error);
                 }
             }
             Err(_) => {
@@ -364,6 +367,35 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
+    async fn ordinary_cancellation_retires_waiting_candidates_without_scanning_the_pool() {
+        let startup = CancellationToken::new();
+        let slots = Arc::new(tokio::sync::Semaphore::new(1));
+        let cancel = startup.clone();
+        let calls = Arc::<AtomicUsize>::default();
+        let observed = calls.clone();
+        let result = race_automatic(
+            profile(),
+            EndpointPool::Free,
+            crate::socket::noop_socket_protector(),
+            startup,
+            None,
+            slots.clone(),
+            move |_, _, token| {
+                observed.fetch_add(1, Ordering::SeqCst);
+                cancel.cancel();
+                async move {
+                    token.cancelled().await;
+                    Err::<Connected, _>(TransportError::TunnelClosed)
+                }
+            },
+        )
+        .await;
+        assert!(matches!(result, Err(TransportError::TunnelClosed)));
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        assert_eq!(slots.available_permits(), 1);
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn both_carriers_skip_the_family_delay_when_preferred_dials_fail_fast() {
         for transport in [
             voidline_core::TransportPolicy::Http2,
@@ -378,6 +410,7 @@ mod tests {
                 },
                 EndpointPool::WarpPlus,
                 crate::socket::noop_socket_protector(),
+                CancellationToken::new(),
                 None,
                 Arc::new(tokio::sync::Semaphore::new(14)),
                 |_, peer, _| async move {
@@ -396,19 +429,21 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn h2_uses_available_family_immediately_and_fills_all_slots() {
-        struct Ipv4Only;
+        struct Ipv4Only(AtomicUsize);
         impl crate::socket::SocketProtector for Ipv4Only {
             fn protect(&self, _: crate::SocketHandle) -> Result<(), String> {
                 unreachable!()
             }
 
             fn endpoint_family_available(&self, endpoint: SocketAddr) -> Option<bool> {
+                self.0.fetch_add(1, Ordering::Relaxed);
                 Some(endpoint.is_ipv4())
             }
         }
 
         let started = Instant::now();
         let count = Arc::<AtomicUsize>::default();
+        let protector = Arc::new(Ipv4Only(AtomicUsize::new(0)));
         let result = race_automatic(
             Profile {
                 transport: voidline_core::TransportPolicy::Http2,
@@ -416,7 +451,8 @@ mod tests {
                 ..profile()
             },
             EndpointPool::WarpPlus,
-            Arc::new(Ipv4Only),
+            protector.clone(),
+            CancellationToken::new(),
             None,
             Arc::new(tokio::sync::Semaphore::new(recovery::H2_CANDIDATE_LIMIT)),
             move |_, peer, cancel| {
@@ -434,6 +470,7 @@ mod tests {
         .await;
         assert!(result.is_ok());
         assert_eq!(started.elapsed(), Duration::ZERO);
+        assert_eq!(protector.0.load(Ordering::Relaxed), 2);
     }
 
     #[tokio::test(start_paused = true)]
@@ -443,6 +480,7 @@ mod tests {
             profile(),
             EndpointPool::WarpPlus,
             crate::socket::noop_socket_protector(),
+            CancellationToken::new(),
             None,
             Arc::new(tokio::sync::Semaphore::new(
                 recovery::AUTOMATIC_CANDIDATE_LIMIT,
@@ -469,6 +507,7 @@ mod tests {
             selected,
             EndpointPool::WarpPlus,
             crate::socket::noop_socket_protector(),
+            CancellationToken::new(),
             None,
             Arc::new(tokio::sync::Semaphore::new(
                 recovery::AUTOMATIC_CANDIDATE_LIMIT,
@@ -498,6 +537,7 @@ mod tests {
             profile(),
             EndpointPool::WarpPlus,
             crate::socket::noop_socket_protector(),
+            CancellationToken::new(),
             None,
             Arc::new(tokio::sync::Semaphore::new(
                 recovery::AUTOMATIC_CANDIDATE_LIMIT,
@@ -538,6 +578,7 @@ mod tests {
             policy,
             EndpointPool::Free,
             crate::socket::noop_socket_protector(),
+            CancellationToken::new(),
             None,
             Arc::new(tokio::sync::Semaphore::new(
                 recovery::AUTOMATIC_CANDIDATE_LIMIT,
@@ -603,6 +644,7 @@ mod tests {
             profile,
             EndpointPool::WarpPlus,
             crate::socket::noop_socket_protector(),
+            CancellationToken::new(),
             None,
             slots.clone(),
             move |_, _, _| {
@@ -634,6 +676,7 @@ mod tests {
             profile,
             EndpointPool::WarpPlus,
             crate::socket::noop_socket_protector(),
+            CancellationToken::new(),
             None,
             Arc::new(tokio::sync::Semaphore::new(
                 recovery::AUTOMATIC_CANDIDATE_LIMIT,
@@ -668,6 +711,7 @@ mod tests {
             profile(),
             EndpointPool::WarpPlus,
             crate::socket::noop_socket_protector(),
+            CancellationToken::new(),
             None,
             Arc::new(tokio::sync::Semaphore::new(
                 recovery::AUTOMATIC_CANDIDATE_LIMIT,
@@ -690,6 +734,7 @@ mod tests {
             profile(),
             EndpointPool::WarpPlus,
             crate::socket::noop_socket_protector(),
+            CancellationToken::new(),
             None,
             Arc::new(tokio::sync::Semaphore::new(
                 recovery::AUTOMATIC_CANDIDATE_LIMIT,
@@ -722,6 +767,7 @@ mod tests {
             profile(),
             EndpointPool::WarpPlus,
             crate::socket::noop_socket_protector(),
+            CancellationToken::new(),
             None,
             Arc::new(tokio::sync::Semaphore::new(
                 recovery::AUTOMATIC_CANDIDATE_LIMIT,
@@ -768,7 +814,8 @@ mod tests {
             },
             EndpointPool::Free,
             crate::socket::noop_socket_protector(),
-            Some((region.clone(), RacePolicy::Strict)),
+            region.clone(),
+            Some(RacePolicy::Strict),
             Arc::new(tokio::sync::Semaphore::new(4)),
             |_, _, cancel| async move { Ok(Driver(cancel.child_token())) },
         )
@@ -793,7 +840,8 @@ mod tests {
                 },
                 EndpointPool::WarpPlus,
                 crate::socket::noop_socket_protector(),
-                Some((CancellationToken::new(), RacePolicy::Automatic)),
+                CancellationToken::new(),
+                Some(RacePolicy::Automatic),
                 Arc::new(tokio::sync::Semaphore::new(2)),
                 move |_, _, cancel| {
                     let n = first.fetch_add(1, Ordering::SeqCst);
@@ -830,7 +878,8 @@ mod tests {
             profile(),
             EndpointPool::WarpPlus,
             crate::socket::noop_socket_protector(),
-            Some((CancellationToken::new(), RacePolicy::Automatic)),
+            CancellationToken::new(),
+            Some(RacePolicy::Automatic),
             Arc::new(tokio::sync::Semaphore::new(
                 recovery::AUTOMATIC_CANDIDATE_LIMIT,
             )),
@@ -864,7 +913,8 @@ mod tests {
                 },
                 EndpointPool::WarpPlus,
                 crate::socket::noop_socket_protector(),
-                Some((region.clone(), RacePolicy::Strict)),
+                region.clone(),
+                Some(RacePolicy::Strict),
                 Arc::new(tokio::sync::Semaphore::new(
                     recovery::AUTOMATIC_CANDIDATE_LIMIT,
                 )),
@@ -897,6 +947,7 @@ mod tests {
                 profile(),
                 EndpointPool::WarpPlus,
                 crate::socket::noop_socket_protector(),
+                CancellationToken::new(),
                 None,
                 Arc::new(tokio::sync::Semaphore::new(
                     recovery::AUTOMATIC_CANDIDATE_LIMIT,
