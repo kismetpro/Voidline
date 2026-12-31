@@ -19,14 +19,14 @@ impl Drop for Cancellations {
 struct RaceScope {
     slots: Arc<tokio::sync::Semaphore>,
     cancellation: CancellationToken,
-    strict: bool,
+    region_policy: Option<RacePolicy>,
 }
 
 pub(crate) async fn race_automatic<T, F, Fut>(
     profile: Profile,
     pool: EndpointPool,
     protector: Arc<dyn crate::socket::SocketProtector>,
-    region: Option<CancellationToken>,
+    region: Option<(CancellationToken, RacePolicy)>,
     slots: Arc<tokio::sync::Semaphore>,
     connect: F,
 ) -> Result<T, TransportError>
@@ -35,10 +35,10 @@ where
     F: Fn(Transport, SocketAddr, CancellationToken) -> Fut + Clone + Send + 'static,
     Fut: Future<Output = Result<T, TransportError>> + Send + 'static,
 {
-    let strict = region.is_some();
-    let cancellation = region
-        .as_ref()
-        .map_or_else(CancellationToken::new, CancellationToken::child_token);
+    let (cancellation, region_policy) = match region {
+        Some((token, policy)) => (token.child_token(), Some(policy)),
+        None => (CancellationToken::new(), None),
+    };
     let mut owner = RaceOwner {
         task: Some(tokio::spawn(run(
             profile,
@@ -47,7 +47,7 @@ where
             RaceScope {
                 slots,
                 cancellation: cancellation.clone(),
-                strict,
+                region_policy,
             },
             connect,
         ))),
@@ -112,7 +112,7 @@ async fn run<T, F, Fut>(
     RaceScope {
         slots,
         cancellation,
-        strict,
+        region_policy,
     }: RaceScope,
     connect: F,
 ) -> Result<T, TransportError>
@@ -139,11 +139,12 @@ where
     let mut tasks = JoinSet::new();
     let mut cancellations = Cancellations(HashMap::new());
     let mut failures = CandidateFailures::default();
-    // Ordinary automatic endpoints can retain a verified sibling after a
-    // pin rejection. Smart must invalidate the entire round, including
-    // failures reported while draining a losing carrier.
+    // Reject each mismatched peer. Only the Tor helper and ordinary Auto
+    // permit a different, independently authenticated endpoint to win.
     let mut record = |error| {
-        if strict && matches!(error, TransportError::EndpointPinMismatch) {
+        if region_policy == Some(RacePolicy::Strict)
+            && matches!(error, TransportError::EndpointPinMismatch)
+        {
             Err(error)
         } else {
             failures.record(error)
@@ -258,7 +259,16 @@ where
                         if lane == 0 && h3.is_empty() && in_flight[0] == 0 { h3_completed = true; }
                         match result {
                             Ok(connection) => { winner = Some(connection); break; },
-                            Err(error) => if let Err(error) = record(error) { terminal = Some(error); break; },
+                            Err(error) => {
+                                // Leave time for authenticated refresh within the regional
+                                // deadline. Keep current siblings and at most one more H2 batch.
+                                if region_policy == Some(RacePolicy::Automatic)
+                                    && matches!(error, TransportError::EndpointPinMismatch)
+                                {
+                                    h2.truncate(recovery::H2_CANDIDATE_LIMIT);
+                                }
+                                if let Err(error) = record(error) { terminal = Some(error); break; }
+                            }
                         }
                     },
                     _ => { terminal = Some(TransportError::Netstack("endpoint candidate task failed".into())); break; },
@@ -287,7 +297,7 @@ where
             _ => {}
         }
     }
-    if cancellation.is_cancelled() && (!strict || terminal.is_none()) {
+    if cancellation.is_cancelled() && (region_policy.is_none() || terminal.is_none()) {
         terminal = Some(TransportError::TunnelClosed);
     }
     if let Some((connection, _slot)) = winner {
@@ -653,7 +663,7 @@ mod tests {
             },
             EndpointPool::Free,
             crate::socket::noop_socket_protector(),
-            Some(region.clone()),
+            Some((region.clone(), RacePolicy::Strict)),
             Arc::new(tokio::sync::Semaphore::new(4)),
             |_, _, cancel| async move { Ok(Driver(cancel.child_token())) },
         )
@@ -668,6 +678,73 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
+    async fn tor_keeps_only_a_verified_sibling_even_when_rejection_arrives_during_cleanup() {
+        for (late, protection) in [(false, false), (true, false), (true, true)] {
+            let first = Arc::new(AtomicUsize::new(0));
+            let result = race_automatic(
+                Profile {
+                    transport: voidline_core::TransportPolicy::Http3,
+                    ..profile()
+                },
+                EndpointPool::WarpPlus,
+                crate::socket::noop_socket_protector(),
+                Some((CancellationToken::new(), RacePolicy::Automatic)),
+                Arc::new(tokio::sync::Semaphore::new(2)),
+                move |_, _, cancel| {
+                    let n = first.fetch_add(1, Ordering::SeqCst);
+                    async move {
+                        if n == 0 {
+                            if late {
+                                cancel.cancelled().await;
+                            }
+                            if protection {
+                                return Err(TransportError::SocketProtection("denied".into()));
+                            }
+                            Err(TransportError::EndpointPinMismatch)
+                        } else {
+                            tokio::task::yield_now().await;
+                            Ok(Connected)
+                        }
+                    }
+                },
+            )
+            .await;
+            if protection {
+                assert!(matches!(result, Err(TransportError::SocketProtection(_))));
+            } else {
+                assert!(result.is_ok());
+            }
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn tor_pin_exhaustion_preserves_refresh_evidence_without_scanning_the_pool() {
+        let calls = Arc::new(AtomicUsize::new(0));
+        let count = calls.clone();
+        let result = race_automatic(
+            profile(),
+            EndpointPool::WarpPlus,
+            crate::socket::noop_socket_protector(),
+            Some((CancellationToken::new(), RacePolicy::Automatic)),
+            Arc::new(tokio::sync::Semaphore::new(
+                recovery::AUTOMATIC_CANDIDATE_LIMIT,
+            )),
+            move |transport, _, _| {
+                count.fetch_add(1, Ordering::SeqCst);
+                async move {
+                    Err::<Connected, _>(match transport {
+                        Transport::Http3 => TransportError::EndpointPinMismatch,
+                        Transport::Http2 => TransportError::ConnectTimeout,
+                    })
+                }
+            },
+        )
+        .await;
+        assert!(matches!(result, Err(TransportError::EndpointPinMismatch)));
+        assert_eq!(calls.load(Ordering::SeqCst), 2 + recovery::H2_CANDIDATE_LIMIT);
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn smart_rejects_pin_failure_even_during_endpoint_cancellation() {
         for cancel_first in [false, true] {
             let region = CancellationToken::new();
@@ -679,7 +756,7 @@ mod tests {
                 },
                 EndpointPool::WarpPlus,
                 crate::socket::noop_socket_protector(),
-                Some(region.clone()),
+                Some((region.clone(), RacePolicy::Strict)),
                 Arc::new(tokio::sync::Semaphore::new(
                     recovery::AUTOMATIC_CANDIDATE_LIMIT,
                 )),

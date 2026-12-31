@@ -558,7 +558,10 @@ impl Attempt<'_> {
             {
                 // A retry can come from the outer Smart or manual loop after
                 // the previous stream connected but its H3 migration failed.
-                let retry = std::mem::replace(&mut selection.tor_retry, true);
+                // Refresh starts a new selection, even when the account returns
+                // the same pin and the warm session still matches.
+                let retry = std::mem::replace(&mut selection.tor_retry, true)
+                    || self.telemetry.pin_retry_started();
                 return Box::pin(self.dial_via_tor(
                     tor.country.as_deref(),
                     retry,

@@ -136,7 +136,7 @@ pub(super) async fn connect(
     // batches on update, so independent lookups could withdraw a sibling's
     // authorization while it was opening its socket.
     let mut scoped = telemetry.clone();
-    scoped.region_race = true;
+    scoped.region_race = Some(crate::endpoint_race::RacePolicy::Strict);
     scoped.region_endpoints = tokio::select! {
         biased;
         error = &mut interrupt => return Err(error),
@@ -146,6 +146,10 @@ pub(super) async fn connect(
     if protector.network_generation() != generation {
         return Err(TransportError::UnderlyingNetworkChanged);
     }
+    // An independently verified automatic endpoint can win inside this
+    // helper. Exhaustion still vetoes the whole Smart round.
+    let mut tor_telemetry = scoped.clone();
+    tor_telemetry.region_race = Some(crate::endpoint_race::RacePolicy::Automatic);
     let winner = race::run(
         sources,
         round,
@@ -156,7 +160,11 @@ pub(super) async fn connect(
                 profile,
                 identity,
                 protector: protector.clone(),
-                telemetry: &scoped,
+                telemetry: if matches!(source, Source::Tor { .. }) {
+                    &tor_telemetry
+                } else {
+                    &scoped
+                },
                 generation,
                 cancel,
                 deadline,

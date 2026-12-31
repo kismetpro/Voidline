@@ -444,6 +444,24 @@ mod tests {
             assert_ne!(&fresh, prefs.last().unwrap());
             retry.cancel.cancel();
             assert!(dial.await.is_err());
+
+            // A refresh rebuilds the whole round with a new Selection. Even
+            // an unchanged enrollment must isolate the next stream.
+            selection.tor_retry = false;
+            retry.telemetry.begin_pin_retry();
+            let refreshed = Attempt {
+                cancel: CancellationToken::new(),
+                ..retry
+            };
+            let mut dial = Box::pin(refreshed.run(&mut selection));
+            assert!(futures::poll!(&mut dial).is_pending());
+            let isolated = opened.try_recv().unwrap();
+            assert!(isolated.contains(country));
+            assert_ne!(&isolated, prefs.last().unwrap());
+            assert_ne!(isolated, fresh);
+            refreshed.cancel.cancel();
+            assert!(dial.await.is_err());
+            assert!(!lifetime.is_cancelled());
         }
         assert_eq!(prefs[0], prefs[2]);
         assert_ne!(prefs[0], prefs[1]);

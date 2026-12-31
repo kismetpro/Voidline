@@ -136,7 +136,9 @@ pub struct ConnectionTelemetry {
     continuous_connection: Arc<AtomicBool>,
     recovery_wake: Arc<tokio::sync::Notify>,
     pub(crate) candidate_slots: Arc<tokio::sync::Semaphore>,
-    pub(crate) region_race: bool,
+    /// Smart attempts share cancellation and socket slots. Only automatic
+    /// endpoint selection within one helper consults the candidate policy.
+    pub(crate) region_race: Option<crate::endpoint_race::RacePolicy>,
     pub(crate) region_endpoints: Option<Arc<crate::exit_region::Endpoints>>,
     waiting_requests: Arc<AtomicU64>,
     peak_waiting_requests: Arc<AtomicU64>,
@@ -329,7 +331,7 @@ impl ConnectionTelemetry {
             candidate_slots: Arc::new(tokio::sync::Semaphore::new(
                 voidline_core::recovery::AUTOMATIC_CANDIDATE_LIMIT,
             )),
-            region_race: false,
+            region_race: None,
             region_endpoints: None,
             waiting_requests: Arc::new(AtomicU64::new(0)),
             peak_waiting_requests: Arc::new(AtomicU64::new(0)),
@@ -518,6 +520,10 @@ impl ConnectionTelemetry {
     pub(crate) fn begin_pin_retry(&self) {
         self.enrollment_round.store(1, Ordering::Release);
         self.phase(ConnectionEventType::PinRetryStarted, None);
+    }
+
+    pub(crate) fn pin_retry_started(&self) -> bool {
+        self.enrollment_round.load(Ordering::Acquire) != 0
     }
 
     /// Record a terminal startup error even when no runtime could be returned.
