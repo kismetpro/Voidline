@@ -318,6 +318,43 @@ void main() {
   );
 
   for (final retry in [false, true]) {
+    test(
+      'Disconnect retires a late ${retry ? 'Retry' : 'Connect'} receipt',
+      () async {
+        final sent = Completer<void>();
+        final reply = Completer<Uint8List>();
+        var exchanges = 0;
+        final client = DesktopEngineClient.forTest(
+          transport: DesktopEngineTransport.forTest(
+            requestIdFactory: () => 'r',
+            exchange: (_) async {
+              if (++exchanges == 1) {
+                sent.complete();
+                return reply.future;
+              }
+              return _statusResponse('r');
+            },
+          ),
+        );
+        addTearDown(client.dispose);
+        final cancelled = expectLater(
+          retry ? client.retry() : client.connect(_goldenProfile),
+          throwsA(
+            isA<EngineException>().having(
+              (e) => e.code,
+              'code',
+              'ENGINE_REQUEST_CANCELLED',
+            ),
+          ),
+        );
+        await sent.future;
+        expect((await client.disconnect()).phase, ConnectionPhase.disconnected);
+        reply.complete(_framed([10, 1, 114, 90, 2, 8, 5]));
+        await cancelled;
+        expect(exchanges, 2);
+      },
+    );
+
     for (final lost in ['empty', 'truncated', 'closed', 'timeout']) {
       test(
         '${retry ? 'Retry' : 'Connect'} recovers a $lost reply with GetStatus',
@@ -352,6 +389,54 @@ void main() {
       );
     }
   }
+
+  test('a late status cannot erase the error observed by Disconnect', () async {
+    final sent = Completer<void>();
+    final read = Completer<Uint8List>();
+    final error = ControlPayloadWriter()
+      ..string(1, 'DISCONNECT_CLEANUP_FAILED')
+      ..string(2, 'Cleanup failed');
+    final status = ControlPayloadWriter()
+      ..enumeration(1, 10)
+      ..message(8, error.takeBytes());
+    final failure = const ControlCodec().frame(
+      (ControlPayloadWriter()
+            ..string(1, 'r')
+            ..message(11, status.takeBytes()))
+          .takeBytes(),
+    );
+    var exchanges = 0;
+    final client = DesktopEngineClient.forTest(
+      transport: DesktopEngineTransport.forTest(
+        requestIdFactory: () => 'r',
+        exchange: (_) async {
+          if (++exchanges == 1) {
+            sent.complete();
+            return read.future;
+          }
+          if (exchanges == 3) throw TimeoutException('lost receipt');
+          return failure;
+        },
+      ),
+    );
+    addTearDown(client.dispose);
+    final old = client.snapshot();
+    await sent.future;
+    expect((await client.disconnect()).needsDisconnectCleanup, isTrue);
+    read.complete(_statusResponse('r'));
+    await old;
+    await expectLater(
+      client.retry(),
+      throwsA(
+        isA<EngineException>().having(
+          (e) => e.code,
+          'code',
+          'ENGINE_REQUEST_TIMEOUT',
+        ),
+      ),
+    );
+    expect(exchanges, 4);
+  });
 
   test('an empty Connect reply cannot confirm disconnection', () async {
     var exchanges = 0;

@@ -622,6 +622,7 @@ class DesktopEngineClient
   int _sessionRevocations = 0;
   String? _desktopPerAppRevision;
   String? _lastObservedErrorSignature;
+  int _snapshotObservation = 0;
   int _nonErrorObservationEpoch = 0;
 
   // The mutation may already have committed. Only a readback can resolve it.
@@ -635,6 +636,7 @@ class DesktopEngineClient
 
   void _observeSnapshot(EngineSnapshot? snapshot) {
     if (snapshot == null) return;
+    _snapshotObservation++;
     if (snapshot.phase != ConnectionPhase.error) {
       _nonErrorObservationEpoch += 1;
     }
@@ -1208,6 +1210,7 @@ class DesktopEngineClient
   @override
   Future<EngineSnapshot> snapshot() {
     return _serialized(() async {
+      final observation = _snapshotObservation;
       final response = await _request(10, Uint8List(0));
       final snapshot = response.snapshot;
       if (snapshot == null) {
@@ -1218,7 +1221,9 @@ class DesktopEngineClient
           'The Engine did not return a status snapshot.',
         );
       }
-      _observeSnapshot(snapshot);
+      // A priority Disconnect or a newer event can overtake this read. Keep
+      // that observation as the baseline for the next Retry.
+      if (observation == _snapshotObservation) _observeSnapshot(snapshot);
       return snapshot;
     });
   }
@@ -1620,6 +1625,7 @@ class DesktopEngineClient
         payload,
         connectionIntent: connectionIntent,
       );
+      _checkConnectionIntent(connectionIntent);
       final snapshot = response.snapshot;
       if (snapshot == null) {
         throw const EngineException(
@@ -1630,6 +1636,7 @@ class DesktopEngineClient
       _observeSnapshot(snapshot);
       return snapshot;
     } on EngineException catch (error) {
+      _checkConnectionIntent(connectionIntent);
       // The command may have committed before the reply was lost. Only read
       // status here, without replaying Connect or Retry on either protocol.
       if (!_ambiguousReplyCodes.contains(error.code)) rethrow;
