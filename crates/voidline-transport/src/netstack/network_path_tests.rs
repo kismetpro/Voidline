@@ -74,6 +74,71 @@ async fn generation_notifications_reconcile_then_park_and_recover_on_channel_los
 }
 
 #[tokio::test(start_paused = true)]
+async fn dial_detects_a_signalled_handover_immediately_and_ignores_duplicate_wakes() {
+    let source = Arc::new(Signalled {
+        generation: AtomicU64::new(1),
+        changes: watch::channel(()).0,
+    });
+    let protector: Arc<dyn SocketProtector> = source.clone();
+    let changed = wait_for_network_change(&protector, Some(1));
+    tokio::pin!(changed);
+    assert!(futures::poll!(&mut changed).is_pending());
+    source.changes.send_replace(());
+    assert!(futures::poll!(&mut changed).is_pending());
+    source.generation.store(2, Ordering::Release);
+    source.changes.send_replace(());
+    assert!(futures::poll!(&mut changed).is_ready());
+    // The update preceded this subscription.
+    assert!(futures::poll!(Box::pin(wait_for_network_change(&protector, Some(1)))).is_ready());
+}
+
+#[tokio::test(start_paused = true)]
+async fn draining_tun_packets_does_not_postpone_a_reconnect_handover() {
+    let physical = Arc::new(Physical(AtomicU64::new(7)));
+    let telemetry = ConnectionTelemetry::default();
+    // Keep all candidates queued so only the outer reconnect watch can wake.
+    let slots = &telemetry.candidate_slots;
+    let _held = slots
+        .acquire_many(slots.available_permits() as u32)
+        .await
+        .unwrap();
+    let profile = Profile::default();
+    let key = voidline_core::MasqueKeyPair::generate();
+    let identity = MasqueTlsIdentity::new(
+        key.private_sec1_der().unwrap(),
+        &key.public_spki_der().unwrap(),
+        "172.16.0.2".parse().unwrap(),
+        "2001:db8::2".parse().unwrap(),
+    )
+    .unwrap();
+    let (tx, mut io) = super::reconnect_tests::packets();
+    let cancel = CancellationToken::new();
+    let dial = connect_while_dropping_packets(
+        &profile,
+        Arc::new(identity),
+        physical.clone(),
+        &mut io,
+        &cancel,
+        &telemetry,
+    );
+    tokio::pin!(dial);
+    assert!(futures::poll!(&mut dial).is_pending());
+    physical.0.store(8, Ordering::Release);
+    for _ in 0..3 {
+        tokio::time::advance(Duration::from_millis(25)).await;
+        let data = tests::test_ipv4_packet(8);
+        tx.send(OutboundPacket::Shared(data.clone()), data.len())
+            .await
+            .unwrap();
+        assert!(futures::poll!(&mut dial).is_pending());
+    }
+    assert!(matches!(
+        timeout(Duration::from_millis(30), dial).await,
+        Ok(Some(Err(TransportError::UnderlyingNetworkChanged)))
+    ));
+}
+
+#[tokio::test(start_paused = true)]
 async fn pump_publishes_only_confirmed_migrations_and_blocks_superseded_paths() {
     let (tunnel, mut actor) = scripted_tunnel_with_generation(Some(1));
     let physical = Arc::new(Physical(AtomicU64::new(1)));

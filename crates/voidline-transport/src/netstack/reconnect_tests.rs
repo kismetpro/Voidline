@@ -210,7 +210,7 @@ async fn actual_supervisor_refreshes_a_pin_only_once_and_never_refreshes_authent
     }
 }
 
-fn packets() -> (TrackedSender<OutboundPacket>, PacketIo) {
+pub(super) fn packets() -> (TrackedSender<OutboundPacket>, PacketIo) {
     let (sender, outgoing) = tests::test_packet_channel(QueueKind::TransportOutgoingPackets, 1);
     let (incoming, _) = tests::test_batch_channel(QueueKind::H3WireSend, 1);
     (
@@ -524,6 +524,50 @@ async fn generation_change_cancels_an_obsolete_ready_handshake() {
             .connect(async { Some(Ok(())) }, &CancellationToken::new())
             .await,
         Some(Err(TransportError::UnderlyingNetworkChanged))
+    ));
+}
+
+#[tokio::test(start_paused = true)]
+async fn interrupted_refresh_redials_on_the_new_network_before_requesting_another_refresh() {
+    struct Handover(AtomicU64);
+    impl SocketProtector for Handover {
+        fn network_generation(&self) -> Option<u64> {
+            Some(self.0.load(Ordering::Relaxed))
+        }
+
+        fn protect(&self, _: SocketHandle) -> Result<(), String> {
+            assert_eq!(self.network_generation(), Some(2));
+            Err("fixture denied".into())
+        }
+    }
+    #[async_trait::async_trait]
+    impl EndpointPinRefresher for Handover {
+        async fn refresh(
+            &self,
+            _: Arc<dyn SocketProtector>,
+        ) -> Result<MasqueTlsIdentity, TransportError> {
+            assert_eq!(self.0.swap(2, Ordering::Relaxed), 1);
+            Err(TransportError::UnderlyingNetworkChanged)
+        }
+    }
+
+    let network = Arc::new(Handover(AtomicU64::new(1)));
+    let (task, health, _packets) = supervisor_with_refresh(
+        TransportError::EndpointPinMismatch,
+        network.clone(),
+        CancellationToken::new(),
+        Some(network),
+        false,
+    )
+    .await;
+    timeout(Duration::from_secs(1), task)
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(matches!(
+        &*health.borrow(),
+        RuntimeHealth::Failed { failure, reconnect_count: 2, .. }
+            if failure.code == TransportFailureCode::SocketProtectionFailed
     ));
 }
 

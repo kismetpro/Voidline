@@ -2667,7 +2667,6 @@ struct PendingNetworkMigration {
 enum ActiveOutcome {
     Switch(Box<MasqueTunnel>, AddressFamily),
     Reconnect(TransportFailure),
-    PinMismatch,
     Terminal(TransportFailure),
     Shutdown,
 }
@@ -3146,8 +3145,9 @@ async fn run_transport_supervisor(
                             ActiveOutcome::Terminal(failure)
                         }
                         RecoveryDecision::Stop => ActiveOutcome::Terminal(failure),
-                        RecoveryDecision::RefreshPin => ActiveOutcome::PinMismatch,
-                        RecoveryDecision::Retry => ActiveOutcome::Reconnect(failure),
+                        RecoveryDecision::RefreshPin | RecoveryDecision::Retry => {
+                            ActiveOutcome::Reconnect(failure)
+                        }
                     }
                 }
                 ActiveOutcome::Terminal(failure)
@@ -3209,86 +3209,6 @@ async fn run_transport_supervisor(
                 active_family = family;
                 continue;
             }
-            ActiveOutcome::PinMismatch => {
-                control_tx.send_replace(PeerNetworkState::default());
-                reconnect_count = reconnect_count.saturating_add(1);
-                let failure = TransportError::EndpointPinMismatch.failure(
-                    Some(active_path.transport),
-                    Some(active_path.endpoint_family),
-                );
-                let reason = failure.code.to_string();
-                telemetry.set_reconnect(reconnect_count, &failure);
-                let _ = health_tx.send(RuntimeHealth::Reconnecting {
-                    last_path: active_path,
-                    attempt: 1,
-                    reconnect_count,
-                    reason,
-                    failure: failure.clone(),
-                });
-                if pin_refresh_attempted || profile.active_region().is_some() {
-                    let message = failure.code.to_string();
-                    let _ = health_tx.send(RuntimeHealth::Failed {
-                        last_path: active_path,
-                        reconnect_count,
-                        message: message.clone(),
-                        failure: failure.clone(),
-                    });
-                    telemetry.record(
-                        ConnectionEventType::Failed,
-                        Some(failure.stage),
-                        ConnectionEventPath::new(failure.transport, failure.address_family),
-                        None,
-                        Some(failure),
-                    );
-                    report_failure(&cancellation, &failure_tx, message);
-                    return;
-                }
-                pin_refresh_attempted = true;
-                match refresh_and_retry_connection(
-                    &profile,
-                    identity.as_ref(),
-                    pin_refresher.as_ref(),
-                    Arc::clone(&protector),
-                    RefreshRetryContext {
-                        packet_io: &mut packet_io,
-                        cancellation: &cancellation,
-                        telemetry: &telemetry,
-                    },
-                )
-                .await
-                {
-                    Some(Ok((tunnel, family, refreshed))) => {
-                        identity = refreshed;
-                        active_tunnel = tunnel;
-                        active_family = family;
-                        continue;
-                    }
-                    Some(Err(error)) => {
-                        tracing::warn!(%error, "endpoint-pin refresh reconnect failed");
-                        let failure = error.failure(
-                            Some(active_path.transport),
-                            Some(active_path.endpoint_family),
-                        );
-                        let message = failure.code.to_string();
-                        let _ = health_tx.send(RuntimeHealth::Failed {
-                            last_path: active_path,
-                            reconnect_count,
-                            message: message.clone(),
-                            failure: failure.clone(),
-                        });
-                        telemetry.record(
-                            ConnectionEventType::Failed,
-                            Some(failure.stage),
-                            ConnectionEventPath::new(failure.transport, failure.address_family),
-                            None,
-                            Some(failure),
-                        );
-                        report_failure(&cancellation, &failure_tx, message);
-                        return;
-                    }
-                    None => return,
-                }
-            }
             ActiveOutcome::Reconnect(mut failure) => {
                 control_tx.send_replace(PeerNetworkState::default());
                 let mut attempt = 0u32;
@@ -3318,6 +3238,8 @@ async fn run_transport_supervisor(
                     }
                     let delay = if attempt == 0 {
                         Duration::ZERO
+                    } else if failure.code == TransportFailureCode::PhysicalNetworkChanged {
+                        voidline_core::recovery::NETWORK_SETTLE
                     } else {
                         voidline_core::recovery::RETRY_INTERVAL
                     };
@@ -3356,8 +3278,11 @@ async fn run_transport_supervisor(
                         failure: failure.clone(),
                     });
 
-                    let reconnect_profile = profile.clone();
-                    let result = if profile.active_region().is_some() {
+                    // A bearing driver, a recovery probe and a replacement
+                    // handshake share the same authenticated refresh path.
+                    let result = if failure.code == TransportFailureCode::EndpointPinMismatch {
+                        Some(Err(TransportError::EndpointPinMismatch))
+                    } else if profile.active_region().is_some() {
                         let refresher = pin_refresher.as_ref().filter(|_| !pin_refresh_attempted);
                         regional_dial(
                             &profile,
@@ -3382,7 +3307,7 @@ async fn run_transport_supervisor(
                         reconnect_schedule
                             .connect(
                                 connect_while_dropping_packets(
-                                    &reconnect_profile,
+                                    &profile,
                                     Arc::clone(&identity),
                                     Arc::clone(&protector),
                                     &mut packet_io,
@@ -3425,10 +3350,10 @@ async fn run_transport_supervisor(
                                     message: message.clone(),
                                     failure: failure.clone(),
                                 });
+                                telemetry.phase(ConnectionEventType::Failed, Some(failure));
                                 report_failure(&cancellation, &failure_tx, message);
                                 return;
                             }
-                            pin_refresh_attempted = true;
                             match refresh_and_retry_connection(
                                 &profile,
                                 identity.as_ref(),
@@ -3442,7 +3367,12 @@ async fn run_transport_supervisor(
                             )
                             .await
                             {
-                                Some(Ok((tunnel, family, refreshed))) => {
+                                Some(Ok(PinRecovery::Interrupted)) => {
+                                    failure = network_change_failure(active_path);
+                                    continue;
+                                }
+                                Some(Ok(PinRecovery::Connected(tunnel, family, refreshed))) => {
+                                    pin_refresh_attempted = true;
                                     identity = refreshed;
                                     active_tunnel = tunnel;
                                     active_family = family;
@@ -3459,8 +3389,9 @@ async fn run_transport_supervisor(
                                         last_path: active_path,
                                         reconnect_count,
                                         message: message.clone(),
-                                        failure,
+                                        failure: failure.clone(),
                                     });
+                                    telemetry.phase(ConnectionEventType::Failed, Some(failure));
                                     report_failure(&cancellation, &failure_tx, message);
                                     return;
                                 }
@@ -3485,17 +3416,24 @@ struct RefreshRetryContext<'a> {
     telemetry: &'a ConnectionTelemetry,
 }
 
+enum PinRecovery {
+    // The original network disappeared before a refresh was persisted.
+    Interrupted,
+    Connected(MasqueTunnel, AddressFamily, Arc<MasqueTlsIdentity>),
+}
+
 async fn refresh_and_retry_connection(
     profile: &Profile,
     current: &MasqueTlsIdentity,
     pin_refresher: Option<&Arc<dyn EndpointPinRefresher>>,
     protector: Arc<dyn SocketProtector>,
     context: RefreshRetryContext<'_>,
-) -> Option<Result<(MasqueTunnel, AddressFamily, Arc<MasqueTlsIdentity>), TransportError>> {
+) -> Option<Result<PinRecovery, TransportError>> {
     let pin_refresher = match pin_refresher {
         Some(pin_refresher) => pin_refresher,
         None => return Some(Err(TransportError::EndpointPinMismatch)),
     };
+    let generation = protector.network_generation();
     let refresh = refresh_pin(
         profile,
         pin_refresher,
@@ -3509,6 +3447,11 @@ async fn refresh_and_retry_connection(
             _ = context.cancellation.cancelled() => return None,
             result = &mut refresh => match result {
                 Ok(refreshed) => break refreshed,
+                Err(TransportError::UnderlyingNetworkChanged)
+                    if generation != protector.network_generation() =>
+                {
+                    return Some(Ok(PinRecovery::Interrupted));
+                }
                 Err(error) => return Some(Err(error)),
             },
             batch = context.packet_io.receive_outgoing_batch() => { batch?; },
@@ -3532,7 +3475,9 @@ async fn refresh_and_retry_connection(
         )
         .await?;
         match result {
-            Ok((tunnel, family)) => return Some(Ok((tunnel, family, refreshed))),
+            Ok((tunnel, family)) => {
+                return Some(Ok(PinRecovery::Connected(tunnel, family, refreshed)));
+            }
             Err(TransportError::UnderlyingNetworkChanged)
                 if protector.network_generation() != generation =>
             {
@@ -4074,9 +4019,9 @@ async fn pump_active_tunnel(
                                 failure.address_family,
                             ),
                             None,
-                            Some(failure),
+                            Some(failure.clone()),
                         );
-                        break ActiveOutcome::PinMismatch;
+                        break ActiveOutcome::Reconnect(failure);
                     }
                     Err(error) => {
                         tracing::debug!(%error, "non-bearing H3 recovery probe failed");
@@ -4279,10 +4224,14 @@ async fn connect_while_dropping_packets(
         telemetry,
     );
     tokio::pin!(connect);
+    // A busy TUN must not restart the generation watch on every packet.
+    let changed = wait_for_network_change(&protector, network_generation);
+    tokio::pin!(changed);
     loop {
         tokio::select! {
+            biased;
             _ = cancellation.cancelled() => return None,
-            _ = wait_for_network_change(&protector, network_generation), if network_generation.is_some() => {
+            _ = &mut changed => {
                 return Some(Err(TransportError::UnderlyingNetworkChanged));
             }
             result = &mut connect => return Some(result),
@@ -4301,8 +4250,9 @@ pub(crate) async fn wait_for_network_change(
         std::future::pending::<()>().await;
         return;
     };
+    let mut monitor = network_path::GenerationMonitor::new(protector.as_ref());
     loop {
-        sleep(Duration::from_millis(100)).await;
+        monitor.changed().await;
         if protector.network_generation() != Some(baseline) {
             return;
         }
