@@ -1062,10 +1062,16 @@ class AppController extends ChangeNotifier {
     final becameConnected = !_snapshot.isConnected && value.isConnected;
     // Probe results describe one network path. Every snapshot source (event
     // stream or polling) retires them when the session settles elsewhere.
-    if (value.phase != _snapshot.phase &&
+    final settled =
+        value.phase != _snapshot.phase &&
         (value.phase == ConnectionPhase.disconnected ||
             value.phase == ConnectionPhase.connected ||
-            value.phase == ConnectionPhase.error)) {
+            value.phase == ConnectionPhase.error);
+    // Coalesced observations can skip Reconnecting entirely.
+    if (settled ||
+        (value.isConnected &&
+            _snapshot.isConnected &&
+            !_sameConnectionPath(_snapshot, value))) {
       endpointSubscriptions.invalidateProbeResults();
     }
     final banner = _connectionBanner(value);
@@ -5291,6 +5297,26 @@ class AppController extends ChangeNotifier {
   }
 }
 
+// An exit can change while phase, protocol and listeners stay the same.
+// Rates, sample timestamps and desktop's estimated connectedAt vary even
+// on a steady path. Some reply types omit quality data altogether.
+bool _sameConnectionPath(EngineSnapshot a, EngineSnapshot b) {
+  final first = a.networkQuality?.connectionInstanceId;
+  final second = b.networkQuality?.connectionInstanceId;
+  return (first == null || second == null || first == second) &&
+      a.transport == b.transport &&
+      a.addressFamily == b.addressFamily &&
+      a.dataPlane == b.dataPlane &&
+      a.endpointSource == b.endpointSource &&
+      a.reconnectCount == b.reconnectCount &&
+      a.chainExit.generation == b.chainExit.generation &&
+      a.vpnGate.generation == b.vpnGate.generation &&
+      a.regionHelperCountry == b.regionHelperCountry &&
+      a.region?.targetCountry == b.region?.targetCountry &&
+      a.region?.source == b.region?.source &&
+      a.region?.verifiedCountry == b.region?.verifiedCountry;
+}
+
 /// Engine observations during one local connection command, independent of
 /// the optimistic Preparing or Disconnecting state shown before its receipt.
 class _ConnectionCommand {
@@ -5342,9 +5368,10 @@ class _ConnectionCommand {
   static bool sameState(EngineSnapshot a, EngineSnapshot b) =>
       a.phase == b.phase &&
       a.pendingCleanup == b.pendingCleanup &&
-      a.transport == b.transport &&
-      a.addressFamily == b.addressFamily &&
-      a.dataPlane == b.dataPlane &&
+      _sameConnectionPath(a, b) &&
+      a.region == b.region &&
+      a.chainExit == b.chainExit &&
+      a.vpnGate == b.vpnGate &&
       listEquals(a.activeListeners, b.activeListeners) &&
       listEquals(a.frontends, b.frontends) &&
       a.connectionErrorKey == b.connectionErrorKey &&

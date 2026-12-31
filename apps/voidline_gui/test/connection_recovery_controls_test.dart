@@ -1278,6 +1278,83 @@ void main() {
     },
   );
 
+  for (final viaPoll in [false, true]) {
+    test(
+      'same-protocol Tor exit from ${viaPoll ? 'GetStatus' : 'events'} survives a stale Retry reply',
+      () async {
+        EngineSnapshot connected(String country) => EngineSnapshot(
+          phase: ConnectionPhase.connected,
+          transport: 'http2',
+          region: RegionStatus(
+            targetCountry: country,
+            verifiedCountry: country,
+            source: 'tor',
+            attempts: 1,
+            maxAttempts: 5,
+          ),
+        );
+        final previous = connected('JP');
+        final replacement = connected('DE');
+        final engine = _RecoveryControlsEngine()
+          ..snapshotReply = previous
+          ..pendingRetry = Completer<EngineSnapshot>();
+        final app = await engine.openController();
+        final retry = app.retry();
+        await Future<void>.delayed(Duration.zero);
+        expect(engine.retryCalls, 1);
+        if (viaPoll) {
+          engine.snapshotReply = replacement;
+          await app.refreshSnapshot(silent: true);
+        } else {
+          engine.emit(replacement);
+          await Future<void>.delayed(Duration.zero);
+        }
+        expect(app.snapshot, replacement);
+        engine.pendingSnapshot = Completer<EngineSnapshot>();
+        engine.pendingRetry!.complete(previous);
+        await Future<void>.delayed(Duration.zero);
+        engine.pendingSnapshot!.completeError(TimeoutException('lost status'));
+        await retry;
+        expect(app.snapshot, replacement);
+        expect(app.lastError, isNull);
+      },
+    );
+  }
+
+  test('only a changed path retires probes between connected frames', () async {
+    final engine = _RecoveryControlsEngine();
+    final app = await engine.openController();
+    final probes = app.endpointSubscriptions;
+    probes.setCapabilities(
+      const EngineCapabilities(endpointSubscriptions: true),
+    );
+    EngineSnapshot connected(String id, int bytes) => EngineSnapshot(
+      phase: ConnectionPhase.connected,
+      downloadedBytes: bytes,
+      connectedAt: DateTime.fromMillisecondsSinceEpoch(bytes),
+      networkQuality: NetworkQualitySnapshot(connectionInstanceId: id),
+    );
+    app.snapshot = connected('first', 10);
+    final progress = <String, Object?>{
+      'probe_id': 'probe',
+      'subscription_id': 'sub',
+      'state': 'running',
+      'completed': 1,
+      'total': 2,
+      'results': [
+        {'endpoint_id': 'ep-1', 'status': 'reachable', 'rtt_ms': 23},
+      ],
+    };
+    probes.acceptProbeProgress(progress);
+    app.snapshot = connected('first', 20);
+    expect(probes.probeRunning, isTrue);
+    expect(probes.probeResultsFor('sub')['ep-1']?.rttMs, 23);
+    app.snapshot = connected('second', 20);
+    probes.acceptProbeProgress({...progress, 'state': 'completed'});
+    expect(probes.probeRunning, isFalse);
+    expect(probes.probeResultsFor('sub'), isEmpty);
+  });
+
   test(
     'same-phase retry replies reconcile changed transport and listeners',
     () async {
