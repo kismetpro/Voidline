@@ -644,7 +644,7 @@ pub(crate) async fn connect_h2_with_cancellation(
         );
     }
     let tcp = LeasedIo::new(tcp, egress_lease);
-    finish_h2_connect(
+    let tunnel = finish_h2_connect(
         tcp,
         endpoint,
         sni,
@@ -654,7 +654,14 @@ pub(crate) async fn connect_h2_with_cancellation(
         cancellation,
         Some((protector, expected_generation)),
     )
-    .await
+    .await?;
+    // The CONNECT response can arrive after the protected socket was checked.
+    // Never publish a tunnel tied to an older physical network generation.
+    if protector.network_generation().unwrap_or_default() != expected_generation {
+        tunnel.shutdown().await;
+        return Err(TransportError::UnderlyingNetworkChanged);
+    }
+    Ok(tunnel)
 }
 
 /// Establish CONNECT-IP HTTP/2 over an already connected byte stream. Used by

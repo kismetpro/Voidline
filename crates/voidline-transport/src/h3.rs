@@ -686,7 +686,7 @@ async fn connect_h3_application(
         h3_config,
         outgoing_rx,
         migration_rx,
-        protector,
+        Arc::clone(&protector),
         incoming_tx,
         control_tx,
         budget_tx,
@@ -713,6 +713,13 @@ async fn connect_h3_application(
         result = timeout(CONNECT_TIMEOUT, startup_rx) => result,
     };
     match startup {
+        // QUIC readiness can race a network change. Join the old actor and
+        // release its socket before handing control back to the dialer.
+        Ok(Ok(())) if protector.network_generation().unwrap_or_default() != initial_generation => {
+            actor_cancellation.cancel();
+            let _ = task.await;
+            Err(TransportError::UnderlyingNetworkChanged)
+        }
         Ok(Ok(())) => Ok(H3Tunnel {
             relay,
             send: H3SendHalf {
