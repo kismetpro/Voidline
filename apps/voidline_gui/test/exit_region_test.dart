@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -1841,6 +1843,44 @@ void main() {
       },
       variant: TargetPlatformVariant.only(TargetPlatform.windows),
     );
+
+    for (final stop in [false, true]) {
+      testWidgets(
+        'saving the default exit respects a newer ${stop ? 'Stop' : 'connection'}',
+        (tester) async {
+          final engine = _Engine();
+          final app = await home(tester, engine, region: _auto);
+          app.lastError = app.strings.get('region_wrong_country');
+          await show(
+            tester,
+            app,
+            const EngineSnapshot(
+              phase: ConnectionPhase.error,
+              failure: TransportFailureInfo(
+                code: 'CONFIGURATION_INVALID',
+                stage: 'connect',
+                sanitizedDetail: 'exit_region_wrong_country',
+              ),
+            ),
+          );
+          engine.pendingWrite = Completer<void>();
+          final button = _key('home-error-region-default');
+          await tester.ensureVisible(button);
+          await tester.tap(button);
+          await tester.pump();
+          expect(engine.saved, hasLength(1));
+          app.snapshot = engine.current = const EngineSnapshot(
+            phase: ConnectionPhase.connected,
+          );
+          if (stop) await app.disconnect();
+          engine.pendingWrite!.complete();
+          await tester.pumpAndSettle();
+          expect(app.activeProfile.regionEnabled, isFalse);
+          expect(engine.calls, isNot(contains('retry')));
+          expect(app.snapshot.isConnected, !stop);
+        },
+      );
+    }
 
     testWidgets('a failed region offers another region or the default exit', (
       tester,
