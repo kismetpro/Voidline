@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:voidline/models/app_models.dart';
 import 'package:voidline/models/network_settings.dart';
 import 'package:voidline/screens/about_screen.dart';
@@ -257,6 +258,7 @@ void main() {
   testWidgets('Dynamic color toggle follows the controller preference', (
     tester,
   ) async {
+    SharedPreferences.setMockInitialValues({'dynamic_color_enabled': true});
     final app = await pumpWorkflow(
       tester,
       WorkflowEngine(),
@@ -270,6 +272,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(app.dynamicColorEnabled, isFalse);
     expect(tester.widget<SwitchListTile>(row).value, isFalse);
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.reload();
+    expect(preferences.getBool('dynamic_color_enabled'), isFalse);
   });
 
   testWidgets('failed Kill Switch save keeps the confirmed value and error', (
