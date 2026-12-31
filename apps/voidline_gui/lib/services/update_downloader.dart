@@ -86,14 +86,16 @@ class UpdateDownloader {
     required UpdateDownloadCancellation cancellation,
   }) async {
     _validatePackage(package);
+    if (cancellation.isCancelled) throw const UpdateDownloadCancelled();
     final directory = Directory(await _engine.getUpdateCacheDirectory());
     await directory.create(recursive: true);
     await cleanupStale(directory: directory);
-    final destination = File(
-      '${directory.path}${Platform.pathSeparator}${package.name}',
+    if (cancellation.isCancelled) throw const UpdateDownloadCancelled();
+    // Only publish() may replace a verified package. A failed retry owns
+    // just the partial file, even when it targets the same release.
+    final partial = File(
+      '${directory.path}${Platform.pathSeparator}${package.name}.part',
     );
-    final partial = File('${destination.path}.part');
-    await _deleteIfPresent(destination);
     await _deleteIfPresent(partial);
 
     final client = _clientFactory();
@@ -197,18 +199,24 @@ class UpdateDownloader {
   }
 
   Future<void> cleanupStale({Directory? directory}) async {
-    final root =
-        directory ?? Directory(await _engine.getUpdateCacheDirectory());
-    if (!await root.exists()) return;
-    final cutoff = DateTime.now().subtract(_staleAge);
-    await for (final entity in root.list(followLinks: false)) {
-      if (entity is! File || !_isManagedFile(entity)) continue;
-      try {
-        final modified = await entity.lastModified();
-        if (modified.isBefore(cutoff)) await entity.delete();
-      } on FileSystemException {
-        // Cleanup is best-effort and must never block app startup.
+    try {
+      final root =
+          directory ?? Directory(await _engine.getUpdateCacheDirectory());
+      if (!await root.exists()) return;
+      final cutoff = DateTime.now().subtract(_staleAge);
+      await for (final entity in root.list(followLinks: false)) {
+        if (entity is! File || !_isManagedFile(entity)) continue;
+        try {
+          final modified = await entity.lastModified();
+          if (modified.isBefore(cutoff)) await entity.delete();
+        } on FileSystemException {
+          // Another process may already have removed this package.
+        }
       }
+    } on EngineException {
+      // Startup also runs on platforms without an update cache.
+    } on FileSystemException {
+      // The cache may disappear or become inaccessible during enumeration.
     }
   }
 
