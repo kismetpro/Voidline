@@ -1,7 +1,6 @@
 //! A country instead of a server. Nodes are run by volunteers and disappear
 //! without notice, so each connection picks from a current list and moves on
 //! after one failed attempt. The country itself is never changed.
-use super::probe::VpnProbeStatus;
 use super::*;
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
@@ -125,11 +124,7 @@ impl CountryTarget {
         let mut nodes: Vec<_> = servers
             .into_iter()
             .filter(|s| {
-                s.country_code.as_deref() == Some(&self.country)
-                    && s.unsupported_reason.is_none()
-                    && s.pool
-                        .as_ref()
-                        .is_some_and(|p| p.in_pool && p.vpn_status != VpnProbeStatus::Failed)
+                s.country_candidate(&self.country)
                     && !(l4 && s.protocol == Some(NodeProtocol::Udp))
                     && !tried.contains(&s.ip.to_canonical())
             })
@@ -155,14 +150,16 @@ impl CountryTarget {
             other.sort_by(|a, b| {
                 let listed =
                     |s: &ServerSummary| s.pool.as_ref().is_some_and(|p| p.present_in_latest_source);
-                success_time(b)
-                    .is_some()
-                    .cmp(&success_time(a).is_some())
-                    .then_with(|| listed(b).cmp(&listed(a)))
+                listed(b)
+                    .cmp(&listed(a))
+                    .then_with(|| success_time(b).is_some().cmp(&success_time(a).is_some()))
                     .then_with(|| ListSort::Status.compare(a, b))
             });
             recent.append(&mut other);
             nodes = recent;
+            // When mirror downloads failed, use self-contained profiles
+            // before spending the round's budget on more mirror requests.
+            nodes.sort_by_key(|s| !s.has_inline_profile());
         }
         let mut addresses = HashSet::new();
         nodes.retain(|s| addresses.insert(s.ip.to_canonical()));
@@ -221,7 +218,7 @@ pub enum CountryError {
     Cancelled,
 }
 
-type Snapshot = (Arc<PoolCatalogue>, bool);
+type Snapshot = (Arc<official::ActivePool>, bool);
 
 /// One pass over a country. The caller dials each returned node once and
 /// reports the outcome through the shared history.
@@ -289,7 +286,10 @@ impl CountryRound {
             }
             // Several unreadable configurations in a row mean the mirror, not
             // the nodes, is out of reach.
-            if self.unreadable >= MAX_UNREADABLE {
+            if self.unreadable >= MAX_UNREADABLE || self.unreadable > 0 && self.queue.is_empty() {
+                if self.try_inline(cancel).await? {
+                    continue;
+                }
                 return Err(self.empty());
             }
             let Some(server) = self.queue.pop_front() else {
@@ -299,16 +299,20 @@ impl CountryRound {
                         continue;
                     }
                 }
+                // A healthy mirror can still have no usable IP left in the
+                // requested country. Keep both the dial budget and tried set.
+                if self.refreshed && self.try_inline(cancel).await? {
+                    continue;
+                }
                 return Err(self.empty());
             };
             // Only a dialed node uses up an attempt; an unreadable
             // configuration says nothing about the server.
-            self.tried.insert(server.ip.to_canonical());
             match self.prepare(&server, cancel).await {
                 Ok(node) => {
                     self.unreadable = 0;
                     if self.target.accepts(&node.0, &node.1) {
-                        self.attempts += 1;
+                        self.begin(&server);
                         return Ok(node);
                     }
                 }
@@ -322,6 +326,30 @@ impl CountryRound {
     fn begin(&mut self, server: &ServerSummary) {
         self.tried.insert(server.ip.to_canonical());
         self.attempts += 1;
+    }
+
+    /// Try the official inline profiles once, on the same WARP connection.
+    async fn try_inline(&mut self, cancel: &CancellationToken) -> Result<bool, CountryError> {
+        if self.pool.as_ref().is_some_and(|(p, _)| p.inline.is_some()) {
+            return Ok(false);
+        }
+        let downloader = self.downloader();
+        let result = downloader
+            .try_official(self.http.as_ref(), true, cancel)
+            .await;
+        if cancel.is_cancelled() || matches!(result, Err(DirectoryError::Cancelled)) {
+            return Err(CountryError::Cancelled);
+        }
+        if !matches!(result, Ok(true)) || self.read().await.is_none() {
+            return Ok(false);
+        }
+        self.queue.retain(ServerSummary::has_inline_profile);
+        self.refreshed = true;
+        if self.queue.is_empty() {
+            return Ok(false);
+        }
+        self.unreadable = 0;
+        Ok(true)
     }
 
     fn empty(&self) -> CountryError {
@@ -351,12 +379,13 @@ impl CountryRound {
         let target = self.target.clone();
         let tried = self.tried.clone();
         let (pool, nodes, fetched_at) = tokio::task::spawn_blocking(move || {
-            let (pool, fetched_at, _, skip_raw) = store.load_pool().ok().flatten()?;
+            let pool = store.load_active().ok().flatten()?;
+            let (fetched_at, skip_raw) = (pool.time, pool.skip_raw);
             let nodes = pool
-                .nodes
+                .servers
                 .iter()
-                .filter(|n| n.wire.country_code.as_deref() == Some(&target.country))
-                .filter_map(|n| n.summary().ok());
+                .filter(|n| n.country_code.as_deref() == Some(&target.country))
+                .cloned();
             let nodes = target.order(nodes, &tried, now_ms(), &mut random_below);
             Some(((Arc::new(pool), skip_raw), nodes, fetched_at))
         })

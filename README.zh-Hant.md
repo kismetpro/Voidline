@@ -200,6 +200,7 @@ Windows、Linux、Android（以及安裝背景服務後的 macOS）預設開啟 
 ### 鏈式代理
 
 - 在主要導覽的 **鏈式代理** 頁面中選擇 **OpenVPN**、**WireGuard**、[**WARP via WireGuard**](docs/WARP_WIREGUARD.md)、[**Proton VPN**](docs/PROTON_VPN.md)、**VPN Gate**、**Tor**、**HTTP** 或 **SOCKS5** 作為 WARP 之後的出口。VPN 設定支援檔案或文字匯入，HTTP/SOCKS5 透過表單新增；在線上頁面選擇後會立即儲存並套用。此功能預設關閉，詳見[鏈式代理指南](docs/CHAIN_PROXY.md)。
+- 在 [**VPN Gate**](docs/VPN_GATE.md) 選擇國家即可自動選擇節點並連線。連線失敗時，Voidline 會嘗試同一國家的其他 IP。鏡像目錄無法使用時，會自動改用官方 API。
 - VPN、SOCKS5 和 HTTP 共用最終出口，明確指定的直連規則仍然生效。
 - 原生 Proton VPN 支援 WireGuard UDP 出口（Windows、Linux 和 Android 支援帳戶登入、TOTP 兩步驟驗證及帶人機拼圖驗證的遊客註冊；macOS 支援一般帳戶登入，不含遊客註冊和內建驗證瀏覽器）。詳見 [Proton VPN 指南](docs/PROTON_VPN.md)。
 

@@ -31,9 +31,11 @@ pub enum DownloadStage {
     Idle,
     PrimaryRaw,
     PrimaryCdn,
+    PrimaryOfficial,
     PreparingWarp,
     WarpRaw,
     WarpCdn,
+    WarpOfficial,
     Complete,
     Failed,
     Cancelled,
@@ -164,6 +166,7 @@ fn request_error(error: reqwest::Error) -> DirectoryError {
 
 pub fn approved_url(url: &str) -> bool {
     url == RAW_URL
+        || url == super::OFFICIAL_URL
         || CDN_HOSTS
             .iter()
             .any(|host| url == format!("https://{host}{CDN_PATH}"))
@@ -206,6 +209,9 @@ fn pinned_path(url: &str) -> Option<&str> {
     }
 }
 pub fn response_limit(url: &str) -> usize {
+    if url == super::OFFICIAL_URL {
+        return MAX_DIRECTORY_BYTES;
+    }
     match pinned_path(url) {
         Some(path) if path.starts_with("pool/configs/") => MAX_CONFIG_JSON_BYTES,
         Some(_) => MAX_DIRECTORY_BYTES,
@@ -614,6 +620,47 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
+    async fn official_csv_survives_restart_without_a_mirror_or_a_profile_download() {
+        use super::super::{ListQuery, OFFICIAL_URL, official};
+
+        let directory = tempfile::tempdir().unwrap();
+        let downloader = DirectoryDownloader::new(CatalogueStore::new(directory.path()));
+        let http = Arc::new(MockHttp {
+            replies: [(OFFICIAL_URL.into(), reply(1, Ok(official::fixture())))].into(),
+            ..Default::default()
+        });
+        let warp = warp();
+        let cancel = CancellationToken::new();
+        let progress = downloader
+            .refresh(http.clone(), &warp, &cancel)
+            .await
+            .unwrap();
+        assert_eq!(progress.source_url.as_deref(), Some(OFFICIAL_URL));
+        assert_eq!(progress.stage, DownloadStage::Complete);
+        assert_eq!(warp.opens.load(Ordering::SeqCst), 0);
+        let store = CatalogueStore::new(directory.path());
+        let page = store.list(&ListQuery::default()).unwrap();
+        assert_eq!(page.total, 3);
+        assert_eq!(page.countries[0].verified_count, 0);
+        assert_eq!(page.countries[0].candidate_count, 3);
+        let candidates = store.region_candidates("JP", &Default::default()).unwrap();
+        assert_eq!(candidates.len(), 3);
+        let profile = downloader
+            .prepare_region_node(&candidates[0], "JP", http.clone(), &warp, &cancel)
+            .await
+            .unwrap();
+        assert_eq!(profile.remote.ip(), candidates[0].ip);
+        assert_eq!(http.calls.lock().unwrap().len(), 7);
+        assert!(
+            downloader
+                .refresh(Arc::new(MockHttp::default()), &warp, &cancel)
+                .await
+                .is_err()
+        );
+        assert_eq!(store.list(&ListQuery::default()).unwrap().total, 3);
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn only_after_all_primary_sources_fail_warp_repeats_once_and_closes() {
         let directory = tempfile::tempdir().unwrap();
         let downloader = DirectoryDownloader::new(CatalogueStore::new(directory.path()));
@@ -629,8 +676,8 @@ mod tests {
             .refresh(http.clone(), &warp, &CancellationToken::new())
             .await
             .unwrap();
-        assert_eq!(progress.failures.len(), 6);
-        assert_eq!(http.calls.lock().unwrap().len(), 6);
+        assert_eq!(progress.failures.len(), 7);
+        assert_eq!(http.calls.lock().unwrap().len(), 7);
         assert_eq!(warp.http.calls.lock().unwrap().len(), 3);
         assert_eq!(warp.http.closed.load(Ordering::SeqCst), 1);
         assert_eq!(warp.opens.load(Ordering::SeqCst), 1);
@@ -660,8 +707,8 @@ mod tests {
         );
         assert_eq!(first, Err(DirectoryError::Unavailable));
         assert_eq!(first, second);
-        assert_eq!(http.calls.lock().unwrap().len(), 6);
-        assert_eq!(warp.http.calls.lock().unwrap().len(), 6);
+        assert_eq!(http.calls.lock().unwrap().len(), 7);
+        assert_eq!(warp.http.calls.lock().unwrap().len(), 7);
         assert_eq!(warp.http.closed.load(Ordering::SeqCst), 1);
         assert_eq!(
             store.list(&Default::default()).unwrap().fetched_at_unix_ms,

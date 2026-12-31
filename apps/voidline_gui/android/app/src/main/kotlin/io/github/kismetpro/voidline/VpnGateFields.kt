@@ -228,7 +228,7 @@ internal object VpnGateFields {
                 List(countries.length()) {
                     fields(
                         countries.getJSONObject(it),
-                        setOf("country_code", "country_name", "server_count", "verified_count"),
+                        setOf("country_code", "country_name", "server_count", "verified_count", "candidate_count"),
                     )
                 },
             )

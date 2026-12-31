@@ -467,8 +467,10 @@ message VpnGateCountry {
   string country_code = 1;
   string country_name = 2;
   uint32 server_count = 3;
-  // Public servers eligible for automatic WARP exit region selection, before paging.
+  // Distinct IPs with a successful test in the last 24 hours.
   uint32 verified_count = 4;
+  // All distinct supported candidates, excluding confirmed failures.
+  uint32 candidate_count = 5;
 }
 
 message FinalNetworkParameters {

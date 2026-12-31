@@ -1353,6 +1353,16 @@ impl CatalogueHttp for InternalNetwork {
         if !approved_url(url) {
             return Err(DirectoryError::Request);
         }
+        if url == voidline_core::vpngate::OFFICIAL_URL {
+            let request = crate::gate_catalogue::official(cancellation, |host, deadline| {
+                self.connect_host((host, 443), cancellation, deadline, None, true)
+            });
+            return tokio::select! {
+                biased;
+                _ = self.cancellation.cancelled() => Err(DirectoryError::Cancelled),
+                result = request => result,
+            };
+        }
         self.get_https_for(
             url,
             voidline_core::vpngate::response_limit(url),
@@ -1823,12 +1833,15 @@ mod catalogue_tests {
                 health,
                 CancellationToken::new(),
             );
-            assert_eq!(
-                network
-                    .get(voidline_core::vpngate::RAW_URL, &CancellationToken::new())
-                    .await,
-                Err(expected)
-            );
+            for url in [
+                voidline_core::vpngate::RAW_URL,
+                voidline_core::vpngate::OFFICIAL_URL,
+            ] {
+                assert_eq!(
+                    network.get(url, &CancellationToken::new()).await,
+                    Err(expected.clone())
+                );
+            }
         }
     }
 

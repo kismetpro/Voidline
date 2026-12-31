@@ -152,14 +152,20 @@ class VpnGateCountry {
     this.name,
     required this.count,
     this.verifiedCount = 0,
+    this.candidateCount,
   });
   final String? code, name;
   final int count, verifiedCount;
+  final int? candidateCount;
+
+  // Older engines report only recent successes. Never trust the raw total.
+  int get automaticCount => candidateCount ?? verifiedCount;
   factory VpnGateCountry.fromMap(Map<Object?, Object?> map) => VpnGateCountry(
     code: _text(map['country_code']),
     name: _text(map['country_name']),
     count: (map['server_count'] as num?)?.toInt() ?? 0,
     verifiedCount: (map['verified_count'] as num?)?.toInt() ?? 0,
+    candidateCount: (map['candidate_count'] as num?)?.toInt(),
   );
 }
 

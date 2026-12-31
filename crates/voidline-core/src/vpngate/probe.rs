@@ -2,8 +2,8 @@
 //!
 //! The mirror publishes a scheduled Render result (`vpn_probe`) and an
 //! operator sweep result (`local_vpn_probe`). Both are optional and only order
-//! or annotate nodes in the normal directory. Automatic region selection requires
-//! a recent verified result. Configuration integrity never depends on it. A malformed,
+//! or annotate nodes in the normal directory. Automatic selection prefers
+//! recent passes and skips confirmed failures. A malformed,
 //! foreign or stale-configuration observation is therefore dropped instead of
 //! rejecting the whole directory.
 use super::*;
@@ -353,6 +353,7 @@ mod tests {
             unsupported_reason: None,
             protocol: None,
             pool: Some(PoolMetadata {
+                inline: false,
                 first_seen_at: EARLY.into(),
                 last_seen_at: EARLY.into(),
                 present_in_latest_source: false,

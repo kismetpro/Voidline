@@ -224,9 +224,10 @@ Future<(AppController, Future<void> Function())> _open(
   if (profile != null) {
     engine.storedProfiles = engine.storedProfiles.map(profile).toList();
   }
-  app
-    ..engineCapabilities = capabilities ?? _capabilities()
-    ..initialized = true;
+  // Load the provisioned account before testing a live country connection.
+  engine.legacyProfilesImported = true;
+  await app.initialize();
+  app.engineCapabilities = capabilities ?? _capabilities();
   await tester.pumpAndSettle();
   if (profile != null) app.sharedNetwork = profile(app.sharedNetwork);
   app.snapshot = snapshot;
@@ -308,6 +309,8 @@ void main() {
       await _tap(tester, 'exit-source-vpn_gate');
       await _tap(tester, 'exit-gate-JP');
       expect(app.activeProfile.vpnGate.country, 'JP');
+      expect(engine.lastConnectedProfile?.vpnGate.country, 'JP');
+      expect(engine.calls.where((call) => call == 'connect'), hasLength(1));
       expect(app.activeProfile.regionEnabled, isFalse);
       expect(engine.nodeRequests, isEmpty);
       await open();
@@ -367,7 +370,58 @@ void main() {
     expect(app.activeProfile.chainExit!.protonServerId, initial);
   });
 
-  testWidgets('VPN Gate changes the IP and excludes stale or foreign relays', (
+  testWidgets('a new Gate country can start after a failed connection', (
+    tester,
+  ) async {
+    final engine = _Engine();
+    await _open(
+      tester,
+      engine,
+      profile: _gateCountry,
+      snapshot: const EngineSnapshot(phase: ConnectionPhase.error),
+    );
+    await _tap(tester, 'exit-gate-KR');
+    expect(engine.lastConnectedProfile?.vpnGate.country, 'KR');
+    expect(engine.calls, isNot(contains('disconnect')));
+  });
+
+  testWidgets('a live Gate change leaves reconnection to the engine', (
+    tester,
+  ) async {
+    final engine = _Engine();
+    final (app, _) = await _open(
+      tester,
+      engine,
+      profile: _gateCountry,
+      snapshot: const EngineSnapshot(phase: ConnectionPhase.connected),
+    );
+    await _tap(tester, 'exit-gate-KR');
+    expect(app.activeProfile.vpnGate.country, 'KR');
+    expect(engine.calls, isNot(contains('disconnect')));
+    expect(engine.calls, isNot(contains('connect')));
+  });
+
+  testWidgets('a Gate choice waits for a ready account and cleanup', (
+    tester,
+  ) async {
+    for (final pending in [false, true]) {
+      final engine = _Engine();
+      final (app, _) = await _open(
+        tester,
+        engine,
+        profile: _gateCountry,
+        snapshot: EngineSnapshot(pendingCleanup: pending),
+      );
+      if (!pending) app.profileIdentityStates = {};
+      await _tap(tester, 'exit-gate-KR');
+      expect(app.activeProfile.vpnGate.country, 'KR');
+      expect(engine.calls, isNot(contains('connect')));
+      expect(engine.calls, isNot(contains('disconnect')));
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets('VPN Gate changes the IP and prefers fresh local results', (
     tester,
   ) async {
     VpnGateServer node(String id, String ip, String code, {int age = 0}) =>
@@ -403,6 +457,41 @@ void main() {
     expect(app.activeProfile.vpnGate.serverId, 'e');
     expect(engine.nodeRequests.first.action, 'prepare');
     expect(engine.nodeRequests.last.action, 'release');
+  });
+
+  testWidgets('VPN Gate can rotate to an untested same-country alternative', (
+    tester,
+  ) async {
+    const active = VpnGateServer(
+      id: 'first',
+      hostname: 'first',
+      ip: '192.0.2.1',
+      configSha256: 'hash-first',
+      countryCode: 'JP',
+      pool: VpnGatePoolMetadata(),
+    );
+    final engine = _Engine()
+      ..directory = const [
+        active,
+        VpnGateServer(
+          id: 'next',
+          hostname: 'next',
+          ip: '192.0.2.2',
+          configSha256: 'hash-next',
+          countryCode: 'JP',
+          pool: VpnGatePoolMetadata(),
+        ),
+      ];
+    final (app, _) = await _open(
+      tester,
+      engine,
+      profile: _gateCountry,
+      snapshot: EngineSnapshot(
+        vpnGate: VpnGateStatus(stage: 'connected', server: active),
+      ),
+    );
+    await _tap(tester, 'exit-change-node');
+    expect(app.activeProfile.vpnGate.serverId, 'next');
   });
 
   testWidgets('custom choices use the configuration name and endpoint', (

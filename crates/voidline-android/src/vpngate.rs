@@ -324,7 +324,7 @@ pub(crate) fn command(
                         runtime.block_on(async move {
                             let primary: Arc<dyn CatalogueHttp> = match &context.networks {
                                 Some((network, _)) if matches!(network.health_snapshot(), RuntimeHealth::Connected { .. }) => Arc::new(network.clone()),
-                                _ if context.allow_physical => match DirectCatalogueHttp::new() { Ok(http) => Arc::new(http), Err(_) => Arc::new(Unavailable) },
+                                _ if context.allow_physical => match voidline_transport::DirectGateHttp::new() { Ok(http) => Arc::new(http), Err(_) => Arc::new(Unavailable) },
                                 _ => Arc::new(Unavailable),
                             };
                             let source = Source { profile: profile.clone(), identity: tokio::sync::Mutex::new(context.identity),
