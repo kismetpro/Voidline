@@ -115,20 +115,32 @@ impl Attempt<'_> {
     {
         let mut last = TransportError::from(RegionError::HelperUnavailable);
         let mut rejected = false;
-        for index in 0..ATTEMPTS {
-            if self.cancel.is_cancelled() {
+        let mut attempts = 0;
+        loop {
+            if self.telemetry.startup_is_cancelled() {
                 return Err(TransportError::TunnelClosed);
             }
             if self.generation != self.protector.network_generation() {
                 return Err(TransportError::UnderlyingNetworkChanged);
             }
+            // Both schedulers cancel the local token on expiry. Treat that
+            // as exhaustion so an earlier rejection survives a slow sibling.
             if Instant::now() >= self.deadline {
-                return Err(RegionError::Timeout.into());
+                last = RegionError::Timeout.into();
+                break;
             }
-            let Some(peer) = targets.get(index) else {
+            if self.cancel.is_cancelled() {
+                return Err(TransportError::TunnelClosed);
+            }
+            if attempts == ATTEMPTS {
+                break;
+            }
+            let Some(peer) = targets.get(attempts) else {
                 break;
             };
-            match connect(peer, retry || index > 0).await {
+            let fresh = retry || attempts > 0;
+            attempts += 1;
+            match connect(peer, fresh).await {
                 Ok(tunnel) => return Ok(tunnel),
                 Err(error @ TransportError::EndpointPinMismatch) => {
                     self.record_tor_pin_failure(Leg::Helper, &error);
@@ -300,6 +312,48 @@ mod tests {
             event.failure.as_ref().unwrap().sanitized_detail.as_deref(),
             Some("tor_helper_h2")
         );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn helper_deadline_preserves_rejection_unless_startup_was_cancelled() {
+        let profile = Profile::default();
+        let tls = identity();
+        for (rejected, stopped) in [(false, false), (true, false), (true, true)] {
+            let telemetry = ConnectionTelemetry::default();
+            let attempt = attempt(&profile, &tls, &telemetry);
+            let mut calls = 0;
+            let targets = Targets::new(&profile, &tls).unwrap();
+            let run = attempt.try_tor_streams(targets, false, |_, fresh| {
+                calls += 1;
+                let cancel = attempt.cancel.clone();
+                async move {
+                    if rejected && !fresh {
+                        return Err::<(), _>(TransportError::EndpointPinMismatch);
+                    }
+                    cancel.cancelled().await;
+                    Err(TransportError::TunnelClosed)
+                }
+            });
+            let expire = async {
+                tokio::time::sleep_until(attempt.deadline).await;
+                if stopped {
+                    telemetry.cancel_startup();
+                }
+                attempt.cancel.cancel();
+            };
+            let (result, ()) = tokio::join!(run, expire);
+            assert_eq!(calls, if rejected { 2 } else { 1 });
+            if stopped {
+                assert!(matches!(result, Err(TransportError::TunnelClosed)));
+            } else if rejected {
+                assert!(matches!(result, Err(TransportError::EndpointPinMismatch)));
+            } else {
+                assert!(matches!(
+                    result,
+                    Err(TransportError::ExitRegion(RegionError::Timeout))
+                ));
+            }
+        }
     }
 
     #[tokio::test]
