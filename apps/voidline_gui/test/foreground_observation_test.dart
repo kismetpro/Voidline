@@ -289,6 +289,42 @@ void main() {
   );
 
   testWidgets(
+    'a failed first subscription resumes polling when Connect starts',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'onboarding_complete': true,
+        'update_checks_enabled': false,
+      });
+      final engine = _ObservationEngine();
+      final controller = AppController(engine);
+      await controller.initialize();
+      engine.eventControllers.single.addError(StateError('not ready'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(controller.snapshotStreamDegraded, isFalse);
+      expect(engine.eventControllers, hasLength(2));
+      // The first idle status poll finished before the user pressed Connect.
+      final idle = engine.snapshotReads;
+      await tester.pump(const Duration(seconds: 2));
+      expect(engine.snapshotReads, idle);
+      engine.pendingConnect = Completer<EngineSnapshot>()
+        ..complete(const EngineSnapshot(phase: ConnectionPhase.preparing));
+      await controller.connectOrDisconnect();
+      expect(controller.snapshot.phase, ConnectionPhase.preparing);
+      engine.current = const EngineSnapshot(phase: ConnectionPhase.connected);
+      await tester.pump(const Duration(seconds: 1));
+      expect(controller.snapshot.isConnected, isTrue);
+      expect(engine.snapshotReads, idle + 1);
+      engine.emitSnapshot(engine.current);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 3));
+      expect(engine.snapshotReads, idle + 1);
+      controller.dispose();
+      await tester.pump();
+    },
+  );
+
+  testWidgets(
     'heartbeats and quality cannot replace the status read after a gap',
     (tester) async {
       SharedPreferences.setMockInitialValues({

@@ -689,6 +689,7 @@ class AppController extends ChangeNotifier {
   int _snapshotReconnectAttempt = 0;
   int _snapshotSubscriptionGeneration = 0;
   bool _snapshotStreamEstablished = false;
+  bool _snapshotEventsUnavailable = false;
   DateTime? _lastUpdateCheck;
   bool _disposed = false;
   int _connectionIntent = 0;
@@ -1186,7 +1187,10 @@ class AppController extends ChangeNotifier {
   }
 
   String? lastNotice;
-  bool snapshotStreamDegraded = false;
+  // Cold-start failures still require polling during a connection, but only
+  // a previously live stream can report an interruption to the user.
+  bool get snapshotStreamDegraded =>
+      _snapshotStreamEstablished && _snapshotEventsUnavailable;
   bool _userDisconnectedThisSession = false;
   UpdateCheckResult? updateResult;
   bool _manualCheckCompleted = false;
@@ -2531,8 +2535,8 @@ class AppController extends ChangeNotifier {
         if (snapshot.phase == ConnectionPhase.disconnected &&
             !snapshotStreamDegraded) {
           _stopPolling();
-        } else if (!_engine.supportsSnapshotEvents || snapshotStreamDegraded) {
-          _startPolling(force: snapshotStreamDegraded);
+        } else {
+          _startPolling();
         }
       },
       connectionIntent: stop.intent,
@@ -2632,9 +2636,8 @@ class AppController extends ChangeNotifier {
     );
     if (success &&
         start.intent == _connectionIntent &&
-        (snapshot.isConnected || snapshot.isTransitional) &&
-        (!_engine.supportsSnapshotEvents || snapshotStreamDegraded)) {
-      _startPolling(force: snapshotStreamDegraded);
+        (snapshot.isConnected || snapshot.isTransitional)) {
+      _startPolling();
     }
   }
 
@@ -2817,7 +2820,7 @@ class AppController extends ChangeNotifier {
           (snapshot.isConnected ||
               snapshot.isTransitional ||
               snapshotStreamDegraded)) {
-        _startPolling(force: snapshotStreamDegraded);
+        _startPolling();
       }
       _notifyListeners();
     } on EngineException catch (error) {
@@ -3249,7 +3252,7 @@ class AppController extends ChangeNotifier {
         if (wait.elapsed >= limit || intent != _connectionIntent) throw unsafe;
         await Future<void>.delayed(const Duration(milliseconds: 100));
         if (_disposed || generation != _updateOperationGeneration) return;
-        if (_snapshotSubscription == null || snapshotStreamDegraded) {
+        if (_snapshotSubscription == null || _snapshotEventsUnavailable) {
           await refreshSnapshot(silent: true).timeout(limit - wait.elapsed);
         }
       }
@@ -4965,7 +4968,7 @@ class AppController extends ChangeNotifier {
       if (snapshot.isConnected ||
           snapshot.isTransitional ||
           snapshotStreamDegraded) {
-        _startPolling(force: snapshotStreamDegraded);
+        _startPolling();
       }
       unawaited(_finishBootstrap());
     }
@@ -4977,9 +4980,11 @@ class AppController extends ChangeNotifier {
       _pendingConnection == null &&
       snapshot.phase == ConnectionPhase.disconnecting;
 
-  void _startPolling({bool force = false}) {
+  void _startPolling() {
     if (_disposed || !_observationVisible) return;
-    if (_engine.supportsSnapshotEvents && !force && !_pollAndroidStop) {
+    if (_engine.supportsSnapshotEvents &&
+        !_snapshotEventsUnavailable &&
+        !_pollAndroidStop) {
       return;
     }
     if (_snapshotTimer != null) {
@@ -5052,12 +5057,12 @@ class AppController extends ChangeNotifier {
       _snapshotRevision++;
       if (!_pollAndroidStop) _stopPolling();
     }
-    _snapshotStreamEstablished = true;
     final wasDegraded = snapshotStreamDegraded;
+    _snapshotStreamEstablished = true;
     _snapshotReconnectAttempt = 0;
     _snapshotReconnectTimer?.cancel();
     _snapshotReconnectTimer = null;
-    snapshotStreamDegraded = false;
+    _snapshotEventsUnavailable = false;
     quality.markStreamUnavailable(false);
     diagnostics.handleEngineEvent(event);
     if (wasDegraded) {
@@ -5153,14 +5158,16 @@ class AppController extends ChangeNotifier {
     }
     final established = _snapshotStreamEstablished;
     _noteObservationGap();
-    if (established) {
+    if (!_snapshotEventsUnavailable && (established || snapshot.isConnected)) {
       // A request sent before the gap cannot confirm the recovered session.
-      if (!snapshotStreamDegraded) _snapshotRevision++;
-      snapshotStreamDegraded = true;
+      _snapshotRevision++;
+    }
+    _snapshotEventsUnavailable = true;
+    if (established) {
       quality.markStreamUnavailable(true);
       diagnostics.markEventStreamUnavailable();
     }
-    _startPolling(force: true);
+    _startPolling();
     if (_snapshotReconnectTimer == null) {
       final delay =
           _snapshotReconnectDelays[_snapshotReconnectAttempt.clamp(
