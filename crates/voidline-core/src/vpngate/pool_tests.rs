@@ -939,10 +939,13 @@ fn expired_and_untested_nodes_keep_the_country_selectable_without_claiming_verif
     let counts = favorites::country_summaries(&entries, false, now);
     assert_eq!(counts[0].candidate_count, 2);
     assert_eq!(counts[0].verified_count, 0);
-    assert_eq!(favorites::country_summaries(&entries, true, now)[0].candidate_count, 0);
+    assert_eq!(
+        favorites::country_summaries(&entries, true, now)[0].candidate_count,
+        0
+    );
     entries.push(recent.clone());
-    let nodes = pool::select_region_nodes(entries.into_iter().map(Ok), "JP", &HashSet::new(), now)
-        .unwrap();
+    let nodes =
+        pool::select_region_nodes(entries.into_iter().map(Ok), "JP", &HashSet::new(), now).unwrap();
     assert_eq!(nodes.len(), 3);
     assert_eq!(nodes[0].ip, recent.ip);
     assert!(nodes.iter().any(|s| s.ip == unknown.ip));

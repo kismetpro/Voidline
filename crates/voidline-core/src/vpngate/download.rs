@@ -631,7 +631,10 @@ mod tests {
         });
         let warp = warp();
         let cancel = CancellationToken::new();
-        let progress = downloader.refresh(http.clone(), &warp, &cancel).await.unwrap();
+        let progress = downloader
+            .refresh(http.clone(), &warp, &cancel)
+            .await
+            .unwrap();
         assert_eq!(progress.source_url.as_deref(), Some(OFFICIAL_URL));
         assert_eq!(progress.stage, DownloadStage::Complete);
         assert_eq!(warp.opens.load(Ordering::SeqCst), 0);
@@ -648,7 +651,12 @@ mod tests {
             .unwrap();
         assert_eq!(profile.remote.ip(), candidates[0].ip);
         assert_eq!(http.calls.lock().unwrap().len(), 7);
-        assert!(downloader.refresh(Arc::new(MockHttp::default()), &warp, &cancel).await.is_err());
+        assert!(
+            downloader
+                .refresh(Arc::new(MockHttp::default()), &warp, &cancel)
+                .await
+                .is_err()
+        );
         assert_eq!(store.list(&ListQuery::default()).unwrap().total, 3);
     }
 

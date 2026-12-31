@@ -318,7 +318,12 @@ async fn official_only_country_moves_to_another_ip_after_failure() {
     let (tried, error) = dial_all(&mut round, &target.history).await;
     assert_eq!(tried, ["1.1.1.1", "8.8.8.8"]);
     assert_eq!(error, CountryError::Exhausted);
-    assert!(store.region_candidates("KR", &HashSet::new()).unwrap().is_empty());
+    assert!(
+        store
+            .region_candidates("KR", &HashSet::new())
+            .unwrap()
+            .is_empty()
+    );
 }
 
 #[tokio::test]

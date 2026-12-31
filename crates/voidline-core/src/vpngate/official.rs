@@ -87,6 +87,9 @@ pub(super) fn parse(bytes: &[u8]) -> Result<WireDirectory, DirectoryError> {
             _ => return Err(invalid),
         }
         let record = std::str::from_utf8(&buffer[..len]).map_err(|_| invalid.clone())?;
+        if ends[..count].iter().any(|&i| !record.is_char_boundary(i)) {
+            return Err(invalid);
+        }
         let field = |i: usize| &record[if i == 0 { 0 } else { ends[i - 1] }..ends[i]];
         if !started {
             if count != 1 || record != "*vpn_servers" {
@@ -219,7 +222,11 @@ impl CatalogueStore {
             return Err(DirectoryError::InvalidDirectory);
         }
         let catalogue = Catalogue::validate(cache.document)?;
-        if catalogue.servers.iter().any(|s| s.unsupported_reason.is_some()) {
+        if catalogue
+            .servers
+            .iter()
+            .any(|s| s.unsupported_reason.is_some())
+        {
             return Err(DirectoryError::InvalidDirectory);
         }
         Ok(Some((catalogue, cache.fetched_at_unix_ms)))
@@ -230,7 +237,11 @@ impl CatalogueStore {
         let official = self.load_official();
         let mut active = match mirror {
             Ok(Some((pool, time, source, skip_raw))) => ActivePool {
-                servers: pool.nodes.iter().map(|s| s.summary()).collect::<Result<_, _>>()?,
+                servers: pool
+                    .nodes
+                    .iter()
+                    .map(|s| s.summary())
+                    .collect::<Result<_, _>>()?,
                 fetched: pool.index.source_fetched_at.clone(),
                 mirror: Some(pool),
                 inline: None,
@@ -273,7 +284,9 @@ impl CatalogueStore {
                 fetched_at_unix_ms: time,
             },
         )?;
-        let _writer = favorites::STORE_WRITE.lock().unwrap_or_else(|e| e.into_inner());
+        let _writer = favorites::STORE_WRITE
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         if let Ok(Some((_, previous))) = self.load_official()
             && previous > time
         {
@@ -293,7 +306,10 @@ pub(super) fn fixture() -> Vec<u8> {
     for server in &data.servers {
         csv.push_str(&format!(
             "{},{},{},-,250,Japan,JP,7,\"a,b\r\nc\",{}\r\n",
-            server.hostname, server.ip, server.score.unwrap(), server.openvpn_config_base64
+            server.hostname,
+            server.ip,
+            server.score.unwrap(),
+            server.openvpn_config_base64
         ));
     }
     csv.push('*');
@@ -339,6 +355,7 @@ mod tests {
         }
         let changed = text.replace("8.8.8.8", "1.2.3.4");
         assert_eq!(parse(changed.as_bytes()).unwrap().server_count, 2);
+        assert!(parse(b"*vpn_servers\n#\xc2,\xa2\n*").is_err());
         let oversized = vec![0; MAX_DIRECTORY_BYTES + 1];
         assert_eq!(parse(&oversized).unwrap_err(), DirectoryError::SizeLimit);
     }

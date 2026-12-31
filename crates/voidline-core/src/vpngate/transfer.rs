@@ -291,12 +291,18 @@ impl DirectoryDownloader {
         transfer: &mut Transfer,
         cancel: &CancellationToken,
     ) -> Result<bool, DirectoryError> {
-        if self.pool_round(http, through_warp, transfer, cancel).await? {
+        if self
+            .pool_round(http, through_warp, transfer, cancel)
+            .await?
+        {
             let (index, url) = transfer.index.take().ok_or(DirectoryError::Unavailable)?;
             let catalogue = PoolCatalogue::parse(
                 index,
                 &transfer.servers.take().ok_or(DirectoryError::Unavailable)?,
-                &transfer.countries.take().ok_or(DirectoryError::Unavailable)?,
+                &transfer
+                    .countries
+                    .take()
+                    .ok_or(DirectoryError::Unavailable)?,
             );
             if cancel.is_cancelled() {
                 return Err(DirectoryError::Cancelled);
@@ -304,7 +310,9 @@ impl DirectoryDownloader {
             if let Ok(pool) = catalogue
                 && pool.nodes.iter().any(|n| {
                     n.summary().is_ok_and(|s| {
-                        s.country_code.as_deref().is_some_and(|c| s.country_candidate(c))
+                        s.country_code
+                            .as_deref()
+                            .is_some_and(|c| s.country_candidate(c))
                     })
                 })
             {
@@ -313,7 +321,11 @@ impl DirectoryDownloader {
                 self.record_source(url, time);
                 return Ok(true);
             }
-            self.failure(self.progress().stage, Some(url), &DirectoryError::InvalidDirectory);
+            self.failure(
+                self.progress().stage,
+                Some(url),
+                &DirectoryError::InvalidDirectory,
+            );
         }
         self.try_official(http, through_warp, cancel).await
     }
@@ -330,7 +342,15 @@ impl DirectoryDownloader {
             DownloadStage::PrimaryOfficial
         };
         self.set_stage(stage);
-        let document = match fetch(http, OFFICIAL_URL, RESPONSE_TIMEOUT, cancel, &official::parse).await {
+        let document = match fetch(
+            http,
+            OFFICIAL_URL,
+            RESPONSE_TIMEOUT,
+            cancel,
+            &official::parse,
+        )
+        .await
+        {
             Ok(document) => document,
             Err(DirectoryError::Cancelled) => return Err(DirectoryError::Cancelled),
             Err(error) => {
