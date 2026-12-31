@@ -472,6 +472,9 @@ class NetworkSettingsController extends ChangeNotifier {
       : fields.contains('chain_exit')
       ? values.chainExit
       : current.chainExit;
+  final region = fields.contains('exit_region')
+      ? values.exitRegion
+      : current.exitRegion;
   var target = values.copyWith(
     dataPlane: fields.contains('data_plane')
         ? values.dataPlane
@@ -479,6 +482,8 @@ class NetworkSettingsController extends ChangeNotifier {
     vpnGate: fields.contains('vpn_gate') ? values.vpnGate : current.vpnGate,
     chainExit: chain,
     clearChainExit: chain == null,
+    exitRegion: region,
+    clearExitRegion: region == null,
     proxy: values.proxy.copyWith(
       dnsMode: changesDns ? values.proxy.dnsMode : current.proxy.dnsMode,
     ),
