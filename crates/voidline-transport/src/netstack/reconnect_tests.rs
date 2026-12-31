@@ -598,7 +598,10 @@ async fn handover_during_pin_retry_reuses_enrollment_and_preserves_a_real_denial
         ConnectionEventType::PinRefreshStarted,
         ConnectionEventType::PinRetryStarted,
     ] {
-        let events = snapshot.events.iter().filter(|e| e.event_type == event_type);
+        let events = snapshot
+            .events
+            .iter()
+            .filter(|e| e.event_type == event_type);
         assert_eq!(events.count(), 1);
     }
 }
