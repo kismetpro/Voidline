@@ -175,6 +175,16 @@ original fatal code. Refresh/retry phase events preserve the sequence even when
 earlier candidate events were evicted. Unknown optional fields remain compatible
 with older consumers; unknown failure codes display a generic failure.
 
+For WARP regions using Tor, look in `connection-timeline.json` for
+`candidate_rejected` events with `failure.code` equal to `ENDPOINT_PIN_MISMATCH`.
+The optional `failure.sanitized_detail` identifies where a pin was rejected.
+`tor_warp_underlay` identifies the private WARP connection used to start Tor,
+`tor_helper_h2` the temporary H2 connection through Tor, and `tor_target_h3`
+the migrating WARP connection. These fixed labels contain no location or
+endpoint identifiers. A rejected candidate can be followed by a verified winner.
+Check the final event and `enrollment_round` before attributing a connection
+failure to a particular attempt.
+
 Candidate identifiers are allocated in memory and are unrelated to endpoint IPs,
 profiles or device identifiers. No certificate, public key, pin, credentials or
 arbitrary internal error text is added to exports. Every admitted connection

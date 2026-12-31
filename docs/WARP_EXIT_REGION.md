@@ -146,6 +146,13 @@ the Tor country exit for the target H3 handshake. After migration, this
 temporary connection closes. The background Tor client can stay ready for
 the next request. Application traffic goes directly through WARP.
 
+With Automatic WARP endpoints, the temporary H2 connection tries up to three
+distinct IPv4 endpoints from the account's H2 pool. Each retry requests a fresh
+Tor circuit, including after a pin refresh. A rejected endpoint closes immediately.
+Another candidate can win only after its own pin and authentication checks pass.
+Fixed endpoints keep their configured target. Authentication or socket protection
+failures stop the current search.
+
 The first session that completes its migration wins. Completed means that
 Cloudflare has acknowledged a full-sized packet sent directly from your network.
 Voidline closes the setup stream, cancels the other attempts, waits for their cleanup and
@@ -317,6 +324,11 @@ Tor 辅助节点可使用本轮剩余时间（最长 120 秒）完成引导与�
 内置 IPv6 仅供 Smart 建立临时 WARP 会话，原有长期端点设置保持不变。
 Tor 辅助节点通过所选国家的 Tor 出口建立临时 WARP H2 CONNECT-IP 连接，用于目标 H3 握手。
 目标连接迁回本机网络后，临时连接随即关闭。后台 Tor 客户端可以继续待命，应用流量直接通过 WARP 传输。
+
+WARP 端点设为自动时，每次建立临时 H2 连接最多尝试 3 个符合账号类型的不同 IPv4 端点。
+每次重试都会请求新的 Tor 电路，包括刷新公钥后的重试。公钥不匹配的连接立即关闭，
+其他候选必须独立通过公钥校验和身份认证才能使用。固定端点仍使用原配置地址。
+身份认证或套接字保护失败会终止当前搜索。
 
 最先完成迁移的会话胜出。完成迁移是指 Cloudflare 已确认收到从你的网络直接发出的完整大小数据包。
 Voidline 关闭本次建连使用的辅助通道，取消其余尝试并等待清理完成，随后立即放行 WARP 流量。

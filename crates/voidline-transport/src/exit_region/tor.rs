@@ -206,7 +206,10 @@ mod tests {
             for index in 0..ATTEMPTS {
                 let peer = plus.get(index).unwrap();
                 assert!(peer.ip().to_string().starts_with("162.159.199."));
-                assert_ne!(peer.ip(), "162.159.199.1".parse::<std::net::IpAddr>().unwrap());
+                assert_ne!(
+                    peer.ip(),
+                    "162.159.199.1".parse::<std::net::IpAddr>().unwrap()
+                );
             }
         }
         profile.endpoint.selection = EndpointSelection::Custom;
@@ -215,21 +218,73 @@ mod tests {
         assert_eq!(fixed.get(0), Some(profile.endpoint.ipv4_socket()));
     }
 
+    // Only the Tor byte stream is simulated. Use the production pin callback
+    // and CONNECT-IP client against two distinct TLS peers.
+    async fn handshake(
+        peer: SocketAddr,
+        client: &MasqueTlsIdentity,
+        server: &MasqueTlsIdentity,
+        trusted: bool,
+    ) -> Result<SocketAddr, TransportError> {
+        use boring::ssl::{Ssl, SslAcceptor, SslMethod};
+
+        let (stream, other) = tokio::io::duplex(65536);
+        let mut acceptor = SslAcceptor::mozilla_intermediate_v5(SslMethod::tls()).unwrap();
+        crate::h2::configure_client_identity_and_pin(&mut acceptor, server).unwrap();
+        acceptor.set_alpn_select_callback(|_, _| Ok(b"h2"));
+        let ssl = Ssl::new(&acceptor.build().context().to_owned()).unwrap();
+        let serve = async move {
+            let builder = tokio_boring::SslStreamBuilder::new(ssl, other);
+            let tls = builder.accept().await;
+            if let Ok(tls) = tls {
+                let mut connection = h2::server::handshake(tls).await.unwrap();
+                let (request, mut reply) = connection.accept().await.unwrap().unwrap();
+                assert!(trusted);
+                assert_eq!(request.method(), http::Method::CONNECT);
+                let _send = reply.send_response(http::Response::new(()), false).unwrap();
+                let _ = connection.accept().await;
+            }
+        };
+        let dial = async {
+            let tunnel = crate::h2::connect_h2_over_stream(
+                stream,
+                peer,
+                "test.example",
+                client,
+                None,
+                Duration::from_secs(5),
+                &CancellationToken::new(),
+            )
+            .await?;
+            tunnel.shutdown().await;
+            Ok(peer)
+        };
+        let session = async { tokio::join!(dial, serve) };
+        let (result, ()) = tokio::time::timeout(Duration::from_secs(12), session)
+            .await
+            .unwrap();
+        result
+    }
+
     #[tokio::test]
     async fn a_rejected_tor_peer_requires_an_independently_verified_alternative() {
+        use super::super::tests::fixture_identity;
+
         let profile = Profile::default();
-        let tls = identity();
+        let local = MasqueKeyPair::generate();
+        let peer = MasqueKeyPair::generate();
+        let mut tls = fixture_identity(&local, &peer);
+        tls.entitlement = Some(ConsumerEntitlement::Free);
+        let wrong = fixture_identity(&MasqueKeyPair::generate(), &local);
+        let right = fixture_identity(&peer, &local);
         let telemetry = ConnectionTelemetry::default();
         let attempt = attempt(&profile, &tls, &telemetry);
         let mut streams = Vec::new();
         let winner = attempt
             .try_tor_streams(Targets::new(&profile, &tls).unwrap(), false, |ip, fresh| {
                 streams.push((ip, fresh));
-                ready(if streams.len() == 1 {
-                    Err(TransportError::EndpointPinMismatch)
-                } else {
-                    Ok(ip)
-                })
+                let trusted = streams.len() == 2;
+                handshake(ip, &tls, if trusted { &right } else { &wrong }, trusted)
             })
             .await
             .unwrap();
