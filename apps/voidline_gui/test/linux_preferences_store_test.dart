@@ -80,6 +80,32 @@ void main() {
     },
   );
 
+  test('queued and returned lists cannot mutate preferences', () async {
+    var raw = '{}';
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'readLinuxPreferences') return raw;
+      raw = call.arguments as String;
+      return true;
+    });
+    final store = LinuxPreferencesStore();
+    const key = 'flutter.recent_regions';
+    final regions = ['DE'];
+    final pending = store.setValue('StringList', key, regions);
+    regions.add('FR');
+    expect(await pending, isTrue);
+    expect(jsonDecode(raw), {
+      key: ['DE'],
+    });
+    final copy = (await store.getAll())[key] as List<String>;
+    copy.clear();
+    expect((await store.getAll())[key], ['DE']);
+    await store.setValue('String', 'flutter.theme', 'dark');
+    expect(jsonDecode(raw), {
+      key: ['DE'],
+      'flutter.theme': 'dark',
+    });
+  });
+
   test(
     'invalid stored JSON fails without overwrite and can be retried',
     () async {
