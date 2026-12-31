@@ -838,6 +838,9 @@ class EndpointSubscriptionsController extends ChangeNotifier {
 
   void reset() {
     _generation++;
+    // The previous engine may never answer. Its queued operations still
+    // check their generation before dispatching or accepting any result.
+    _serial = Future<void>.value();
     _refreshWork = null;
     _settingsChanged = false;
     _fullLists = _revisionHits = _followUps = 0;

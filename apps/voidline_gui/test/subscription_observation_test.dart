@@ -325,11 +325,16 @@ void main() {
         () => expect(controller.catalog?.revision, isNot('old')),
       );
       await entered.future;
+      final oldRead = controller.refresh();
       controller.observeSettings();
       controller.setCapabilities(null);
       controller.setCapabilities(_supported);
+      // The new engine must be usable even if the old one never replies.
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.catalog?.revision, 'new');
+      expect(controller.loading, false);
       blocked.complete({'revision': 'old', 'subscriptions': []});
-      await controller.refresh();
+      await oldRead;
       await Future<void>.delayed(Duration.zero);
       expect(controller.catalog!.revision, 'new');
       expect(reads, 2);
