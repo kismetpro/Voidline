@@ -51,7 +51,8 @@ String regionSourceLabel(String kind) => switch (kind) {
 Future<bool> saveGateCountry(AppController app, ExitChange change) async {
   final intent = app.connectionIntent;
   bool canStart() =>
-      app.snapshot.phase == ConnectionPhase.disconnected &&
+      (app.snapshot.phase == ConnectionPhase.disconnected ||
+          app.snapshot.phase == ConnectionPhase.error) &&
       !app.connectionActionDisconnects &&
       !app.needsDisconnectCleanup &&
       !app.stoppingLocally &&

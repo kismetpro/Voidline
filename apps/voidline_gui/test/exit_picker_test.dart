@@ -308,6 +308,8 @@ void main() {
       await _tap(tester, 'exit-source-vpn_gate');
       await _tap(tester, 'exit-gate-JP');
       expect(app.activeProfile.vpnGate.country, 'JP');
+      expect(engine.lastConnectedProfile?.vpnGate.country, 'JP');
+      expect(engine.calls.where((call) => call == 'connect'), hasLength(1));
       expect(app.activeProfile.regionEnabled, isFalse);
       expect(engine.nodeRequests, isEmpty);
       await open();
@@ -365,6 +367,37 @@ void main() {
     await open();
     await _tap(tester, 'exit-change-node');
     expect(app.activeProfile.chainExit!.protonServerId, initial);
+  });
+
+  testWidgets('a new Gate country can start after a failed connection', (
+    tester,
+  ) async {
+    final engine = _Engine();
+    await _open(
+      tester,
+      engine,
+      profile: _gateCountry,
+      snapshot: const EngineSnapshot(phase: ConnectionPhase.error),
+    );
+    await _tap(tester, 'exit-gate-KR');
+    expect(engine.lastConnectedProfile?.vpnGate.country, 'KR');
+    expect(engine.calls, isNot(contains('disconnect')));
+  });
+
+  testWidgets('a live Gate change leaves reconnection to the engine', (
+    tester,
+  ) async {
+    final engine = _Engine();
+    final (app, _) = await _open(
+      tester,
+      engine,
+      profile: _gateCountry,
+      snapshot: const EngineSnapshot(phase: ConnectionPhase.connected),
+    );
+    await _tap(tester, 'exit-gate-KR');
+    expect(app.activeProfile.vpnGate.country, 'KR');
+    expect(engine.calls, isNot(contains('disconnect')));
+    expect(engine.calls, isNot(contains('connect')));
   });
 
   testWidgets('VPN Gate changes the IP and prefers fresh local results', (
