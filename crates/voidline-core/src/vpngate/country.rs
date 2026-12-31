@@ -287,7 +287,7 @@ impl CountryRound {
             // Several unreadable configurations in a row mean the mirror, not
             // the nodes, is out of reach.
             if self.unreadable >= MAX_UNREADABLE || self.unreadable > 0 && self.queue.is_empty() {
-                if self.recover_configs(cancel).await? {
+                if self.try_inline(cancel).await? {
                     continue;
                 }
                 return Err(self.empty());
@@ -298,6 +298,11 @@ impl CountryRound {
                     if !self.queue.is_empty() {
                         continue;
                     }
+                }
+                // A healthy mirror can still have no usable IP left in the
+                // requested country. Keep both the dial budget and tried set.
+                if self.refreshed && self.try_inline(cancel).await? {
+                    continue;
                 }
                 return Err(self.empty());
             };
@@ -323,9 +328,8 @@ impl CountryRound {
         self.attempts += 1;
     }
 
-    /// An index may be reachable while pinned configuration files are not.
     /// Try the official inline profiles once, on the same WARP connection.
-    async fn recover_configs(&mut self, cancel: &CancellationToken) -> Result<bool, CountryError> {
+    async fn try_inline(&mut self, cancel: &CancellationToken) -> Result<bool, CountryError> {
         if self.pool.as_ref().is_some_and(|(p, _)| p.inline.is_some()) {
             return Ok(false);
         }

@@ -327,6 +327,25 @@ async fn official_only_country_moves_to_another_ip_after_failure() {
 }
 
 #[tokio::test]
+async fn official_profiles_fill_an_empty_or_exhausted_mirror_country() {
+    for code in ["KR", "JP"] {
+        let now = now_ms();
+        let assets = assets(&[Node("1.1.1.1", code, "tcp", Probe::Unknown)], now);
+        let (_directory, store) = saved(&assets, now);
+        let mut http = assets.http();
+        Arc::get_mut(&mut http)
+            .unwrap()
+            .files
+            .insert(OFFICIAL_URL.to_owned(), official::fixture());
+        let target = target("JP", L4Proxy);
+        let mut round = CountryRound::new(target.clone(), store, http);
+        let (tried, error) = dial_all(&mut round, &target.history).await;
+        assert_eq!(tried, ["1.1.1.1", "8.8.8.8"]);
+        assert_eq!(error, CountryError::Exhausted);
+    }
+}
+
+#[tokio::test]
 async fn missing_pinned_profiles_use_the_official_list_without_redialing() {
     let now = now_ms();
     let assets = assets(&THREE, now);
