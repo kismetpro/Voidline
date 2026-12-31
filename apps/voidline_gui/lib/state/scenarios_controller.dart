@@ -187,16 +187,20 @@ class ScenariosController extends ChangeNotifier {
 
   Future<void> refresh() {
     if (_disposed || !supported) return Future.value();
-    return _refresh ??= _refreshOnce().whenComplete(() => _refresh = null);
+    final generation = _generation;
+    return _refresh ??= _refreshOnce().whenComplete(() {
+      if (generation == _generation) _refresh = null;
+    });
   }
 
   /// Reads the catalogue after a change made outside this controller, such as
   /// a scene saved by an account import. A read already in flight may predate
   /// that change, so it is awaited and never stands in for the new read.
   Future<void> refreshAfterChange() async {
+    final generation = _generation;
     final pending = _refresh;
     if (pending != null) await pending;
-    await refresh();
+    if (generation == _generation) await refresh();
   }
 
   /// Service acquisition failed before a preview or mutation was submitted.
@@ -277,6 +281,13 @@ class ScenariosController extends ChangeNotifier {
         return;
       }
       _accept(result, sequence, runtimeRevision);
+      // A live reply can also predate a session switch. The invalidation
+      // may have joined this read before the old session's reply arrived.
+      if (_runtimeObserved &&
+          runtimeRevision != _runtimeRevision &&
+          _catalogRuntimeRevision != _runtimeRevision) {
+        invalidate();
+      }
       await _reconcileActivation(generation);
       if (_disposed || generation != _generation) return;
       if (sequence < _acceptedSequence) return;
@@ -391,7 +402,7 @@ class ScenariosController extends ChangeNotifier {
       if (!_disposed && generation == _generation) {
         busy = false;
         notifyListeners();
-        if (activation) unawaited(refresh());
+        if (activation) unawaited(refreshAfterChange());
       }
     }
   }
@@ -501,6 +512,8 @@ class ScenariosController extends ChangeNotifier {
     _generation++;
     _acceptedSequence = ++_requestSequence;
     _refreshTimer?.cancel();
+    _refresh = null;
+    _pollAttempts = 0;
     queryUnconfirmed = false;
     catalog = null;
     pendingOperationId = null;

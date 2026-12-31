@@ -47,6 +47,53 @@ final _preview = ScenarioPreview.fromMap({
 });
 
 void main() {
+  test('reset detaches old reads without clearing the new read', () async {
+    final old = Completer<Map<String, Object?>>();
+    final fresh = Completer<Map<String, Object?>>();
+    var reads = 0;
+    final controller = ScenariosController((_) {
+      return ++reads == 1 ? old.future : fresh.future;
+    })..setSupported(true);
+    addTearDown(controller.dispose);
+    final first = controller.refresh();
+    final followUp = controller.refreshAfterChange();
+    controller.reset();
+    final second = controller.refresh();
+    expect(reads, 2);
+    old.complete(_catalog());
+    await first;
+    await followUp;
+    expect(controller.catalog, isNull);
+    expect(controller.refresh(), same(second));
+    fresh.complete(_catalog(revision: 'new'));
+    await second;
+    expect(controller.catalog!.revision, 'new');
+    expect(reads, 2);
+  });
+
+  test('a pre-activation list cannot replace the receipt check', () async {
+    final old = Completer<Map<String, Object?>>();
+    String? operation;
+    var reads = 0;
+    final controller = ScenariosController((request) async {
+      if (request['action'] == 'activate') {
+        operation = request['operation_id'] as String;
+        throw TimeoutException('Committed, reply lost');
+      }
+      if (++reads == 1) return old.future;
+      return _catalog(receipt: operation);
+    })..setSupported(true);
+    addTearDown(controller.dispose);
+    final first = controller.refresh();
+    expect(await controller.activate(_preview), false);
+    old.complete(_catalog());
+    await first;
+    await Future<void>.delayed(Duration.zero);
+    expect(reads, 2);
+    expect(controller.pendingOperationId, isNull);
+    expect(controller.unconfirmed, false);
+  });
+
   test('a lost activation the owner never committed releases the barrier '
       'without replay', () async {
     var activations = 0, readbacks = 0;
