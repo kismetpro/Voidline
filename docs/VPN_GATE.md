@@ -26,24 +26,21 @@ underlying MASQUE session before checking WARP. **Smart** requires the requested
 region and races available sources. Manual mode shows the volunteer server's
 observed country at setup. Download the first list from **Server sources**.
 Smart reads the public pool without favorite ordering. The region picker
-counts distinct public IPs with supported servers and a passing test for the current
-configuration in the past 24 hours. The most recent upstream list affects
-priority only. A server can remain in the public pool and pass its tunnel test
-even when it is missing from that list.
+counts distinct public IPs with supported configurations. A recent passing
+test improves priority. Expired and missing results still allow an attempt.
+A confirmed failure for the current configuration excludes the server.
 The long-lived chain behavior described below applies when **Chain proxy** is on.
 
 ## Set up an exit
 
-1. Open **Proxy → Chain proxy**, select **VPN Gate**, and turn on the shared **Enable chain proxy**
-   switch. It is off by default.
-2. Use **Refresh list** beside the available-server heading. **Country** lists the
-   countries that have servers with a passing test and selects one of them;
-   **Server** filters the list and selects one server. Server rows name the
-   OpenVPN transport, TCP or UDP. With the L4 data plane, UDP servers remain
-   listed but cannot be selected, and their rows say why.
-3. Use **Apply changes** or **Apply and reconnect** in the shared bottom bar. Selecting a row alone only
-   edits a draft; it does not reconnect.
-4. Check the live connection status to see which server is actually in use.
+1. Open **Chain proxy → VPN Gate**. The first visit downloads the list. Use
+   **Refresh list** to try again if the list is empty.
+2. Choose a country. Voidline saves it, enables the chain and starts the
+   connection if the account is ready and the client is idle. An existing
+   session applies the change through the engine. Editing a scene only
+   changes its draft.
+3. Check the live connection status to see which server is in use. To keep
+   one specific server, choose it manually. The L4 data plane requires TCP.
 
 On **Home**, select the exit under the connection status and choose **Chain
 proxy** to switch between VPN Gate countries and saved configurations directly.
@@ -56,10 +53,11 @@ Volunteer servers disappear without notice, so a server that worked yesterday
 may be gone today. With a country selected, every connection chooses from the
 current list:
 
-- Servers that passed a tunnel test within 24 hours come first, newest success
-  first. Tests run in half-hourly batches; order inside a batch is random, so
-  users spread over its servers. Servers without a usable result follow.
-  Servers whose latest test failed are not used.
+- In the mirror pool, servers that passed a tunnel test within 24 hours come
+  first. Voidline shuffles servers tested within the same half hour.
+  Candidates with expired or missing results follow. The country count includes
+  these candidates and excludes confirmed failures. It cannot predict how
+  many servers will answer from your network.
 - Each public IP is used once. The L4 data plane skips UDP servers.
 - A server gets one attempt of up to 15 seconds, or 10 if it never answers. If
   it cannot connect, or rejects authentication, the next server is tried without
@@ -103,9 +101,7 @@ network access resumes after the VPN ends unless system blocking is enabled.
 To keep apps blocked, enable both **Always-on VPN** and **Block connections
 without VPN** as described in [Android setup](INSTALLATION.md#keep-apps-blocked-when-the-vpn-ends).
 Your explicit direct-routing exceptions continue to apply.
-Selecting a server while **Enable chain proxy** is off also turns the switch on
-in the draft; nothing changes until you apply. The directory remains browsable
-and existing selections are retained.
+Turning off the chain retains the selection and leaves the directory available.
 
 ## Saved selection and current connection
 
@@ -208,6 +204,21 @@ is validated in `voidline-core::vpngate`. Discovery requests Raw
 at `cdn`, `fastly`, `gcore`, `testingcf` and `quantil.jsdelivr.net`, using
 `@latest/pool/latest.json`. A fast invalid response cannot win.
 
+If the mirrors cannot supply a usable directory, Voidline requests the
+[official VPN Gate CSV](https://www.vpngate.net/api/iphone/) over the same
+network route. A country connection also tries this source when mirror
+configurations repeatedly fail to download or the refreshed pool has no
+untried candidate for that country. The official response includes OpenVPN
+profiles. Voidline validates their public IPs, transport and permitted
+directives before caching them. The CSV uses BoringSSL with WebPKI certificate
+and hostname verification and requires TLS 1.2 or newer.
+
+The official cache is separate. Its inline profiles take priority while the
+mirror is unavailable, and cached countries remain available where possible.
+Only an exact match of server ID and profile hash inherits a mirror test result.
+A successful mirror refresh restores the regular pool. An individual failed
+request can appear in update details even after a successful fallback.
+
 The chosen index pins the complete data commit. Both `pool/servers.json` and
 `pool/countries.json` must match their byte lengths, SHA-256 and schema, and
 agree on countries, counts and source acquisition time before an atomic cache
@@ -220,7 +231,7 @@ a completely validated refresh without deleting favorites.
 A Raw timeout disables Raw for the rest of that acquisition and its WARP
 fallback. Lazy configuration requests inherit the selected snapshot's download
 policy. A new directory refresh evaluates Raw again. All remaining requests
-race the five CDN hosts at the fixed commit; only discovery uses `@latest`.
+for pinned mirror files race the five CDN hosts at the fixed commit. Only discovery uses `@latest`.
 Other Raw errors enter CDN fallback without permanently disabling Raw. If a
 primary acquisition fails, WARP retries once, retaining the already selected
 index and completed files. Failures preserve the previous cache.
@@ -245,12 +256,12 @@ rejects invalid or truncated streams, trailing bytes, stacked encodings and
 unsupported encodings such as zstd. A decoding failure follows the usual
 mirror fallback rules and cannot replace a valid cache.
 The same limits apply separately to the HTTP body and to the decompressed
-JSON. Each index can be up to 64 KiB, each directory file up to 16 MiB and
+JSON or CSV. Each index can be up to 64 KiB, each directory file up to 16 MiB and
 each configuration JSON up to 256 KiB. Voidline checks the original JSON bytes
 against the pinned lengths and hashes after decompression. The pool still
 allows up to 5,000 nodes and each decoded OpenVPN configuration up to 128 KiB.
 
-Configuration is fetched for explicit save, favorite or favorite-update
+Mirror configuration is fetched for explicit save, favorite or favorite-update
 operations, and for the servers a country connection is about to try. The configuration JSON and its decoded original Base64 content
 have separate byte lengths and hashes. Both are checked before applying the
 existing OpenVPN profile allowlist. The pool's TCP or UDP classification only
@@ -319,9 +330,7 @@ does not release a draft belonging to another operation.
 Unreferenced objects are collected after membership/settings changes; startup
 clears abandoned preparation references. Legacy inline saved selections remain
 readable and migrate on demand; they are not automatically added to favorites.
-Selecting a server while the master switch is off also turns the switch on in
-the draft (nothing changes until applied), and favorite management remains
-available with the switch off. Current, saved and pending selections retain
+Favorite management remains available with the switch off. Current, saved and pending selections retain
 their own node metadata and configuration hashes.
 
 ## Native implementation and verification

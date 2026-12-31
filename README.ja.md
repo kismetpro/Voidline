@@ -200,6 +200,7 @@ VPN/TUN（Windows、Linux、Android、およびバックグラウンドサービ
 ### チェーンプロキシ
 
 - **チェーンプロキシ** ページから、**OpenVPN**、**WireGuard**、[**WireGuard 経由の WARP**](docs/WARP_WIREGUARD.md)、[**Proton VPN**](docs/PROTON_VPN.md)、**VPN Gate**、**Tor**、**HTTP**、**SOCKS5** を WARP の先の出口として選べます。VPN 設定をインポートするかプロキシサーバーを追加し、1 つを選択するとライブ画面では即座に保存・適用されます。既定では無効です。[チェーンプロキシのガイド](docs/CHAIN_PROXY.md)を参照してください。
+- [**VPN Gate**](docs/VPN_GATE.md) で国を選ぶと自動的に接続します。接続に失敗すると、同じ国の別の IP アドレスを試します。ミラーから一覧を取得できない場合は公式 API を使います。
 - VPN、SOCKS5、HTTP は同じ最終出口を使用します。明示的な直結規則は引き続き適用されます。
 - ネイティブ Proton VPN は WireGuard UDP 出口に対応します（Windows、Linux、Android ではアカウントサインイン、TOTP 二段階認証、人間認証パズル付きのゲスト登録に対応し、macOS では通常アカウントのサインインのみ対応します）。詳細は [Proton VPN ガイド](docs/PROTON_VPN.md)を参照してください。
 

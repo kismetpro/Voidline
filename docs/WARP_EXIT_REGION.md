@@ -104,12 +104,14 @@ page or connection budget. Each source counts its own distinct servers.
 | --- | --- |
 | Built-in IPv6 | One per supported region when the physical network has IPv6 and the WARP account has a matching preset. Available for the US, Germany, Finland, the Netherlands, the UK and Malaysia. |
 | Proton VPN | Each logical server once across all ready accounts. Voidline checks the selected account's permissions again when connecting. |
-| VPN Gate | Each public IP once for supported configurations verified within 24 hours and still in the public pool. A server can qualify even if it is absent from the latest upstream list. |
+| VPN Gate | Each eligible public IP once. Recent passes get priority in the mirror pool. Expired or missing tests still count. Unsupported configurations and confirmed failures are excluded. |
 | Tor | One per country where the embedded Tor network is expected to have an exit relay; the actual relay is chosen while connecting. Requires no account or download. |
 
 The first VPN Gate download is manual. Once a list exists, opening the editor
 refreshes it if it is over an hour old. During setup of a connection, a missing
 eligible server in the target region can also trigger a refresh via WARP.
+If the mirrors cannot supply a usable directory, Voidline also tries the
+[official VPN Gate CSV](VPN_GATE.md#directory-and-saved-configuration).
 
 Smart starts available sources together. Multiple services, including volunteer
 servers, may be contacted even when another source wins. Home and the editor show
@@ -275,10 +277,10 @@ Voidline 不会自行改用其他国家。
 | --- | --- |
 | 内置 IPv6 | 本地物理网络有 IPv6 且账号支持时，美国、德国、芬兰、荷兰、英国和马来西亚各计 1 个。 |
 | Proton VPN | 合并所有就绪账号，按逻辑服务器 ID 去重。建连时重新检查所用账号的权限。 |
-| VPN Gate | 仍在公开池中、配置受支持且过去 24 小时内验证通过的节点，按公网 IP 去重。最新一批上游列表缺少某个节点，不影响其在公开池中的有效验证。 |
+| VPN Gate | 按公网 IP 去重，排除配置不受支持或已确认失败的节点。镜像池优先使用过去 24 小时内验证通过的节点，测试过期或暂无结果的节点仍计入候选。 |
 | Tor | 内置 Tor 网络通常有出口中继的每个国家计 1 个；实际中继在连接时选择。无需账号或下载。 |
 
-VPN Gate 列表首次由用户手动下载。已有目录后，打开地区页时若缓存超过 1 小时就会自动刷新。连接时若目标地区没有合格节点，也会尝试通过 WARP 刷新已有目录。
+在地区页首次使用 VPN Gate 时，需手动下载列表。已有目录后，打开地区页时若缓存超过 1 小时就会自动刷新。连接时若目标地区没有合格节点，也会尝试通过 WARP 刷新已有目录。镜像无法提供有效目录时，会尝试读取 [VPN Gate 官方 CSV](VPN_GATE.md#directory-and-saved-configuration)。
 
 Smart 同时启动所有可用来源。即使最后由其他来源胜出，也可能已联系 Proton VPN 和 VPN Gate 志愿者节点。
 首页和设置页会显示本轮进度，建连后显示胜出来源的类型，例如**经 Proton VPN 建立**。对外只提供来源类型和国家代码，不包含节点地址、名称、标识或账号。
