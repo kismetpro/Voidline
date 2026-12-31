@@ -528,6 +528,82 @@ async fn generation_change_cancels_an_obsolete_ready_handshake() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn handover_during_pin_retry_reuses_enrollment_and_preserves_a_real_denial() {
+    struct Handover(AtomicU64);
+    impl SocketProtector for Handover {
+        fn network_generation(&self) -> Option<u64> {
+            Some(self.0.load(Ordering::Relaxed))
+        }
+
+        fn protect(&self, _: SocketHandle) -> Result<(), String> {
+            if self.0.load(Ordering::Relaxed) == 1 {
+                self.0.store(2, Ordering::Relaxed);
+                Ok(())
+            } else {
+                Err("fixture denied".into())
+            }
+        }
+    }
+
+    struct Refresh(MasqueTlsIdentity);
+    #[async_trait::async_trait]
+    impl EndpointPinRefresher for Refresh {
+        async fn refresh(
+            &self,
+            _: Arc<dyn SocketProtector>,
+        ) -> Result<MasqueTlsIdentity, TransportError> {
+            Ok(self.0.clone())
+        }
+    }
+
+    let key = voidline_core::MasqueKeyPair::generate();
+    let identity = MasqueTlsIdentity::new(
+        key.private_sec1_der().unwrap(),
+        &key.public_spki_der().unwrap(),
+        "172.16.0.2".parse().unwrap(),
+        "2001:db8::2".parse().unwrap(),
+    )
+    .unwrap();
+    let mut profile = Profile {
+        transport: TransportPolicy::Http2,
+        ip_policy: IpPolicy::Ipv4Only,
+        masque_connections: 1,
+        ..Profile::default()
+    };
+    profile.endpoint.selection = voidline_core::EndpointSelection::Custom;
+    profile.endpoint.ipv4 = std::net::Ipv4Addr::LOCALHOST;
+    let refresher: Arc<dyn EndpointPinRefresher> = Arc::new(Refresh(identity.clone()));
+    let (_sender, mut io) = packets();
+    let telemetry = ConnectionTelemetry::default();
+    let started = Instant::now();
+    let result = refresh_and_retry_connection(
+        &profile,
+        &identity,
+        Some(&refresher),
+        Arc::new(Handover(AtomicU64::new(1))),
+        RefreshRetryContext {
+            packet_io: &mut io,
+            cancellation: &CancellationToken::new(),
+            telemetry: &telemetry,
+        },
+    )
+    .await;
+    assert!(matches!(
+        result,
+        Some(Err(TransportError::SocketProtection(_)))
+    ));
+    assert_eq!(started.elapsed(), voidline_core::recovery::NETWORK_SETTLE);
+    let snapshot = telemetry.snapshot();
+    for event_type in [
+        ConnectionEventType::PinRefreshStarted,
+        ConnectionEventType::PinRetryStarted,
+    ] {
+        let events = snapshot.events.iter().filter(|e| e.event_type == event_type);
+        assert_eq!(events.count(), 1);
+    }
+}
+
+#[tokio::test(start_paused = true)]
 async fn pin_refresh_is_interruptible_and_never_dials_after_cancellation() {
     struct BlockedRefresh;
     #[async_trait::async_trait]

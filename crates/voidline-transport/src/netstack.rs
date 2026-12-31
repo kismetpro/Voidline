@@ -2959,6 +2959,9 @@ async fn run_initial_transport_supervisor(
 ) {
     let mut connected = initial;
     let mut attempt = 0u32;
+    // A network event can interrupt the retry after the new enrollment was
+    // persisted. Retain that identity and its one-refresh limit across dials.
+    let mut enrollment = None;
     let mut schedule =
         reconnect::ReconnectSchedule::new(context.protector.as_ref(), context.profile.ip_policy);
     while connected.is_none() {
@@ -2996,9 +2999,10 @@ async fn run_initial_transport_supervisor(
             )
             .await
         } else {
-            let dial = connect_initial_with_refresh(
+            let enrollment = enrollment
+                .get_or_insert_with(|| DialIdentity::new(&context.profile, &context.identity));
+            let dial = enrollment.connect(
                 &context.profile,
-                context.identity.clone(),
                 context.protector.clone(),
                 context.pin_refresher.as_ref(),
                 &context.telemetry,
@@ -3057,6 +3061,7 @@ async fn run_initial_transport_supervisor(
             None => return,
         }
     }
+    drop(enrollment);
     let (tunnel, family, identity, refreshed) = connected.expect("initial connection ready");
     context.identity = identity;
     context.pin_refresh_attempted = refreshed;
@@ -3507,29 +3512,42 @@ async fn refresh_and_retry_connection(
             batch = context.packet_io.receive_outgoing_batch() => { batch?; },
         }
     };
-    if let Err(error) = ensure_assignments_unchanged(current, &refreshed) {
-        return Some(Err(error));
-    }
-    if let Err(error) = ensure_endpoint_pool_unchanged(profile, current, &refreshed) {
-        return Some(Err(error));
-    }
-    let refreshed = Arc::new(refreshed);
+    let refreshed = match checked_refresh(profile, current, refreshed) {
+        Ok(identity) => Arc::new(identity),
+        Err(error) => return Some(Err(error)),
+    };
     context.telemetry.begin_pin_retry();
-    match connect_while_dropping_packets(
-        profile,
-        Arc::clone(&refreshed),
-        protector,
-        context.packet_io,
-        context.cancellation,
-        context.telemetry,
-    )
-    .await
-    {
-        Some(Ok((tunnel, family))) => Some(Ok((tunnel, family, refreshed))),
-        Some(Err(error)) => Some(Err(
-            error.pin_retry_failed(context.telemetry, configured_carrier(profile))
-        )),
-        None => None,
+    let mut schedule = reconnect::ReconnectSchedule::new(protector.as_ref(), profile.ip_policy);
+    loop {
+        let generation = protector.network_generation();
+        let result = connect_while_dropping_packets(
+            profile,
+            Arc::clone(&refreshed),
+            protector.clone(),
+            context.packet_io,
+            context.cancellation,
+            context.telemetry,
+        )
+        .await?;
+        match result {
+            Ok((tunnel, family)) => return Some(Ok((tunnel, family, refreshed))),
+            Err(TransportError::UnderlyingNetworkChanged)
+                if protector.network_generation() != generation =>
+            {
+                schedule
+                    .wait(
+                        voidline_core::recovery::NETWORK_SETTLE,
+                        context.packet_io,
+                        context.cancellation,
+                    )
+                    .await?;
+            }
+            Err(error) => {
+                return Some(Err(
+                    error.pin_retry_failed(context.telemetry, configured_carrier(profile))
+                ));
+            }
+        }
     }
 }
 

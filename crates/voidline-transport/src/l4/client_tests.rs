@@ -288,6 +288,78 @@ async fn new_network_cancels_inflight_startup_and_dials_after_settling() {
     client.shutdown().await;
 }
 
+#[tokio::test]
+async fn l4_handover_during_refresh_restarts_on_the_new_network_and_honors_denial() {
+    use crate::socket::{SocketHandle, SocketProtector};
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    struct Network(AtomicU64);
+    impl SocketProtector for Network {
+        fn network_generation(&self) -> Option<u64> {
+            Some(self.0.load(Ordering::Relaxed))
+        }
+        fn protect(&self, _: SocketHandle) -> Result<(), String> {
+            if self.network_generation() == Some(1) {
+                Ok(())
+            } else {
+                Err("fixture denied".into())
+            }
+        }
+    }
+
+    #[async_trait::async_trait]
+    impl crate::pin_refresh::EndpointPinRefresher for Network {
+        async fn refresh(
+            &self,
+            _: Arc<dyn SocketProtector>,
+        ) -> Result<MasqueTlsIdentity, TransportError> {
+            assert_eq!(self.0.swap(2, Ordering::Relaxed), 1);
+            Err(TransportError::UnderlyingNetworkChanged)
+        }
+    }
+
+    let (mut identity, _) = identities();
+    identity.provider = Some(IdentityProvider::Consumer);
+    let (_, wrong_peer) = identities();
+    let socket = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    let mut profile = Profile {
+        data_plane: DataPlaneMode::L4Proxy,
+        transport: TransportPolicy::Http3,
+        ip_policy: IpPolicy::Ipv4Only,
+        masque_connections: 1,
+        ..Profile::default()
+    };
+    profile.endpoint.selection = voidline_core::EndpointSelection::Custom;
+    profile.endpoint.ipv4 = std::net::Ipv4Addr::LOCALHOST;
+    profile.endpoint.port = socket.local_addr().unwrap().port();
+    let targets = Arc::<Mutex<Vec<String>>>::default();
+    let _peer = AbortOnDropHandle::new(tokio::spawn(server(
+        socket,
+        wrong_peer,
+        voidline_core::CONSUMER_L4_SNI,
+        targets.clone(),
+        None,
+    )));
+    let network = Arc::new(Network(AtomicU64::new(1)));
+    let result = timeout(
+        Duration::from_secs(5),
+        L4Client::start(
+            profile,
+            identity,
+            network.clone(),
+            Some(network.clone()),
+            crate::ConnectionTelemetry::default(),
+            Arc::default(),
+            &CancellationToken::new(),
+        ),
+    )
+    .await
+    .unwrap();
+    assert_eq!(network.network_generation(), Some(2));
+    assert!(matches!(result, Err(TransportError::SocketProtection(_))));
+    assert!(targets.lock().unwrap().is_empty());
+}
+
 async fn server(
     socket: UdpSocket,
     identity: MasqueTlsIdentity,

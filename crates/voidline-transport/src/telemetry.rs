@@ -495,8 +495,9 @@ impl ConnectionTelemetry {
 
     /// Separate timeline and quality sampler, shared admission and endpoints.
     pub(crate) fn for_auxiliary_dial(&self, token: CancellationToken) -> Self {
-        let mut private = Self::with_features(CONNECTION_TIMELINE_CAPACITY, self.quality.features())
-            .with_startup_cancellation(token);
+        let mut private =
+            Self::with_features(CONNECTION_TIMELINE_CAPACITY, self.quality.features())
+                .with_startup_cancellation(token);
         private.candidate_slots = self.candidate_slots.clone();
         private.region_race = self.region_race;
         private.region_endpoints.clone_from(&self.region_endpoints);

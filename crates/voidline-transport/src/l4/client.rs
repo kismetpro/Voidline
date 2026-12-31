@@ -620,7 +620,6 @@ impl Supervisor {
                             }
                         }
                         Err(TransportError::EndpointPinMismatch) if !pin_refreshed && self.pin_refresher.is_some() => {
-                            pin_refreshed = true;
                             let result = tokio::select! {
                                 _ = self.cancellation.cancelled() => break,
                                 result = crate::netstack::refresh_pin(&self.profile, self.pin_refresher.as_ref().expect("checked refresher"), self.protector.clone(), &self.telemetry) => result,
@@ -634,14 +633,19 @@ impl Supervisor {
                                         self.fail(TransportError::EndpointAssignmentChanged, reconnects); break;
                                     }
                                     self.identity = Arc::new(identity.with_fingerprint(self.profile.tls_fingerprint));
+                                    pin_refreshed = true;
                                     pin_retry_pending = true;
                                     self.telemetry.begin_pin_retry();
                                     next_connect = Instant::now();
                                 }
                                 Ok(_) => { self.fail(TransportError::InvalidIdentity, reconnects); break; }
+                                Err(TransportError::UnderlyingNetworkChanged) if self.protector.network_generation() != generation => continue,
                                 Err(error) => { self.fail(error, reconnects); break; }
                             }
                         }
+                        // Let the generation handler retire the old sessions
+                        // and resume with any already persisted refresh.
+                        Err(TransportError::UnderlyingNetworkChanged) if self.protector.network_generation() != generation => continue,
                         Err(error) if pin_retry_pending => {
                             self.fail(error.pin_retry_failed(&self.telemetry, Some(Transport::Http3)), reconnects);
                             break;

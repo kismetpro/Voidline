@@ -187,7 +187,7 @@ impl Attempt<'_> {
         private: &Profile,
         scope: Arc<dyn SocketProtector>,
     ) -> DialResult {
-        let mut telemetry = self.telemetry.for_region_underlay(self.cancel.clone());
+        let mut telemetry = self.telemetry.for_auxiliary_dial(self.cancel.clone());
         // This one session must resolve the helper's AAAA records. B keeps
         // the user's original endpoint set and physical socket.
         telemetry.region_endpoints = None;
