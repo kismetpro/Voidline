@@ -8,8 +8,8 @@ use voidline_core::vpngate::*;
 mod epoch_tests;
 use voidline_ipc::v1;
 use voidline_transport::{
-    CountrySelection, DataPlaneRuntime, GateSelection, GeoDirectPolicy, InternalNetwork,
-    MasqueTlsIdentity, NoopSocketProtector, RuntimeHealth,
+    CountrySelection, DataPlaneRuntime, DirectGateHttp, GateSelection, GeoDirectPolicy,
+    InternalNetwork, MasqueTlsIdentity, NoopSocketProtector, RuntimeHealth,
 };
 
 pub(crate) struct FetchTask {
@@ -1027,7 +1027,7 @@ impl CatalogueRoute {
             Self::Session {
                 exit: Some(exit), ..
             } => Ok(exit.clone()),
-            Self::DirectThenWarp => Ok(Arc::new(DirectCatalogueHttp::new().map_err(error)?)),
+            Self::DirectThenWarp => Ok(Arc::new(DirectGateHttp::new().map_err(error)?)),
             Self::Session { exit: None, .. } | Self::LocalOnly => Ok(Arc::new(UnavailableHttp)),
         }
     }
