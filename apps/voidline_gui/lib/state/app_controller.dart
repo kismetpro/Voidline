@@ -567,15 +567,25 @@ class AppController extends ChangeNotifier {
       networkSettings.state?.operationId != null &&
           networkSettings.state?.status == NetworkSettingsApplyStatus.unknown;
   SharedPreferences? _preferences;
+
+  // A value written with another type must not prevent unrelated settings
+  // from loading or stop the user from repairing it in the UI.
+  T? _preference<T extends Object>(String key) {
+    final value = _preferences?.get(key);
+    return value is T ? value : null;
+  }
+
   bool get regionSetupComplete =>
-      _preferences?.getBool('exit_region_setup_complete') ?? false;
+      _preference<bool>('exit_region_setup_complete') ?? false;
 
   static const _recentRegionsKey = 'exit_region_recent';
 
   /// Smart countries whose WARP exit was verified, newest first. Local UI
   /// history only: cleared with app data and never exported.
-  List<String> get recentRegions =>
-      _preferences?.getStringList(_recentRegionsKey) ?? const <String>[];
+  List<String> get recentRegions {
+    final recent = _preference<List<Object?>>(_recentRegionsKey);
+    return recent?.whereType<String>().toList() ?? const <String>[];
+  }
 
   static const _chainChoicesKey = 'exit_chain_choices';
 
@@ -587,7 +597,7 @@ class AppController extends ChangeNotifier {
 
   Map<String, ChainExitSettings> _chainChoices() {
     try {
-      final stored = _preferences?.getString(_chainChoicesKey);
+      final stored = _preference<String>(_chainChoicesKey);
       if (stored == null) return {};
       return {
         for (final MapEntry(:key, :value)
@@ -1524,25 +1534,23 @@ class AppController extends ChangeNotifier {
     _preferences = await SharedPreferences.getInstance();
     GuiStartupObservation.instance.mark(3);
     if (_disposed || dataGeneration != _dataGeneration) return;
-    adsRulesFailed = _preferences?.getBool('ads_check_failed') ?? false;
-    onboardingComplete = _preferences?.getBool('onboarding_complete') ?? false;
+    adsRulesFailed = _preference<bool>('ads_check_failed') ?? false;
+    onboardingComplete = _preference<bool>('onboarding_complete') ?? false;
     onboardingTermsAccepted =
-        _preferences?.getBool('onboarding_terms_accepted') ?? false;
-    onboardingStep = (_preferences?.getInt('onboarding_step') ?? 0).clamp(0, 3);
-    _onboardingProfileId = _preferences?.getString('onboarding_profile_id');
-    torWarmupEnabled = _preferences?.getBool('tor_warmup_enabled') ?? true;
-    updateChecksEnabled =
-        _preferences?.getBool('update_checks_enabled') ?? true;
-    dynamicColorEnabled =
-        _preferences?.getBool('dynamic_color_enabled') ?? true;
+        _preference<bool>('onboarding_terms_accepted') ?? false;
+    onboardingStep = (_preference<int>('onboarding_step') ?? 0).clamp(0, 3);
+    _onboardingProfileId = _preference<String>('onboarding_profile_id');
+    torWarmupEnabled = _preference<bool>('tor_warmup_enabled') ?? true;
+    updateChecksEnabled = _preference<bool>('update_checks_enabled') ?? true;
+    dynamicColorEnabled = _preference<bool>('dynamic_color_enabled') ?? true;
     themePreference = _enumByName(
       ThemePreference.values,
-      _preferences?.getString('theme'),
+      _preference<String>('theme'),
       ThemePreference.system,
     );
     localePreference = _enumByName(
       LocalePreference.values,
-      _preferences?.getString('locale'),
+      _preference<String>('locale'),
       LocalePreference.system,
     );
     final startupEngine = _engine;
@@ -1759,11 +1767,15 @@ class AppController extends ChangeNotifier {
   Future<void> _loadProfilesOnce() async {
     final generation = _bootstrapGeneration;
     final preferences = _preferences;
-    final raw = preferences?.getString(_profilesKey);
+    final raw = preferences?.get(_profilesKey);
+    var removeLegacy = raw != null;
     var legacyProfiles = <VoidlineProfile>[VoidlineProfile.defaultProfile()];
     var legacyActiveProfileId = legacyProfiles.first.id;
     if (preferences != null && raw != null) {
       try {
+        if (raw is! String) {
+          throw const FormatException('Invalid profile data type');
+        }
         if (utf8.encode(raw).length > _maximumProfilePayloadBytes) {
           throw const FormatException('Profile data exceeds the safety limit');
         }
@@ -1795,8 +1807,16 @@ class AppController extends ChangeNotifier {
         legacyProfiles = decodedProfiles;
         legacyActiveProfileId = active;
       } on Object {
-        await preferences.setString(_corruptProfilesBackupKey, raw);
-        await preferences.remove(_profilesKey);
+        // Never remove the only copy if the store refuses the backup.
+        try {
+          final backup = raw.toString();
+          removeLegacy = await _writePreference(
+            (store) => store.setString(_corruptProfilesBackupKey, backup),
+          );
+        } on Object {
+          removeLegacy = false;
+        }
+        if (_disposed || generation != _bootstrapGeneration) return;
         lastError = strings.get('accounts_reset');
       }
     }
@@ -1821,8 +1841,8 @@ class AppController extends ChangeNotifier {
       _captureSharedNetwork();
       sharedNetwork = catalog.sharedNetwork ?? sharedNetwork;
       _rememberManagedAccounts();
-      if (preferences?.containsKey(_profilesKey) ?? false) {
-        await preferences?.remove(_profilesKey);
+      if (removeLegacy) {
+        await _writePreference((store) => store.remove(_profilesKey));
       }
       GuiStartupObservation.instance.mark(6);
     } on Object catch (error) {
@@ -4063,12 +4083,10 @@ class AppController extends ChangeNotifier {
   );
 
   /// Enables Material You (Monet) colours when the platform provides them.
-  Future<void> setDynamicColorEnabled(bool value) async {
-    if (dynamicColorEnabled == value) return;
-    dynamicColorEnabled = value;
-    _notifyListeners();
-    await _preferences?.setBool('dynamic_color_enabled', value);
-  }
+  Future<bool> setDynamicColorEnabled(bool value) => _saveAppPreference(
+    (preferences) => preferences.setBool('dynamic_color_enabled', value),
+    () => dynamicColorEnabled = value,
+  );
 
   Object? _perAppSaveToken;
   String? _desktopPerAppRevision;
