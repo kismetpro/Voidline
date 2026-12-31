@@ -2807,9 +2807,12 @@ class AppController extends ChangeNotifier {
         next,
         observeQuality: uiObservation == _uiObservationGeneration,
       );
-      if (!snapshot.isConnected &&
-          !snapshot.isTransitional &&
-          !snapshotStreamDegraded) {
+      final eventsRestored =
+          _engine.supportsSnapshotEvents && _snapshotStreamEstablished;
+      if (!snapshotStreamDegraded &&
+          !_pollAndroidStop &&
+          (eventsRestored ||
+              (!snapshot.isConnected && !snapshot.isTransitional))) {
         _stopPolling();
       }
       // Ordinary bootstrap keeps its existing polling policy. A visibility
@@ -5035,9 +5038,11 @@ class AppController extends ChangeNotifier {
     }
     final next = event.snapshot;
     final deferError = next != null && _connectionErrorNeedsReadback(next);
-    // Repeated unconfirmed snapshots must not invalidate their status read.
-    if ((next != null && !deferError) || event.networkQuality != null) {
+    // Heartbeats and quality samples confirm the pipe, not the connection.
+    // Keep a fallback read alive until a full status can settle the gap.
+    if (next != null && !deferError) {
       _snapshotRevision++;
+      if (!_pollAndroidStop) _stopPolling();
     }
     _snapshotStreamEstablished = true;
     final wasDegraded = snapshotStreamDegraded;
@@ -5046,7 +5051,6 @@ class AppController extends ChangeNotifier {
     _snapshotReconnectTimer = null;
     snapshotStreamDegraded = false;
     quality.markStreamUnavailable(false);
-    if (!_pollAndroidStop) _stopPolling();
     diagnostics.handleEngineEvent(event);
     if (wasDegraded) {
       unawaited(_syncTorWarmup(force: true));
@@ -5111,6 +5115,7 @@ class AppController extends ChangeNotifier {
     if (!snapshotChanged &&
         !errorChanged &&
         !wasDegraded &&
+        _lostObservationIntent == null &&
         !handledNetworkQuality &&
         !handledCapabilities) {
       return;
@@ -5141,6 +5146,8 @@ class AppController extends ChangeNotifier {
     final established = _snapshotStreamEstablished;
     _noteObservationGap();
     if (established) {
+      // A request sent before the gap cannot confirm the recovered session.
+      if (!snapshotStreamDegraded) _snapshotRevision++;
       snapshotStreamDegraded = true;
       quality.markStreamUnavailable(true);
       diagnostics.markEventStreamUnavailable();
