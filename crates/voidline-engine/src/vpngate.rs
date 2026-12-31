@@ -901,6 +901,7 @@ impl ControlService {
             .bind_exit_region(profile, &self.cache_dir, manual)
             .map_err(|e| ControlServiceError::Transport(e.into()))?;
         identity.bind_smart_tor();
+        identity.bind_tor_warmup(&self.tor_warmup);
         #[cfg(all(
             feature = "wireguard",
             any(windows, target_os = "macos", target_os = "linux")

@@ -26,6 +26,18 @@ class _CacheEngine implements EngineClient {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _UnavailableCache extends _CacheEngine {
+  _UnavailableCache() : super('');
+
+  @override
+  Future<String> getUpdateCacheDirectory() async {
+    throw const EngineException(
+      'UPDATE_PLATFORM_UNSUPPORTED',
+      'No update cache on this platform.',
+    );
+  }
+}
+
 UpdatePackage _package(Uri uri, int size) => UpdatePackage(
   name: 'voidline-v0.4.2-android-arm64-v8a.apk',
   downloadUrl: uri.toString(),
@@ -157,6 +169,51 @@ void main() {
       expect(await File(partialPath).exists(), isFalse);
     },
   );
+
+  test('only publication replaces an existing verified package', () async {
+    final package = _package(Uri.parse('http://127.0.0.1:${server.port}/'), 2);
+    final existing = File('${root.path}/${package.name}');
+    await existing.writeAsBytes([1, 2]);
+    var attempts = 0;
+    server.listen((request) async {
+      request.response.add(++attempts == 1 ? [3] : [3, 4]);
+      await request.response.close();
+    });
+    Future<String> retry() => downloader.download(
+      package,
+      cancellation: UpdateDownloadCancellation(),
+      onProgress: (_, _) {},
+    );
+
+    await expectLater(retry(), throwsA(isA<UpdateDownloadException>()));
+    expect(await existing.readAsBytes(), [1, 2]);
+    final partial = await retry();
+    expect(await existing.readAsBytes(), [1, 2]);
+    await downloader.publish(partial, package);
+    expect(await existing.readAsBytes(), [3, 4]);
+  });
+
+  test('startup cleanup tolerates unavailable update storage', () async {
+    final unavailable = UpdateDownloader(_UnavailableCache());
+    await unavailable.cleanupStale();
+    final package = _package(
+      Uri.parse(
+        'https://github.com/kismetpro/Voidline/releases/download/v0.4.2/'
+        'voidline-v0.4.2-android-arm64-v8a.apk',
+      ),
+      2,
+    );
+    Future<String> download(UpdateDownloadCancellation token) => unavailable
+        .download(package, cancellation: token, onProgress: (_, _) {});
+    await expectLater(
+      download(UpdateDownloadCancellation()..cancel()),
+      throwsA(isA<UpdateDownloadCancelled>()),
+    );
+    await expectLater(
+      download(UpdateDownloadCancellation()),
+      throwsA(isA<EngineException>()),
+    );
+  });
 
   test('size mismatch fails closed and deletes the partial file', () async {
     server.listen((request) async {

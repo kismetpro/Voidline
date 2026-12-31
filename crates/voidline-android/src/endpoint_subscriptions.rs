@@ -823,15 +823,7 @@ pub(crate) fn command(
                             sub.name = name;
                             sub.url = url;
                             sub.account_tier = account_tier;
-                            sub.auto_refresh = auto_refresh;
-                            if let Some(parsed) = parsed {
-                                sub.reconcile_endpoints(parsed, now_ms);
-                            } else {
-                                sub.next_refresh_at_unix_ms = auto_refresh
-                                    .interval_ms()
-                                    .map(|interval| now_ms.saturating_add(interval));
-                                sub.revision = Uuid::new_v4();
-                            }
+                            sub.apply_refresh_settings(auto_refresh, parsed, now_ms);
                             Ok(sub.clone())
                         },
                     )

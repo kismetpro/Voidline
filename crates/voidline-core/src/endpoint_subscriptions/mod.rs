@@ -243,6 +243,29 @@ impl EndpointSubscription {
                 .is_none_or(|next| now_ms >= next)
     }
 
+    /// Finish an edit after validating the new metadata. Only a changed URL
+    /// supplies fresh endpoints. Renaming or re-tiering a list must preserve
+    /// its existing deadline, including the one-hour retry after a failure.
+    pub fn apply_refresh_settings(
+        &mut self,
+        interval: SubscriptionRefreshInterval,
+        downloaded: Option<ParsedSubscription>,
+        now_ms: u64,
+    ) {
+        let changed = self.auto_refresh != interval;
+        self.auto_refresh = interval;
+        if let Some(parsed) = downloaded {
+            self.reconcile_endpoints(parsed, now_ms);
+        } else {
+            if changed {
+                self.next_refresh_at_unix_ms = interval
+                    .interval_ms()
+                    .map(|delay| now_ms.saturating_add(delay));
+            }
+            self.revision = Uuid::new_v4();
+        }
+    }
+
     pub fn apply_refresh_result(
         &mut self,
         expected_url: &str,

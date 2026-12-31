@@ -137,10 +137,13 @@ class DiagnosticsController extends ChangeNotifier {
         return;
       }
       if (recovered == null) {
-        if (!_startRequestInFlight && version == _sessionVersion) {
+        if (version == _sessionVersion &&
+            (session != null || state != DiagnosticsControllerState.idle)) {
+          _sessionVersion++;
           session = null;
           state = DiagnosticsControllerState.idle;
           _stopActiveRefresh();
+          notifyListeners();
         }
       } else if (version == _sessionVersion ||
           session?.sessionId == recovered.sessionId) {
@@ -158,6 +161,7 @@ class DiagnosticsController extends ChangeNotifier {
           observation == _observationGeneration &&
           generation == _dataGeneration &&
           operation == _operationGeneration &&
+          version == _sessionVersion &&
           !_startRequestInFlight) {
         lastError = userFacingError(resolveStrings(), error);
         state = DiagnosticsControllerState.failed;
@@ -201,6 +205,9 @@ class DiagnosticsController extends ChangeNotifier {
           : reply;
       if (_cancelRequestedDuringStart && started.isActive) {
         _cancelRequestedDuringStart = false;
+        // The session is now known. Deliver events while cancel is pending
+        // instead of buffering them until the start request returns.
+        _startRequestInFlight = false;
         _requestedMode = null;
         session = started;
         state = DiagnosticsControllerState.cancelling;
@@ -254,17 +261,18 @@ class DiagnosticsController extends ChangeNotifier {
     DiagnosticSession current,
     int generation,
   ) async {
+    bool stillActive() =>
+        !_disposed &&
+        generation == _operationGeneration &&
+        session?.sessionId == current.sessionId &&
+        isActive;
     try {
       final cancelling = await _engine.cancelDiagnostics(current.sessionId);
-      if (_disposed || generation != _operationGeneration) {
-        return;
-      }
+      if (!stillActive()) return;
       _applySession(cancelling);
       _startActiveRefresh();
     } on EngineException catch (error) {
-      if (_disposed || generation != _operationGeneration) {
-        return;
-      }
+      if (!stillActive()) return;
       lastError = userFacingError(resolveStrings(), error);
       state = DiagnosticsControllerState.failed;
       _startActiveRefresh();

@@ -488,6 +488,11 @@ internal class AndroidEngineMethodHandler(
                 controlClient.requestVpnGate(request.toString(), result)
             }
 
+            "setTorWarmup" -> {
+                controlClient.setTorWarmup(call.argument<Boolean>("enabled") == true)
+                result.success(null)
+            }
+
             "listVpnGate", "refreshVpnGate", "vpnGateNode" -> {
                 val values =
                     (call.arguments as? Map<*, *>)

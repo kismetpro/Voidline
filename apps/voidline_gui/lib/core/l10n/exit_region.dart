@@ -1,6 +1,9 @@
 // Region copy uses the same locale identifiers as the country picker.
 const kExitRegionCatalogs = <String, Map<String, String>>{
   'en': {
+    'tor_warmup': "Keep Tor ready for WARP regions",
+    'tor_warmup_help':
+        "Start Tor through a private WARP connection when the app opens. It keeps using data and battery after VPN disconnects so you can switch regions faster.",
     'region_title': "WARP exit region",
     'region_intro':
         "Temporary servers help WARP connect, then disconnect. Your routing rules stay in effect.",
@@ -83,6 +86,9 @@ const kExitRegionCatalogs = <String, Map<String, String>>{
         "Tor country exits can open WARP without an account or download. Traffic still leaves through WARP after setup.",
   },
   'zh_CN': {
+    'tor_warmup': "后台运行 Tor，加快 WARP 选区",
+    'tor_warmup_help':
+        "打开应用时通过独立的 WARP 连接启动 Tor，断开 VPN 后仍保持运行。切换地区更快，但会额外消耗流量和电量。",
     'region_title': "WARP 出口地区",
     'region_intro': "辅助节点只在建立 WARP 连接时使用，连接迁移后即断开。原有分流规则继续生效。",
     'region_transport': "地区模式临时使用一条 HTTP/3 CONNECT-IP 连接，保留原设置。",
@@ -149,6 +155,9 @@ const kExitRegionCatalogs = <String, Map<String, String>>{
     'region_tor_hint': "Tor 各国出口节点无需账号或下载即可辅助建立 WARP 连接，连接迁移后流量仍经 WARP 出去。",
   },
   'zh_TW': {
+    'tor_warmup': "在背景執行 Tor，加快 WARP 選區",
+    'tor_warmup_help':
+        "開啟應用程式時透過獨立的 WARP 連線啟動 Tor，VPN 中斷後仍繼續執行。切換地區更快，但會額外消耗流量和電量。",
     'region_title': "WARP 出口地區",
     'region_intro': "輔助節點只在建立 WARP 連線時使用，連線遷移後即中斷。原有分流規則繼續生效。",
     'region_transport': "地區模式暫時使用一條 HTTP/3 CONNECT-IP 連線，保留原設定。",
@@ -215,6 +224,9 @@ const kExitRegionCatalogs = <String, Map<String, String>>{
     'region_tor_hint': "Tor 各國出口節點無需帳號或下載即可輔助建立 WARP 連線，連線遷移後流量仍經 WARP 出去。",
   },
   'zh_HK': {
+    'tor_warmup': "在背景執行 Tor，加快 WARP 選區",
+    'tor_warmup_help':
+        "開啟應用程式時透過獨立的 WARP 連線啟動 Tor，VPN 中斷後仍繼續執行。切換地區更快，但會額外消耗流量和電量。",
     'region_title': "WARP 出口地區",
     'region_intro': "輔助節點只在建立 WARP 連線時使用，連線轉移後便會中斷。原有分流規則繼續生效。",
     'region_transport': "地區模式暫時使用一條 HTTP/3 CONNECT-IP 連線，保留原有設定。",
@@ -281,6 +293,9 @@ const kExitRegionCatalogs = <String, Map<String, String>>{
     'region_tor_hint': "Tor 各國出口節點無需帳號或下載即可輔助建立 WARP 連線，連線遷移後流量仍經 WARP 出去。",
   },
   'ja': {
+    'tor_warmup': "WARP の地域切り替え用に Tor を常駐",
+    'tor_warmup_help':
+        "アプリ起動時に専用の WARP 接続で Tor を開始します。VPN 切断後も動作するため、地域の切り替えが速くなりますが、通信量と電池消費が増えます。",
     'region_title': "WARP の出口地域",
     'region_intro': "一時サーバーは WARP 接続の確立後に切断されます。既存のルーティング規則は維持されます。",
     'region_transport': "一時的に HTTP/3 CONNECT-IP 接続を 1 本使用します。保存済みの設定は維持されます。",
@@ -354,6 +369,9 @@ const kExitRegionCatalogs = <String, Map<String, String>>{
         "Tor の各国出口はアカウントやダウンロードなしで WARP 接続を開けます。設定後の通信は WARP から出ます。",
   },
   'ko': {
+    'tor_warmup': "WARP 지역 전환을 위해 Tor 대기",
+    'tor_warmup_help':
+        "앱을 열 때 별도의 WARP 연결로 Tor를 시작합니다. VPN 연결을 끊어도 계속 실행되어 지역을 더 빠르게 전환할 수 있지만 데이터와 배터리를 더 사용합니다.",
     'region_title': "WARP 출구 지역",
     'region_intro': "임시 서버는 WARP 연결이 설정되면 해제됩니다. 기존 라우팅 규칙은 유지됩니다.",
     'region_transport': "HTTP/3 CONNECT-IP 연결 하나를 임시로 사용합니다. 저장된 설정은 유지됩니다.",
@@ -426,6 +444,9 @@ const kExitRegionCatalogs = <String, Map<String, String>>{
         "Tor 국가별 출구는 계정이나 다운로드 없이 WARP 연결을 열 수 있습니다. 설정 후 트래픽은 WARP를 통해 나갑니다.",
   },
   'es': {
+    'tor_warmup': "Mantener Tor listo para cambiar de región en WARP",
+    'tor_warmup_help':
+        "Al abrir la aplicación, Tor se inicia a través de una conexión WARP privada. Sigue activo al desconectar la VPN para cambiar de región más rápido. Consume datos y batería.",
     'region_title': "Región de salida de WARP",
     'region_intro':
         "Los servidores temporales se desconectan tras establecer la conexión WARP. Se mantienen las reglas de enrutamiento.",
@@ -508,6 +529,9 @@ const kExitRegionCatalogs = <String, Map<String, String>>{
         "Las salidas Tor por país pueden abrir WARP sin cuenta ni descarga. El tráfico sigue saliendo por WARP tras la configuración.",
   },
   'pt': {
+    'tor_warmup': "Manter o Tor pronto para mudar a região do WARP",
+    'tor_warmup_help':
+        "Ao abrir o aplicativo, o Tor é iniciado por uma conexão WARP privada. Ele continua ativo após desconectar a VPN para agilizar a troca de região, consumindo dados e bateria.",
     'region_title': "Região de saída do WARP",
     'region_intro':
         "Os servidores temporários são desconectados após estabelecer a conexão WARP. As regras de roteamento são mantidas.",
@@ -591,6 +615,9 @@ const kExitRegionCatalogs = <String, Map<String, String>>{
         "As saídas Tor por país podem abrir o WARP sem conta ou download. O tráfego continua a sair pelo WARP após a configuração.",
   },
   'fr': {
+    'tor_warmup': "Garder Tor prêt pour changer de région WARP",
+    'tor_warmup_help':
+        "Tor démarre via une connexion WARP privée à l’ouverture de l’application. Il reste actif après la déconnexion du VPN pour accélérer les changements de région et consomme des données et de la batterie.",
     'region_title': "Région de sortie WARP",
     'region_intro':
         "Les serveurs temporaires se déconnectent une fois la connexion WARP établie. Vos règles de routage restent actives.",
@@ -674,6 +701,9 @@ const kExitRegionCatalogs = <String, Map<String, String>>{
         "Les sorties Tor par pays peuvent ouvrir WARP sans compte ni téléchargement. Le trafic sort toujours par WARP après la configuration.",
   },
   'nl': {
+    'tor_warmup': "Tor gereed houden voor WARP-regio’s",
+    'tor_warmup_help':
+        "Start Tor bij het openen van de app via een eigen WARP-verbinding. Tor blijft na het verbreken van de VPN actief om sneller van regio te wisselen. Dit kost data en batterij.",
     'region_title': "WARP-uitgangsregio",
     'region_intro':
         "De tijdelijke servers worden na het maken van de WARP-verbinding losgekoppeld. Je routeringsregels blijven gelden.",
@@ -759,6 +789,9 @@ const kExitRegionCatalogs = <String, Map<String, String>>{
         "Tor-exits per land kunnen WARP openen zonder account of download. Verkeer verlaat na de installatie nog steeds WARP.",
   },
   'tr': {
+    'tor_warmup': "WARP bölgeleri için Tor’u hazır tut",
+    'tor_warmup_help':
+        "Uygulama açıldığında Tor ayrı bir WARP bağlantısı üzerinden başlar. Bölge değişimini hızlandırmak için VPN bağlantısı kesildikten sonra da çalışarak veri ve pil tüketir.",
     'region_title': "WARP çıkış bölgesi",
     'region_intro':
         "WARP bağlantısı kurulunca geçici sunucuların bağlantısı kesilir. Mevcut yönlendirme kuralları korunur.",
@@ -842,6 +875,9 @@ const kExitRegionCatalogs = <String, Map<String, String>>{
         "Ülke bazlı Tor çıkışları hesap veya indirme olmadan WARP açabilir. Kurulumdan sonra trafik yine WARP üzerinden çıkar.",
   },
   'ru': {
+    'tor_warmup': "Держать Tor готовым для смены региона WARP",
+    'tor_warmup_help':
+        "При запуске приложения Tor подключается через отдельное соединение WARP. После отключения VPN Tor продолжает работать для быстрой смены региона, расходуя трафик и заряд батареи.",
     'region_title': "Регион выхода WARP",
     'region_intro':
         "Временные серверы отключаются после установки соединения WARP. Правила маршрутизации сохраняются.",
@@ -925,6 +961,9 @@ const kExitRegionCatalogs = <String, Map<String, String>>{
         "Выходные узлы Tor по странам могут открыть WARP без аккаунта и загрузки. После настройки трафик всё равно выходит через WARP.",
   },
   'de': {
+    'tor_warmup': "Tor für WARP-Regionswechsel bereithalten",
+    'tor_warmup_help':
+        "Beim Öffnen der App startet Tor über eine eigene WARP-Verbindung. Für schnellere Regionswechsel bleibt Tor auch nach dem Trennen des VPN aktiv und verbraucht Daten und Akkuleistung.",
     'region_title': "WARP-Ausgangsregion",
     'region_intro':
         "Die temporären Server werden nach dem Aufbau der WARP-Verbindung getrennt. Deine Routingregeln bleiben aktiv.",
@@ -1009,6 +1048,9 @@ const kExitRegionCatalogs = <String, Map<String, String>>{
         "Tor-Ausgänge nach Land können WARP ohne Konto oder Download öffnen. Der Datenverkehr verlässt nach der Einrichtung weiterhin WARP.",
   },
   'fa': {
+    'tor_warmup': "آماده نگه داشتن Tor برای تغییر منطقهٔ WARP",
+    'tor_warmup_help':
+        "با باز شدن برنامه، Tor از طریق اتصال جداگانهٔ WARP شروع به کار می‌کند. برای تغییر سریع‌تر منطقه، پس از قطع VPN هم فعال می‌ماند و داده و باتری مصرف می‌کند.",
     'region_title': "منطقه خروجی WARP",
     'region_intro':
         "پس از برقراری اتصال WARP، سرورهای موقت قطع می‌شوند. قوانین مسیریابی شما همچنان فعال هستند.",
@@ -1092,6 +1134,9 @@ const kExitRegionCatalogs = <String, Map<String, String>>{
         "خروجی‌های کشوری Tor می‌توانند WARP را بدون حساب یا دانلود باز کنند. ترافیک پس از راه‌اندازی همچنان از WARP خارج می‌شود.",
   },
   'ar': {
+    'tor_warmup': "إبقاء Tor جاهزًا لتغيير منطقة WARP",
+    'tor_warmup_help':
+        "يبدأ Tor عبر اتصال WARP خاص عند فتح التطبيق. يظل نشطًا بعد قطع اتصال VPN لتسريع تبديل المنطقة، مما يستهلك البيانات والبطارية.",
     'region_title': "منطقة خروج WARP",
     'region_intro':
         "ينقطع الاتصال بالخوادم المؤقتة بعد إنشاء اتصال WARP. تظل قواعد التوجيه الحالية سارية.",
@@ -1173,6 +1218,9 @@ const kExitRegionCatalogs = <String, Map<String, String>>{
         "يمكن لمخارج Tor حسب البلد فتح WARP دون حساب أو تنزيل. يظل المرور يخرج عبر WARP بعد الإعداد.",
   },
   'id': {
+    'tor_warmup': "Siapkan Tor untuk berpindah wilayah WARP",
+    'tor_warmup_help':
+        "Tor dimulai melalui koneksi WARP terpisah saat aplikasi dibuka. Tor tetap aktif setelah VPN terputus agar pergantian wilayah lebih cepat, sehingga memakai data dan baterai.",
     'region_title': "Wilayah keluar WARP",
     'region_intro':
         "Server sementara diputus setelah koneksi WARP terbentuk. Aturan perutean yang ada tetap berlaku.",
@@ -1258,6 +1306,9 @@ const kExitRegionCatalogs = <String, Map<String, String>>{
         "Keluar Tor per negara dapat membuka WARP tanpa akun atau unduhan. Lalu lintas tetap keluar melalui WARP setelah penyiapan.",
   },
   'it': {
+    'tor_warmup': "Tieni Tor pronto per cambiare area WARP",
+    'tor_warmup_help':
+        "Tor si avvia tramite una connessione WARP privata quando apri l’app. Resta attivo dopo la disconnessione della VPN per velocizzare il cambio di area e consuma dati e batteria.",
     'region_title': "Area di uscita WARP",
     'region_intro':
         "I server temporanei si disconnettono una volta stabilita la connessione WARP. Le regole di instradamento restano attive.",
@@ -1342,6 +1393,9 @@ const kExitRegionCatalogs = <String, Map<String, String>>{
         "Le uscite Tor per paese possono aprire WARP senza account o download. Il traffico esce comunque da WARP dopo la configurazione.",
   },
   'pl': {
+    'tor_warmup': "Utrzymuj Tor w gotowości do zmiany regionu WARP",
+    'tor_warmup_help':
+        "Po otwarciu aplikacji Tor uruchamia się przez osobne połączenie WARP. Po rozłączeniu VPN nadal działa, aby przyspieszyć zmianę regionu, zużywając dane i energię baterii.",
     'region_title': "Region wyjścia WARP",
     'region_intro':
         "Po nawiązaniu połączenia WARP serwery tymczasowe są odłączane. Reguły routingu pozostają aktywne.",
@@ -1425,6 +1479,9 @@ const kExitRegionCatalogs = <String, Map<String, String>>{
         "Węzły wyjściowe Tor w danym kraju mogą otworzyć WARP bez konta i pobierania. Po skonfigurowaniu ruch nadal wychodzi przez WARP.",
   },
   'th': {
+    'tor_warmup': "เตรียม Tor ให้พร้อมเปลี่ยนภูมิภาค WARP",
+    'tor_warmup_help':
+        "เมื่อเปิดแอป Tor จะเริ่มทำงานผ่านการเชื่อมต่อ WARP แยกต่างหาก และทำงานต่อหลังตัดการเชื่อมต่อ VPN เพื่อให้เปลี่ยนภูมิภาคได้เร็วขึ้น โดยใช้ข้อมูลและแบตเตอรี่เพิ่ม",
     'region_title': 'ภูมิภาคทางออกของ WARP',
     'region_intro':
         "ระบบจะตัดการเชื่อมต่อเซิร์ฟเวอร์ชั่วคราวเมื่อเชื่อมต่อ WARP สำเร็จ กฎการกำหนดเส้นทางเดิมยังมีผล",
@@ -1507,6 +1564,9 @@ const kExitRegionCatalogs = <String, Map<String, String>>{
         "ทางออก Tor ตามประเทศสามารถเปิด WARP ได้โดยไม่ต้องมีบัญชีหรือดาวน์โหลด หลังตั้งค่าแล้วการรับส่งข้อมูลยังออกผ่าน WARP",
   },
   'uk': {
+    'tor_warmup': "Тримати Tor напоготові для зміни регіону WARP",
+    'tor_warmup_help':
+        "Під час відкриття застосунку Tor запускається через окреме з’єднання WARP. Після відключення VPN Tor продовжує працювати для швидкої зміни регіону, витрачаючи трафік і заряд батареї.",
     'region_title': "Регіон виходу WARP",
     'region_intro':
         "Тимчасові сервери від’єднуються після встановлення з’єднання WARP. Правила маршрутизації залишаються чинними.",
@@ -1590,6 +1650,9 @@ const kExitRegionCatalogs = <String, Map<String, String>>{
         "Вихідні вузли Tor за країнами можуть відкрити WARP без облікового запису й завантаження. Після налаштування трафік усе одно виходить через WARP.",
   },
   'vi': {
+    'tor_warmup': "Giữ Tor sẵn sàng để đổi khu vực WARP",
+    'tor_warmup_help':
+        "Tor khởi động qua kết nối WARP riêng khi mở ứng dụng. Tor vẫn chạy sau khi ngắt VPN để đổi khu vực nhanh hơn, tiêu tốn thêm dữ liệu và pin.",
     'region_title': 'Khu vực lối ra WARP',
     'region_intro':
         "Máy chủ tạm thời sẽ ngắt kết nối sau khi thiết lập WARP. Các quy tắc định tuyến hiện có vẫn có hiệu lực.",

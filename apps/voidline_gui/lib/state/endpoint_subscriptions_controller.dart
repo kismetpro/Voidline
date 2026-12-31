@@ -264,7 +264,7 @@ class EndpointSubscriptionsController extends ChangeNotifier {
             reply['active_account_id'] != catalog?.activeAccountId) {
           continue;
         }
-      } else if (attempt > 0 && reply['subscriptions'] is! List) {
+      } else if (reply['subscriptions'] is! List) {
         throw const FormatException('Missing subscription catalogue');
       }
       _acceptCatalog(reply, expectedGen: gen, observedProbeId: observedProbe);
@@ -503,7 +503,12 @@ class EndpointSubscriptionsController extends ChangeNotifier {
         return (ok: false, errorCode: 'SUBSCRIPTION_CANCELLED');
       }
       final code = _errorCode(error);
-      if (gen == _generation) errorCode = code;
+      if (gen == _generation) {
+        errorCode = code;
+        // Both engines persist the failure, retry time and a new revision
+        // before returning an error. Re-read them without retrying the URL.
+        observeSettings();
+      }
       return (ok: false, errorCode: code);
     } finally {
       if (gen == _generation && identical(_localRefreshes[id], ticket)) {
@@ -833,6 +838,9 @@ class EndpointSubscriptionsController extends ChangeNotifier {
 
   void reset() {
     _generation++;
+    // The previous engine may never answer. Its queued operations still
+    // check their generation before dispatching or accepting any result.
+    _serial = Future<void>.value();
     _refreshWork = null;
     _settingsChanged = false;
     _fullLists = _revisionHits = _followUps = 0;

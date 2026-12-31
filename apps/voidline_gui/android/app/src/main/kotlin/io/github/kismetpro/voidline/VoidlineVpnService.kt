@@ -74,6 +74,7 @@ class VoidlineVpnService : VpnService() {
         private val settingsRequestMessages =
             setOf(MSG_SCENARIOS, MSG_ENDPOINT_SUBSCRIPTIONS, MSG_SAVE_SETTINGS, MSG_GET_SETTINGS)
         const val MSG_ENDPOINT_SUBSCRIPTION_EVENT = 25
+        const val MSG_TOR_WARMUP = 26
 
         private const val NATIVE_STATUS_INTERVAL_MILLIS = 1_000L
         private const val PHYSICAL_NETWORK_WAIT_MILLIS = 8_000L
@@ -384,6 +385,14 @@ class VoidlineVpnService : VpnService() {
                         true
                     }
 
+                    MSG_TOR_WARMUP -> {
+                        if (!destroyed && !snapshotState.clearing) {
+                            val enabled = message.data.getBoolean("enabled")
+                            settingsExecutor.execute { updateTorWarmup(enabled) }
+                        }
+                        true
+                    }
+
                     MSG_UPDATE_LOCALE -> {
                         updateLocale(message.data.getString("catalog_id"))
                         true
@@ -450,6 +459,35 @@ class VoidlineVpnService : VpnService() {
         id: String,
         profileJson: String,
     ): ByteArray = loadWarpSecret(id, profileJson, readOnly = true) ?: ByteArray(0)
+
+    private val torLock = Any()
+
+    private fun updateTorWarmup(enabled: Boolean) {
+        if (!enabled) {
+            NativeEngine.stopTorWarmup()
+            return
+        }
+        val started =
+            runCatching {
+                val profile =
+                    CurrentAccountProfile.read(
+                        requireNotNull(
+                            NativeEngine.applyProfileCommand(settingsPath, """{"command":"list_profiles"}"""),
+                        ),
+                    ) ?: return@runCatching false
+                val secret =
+                    loadWarpSecret(JSONObject(profile).getString("id"), profile, readOnly = true)
+                        ?: return@runCatching false
+                try {
+                    synchronized(torLock) {
+                        !destroyed && !snapshotState.clearing && NativeEngine.startTorWarmup(profile, secret, this)
+                    }
+                } finally {
+                    secret.fill(0)
+                }
+            }.getOrDefault(false)
+        if (!started && !destroyed) NativeEngine.stopTorWarmup()
+    }
 
     private fun vpnGateCommand(request: Message) {
         settingsExecutor.execute {
@@ -717,6 +755,7 @@ class VoidlineVpnService : VpnService() {
             recordLog(AndroidLogStore.Event.SERVICE_DESTROYED, phase = snapshotState.phase)
         }
         destroyed = true
+        synchronized(torLock) { NativeEngine.stopTorWarmup(wait = false) }
         subscriptionRefreshTask?.cancel(false)
         accountHandoff.disconnect()
         networkMonitor.cancelScheduledSelection()
@@ -2320,6 +2359,7 @@ class VoidlineVpnService : VpnService() {
                     settingsExecutor.execute {
                         val reset =
                             runCatching {
+                                NativeEngine.stopTorWarmup()
                                 requireNotNull(NativeEngine.networkSettings(settingsPath, "{\"command\":\"reset\"}"))
                             }
                         mainHandler.post resetDone@{
@@ -3577,6 +3617,20 @@ class VoidlineVpnService : VpnService() {
 
     @Keep
     fun getUnderlyingRecoverySnapshot(): LongArray = networkMonitor.recoverySnapshot()
+
+    // This worker can outlive a VPN generation. Check protection on every
+    // socket, including reconnects after a physical network change.
+    @Keep
+    fun bindTorSocketToUnderlyingGeneration(
+        descriptor: Int,
+        expectedGeneration: Long,
+        @Suppress("UNUSED_PARAMETER") unused: Boolean,
+    ): Int {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && isLockdownEnabled) {
+            return UnderlyingSocketBindingResult.REJECTED
+        }
+        return bindSocketToUnderlyingGeneration(descriptor, expectedGeneration, tunnel.get() != null)
+    }
 
     @Keep
     fun bindSocketToUnderlyingGeneration(

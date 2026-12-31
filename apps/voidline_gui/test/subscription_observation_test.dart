@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:voidline/models/app_models.dart';
-import 'package:voidline/models/network_settings.dart';
+import 'package:voidline/services/engine_client.dart';
 import 'package:voidline/state/app_controller.dart';
 import 'package:voidline/state/endpoint_subscriptions_controller.dart';
 
@@ -33,6 +33,56 @@ class _SlowCatalog extends SubscriptionTestEngine {
 }
 
 void main() {
+  test('failed downloads reload the revision and clear progress', () async {
+    final engine = SubscriptionTestEngine();
+    addTearDown(engine.closeEvents);
+    const id = 'sub-free-a';
+    const code = 'SUBSCRIPTION_TIMEOUT';
+    var downloads = 0;
+    final controller = EndpointSubscriptionsController((request) async {
+      if (request['action'] == 'refresh') {
+        downloads++;
+        engine.subscriptions.first.addAll({
+          'revision': 'rev-2',
+          'last_refresh_error': code,
+          'next_refresh_at_unix_ms': 3600000,
+        });
+        throw const EngineException(code, 'Download timed out');
+      }
+      return {
+        ...engine.catalogPayload(),
+        if (downloads == 0) 'refreshing_subscription_ids': [id],
+      };
+    })..setCapabilities(_supported);
+    addTearDown(controller.dispose);
+    await controller.refresh();
+    expect(controller.isRefreshing(id), true);
+    expect((await controller.refreshSubscription(id)).errorCode, code);
+    await Future<void>.delayed(Duration.zero);
+    expect(downloads, 1);
+    expect(controller.isRefreshing(id), false);
+    final updated = controller.catalog!.byId(id)!;
+    expect(updated.revision, 'rev-2');
+    expect(updated.lastRefreshError, code);
+    expect(updated.nextRefreshAtUnixMs, 3600000);
+  });
+
+  test('an incomplete list cannot erase the accepted catalogue', () async {
+    final engine = SubscriptionTestEngine();
+    addTearDown(engine.closeEvents);
+    var reads = 0;
+    final controller = EndpointSubscriptionsController((_) async {
+      if (++reads == 1) return engine.catalogPayload();
+      return {'revision': 'incomplete'};
+    })..setCapabilities(_supported);
+    addTearDown(controller.dispose);
+    await controller.refresh();
+    final original = controller.catalog;
+    await controller.refresh();
+    expect(controller.catalog, same(original));
+    expect(controller.errorCode, isNotNull);
+  });
+
   testWidgets('60 observations during a slow list cause just one follow-up', (
     tester,
   ) async {
@@ -275,11 +325,16 @@ void main() {
         () => expect(controller.catalog?.revision, isNot('old')),
       );
       await entered.future;
+      final oldRead = controller.refresh();
       controller.observeSettings();
       controller.setCapabilities(null);
       controller.setCapabilities(_supported);
+      // The new engine must be usable even if the old one never replies.
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.catalog?.revision, 'new');
+      expect(controller.loading, false);
       blocked.complete({'revision': 'old', 'subscriptions': []});
-      await controller.refresh();
+      await oldRead;
       await Future<void>.delayed(Duration.zero);
       expect(controller.catalog!.revision, 'new');
       expect(reads, 2);

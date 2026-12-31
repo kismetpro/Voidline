@@ -179,6 +179,25 @@ internal object NativeEngine {
         )
     }
 
+    fun startTorWarmup(
+        profile: String,
+        warpSecret: ByteArray,
+        service: VoidlineVpnService,
+    ): Boolean = libraryLoaded && nativeStartTorWarmup(profile, warpSecret, geoCacheDirectory(service), service)
+
+    fun stopTorWarmup(wait: Boolean = true) {
+        if (libraryLoaded) nativeStopTorWarmup(wait)
+    }
+
+    private external fun nativeStartTorWarmup(
+        profile: String,
+        warpSecret: ByteArray,
+        directory: String,
+        service: VoidlineVpnService,
+    ): Boolean
+
+    private external fun nativeStopTorWarmup(wait: Boolean)
+
     fun stop(): Boolean = !libraryLoaded || runCatching { nativeStopConfirmed() }.getOrDefault(false)
 
     fun cancel() {
