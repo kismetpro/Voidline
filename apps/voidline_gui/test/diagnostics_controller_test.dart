@@ -28,6 +28,7 @@ class DiagnosticsEngineStub implements EngineClient {
   int exportCalls = 0;
   int timelineCalls = 0;
   Completer<DiagnosticSession>? pendingStart;
+  Completer<DiagnosticSession>? pendingCancel;
   Completer<DiagnosticSession?>? pendingRestore;
   Completer<ConnectionTimeline>? pendingTimeline;
   String? cancelledId;
@@ -65,6 +66,7 @@ class DiagnosticsEngineStub implements EngineClient {
   Future<DiagnosticSession> cancelDiagnostics(String sessionId) async {
     cancelCalls += 1;
     cancelledId = sessionId;
+    if (pendingCancel case final pending?) return pending.future;
     final cancelled = DiagnosticSession(
       sessionId: sessionId,
       state: DiagnosticSessionState.cancelled,
@@ -112,6 +114,80 @@ DiagnosticSession runningSession({
 }
 
 void main() {
+  testWidgets('an empty poll notifies listeners and stops polling', (
+    tester,
+  ) async {
+    final engine = DiagnosticsEngineStub()..recovered = runningSession();
+    final controller = DiagnosticsController(engine);
+    addTearDown(controller.dispose);
+    await controller.restore(refreshTimeline: false);
+    final changes = <bool>[];
+    controller.addListener(() => changes.add(controller.busy));
+    engine.recovered = null;
+    await tester.pump(const Duration(milliseconds: 750));
+    expect(changes, [false]);
+    expect(controller.session, isNull);
+    expect(controller.state, DiagnosticsControllerState.idle);
+    await tester.pump(const Duration(seconds: 2));
+    expect(engine.restoreCalls, 2);
+  });
+
+  testWidgets('a late poll failure keeps the current session running', (
+    tester,
+  ) async {
+    final engine = DiagnosticsEngineStub()
+      ..pendingRestore = Completer<DiagnosticSession?>();
+    final controller = DiagnosticsController(engine);
+    addTearDown(controller.dispose);
+    final poll = controller.restore(refreshTimeline: false);
+    controller.handleEngineEvent(
+      EngineSnapshotEvent(
+        diagnosticsChanged: true,
+        diagnosticSession: runningSession(),
+      ),
+    );
+    engine.pendingRestore!.completeError(
+      const EngineException('ENGINE_TIMEOUT', 'Reply lost'),
+    );
+    await poll;
+    expect(controller.state, DiagnosticsControllerState.running);
+    expect(controller.lastError, isNull);
+  });
+
+  testWidgets('a late cancel failure preserves the terminal event', (
+    tester,
+  ) async {
+    final engine = DiagnosticsEngineStub()
+      ..pendingStart = Completer<DiagnosticSession>()
+      ..pendingCancel = Completer<DiagnosticSession>();
+    final controller = DiagnosticsController(engine);
+    addTearDown(controller.dispose);
+    final start = controller.start(DiagnosticMode.standard);
+    await controller.cancel();
+    engine.pendingStart!.complete(runningSession());
+    await tester.pump();
+    expect(engine.cancelCalls, 1);
+    final terminal = DiagnosticSession(
+      sessionId: 'session-one',
+      state: DiagnosticSessionState.cancelled,
+      startedAt: DateTime.fromMillisecondsSinceEpoch(1),
+      mode: DiagnosticMode.standard,
+    );
+    controller.handleEngineEvent(
+      EngineSnapshotEvent(
+        diagnosticsChanged: true,
+        diagnosticSession: terminal,
+      ),
+    );
+    expect(controller.session, same(terminal));
+    engine.pendingCancel!.completeError(
+      const EngineException('ENGINE_TIMEOUT', 'Reply lost'),
+    );
+    await start;
+    expect(controller.state, DiagnosticsControllerState.completed);
+    expect(controller.lastError, isNull);
+  });
+
   testWidgets(
     'conflicting old terminal event triggers fresh authoritative recovery',
     (tester) async {
