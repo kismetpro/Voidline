@@ -230,6 +230,7 @@ class ExitRegionSources extends ChangeNotifier {
     final seen = <String>{};
     final before = <VpnGateServer>[];
     final after = <VpnGateServer>[];
+    final fallback = <String, VpnGateServer>{};
     var found = false;
     var offset = 0;
     final now = DateTime.now();
@@ -250,25 +251,35 @@ class ExitRegionSources extends ChangeNotifier {
         final checked = pool?.checkedAt;
         if (pool == null ||
             !pool.inPool ||
-            pool.vpnStatus != VpnGateProbeStatus.verified ||
-            checked == null ||
-            checked.isAfter(now) ||
-            now.difference(checked) > const Duration(hours: 24) ||
+            pool.vpnStatus == VpnGateProbeStatus.failed ||
             node.unsupportedReason != null ||
             node.id.isEmpty ||
-            node.configSha256.isEmpty ||
-            !seen.add(node.ip)) {
+            node.configSha256.isEmpty) {
           continue;
         }
+        if (pool.vpnStatus != VpnGateProbeStatus.verified ||
+            checked == null ||
+            checked.isAfter(now) ||
+            now.difference(checked) > const Duration(hours: 24)) {
+          if (!seen.contains(node.ip)) {
+            fallback.putIfAbsent(node.ip, () => node);
+          }
+          continue;
+        }
+        if (!seen.add(node.ip)) continue;
+        fallback.remove(node.ip);
         (found ? after : before).add(node);
         if (after.length == 2) return after;
         if (current == null && before.length == 3) return before.sublist(1);
       }
       offset += page.servers.length;
       if (page.servers.isEmpty || offset >= page.total) break;
+      // The native status order puts recent passes first. Avoid scanning
+      // thousands of untested nodes once enough alternatives are available.
+      if (fallback.length >= 3) break;
     }
-    if (current == null) return before.skip(1).toList();
-    return [...after, ...before];
+    final ordered = [...after, ...before, ...fallback.values];
+    return current == null ? ordered.skip(1).toList() : ordered;
   }
 
   Future<void> readGate({bool refresh = false}) async {

@@ -367,7 +367,7 @@ void main() {
     expect(app.activeProfile.chainExit!.protonServerId, initial);
   });
 
-  testWidgets('VPN Gate changes the IP and excludes stale or foreign relays', (
+  testWidgets('VPN Gate changes the IP and prefers fresh local results', (
     tester,
   ) async {
     VpnGateServer node(String id, String ip, String code, {int age = 0}) =>
@@ -403,6 +403,41 @@ void main() {
     expect(app.activeProfile.vpnGate.serverId, 'e');
     expect(engine.nodeRequests.first.action, 'prepare');
     expect(engine.nodeRequests.last.action, 'release');
+  });
+
+  testWidgets('VPN Gate can rotate to an untested same-country alternative', (
+    tester,
+  ) async {
+    const active = VpnGateServer(
+      id: 'first',
+      hostname: 'first',
+      ip: '192.0.2.1',
+      configSha256: 'hash-first',
+      countryCode: 'JP',
+      pool: VpnGatePoolMetadata(),
+    );
+    final engine = _Engine()
+      ..directory = const [
+        active,
+        VpnGateServer(
+          id: 'next',
+          hostname: 'next',
+          ip: '192.0.2.2',
+          configSha256: 'hash-next',
+          countryCode: 'JP',
+          pool: VpnGatePoolMetadata(),
+        ),
+      ];
+    final (app, _) = await _open(
+      tester,
+      engine,
+      profile: _gateCountry,
+      snapshot: EngineSnapshot(
+        vpnGate: VpnGateStatus(stage: 'connected', server: active),
+      ),
+    );
+    await _tap(tester, 'exit-change-node');
+    expect(app.activeProfile.vpnGate.serverId, 'next');
   });
 
   testWidgets('custom choices use the configuration name and endpoint', (
