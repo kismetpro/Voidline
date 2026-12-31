@@ -1833,21 +1833,15 @@ mod catalogue_tests {
                 health,
                 CancellationToken::new(),
             );
-            assert_eq!(
-                network
-                    .get(voidline_core::vpngate::RAW_URL, &CancellationToken::new())
-                    .await,
-                Err(expected)
-            );
-            assert_eq!(
-                network
-                    .get(
-                        voidline_core::vpngate::OFFICIAL_URL,
-                        &CancellationToken::new()
-                    )
-                    .await,
-                Err(expected)
-            );
+            for url in [
+                voidline_core::vpngate::RAW_URL,
+                voidline_core::vpngate::OFFICIAL_URL,
+            ] {
+                assert_eq!(
+                    network.get(url, &CancellationToken::new()).await,
+                    Err(expected.clone())
+                );
+            }
         }
     }
 
