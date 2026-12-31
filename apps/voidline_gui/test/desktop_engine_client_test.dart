@@ -309,7 +309,8 @@ void main() {
       final changed = ControlPayloadWriter()..message(1, caps.takeBytes());
       events.add(
         const ControlCodec().frame(
-          (ControlPayloadWriter()..message(14, changed.takeBytes())).takeBytes(),
+          (ControlPayloadWriter()..message(14, changed.takeBytes()))
+              .takeBytes(),
         ),
       );
     }

@@ -1081,7 +1081,9 @@ void main() {
       (tester) async {
         const pending = EngineSnapshot(pendingCleanup: true);
         final engine = _RecoveryControlsEngine()
-          ..snapshotReply = const EngineSnapshot(phase: ConnectionPhase.connected)
+          ..snapshotReply = const EngineSnapshot(
+            phase: ConnectionPhase.connected,
+          )
           ..pendingDisconnect = Completer<EngineSnapshot>();
         final app = await engine.openController();
         final stop = app.disconnect();
