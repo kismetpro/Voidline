@@ -52,6 +52,34 @@ Future<EngineSnapshot> _readSnapshot(Map<Object?, Object?> value) async {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('Android GEO updates require explicit success statuses', () async {
+    const channel = MethodChannel('io.github.kismetpro.voidline/engine');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      return {
+        'results': [
+          <String, Object>{},
+          {'status': 'unknown'},
+          {'status': 1},
+          {'status': 'failed'},
+          {'status': 'updated'},
+          {'status': 'up_to_date'},
+        ],
+      };
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final results = await MethodChannelEngineClient().updateAllGeoRules();
+    expect(results.map((r) => r.status), [
+      GeoRulesUpdateStatus.failed,
+      GeoRulesUpdateStatus.failed,
+      GeoRulesUpdateStatus.failed,
+      GeoRulesUpdateStatus.failed,
+      GeoRulesUpdateStatus.updated,
+      GeoRulesUpdateStatus.upToDate,
+    ]);
+  });
+
   test(
     'Android settings readback preserves durable operation receipts',
     () async {

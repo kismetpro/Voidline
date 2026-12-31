@@ -94,6 +94,50 @@ void main() {
     expect(debugDecodeCapabilitiesFrame(frame, 'ads')?.liveAdsRules, isTrue);
   });
 
+  test('unknown desktop GEO statuses cannot report success', () {
+    const codec = ControlCodec();
+    final results = ControlPayloadWriter();
+    for (final status in [null, 0, 1, 2, 3, 99]) {
+      final item = ControlPayloadWriter();
+      if (status != null) item.optionalUnsigned(2, status);
+      results.message(1, item.takeBytes());
+    }
+    final frame = codec.buildRequestFrame(
+      requestId: 'geo',
+      payloadField: 18,
+      payload: results.takeBytes(),
+    );
+    final reply = codec.decodeResponse(frame, 'geo');
+    expect(reply.geoRulesUpdate!.map((r) => r.status), [
+      GeoRulesUpdateStatus.failed,
+      GeoRulesUpdateStatus.failed,
+      GeoRulesUpdateStatus.upToDate,
+      GeoRulesUpdateStatus.updated,
+      GeoRulesUpdateStatus.failed,
+      GeoRulesUpdateStatus.failed,
+    ]);
+  });
+
+  test('invalid Ads timestamps do not block a manual repair', () async {
+    SharedPreferences.setMockInitialValues({
+      'onboarding_complete': true,
+      'update_checks_enabled': false,
+      'ads_check_failed': 'invalid',
+      'ads_last_checked': 8640000000000001,
+      'ads_next_check': 8640000000000001,
+    });
+    final now = DateTime(2026, 10, 12);
+    final engine = AdsEngine();
+    final app = AppController(engine, adsClock: () => now);
+    addTearDown(app.dispose);
+    await app.initialize();
+    expect(app.adsLastChecked, isNull);
+    expect(await app.updateAdsRules(manual: true), isTrue);
+    expect(app.adsLastChecked, now);
+    expect(engine.downloads, 1);
+    expect(app.adsRulesBusy, isFalse);
+  });
+
   test(
     'apply prepares missing rules once and leaves the connection alone',
     () async {

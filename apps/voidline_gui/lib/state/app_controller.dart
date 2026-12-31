@@ -1200,9 +1200,17 @@ class AppController extends ChangeNotifier {
   Timer? _adsTimer;
   bool adsRulesBusy = false;
   bool adsRulesFailed = false;
-  DateTime? get adsLastChecked {
-    final value = _preferences?.getInt('ads_last_checked');
-    return value == null ? null : DateTime.fromMillisecondsSinceEpoch(value);
+  DateTime? get adsLastChecked => _adsTimestamp('ads_last_checked');
+
+  DateTime? _adsTimestamp(String key) {
+    final value = _preferences?.get(key);
+    if (value is! int || value <= 0) return null;
+    try {
+      return DateTime.fromMillisecondsSinceEpoch(value);
+    } on ArgumentError {
+      // A damaged timestamp must not prevent a fresh verified download.
+      return null;
+    }
   }
 
   bool get supportsLiveAds =>
@@ -3337,12 +3345,9 @@ class AppController extends ChangeNotifier {
       if (!current()) return false;
       if (next != null) geoRules = next;
       final now = _adsClock();
-      final deadline = _preferences?.getInt('ads_next_check');
-      final due = deadline == null
-          ? null
-          : DateTime.fromMillisecondsSinceEpoch(deadline);
+      final due = _adsTimestamp('ads_next_check');
       if (!manual && prepare && next?.hasAds == true) return true;
-      final retrying = _preferences?.getBool('ads_check_failed') ?? false;
+      final retrying = _preferences?.get('ads_check_failed') == true;
       final interval = retrying
           ? const Duration(hours: 1)
           : const Duration(days: 7);
@@ -3406,10 +3411,8 @@ class AppController extends ChangeNotifier {
           adsRulesBusy = false;
         }
         final now = _adsClock();
-        final next = _preferences?.getInt('ads_next_check');
-        final delay = next == null
-            ? const Duration(hours: 1)
-            : DateTime.fromMillisecondsSinceEpoch(next).difference(now);
+        final next = _adsTimestamp('ads_next_check');
+        final delay = next?.difference(now) ?? const Duration(hours: 1);
         _scheduleAdsCheck(
           delay.isNegative || delay == Duration.zero
               ? const Duration(hours: 1)

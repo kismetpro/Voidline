@@ -1638,7 +1638,7 @@ List<GeoRulesUpdateResult> _decodeGeoRulesUpdate(_ProtoReader reader) {
     }
     final item = reader.message(field);
     var countryCode = '';
-    var status = GeoRulesUpdateStatus.updated;
+    var status = GeoRulesUpdateStatus.failed;
     var reason = '';
     var artifactKind = '';
     var artifactScope = '';
@@ -1650,8 +1650,8 @@ List<GeoRulesUpdateResult> _decodeGeoRulesUpdate(_ProtoReader reader) {
         case 2:
           status = switch (item.varint(itemField)) {
             1 => GeoRulesUpdateStatus.upToDate,
-            3 => GeoRulesUpdateStatus.failed,
-            _ => GeoRulesUpdateStatus.updated,
+            2 => GeoRulesUpdateStatus.updated,
+            _ => GeoRulesUpdateStatus.failed,
           };
         case 3:
           reason = item.string(itemField);
