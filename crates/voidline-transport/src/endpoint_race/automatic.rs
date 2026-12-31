@@ -17,10 +17,10 @@ impl Drop for Cancellations {
     }
 }
 
-struct RaceScope {
-    slots: Arc<tokio::sync::Semaphore>,
-    cancellation: CancellationToken,
-    region_policy: Option<RacePolicy>,
+pub(crate) struct RaceScope {
+    pub slots: Arc<tokio::sync::Semaphore>,
+    pub cancellation: CancellationToken,
+    pub region_policy: Option<RacePolicy>,
 }
 
 // Each H3 cycle and each group of H2 addresses gives its preferred family
@@ -55,9 +55,7 @@ pub(crate) async fn race_automatic<T, F, Fut>(
     profile: Profile,
     pool: EndpointPool,
     protector: Arc<dyn crate::socket::SocketProtector>,
-    startup: CancellationToken,
-    region_policy: Option<RacePolicy>,
-    slots: Arc<tokio::sync::Semaphore>,
+    mut scope: RaceScope,
     connect: F,
 ) -> Result<T, TransportError>
 where
@@ -65,20 +63,10 @@ where
     F: Fn(Transport, SocketAddr, CancellationToken) -> Fut + Clone + Send + 'static,
     Fut: Future<Output = Result<T, TransportError>> + Send + 'static,
 {
-    let cancellation = startup.child_token();
+    scope.cancellation = scope.cancellation.child_token();
     let mut owner = RaceOwner {
-        task: Some(tokio::spawn(run(
-            profile,
-            pool,
-            protector,
-            RaceScope {
-                slots,
-                cancellation: cancellation.clone(),
-                region_policy,
-            },
-            connect,
-        ))),
-        cancellation,
+        cancellation: scope.cancellation.clone(),
+        task: Some(tokio::spawn(run(profile, pool, protector, scope, connect))),
     };
     let result = owner
         .task
@@ -349,6 +337,16 @@ where
 mod tests {
     use super::*;
 
+    fn scope() -> RaceScope {
+        RaceScope {
+            cancellation: CancellationToken::new(),
+            region_policy: None,
+            slots: Arc::new(tokio::sync::Semaphore::new(
+                recovery::AUTOMATIC_CANDIDATE_LIMIT,
+            )),
+        }
+    }
+
     struct Connected;
     #[async_trait]
     impl RaceConnection for Connected {
@@ -377,9 +375,11 @@ mod tests {
             profile(),
             EndpointPool::Free,
             crate::socket::noop_socket_protector(),
-            startup,
-            None,
-            slots.clone(),
+            RaceScope {
+                cancellation: startup,
+                slots: slots.clone(),
+                ..scope()
+            },
             move |_, _, token| {
                 observed.fetch_add(1, Ordering::SeqCst);
                 cancel.cancel();
@@ -410,9 +410,7 @@ mod tests {
                 },
                 EndpointPool::WarpPlus,
                 crate::socket::noop_socket_protector(),
-                CancellationToken::new(),
-                None,
-                Arc::new(tokio::sync::Semaphore::new(14)),
+                scope(),
                 |_, peer, _| async move {
                     if peer.is_ipv6() {
                         Err(TransportError::ConnectTimeout)
@@ -452,9 +450,10 @@ mod tests {
             },
             EndpointPool::WarpPlus,
             protector.clone(),
-            CancellationToken::new(),
-            None,
-            Arc::new(tokio::sync::Semaphore::new(recovery::H2_CANDIDATE_LIMIT)),
+            RaceScope {
+                slots: Arc::new(tokio::sync::Semaphore::new(recovery::H2_CANDIDATE_LIMIT)),
+                ..scope()
+            },
             move |_, peer, cancel| {
                 assert!(peer.is_ipv4());
                 let n = count.fetch_add(1, Ordering::Relaxed) + 1;
@@ -480,11 +479,7 @@ mod tests {
             profile(),
             EndpointPool::WarpPlus,
             crate::socket::noop_socket_protector(),
-            CancellationToken::new(),
-            None,
-            Arc::new(tokio::sync::Semaphore::new(
-                recovery::AUTOMATIC_CANDIDATE_LIMIT,
-            )),
+            scope(),
             move |transport, _, _| async move {
                 if transport == Transport::Http3 {
                     Err(TransportError::Ipv6MinimumMtuUnavailable(1270))
@@ -507,11 +502,7 @@ mod tests {
             selected,
             EndpointPool::WarpPlus,
             crate::socket::noop_socket_protector(),
-            CancellationToken::new(),
-            None,
-            Arc::new(tokio::sync::Semaphore::new(
-                recovery::AUTOMATIC_CANDIDATE_LIMIT,
-            )),
+            scope(),
             move |_, _, cancellation| {
                 let started = started.clone();
                 async move {
@@ -537,11 +528,7 @@ mod tests {
             profile(),
             EndpointPool::WarpPlus,
             crate::socket::noop_socket_protector(),
-            CancellationToken::new(),
-            None,
-            Arc::new(tokio::sync::Semaphore::new(
-                recovery::AUTOMATIC_CANDIDATE_LIMIT,
-            )),
+            scope(),
             move |transport, _, cancel| {
                 let seen = seen.clone();
                 async move {
@@ -578,11 +565,7 @@ mod tests {
             policy,
             EndpointPool::Free,
             crate::socket::noop_socket_protector(),
-            CancellationToken::new(),
-            None,
-            Arc::new(tokio::sync::Semaphore::new(
-                recovery::AUTOMATIC_CANDIDATE_LIMIT,
-            )),
+            scope(),
             move |transport, _, cancel| {
                 let active = total.clone();
                 let peak = maximum.clone();
@@ -644,9 +627,10 @@ mod tests {
             profile,
             EndpointPool::WarpPlus,
             crate::socket::noop_socket_protector(),
-            CancellationToken::new(),
-            None,
-            slots.clone(),
+            RaceScope {
+                slots: slots.clone(),
+                ..scope()
+            },
             move |_, _, _| {
                 let barrier = barrier.clone();
                 let slots = observed_slots.clone();
@@ -676,11 +660,7 @@ mod tests {
             profile,
             EndpointPool::WarpPlus,
             crate::socket::noop_socket_protector(),
-            CancellationToken::new(),
-            None,
-            Arc::new(tokio::sync::Semaphore::new(
-                recovery::AUTOMATIC_CANDIDATE_LIMIT,
-            )),
+            scope(),
             move |transport, endpoint, _| {
                 let seen = seen.clone();
                 async move {
@@ -711,11 +691,7 @@ mod tests {
             profile(),
             EndpointPool::WarpPlus,
             crate::socket::noop_socket_protector(),
-            CancellationToken::new(),
-            None,
-            Arc::new(tokio::sync::Semaphore::new(
-                recovery::AUTOMATIC_CANDIDATE_LIMIT,
-            )),
+            scope(),
             |transport, _, _| async move {
                 if transport == Transport::Http3 {
                     Err(TransportError::EndpointPinMismatch)
@@ -734,11 +710,7 @@ mod tests {
             profile(),
             EndpointPool::WarpPlus,
             crate::socket::noop_socket_protector(),
-            CancellationToken::new(),
-            None,
-            Arc::new(tokio::sync::Semaphore::new(
-                recovery::AUTOMATIC_CANDIDATE_LIMIT,
-            )),
+            scope(),
             |_, _, _| async { Err::<Connected, _>(TransportError::Http3ConnectRejected(403)) },
         )
         .await;
@@ -767,11 +739,7 @@ mod tests {
             profile(),
             EndpointPool::WarpPlus,
             crate::socket::noop_socket_protector(),
-            CancellationToken::new(),
-            None,
-            Arc::new(tokio::sync::Semaphore::new(
-                recovery::AUTOMATIC_CANDIDATE_LIMIT,
-            )),
+            scope(),
             move |_, _, cancel| {
                 let started = started.clone();
                 let closed = observed.clone();
@@ -814,9 +782,11 @@ mod tests {
             },
             EndpointPool::Free,
             crate::socket::noop_socket_protector(),
-            region.clone(),
-            Some(RacePolicy::Strict),
-            Arc::new(tokio::sync::Semaphore::new(4)),
+            RaceScope {
+                cancellation: region.clone(),
+                region_policy: Some(RacePolicy::Strict),
+                slots: Arc::new(tokio::sync::Semaphore::new(4)),
+            },
             |_, _, cancel| async move { Ok(Driver(cancel.child_token())) },
         )
         .await
@@ -840,9 +810,11 @@ mod tests {
                 },
                 EndpointPool::WarpPlus,
                 crate::socket::noop_socket_protector(),
-                CancellationToken::new(),
-                Some(RacePolicy::Automatic),
-                Arc::new(tokio::sync::Semaphore::new(2)),
+                RaceScope {
+                    region_policy: Some(RacePolicy::Automatic),
+                    slots: Arc::new(tokio::sync::Semaphore::new(2)),
+                    ..scope()
+                },
                 move |_, _, cancel| {
                     let n = first.fetch_add(1, Ordering::SeqCst);
                     async move {
@@ -878,11 +850,10 @@ mod tests {
             profile(),
             EndpointPool::WarpPlus,
             crate::socket::noop_socket_protector(),
-            CancellationToken::new(),
-            Some(RacePolicy::Automatic),
-            Arc::new(tokio::sync::Semaphore::new(
-                recovery::AUTOMATIC_CANDIDATE_LIMIT,
-            )),
+            RaceScope {
+                region_policy: Some(RacePolicy::Automatic),
+                ..scope()
+            },
             move |transport, _, _| {
                 count.fetch_add(1, Ordering::SeqCst);
                 async move {
@@ -913,11 +884,11 @@ mod tests {
                 },
                 EndpointPool::WarpPlus,
                 crate::socket::noop_socket_protector(),
-                region.clone(),
-                Some(RacePolicy::Strict),
-                Arc::new(tokio::sync::Semaphore::new(
-                    recovery::AUTOMATIC_CANDIDATE_LIMIT,
-                )),
+                RaceScope {
+                    cancellation: region.clone(),
+                    region_policy: Some(RacePolicy::Strict),
+                    ..scope()
+                },
                 move |_, _, cancel| {
                     let region = region.clone();
                     let n = first.fetch_add(1, Ordering::SeqCst);
@@ -947,11 +918,7 @@ mod tests {
                 profile(),
                 EndpointPool::WarpPlus,
                 crate::socket::noop_socket_protector(),
-                CancellationToken::new(),
-                None,
-                Arc::new(tokio::sync::Semaphore::new(
-                    recovery::AUTOMATIC_CANDIDATE_LIMIT,
-                )),
+                scope(),
                 move |transport, _, _| async move {
                     Err::<Connected, _>(if transport == Transport::Http3 {
                         TransportError::EndpointPinMismatch

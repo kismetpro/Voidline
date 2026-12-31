@@ -2288,9 +2288,11 @@ async fn connect_automatic_policy(
         profile.clone(),
         pool,
         protector,
-        telemetry.startup_cancellation(),
-        telemetry.region_race,
-        telemetry.candidate_slots.clone(),
+        crate::endpoint_race::RaceScope {
+            cancellation: telemetry.startup_cancellation(),
+            region_policy: telemetry.region_race,
+            slots: telemetry.candidate_slots.clone(),
+        },
         move |transport, endpoint: std::net::SocketAddr, cancellation| {
             let profile = candidate_profile.clone();
             let identity = candidate_identity.clone();

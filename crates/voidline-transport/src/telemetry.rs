@@ -784,13 +784,15 @@ mod tests {
 
     #[test]
     fn parallel_members_keep_shared_region_authorizations_and_cancellation() {
-        let mut owner = ConnectionTelemetry::default();
-        owner.region_race = Some(crate::endpoint_race::RacePolicy::Automatic);
-        owner.region_endpoints = Some(Arc::new(crate::exit_region::Endpoints {
-            generation: 7,
-            candidates: vec!["[2001:db8::2]:443".parse().unwrap()],
-            fallback: None,
-        }));
+        let owner = ConnectionTelemetry {
+            region_race: Some(crate::endpoint_race::RacePolicy::Automatic),
+            region_endpoints: Some(Arc::new(crate::exit_region::Endpoints {
+                generation: 7,
+                candidates: vec!["[2001:db8::2]:443".parse().unwrap()],
+                fallback: None,
+            })),
+            ..Default::default()
+        };
         let member = owner.for_auxiliary_dial(owner.startup_cancellation());
         assert_eq!(member.region_race, owner.region_race);
         assert!(Arc::ptr_eq(&owner.candidate_slots, &member.candidate_slots));
