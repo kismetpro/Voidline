@@ -147,6 +147,22 @@ class NetworkSettingsController extends ChangeNotifier {
     }
   }
 
+  void _acceptReply(NetworkSettingsState incoming, int revision) {
+    // A first event can establish the current engine while an older engine's
+    // first reply is still in flight. Its epoch was never seen, so it cannot
+    // be in _retiredEpochs. Only same-engine sequences are comparable here.
+    if (revision != _observationRevision) {
+      if (!incoming.runtimeObserved) return;
+      final current = state;
+      if (current != null &&
+          current.runtimeObserved &&
+          incoming.sourceEpoch != current.sourceEpoch) {
+        return;
+      }
+    }
+    accept(incoming);
+  }
+
   Future<void> refresh({bool requireRuntime = false}) {
     if (_disposed || !supported || _resetting || !_observationVisible) {
       return Future<void>.value();
@@ -206,10 +222,7 @@ class NetworkSettingsController extends ChangeNotifier {
           'The runtime settings were not observed.',
         );
       }
-      if (generation == _dataGeneration &&
-          (incoming.runtimeObserved || revision == _observationRevision)) {
-        accept(incoming);
-      }
+      if (generation == _dataGeneration) _acceptReply(incoming, revision);
     } on Object catch (error) {
       // An older query failure must not invalidate a newer authoritative reply.
       if (generation == _dataGeneration && revision == _observationRevision) {
@@ -280,6 +293,7 @@ class NetworkSettingsController extends ChangeNotifier {
           requestedFields,
           state?.sharedNetwork ?? state?.storedProfile,
         );
+        final revision = _observationRevision;
         final result = await _engine.saveNetworkSettings(
           operationId,
           values.id,
@@ -300,7 +314,7 @@ class NetworkSettingsController extends ChangeNotifier {
           attempt.acknowledge();
           _saveAttempts.remove(operationId);
         }
-        accept(result);
+        _acceptReply(result, revision);
         attempt.unconfirmed = !attempt.acknowledged;
         return attempt.acknowledged;
       } on Object catch (error) {

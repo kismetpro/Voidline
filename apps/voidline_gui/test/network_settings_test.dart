@@ -408,6 +408,71 @@ void main() {
     );
   }
 
+  for (final save in [false, true]) {
+    test(
+      'late first ${save ? 'save' : 'query'} reply cannot retire a live engine',
+      () async {
+        final reply = Completer<NetworkSettingsState>();
+        final engine = SettingsEngine();
+        final controller = NetworkSettingsController(engine)..supported = true;
+        addTearDown(controller.dispose);
+        Future<bool>? saving;
+        Future<void>? reading;
+        if (save) {
+          engine.response = reply;
+          saving = controller.save(VoidlineProfile.defaultProfile(), ['mtu']);
+        } else {
+          engine.queryResponse = reply;
+          reading = controller.refresh();
+        }
+        await Future<void>.delayed(Duration.zero);
+        expect(engine.queries, save ? 0 : 1);
+        expect(engine.submitted, hasLength(save ? 1 : 0));
+        const live = NetworkSettingsState(sourceEpoch: 'live', sequence: 1);
+        controller.accept(live);
+        reply.complete(
+          NetworkSettingsState(
+            sourceEpoch: 'previous',
+            sequence: 99,
+            operationId: save ? engine.submitted.single : null,
+            persisted: save ? true : null,
+          ),
+        );
+        if (saving != null) expect(await saving, isTrue);
+        await reading;
+        await controller.flushed;
+        expect(controller.state, same(live));
+        expect(controller.unconfirmed, isFalse);
+        const next = NetworkSettingsState(sourceEpoch: 'live', sequence: 2);
+        controller.accept(next);
+        expect(controller.state, same(next));
+        expect(engine.submitted, hasLength(save ? 1 : 0));
+      },
+    );
+  }
+
+  test('overlapping reads still accept newer same-engine sequences', () async {
+    final engine = SettingsEngine()..queryResponse = Completer();
+    final controller = NetworkSettingsController(engine)..supported = true;
+    addTearDown(controller.dispose);
+    final reading = controller.refresh();
+    controller.accept(
+      const NetworkSettingsState(sourceEpoch: 'live', sequence: 1),
+    );
+    const newer = NetworkSettingsState(sourceEpoch: 'live', sequence: 2);
+    engine.queryResponse!.complete(newer);
+    await reading;
+    expect(controller.state, same(newer));
+    engine
+      ..queryResponse = null
+      ..settingsState = const NetworkSettingsState(
+        sourceEpoch: 'restarted',
+        sequence: 0,
+      );
+    await controller.refresh();
+    expect(controller.state!.sourceEpoch, 'restarted');
+  });
+
   test('concurrent status refreshes share one read', () async {
     final engine = SettingsEngine()..queryResponse = Completer();
     final controller = NetworkSettingsController(engine)..supported = true;
