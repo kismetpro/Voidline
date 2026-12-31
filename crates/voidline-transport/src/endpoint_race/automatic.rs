@@ -3,6 +3,7 @@
 use super::*;
 use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use tokio::time::Instant;
 use voidline_core::{EndpointPool, Profile, Transport, recovery};
 
@@ -20,6 +21,34 @@ struct RaceScope {
     slots: Arc<tokio::sync::Semaphore>,
     cancellation: CancellationToken,
     region_policy: Option<RacePolicy>,
+}
+
+// Each H3 cycle and each group of H2 addresses gives its preferred family
+// a head start. A sliding replacement belongs to its own group, so it cannot
+// keep an earlier group's alternate addresses waiting after a fast failure.
+struct FamilyStart {
+    remaining: AtomicUsize,
+    alternate: CancellationToken,
+}
+
+struct ScheduledTarget {
+    target: RaceTarget,
+    start: Arc<FamilyStart>,
+}
+
+fn stagger(batch: &[RaceTarget]) -> impl Iterator<Item = ScheduledTarget> {
+    let remaining = batch.iter().filter(|target| target.delay.is_zero()).count();
+    let start = Arc::new(FamilyStart {
+        remaining: AtomicUsize::new(remaining),
+        alternate: CancellationToken::new(),
+    });
+    if remaining == 0 {
+        start.alternate.cancel();
+    }
+    batch.iter().copied().map(move |target| ScheduledTarget {
+        target,
+        start: start.clone(),
+    })
 }
 
 pub(crate) async fn race_automatic<T, F, Fut>(
@@ -67,27 +96,24 @@ fn targets(
     profile: &Profile,
     policy: AutomaticEndpointPolicy,
     protector: &dyn crate::socket::SocketProtector,
-) -> Result<(Vec<RaceTarget>, VecDeque<RaceTarget>), TransportError> {
-    let allowed = |target: &RaceTarget| {
-        protector.endpoint_family_available(target.endpoint) != Some(false)
-            && !excludes_dns_server(profile, target.endpoint)
+) -> Result<(Vec<RaceTarget>, VecDeque<ScheduledTarget>), TransportError> {
+    let allowed = |endpoint: &SocketAddr| {
+        protector.endpoint_family_available(*endpoint) != Some(false)
+            && !excludes_dns_server(profile, *endpoint)
     };
-    let mut h3: Vec<RaceTarget> = if policy.udp {
+    let h3 = if policy.udp {
         h3_targets(policy, profile.ip_policy)
             .into_iter()
-            .filter(allowed)
+            .filter(|target| allowed(&target.endpoint))
             .collect()
     } else {
         Vec::new()
     };
-    if !h3.iter().any(|target| target.delay.is_zero()) {
-        for target in &mut h3 {
-            target.delay = Duration::ZERO;
-        }
-    }
     let mut h2 = VecDeque::new();
     if policy.tcp {
-        let (v4, v6) = h2_candidates(policy)?;
+        let (mut v4, mut v6) = h2_candidates(policy)?;
+        v4.retain(allowed);
+        v6.retain(allowed);
         let (mut preferred, mut alternate) =
             if matches!(profile.ip_policy, IpPolicy::PreferIpv4 | IpPolicy::Ipv4Only) {
                 (v4, v6)
@@ -95,11 +121,7 @@ fn targets(
                 (v6, v4)
             };
         while !preferred.is_empty() || !alternate.is_empty() {
-            h2.extend(
-                next_h2_batch(&mut preferred, &mut alternate)
-                    .into_iter()
-                    .filter(allowed),
-            );
+            h2.extend(stagger(&next_h2_batch(&mut preferred, &mut alternate)));
         }
     }
     Ok((h3, h2))
@@ -124,7 +146,7 @@ where
     let generation = protector.network_generation();
     let policy = AutomaticEndpointPolicy::for_profile(&profile, pool);
     let (h3_targets, mut h2) = targets(&profile, policy, protector.as_ref())?;
-    let mut h3: VecDeque<_> = h3_targets.iter().copied().collect();
+    let mut h3: VecDeque<_> = stagger(&h3_targets).collect();
     let mut h3_completed = h3.is_empty();
     let mut h3_restart = None;
     let h2_start = Instant::now()
@@ -161,20 +183,20 @@ where
         if h3_completed && h2.is_empty() && in_flight[1] == 0 {
             break;
         }
+        // Admission and timer selection must use the same instant. Otherwise
+        // a deadline crossed between them can disappear from both checks.
+        let now = Instant::now();
         if h3.is_empty() && in_flight[0] == 0 && !h3_targets.is_empty() {
-            let restart =
-                h3_restart.get_or_insert_with(|| Instant::now() + recovery::RETRY_INTERVAL);
-            if Instant::now() >= *restart {
-                h3.extend(h3_targets.iter().copied());
+            let restart = h3_restart.get_or_insert(now + recovery::RETRY_INTERVAL);
+            if now >= *restart {
+                h3.extend(stagger(&h3_targets));
                 h3_restart = None;
             }
         }
         while tasks.len() < recovery::AUTOMATIC_CANDIDATE_LIMIT {
             let ready = [
                 !h3.is_empty() && in_flight[0] < recovery::H3_CANDIDATE_LIMIT,
-                !h2.is_empty()
-                    && Instant::now() >= h2_start
-                    && in_flight[1] < recovery::H2_CANDIDATE_LIMIT,
+                !h2.is_empty() && now >= h2_start && in_flight[1] < recovery::H2_CANDIDATE_LIMIT,
             ];
             let lane = if ready[next_carrier] {
                 next_carrier
@@ -184,7 +206,7 @@ where
                 break;
             };
             next_carrier = 1 - lane;
-            let target = if lane == 0 {
+            let ScheduledTarget { target, start } = if lane == 0 {
                 h3.pop_front()
             } else {
                 h2.pop_front()
@@ -206,10 +228,13 @@ where
             let connect = connect.clone();
             let slots = slots.clone();
             tasks.spawn(async move {
-                tokio::select! {
-                    biased;
-                    _ = token.cancelled() => return (id, lane, Err(TransportError::TunnelClosed)),
-                    _ = tokio::time::sleep(target.delay) => {},
+                if !target.delay.is_zero() {
+                    tokio::select! {
+                        biased;
+                        _ = token.cancelled() => return (id, lane, Err(TransportError::TunnelClosed)),
+                        _ = start.alternate.cancelled() => {},
+                        _ = tokio::time::sleep(target.delay) => {},
+                    }
                 }
                 let slot = tokio::select! {
                     biased;
@@ -237,6 +262,14 @@ where
                         }
                     }
                 };
+                if target.delay.is_zero()
+                    && let Err(error) = &result
+                    && !region_policy.unwrap_or(RacePolicy::Automatic).stops(error)
+                    && !matches!(error, TransportError::UnderlyingNetworkChanged)
+                    && start.remaining.fetch_sub(1, Ordering::Relaxed) == 1
+                {
+                    start.alternate.cancel();
+                }
                 // A completed handshake still owns its socket and endpoint
                 // authorization until it is selected or explicitly shut down.
                 (id, lane, result.map(|connection| (connection, slot)))
@@ -245,7 +278,7 @@ where
         let wake = [Some(h2_start), h3_restart]
             .into_iter()
             .flatten()
-            .filter(|at| *at > Instant::now())
+            .filter(|at| *at > now)
             .min();
         tokio::select! {
             biased;
@@ -312,7 +345,6 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::atomic::{AtomicUsize, Ordering};
 
     struct Connected;
     #[async_trait]
@@ -329,6 +361,79 @@ mod tests {
             ip_policy: IpPolicy::Ipv4Only,
             ..Profile::default()
         }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn both_carriers_skip_the_family_delay_when_preferred_dials_fail_fast() {
+        for transport in [
+            voidline_core::TransportPolicy::Http2,
+            voidline_core::TransportPolicy::Http3,
+        ] {
+            let started = Instant::now();
+            let result = race_automatic(
+                Profile {
+                    transport,
+                    ip_policy: IpPolicy::Auto,
+                    ..profile()
+                },
+                EndpointPool::WarpPlus,
+                crate::socket::noop_socket_protector(),
+                None,
+                Arc::new(tokio::sync::Semaphore::new(14)),
+                |_, peer, _| async move {
+                    if peer.is_ipv6() {
+                        Err(TransportError::ConnectTimeout)
+                    } else {
+                        Ok(Connected)
+                    }
+                },
+            )
+            .await;
+            assert!(result.is_ok());
+            assert_eq!(started.elapsed(), Duration::ZERO);
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn h2_uses_available_family_immediately_and_fills_all_slots() {
+        struct Ipv4Only;
+        impl crate::socket::SocketProtector for Ipv4Only {
+            fn protect(&self, _: crate::SocketHandle) -> Result<(), String> {
+                unreachable!()
+            }
+
+            fn endpoint_family_available(&self, endpoint: SocketAddr) -> Option<bool> {
+                Some(endpoint.is_ipv4())
+            }
+        }
+
+        let started = Instant::now();
+        let count = Arc::<AtomicUsize>::default();
+        let result = race_automatic(
+            Profile {
+                transport: voidline_core::TransportPolicy::Http2,
+                ip_policy: IpPolicy::Auto,
+                ..profile()
+            },
+            EndpointPool::WarpPlus,
+            Arc::new(Ipv4Only),
+            None,
+            Arc::new(tokio::sync::Semaphore::new(recovery::H2_CANDIDATE_LIMIT)),
+            move |_, peer, cancel| {
+                assert!(peer.is_ipv4());
+                let n = count.fetch_add(1, Ordering::Relaxed) + 1;
+                async move {
+                    if n == recovery::H2_CANDIDATE_LIMIT {
+                        return Ok(Connected);
+                    }
+                    cancel.cancelled().await;
+                    Err(TransportError::TunnelClosed)
+                }
+            },
+        )
+        .await;
+        assert!(result.is_ok());
+        assert_eq!(started.elapsed(), Duration::ZERO);
     }
 
     #[tokio::test(start_paused = true)]

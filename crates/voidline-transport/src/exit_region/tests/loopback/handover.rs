@@ -83,7 +83,10 @@ async fn handover_after_pinned_connect_releases_both_carriers_before_return() {
                 Some(&attempt),
             )
             .await;
-            assert!(matches!(result, Err(TransportError::UnderlyingNetworkChanged)));
+            assert!(matches!(
+                result,
+                Err(TransportError::UnderlyingNetworkChanged)
+            ));
         } else {
             let socket = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
             let endpoint = socket.local_addr().unwrap();
@@ -104,7 +107,10 @@ async fn handover_after_pinned_connect_releases_both_carriers_before_return() {
                 Some(&attempt),
             )
             .await;
-            assert!(matches!(result, Err(TransportError::UnderlyingNetworkChanged)));
+            assert!(matches!(
+                result,
+                Err(TransportError::UnderlyingNetworkChanged)
+            ));
         }
         assert_eq!(protector.network_generation(), Some(8));
         assert_eq!(Arc::strong_count(&protector.leases), 1);
