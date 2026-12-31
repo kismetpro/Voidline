@@ -1,7 +1,6 @@
 //! A country instead of a server. Nodes are run by volunteers and disappear
 //! without notice, so each connection picks from a current list and moves on
 //! after one failed attempt. The country itself is never changed.
-use super::probe::VpnProbeStatus;
 use super::*;
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
@@ -125,11 +124,7 @@ impl CountryTarget {
         let mut nodes: Vec<_> = servers
             .into_iter()
             .filter(|s| {
-                s.country_code.as_deref() == Some(&self.country)
-                    && s.unsupported_reason.is_none()
-                    && s.pool
-                        .as_ref()
-                        .is_some_and(|p| p.in_pool && p.vpn_status != VpnProbeStatus::Failed)
+                s.country_candidate(&self.country)
                     && !(l4 && s.protocol == Some(NodeProtocol::Udp))
                     && !tried.contains(&s.ip.to_canonical())
             })
@@ -155,10 +150,9 @@ impl CountryTarget {
             other.sort_by(|a, b| {
                 let listed =
                     |s: &ServerSummary| s.pool.as_ref().is_some_and(|p| p.present_in_latest_source);
-                success_time(b)
-                    .is_some()
-                    .cmp(&success_time(a).is_some())
-                    .then_with(|| listed(b).cmp(&listed(a)))
+                listed(b)
+                    .cmp(&listed(a))
+                    .then_with(|| success_time(b).is_some().cmp(&success_time(a).is_some()))
                     .then_with(|| ListSort::Status.compare(a, b))
             });
             recent.append(&mut other);

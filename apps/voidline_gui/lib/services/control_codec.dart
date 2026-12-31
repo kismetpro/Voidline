@@ -973,6 +973,7 @@ Map<String, Object?> _decodeVpnGate(_ProtoReader reader, String kind) {
       2: ('country_name', 's'),
       3: ('server_count', 'u'),
       4: ('verified_count', 'u'),
+      5: ('candidate_count', 'u'),
     },
     'network': {
       1: ('ipv4', 's'),

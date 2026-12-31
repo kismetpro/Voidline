@@ -1449,7 +1449,7 @@ class _VpnGateChainEditorState extends State<VpnGateChainEditor>
   }
 
   Map<String, int> get _countryCounts =>
-      ExitRegionSources.verifiedGateCountries(_directory);
+      ExitRegionSources.automaticGateCountries(_directory);
 
   List<Widget> _countryHeader(AppStrings strings) => [
     if (_profile.dataPlane == DataPlaneMode.l4Proxy)

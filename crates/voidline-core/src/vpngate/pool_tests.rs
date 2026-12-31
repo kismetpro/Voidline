@@ -922,6 +922,33 @@ fn regional_auto_requires_a_current_positive_public_result() {
 }
 
 #[test]
+fn expired_and_untested_nodes_keep_the_country_selectable_without_claiming_verification() {
+    let (mut recent, now) = verified_japanese_server();
+    recent.pool.as_mut().unwrap().present_in_latest_source = false;
+    let mut stale = recent.clone();
+    stale.ip = [8, 8, 4, 4].into();
+    stale.pool.as_mut().unwrap().present_in_latest_source = true;
+    stale.pool.as_mut().unwrap().vpn_checked_at = Some("2026-09-11T00:00:00.000Z".into());
+    let mut unknown = stale.clone();
+    unknown.ip = [1, 1, 1, 1].into();
+    unknown.pool.as_mut().unwrap().vpn_status = VpnProbeStatus::Unknown;
+    let mut failed = recent.clone();
+    failed.ip = [1, 0, 0, 1].into();
+    failed.pool.as_mut().unwrap().vpn_status = VpnProbeStatus::Failed;
+    let mut entries = vec![failed, unknown.clone(), stale.clone(), stale];
+    let counts = favorites::country_summaries(&entries, false, now);
+    assert_eq!(counts[0].candidate_count, 2);
+    assert_eq!(counts[0].verified_count, 0);
+    assert_eq!(favorites::country_summaries(&entries, true, now)[0].candidate_count, 0);
+    entries.push(recent.clone());
+    let nodes = pool::select_region_nodes(entries.into_iter().map(Ok), "JP", &HashSet::new(), now)
+        .unwrap();
+    assert_eq!(nodes.len(), 3);
+    assert_eq!(nodes[0].ip, recent.ip);
+    assert!(nodes.iter().any(|s| s.ip == unknown.ip));
+}
+
+#[test]
 fn smart_picker_counts_distinct_verified_ips_before_paging_or_attempt_limits() {
     let (template, now) = verified_japanese_server();
     let mut servers = Vec::new();

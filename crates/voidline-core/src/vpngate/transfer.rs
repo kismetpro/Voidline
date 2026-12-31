@@ -162,7 +162,7 @@ impl DirectoryDownloader {
         if current.ip != candidate.ip
             || current.ip != summary.ip
             || current.protocol != summary.protocol
-            || !current.verified_for_region(country, crate::UtcTimestamp::now().timestamp_millis())
+            || !current.country_candidate(country)
         {
             return Err(DirectoryError::StaleSelection);
         }

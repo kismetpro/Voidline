@@ -42,7 +42,7 @@ class ExitRegionSources extends ChangeNotifier {
   /// Proton accounts, also under the IDs of their legacy duplicates.
   Map<String, ProtonAccount> protonAccounts = const {};
 
-  /// Recently tested VPN Gate nodes per country.
+  /// Automatic VPN Gate candidates per country.
   Map<String, int> get gateCountries => _gate;
   Map<String, int> get protonCountries => _proton;
 
@@ -209,16 +209,15 @@ class ExitRegionSources extends ChangeNotifier {
     _ipv6 = directory.regionIpv6Available;
     gateDownloaded = directory.fetchedAt != null;
     savedServer = directory.savedServer;
-    _gate = verifiedGateCountries(directory);
+    _gate = automaticGateCountries(directory);
   }
 
-  /// VPN Gate nodes per country that passed a recent test.
-  static Map<String, int> verifiedGateCountries(VpnGateDirectory directory) => {
+  static Map<String, int> automaticGateCountries(VpnGateDirectory directory) => {
     for (final c in directory.countries)
       if (_countries.contains(c.code) &&
-          c.verifiedCount > 0 &&
-          c.verifiedCount <= c.count)
-        c.code!: c.verifiedCount,
+          c.automaticCount > 0 &&
+          c.automaticCount <= c.count)
+        c.code!: c.automaticCount,
   };
 
   /// Keep the native status ordering, with one configuration per exit IP.

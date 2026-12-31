@@ -694,6 +694,7 @@ impl ControlService {
                     country_name: country.country_name.clone().unwrap_or_default(),
                     server_count: country.server_count as u32,
                     verified_count: country.verified_count as u32,
+                    candidate_count: country.candidate_count as u32,
                 })
                 .collect(),
             total: list.total as u32,

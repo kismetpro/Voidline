@@ -187,6 +187,7 @@ pub(super) fn country_summaries(
     now_ms: i64,
 ) -> Vec<CountrySummary> {
     let mut verified = HashSet::new();
+    let mut candidates = HashSet::new();
     let mut countries = BTreeMap::<Option<String>, CountrySummary>::new();
     for server in servers {
         let country = countries
@@ -196,15 +197,21 @@ pub(super) fn country_summaries(
                 country_name: server.country_name.clone(),
                 server_count: 0,
                 verified_count: 0,
+                candidate_count: 0,
             });
         country.server_count += 1;
         // A favorite may carry its own saved (even retired) verdict.
         if !favorites_only
             && let Some(code) = server.country_code.as_deref()
-            && server.verified_for_region(code, now_ms)
-            && verified.insert((code, server.ip.to_canonical()))
+            && server.country_candidate(code)
         {
-            country.verified_count += 1;
+            let key = (code, server.ip.to_canonical());
+            if candidates.insert(key) {
+                country.candidate_count += 1;
+            }
+            if server.verified_for_region(code, now_ms) && verified.insert(key) {
+                country.verified_count += 1;
+            }
         }
     }
     countries.into_values().collect()

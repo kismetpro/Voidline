@@ -295,9 +295,12 @@ pub struct CountrySummary {
     pub country_code: Option<String>,
     pub country_name: Option<String>,
     pub server_count: usize,
-    /// Eligible public helpers across all pages, before the dial budget.
+    /// Distinct public IPs with a passing test in the last 24 hours.
     #[serde(default)]
     pub verified_count: usize,
+    /// Distinct supported public IPs available for automatic attempts.
+    #[serde(default)]
+    pub candidate_count: usize,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -433,6 +436,7 @@ impl Catalogue {
                     country_name: server.country_name.clone(),
                     server_count: 0,
                     verified_count: 0,
+                    candidate_count: 0,
                 });
             country.server_count += 1;
         }

@@ -882,7 +882,12 @@ void main() {
       final android = VpnGateDirectory.fromMap({
         'region_ipv6_available': true,
         'countries': [
-          {'country_code': 'US', 'server_count': 179, 'verified_count': 26},
+          {
+            'country_code': 'US',
+            'server_count': 179,
+            'verified_count': 26,
+            'candidate_count': 130,
+          },
           {'country_code': 'DE', 'server_count': 18},
         ],
       });
@@ -890,7 +895,8 @@ void main() {
       final country = ControlPayloadWriter()
         ..string(1, 'US')
         ..unsigned(3, 179)
-        ..unsigned(4, 26);
+        ..unsigned(4, 26)
+        ..unsigned(5, 130);
       final old = ControlPayloadWriter()
         ..string(1, 'DE')
         ..unsigned(3, 18);
@@ -908,6 +914,7 @@ void main() {
         expect(page.regionIpv6Available, isTrue);
         expect(page.countries.map((c) => c.count), [179, 18]);
         expect(page.countries.map((c) => c.verifiedCount), [26, 0]);
+        expect(page.countries.map((c) => c.automaticCount), [130, 0]);
       }
     },
   );
