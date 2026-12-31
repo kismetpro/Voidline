@@ -1333,7 +1333,13 @@ class _VpnGateChainEditorState extends State<VpnGateChainEditor>
                       key: const PageStorageKey<String>(
                         'vpn-gate-directory-failures',
                       ),
-                      title: Text(strings.get('gate_fetch_error')),
+                      title: Text(
+                        strings.get(
+                          _directory.refreshStage == 'failed'
+                              ? 'gate_fetch_error'
+                              : 'gate_error_details',
+                        ),
+                      ),
                       children: [
                         for (final failure in _directory.failures)
                           Padding(
