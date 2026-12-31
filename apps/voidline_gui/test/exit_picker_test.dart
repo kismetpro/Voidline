@@ -224,9 +224,10 @@ Future<(AppController, Future<void> Function())> _open(
   if (profile != null) {
     engine.storedProfiles = engine.storedProfiles.map(profile).toList();
   }
-  app
-    ..engineCapabilities = capabilities ?? _capabilities()
-    ..initialized = true;
+  // Load the provisioned account before testing a live country connection.
+  engine.legacyProfilesImported = true;
+  await app.initialize();
+  app.engineCapabilities = capabilities ?? _capabilities();
   await tester.pumpAndSettle();
   if (profile != null) app.sharedNetwork = profile(app.sharedNetwork);
   app.snapshot = snapshot;
@@ -398,6 +399,26 @@ void main() {
     expect(app.activeProfile.vpnGate.country, 'KR');
     expect(engine.calls, isNot(contains('disconnect')));
     expect(engine.calls, isNot(contains('connect')));
+  });
+
+  testWidgets('a Gate choice waits for a ready account and cleanup', (
+    tester,
+  ) async {
+    for (final pending in [false, true]) {
+      final engine = _Engine();
+      final (app, _) = await _open(
+        tester,
+        engine,
+        profile: _gateCountry,
+        snapshot: EngineSnapshot(pendingCleanup: pending),
+      );
+      if (!pending) app.profileIdentityStates = {};
+      await _tap(tester, 'exit-gate-KR');
+      expect(app.activeProfile.vpnGate.country, 'KR');
+      expect(engine.calls, isNot(contains('connect')));
+      expect(engine.calls, isNot(contains('disconnect')));
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
   });
 
   testWidgets('VPN Gate changes the IP and prefers fresh local results', (

@@ -54,6 +54,7 @@ Future<bool> saveGateCountry(AppController app, ExitChange change) async {
       (app.snapshot.phase == ConnectionPhase.disconnected ||
           app.snapshot.phase == ConnectionPhase.error) &&
       !app.connectionActionDisconnects &&
+      !app.snapshot.pendingCleanup &&
       !app.needsDisconnectCleanup &&
       !app.stoppingLocally &&
       app.connectionActionEnabled &&
