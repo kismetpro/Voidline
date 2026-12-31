@@ -138,14 +138,8 @@ where
     let policy = AutomaticEndpointPolicy::for_profile(&profile, pool);
     let (h3_targets, mut h2) = targets(&profile, policy, protector.as_ref())?;
     let mut h3: VecDeque<_> = stagger(&h3_targets).collect();
-    let mut h3_completed = h3.is_empty();
     let mut h3_restart = None;
-    let h2_start = Instant::now()
-        + if h3.is_empty() {
-            Duration::ZERO
-        } else {
-            recovery::TRANSPORT_RACE_DELAY
-        };
+    let h2_start = Instant::now() + recovery::TRANSPORT_RACE_DELAY;
     let mut in_flight = [0usize; 2];
     let mut next_carrier = 0usize;
     let mut next_id = 0u64;
@@ -175,13 +169,17 @@ where
             terminal = Some(TransportError::UnderlyingNetworkChanged);
             break;
         }
-        if h3_completed && h2.is_empty() && in_flight[1] == 0 {
+        // The last H2 failure can arrive during a later H3 cycle. Finish
+        // that cycle within its own timeout before declaring exhaustion.
+        let h3_idle = h3.is_empty() && in_flight[0] == 0;
+        if h3_idle && h2.is_empty() && in_flight[1] == 0 {
             break;
         }
         // Admission and timer selection must use the same instant. Otherwise
         // a deadline crossed between them can disappear from both checks.
         let now = Instant::now();
-        if h3.is_empty() && in_flight[0] == 0 && !h3_targets.is_empty() {
+        let h2_ready = h3_idle || now >= h2_start;
+        if h3_idle && !h3_targets.is_empty() {
             let restart = h3_restart.get_or_insert(now + recovery::RETRY_INTERVAL);
             if now >= *restart {
                 h3.extend(stagger(&h3_targets));
@@ -191,7 +189,7 @@ where
         while tasks.len() < recovery::AUTOMATIC_CANDIDATE_LIMIT {
             let ready = [
                 !h3.is_empty() && in_flight[0] < recovery::H3_CANDIDATE_LIMIT,
-                !h2.is_empty() && now >= h2_start && in_flight[1] < recovery::H2_CANDIDATE_LIMIT,
+                !h2.is_empty() && h2_ready && in_flight[1] < recovery::H2_CANDIDATE_LIMIT,
             ];
             let lane = if ready[next_carrier] {
                 next_carrier
@@ -270,7 +268,8 @@ where
                 (id, lane, result.map(|connection| (connection, slot)))
             });
         }
-        let wake = [Some(h2_start), h3_restart]
+        let fallback = (!h2_ready && !h2.is_empty()).then_some(h2_start);
+        let wake = [fallback, h3_restart]
             .into_iter()
             .flatten()
             .filter(|at| *at > now)
@@ -284,7 +283,6 @@ where
                     Some(Ok((id, lane, result))) => {
                         cancellations.0.remove(&id);
                         in_flight[lane] -= 1;
-                        if lane == 0 && h3.is_empty() && in_flight[0] == 0 { h3_completed = true; }
                         match result {
                             Ok(connection) => { winner = Some(connection); break; },
                             Err(error) => {
@@ -473,7 +471,7 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn insufficient_h3_candidate_does_not_cancel_healthy_h2() {
+    async fn h2_starts_immediately_when_all_h3_candidates_reject_the_link_mtu() {
         let started = Instant::now();
         let result = race_automatic(
             profile(),
@@ -490,7 +488,36 @@ mod tests {
         )
         .await;
         assert!(result.is_ok());
-        assert_eq!(started.elapsed(), Duration::from_millis(250));
+        assert_eq!(started.elapsed(), Duration::ZERO);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn h2_exhaustion_keeps_an_in_flight_second_h3_cycle() {
+        let start = Instant::now();
+        let slow: SocketAddr = "162.159.199.2:443".parse().unwrap();
+        let result = race_automatic(
+            profile(),
+            EndpointPool::WarpPlus,
+            crate::socket::noop_socket_protector(),
+            scope(),
+            move |transport, endpoint, cancel| async move {
+                if transport == Transport::Http3 && start.elapsed() >= recovery::RETRY_INTERVAL {
+                    tokio::select! {
+                        _ = cancel.cancelled() => return Err(TransportError::TunnelClosed),
+                        _ = tokio::time::sleep(Duration::from_millis(500)) => return Ok(Connected),
+                    }
+                }
+                // Keep one H2 request open long enough to admit a second
+                // H3 cycle. Every H2 request fails before that cycle wins.
+                if transport == Transport::Http2 && endpoint == slow {
+                    tokio::time::sleep(Duration::from_millis(1100)).await;
+                }
+                Err(TransportError::ConnectTimeout)
+            },
+        )
+        .await;
+        assert!(result.is_ok());
+        assert_eq!(start.elapsed(), Duration::from_millis(1500));
     }
 
     #[tokio::test(start_paused = true)]

@@ -9,10 +9,10 @@ stops, or a credential/configuration/protection failure requires user action.
 | Retry after a failed WARP round | 1 second, indefinitely |
 | Retries of a chosen chain node in a new connection | 1 second apart, started within 15 seconds |
 | Physical event settling | 100 ms |
-| Auto H2 start after H3 | 250 ms |
+| Auto H2 start after H3 | 250 ms, sooner if all H3 candidates fail and fallback is allowed |
 | Candidate limits | 14 total; H3 8; H2 10 |
 | Candidate timeout | H3 8 seconds; H2 2 seconds |
-| Alternate address family delay | 250 ms |
+| Alternate address family delay | Up to 250 ms while preferred candidates are pending |
 | H3 idle keepalive | 30 seconds |
 | H2 PING interval | 5 seconds |
 | ACK/PONG deadline | 4 × RTT, clamped to 3–10 seconds |
