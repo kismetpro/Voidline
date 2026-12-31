@@ -173,11 +173,6 @@ impl StreamDns {
                     .iter()
                     .position(|e| e.server == server)
                     .map(|i| idle.swap_remove(i));
-                // Don't let idle streams consume all 16 DNS slots when a new
-                // resolver is requested. Only idle, exclusively-owned I/O is evicted.
-                if result.is_none() {
-                    idle.clear();
-                }
                 result
             };
             let was_reused = reused.is_some();
@@ -451,6 +446,31 @@ mod tests {
         assert_eq!(dialer.live.load(Ordering::SeqCst), 0);
         assert_eq!(dns.admitted.available_permits(), 80);
         assert_eq!(dns.operations.available_permits(), 16);
+        cancel.cancel();
+    }
+
+    #[tokio::test]
+    async fn a_new_dns_server_does_not_evict_other_idle_streams() {
+        let dialer = Arc::new(MemoryDialer::default());
+        let cancel = CancellationToken::new();
+        let dns = pool(dialer.clone(), cancel.clone());
+        let first = "192.0.2.53:53".parse().unwrap();
+        let second = "192.0.2.54:53".parse().unwrap();
+
+        dns.query(first, &query(), Instant::now() + DNS_TIMEOUT)
+            .await
+            .unwrap();
+        dns.query(second, &query(), Instant::now() + DNS_TIMEOUT)
+            .await
+            .unwrap();
+        dns.query(first, &query(), Instant::now() + DNS_TIMEOUT)
+            .await
+            .unwrap();
+
+        assert_eq!(dialer.targets.lock().unwrap().len(), 2);
+        assert_eq!(dialer.live.load(Ordering::SeqCst), 2);
+        dns.clear();
+        assert_eq!(dialer.live.load(Ordering::SeqCst), 0);
         cancel.cancel();
     }
 
