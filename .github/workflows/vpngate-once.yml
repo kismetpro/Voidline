@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   download:
-    if: github.repository == 'kismetpro/Voidline' && github.event.before == 'b43aecaa841515b58350586f651441823d8ac5e1' && github.run_attempt == 1
+    if: github.repository == 'kismetpro/Voidline'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -18,11 +18,23 @@ jobs:
         with:
           scope: public-csv
           cache: 'false'
-      - name: Fail mirrors locally and allow just one CSV request
+      - name: Compare verified HTTPS responses without retaining bodies
+        run: |
+          set -euo pipefail
+          for coding in 'br, gzip;q=0.8' identity gzip; do
+            curl --silent --show-error --max-time 15 --max-filesize 16777216 \
+              --proto '=https' -H "Accept-Encoding: $coding" -o /dev/null \
+              -w "$coding http=%{http_version} status=%{response_code} tls_verify=%{ssl_verify_result} bytes=%{size_download} encoding=%header{content-encoding}\\n" \
+              https://www.vpngate.net/api/iphone/ || true
+          done
+          openssl s_client -connect www.vpngate.net:443 -servername www.vpngate.net -verify_hostname www.vpngate.net -verify_return_error -brief </dev/null || true
+      - name: Isolate the official CSV and report TLS or status errors
         env:
           CARGO_PROFILE_DEV_DEBUG: '0'
         run: |
           set -euo pipefail
+          sed -i '/fn request_error(error: reqwest::Error)/a\    eprintln!("Transport: {error:?}");' crates/voidline-core/src/vpngate/download.rs
+          sed -i '/if response.status() != reqwest::StatusCode::OK/i\        eprintln!("Status: {} {:?}", response.status(), response.version());' crates/voidline-core/src/vpngate/download.rs
           mkdir -p crates/voidline-core/examples
           cat > crates/voidline-core/examples/official_once.rs <<'RUST'
           use async_trait::async_trait;
