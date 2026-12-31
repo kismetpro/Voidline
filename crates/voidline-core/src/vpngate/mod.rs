@@ -3,11 +3,13 @@
 pub mod country;
 mod download;
 mod favorites;
+mod official;
 mod pool;
 mod probe;
 mod profile;
 mod transfer;
 pub use favorites::{FavoriteMetadata, NodeAction, NodeProgress, NodeRequest};
+pub use official::OFFICIAL_URL;
 pub use pool::{MAX_CONFIG_JSON_BYTES, MAX_INDEX_BYTES, PoolCatalogue, PoolIndex, PoolMetadata};
 pub use probe::{ListSort, VpnProbeResult, VpnProbeStatus};
 #[cfg(test)]
@@ -563,11 +565,7 @@ fn validate_server_metadata(server: &WireServer) -> Result<IpAddr, DirectoryErro
     {
         return Err(invalid);
     }
-    let expected_id = format!(
-        "v1:{}",
-        hash(format!("vpngate-node-v1\0{hostname}\0{ip}").as_bytes())
-    );
-    if server.id != expected_id {
+    if server.id != node_id(&hostname, ip) {
         return Err(invalid);
     }
     if server
@@ -590,6 +588,13 @@ fn validate_server_metadata(server: &WireServer) -> Result<IpAddr, DirectoryErro
         return Err(invalid);
     }
     Ok(ip)
+}
+
+fn node_id(hostname: &str, ip: IpAddr) -> String {
+    format!(
+        "v1:{}",
+        hash(format!("vpngate-node-v1\0{hostname}\0{ip}").as_bytes())
+    )
 }
 
 fn server_summary(
@@ -661,7 +666,7 @@ pub(crate) fn clear_catalogue(root: &Path) -> std::io::Result<()> {
     clear_cache_files(&dir, |name| {
         matches!(
             name,
-            "directory.json" | "pool-cache.json" | "favorites.json"
+            "directory.json" | "pool-cache.json" | "official-cache.json" | "favorites.json"
         )
     })
 }

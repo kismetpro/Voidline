@@ -621,21 +621,17 @@ impl CatalogueStore {
             return Ok(ServerList::default());
         }
         let favorites = self.favorites()?;
-        let pool = self.load_pool();
+        let pool = self.load_active();
         // A broken/absent downloadable cache must not hide durable favorites.
         let mut list = if query.favorites_only {
             ServerList::default()
-        } else if let Some((catalogue, time, source, _)) = pool.as_ref().map_err(Clone::clone)? {
+        } else if let Some(catalogue) = pool.as_ref().map_err(Clone::clone)? {
             ServerList {
-                servers: catalogue
-                    .nodes
-                    .iter()
-                    .map(|s| s.summary())
-                    .collect::<Result<Vec<_>, _>>()?,
-                source_server_count: catalogue.nodes.len(),
-                fetched_at_unix_ms: Some(*time),
-                source_url: Some(source.clone()),
-                source_fetched_at: Some(catalogue.index.source_fetched_at.clone()),
+                servers: catalogue.servers.clone(),
+                source_server_count: catalogue.servers.len(),
+                fetched_at_unix_ms: Some(catalogue.time),
+                source_url: Some(catalogue.source.clone()),
+                source_fetched_at: Some(catalogue.fetched.clone()),
                 ..Default::default()
             }
         } else if let Some((catalogue, time, source)) = self.load()? {
@@ -653,7 +649,7 @@ impl CatalogueStore {
             .as_ref()
             .ok()
             .and_then(|p| p.as_ref())
-            .map(|(p, ..)| p.nodes.iter().map(|n| (n.wire.id.as_str(), n)).collect())
+            .map(|p| p.servers.iter().map(|n| (n.id.as_str(), n)).collect())
             .unwrap_or_default();
         if query.favorites_only {
             list.servers = favorites
@@ -661,11 +657,11 @@ impl CatalogueStore {
                 .values()
                 .map(|f| f.node.summary())
                 .collect::<Result<_, _>>()?;
-            if let Ok(Some((p, time, source, _))) = &pool {
-                list.source_server_count = p.nodes.len();
-                list.fetched_at_unix_ms = Some(*time);
-                list.source_url = Some(source.clone());
-                list.source_fetched_at = Some(p.index.source_fetched_at.clone());
+            if let Ok(Some(p)) = &pool {
+                list.source_server_count = p.servers.len();
+                list.fetched_at_unix_ms = Some(p.time);
+                list.source_url = Some(p.source.clone());
+                list.source_fetched_at = Some(p.fetched.clone());
             }
         }
         for server in &mut list.servers {
@@ -675,16 +671,13 @@ impl CatalogueStore {
                     config_sha256: favorite.node.wire.openvpn_config_sha256.clone(),
                     saved_at_unix_ms: favorite.saved_at_unix_ms,
                     latest_config_sha256: latest
-                        .filter(|n| {
-                            n.wire.openvpn_config_sha256 != favorite.node.wire.openvpn_config_sha256
-                        })
-                        .map(|n| n.wire.openvpn_config_sha256.clone()),
+                        .filter(|n| n.config_sha256 != favorite.node.wire.openvpn_config_sha256)
+                        .map(|n| n.config_sha256.clone()),
                 });
                 if query.favorites_only {
-                    if let Some(latest) =
-                        latest.filter(|n| n.wire.openvpn_config_sha256 == server.config_sha256)
+                    if let Some(latest) = latest.filter(|n| n.config_sha256 == server.config_sha256)
                     {
-                        server.pool = latest.summary()?.pool;
+                        server.pool = latest.pool.clone();
                     } else if let Some(metadata) = &mut server.pool {
                         metadata.in_pool = latest.is_some();
                     }

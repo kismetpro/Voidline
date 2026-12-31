@@ -6,7 +6,6 @@ pub const MAX_INDEX_BYTES: usize = 64 * 1024;
 pub const MAX_CONFIG_JSON_BYTES: usize = 256 * 1024;
 pub(super) const SERVERS_PATH: &str = "pool/servers.json";
 pub(super) const COUNTRIES_PATH: &str = "pool/countries.json";
-const SOURCE: &str = "https://www.vpngate.net/api/iphone/";
 
 /// Pool observations attached to a node summary. Stored with favorites and
 /// selections, so every field added after the first release has a default.
@@ -100,7 +99,7 @@ impl PoolIndex {
             return Err(DirectoryError::UnsupportedVersion);
         }
         if self.kind != "vpngate-pool"
-            || self.source_url != SOURCE
+            || self.source_url != OFFICIAL_URL
             || !valid_commit(&self.data_commit)
             || self.server_count > MAX_SERVERS
         {
@@ -479,11 +478,11 @@ impl CatalogueStore {
         country: &str,
         excluded: &HashSet<String>,
     ) -> Result<Option<Vec<ServerSummary>>, DirectoryError> {
-        let Some((pool, ..)) = self.load_pool()? else {
+        let Some(pool) = self.load_active()? else {
             return Ok(None);
         };
         select_region_nodes(
-            pool.nodes.into_iter().map(|node| node.summary()),
+            pool.servers.into_iter().map(Ok),
             country,
             excluded,
             crate::UtcTimestamp::now().timestamp_millis(),

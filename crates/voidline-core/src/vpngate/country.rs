@@ -215,7 +215,7 @@ pub enum CountryError {
     Cancelled,
 }
 
-type Snapshot = (Arc<PoolCatalogue>, bool);
+type Snapshot = (Arc<official::ActivePool>, bool);
 
 /// One pass over a country. The caller dials each returned node once and
 /// reports the outcome through the shared history.
@@ -345,12 +345,13 @@ impl CountryRound {
         let target = self.target.clone();
         let tried = self.tried.clone();
         let (pool, nodes, fetched_at) = tokio::task::spawn_blocking(move || {
-            let (pool, fetched_at, _, skip_raw) = store.load_pool().ok().flatten()?;
+            let pool = store.load_active().ok().flatten()?;
+            let (fetched_at, skip_raw) = (pool.time, pool.skip_raw);
             let nodes = pool
-                .nodes
+                .servers
                 .iter()
-                .filter(|n| n.wire.country_code.as_deref() == Some(&target.country))
-                .filter_map(|n| n.summary().ok());
+                .filter(|n| n.country_code.as_deref() == Some(&target.country))
+                .cloned();
             let nodes = target.order(nodes, &tried, now_ms(), &mut random_below);
             Some(((Arc::new(pool), skip_raw), nodes, fetched_at))
         })

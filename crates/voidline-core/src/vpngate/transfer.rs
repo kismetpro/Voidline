@@ -151,11 +151,11 @@ impl DirectoryDownloader {
         let (summary, prepared) = self.store.validate_node(&preparation.node()?)?;
         // A directory update may have retired the server or revoked the
         // verdict while the configuration was downloading.
-        let (pool, ..) = self
+        let pool = self
             .store
-            .load_pool()?
+            .load_active()?
             .ok_or(DirectoryError::StaleSelection)?;
-        let current = pool.selected(&selection)?.summary()?;
+        let current = pool.selected(&selection)?;
         if cancel.is_cancelled() {
             return Err(DirectoryError::Cancelled);
         }
@@ -180,10 +180,11 @@ impl DirectoryDownloader {
         if let Some(summary) = preparation.prepare_local(cancel)? {
             return Ok(summary);
         }
-        let (pool, _, _, mut skip_raw) = self
+        let pool = self
             .store
-            .load_pool()?
+            .load_active()?
             .ok_or(DirectoryError::StaleSelection)?;
+        let mut skip_raw = pool.skip_raw;
         let mut result = self
             .fetch_configuration(
                 &pool,
@@ -212,12 +213,19 @@ impl DirectoryDownloader {
     }
     async fn fetch_configuration(
         &self,
-        pool: &PoolCatalogue,
+        pool: &official::ActivePool,
         selection: &Selection,
         http: &dyn CatalogueHttp,
         route: (bool, &mut bool),
         cancel: &CancellationToken,
     ) -> Result<Option<(ServerSummary, WireServer)>, DirectoryError> {
+        let summary = pool.selected(selection)?;
+        if let Some(inline) = &pool.inline
+            && let Ok(wire) = inline.selected(selection)
+        {
+            return Ok(Some((summary.clone(), wire.clone())));
+        }
+        let pool = pool.mirror.as_ref().ok_or(DirectoryError::StaleSelection)?;
         let node = pool.selected(selection)?;
         if node.summary()?.unsupported_reason.is_some() {
             return Err(DirectoryError::UnsupportedProfile);
@@ -237,7 +245,7 @@ impl DirectoryDownloader {
     /// a different node each time, so nothing is staged or pinned on disk.
     pub(super) async fn pool_configuration(
         &self,
-        pool: &PoolCatalogue,
+        pool: &official::ActivePool,
         selection: &Selection,
         http: &dyn CatalogueHttp,
         skip_raw: &mut bool,
@@ -262,37 +270,88 @@ impl DirectoryDownloader {
             previous: self.store.load_pool().ok().flatten().map(|(p, ..)| p),
             ..Default::default()
         };
-        let mut complete = self
-            .pool_round(primary.as_ref(), false, &mut transfer, cancel)
-            .await?;
-        if !complete {
-            let source = self.open_warp(warp, cancel).await?;
-            let retry = self
-                .pool_round(source.as_ref(), true, &mut transfer, cancel)
-                .await;
-            source.close().await;
-            complete = retry?;
+        if self
+            .directory_round(primary.as_ref(), false, &mut transfer, cancel)
+            .await?
+        {
+            return Ok(());
         }
-        if !complete {
-            return Err(DirectoryError::Unavailable);
+        let source = self.open_warp(warp, cancel).await?;
+        let retry = self
+            .directory_round(source.as_ref(), true, &mut transfer, cancel)
+            .await;
+        source.close().await;
+        retry?.then_some(()).ok_or(DirectoryError::Unavailable)
+    }
+
+    async fn directory_round(
+        &self,
+        http: &dyn CatalogueHttp,
+        through_warp: bool,
+        transfer: &mut Transfer,
+        cancel: &CancellationToken,
+    ) -> Result<bool, DirectoryError> {
+        if self.pool_round(http, through_warp, transfer, cancel).await? {
+            let (index, url) = transfer.index.take().ok_or(DirectoryError::Unavailable)?;
+            let catalogue = PoolCatalogue::parse(
+                index,
+                &transfer.servers.take().ok_or(DirectoryError::Unavailable)?,
+                &transfer.countries.take().ok_or(DirectoryError::Unavailable)?,
+            );
+            if cancel.is_cancelled() {
+                return Err(DirectoryError::Cancelled);
+            }
+            if let Ok(pool) = catalogue
+                && pool.nodes.iter().any(|n| {
+                    n.summary().is_ok_and(|s| {
+                        s.country_code.as_deref().is_some_and(|c| s.country_candidate(c))
+                    })
+                })
+            {
+                let time = download::now_ms();
+                self.store.save_pool(&pool, time, &url, transfer.skip_raw)?;
+                self.record_source(url, time);
+                return Ok(true);
+            }
+            self.failure(self.progress().stage, Some(url), &DirectoryError::InvalidDirectory);
         }
-        let (index, url) = transfer.index.ok_or(DirectoryError::Unavailable)?;
-        let catalogue = PoolCatalogue::parse(
-            index,
-            &transfer.servers.ok_or(DirectoryError::Unavailable)?,
-            &transfer.countries.ok_or(DirectoryError::Unavailable)?,
-        )?;
+        self.try_official(http, through_warp, cancel).await
+    }
+
+    pub(super) async fn try_official(
+        &self,
+        http: &dyn CatalogueHttp,
+        through_warp: bool,
+        cancel: &CancellationToken,
+    ) -> Result<bool, DirectoryError> {
+        let stage = if through_warp {
+            DownloadStage::WarpOfficial
+        } else {
+            DownloadStage::PrimaryOfficial
+        };
+        self.set_stage(stage);
+        let document = match fetch(http, OFFICIAL_URL, RESPONSE_TIMEOUT, cancel, &official::parse).await {
+            Ok(document) => document,
+            Err(DirectoryError::Cancelled) => return Err(DirectoryError::Cancelled),
+            Err(error) => {
+                self.failure(stage, Some(OFFICIAL_URL.into()), &error);
+                return Ok(false);
+            }
+        };
         if cancel.is_cancelled() {
             return Err(DirectoryError::Cancelled);
         }
-        let time = super::download::now_ms();
-        self.store
-            .save_pool(&catalogue, time, &url, transfer.skip_raw)?;
+        let time = download::now_ms();
+        self.store.save_official(document, time)?;
+        self.record_source(OFFICIAL_URL.into(), time);
+        Ok(true)
+    }
+
+    fn record_source(&self, url: String, time: u64) {
         self.progress.send_modify(|p| {
             p.source_url = Some(url);
             p.fetched_at_unix_ms = Some(time);
         });
-        Ok(())
     }
     async fn pool_round(
         &self,

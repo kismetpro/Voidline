@@ -306,6 +306,22 @@ async fn dial_all(round: &mut CountryRound, history: &NodeHistory) -> (Vec<Strin
 }
 
 #[tokio::test]
+async fn official_only_country_moves_to_another_ip_after_failure() {
+    let directory = tempfile::tempdir().unwrap();
+    let store = CatalogueStore::new(directory.path());
+    let http = Arc::new(Http {
+        files: [(OFFICIAL_URL.to_owned(), official::fixture())].into(),
+        ..Default::default()
+    });
+    let target = target("JP", L4Proxy);
+    let mut round = CountryRound::new(target.clone(), store.clone(), http);
+    let (tried, error) = dial_all(&mut round, &target.history).await;
+    assert_eq!(tried, ["1.1.1.1", "8.8.8.8"]);
+    assert_eq!(error, CountryError::Exhausted);
+    assert!(store.region_candidates("KR", &HashSet::new()).unwrap().is_empty());
+}
+
+#[tokio::test]
 async fn a_current_list_is_used_without_a_download_and_each_node_is_dialed_once() {
     let now = now_ms();
     let assets = assets(&THREE, now - HOUR);
