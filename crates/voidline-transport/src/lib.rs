@@ -26,7 +26,7 @@ mod endpoint_subscription;
 mod exit_region;
 mod feature_flags;
 mod final_dns;
-pub use exit_region::RegionError;
+pub use exit_region::{RegionError, TorWarmup};
 mod gate_catalogue;
 mod gate_selection;
 mod geo_direct;

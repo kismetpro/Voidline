@@ -798,6 +798,7 @@ internal class VpnControlClient(
     private var pendingRetryContinuous = false
     private var pendingReconfigure: PendingReconfigure? = null
     private var desiredLocaleCatalog: String? = null
+    private var torWarmup = false
     private var pendingPerAppRevision: Long? = null
     private var controlServiceInactive = false
 
@@ -982,7 +983,7 @@ internal class VpnControlClient(
                     bindings.close()
                 } else {
                     val work =
-                        serviceResults.any { it.retainsCurrentService } ||
+                        torWarmup || serviceResults.any { it.retainsCurrentService } ||
                             controlOwners.values.any { it.epoch == null || it.epoch == serviceEpoch } ||
                             jobs.values.any { it.epoch == serviceEpoch }
                     val retainRead = bindings.createsService && pendingLiveReads() && endpoint != null
@@ -1017,6 +1018,7 @@ internal class VpnControlClient(
         flushVpnGate()
         flushProton()
         flushLocale()
+        if (torWarmup) sendTorWarmup()
         flushPerApp()
         scheduleJobRefresh()
     }
@@ -1291,6 +1293,19 @@ internal class VpnControlClient(
             unregisterForEvents()
         }
         reconcileBindings()
+    }
+
+    // A creating binding keeps the private WARP and Arti worker alive even
+    // when stopSelf() releases the foreground VPN after a disconnect.
+    fun setTorWarmup(enabled: Boolean) {
+        if (destroyed) return
+        torWarmup = enabled
+        sendTorWarmup()
+        reconcileBindings()
+    }
+
+    private fun sendTorWarmup() {
+        endpoint?.send(VoidlineVpnService.MSG_TOR_WARMUP, extras = mapOf("enabled" to torWarmup))
     }
 
     fun updateLocale(catalogId: String) {
@@ -1864,6 +1879,7 @@ internal class VpnControlClient(
     }
 
     fun destroy() {
+        if (torWarmup) setTorWarmup(false)
         val acknowledgedClearAllToCancel =
             synchronized(clearAllStateLock) {
                 if (destroyed) return
@@ -1994,6 +2010,7 @@ internal class VpnControlClient(
             callback(SnapshotProbe(disconnectedSnapshot(), false))
         }
         eventsWanted = false
+        torWarmup = false
         desiredLocaleCatalog = null
         eventRefreshGeneration++
         scheduler.cancel(eventRefreshToken)

@@ -1,0 +1,486 @@
+//! Application-owned Tor helper. Only the bootstrap and its private WARP
+//! transport outlive an admission. The H2 carrier and migrating H3 socket
+//! always belong to the individual attempt.
+use super::{RegionError, private_profile};
+use crate::tor_exit::{TOR_BOOTSTRAP_TIMEOUT, TorSession};
+use crate::{
+    ConnectionTelemetry, GeoDirectPolicy, MasqueRuntime, MasqueTlsIdentity, RuntimeHealth,
+    SocketProtector, TransportError,
+};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use tokio::sync::watch;
+use tokio::time::Instant;
+use tokio_util::sync::{CancellationToken, DropGuard};
+use voidline_core::Profile;
+
+#[derive(Default)]
+pub struct TorWarmup {
+    worker: Mutex<Option<Worker>>,
+}
+
+struct Worker {
+    profile: Profile,
+    identity: MasqueTlsIdentity,
+    state: watch::Receiver<State>,
+    cancel: DropGuard,
+    task: tokio::task::JoinHandle<()>,
+}
+
+#[derive(Clone)]
+enum State {
+    Starting,
+    Ready(Arc<TorSession>),
+    Backoff,
+}
+
+impl Worker {
+    fn matches(&self, profile: &Profile, identity: &MasqueTlsIdentity) -> bool {
+        self.profile.id == profile.id
+            && self.profile.endpoint == profile.endpoint
+            && self.profile.subscription_endpoint == profile.subscription_endpoint
+            && self.profile.transport == profile.transport
+            && self.profile.tls_fingerprint == profile.tls_fingerprint
+            && self.profile.ip_policy == profile.ip_policy
+            && self.identity.same_enrollment(identity)
+            && !self.task.is_finished()
+    }
+}
+
+impl TorWarmup {
+    /// Schedule work on the application's runtime, never the VPN connection's.
+    /// Replaying the command after changing only the exit is a no-op.
+    pub fn start(
+        &self,
+        profile: &Profile,
+        identity: MasqueTlsIdentity,
+        cache_dir: &Path,
+        protector: Arc<dyn SocketProtector>,
+    ) {
+        let mut worker = self
+            .worker
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if worker
+            .as_ref()
+            .is_some_and(|w| w.matches(profile, &identity))
+        {
+            return;
+        }
+        let mut private = private_profile(profile);
+        private.masque_connections = 1;
+        let identity = identity
+            .on_route(None)
+            .with_fingerprint(private.tls_fingerprint);
+        let cancel = CancellationToken::new();
+        let (tx, state) = watch::channel(State::Starting);
+        // The independent long-lived chain and on-demand fallback must never
+        // wait for the background client's exclusive Arti directory lock.
+        let task = tokio::spawn(supervise(
+            private.clone(),
+            identity.clone(),
+            cache_dir.join("tor-region"),
+            protector,
+            cancel.clone(),
+            tx,
+        ));
+        *worker = Some(Worker {
+            profile: private,
+            identity,
+            state,
+            cancel: cancel.drop_guard(),
+            task,
+        });
+    }
+
+    /// Synchronously signal service destruction when the caller cannot join.
+    pub fn cancel(&self) {
+        self.worker
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take();
+    }
+
+    pub async fn stop(&self) {
+        let worker = self
+            .worker
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take();
+        if let Some(Worker { cancel, task, .. }) = worker {
+            drop(cancel);
+            let _ = task.await;
+        }
+    }
+
+    pub(super) async fn session(
+        &self,
+        profile: &Profile,
+        identity: &MasqueTlsIdentity,
+        cancel: &CancellationToken,
+        deadline: Instant,
+    ) -> Result<Option<Arc<TorSession>>, TransportError> {
+        let state = self
+            .worker
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .as_ref()
+            .filter(|w| w.matches(profile, identity))
+            .map(|w| w.state.clone());
+        let Some(mut state) = state else {
+            return Ok(None);
+        };
+        // Losing a Smart race, cancelling a VPN start or timing out withdraws
+        // only this waiter. Other attempts can still use the same bootstrap.
+        loop {
+            if cancel.is_cancelled() {
+                return Err(TransportError::TunnelClosed);
+            }
+            if Instant::now() >= deadline {
+                return Err(RegionError::Timeout.into());
+            }
+            match state.borrow_and_update().clone() {
+                State::Ready(session) => return Ok(Some(session)),
+                State::Backoff => return Ok(None),
+                State::Starting => {}
+            }
+            tokio::select! {
+                biased;
+                _ = cancel.cancelled() => return Err(TransportError::TunnelClosed),
+                _ = tokio::time::sleep_until(deadline) => return Err(RegionError::Timeout.into()),
+                changed = state.changed() => if changed.is_err() { return Ok(None); },
+            }
+        }
+    }
+}
+
+async fn supervise(
+    profile: Profile,
+    identity: MasqueTlsIdentity,
+    cache: PathBuf,
+    protector: Arc<dyn SocketProtector>,
+    cancel: CancellationToken,
+    state: watch::Sender<State>,
+) {
+    const INITIAL_DELAY: Duration = Duration::from_secs(2);
+    let mut delay = INITIAL_DELAY;
+    let mut physical = protector.subscribe_physical_network();
+    while !cancel.is_cancelled() {
+        // A laptop resuming or a phone regaining coverage should not have to
+        // wait for a long backoff. Avoid opening sockets while known offline.
+        if let Some(changes) = physical.as_mut()
+            && changes.borrow_and_update().usable_for(profile.ip_policy) == Some(false)
+        {
+            state.send_replace(State::Backoff);
+            let closed = tokio::select! {
+                _ = cancel.cancelled() => break,
+                result = changes.wait_for(|s| s.usable_for(profile.ip_policy) != Some(false)) => result.is_err(),
+            };
+            if closed {
+                physical = None;
+            }
+            delay = INITIAL_DELAY;
+        }
+        state.send_replace(State::Starting);
+        let lifetime = cancel.child_token().drop_guard();
+        let startup = MasqueRuntime::start_with_geo_policy_and_telemetry(
+            &profile,
+            identity.clone(),
+            protector.clone(),
+            None,
+            Arc::new(GeoDirectPolicy::disabled()),
+            ConnectionTelemetry::default().with_startup_cancellation(lifetime.token().clone()),
+        );
+        let result = tokio::select! {
+            biased;
+            _ = cancel.cancelled() => break,
+            result = tokio::time::timeout(Duration::from_secs(30), Box::pin(startup)) => result,
+        };
+        if let Ok(Ok(mut warp)) = result {
+            let network = warp.internal_network();
+            let mut health = network.health();
+            let bootstrap = TorSession::start(
+                &cache,
+                None,
+                Some(network),
+                lifetime.token(),
+                Instant::now() + TOR_BOOTSTRAP_TIMEOUT,
+            );
+            let failed = async {
+                let _ = health
+                    .wait_for(|h| matches!(h, RuntimeHealth::Failed { .. }))
+                    .await;
+            };
+            tokio::pin!(failed);
+            tokio::select! {
+                biased;
+                _ = cancel.cancelled() => {}
+                _ = &mut failed => {}
+                result = Box::pin(bootstrap) => if let Ok(session) = result {
+                    delay = INITIAL_DELAY;
+                    state.send_replace(State::Ready(session));
+                    tokio::select! {
+                        _ = cancel.cancelled() => {}
+                        _ = &mut failed => {}
+                    }
+                }
+            }
+            state.send_replace(State::Backoff);
+            drop(lifetime);
+            warp.shutdown().await;
+        } else {
+            state.send_replace(State::Backoff);
+        }
+        let changed = async {
+            match physical.as_mut() {
+                Some(changes) => changes.changed().await,
+                None => std::future::pending().await,
+            }
+        };
+        tokio::select! {
+            _ = cancel.cancelled() => break,
+            result = changed => {
+                if result.is_err() { physical = None; }
+                delay = INITIAL_DELAY;
+            }
+            _ = tokio::time::sleep(delay) => {
+                delay = (delay * 2).min(Duration::from_secs(120));
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::exit_region::{Attempt, Selection, tests::fixture_identity};
+    use voidline_core::{
+        MasqueKeyPair,
+        chain_exit::{ChainExitSettings, ChainSource, tor_selection},
+        exit_region::{ExitRegionSettings, RegionHelperSource},
+        vpngate::CatalogueStore,
+    };
+
+    fn identity() -> MasqueTlsIdentity {
+        fixture_identity(&MasqueKeyPair::generate(), &MasqueKeyPair::generate())
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn network_recovery_wakes_a_sleeping_worker_without_waiting_for_backoff() {
+        use crate::{PhysicalNetworkAvailability, PhysicalNetworkSnapshot, SocketHandle};
+        struct Offline(watch::Sender<PhysicalNetworkSnapshot>, tokio::sync::Notify);
+        #[async_trait::async_trait]
+        impl SocketProtector for Offline {
+            fn subscribe_physical_network(
+                &self,
+            ) -> Option<watch::Receiver<PhysicalNetworkSnapshot>> {
+                Some(self.0.subscribe())
+            }
+
+            fn protect(&self, _: SocketHandle) -> Result<(), String> {
+                self.1.notify_one();
+                Err("test socket".into())
+            }
+        }
+        let network = Arc::new(Offline(
+            watch::channel(PhysicalNetworkSnapshot {
+                generation: 1,
+                availability: PhysicalNetworkAvailability::Offline,
+            })
+            .0,
+            tokio::sync::Notify::new(),
+        ));
+        let cache = tempfile::tempdir().unwrap();
+        let warmup = TorWarmup::default();
+        let mut profile = Profile {
+            ip_policy: voidline_core::IpPolicy::Ipv4Only,
+            transport: voidline_core::TransportPolicy::Http3,
+            ..Profile::default()
+        };
+        profile.endpoint.selection = voidline_core::EndpointSelection::Custom;
+        profile.endpoint.ipv4 = std::net::Ipv4Addr::LOCALHOST;
+        warmup.start(&profile, identity(), cache.path(), network.clone());
+        assert!(
+            tokio::time::timeout(Duration::from_secs(180), network.1.notified())
+                .await
+                .is_err()
+        );
+        network.0.send_replace(PhysicalNetworkSnapshot {
+            generation: 2,
+            availability: PhysicalNetworkAvailability::Online {
+                ipv4: true,
+                ipv6: false,
+            },
+        });
+        tokio::time::timeout(Duration::from_secs(1), network.1.notified())
+            .await
+            .unwrap();
+        warmup.stop().await;
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn smart_and_manual_switch_countries_without_restarting_or_owning_tor() {
+        let dir = tempfile::tempdir().unwrap();
+        let cache = dir.path();
+        let warmup = Arc::new(TorWarmup::default());
+        let mut profile = Profile::default();
+        let mut tls = identity();
+        let lifetime = CancellationToken::new();
+        let (tx, state) = watch::channel(State::Starting);
+        let cancel = lifetime.clone();
+        let task = tokio::spawn(cancel.cancelled_owned());
+        *warmup.worker.lock().unwrap() = Some(Worker {
+            profile: private_profile(&profile),
+            identity: tls.clone(),
+            cancel: lifetime.clone().drop_guard(),
+            task,
+            state,
+        });
+        let deadline = Instant::now() + Duration::from_secs(30);
+        {
+            let waiter = CancellationToken::new();
+            let pending = warmup.session(&profile, &tls, &waiter, deadline);
+            tokio::pin!(pending);
+            assert!(futures::poll!(&mut pending).is_pending());
+            waiter.cancel();
+            assert!(matches!(pending.await, Err(TransportError::TunnelClosed)));
+            assert!(
+                warmup
+                    .session(&profile, &tls, &CancellationToken::new(), Instant::now())
+                    .await
+                    .is_err()
+            );
+            assert!(!lifetime.is_cancelled());
+        }
+
+        let (streams, mut opened) = tokio::sync::mpsc::unbounded_channel();
+        tx.send_replace(State::Ready(TorSession::recording(
+            lifetime.child_token(),
+            streams,
+        )));
+        let store = CatalogueStore::new(cache);
+        let protector = crate::socket::noop_socket_protector();
+        let mut prefs = Vec::new();
+        for (country, smart) in [("JP", true), ("DE", false), ("JP", false)] {
+            let (summary, prepared) = tor_selection(Some(country), Some(cache.to_owned())).unwrap();
+            profile.exit_region = Some(Box::new(ExitRegionSettings {
+                country: if smart { country.into() } else { String::new() },
+                enabled: true,
+                direct: false,
+                node: None,
+                custom: (!smart).then(|| ChainExitSettings {
+                    enabled: true,
+                    source: ChainSource::Tor,
+                    tor_country: Some(country.into()),
+                    ..Default::default()
+                }),
+                helper_source: smart.then_some(RegionHelperSource::Tor),
+            }));
+            warmup.start(&profile, tls.clone(), cache, protector.clone());
+            tls.bind_exit_region(
+                &profile,
+                cache,
+                (!smart).then(|| (summary, prepared.clone())),
+            )
+            .unwrap();
+            tls.bind_smart_tor();
+            tls.bind_tor_warmup(&warmup);
+            // Go through the public scheduler too. Neither a Smart race nor
+            // a manual stop may hold onto the application client's lifetime.
+            let cancel = CancellationToken::new();
+            let telemetry =
+                ConnectionTelemetry::default().with_startup_cancellation(cancel.clone());
+            let dial = super::super::connect(&profile, &tls, protector.clone(), &telemetry);
+            let observe = async {
+                let request = opened.recv().await.unwrap();
+                cancel.cancel();
+                request
+            };
+            let (result, request) = tokio::time::timeout(Duration::from_secs(5), async {
+                tokio::join!(dial, observe)
+            })
+            .await
+            .unwrap();
+            assert!(result.is_err());
+            assert!(request.contains(country));
+            assert!(!lifetime.is_cancelled());
+            let mut selection = Selection {
+                settings: profile.active_region().unwrap(),
+                manual: Some(&prepared),
+                store: &store,
+                candidates: None,
+                tor_retry: false,
+                wrong: Default::default(),
+            };
+            let attempt = Attempt {
+                profile: &profile,
+                identity: &tls,
+                protector: protector.clone(),
+                telemetry: &ConnectionTelemetry::default(),
+                generation: None,
+                cancel: CancellationToken::new(),
+                deadline,
+                source: "tor",
+            };
+            let mut dial = Box::pin(attempt.run(&mut selection));
+            assert!(futures::poll!(&mut dial).is_pending());
+            let requested = opened
+                .try_recv()
+                .expect("warm client must be used immediately");
+            assert!(requested.contains(country));
+            prefs.push(requested);
+            attempt.cancel.cancel();
+            assert!(dial.await.is_err());
+            assert!(!lifetime.is_cancelled());
+            let retry = Attempt {
+                cancel: CancellationToken::new(),
+                ..attempt
+            };
+            let mut dial = Box::pin(retry.run(&mut selection));
+            assert!(futures::poll!(&mut dial).is_pending());
+            let fresh = opened.try_recv().unwrap();
+            assert!(fresh.contains(country));
+            assert_ne!(&fresh, prefs.last().unwrap());
+            retry.cancel.cancel();
+            assert!(dial.await.is_err());
+        }
+        assert_eq!(prefs[0], prefs[2]);
+        assert_ne!(prefs[0], prefs[1]);
+
+        let token = CancellationToken::new();
+        assert!(
+            warmup
+                .session(&profile, &identity(), &token, deadline)
+                .await
+                .unwrap()
+                .is_none()
+        );
+        let mut other = profile.clone();
+        other.id = uuid::Uuid::new_v4();
+        assert!(
+            warmup
+                .session(&other, &tls, &token, deadline)
+                .await
+                .unwrap()
+                .is_none()
+        );
+        tx.send_replace(State::Backoff);
+        assert!(
+            warmup
+                .session(&profile, &tls, &token, deadline)
+                .await
+                .unwrap()
+                .is_none()
+        );
+        warmup.stop().await;
+        assert!(lifetime.is_cancelled());
+        assert!(
+            warmup
+                .session(&profile, &tls, &token, deadline)
+                .await
+                .unwrap()
+                .is_none()
+        );
+    }
+}

@@ -35,6 +35,7 @@ class DesktopEngineClient
         DesktopPerAppSessionClient,
         StartupProfileClient,
         VpnGateClient,
+        TorWarmupClient,
         ChainProfileClient,
         WarpWireguardClient,
         ProtonVpnClient,
@@ -545,6 +546,14 @@ class DesktopEngineClient
       (ControlPayloadWriter()..boolean(1, cancel)).takeBytes(),
     );
   });
+  @override
+  Future<void> setTorWarmup(bool enabled) => _serialized(() async {
+    await _request(
+      63,
+      (ControlPayloadWriter()..boolean(1, enabled)).takeBytes(),
+    );
+  });
+
   @override
   Future<void> vpnGateNode(VpnGateNodeRequest request) => _serialized(() async {
     await _request(

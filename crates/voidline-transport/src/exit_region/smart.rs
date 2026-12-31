@@ -16,7 +16,9 @@ enum Source {
         std::vec::IntoIter<crate::proton_vpn::regions::Candidate>,
     ),
     Gate(Option<std::vec::IntoIter<ServerSummary>>),
-    Tor(String),
+    Tor {
+        retry: bool,
+    },
 }
 
 impl Source {
@@ -27,14 +29,14 @@ impl Source {
             #[cfg(feature = "wireguard")]
             Self::Proton(..) => "proton",
             Self::Gate(_) => "vpngate",
-            Self::Tor(_) => "tor",
+            Self::Tor { .. } => "tor",
         }
     }
 
     /// A Tor bootstrap and strict-country circuit need the whole round budget
     /// rather than the short per-attempt slice used by direct helpers.
     fn attempt_slice(&self) -> Option<Duration> {
-        matches!(self, Self::Tor(_)).then_some(ROUND_LIMIT)
+        matches!(self, Self::Tor { .. }).then_some(ROUND_LIMIT)
     }
 }
 
@@ -110,7 +112,7 @@ pub(super) async fn connect(
         sources.insert(0, Source::Preset(region));
     }
     if allow_tor && *tor && !wrong.contains("tor") && !settings.country.is_empty() {
-        sources.push(Source::Tor(settings.country.clone()));
+        sources.push(Source::Tor { retry: false });
     }
     telemetry.region_sources(sources.iter().map(Source::kind).collect());
     if sources.is_empty() {
@@ -185,6 +187,7 @@ async fn dial(
         store,
         manual: None,
         candidates: None,
+        tor_retry: false,
         wrong: wrong.clone(),
     };
     let opened_by = |result: Admission, helper: Option<String>| {
@@ -203,9 +206,10 @@ async fn dial(
             let next = (nodes.len() > 0).then_some(Source::Gate(Some(nodes)));
             (next, opened_by(result, node))
         }
-        Source::Tor(country) => {
+        Source::Tor { retry } => {
+            selection.tor_retry = retry;
             let Ok((_, prepared)) = voidline_core::chain_exit::tor_selection(
-                Some(&country),
+                Some(&settings.country),
                 Some(cache_dir.to_path_buf()),
             ) else {
                 return (None, Err(RegionError::HelperUnavailable.into()));
@@ -214,7 +218,7 @@ async fn dial(
             let result = Box::pin(attempt.run(&mut selection)).await;
             // A fast transient Tor failure may leave time and slots in the same
             // round; retry with the remaining budget instead of ending at once.
-            let retry = result.is_err().then_some(Source::Tor(country));
+            let retry = result.is_err().then_some(Source::Tor { retry: true });
             (retry, opened_by(result, Some("tor".into())))
         }
         #[cfg(feature = "wireguard")]

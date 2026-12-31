@@ -4,6 +4,45 @@ use crate::{ControlService, ControlServiceError};
 use voidline_transport::InternalNetwork;
 
 impl ControlService {
+    /// This private WARP has no TUN, proxy listeners or system proxy. It must
+    /// survive the cancellation token of the currently displayed connection.
+    pub(super) async fn set_tor_warmup(&self, enabled: bool) -> Result<(), ControlServiceError> {
+        let _mutation = self.mutation_lock.lock().await;
+        if !enabled {
+            self.tor_warmup.stop().await;
+            return Ok(());
+        }
+        let start = async {
+            let id = self
+                .config
+                .read()
+                .await
+                .active_profile_id
+                .ok_or(ControlServiceError::InvalidStoredIdentity)?;
+            self.ensure_identity_committed(id).await?;
+            let profile = self.profile_for_startup(id).await?;
+            let identity = self.load_diagnostic_tls_identity(id).await?;
+            let idle = self.data_plane.lock().await.is_none();
+            if idle && !self.disconnected_service_egress().await? {
+                return Err(ControlServiceError::InvalidRequest(
+                    "WARP unavailable".into(),
+                ));
+            }
+            self.tor_warmup.start(
+                &profile,
+                identity,
+                &self.cache_dir,
+                crate::proxy_network::socket_protector(),
+            );
+            Ok(())
+        }
+        .await;
+        if start.is_err() {
+            self.tor_warmup.stop().await;
+        }
+        start
+    }
+
     /// An active network is always borrowed. On macOS even a runtime without
     /// usable network handles can still own the VPN or a replacement.
     pub(super) async fn service_networks(

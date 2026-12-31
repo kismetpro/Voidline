@@ -980,6 +980,27 @@ class VpnControlClientTest {
     }
 
     @Test
+    fun torWarmupRetainsServiceAcrossDisconnectAndReplaysAfterRebinding() {
+        client.setTorWarmup(true)
+        assertTrue(client.creatingBindingForTest())
+        val endpoint = RecordingEndpoint()
+        client.attachEndpointForTest(endpoint)
+        assertEquals(VoidlineVpnService.MSG_TOR_WARMUP, endpoint.messages.single().what)
+        assertEquals(true, endpoint.messages.single().extras?.get("enabled"))
+        client.requestDisconnect(RecordingResult())
+        client.deliverSnapshotReply(endpoint.messages.last().requestId, null, null, mapOf("phase" to "disconnected"))
+        client.setUiVisible(false)
+        assertTrue(client.creatingBindingForTest())
+        client.detachEndpointForTest()
+        val replacement = RecordingEndpoint()
+        client.attachEndpointForTest(replacement)
+        assertEquals(true, replacement.messages.single().extras?.get("enabled"))
+        client.setTorWarmup(false)
+        assertEquals(false, replacement.messages.last().extras?.get("enabled"))
+        assertFalse(client.creatingBindingForTest())
+    }
+
+    @Test
     fun localeUpdateIsRetainedUntilTheVpnProcessIsReachable() {
         client.updateLocale("ja")
         val endpoint = RecordingEndpoint()

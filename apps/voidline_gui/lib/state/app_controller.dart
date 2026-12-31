@@ -793,6 +793,8 @@ class AppController extends ChangeNotifier {
   bool profileIdentitiesLoading = false;
   int _activeOperations = 0;
   bool updateChecksEnabled = true;
+  bool torWarmupEnabled = true;
+  Record? _torWarmupTarget;
   bool dynamicColorEnabled = true;
   bool startOnBoot = false;
   bool startOnBootBusy = false;
@@ -923,6 +925,7 @@ class AppController extends ChangeNotifier {
         return;
       }
       await service.restartMacosEngineAfterCleanup();
+      _torWarmupTarget = null;
       _macosServiceRestartNeeded = false;
     } finally {
       await _subscribeToSnapshotEvents();
@@ -1479,6 +1482,7 @@ class AppController extends ChangeNotifier {
                   sharedNetwork.endpointSubscriptionId == null,
             )
           : stored;
+      unawaited(_syncTorWarmup());
     }
     _notifyListeners();
   }
@@ -1518,6 +1522,7 @@ class AppController extends ChangeNotifier {
         _preferences?.getBool('onboarding_terms_accepted') ?? false;
     onboardingStep = (_preferences?.getInt('onboarding_step') ?? 0).clamp(0, 3);
     _onboardingProfileId = _preferences?.getString('onboarding_profile_id');
+    torWarmupEnabled = _preferences?.getBool('tor_warmup_enabled') ?? true;
     updateChecksEnabled =
         _preferences?.getBool('update_checks_enabled') ?? true;
     dynamicColorEnabled =
@@ -1672,6 +1677,7 @@ class AppController extends ChangeNotifier {
       }
       _bootstrapRetryTimer?.cancel();
       _bootstrapRetryTimer = null;
+      unawaited(_syncTorWarmup());
       unawaited(maintainAdsRules());
       if (!_startupAutoConnectChecked) {
         _startupAutoConnectChecked = true;
@@ -1885,6 +1891,7 @@ class AppController extends ChangeNotifier {
     }
     if (value != null) {
       engineCapabilities = value;
+      unawaited(_syncTorWarmup());
       _notifyListeners();
     } else if (_desktopPerAppRevision != null) {
       // Keep the editor reachable for retry, but retire its write authority.
@@ -2059,6 +2066,7 @@ class AppController extends ChangeNotifier {
               );
             }
             onboardingComplete = true;
+            unawaited(_syncTorWarmup());
             _onboardingPollTimer?.cancel();
           }, affectsConnection: false) &&
           onboardingComplete;
@@ -2973,6 +2981,8 @@ class AppController extends ChangeNotifier {
           .where((entry) => entry.value.provider == IdentityProvider.zeroTrust)
           .map((entry) => entry.key),
     );
+    // A credential replacement can retain the account ID and endpoint.
+    if (initialized) unawaited(_syncTorWarmup(force: true));
   }
 
   /// Whether the scene library has no room for the scene a Consumer
@@ -3580,6 +3590,8 @@ class AppController extends ChangeNotifier {
           _onboardingSubmissionToken = null;
           _onboardingPollTimer?.cancel();
           updateChecksEnabled = true;
+          torWarmupEnabled = true;
+          _torWarmupTarget = null;
           dynamicColorEnabled = true;
           hideFromRecents = false;
           hideFromRecentsKnown = true;
@@ -3974,6 +3986,55 @@ class AppController extends ChangeNotifier {
   Future<bool> setLocale(LocalePreference value) => _saveAppPreference(
     (preferences) => preferences.setString('locale', value.name),
     () => localePreference = value,
+  );
+
+  // The preference lives on this device. A country change can use the same
+  // Arti client, while changing accounts or WARP endpoints needs a new one.
+  Future<void> _syncTorWarmup({bool force = false}) async {
+    final engine = _engine;
+    if (_disposed ||
+        _clearing ||
+        _exitCleanup != null ||
+        !_profilesLoaded ||
+        !onboardingComplete ||
+        engine is! TorWarmupClient ||
+        engineCapabilities?.chainTor != true) {
+      return;
+    }
+    final p = activeProfile;
+    final enabled =
+        torWarmupEnabled && identityState(p.id) == ProfileIdentityState.ready;
+    final target = (
+      enabled,
+      p.id,
+      p.transport,
+      p.ipPolicy,
+      p.tlsFingerprint,
+      p.endpointSelection,
+      p.endpointPresetRegion,
+      p.endpointSubscriptionId,
+      p.endpointIpv4,
+      p.endpointIpv6,
+      p.endpointPort,
+      p.sni,
+    );
+    if (!force && target == _torWarmupTarget) return;
+    if (!enabled && _torWarmupTarget == null && !force) return;
+    _torWarmupTarget = target;
+    try {
+      await (engine as TorWarmupClient).setTorWarmup(enabled);
+    } on Object {
+      // Optional acceleration must not block startup or ordinary VPN use.
+      if (_torWarmupTarget == target) _torWarmupTarget = null;
+    }
+  }
+
+  Future<bool> setTorWarmup(bool value) => _saveAppPreference(
+    (preferences) => preferences.setBool('tor_warmup_enabled', value),
+    () {
+      torWarmupEnabled = value;
+      unawaited(_syncTorWarmup(force: true));
+    },
   );
 
   Future<bool> setUpdateChecks(bool value) => _saveAppPreference(
@@ -4818,6 +4879,7 @@ class AppController extends ChangeNotifier {
     quality.setObservationVisible(visible && _observationVisible);
     diagnostics.setObservationVisible(visible && _observationVisible);
     if (visible && initialized) {
+      unawaited(_syncTorWarmup());
       _checkForUpdatesIfDue();
       // Retire a pre-hide status reply. The request owner retries after that
       // reply settles, so visibility never adds concurrent control requests.
@@ -4949,6 +5011,7 @@ class AppController extends ChangeNotifier {
     if (!_pollAndroidStop) _stopPolling();
     diagnostics.handleEngineEvent(event);
     if (wasDegraded) {
+      unawaited(_syncTorWarmup(force: true));
       unawaited(diagnostics.restore(silent: true));
     }
     final handledGeoProgress = event.geoProgress != null && _geoOperationActive;
@@ -4972,6 +5035,7 @@ class AppController extends ChangeNotifier {
         event.capabilities != null && event.capabilities != engineCapabilities;
     if (handledCapabilities) {
       engineCapabilities = event.capabilities;
+      unawaited(_syncTorWarmup());
     }
     if (event.networkSettings != null) {
       networkSettings.accept(event.networkSettings!);

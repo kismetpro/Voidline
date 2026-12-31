@@ -7,8 +7,10 @@ mod probe;
 mod race;
 mod relay;
 mod smart;
+mod warmup;
 pub(crate) use race::terminal as terminal_failure;
 pub(crate) use smart::Endpoints;
+pub use warmup::TorWarmup;
 #[cfg(test)]
 mod tests;
 use relay::Helper;
@@ -62,6 +64,7 @@ pub(crate) struct RegionSelection {
     cache_dir: PathBuf,
     /// Engine opted this Smart intent into Tor country helpers.
     tor: bool,
+    warmup: Option<std::sync::Weak<TorWarmup>>,
     manual: Option<Box<PreparedProfile>>,
     #[cfg(feature = "wireguard")]
     accounts: Option<crate::proton_vpn::regions::Accounts>,
@@ -161,6 +164,7 @@ impl MasqueTlsIdentity {
                 store: CatalogueStore::new(cache_dir),
                 cache_dir: cache_dir.to_path_buf(),
                 tor: false,
+                warmup: None,
                 manual,
                 #[cfg(feature = "wireguard")]
                 accounts: None,
@@ -177,6 +181,14 @@ impl MasqueTlsIdentity {
             && selection.settings.automatic()
         {
             selection.tor = true;
+        }
+    }
+
+    /// Both manual and Smart Tor helpers can borrow the application session.
+    pub fn bind_tor_warmup(&mut self, warmup: &Arc<TorWarmup>) {
+        if let Some(RegionRoute::Selection(selection)) = self.region.as_mut().and_then(Arc::get_mut)
+        {
+            selection.warmup = Some(Arc::downgrade(warmup));
         }
     }
 
@@ -218,6 +230,7 @@ struct Selection<'a> {
     store: &'a CatalogueStore,
     manual: Option<&'a PreparedProfile>,
     candidates: Option<std::vec::IntoIter<ServerSummary>>,
+    tor_retry: bool,
     /// Nodes that led to another country.
     wrong: std::collections::HashSet<String>,
 }
@@ -225,13 +238,12 @@ struct Selection<'a> {
 impl Selection<'_> {
     async fn prepare(
         &mut self,
-        network: Option<&InternalNetwork>,
+        network: &InternalNetwork,
         cancel: &CancellationToken,
     ) -> Result<PreparedProfile, RegionError> {
         if let Some(profile) = self.manual {
             return Ok(profile.clone());
         }
-        let network = network.ok_or(RegionError::HelperUnavailable)?;
         let downloader = DirectoryDownloader::new(self.store.clone());
         let primary: Arc<dyn CatalogueHttp> = Arc::new(network.clone());
         let mirror = Catalogue(network.clone());
@@ -419,6 +431,7 @@ async fn connect_round(
             store,
             manual: manual.as_deref(),
             candidates: None,
+            tor_retry: false,
             wrong: Default::default(),
         };
         let mut round = Round::new(false, 0);
@@ -509,43 +522,61 @@ async fn connect_round(
     }
 }
 
+fn private_profile(profile: &Profile) -> Profile {
+    let mut private = crate::DataPlaneRuntime::headless_profile(profile);
+    private.data_plane = DataPlaneMode::ConnectIp;
+    private.exit_region = None;
+    // This private carrier reaches a helper, not the application exit.
+    private.warp_ipv4_only = false;
+    private.mesh_inbound = false;
+    private.private_network = Default::default();
+    private.mtu = crate::chain_mss::WARP_MTU;
+    private.proxy.dns_mode = voidline_core::ProxyDnsMode::Remote;
+    private
+}
+
 impl Attempt<'_> {
     fn private_profile(&self) -> Profile {
-        let mut private = crate::DataPlaneRuntime::headless_profile(self.profile);
-        private.exit_region = None;
-        // This private carrier reaches a helper, not the application exit.
-        private.warp_ipv4_only = false;
-        private.mesh_inbound = false;
-        private.private_network = Default::default();
-        private.mtu = crate::chain_mss::WARP_MTU;
-        private.proxy.dns_mode = voidline_core::ProxyDnsMode::Remote;
-        private
+        private_profile(self.profile)
     }
 
     async fn run(&self, selection: &mut Selection<'_>) -> Admission {
         let private = self.private_profile();
         let mut underlay = None;
-        let direct_tor = selection.settings.direct
-            && (selection
-                .settings
-                .custom
-                .as_ref()
-                .is_some_and(|c| c.source == voidline_core::chain_exit::ChainSource::Tor)
-                || selection
-                    .manual
-                    .and_then(|p| p.custom.as_deref())
-                    .is_some_and(|profile| {
-                        matches!(profile, voidline_core::chain_exit::ValidatedProfile::Tor(_))
-                    }));
-        let network = if direct_tor {
-            None
-        } else if selection.settings.direct {
-            Some(direct::network(
+        if let Some(prepared) = selection.manual
+            && let Some(voidline_core::chain_exit::ValidatedProfile::Tor(tor)) =
+                prepared.custom.as_deref()
+        {
+            if selection.settings.direct {
+                return Err(RegionError::MissingHelper.into());
+            }
+            if let Some(RegionRoute::Selection(intent)) = self.identity.region.as_deref()
+                && let Some(warmup) = intent.warmup.as_ref().and_then(std::sync::Weak::upgrade)
+                && let Some(session) = warmup
+                    .session(self.profile, self.identity, &self.cancel, self.deadline)
+                    .await?
+            {
+                // A retry can come from the outer Smart or manual loop after
+                // the previous stream connected but its H3 migration failed.
+                let retry = std::mem::replace(&mut selection.tor_retry, true);
+                return Box::pin(self.dial_via_tor(
+                    tor.country.as_deref(),
+                    retry,
+                    prepared,
+                    &private,
+                    session,
+                ))
+                .await
+                .map(|connection| self.admit(connection));
+            }
+        }
+        let network = if selection.settings.direct {
+            direct::network(
                 self.profile,
                 selection.manual.ok_or(RegionError::MissingHelper)?,
                 self.protector.clone(),
                 self.cancel.clone(),
-            )?)
+            )?
         } else {
             let runtime = Box::pin(MasqueRuntime::start_with_geo_policy_and_telemetry(
                 &private,
@@ -558,12 +589,9 @@ impl Attempt<'_> {
             .await?;
             let network = runtime.internal_network();
             underlay = Some(runtime);
-            Some(network)
+            network
         };
-        let permission = network
-            .as_ref()
-            .and_then(|network| network.direct_helper.as_ref())
-            .map(|a| a.permission.clone());
+        let permission = network.direct_helper.as_ref().map(|a| a.permission.clone());
         let result = self.dial_via_helper(selection, &private, network).await;
         if let Some(mut underlay) = underlay {
             underlay.shutdown().await;
@@ -591,19 +619,37 @@ impl Attempt<'_> {
         &self,
         selection: &mut Selection<'_>,
         private: &Profile,
-        network: Option<InternalNetwork>,
+        network: InternalNetwork,
     ) -> DialResult {
-        let mut prepared = Box::pin(selection.prepare(network.as_ref(), &self.cancel)).await?;
+        let mut prepared = Box::pin(selection.prepare(&network, &self.cancel)).await?;
         if self.cancel.is_cancelled() {
             return Err(TransportError::TunnelClosed);
         }
         if let Some(voidline_core::chain_exit::ValidatedProfile::Tor(tor)) =
             prepared.custom.as_deref()
         {
-            let country = tor.country.clone();
-            return Box::pin(self.dial_via_tor(country, &prepared, private, network)).await;
+            let cache_dir = prepared
+                .tor_cache_dir
+                .as_deref()
+                .ok_or(RegionError::HelperUnavailable)?;
+            let session = crate::tor_exit::TorSession::start(
+                cache_dir,
+                None,
+                Some(network),
+                &self.cancel,
+                self.deadline,
+            )
+            .await
+            .map_err(|_| RegionError::HelperUnavailable)?;
+            return Box::pin(self.dial_via_tor(
+                tor.country.as_deref(),
+                false,
+                &prepared,
+                private,
+                session,
+            ))
+            .await;
         }
-        let network = network.ok_or(RegionError::MissingHelper)?;
         if let Some(voidline_core::chain_exit::ValidatedProfile::Proxy(_)) =
             prepared.custom.as_deref()
         {
@@ -681,26 +727,13 @@ impl Attempt<'_> {
 
     async fn dial_via_tor(
         &self,
-        country: Option<String>,
+        country: Option<&str>,
+        retry: bool,
         prepared: &PreparedProfile,
         private: &Profile,
-        network: Option<InternalNetwork>,
+        session: Arc<crate::tor_exit::TorSession>,
     ) -> DialResult {
-        let cache_dir = prepared
-            .tor_cache_dir
-            .as_deref()
-            .ok_or(RegionError::HelperUnavailable)?;
-        let session = crate::tor_exit::TorSession::start(
-            cache_dir,
-            country.as_deref(),
-            network,
-            &self.cancel,
-            self.deadline,
-        )
-        .await
-        .map_err(|_| TransportError::from(RegionError::HelperUnavailable))?;
         let endpoint = private.endpoint.ipv4_socket();
-        let host = endpoint.ip().to_string();
         let identity = self
             .identity
             .on_route(None)
@@ -718,7 +751,13 @@ impl Attempt<'_> {
                     }
                     let connected = async {
                         let stream = session
-                            .connect_fresh(&host, endpoint.port(), self.deadline, &self.cancel)
+                            .connect_region(
+                                country,
+                                retry || attempts > 1,
+                                endpoint,
+                                self.deadline,
+                                &self.cancel,
+                            )
                             .await
                             .map_err(|_| TransportError::from(RegionError::HelperUnavailable))?;
                         let stream =

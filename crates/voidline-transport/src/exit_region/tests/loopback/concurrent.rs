@@ -164,6 +164,7 @@ async fn the_first_of_three_migrations_wins_and_the_others_release_their_sockets
                                 store: &store,
                                 manual: Some(&prepared),
                                 candidates: None,
+                                tor_retry: false,
                                 wrong: Default::default(),
                             };
                             Box::pin(attempt.run(&mut selection)).await

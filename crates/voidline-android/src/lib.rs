@@ -81,6 +81,7 @@ mod exit_probe_task;
 mod proton_vpn;
 #[cfg(any(test, target_os = "android"))]
 mod runtime_routing;
+mod tor_warmup;
 #[cfg(feature = "wireguard")]
 mod warp_wireguard;
 
@@ -3205,6 +3206,7 @@ struct AndroidSocketProtector {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum AndroidSocketRoutePolicy {
     Vpn,
+    TorWarmup,
     Proxy,
 }
 
@@ -3298,7 +3300,11 @@ impl AndroidSocketProtector {
                 environment
                     .call_method(
                         &self.service,
-                        jni_str!("bindSocketToUnderlyingGeneration"),
+                        if self.policy == AndroidSocketRoutePolicy::TorWarmup {
+                            jni_str!("bindTorSocketToUnderlyingGeneration")
+                        } else {
+                            jni_str!("bindSocketToUnderlyingGeneration")
+                        },
                         jni_sig!("(IJZ)I"),
                         &[
                             JValue::Int(descriptor),
@@ -4476,6 +4482,7 @@ fn cancel_engine() {
 }
 
 fn notify_network_changed(generation: u64) {
+    tor_warmup::network_changed(generation);
     endpoint_subscriptions::signal_cancel();
     vpngate::signal_cancel();
     #[cfg(target_os = "android")]

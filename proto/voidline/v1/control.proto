@@ -1596,6 +1596,11 @@ message PerAppRuntimeStatus {
   uint32 direct_app_limit = 6;
 }
 
+// The GUI persists this device preference. No credentials cross the wire.
+message SetTorWarmupRequest {
+  bool enabled = 1;
+}
+
 message ControlRequest {
   string request_id = 1;
   // 19 was PauseCaptivePortalRequest (removed).
@@ -1653,6 +1658,7 @@ message ControlRequest {
     GetPerAppRuntimeRequest get_per_app_runtime = 60;
     SetPerAppRuntimeRequest set_per_app_runtime = 61;
     TunnelHostRequest tunnel_host = 62;
+    SetTorWarmupRequest set_tor_warmup = 63;
   }
 }
 

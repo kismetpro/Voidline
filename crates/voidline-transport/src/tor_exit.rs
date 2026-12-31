@@ -33,7 +33,7 @@ use voidline_core::chain_exit::ValidatedProfile;
 use voidline_core::vpngate::{GateFailure, GateStage, GateStatus, PreparedProfile};
 
 const TOR_CONNECT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
-const TOR_BOOTSTRAP_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(150);
+pub(crate) const TOR_BOOTSTRAP_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(150);
 const TOR_STREAM_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
 const TOR_CIRCUIT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(90);
 
@@ -248,6 +248,35 @@ fn prepare_directories(cache_dir: &Path) -> Result<(PathBuf, PathBuf), TorError>
 }
 
 impl TorSession {
+    #[cfg(test)]
+    pub(crate) fn recording(
+        cancellation: CancellationToken,
+        streams: tokio::sync::mpsc::UnboundedSender<String>,
+    ) -> Arc<Self> {
+        struct Recorder(tokio::sync::mpsc::UnboundedSender<String>);
+
+        #[async_trait]
+        impl TorClientApi for Recorder {
+            async fn connect(
+                &self,
+                _: &str,
+                _: u16,
+                prefs: &StreamPrefs,
+            ) -> Result<arti_client::DataStream, arti_client::Error> {
+                self.0.send(format!("{prefs:?}")).unwrap();
+                std::future::pending().await
+            }
+            fn set_dormant(&self, _: arti_client::DormantMode) {}
+        }
+        Arc::new(Self {
+            country_exits: 1,
+            client: Box::new(Recorder(streams)),
+            prefs: tor_prefs(None).unwrap(),
+            cancellation,
+            _lock: StdMutex::new(None),
+        })
+    }
+
     /// Bootstrap one Arti client using the optional WARP underlay. The
     /// returned session stays bound to its cache directory until dropped.
     pub(crate) async fn start(
@@ -258,18 +287,7 @@ impl TorSession {
         deadline: Instant,
     ) -> Result<Arc<Self>, TorError> {
         let _ = crate::rustls_provider::ring_provider().install_default();
-        let mut prefs = StreamPrefs::new();
-        prefs.ipv4_preferred();
-        prefs.optimistic();
-        if let Some(country) = country {
-            let code =
-                arti_client::CountryCode::from_str(country).map_err(|_| TorError::Configuration)?;
-            let code_text: &str = code.as_ref();
-            if code_text != country {
-                return Err(TorError::Configuration);
-            }
-            prefs.exit_country(code);
-        }
+        let prefs = tor_prefs(country).map_err(|_| TorError::Configuration)?;
         let (state, cache) = prepare_directories(cache_dir)?;
         let mut builder =
             arti_client::config::TorClientConfigBuilder::from_directories(state, cache);
@@ -381,19 +399,28 @@ impl TorSession {
             .await
     }
 
-    /// Open one helper stream on a fresh Tor circuit. A retry after a
-    /// transient failure must not reuse the broken exit circuit.
-    pub(crate) async fn connect_fresh(
+    /// Each region request carries its own country. Arti can reuse a suitable
+    /// circuit on the first attempt, but a failed carrier needs a fresh one.
+    pub(crate) async fn connect_region(
         &self,
-        host: &str,
-        port: u16,
+        country: Option<&str>,
+        fresh: bool,
+        endpoint: SocketAddr,
         deadline: Instant,
         cancel: &CancellationToken,
     ) -> Result<arti_client::DataStream, DialError> {
-        let mut prefs = self.prefs.clone();
-        prefs.new_isolation_group();
-        self.connect_with_prefs(host, port, &prefs, deadline, cancel)
-            .await
+        let mut prefs = tor_prefs(country)?;
+        if fresh {
+            prefs.new_isolation_group();
+        }
+        self.connect_with_prefs(
+            &endpoint.ip().to_string(),
+            endpoint.port(),
+            &prefs,
+            deadline,
+            cancel,
+        )
+        .await
     }
 }
 
@@ -456,7 +483,6 @@ impl TorExitDialer {
             .tor_cache_dir
             .as_deref()
             .ok_or(DialError::InvalidTarget)?;
-        let _ = tor_prefs(config.country.as_deref())?;
         let status = status.unwrap_or_else(|| watch::channel(GateStatus::default()).0);
         status.send_modify(|s| {
             crate::vpngate::node_progress(

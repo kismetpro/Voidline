@@ -194,6 +194,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ]),
       group(strings.get('connection_protection_group'), [
         if (!desktop) autoConnect,
+        if (controller.engineCapabilities?.chainTor == true)
+          setting(
+            ['tor_warmup', 'tor_warmup_help'],
+            ContentSection(
+              padding: RowInsets.tile,
+              child: SwitchListTile(
+                key: const ValueKey('settings-tor-warmup'),
+                contentPadding: EdgeInsets.zero,
+                secondary: const RowLeadingIcon(LucideIcons.globe),
+                title: Text(strings.get('tor_warmup')),
+                subtitle: Text(strings.get('tor_warmup_help')),
+                value: controller.torWarmupEnabled,
+                onChanged: (value) =>
+                    _savePreference(controller.setTorWarmup(value)),
+              ),
+            ),
+          ),
         setting(
           [
             'kill_switch',

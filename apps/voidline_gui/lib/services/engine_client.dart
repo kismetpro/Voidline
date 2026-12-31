@@ -487,6 +487,10 @@ abstract interface class AdsRulesClient {
   Future<List<GeoRulesUpdateResult>> updateAdsRules();
 }
 
+abstract interface class TorWarmupClient {
+  Future<void> setTorWarmup(bool enabled);
+}
+
 abstract interface class VpnGateClient {
   Future<VpnGateDirectory> listVpnGate({
     String? countryCode,
@@ -620,6 +624,7 @@ class MethodChannelEngineClient
     implements
         EngineClient,
         VpnGateClient,
+        TorWarmupClient,
         ChainProfileClient,
         WarpWireguardClient,
         ProtonVpnClient,
@@ -905,6 +910,11 @@ class MethodChannelEngineClient
   @override
   Future<void> refreshVpnGate({bool cancel = false}) async {
     await _invoke<Object?>('refreshVpnGate', {'cancel': cancel});
+  }
+
+  @override
+  Future<void> setTorWarmup(bool enabled) async {
+    await _invoke<Object?>('setTorWarmup', {'enabled': enabled});
   }
 
   @override
