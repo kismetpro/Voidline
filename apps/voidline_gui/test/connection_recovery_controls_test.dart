@@ -29,6 +29,7 @@ class _RecoveryControlsEngine extends FakeEngineClient {
   Completer<EngineSnapshot>? pendingSnapshot;
   int disconnectCalls = 0;
   int retryCalls = 0;
+  int statusReads = 0;
 
   @override
   bool get supportsSnapshotEvents => true;
@@ -45,6 +46,7 @@ class _RecoveryControlsEngine extends FakeEngineClient {
 
   @override
   Future<EngineSnapshot> snapshot() async {
+    statusReads++;
     final pending = pendingSnapshot;
     if (pending != null) return pending.future;
     final reply = snapshotReply;
@@ -1201,6 +1203,54 @@ void main() {
       expect(app.lastError, isNull);
     },
   );
+
+  for (final outcome in ['idle', 'active', 'timeout', 'newer failure']) {
+    test('lost Stop receipt checks status once ($outcome)', () async {
+      const active = EngineSnapshot(phase: ConnectionPhase.connected);
+      const failure = EngineSnapshot(
+        phase: ConnectionPhase.error,
+        errorCode: 'DISCONNECT_CLEANUP_FAILED',
+      );
+      final engine = _RecoveryControlsEngine()
+        ..snapshotReply = active
+        ..disconnectError = const EngineException('ENGINE_IPC_TIMEOUT', 'lost');
+      final app = await engine.openController();
+      final pending = engine.pendingSnapshot = Completer<EngineSnapshot>();
+      final reads = engine.statusReads;
+      final stop = app.disconnect();
+      await Future<void>.delayed(Duration.zero);
+      if (outcome == 'newer failure') {
+        engine.emit(failure);
+        await Future<void>.delayed(Duration.zero);
+      }
+      if (outcome == 'timeout') {
+        pending.completeError(TimeoutException('status unavailable'));
+      } else {
+        pending.complete(outcome == 'active' ? active : const EngineSnapshot());
+      }
+      await stop;
+      expect(engine.statusReads, reads + 1);
+      expect(engine.disconnectCalls, 1);
+      expect(engine.retryCalls, 0);
+      if (outcome == 'idle') {
+        expect(app.snapshot.phase, ConnectionPhase.disconnected);
+        expect(app.lastError, isNull);
+        return;
+      }
+      expect(
+        app.snapshot.errorCode,
+        outcome == 'newer failure'
+            ? 'DISCONNECT_CLEANUP_FAILED'
+            : 'DISCONNECT_CLEANUP_UNCONFIRMED',
+      );
+      expect(app.connectionActionDisconnects, isTrue);
+      engine.disconnectError = null;
+      await app.retry();
+      expect(engine.disconnectCalls, 2);
+      expect(engine.retryCalls, 0);
+      expect(engine.calls, isNot(contains('connect')));
+    });
+  }
 
   test(
     'a lost Stop reply without any new event keeps retrying proxy cleanup',

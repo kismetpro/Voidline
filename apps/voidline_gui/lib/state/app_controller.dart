@@ -2532,7 +2532,21 @@ class AppController extends ChangeNotifier {
       () async {
         _userDisconnectedThisSession = true;
         stop.dispatch();
-        await _acceptConnectionReply(stop, await _engine.disconnect());
+        final EngineSnapshot reply;
+        try {
+          reply = await _engine.disconnect();
+        } on Object catch (error) {
+          if (stop.intent != _connectionIntent) return;
+          if (!_ConnectionCommand.replyUnavailable(error) ||
+              _needsDisconnectCleanup(stop.latest)) {
+            rethrow;
+          }
+          // The command may have reached the service. A generic transport
+          // error would make the primary Retry action start a new connection.
+          await _confirmLostStop(stop);
+          return;
+        }
+        await _acceptConnectionReply(stop, reply);
         if (stop.intent != _connectionIntent) return;
         if (snapshot.phase == ConnectionPhase.disconnected &&
             !snapshot.pendingCleanup &&
@@ -2544,6 +2558,34 @@ class AppController extends ChangeNotifier {
       },
       connectionIntent: stop.intent,
       connectionCommand: stop,
+    );
+  }
+
+  Future<void> _confirmLostStop(_ConnectionCommand stop) async {
+    stop.acknowledged = true;
+    _snapshotRevision++;
+    final observations = stop.acceptedObservations;
+    EngineSnapshot? status;
+    try {
+      status = await _engine.snapshot().timeout(const Duration(seconds: 5));
+    } on Object {
+      // A newer event can still confirm the stop or report cleanup failure.
+    }
+    if (stop.intent != _connectionIntent) return;
+    if (stop.acceptedObservations != observations) {
+      status = stop.latest;
+    }
+    if (status != null &&
+        (status.phase == ConnectionPhase.disconnected ||
+            status.awaitingDisconnectCleanup ||
+            _needsDisconnectCleanup(status) ||
+            status.errorCode == 'WINDOWS_RECOVERY_BLOCKED')) {
+      snapshot = status;
+      return;
+    }
+    throw const EngineException(
+      'DISCONNECT_CLEANUP_UNCONFIRMED',
+      'The Engine did not confirm disconnection cleanup. Retry Disconnect.',
     );
   }
 
