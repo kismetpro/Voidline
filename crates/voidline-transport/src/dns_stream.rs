@@ -9,11 +9,11 @@ use tokio::sync::Semaphore;
 use tokio::time::{Instant, sleep_until};
 use tokio_util::sync::CancellationToken;
 
+use crate::l4::DNS_OPERATIONS;
 use crate::tcp::{DialError, FlowClass, TcpDialer, TcpStream, TcpTarget};
 
 const DNS_TIMEOUT: Duration = Duration::from_secs(4);
 const IDLE_TIMEOUT: Duration = Duration::from_secs(30);
-const MAX_IDLE: usize = 16;
 
 struct Entry {
     session_generation: Option<u64>,
@@ -99,7 +99,7 @@ impl StreamDns {
             protector,
             cancellation,
             admitted: Arc::new(Semaphore::new(80)),
-            operations: Arc::new(Semaphore::new(16)),
+            operations: Arc::new(Semaphore::new(DNS_OPERATIONS)),
             resolvers: Mutex::new(HashMap::new()),
             idle: Mutex::new(Vec::new()),
             metrics,
@@ -172,7 +172,13 @@ impl StreamDns {
                 let result = idle
                     .iter()
                     .position(|e| e.server == server)
-                    .map(|i| idle.swap_remove(i));
+                    .map(|i| idle.remove(i));
+                // Idle streams retain their dialer's DNS permits. Reserve room
+                // for active operations (including this miss) before dialing.
+                // Successful exchanges return to the back in last-use order.
+                if result.is_none() && idle.len() > self.operations.available_permits() {
+                    idle.remove(0);
+                }
                 result
             };
             let was_reused = reused.is_some();
@@ -204,7 +210,8 @@ impl StreamDns {
                 return Err(DialError::Closed);
             }
             let mut idle = self.idle.lock().unwrap_or_else(|e| e.into_inner());
-            if idle.len() < MAX_IDLE && idle.iter().filter(|e| e.server == server).count() < 2 {
+            let for_server = idle.iter().filter(|e| e.server == server).count();
+            if idle.len() < DNS_OPERATIONS && for_server < 2 {
                 idle.push(Entry {
                     session_generation,
                     server,
@@ -345,6 +352,7 @@ mod tests {
             class: FlowClass,
         ) -> Result<TcpStream, DialError> {
             assert_eq!(class, FlowClass::Dns);
+            assert!(self.live.load(Ordering::SeqCst) < DNS_OPERATIONS);
             self.targets.lock().unwrap().push(target);
             tokio::select! {
                 _ = cancel.cancelled() => return Err(DialError::Cancelled),
@@ -475,6 +483,32 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
+    async fn concurrent_misses_only_retire_the_oldest_idle_streams_when_full() {
+        let dialer = Arc::new(MemoryDialer::default());
+        let dns = pool(dialer.clone(), CancellationToken::new());
+        let request = query();
+        let deadline = Instant::now() + DNS_TIMEOUT;
+        let ask = |id: u8| dns.query(([192, 0, 2, id], 53).into(), &request, deadline);
+        for id in 1..=16 {
+            ask(id).await.unwrap();
+        }
+        ask(1).await.unwrap();
+        let (a, b) = tokio::join!(ask(17), ask(18));
+        a.unwrap();
+        b.unwrap();
+        assert_eq!(dialer.live.load(Ordering::SeqCst), DNS_OPERATIONS);
+        for id in [1, 4, 17, 18] {
+            ask(id).await.unwrap();
+        }
+        assert_eq!(dialer.targets.lock().unwrap().len(), 18);
+        ask(2).await.unwrap();
+        ask(3).await.unwrap();
+        assert_eq!(dialer.targets.lock().unwrap().len(), 20);
+        dns.clear();
+        assert_eq!(dialer.live.load(Ordering::SeqCst), 0);
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn split_dns_candidate_deadline_counts_one_timeout_and_releases_stream() {
         let dialer = Arc::new(MemoryDialer {
             silent: true,
@@ -596,7 +630,7 @@ mod tests {
             *dialer.targets.lock().unwrap(),
             vec![first, second, TcpTarget::address(address)]
         );
-        assert_eq!(dialer.live.load(Ordering::SeqCst), 1);
+        assert_eq!(dialer.live.load(Ordering::SeqCst), 3);
         dns.clear();
         assert_eq!(dialer.live.load(Ordering::SeqCst), 0);
         cancel.cancel();
