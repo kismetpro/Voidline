@@ -193,6 +193,24 @@ void main() {
     expect(await existing.readAsBytes(), [3, 4]);
   });
 
+  test('discard removes only direct children of the update cache', () async {
+    final cache = await root.createTemp('cache-');
+    final nested = await cache.createTemp('nested-');
+    final cleaner = UpdateDownloader(_CacheEngine(cache.path));
+    const name = 'voidline-v0.4.2-windows-x64-v2.msi';
+    final sep = Platform.pathSeparator;
+    final outside = await File('${root.path}$sep$name').create();
+    final other = await File('${nested.path}$sep$name').create();
+    final owned = await File('${cache.path}$sep$name.part').create();
+
+    await cleaner.discard('${cache.path}$sep..$sep$name');
+    await cleaner.discard(other.path);
+    await cleaner.discard(owned.path);
+    expect(await outside.exists(), isTrue);
+    expect(await other.exists(), isTrue);
+    expect(await owned.exists(), isFalse);
+  });
+
   test('startup cleanup tolerates unavailable update storage', () async {
     final unavailable = UpdateDownloader(_UnavailableCache());
     await unavailable.cleanupStale();

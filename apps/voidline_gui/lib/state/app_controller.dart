@@ -3714,6 +3714,13 @@ class AppController extends ChangeNotifier {
     unawaited(_checkForUpdates(manual: false, silent: true));
   }
 
+  UpdateOperationPhase get _phaseAfterFailedCheck {
+    if (updateResult?.available != true) return UpdateOperationPhase.idle;
+    return downloadedUpdatePath == null
+        ? UpdateOperationPhase.available
+        : UpdateOperationPhase.ready;
+  }
+
   Future<void> _checkForUpdates({
     required bool manual,
     required bool silent,
@@ -3744,9 +3751,7 @@ class AppController extends ChangeNotifier {
         if (!_disposed &&
             generation == _updateOperationGeneration &&
             updatePhase == UpdateOperationPhase.checking) {
-          updatePhase = updateResult?.available == true
-              ? UpdateOperationPhase.available
-              : UpdateOperationPhase.idle;
+          updatePhase = _phaseAfterFailedCheck;
           _notifyListeners();
         }
       }
@@ -3773,11 +3778,26 @@ class AppController extends ChangeNotifier {
     } else if (!_disposed &&
         generation == _updateOperationGeneration &&
         updatePhase == UpdateOperationPhase.checking) {
-      updatePhase = updateResult?.available == true
-          ? UpdateOperationPhase.available
-          : UpdateOperationPhase.idle;
+      updatePhase = _phaseAfterFailedCheck;
       _notifyListeners();
     }
+  }
+
+  bool _matchesVerifiedDownload(UpdateCheckResult result) {
+    final previous = updateResult?.package;
+    final next = result.package;
+    return result.available &&
+        result.version == updateResult?.version &&
+        previous != null &&
+        next != null &&
+        previous.name == next.name &&
+        previous.size == next.size &&
+        previous.sha256 == next.sha256 &&
+        previous.platform == next.platform &&
+        previous.variant == next.variant &&
+        previous.installFormat == next.installFormat &&
+        listEquals(previous.signature, next.signature) &&
+        listEquals(previous.signatureManifest, next.signatureManifest);
   }
 
   Future<void> _applyUpdateResult(
@@ -3785,10 +3805,7 @@ class AppController extends ChangeNotifier {
     int generation,
   ) async {
     String? cleanupError;
-    final previousName = updateResult?.package?.name;
-    final nextName = result.package?.name;
-    final packageChanged = previousName != nextName;
-    if (packageChanged && downloadedUpdatePath != null) {
+    if (downloadedUpdatePath != null && !_matchesVerifiedDownload(result)) {
       _updateCancellation?.cancel();
       try {
         await _updateDownloader.discard(downloadedUpdatePath);
@@ -3803,7 +3820,7 @@ class AppController extends ChangeNotifier {
     updateResult = result;
     if (!result.available) {
       updatePhase = UpdateOperationPhase.idle;
-    } else if (downloadedUpdatePath != null && !packageChanged) {
+    } else if (downloadedUpdatePath != null) {
       updatePhase = UpdateOperationPhase.ready;
     } else {
       updatePhase = UpdateOperationPhase.available;

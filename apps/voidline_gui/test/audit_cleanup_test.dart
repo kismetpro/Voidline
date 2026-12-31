@@ -134,6 +134,49 @@ void main() {
     },
   );
 
+  test('failed update recheck keeps the verified installer ready', () async {
+    final engine = FakeEngineClient()
+      ..updateCheckError = const EngineException('UPDATE_CHECK_FAILED', 'test');
+    final downloader = HeldPublisher(engine);
+    final app = AppController(engine, updateDownloader: downloader)
+      ..updateResult = available
+      ..downloadedUpdatePath = package.name
+      ..updatePhase = UpdateOperationPhase.ready;
+    addTearDown(app.dispose);
+
+    await app.checkForUpdates();
+    expect(app.updateError, isNotNull);
+    expect(app.updatePhase, UpdateOperationPhase.ready);
+    expect(app.downloadedUpdatePath, package.name);
+    expect(downloader.actions, isEmpty);
+  });
+
+  test('a same-name release must still match the verified bytes', () async {
+    final engine = FakeEngineClient()..updateCheckResult = available;
+    final downloader = HeldPublisher(engine);
+    final app = AppController(engine, updateDownloader: downloader)
+      ..updateResult = available
+      ..downloadedUpdatePath = package.name
+      ..updateDownloadedBytes = package.size
+      ..updatePhase = UpdateOperationPhase.ready;
+    addTearDown(app.dispose);
+
+    await app.checkForUpdates();
+    expect(app.updatePhase, UpdateOperationPhase.ready);
+    expect(downloader.actions, isEmpty);
+
+    engine.updateCheckResult = UpdateCheckResult(
+      available: true,
+      version: available.version,
+      package: UpdatePackage.fromMap({...package.toMap(), 'sha256': 'b' * 64}),
+    );
+    await app.checkForUpdates();
+    expect(app.updatePhase, UpdateOperationPhase.available);
+    expect(app.downloadedUpdatePath, isNull);
+    expect(app.updateDownloadedBytes, 0);
+    expect(downloader.actions, ['discard']);
+  });
+
   test('publish finishing after clear cannot revive ready state', () async {
     final engine = FakeEngineClient();
     final downloader = HeldPublisher(engine);

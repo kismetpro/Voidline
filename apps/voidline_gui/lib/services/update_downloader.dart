@@ -225,7 +225,12 @@ class UpdateDownloader {
     final root = Directory(await _engine.getUpdateCacheDirectory()).absolute;
     final file = File(path).absolute;
     final prefix = '${root.path}${Platform.pathSeparator}';
-    if (!file.path.startsWith(prefix) || !_isManagedFile(file)) return;
+    if (!file.path.startsWith(prefix)) return;
+    // Only files directly published in this cache belong to the downloader.
+    final name = file.path.substring(prefix.length);
+    if (name.contains('/') || name.contains(r'\') || !_isManagedFile(file)) {
+      return;
+    }
     await _deleteIfPresent(file);
   }
 
