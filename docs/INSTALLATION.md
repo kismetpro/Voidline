@@ -319,15 +319,17 @@ Choose arm64-v8a for ARMv8, x86_64 for x64, or armeabi-v7a for ARMv7. If you do
 not know the architecture, use the universal APK. Check its hash and signer
 before installing or upgrading.
 
-The app is distributed outside Google Play. Android may ask you to allow
-installation from the browser or file manager you used to open the APK.
-Official packages use the package name `io.github.kismetpro.voidline` and the
-release signing certificate published in the release notes. The project
-registers that pair through
-[Android developer verification](https://developer.android.com/developer-verification);
-see [Code signing](CODE_SIGNING.md#android-developer-verification). Registration
-only identifies the developer and key; it is not a Google Play review, and
-Android can still show sideloading prompts.
+Download APKs only from [Voidline on GitHub Releases](https://github.com/kismetpro/Voidline/releases).
+Check the package name `io.github.kismetpro.voidline` and the release certificate
+fingerprint listed in the release notes.
+
+> [!IMPORTANT]
+> The v0.0.4 package and signing certificate are unregistered in Android
+> Developer Console. Android may prompt you about the installation source or
+> restrict installation and updates, depending on your device and region.
+> If Android blocks installation, stop and leave device protections enabled.
+> See [Android developer verification](https://developer.android.com/developer-verification)
+> and [Voidline's signing policy](CODE_SIGNING.md#android-developer-verification).
 
 First-run setup requests only optional notification permission. VPN consent is
 deferred until a connection needs VPN output; local-proxy-only operation does

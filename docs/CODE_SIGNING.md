@@ -19,20 +19,19 @@ A v1.0.0 change of signing identity is a separate release. Until then, the pre-1
 
 ## Android developer verification
 
-Official Android releases require the package name
-`io.github.kismetpro.voidline` and current official release certificate to be
-registered to a verified developer identity through
+Voidline distributes official APKs only through this repository's GitHub
+Releases. Android Developer Console registration is optional for this channel.
+The v0.0.4 package and certificate pair is unregistered. Android may restrict
+installation or updates on some devices. See the
+[installation guide](INSTALLATION.md#android-and-android-tv) and
 [Android developer verification](https://developer.android.com/developer-verification).
-This is Voidline's release policy; platform enforcement scope follows Android's
-current documentation. Registration records package-name and signing-key ownership; it
-is not an app-content review or Google Play distribution. This document does
-not verify the live console registration state.
 
-Every official Android release must use that application ID and the certificate
-identified by `ANDROID_SIGNER_SHA256`, and that pair must remain **Registered**
-in Android Developer Console. A planned package-name or signing-identity change
-requires security review, an upgrade and migration plan, and updated registration
-before distribution. Developer verification does not authorize key rotation.
+Every official APK must use `io.github.kismetpro.voidline` and the release
+certificate identified by `ANDROID_SIGNER_SHA256`. Check both on all four
+APKs before publication. Retain the protected signing and publication reviews.
+Changing either identity requires security review and an upgrade and migration
+plan. Only claim developer registration after verifying the exact pair in the
+console.
 
 ## What is signed
 
@@ -87,7 +86,7 @@ For Voidline v0.0.4, retain the Windows and Android identities, the Linux key
 and the pinned macOS project certificate from Voidline v0.0.2. Before approving
 signing, confirm the live environment protection
 settings, the public certificate fingerprints, the checked-in Linux public
-key, and Android's **Registered** application-ID/certificate pair.
+key, the Android application ID and the installation warning in the release notes.
 Before approving publication, review the exact tagged commit and staged
 `release-manifest.json`; its 22 package names, sizes, SHA-256 values and
 signer fingerprints must describe the candidate produced by that release run.

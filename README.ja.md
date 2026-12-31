@@ -153,6 +153,8 @@ flowchart LR
 Windows x64 には **x86-64-v2** 対応 CPU が必要で、ARM64 Windows にはネイティブ ARM64 パッケージを使用します。Android の ABI が不明な場合は、3 種類の ABI をすべて含む、サイズの大きいユニバーサル APK を使用できます。各リリースにはアプリ内更新専用の Windows MSI も 2 個含まれます。Windows を手動でインストールする場合は EXE を使用してください。
 
 > [!IMPORTANT]
+> **Android と Android TV** の APK は GitHub Releases でのみ配布します。v0.0.4 のパッケージ名と署名証明書の組み合わせは Android Developer Console に未登録です。端末によっては[インストールや更新が制限されます](docs/INSTALLATION.md#android-and-android-tv)。
+>
 > **正式なパッケージは [GitHub Releases](https://github.com/kismetpro/Voidline/releases) からのみダウンロードしてください。** Pull Request の成果物、ローカルビルド、タグのないバイナリは正式リリースではありません。
 >
 > **インストール前に検証してください。** パッケージの SHA-256 と署名者のフィンガープリントを `release-manifest.json` と照合してください。GitHub のファイルダイジェストと、提供されている場合は `SHA256SUMS` も確認します。Linux ではパッケージマニフェストの Ed25519 署名も検証します。不一致があればインストールを中止してください。

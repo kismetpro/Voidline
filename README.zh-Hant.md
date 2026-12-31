@@ -153,6 +153,8 @@ flowchart LR
 Windows x64 需要支援 **x86-64-v2** 的 CPU；ARM64 Windows 使用原生 ARM64 安裝套件。不清楚 Android 裝置架構時，可使用體積更大、包含全部三種 ABI 的通用 APK。每個版本另有兩個僅供應用程式內更新使用的 Windows MSI 檔案；手動安裝 Windows 版請使用 EXE。
 
 > [!IMPORTANT]
+> **Android 和 Android TV** 的 APK 僅透過 GitHub Releases 發佈。v0.0.4 的套件名稱與簽署憑證組合尚未在 Android Developer Console 註冊，部分裝置可能[限制安裝或更新](docs/INSTALLATION.md#android-and-android-tv)。
+>
 > **請僅從 [GitHub Releases](https://github.com/kismetpro/Voidline/releases) 下載正式安裝套件。** Pull Request 建置、本機建置及未加標籤的二進位檔案均非正式發佈。
 >
 > **安裝前先驗證。** 對照 `release-manifest.json` 檢查安裝檔的 SHA-256 與簽署者指紋，並核對 GitHub 顯示的檔案摘要。若該版本提供 `SHA256SUMS`，也請一併比對。Linux 還需驗證套件清單的 Ed25519 簽章。任何一項不符都應停止安裝。

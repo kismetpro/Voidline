@@ -153,6 +153,8 @@ flowchart LR
 Windows x64, **x86-64-v2** destekleyen bir CPU gerektirir; ARM64 Windows yerel ARM64 paketini kullanır. Android ABI bilinmiyorsa, her üç ABI'yi de içeren daha büyük evrensel APK'yı kullanın. Her sürümde uygulama içi güncellemeler için ayrılmış iki Windows MSI dosyası da bulunur; Windows'a elle kurulumu EXE ile yapın.
 
 > [!IMPORTANT]
+> **Android ve Android TV** APK dosyaları yalnızca GitHub Releases üzerinden dağıtılır. v0.0.4 sürümünün paket adı ve imza sertifikası Android Developer Console'a kayıtlı değildir. Bazı cihazlarda [yükleme veya güncelleme kısıtlanabilir](docs/INSTALLATION.md#android-and-android-tv).
+>
 > **Resmi paketleri yalnızca [GitHub Releases](https://github.com/kismetpro/Voidline/releases) üzerinden indirin.** Pull Request derleme çıktıları, yerel derlemeler ve etiketlenmemiş ikili dosyalar resmi değildir.
 >
 > **Kurmadan önce doğrulayın.** Paketin SHA-256 değerini ve imzalayanın parmak izini `release-manifest.json` ile karşılaştırın. GitHub’daki dosya özetini ve varsa `SHA256SUMS` dosyasını da kontrol edin. Linux’ta paket bildiriminin Ed25519 imzasını doğrulayın. Herhangi bir uyuşmazlıkta kurulumu durdurun.

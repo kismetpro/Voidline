@@ -155,6 +155,8 @@ This guide covers **v0.0.4**. Check the [latest published release](https://githu
 Windows x64 requires a CPU supporting **x86-64-v2**; ARM64 Windows uses the native ARM64 package. When the Android ABI is unknown, use the larger universal APK, which contains all three ABIs. Each release also includes two Windows MSI files reserved for in-app updates; install Windows manually with the EXE.
 
 > [!IMPORTANT]
+> **Android and Android TV** APKs are distributed only through GitHub Releases. The v0.0.4 package and signing certificate are unregistered in Android Developer Console. Android may [restrict installation or updates](docs/INSTALLATION.md#android-and-android-tv) on some devices.
+>
 > **Download official packages only from [GitHub Releases](https://github.com/kismetpro/Voidline/releases).** Pull Request artifacts, local builds, and untagged binaries are not official.
 >
 > **Verify before installing.** Compare the package SHA-256 and signer fingerprint with `release-manifest.json`. Check the file digest on GitHub and `SHA256SUMS` when provided. On Linux, also verify the Ed25519 signature on the package manifest. Stop if any value differs.
