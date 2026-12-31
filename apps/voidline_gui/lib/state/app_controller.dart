@@ -4703,19 +4703,37 @@ class AppController extends ChangeNotifier {
     VoidlineProfile updated, {
     List<String>? changedFields,
   }) async {
-    if (!profileWritesAllowed || updated.id != activeProfileId) return false;
-    if (identityStatus(updated.id).provider == IdentityProvider.zeroTrust &&
-        (changedFields ?? networkSettingsChangedFields(activeProfile, updated))
-            .any(
-              (field) => field == 'endpoint.ipv4' || field == 'endpoint.ipv6',
-            ) &&
+    final generation = _dataGeneration;
+    bool current() =>
+        profileWritesAllowed &&
+        generation == _dataGeneration &&
+        updated.id == activeProfileId;
+    if (!current()) return false;
+    // Capture the edit before capability or rule reads can change the baseline.
+    // A concurrent settings event must not expand the user's field selection.
+    final fields = changedFields == null
+        ? networkSettingsChangedFields(activeProfile, updated)
+        : List<String>.of(changedFields);
+    final zeroTrust =
+        identityStatus(updated.id).provider == IdentityProvider.zeroTrust;
+    if (zeroTrust &&
+        fields.any(
+          (field) => field == 'endpoint.ipv4' || field == 'endpoint.ipv6',
+        ) &&
         !(engineCapabilities?.zeroTrustEndpointEditing ?? false)) {
       lastError = strings.get('zero_trust_endpoint_unsupported');
       _notifyListeners();
       return false;
     }
+    if (engineCapabilities == null &&
+        (updated.endpointPresetRegion != null ||
+            updated.endpointSubscriptionId != null ||
+            updated.endpointSelection == EndpointSelection.automatic &&
+                !zeroTrust)) {
+      await _refreshCapabilities();
+      if (!current()) return false;
+    }
     if (updated.endpointPresetRegion != null) {
-      if (engineCapabilities == null) await _refreshCapabilities();
       if (!(engineCapabilities?.endpointPresets ?? false)) {
         lastError = strings.get('endpoint_preset_unsupported');
         _notifyListeners();
@@ -4729,7 +4747,6 @@ class AppController extends ChangeNotifier {
       }
     }
     if (updated.endpointSubscriptionId != null) {
-      if (engineCapabilities == null) await _refreshCapabilities();
       if (!(engineCapabilities?.endpointSubscriptions ?? false)) {
         lastError = strings.get('sub_err_unavailable');
         _notifyListeners();
@@ -4743,7 +4760,6 @@ class AppController extends ChangeNotifier {
     }
     if (updated.endpointSelection == EndpointSelection.automatic &&
         identityStatus(updated.id).provider != IdentityProvider.zeroTrust) {
-      if (engineCapabilities == null) await _refreshCapabilities();
       if (!(engineCapabilities?.automaticEndpoints ?? false)) {
         lastError = strings.get('endpoint_unsupported');
         _notifyListeners();
@@ -4773,8 +4789,6 @@ class AppController extends ChangeNotifier {
       _notifyListeners();
       return Future.value(false);
     }
-    final fields =
-        changedFields ?? networkSettingsChangedFields(activeProfile, updated);
     if (fields.contains('exit_region') &&
         (engineCapabilities?.exitRegion != true ||
             updated.regionEnabled && updated.chainEnabled)) {
@@ -4782,21 +4796,12 @@ class AppController extends ChangeNotifier {
       _notifyListeners();
       return false;
     }
-    final generation = _dataGeneration;
     if (fields.contains('routing') &&
         updated.routing.adsEnabled &&
         supportsLiveAds) {
       await updateAdsRules(prepare: true);
-      if (_disposed ||
-          _clearing ||
-          generation != _dataGeneration ||
-          updated.id != activeProfileId) {
-        return false;
-      }
+      if (!current()) return false;
     }
-    // Capability checks and rule preparation may have awaited while Quit
-    // closed admission. No prepared save may enter the queue after its drain.
-    if (!profileWritesAllowed) return false;
     final replacedChain = activeProfile.chainExit;
     final saved = await networkSettings.save(updated, fields);
     if (saved && !_disposed && generation == _dataGeneration) {
