@@ -317,12 +317,22 @@ class HomeConnectionHero extends StatelessWidget {
     }
     final profile = controller.activeProfile;
     if (!controller.identityState(profile.id).canConnect) {
+      final intent = controller.connectionIntent;
       final repaired = await showProfileIdentityDialog(
         context,
         controller: controller,
         profile: profile,
       );
-      if (!repaired || !context.mounted) return;
+      // The dialog can outlive a session change, and repairing an active
+      // account can already have reconnected it.
+      if (!repaired ||
+          !context.mounted ||
+          intent != controller.connectionIntent ||
+          profile.id != controller.activeProfileId ||
+          controller.stoppingLocally ||
+          controller.connectionActionDisconnects) {
+        return;
+      }
     }
     await controller.connectOrDisconnect();
   }
