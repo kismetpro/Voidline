@@ -93,6 +93,8 @@ void main() {
     final save = find.widgetWithText(FilledButton, app.strings.get('save'));
     await tester.tap(save);
     await tester.pumpAndSettle();
+    expect(app.lastError, isNull);
+    expect(app.engineCapabilities?.automaticEndpoints, isTrue);
     expect(find.byType(VoidlineDialog), findsNothing);
     expect(engine.calls, contains('provision'));
     expect(engine.calls.where((call) => call == 'connect'), hasLength(1));

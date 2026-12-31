@@ -3004,12 +3004,17 @@ class AppController extends ChangeNotifier {
         await _refreshProfileCatalog();
         refreshed = true;
       } finally {
-        if (reconnect &&
+        bool shouldReconnect() =>
+            reconnect &&
             (!committed || refreshed) &&
             !_disposed &&
             intent == _connectionIntent &&
             profileId == activeProfileId &&
-            _cleanlyStopped) {
+            _cleanlyStopped;
+        if (shouldReconnect() && engineCapabilities == null) {
+          await _refreshCapabilities();
+        }
+        if (shouldReconnect()) {
           _requireDataPlaneCapability(activeProfile);
           final next = await _engine.connect(activeProfile);
           if (intent == _connectionIntent && profileId == activeProfileId) {
