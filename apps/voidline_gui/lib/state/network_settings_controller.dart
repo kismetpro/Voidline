@@ -163,6 +163,15 @@ class NetworkSettingsController extends ChangeNotifier {
     return _startRefresh(requireRuntime: requireRuntime);
   }
 
+  /// A read already in flight may describe the settings before the edit.
+  /// Wait for that read, then share a fresh one with other waiting callers.
+  Future<void> refreshAfterChange() async {
+    final generation = _dataGeneration;
+    final pending = _refreshing;
+    if (pending != null) await pending;
+    if (generation == _dataGeneration) await refresh();
+  }
+
   Future<void> _startRefresh({bool requireRuntime = false}) {
     _refreshRequiresRuntime = requireRuntime;
     late final Future<void> work;
@@ -329,7 +338,7 @@ class NetworkSettingsController extends ChangeNotifier {
         } else {
           attempt.unconfirmed = true;
           // A mutation is never replayed after an ambiguous reply.
-          await refresh();
+          await refreshAfterChange();
         }
         return attempt.acknowledged;
       } finally {

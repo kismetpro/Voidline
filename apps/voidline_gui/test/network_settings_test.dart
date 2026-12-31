@@ -422,6 +422,32 @@ void main() {
     expect(controller.unconfirmed, isFalse);
   });
 
+  for (final reset in [false, true]) {
+    test('post-edit reads share work and respect reset=$reset', () async {
+      final old = Completer<NetworkSettingsState>();
+      final engine = SettingsEngine()..queryResponse = old;
+      final controller = NetworkSettingsController(engine)..supported = true;
+      addTearDown(controller.dispose);
+      final reads = [
+        controller.refresh(),
+        controller.refreshAfterChange(),
+        controller.refreshAfterChange(),
+      ];
+      expect(engine.queries, 1);
+      if (reset) controller.reset();
+      engine
+        ..queryResponse = null
+        ..settingsState = const NetworkSettingsState(
+          sourceEpoch: 'one',
+          sequence: 2,
+        );
+      old.complete(const NetworkSettingsState(sourceEpoch: 'one', sequence: 1));
+      await Future.wait(reads);
+      expect(engine.queries, reset ? 1 : 2);
+      expect(controller.state?.sequence, reset ? null : 2);
+    });
+  }
+
   testWidgets('failed query recovers automatically without writing settings', (
     tester,
   ) async {

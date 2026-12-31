@@ -278,7 +278,7 @@ class AppController extends ChangeNotifier {
     scenarios.addListener(_notifyListeners);
     scenarios.afterActivation = () async {
       await _refreshProfileCatalog();
-      await networkSettings.refresh();
+      await networkSettings.refreshAfterChange();
       await endpointSubscriptions.refresh(force: true);
       if (!_disposed) _notifyListeners();
     };
@@ -320,7 +320,7 @@ class AppController extends ChangeNotifier {
     });
     endpointSubscriptions.onMutationApplied = () async {
       await _refreshProfileCatalog();
-      await networkSettings.refresh();
+      await networkSettings.refreshAfterChange();
       await scenarios.refresh();
       if (!_disposed) _notifyListeners();
     };
@@ -2879,7 +2879,7 @@ class AppController extends ChangeNotifier {
           } on Object {
             // Keep the original credential result if catalogue readback fails.
           }
-          await networkSettings.refresh();
+          await networkSettings.refreshAfterChange();
           await refreshSnapshot();
         }
       }),
