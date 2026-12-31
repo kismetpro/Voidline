@@ -1270,6 +1270,8 @@ class AppController extends ChangeNotifier {
 
   NetworkSettingsState? _acceptedSettings;
   bool _profilesLoaded = false;
+  int _profileReadSequence = 0;
+  int _retiredProfileRead = 0;
   Future<void>? _profileLoadWork;
   String? _profileLoadError;
   bool _initialStatusLoaded = false;
@@ -1826,21 +1828,15 @@ class AppController extends ChangeNotifier {
       activeProfileId = legacyActiveProfileId;
     }
     try {
+      final read = ++_profileReadSequence;
       final catalog = await _engine.importLegacyProfiles(
         legacyProfiles,
         legacyActiveProfileId,
       );
       if (_disposed || generation != _bootstrapGeneration) return;
-      _profilesLoaded = true;
       if (lastError == _profileLoadError) lastError = null;
       _profileLoadError = null;
-      profiles = catalog.profiles;
-      activeProfileId = catalog.activeProfileId;
-      profileIdentityStates = catalog.identityStates;
-      profileIdentityStatuses = catalog.identityStatuses;
-      _captureSharedNetwork();
-      sharedNetwork = catalog.sharedNetwork ?? sharedNetwork;
-      _rememberManagedAccounts();
+      _acceptProfileCatalog(catalog, read, initializeNetwork: true);
       if (removeLegacy) {
         await _writePreference((store) => store.remove(_profilesKey));
       }
@@ -2984,26 +2980,44 @@ class AppController extends ChangeNotifier {
   /// Re-reads the catalog. An import never changes the shared network: the
   /// endpoint pair of a Consumer `config.json` is saved as a scene.
   Future<void> _refreshProfileCatalog() async {
-    if (_clearing) return;
+    if (_disposed || _clearing) return;
     final generation = _dataGeneration;
+    final read = ++_profileReadSequence;
     final catalog = await _engine.importLegacyProfiles(
       const <VoidlineProfile>[],
       '',
     );
     if (_disposed || generation != _dataGeneration || _clearing) return;
-    _profilesLoaded = true;
-    profiles = catalog.profiles;
-    activeProfileId = catalog.activeProfileId;
-    profileIdentityStates = catalog.identityStates;
-    profileIdentityStatuses = catalog.identityStatuses;
-    _rememberManagedAccounts();
-    for (final apply in _pendingAccountViews) {
-      apply();
-    }
+    if (!_acceptProfileCatalog(catalog, read)) return;
     scenarios.invalidate();
     if (endpointSubscriptions.supported) {
       unawaited(endpointSubscriptions.refresh(force: true));
     }
+  }
+
+  // Scene and subscription readbacks can overlap the account write queue.
+  // A late read must not undo a confirmed switch, rename or deletion.
+  bool _acceptProfileCatalog(
+    ProfileCatalog catalog,
+    int read, {
+    bool initializeNetwork = false,
+  }) {
+    if (read <= _retiredProfileRead) return false;
+    _retiredProfileRead = read;
+    profiles = catalog.profiles;
+    activeProfileId = catalog.activeProfileId;
+    profileIdentityStates = catalog.identityStates;
+    profileIdentityStatuses = catalog.identityStatuses;
+    if (initializeNetwork) {
+      _captureSharedNetwork();
+      sharedNetwork = catalog.sharedNetwork ?? sharedNetwork;
+    }
+    _profilesLoaded = true;
+    for (final apply in _pendingAccountViews) {
+      apply();
+    }
+    _rememberManagedAccounts();
+    return true;
   }
 
   void _rememberManagedAccounts() {
@@ -4471,8 +4485,8 @@ class AppController extends ChangeNotifier {
     );
     final generation = _dataGeneration;
     final imported = method == IdentityProvisioningMethod.importConfig;
-    ProfileCatalog? catalog;
     final success = await _run(() async {
+      final ProfileCatalog catalog;
       try {
         catalog = imported
             ? await _importing(
@@ -4504,15 +4518,7 @@ class AppController extends ChangeNotifier {
         rethrow;
       }
       if (_disposed || generation != _dataGeneration || _clearing) return;
-      _profilesLoaded = true;
-      profiles = catalog!.profiles;
-      activeProfileId = catalog!.activeProfileId;
-      profileIdentityStates = catalog!.identityStates;
-      profileIdentityStatuses = catalog!.identityStatuses;
-      _rememberManagedAccounts();
-      for (final apply in _pendingAccountViews) {
-        apply();
-      }
+      _acceptProfileCatalog(catalog, ++_profileReadSequence);
     }, affectsConnection: false);
     // A new account has no scenes yet, so any scene bound to it is new.
     if (success && imported) {
@@ -4885,6 +4891,8 @@ class AppController extends ChangeNotifier {
       var succeeded = false;
       try {
         await mutation();
+        // Even if the readback fails, older catalogues predate this commit.
+        _retiredProfileRead = _profileReadSequence;
         succeeded = true;
       } on Object catch (error) {
         lastError = userFacingError(strings, error);

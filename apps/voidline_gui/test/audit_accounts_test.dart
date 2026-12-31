@@ -18,6 +18,28 @@ class FailingAccountSelection extends FakeEngineClient {
   }
 }
 
+class _DelayedCatalog extends FakeEngineClient {
+  final captured = Completer<void>();
+  final release = Completer<void>();
+  bool holdNextRead = false;
+  bool failReadback = false;
+
+  @override
+  Future<ProfileCatalog> importLegacyProfiles(
+    List<VoidlineProfile> profiles,
+    String activeProfileId,
+  ) async {
+    if (failReadback) throw TimeoutException('Account read unavailable');
+    final catalog = await super.importLegacyProfiles(profiles, activeProfileId);
+    if (holdNextRead) {
+      holdNextRead = false;
+      captured.complete();
+      await release.future;
+    }
+    return catalog;
+  }
+}
+
 class HeldAccountSave extends FakeEngineClient {
   final entered = Completer<void>();
   final release = Completer<void>();
@@ -48,6 +70,51 @@ void main() {
       'update_checks_enabled': false,
     }),
   );
+
+  for (final failReadback in [false, true]) {
+    test(
+      'late subscription read cannot undo a switch (read failed: $failReadback)',
+      () async {
+        final a = VoidlineProfile.defaultProfile();
+        final engine = _DelayedCatalog()
+          ..legacyProfilesImported = true
+          ..storedProfiles = [a, a.copyWith(id: 'b', name: 'B')];
+        final app = AppController(engine);
+        addTearDown(app.dispose);
+        await app.initialize();
+        engine.holdNextRead = true;
+        final old = app.endpointSubscriptions.onMutationApplied!();
+        await engine.captured.future;
+        engine.failReadback = failReadback;
+        app.setActiveProfile('b');
+        await app.flushProfileWrites();
+        expect(engine.storedActiveProfileId, 'b');
+        engine.release.complete();
+        await old;
+        expect(app.activeProfileId, 'b');
+        await app.connectOrDisconnect();
+        expect(engine.lastConnectedProfile?.id, 'b');
+      },
+    );
+  }
+
+  test('late catalogue cannot overwrite a newer scene readback', () async {
+    final a = VoidlineProfile.defaultProfile();
+    final engine = _DelayedCatalog()
+      ..legacyProfilesImported = true
+      ..storedProfiles = [a, a.copyWith(id: 'b', name: 'B')];
+    final app = AppController(engine);
+    addTearDown(app.dispose);
+    await app.initialize();
+    engine.holdNextRead = true;
+    final old = app.endpointSubscriptions.onMutationApplied!();
+    await engine.captured.future;
+    engine.storedActiveProfileId = 'b';
+    await app.scenarios.afterActivation!();
+    engine.release.complete();
+    await old;
+    expect(app.activeProfileId, 'b');
+  });
 
   test('failed earlier mutation preserves the later rename intent', () async {
     final a = VoidlineProfile.defaultProfile();
