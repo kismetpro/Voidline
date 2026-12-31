@@ -17,6 +17,7 @@ import '../widgets/chain_status_tray.dart';
 import '../widgets/controller_selector.dart';
 import '../widgets/country_flag.dart';
 import '../widgets/desktop_shortcuts.dart';
+import '../widgets/exit_region.dart';
 import '../widgets/tv_text_input.dart';
 import '../widgets/unsaved_changes_guard.dart';
 import '../widgets/vpn_gate_filters.dart';
@@ -234,7 +235,7 @@ class _VpnGateChainEditorState extends State<VpnGateChainEditor>
       unawaited(_disable());
       return;
     }
-    if (!_draft.hasSelection) {
+    if (!_draft.configured) {
       setState(() {
         _saveError = 'gate_not_selected';
         _nodeError = null;
@@ -672,14 +673,16 @@ class _VpnGateChainEditorState extends State<VpnGateChainEditor>
       return;
     }
     final change = exitChange(base, choice);
-    final saved = await _controller.saveNetwork(
-      switchMode
-          ? change.profile.copyWith(dataPlane: DataPlaneMode.connectIp)
-          : change.profile,
-      changedFields: switchMode
-          ? const <String>['vpn_gate', 'chain_exit', 'data_plane']
-          : change.fields,
-    );
+    final saved = target.enabled && target.country.isNotEmpty
+        ? await saveGateCountry(_controller, change)
+        : await _controller.saveNetwork(
+            switchMode
+                ? change.profile.copyWith(dataPlane: DataPlaneMode.connectIp)
+                : change.profile,
+            changedFields: switchMode
+                ? const <String>['vpn_gate', 'chain_exit', 'data_plane']
+                : change.fields,
+          );
     if (!mounted) return;
     setState(() {
       _saving = false;

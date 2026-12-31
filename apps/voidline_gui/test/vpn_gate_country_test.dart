@@ -77,6 +77,18 @@ void main() {
     expect(app.activeProfile.vpnGate.country, 'JP');
     expect(app.activeProfile.vpnGate.hasSelection, isFalse);
     expect(engine.nodeRequests, isEmpty);
+    expect(engine.lastConnectedProfile?.vpnGate.country, 'JP');
+    expect(engine.calls.where((call) => call == 'connect'), hasLength(1));
+    expect(engine.calls, isNot(contains('disconnect')));
+  });
+
+  testWidgets('a rejected country save never starts a connection', (
+    tester,
+  ) async {
+    final engine = _CountryEngine()..failSave = true;
+    await host(tester, engine);
+    await _tap(tester, 'vpn-gate-country-JP');
+    expect(engine.calls, isNot(contains('connect')));
   });
 
   testWidgets('a country is saved without preparing a node', (tester) async {
