@@ -471,7 +471,9 @@ class VoidlineVpnService : VpnService() {
             runCatching {
                 val profile =
                     CurrentAccountProfile.read(
-                        requireNotNull(NativeEngine.applyProfileCommand(settingsPath, """{"command":"list_profiles"}""")),
+                        requireNotNull(
+                            NativeEngine.applyProfileCommand(settingsPath, """{"command":"list_profiles"}"""),
+                        ),
                     ) ?: return@runCatching false
                 val secret =
                     loadWarpSecret(JSONObject(profile).getString("id"), profile, readOnly = true)
