@@ -197,12 +197,8 @@ void main() {
     final unavailable = UpdateDownloader(_UnavailableCache());
     await unavailable.cleanupStale();
     final package = _package(Uri.parse('http://127.0.0.1:${server.port}/'), 2);
-    Future<String> download(UpdateDownloadCancellation token) =>
-        unavailable.download(
-          package,
-          cancellation: token,
-          onProgress: (_, _) {},
-        );
+    Future<String> download(UpdateDownloadCancellation token) => unavailable
+        .download(package, cancellation: token, onProgress: (_, _) {});
     await expectLater(
       download(UpdateDownloadCancellation()..cancel()),
       throwsA(isA<UpdateDownloadCancelled>()),
