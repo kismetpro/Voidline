@@ -28,6 +28,7 @@ class _RecoveryControlsEngine extends FakeEngineClient {
   EngineSnapshot? snapshotReply;
   Completer<EngineSnapshot>? pendingSnapshot;
   int disconnectCalls = 0;
+  int licenseWrites = 0;
   int retryCalls = 0;
   int statusReads = 0;
 
@@ -36,6 +37,11 @@ class _RecoveryControlsEngine extends FakeEngineClient {
 
   @override
   Stream<EngineSnapshotEvent> get snapshotEvents => events.stream;
+
+  @override
+  Future<void> updateLicenseKey(String profileId, String licenseKey) async {
+    licenseWrites++;
+  }
 
   @override
   Future<void> upsertProfile(VoidlineProfile profile) async {
@@ -1131,6 +1137,78 @@ void main() {
     );
   }
 
+  for (final outcome in ['clean', 'failure', 'read lost', 'newer failure']) {
+    testWidgets('identity change waits for Stop cleanup ($outcome)', (
+      tester,
+    ) async {
+      const pending = EngineSnapshot(pendingCleanup: true);
+      const failed = EngineSnapshot(
+        phase: ConnectionPhase.error,
+        errorCode: 'DISCONNECT_CLEANUP_FAILED',
+      );
+      final engine = _RecoveryControlsEngine()
+        ..snapshotReply = const EngineSnapshot(phase: ConnectionPhase.connected)
+        ..pendingDisconnect = Completer<EngineSnapshot>();
+      final app = await engine.openController();
+      final save = app.updateLicenseKey(app.activeProfileId, 'test-license');
+      engine.pendingDisconnect!.complete(
+        const EngineSnapshot(phase: ConnectionPhase.disconnecting),
+      );
+      await tester.pump();
+      expect(app.snapshot.phase, ConnectionPhase.disconnecting);
+      engine.snapshotReply = pending;
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(app.snapshot.pendingCleanup, isTrue);
+      expect(engine.licenseWrites, 0);
+      expect(engine.calls, isNot(contains('connect')));
+      engine.pendingSnapshot = Completer<EngineSnapshot>();
+      await tester.pump(const Duration(milliseconds: 150));
+      if (outcome == 'newer failure') {
+        engine.emit(failed);
+        await tester.pump();
+      }
+      if (outcome == 'read lost') {
+        engine.pendingSnapshot!.completeError(TimeoutException('lost status'));
+      } else {
+        engine.pendingSnapshot!.complete(
+          outcome == 'failure' ? failed : const EngineSnapshot(),
+        );
+      }
+      await tester.pump();
+      final clean = outcome == 'clean';
+      expect(await save, clean);
+      expect(engine.licenseWrites, clean ? 1 : 0);
+      expect(engine.disconnectCalls, 1);
+      expect(
+        engine.calls.where((e) => e == 'connect'),
+        hasLength(clean ? 1 : 0),
+      );
+      expect(app.needsDisconnectCleanup, !clean);
+      expect(app.snapshot.isConnected, clean);
+    });
+  }
+
+  test('an idle event cannot hide a failed identity Stop receipt', () async {
+    final engine = _RecoveryControlsEngine()
+      ..snapshotReply = const EngineSnapshot(phase: ConnectionPhase.connected)
+      ..pendingDisconnect = Completer<EngineSnapshot>();
+    final app = await engine.openController();
+    final save = app.updateLicenseKey(app.activeProfileId, 'test-license');
+    engine.emit(const EngineSnapshot());
+    await Future<void>.delayed(Duration.zero);
+    engine.pendingDisconnect!.complete(
+      const EngineSnapshot(
+        phase: ConnectionPhase.error,
+        errorCode: 'DISCONNECT_CLEANUP_FAILED',
+      ),
+    );
+    expect(await save, isFalse);
+    expect(app.needsDisconnectCleanup, isTrue);
+    expect(engine.disconnectCalls, 1);
+    expect(engine.licenseWrites, 0);
+    expect(engine.calls, isNot(contains('connect')));
+  });
+
   test('external cleanup blocks new connections and retries', () async {
     final engine = _RecoveryControlsEngine()
       ..snapshotReply = const EngineSnapshot(pendingCleanup: true);
@@ -1138,6 +1216,8 @@ void main() {
     expect(app.connectionActionEnabled, isFalse);
     await app.connectOrDisconnect();
     await app.retry();
+    expect(await app.updateLicenseKey(app.activeProfileId, 'test'), isFalse);
+    expect(engine.licenseWrites, 0);
     engine.emit(const EngineSnapshot());
     await Future<void>.delayed(Duration.zero);
     expect(app.connectionActionEnabled, isTrue);

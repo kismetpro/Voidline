@@ -716,6 +716,14 @@ class AppController extends ChangeNotifier {
   bool get stoppingLocally => _localStopIntent == _connectionIntent;
   bool get restartQueued => stoppingLocally && _restartAfterStop;
 
+  bool get _cleanlyStopped =>
+      snapshot.phase == ConnectionPhase.disconnected &&
+      !snapshot.pendingCleanup &&
+      snapshot.errorCode == null &&
+      !snapshot.tunnelInterfacePresent &&
+      snapshot.killSwitchState != 'active' &&
+      snapshot.killSwitchState != 'error';
+
   // A tap during teardown changes the requested state immediately. Do not
   // submit a concurrent Start or hide failed DNS/route/descriptor cleanup.
   void _settleLocalStop() {
@@ -738,12 +746,7 @@ class AppController extends ChangeNotifier {
           !_disposed &&
           !_clearing &&
           _exitCleanup == null &&
-          snapshot.phase == ConnectionPhase.disconnected &&
-          !snapshot.pendingCleanup &&
-          snapshot.errorCode == null &&
-          !snapshot.tunnelInterfacePresent &&
-          snapshot.killSwitchState != 'active' &&
-          snapshot.killSwitchState != 'error') {
+          _cleanlyStopped) {
         unawaited(_startConnection(retry: false));
       }
     });
@@ -2981,9 +2984,19 @@ class AppController extends ChangeNotifier {
     if (reconnect) _identityReconnectIntents[profileId] = intent;
     try {
       if (reconnect) {
-        final next = await _engine.disconnect();
-        if (intent == _connectionIntent) snapshot = next;
-        _notifyListeners();
+        await _stopForIdentityChange(profileId, intent);
+        if (intent != _connectionIntent || profileId != activeProfileId) {
+          throw const EngineException('ENGINE_REQUEST_CANCELLED', 'Cancelled.');
+        }
+      }
+      if (profileId == activeProfileId &&
+          (snapshot.awaitingDisconnectCleanup ||
+              needsDisconnectCleanup ||
+              (reconnect && !_cleanlyStopped))) {
+        throw const EngineException(
+          'DISCONNECT_CLEANUP_FAILED',
+          'The previous connection has not stopped safely.',
+        );
       }
       try {
         await mutation();
@@ -2995,7 +3008,8 @@ class AppController extends ChangeNotifier {
             (!committed || refreshed) &&
             !_disposed &&
             intent == _connectionIntent &&
-            profileId == activeProfileId) {
+            profileId == activeProfileId &&
+            _cleanlyStopped) {
           _requireDataPlaneCapability(activeProfile);
           final next = await _engine.connect(activeProfile);
           if (intent == _connectionIntent && profileId == activeProfileId) {
@@ -3008,6 +3022,51 @@ class AppController extends ChangeNotifier {
       if (_identityReconnectIntents[profileId] == intent) {
         _identityReconnectIntents.remove(profileId);
       }
+    }
+  }
+
+  // Registration can use the old routes until asynchronous restoration
+  // completes. Only read status after the single Disconnect request.
+  Future<void> _stopForIdentityChange(String profileId, int intent) async {
+    bool current() =>
+        intent == _connectionIntent && profileId == activeProfileId;
+    final previous = snapshot;
+    final receipt = await _engine.disconnect();
+    if (!current()) return;
+    if (_ConnectionCommand.sameState(previous, snapshot) ||
+        (snapshot.phase != ConnectionPhase.error &&
+            receipt.phase == ConnectionPhase.error) ||
+        (_cleanlyStopped && receipt.awaitingDisconnectCleanup)) {
+      snapshot = receipt;
+      _notifyListeners();
+    }
+    const limit = Duration(seconds: 15);
+    final wait = Stopwatch()..start();
+    while (current() && snapshot.awaitingDisconnectCleanup) {
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      if (!current() || !snapshot.awaitingDisconnectCleanup) return;
+      final reading = _snapshotRevision;
+      final remaining = limit - wait.elapsed;
+      final EngineSnapshot status;
+      try {
+        if (remaining <= Duration.zero) throw TimeoutException('Cleanup');
+        status = await _engine.snapshot().timeout(remaining);
+      } on Object {
+        if (!current() || reading != _snapshotRevision) continue;
+        snapshot = EngineSnapshot(
+          phase: ConnectionPhase.error,
+          errorCode: 'DISCONNECT_CLEANUP_UNCONFIRMED',
+          killSwitchState: snapshot.killSwitchState,
+          tunnelInterfacePresent: snapshot.tunnelInterfacePresent,
+          platformLockdown: snapshot.platformLockdown,
+          alwaysOn: snapshot.alwaysOn,
+        );
+        _notifyListeners();
+        return;
+      }
+      if (!current() || reading != _snapshotRevision) continue;
+      snapshot = status;
+      _notifyListeners();
     }
   }
 
