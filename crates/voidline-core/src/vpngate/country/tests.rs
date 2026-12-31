@@ -372,6 +372,26 @@ async fn missing_pinned_profiles_use_the_official_list_without_redialing() {
 }
 
 #[tokio::test]
+async fn an_older_inline_list_does_not_block_new_profiles_after_mirror_failures() {
+    let now = now_ms();
+    let (_directory, store) = saved(&assets(&THREE, now), now - 2 * MINUTE);
+    let old = String::from_utf8(official::fixture())
+        .unwrap()
+        .replace(",Japan,JP,", ",Korea,KR,");
+    let document = official::parse(old.as_bytes()).unwrap();
+    store.save_official(document, (now - MINUTE) as u64).unwrap();
+    let http = Arc::new(Http {
+        files: [(OFFICIAL_URL.to_owned(), official::fixture())].into(),
+        ..Default::default()
+    });
+    let mut round = CountryRound::new(target("JP", L4Proxy), store, http);
+    let (server, _) = round.next(&CancellationToken::new()).await.unwrap();
+    assert_eq!(server.country_code.as_deref(), Some("JP"));
+    assert!(server.has_inline_profile());
+    assert_eq!(round.progress(), (1, 2));
+}
+
+#[tokio::test]
 async fn a_current_list_is_used_without_a_download_and_each_node_is_dialed_once() {
     let now = now_ms();
     let assets = assets(&THREE, now - HOUR);
@@ -486,11 +506,14 @@ struct Interrupted {
     http: Arc<Http>,
     session: tokio::sync::watch::Sender<Option<u32>>,
     requests: AtomicUsize,
+    official_only: bool,
 }
 #[async_trait::async_trait]
 impl CatalogueHttp for Interrupted {
     async fn get(&self, url: &str, cancel: &CancellationToken) -> Result<Vec<u8>, DirectoryError> {
-        if self.requests.fetch_add(1, Ordering::SeqCst) == 0 {
+        if (!self.official_only || url == OFFICIAL_URL)
+            && self.requests.fetch_add(1, Ordering::SeqCst) == 0
+        {
             self.session.send_replace(None);
         }
         if self.session.borrow().is_none() {
@@ -517,6 +540,7 @@ async fn a_tunnel_interruption_neither_skips_a_node_nor_gives_up_on_the_list() {
             http: assets.http(),
             session: tokio::sync::watch::channel(Some(0)).0,
             requests: AtomicUsize::new(0),
+            official_only: false,
         });
         let recovery = tokio::spawn({
             let http = http.clone();
@@ -532,6 +556,36 @@ async fn a_tunnel_interruption_neither_skips_a_node_nor_gives_up_on_the_list() {
         assert!(!round.refresh_failed);
         recovery.await.unwrap();
     }
+}
+
+#[tokio::test]
+async fn interrupted_official_fallback_resumes_without_using_a_dial_attempt() {
+    let now = now_ms();
+    let (_directory, store) = saved(&assets(&THREE, now), now - MINUTE);
+    let http = Arc::new(Interrupted {
+        http: Arc::new(Http {
+            files: [(OFFICIAL_URL.to_owned(), official::fixture())].into(),
+            ..Default::default()
+        }),
+        session: tokio::sync::watch::channel(Some(0)).0,
+        requests: AtomicUsize::new(0),
+        official_only: true,
+    });
+    let mut session = http.session.subscribe();
+    let mut round = CountryRound::new(target("JP", ConnectIp), store, http.clone());
+    let cancel = CancellationToken::new();
+    let node = tokio::time::timeout(Duration::from_secs(5), async {
+        let recovery = async {
+            drop(session.wait_for(Option::is_none).await.unwrap());
+            http.session.send_replace(Some(1));
+        };
+        tokio::join!(round.next(&cancel), recovery).0
+    })
+    .await
+    .unwrap();
+    assert!(node.unwrap().0.has_inline_profile());
+    assert_eq!(http.requests.load(Ordering::SeqCst), 2);
+    assert_eq!(round.progress(), (1, 3));
 }
 
 #[tokio::test]

@@ -330,17 +330,31 @@ impl CountryRound {
 
     /// Try the official inline profiles once, on the same WARP connection.
     async fn try_inline(&mut self, cancel: &CancellationToken) -> Result<bool, CountryError> {
-        if self.pool.as_ref().is_some_and(|(p, _)| p.inline.is_some()) {
+        // An overlay read from disk may predate this round and contain only
+        // other countries. Only a fresh download counts as our fallback.
+        if self.refreshed && self.pool.as_ref().is_some_and(|(p, _)| p.inline.is_some()) {
             return Ok(false);
         }
-        let downloader = self.downloader();
-        let result = downloader
-            .try_official(self.http.as_ref(), true, cancel)
-            .await;
-        if cancel.is_cancelled() || matches!(result, Err(DirectoryError::Cancelled)) {
-            return Err(CountryError::Cancelled);
+        loop {
+            let session = match self.online(cancel).await {
+                Ok(session) => session,
+                Err(DirectoryError::Cancelled) => return Err(CountryError::Cancelled),
+                Err(_) => return Ok(false),
+            };
+            let result = self
+                .downloader()
+                .try_official(self.http.as_ref(), true, cancel)
+                .await;
+            if cancel.is_cancelled() || matches!(result, Err(DirectoryError::Cancelled)) {
+                return Err(CountryError::Cancelled);
+            }
+            match result {
+                Ok(true) => break,
+                Ok(false) if self.http.interrupted(session) => continue,
+                _ => return Ok(false),
+            }
         }
-        if !matches!(result, Ok(true)) || self.read().await.is_none() {
+        if self.read().await.is_none() {
             return Ok(false);
         }
         self.queue.retain(ServerSummary::has_inline_profile);
