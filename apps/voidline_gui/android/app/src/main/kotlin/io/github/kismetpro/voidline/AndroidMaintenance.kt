@@ -655,7 +655,7 @@ internal object AndroidMaintenance {
 
     private fun safeFailureDetail(value: String): Boolean =
         value in setOf("tor_warp_underlay", "tor_helper_h2", "tor_target_h3") ||
-        ProtonFailureDetail.isSafe(value) ||
+            ProtonFailureDetail.isSafe(value) ||
             (
                 value.length <= 64 &&
                     FAILURE_DETAIL_PREFIXES.any { prefix ->
