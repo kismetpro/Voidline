@@ -212,13 +212,14 @@ class ExitRegionSources extends ChangeNotifier {
     _gate = automaticGateCountries(directory);
   }
 
-  static Map<String, int> automaticGateCountries(VpnGateDirectory directory) => {
-    for (final c in directory.countries)
-      if (_countries.contains(c.code) &&
-          c.automaticCount > 0 &&
-          c.automaticCount <= c.count)
-        c.code!: c.automaticCount,
-  };
+  static Map<String, int> automaticGateCountries(VpnGateDirectory directory) =>
+      {
+        for (final c in directory.countries)
+          if (_countries.contains(c.code) &&
+              c.automaticCount > 0 &&
+              c.automaticCount <= c.count)
+            c.code!: c.automaticCount,
+      };
 
   /// Keep the native status ordering, with one configuration per exit IP.
   /// Paginate until we have the successor and a fallback, or wrap at the end.
