@@ -1047,7 +1047,7 @@ void main() {
   }
 
   testWidgets(
-    'Android rechecks a pending Stop when the final event is missing',
+    'a local Stop is rechecked when the final event is missing',
     (tester) async {
       const stopping = EngineSnapshot(phase: ConnectionPhase.disconnecting);
       final engine = _RecoveryControlsEngine()
@@ -1071,10 +1071,16 @@ void main() {
       expect(engine.disconnectCalls, 1);
 
       engine.snapshotReply = stopping;
+      final reads = engine.statusReads;
       await tester.pump(const Duration(seconds: 1));
       expect(app.snapshot.phase, ConnectionPhase.disconnected);
+      expect(engine.statusReads, reads);
     },
-    variant: TargetPlatformVariant.only(TargetPlatform.android),
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.linux,
+      TargetPlatform.windows,
+    }),
   );
 
   for (final finish in ['clean', 'cancel', 'failure']) {
@@ -1250,6 +1256,45 @@ void main() {
       expect(engine.retryCalls, 0);
       expect(engine.calls, isNot(contains('connect')));
     });
+  }
+
+  for (final observed in [
+    const EngineSnapshot(),
+    const EngineSnapshot(phase: ConnectionPhase.disconnecting),
+    const EngineSnapshot(
+      phase: ConnectionPhase.error,
+      errorCode: 'WINDOWS_RECOVERY_BLOCKED',
+    ),
+  ]) {
+    test(
+      'lost Stop and failed read preserve the earlier ${observed.phase.name} event',
+      () async {
+        final engine = _RecoveryControlsEngine()
+          ..snapshotReply = const EngineSnapshot(
+            phase: ConnectionPhase.connected,
+          )
+          ..pendingDisconnect = Completer<EngineSnapshot>();
+        final app = await engine.openController();
+        final stop = app.disconnect();
+        engine.emit(observed);
+        await Future<void>.delayed(Duration.zero);
+        expect(app.snapshot, observed);
+        final reads = engine.statusReads;
+        engine.pendingSnapshot = Completer<EngineSnapshot>();
+        engine.pendingDisconnect!.completeError(TimeoutException('lost Stop'));
+        await Future<void>.delayed(Duration.zero);
+        engine.pendingSnapshot!.completeError(TimeoutException('lost status'));
+        await stop;
+        expect(app.snapshot, observed);
+        expect(app.stoppingLocally, observed.awaitingDisconnectCleanup);
+        expect(engine.statusReads, reads + 1);
+        expect(engine.disconnectCalls, 1);
+        expect(engine.calls, isNot(contains('connect')));
+        if (observed.errorCode != null) {
+          expect(app.connectionActionEnabled, isFalse);
+        }
+      },
+    );
   }
 
   test(

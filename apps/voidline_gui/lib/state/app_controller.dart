@@ -2581,7 +2581,10 @@ class AppController extends ChangeNotifier {
       // A newer event can still confirm the stop or report cleanup failure.
     }
     if (stop.intent != _connectionIntent) return;
-    if (stop.acceptedObservations != observations) {
+    // A failed read cannot erase a status already observed after dispatch.
+    // The pre-Stop baseline alone never confirms cleanup.
+    if (stop.acceptedObservations != observations ||
+        (status == null && stop.sawChange)) {
       status = stop.latest;
     }
     if (status != null &&
@@ -5036,14 +5039,14 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  // Only the user's Stop owns these readbacks. Update and external stops
-  // have their own lifetimes and must never inherit a queued restart.
+  // Desktop reports Disconnecting while routes and DNS are restored.
+  // Android may already report Disconnected with pendingCleanup. In either
+  // case a lost final event must not strand a local restart. Update and
+  // external stops have separate lifetimes.
   bool get _pollLocalStop =>
       stoppingLocally &&
       _pendingConnection == null &&
-      snapshot.awaitingDisconnectCleanup &&
-      (defaultTargetPlatform == TargetPlatform.android ||
-          snapshot.pendingCleanup);
+      snapshot.awaitingDisconnectCleanup;
 
   void _startPolling() {
     if (_disposed || !_observationVisible) return;
