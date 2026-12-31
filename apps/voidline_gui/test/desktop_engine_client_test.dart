@@ -317,6 +317,98 @@ void main() {
     },
   );
 
+  for (final retry in [false, true]) {
+    for (final lost in ['empty', 'truncated', 'closed', 'timeout']) {
+      test(
+        '${retry ? 'Retry' : 'Connect'} recovers a $lost reply with GetStatus',
+        () async {
+          final frames = <Uint8List>[];
+          final client = DesktopEngineClient.forTest(
+            transport: DesktopEngineTransport.forTest(
+              requestIdFactory: () => 'r',
+              exchange: (frame) async {
+                frames.add(frame);
+                if (frames.length == 1) {
+                  return switch (lost) {
+                    'closed' => throw const SocketException('Pipe closed'),
+                    'timeout' => throw TimeoutException('No response'),
+                    'truncated' => Uint8List(2),
+                    _ => _framed([10, 1, 114, 82, 0]),
+                  };
+                }
+                return _framed([10, 1, 114, 90, 2, 8, 5]);
+              },
+            ),
+          );
+          addTearDown(client.dispose);
+          final result = retry
+              ? await client.retry()
+              : await client.connect(_goldenProfile);
+          expect(result.phase, ConnectionPhase.connected);
+          expect(frames, hasLength(2));
+          expect(frames.first[7], retry ? 0x72 : 0x62);
+          expect(frames.last.sublist(7), [0x52, 0]);
+        },
+      );
+    }
+  }
+
+  test('an empty Connect reply cannot confirm disconnection', () async {
+    var exchanges = 0;
+    final client = DesktopEngineClient.forTest(
+      transport: DesktopEngineTransport.forTest(
+        requestIdFactory: () => 'r',
+        exchange: (_) async {
+          if (++exchanges == 1) return _framed([10, 1, 114, 82, 0]);
+          return _statusResponse('r');
+        },
+      ),
+    );
+    addTearDown(client.dispose);
+    await expectLater(
+      client.connect(_goldenProfile),
+      throwsA(
+        isA<EngineException>().having(
+          (e) => e.code,
+          'code',
+          'ENGINE_IPC_INVALID_RESPONSE',
+        ),
+      ),
+    );
+    expect(exchanges, 2);
+  });
+
+  test('an explicit connection rejection does not trigger recovery', () async {
+    var exchanges = 0;
+    final client = DesktopEngineClient.forTest(
+      transport: DesktopEngineTransport.forTest(
+        requestIdFactory: () => 'r',
+        exchange: (_) async {
+          exchanges++;
+          final error = ControlPayloadWriter()
+            ..string(1, 'AUTHENTICATION_FAILED')
+            ..string(2, 'Rejected');
+          final response = ControlPayloadWriter()
+            ..string(1, 'r')
+            ..message(2, error.takeBytes());
+          return const ControlCodec().frame(response.takeBytes());
+        },
+      ),
+    );
+    addTearDown(client.dispose);
+    await expectLater(
+      client.retry(),
+      throwsA(
+        isA<EngineException>().having(
+          (e) => e.code,
+          'code',
+          'AUTHENTICATION_FAILED',
+        ),
+      ),
+    );
+    expect(exchanges, 1);
+  });
+
   test('LAN bypass defaults on but preserves saved settings', () {
     const profile = VoidlineProfile(
       id: VoidlineProfile.defaultProfileId,

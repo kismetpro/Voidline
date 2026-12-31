@@ -1153,16 +1153,15 @@ class DesktopEngineClient
     bool background = false,
   }) {
     final intent = ++_connectionIntent;
-    return _serialized(() async {
+    return _serialized(() {
       final payload = ControlPayloadWriter()..string(1, profile.id);
       if (_continuousConnection) payload.boolean(2, true);
       if (background) payload.boolean(3, true);
-      final response = await _connectionRequest(
+      return _connectionRequest(
         12,
         payload.takeBytes(),
         connectionIntent: intent,
       );
-      return response.snapshot ?? const EngineSnapshot();
     });
   }
 
@@ -1186,15 +1185,14 @@ class DesktopEngineClient
   @override
   Future<EngineSnapshot> retry() {
     final intent = ++_connectionIntent;
-    return _serialized(() async {
+    return _serialized(() {
       final payload = ControlPayloadWriter();
       if (_continuousConnection) payload.boolean(1, true);
-      final response = await _connectionRequest(
+      return _connectionRequest(
         14,
         payload.takeBytes(),
         connectionIntent: intent,
       );
-      return response.snapshot ?? const EngineSnapshot();
     });
   }
 
@@ -1605,7 +1603,7 @@ class DesktopEngineClient
     await _request(15, request.takeBytes());
   }
 
-  Future<ControlResponse> _connectionRequest(
+  Future<EngineSnapshot> _connectionRequest(
     int payloadField,
     Uint8List payload, {
     required int connectionIntent,
@@ -1618,10 +1616,25 @@ class DesktopEngineClient
         payload,
         connectionIntent: connectionIntent,
       );
-      _observeSnapshot(response.snapshot);
-      return response;
+      final snapshot = response.snapshot;
+      if (snapshot == null) {
+        throw const EngineException(
+          'ENGINE_IPC_INVALID_RESPONSE',
+          'The Engine did not return a connection snapshot.',
+        );
+      }
+      _observeSnapshot(snapshot);
+      return snapshot;
     } on EngineException catch (error) {
-      if (!_continuousConnection || error.code != 'ENGINE_REQUEST_TIMEOUT') {
+      // The command may have committed before the reply was lost. Only read
+      // status here, without replaying Connect or Retry on either protocol.
+      if (!const {
+        'ENGINE_REQUEST_TIMEOUT',
+        'ENGINE_IPC_UNAVAILABLE',
+        'ENGINE_IPC_TRUNCATED',
+        'ENGINE_IPC_INVALID_RESPONSE',
+        'ENGINE_IPC_REQUEST_MISMATCH',
+      }.contains(error.code)) {
         rethrow;
       }
       final observed = await _request(
@@ -1629,11 +1642,12 @@ class DesktopEngineClient
         Uint8List(0),
         connectionIntent: connectionIntent,
       );
+      _checkConnectionIntent(connectionIntent);
       final snapshot = observed.snapshot;
       _observeSnapshot(snapshot);
       if (snapshot != null &&
           (snapshot.isTransitional || snapshot.isConnected)) {
-        return observed;
+        return snapshot;
       }
       if (snapshot != null && snapshot.phase == ConnectionPhase.error) {
         final observedSignature = snapshot.connectionErrorKey;
@@ -1641,7 +1655,7 @@ class DesktopEngineClient
             (_isAuthoritativeRecoveryError(snapshot.errorCode) ||
                 observedSignature != previousErrorSignature ||
                 _nonErrorObservationEpoch != previousObservationEpoch)) {
-          return observed;
+          return snapshot;
         }
       }
       rethrow;
