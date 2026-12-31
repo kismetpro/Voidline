@@ -327,6 +327,32 @@ async fn official_only_country_moves_to_another_ip_after_failure() {
 }
 
 #[tokio::test]
+async fn missing_pinned_profiles_use_the_official_list_without_redialing() {
+    let now = now_ms();
+    let assets = assets(&THREE, now);
+    let (_directory, store) = saved(&assets, now - MINUTE);
+    let http = Arc::new(Http {
+        files: [(OFFICIAL_URL.to_owned(), official::fixture())].into(),
+        ..Default::default()
+    });
+    let target = target("JP", ConnectIp);
+    let mut round = CountryRound::new(target.clone(), store.clone(), http);
+    let (tried, error) = dial_all(&mut round, &target.history).await;
+    assert_eq!(tried, ["9.9.9.9", "1.1.1.1", "8.8.8.8"]);
+    assert_eq!(error, CountryError::Exhausted);
+    let list = store.list(&ListQuery::default()).unwrap();
+    assert_eq!(list.source_url.as_deref(), Some(OFFICIAL_URL));
+    assert_eq!(list.total, 6);
+    let nodes = store.region_candidates("JP", &HashSet::new()).unwrap();
+    assert!(nodes[..3].iter().all(ServerSummary::has_inline_profile));
+    // Recovery of the pinned mirror retires the overlay.
+    store
+        .save_pool(&assets.pool(), now as u64 + 60_000, RAW_URL, false)
+        .unwrap();
+    assert_eq!(store.list(&ListQuery::default()).unwrap().total, 3);
+}
+
+#[tokio::test]
 async fn a_current_list_is_used_without_a_download_and_each_node_is_dialed_once() {
     let now = now_ms();
     let assets = assets(&THREE, now - HOUR);

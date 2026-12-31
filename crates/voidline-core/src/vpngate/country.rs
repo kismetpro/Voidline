@@ -157,6 +157,9 @@ impl CountryTarget {
             });
             recent.append(&mut other);
             nodes = recent;
+            // When mirror downloads failed, use self-contained profiles
+            // before spending the round's budget on more mirror requests.
+            nodes.sort_by_key(|s| !s.has_inline_profile());
         }
         let mut addresses = HashSet::new();
         nodes.retain(|s| addresses.insert(s.ip.to_canonical()));
@@ -283,7 +286,10 @@ impl CountryRound {
             }
             // Several unreadable configurations in a row mean the mirror, not
             // the nodes, is out of reach.
-            if self.unreadable >= MAX_UNREADABLE {
+            if self.unreadable >= MAX_UNREADABLE || self.unreadable > 0 && self.queue.is_empty() {
+                if self.recover_configs(cancel).await? {
+                    continue;
+                }
                 return Err(self.empty());
             }
             let Some(server) = self.queue.pop_front() else {
@@ -297,12 +303,11 @@ impl CountryRound {
             };
             // Only a dialed node uses up an attempt; an unreadable
             // configuration says nothing about the server.
-            self.tried.insert(server.ip.to_canonical());
             match self.prepare(&server, cancel).await {
                 Ok(node) => {
                     self.unreadable = 0;
                     if self.target.accepts(&node.0, &node.1) {
-                        self.attempts += 1;
+                        self.begin(&server);
                         return Ok(node);
                     }
                 }
@@ -316,6 +321,31 @@ impl CountryRound {
     fn begin(&mut self, server: &ServerSummary) {
         self.tried.insert(server.ip.to_canonical());
         self.attempts += 1;
+    }
+
+    /// An index may be reachable while pinned configuration files are not.
+    /// Try the official inline profiles once, on the same WARP connection.
+    async fn recover_configs(&mut self, cancel: &CancellationToken) -> Result<bool, CountryError> {
+        if self.pool.as_ref().is_some_and(|(p, _)| p.inline.is_some()) {
+            return Ok(false);
+        }
+        let downloader = self.downloader();
+        let result = downloader
+            .try_official(self.http.as_ref(), true, cancel)
+            .await;
+        if cancel.is_cancelled() || matches!(result, Err(DirectoryError::Cancelled)) {
+            return Err(CountryError::Cancelled);
+        }
+        if !matches!(result, Ok(true)) || self.read().await.is_none() {
+            return Ok(false);
+        }
+        self.queue.retain(ServerSummary::has_inline_profile);
+        self.refreshed = true;
+        if self.queue.is_empty() {
+            return Ok(false);
+        }
+        self.unreadable = 0;
+        Ok(true)
     }
 
     fn empty(&self) -> CountryError {

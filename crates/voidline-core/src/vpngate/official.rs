@@ -180,6 +180,7 @@ impl ActivePool {
                 .get(&(&node.id, &node.config_sha256))
                 .map(|previous| (**previous).clone())
                 .unwrap_or_else(|| PoolMetadata {
+                    inline: true,
                     first_seen_at: fetched.clone(),
                     last_seen_at: fetched.clone(),
                     present_in_latest_source: true,
@@ -192,6 +193,7 @@ impl ActivePool {
                     in_pool: true,
                 });
             metadata.last_seen_at.clone_from(&fetched);
+            metadata.inline = true;
             metadata.present_in_latest_source = true;
             node.pool = Some(metadata);
         }

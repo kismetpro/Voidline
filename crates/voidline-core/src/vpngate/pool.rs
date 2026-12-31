@@ -11,6 +11,10 @@ pub(super) const COUNTRIES_PATH: &str = "pool/countries.json";
 /// selections, so every field added after the first release has a default.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct PoolMetadata {
+    /// Only the active CSV overlay can supply an inline profile. Neither
+    /// cached favorites nor a mirror JSON field can assert this property.
+    #[serde(skip)]
+    pub(super) inline: bool,
     pub first_seen_at: String,
     pub last_seen_at: String,
     pub present_in_latest_source: bool,
@@ -200,6 +204,7 @@ impl PoolServer {
         let mut summary = server_summary(&self.wire, ip, unsupported);
         summary.protocol = protocol;
         summary.pool = Some(PoolMetadata {
+            inline: false,
             first_seen_at: self.first_seen_at.clone(),
             last_seen_at: self.last_seen_at.clone(),
             present_in_latest_source: self.present_in_latest_source,
@@ -379,6 +384,10 @@ struct PoolCache {
     skip_raw: bool,
 }
 impl ServerSummary {
+    pub(super) fn has_inline_profile(&self) -> bool {
+        self.pool.as_ref().is_some_and(|m| m.inline)
+    }
+
     /// Remote checks can stop independently of directory publication.
     /// The profile is still validated before every automatic connection.
     pub(super) fn country_candidate(&self, country: &str) -> bool {
@@ -441,8 +450,9 @@ pub(super) fn select_region_nodes(
             .map(|(bps, sessions)| bps / sessions.saturating_add(1))
     };
     servers.sort_by(|(fresh_a, a), (fresh_b, b)| {
-        fresh_b
-            .cmp(fresh_a)
+        b.has_inline_profile()
+            .cmp(&a.has_inline_profile())
+            .then_with(|| fresh_b.cmp(fresh_a))
             .then_with(|| advertised(b).cmp(&advertised(a)))
             .then_with(|| latency_band(a).cmp(&latency_band(b)))
             .then_with(|| capacity(b).cmp(&capacity(a)))
