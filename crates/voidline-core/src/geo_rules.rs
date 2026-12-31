@@ -208,15 +208,11 @@ where
     F: HttpFetch,
     P: FnMut(GeoProgress),
 {
-    let cached = list_cached_countries(downloader.cache_dir())?;
-    let mut jobs = Vec::new();
-    for country in &cached {
-        if country.geoip {
-            jobs.push(country.country.clone());
-        }
-    }
+    // The global catalog is itself a refresh target. A corrupt copy must
+    // fail classification but must not block its own verified replacement.
+    let jobs = voidline_geo::cached_geoip_countries(downloader.cache_dir())?;
     let total = u32::try_from(jobs.len() + 1).unwrap_or(u32::MAX);
-    let mut results = Vec::with_capacity(jobs.len());
+    let mut results = Vec::with_capacity(jobs.len() + 1);
     for (index, country) in jobs.into_iter().enumerate() {
         let completed = u32::try_from(index).unwrap_or(u32::MAX);
         progress(GeoProgress {
@@ -280,7 +276,12 @@ fn entry_from_cached(cache_dir: &Path, country: CachedCountry) -> GeoRulesEntry 
         last_updated = last_updated.max(if global_path.is_file() {
             file_mtime_millis(&global_path)
         } else {
-            file_mtime_millis(&geosite_cache_path(cache_dir, &country.country))
+            let text = geosite_cache_path(cache_dir, &country.country);
+            if text.is_file() {
+                file_mtime_millis(&text)
+            } else {
+                file_mtime_millis(&text.with_extension("bin"))
+            }
         });
     }
     GeoRulesEntry {
@@ -320,6 +321,8 @@ mod tests {
 
     const GEOIP_CN: &[u8] = include_bytes!("../../voidline-geo/tests/fixtures/geoip-cn.dat");
     const GEOSITE_CN: &str = include_str!("../../voidline-geo/tests/fixtures/geosite-cn.txt");
+    // A GeoSiteList containing a single CN suffix rule for example.cn.
+    const SITE_DAT: &[u8] = b"\x0a\x14\x0a\x02CN\x12\x0e\x08\x02\x12\x0aexample.cn";
 
     fn vpn_profile(countries: &[&str]) -> Profile {
         Profile {
@@ -343,6 +346,74 @@ mod tests {
         let (entries, last) = list_geo_rules(directory.path()).unwrap();
         assert!(entries.is_empty());
         assert_eq!(last, 0);
+    }
+
+    #[test]
+    fn legacy_binary_geosite_has_an_update_time() {
+        let directory = tempfile::tempdir().unwrap();
+        let cn = CountryCode::parse("CN").unwrap();
+        let path = super::geosite_cache_path(directory.path(), &cn).with_extension("bin");
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, SITE_DAT).unwrap();
+        let (entries, _) = list_geo_rules(directory.path()).unwrap();
+        assert!(entries[0].has_geosite);
+        let timestamp = entries[0].last_updated_unix_milliseconds;
+        assert!(timestamp > 0);
+        assert_eq!(timestamp, super::file_mtime_millis(&path));
+    }
+
+    #[tokio::test]
+    async fn update_all_repairs_corrupt_catalog_and_keeps_geoip_jobs() {
+        use sha2::{Digest, Sha256};
+        use voidline_geo::{FetchedBody, GeoDownloader, GeoError, HttpFetch, UpdateStatus};
+
+        struct Rules;
+        impl HttpFetch for Rules {
+            async fn get_capped(&self, url: &str, _: usize) -> Result<FetchedBody, GeoError> {
+                let bytes = if url.contains("/cn.dat") {
+                    GEOIP_CN
+                } else {
+                    SITE_DAT
+                };
+                let body = if url.ends_with(".sha256sum") {
+                    Sha256::digest(bytes)
+                        .iter()
+                        .map(|b| format!("{b:02x}"))
+                        .collect::<String>()
+                        .into_bytes()
+                } else {
+                    bytes.to_vec()
+                };
+                Ok(FetchedBody {
+                    url: url.into(),
+                    status: 200,
+                    body: body.into(),
+                })
+            }
+        }
+
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path();
+        let path = super::global_geosite_cache_path(root);
+        let cn = geoip_cache_path(root, &CountryCode::parse("CN").unwrap());
+        for file in [&path, &cn] {
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(file, b"invalid").unwrap();
+        }
+        assert!(list_geo_rules(root).is_err());
+        let downloader = GeoDownloader::new(Rules, root);
+        let mut events = Vec::new();
+        let results = super::update_all_geo_rules(&downloader, |event| events.push(event))
+            .await
+            .unwrap();
+        assert_eq!(results.len(), 2);
+        assert!(results.iter().all(|r| r.status == UpdateStatus::Updated));
+        assert_eq!(events.last().unwrap().completed, 2);
+        assert_eq!(events.last().unwrap().total, 2);
+        assert_eq!(std::fs::read(path).unwrap(), SITE_DAT);
+        assert_eq!(std::fs::read(cn).unwrap(), GEOIP_CN);
+        let (entries, _) = list_geo_rules(root).unwrap();
+        assert!(entries[0].has_geoip && entries[0].has_geosite);
     }
 
     #[test]

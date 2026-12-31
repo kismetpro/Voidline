@@ -461,7 +461,9 @@ fn list_geosite_codes(dir: &Path) -> Result<Vec<CountryCode>, GeoError> {
     Ok(countries)
 }
 
-pub(crate) fn cached_geoip_countries(cache_dir: &Path) -> Result<Vec<CountryCode>, GeoError> {
+/// Enumerate refresh targets without requiring a readable GeoSite catalog.
+/// These filenames alone never authorize a routing decision.
+pub fn cached_geoip_countries(cache_dir: &Path) -> Result<Vec<CountryCode>, GeoError> {
     let mut countries = list_codes_with_extension(&geoip_dir(cache_dir), "dat")?;
     countries.sort();
     countries.dedup();

@@ -16,8 +16,9 @@ mod proto;
 mod update;
 
 pub use cache::{
-    CachedCountry, CachedGeoStatus, GeoClassifier, cached_geo_status, geoip_cache_path,
-    geosite_cache_path, global_geosite_cache_path, has_global_geosite, list_cached_countries,
+    CachedCountry, CachedGeoStatus, GeoClassifier, cached_geo_status, cached_geoip_countries,
+    geoip_cache_path, geosite_cache_path, global_geosite_cache_path, has_global_geosite,
+    list_cached_countries,
 };
 pub use country::CountryCode;
 pub use error::{ArtifactKind, GeoError};
