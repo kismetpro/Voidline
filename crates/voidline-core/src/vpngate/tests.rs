@@ -62,10 +62,35 @@ proptest! {
             prop_assert!(list.source_server_count <= MAX_SERVERS);
             prop_assert!(list.servers.len() <= 100);
         }
+        if let Ok(document) = official::parse(&bytes) {
+            prop_assert!(Catalogue::validate(document).is_ok());
+        }
         if let Ok(profile) = prepare_profile(&directive, "8.8.8.8".parse().unwrap()) {
             prop_assert_eq!(profile.remote.ip(), "8.8.8.8".parse::<IpAddr>().unwrap());
             prop_assert!(profile.content().len() <= MAX_CONFIG_BYTES);
             prop_assert!(profile.content().contains("tls-version-min"));
+        }
+    }
+    #[test]
+    fn mutated_csv_cannot_publish_an_unvalidated_profile(
+        offset in 0_usize..8192,
+        replacement in any::<u8>(),
+        truncate in any::<bool>(),
+    ) {
+        let mut data = official::fixture();
+        let index = offset % data.len();
+        if truncate { data.truncate(index); } else { data[index] = replacement; }
+        if let Ok(document) = official::parse(&data) {
+            let catalogue = Catalogue::validate(document).unwrap();
+            for node in &catalogue.servers {
+                prop_assert!(node.unsupported_reason.is_none());
+                let wire = catalogue.selected(&Selection {
+                    server_id: node.id.clone(), config_sha256: node.config_sha256.clone()
+                }).unwrap();
+                let (_, text) = validate_server(wire).unwrap();
+                let profile = prepare_profile(&text, node.ip).unwrap();
+                prop_assert_eq!(profile.remote.ip(), node.ip);
+            }
         }
     }
     #[test]
