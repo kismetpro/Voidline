@@ -46,14 +46,14 @@ class EndpointSubscriptionsController extends ChangeNotifier {
   );
 
   Future<void> Function()? onMutationApplied;
-
-  void _runMutationFollowUp() {
-    final followUp = onMutationApplied;
-    if (followUp == null) return;
-    unawaited(followUp().catchError((Object _) {}));
-  }
-
   Future<void> Function()? onCatalogChanged;
+
+  // Scene recovery can itself queue a subscription read. Never hold _serial
+  // waiting for that read, or turn a confirmed edit into a failed mutation.
+  void _runFollowUp(int generation, Future<void> Function()? followUp) {
+    if (_disposed || generation != _generation || followUp == null) return;
+    unawaited(Future<void>.sync(followUp).catchError((Object _) {}));
+  }
 
   Map<String, EndpointProbeResult> probeResultsFor(String subscriptionId) =>
       Map<String, EndpointProbeResult>.unmodifiable(
@@ -346,9 +346,7 @@ class EndpointSubscriptionsController extends ChangeNotifier {
         final added = subMap is Map
             ? EndpointSubscription.fromMap(subMap)
             : null;
-        if (onCatalogChanged != null && gen == _generation && !_disposed) {
-          await onCatalogChanged!();
-        }
+        _runFollowUp(gen, onCatalogChanged);
         return (subscription: added, errorCode: null);
       } on Object catch (error) {
         final code = _errorCode(error);
@@ -385,15 +383,8 @@ class EndpointSubscriptionsController extends ChangeNotifier {
           'expected_revision': expectedRevision,
         });
         _acceptCatalog(reply, expectedGen: gen);
-        if (onCatalogChanged != null && gen == _generation && !_disposed) {
-          await onCatalogChanged!();
-        }
-        if (onMutationApplied != null && gen == _generation && !_disposed) {
-          // The Engine has confirmed the mutation. Refreshing accounts,
-          // settings and scenes must not keep the control busy: on Android
-          // the control service may be stopping after a disconnected write.
-          _runMutationFollowUp();
-        }
+        _runFollowUp(gen, onCatalogChanged);
+        _runFollowUp(gen, onMutationApplied);
         return (ok: true, errorCode: null);
       } on Object catch (error) {
         final code = _errorCode(error);
@@ -438,15 +429,8 @@ class EndpointSubscriptionsController extends ChangeNotifier {
           activeProbeProgress = null;
           lastProbeErrorCode = null;
         }
-        if (onMutationApplied != null && gen == _generation && !_disposed) {
-          // The Engine has confirmed the mutation. Refreshing accounts,
-          // settings and scenes must not keep the control busy: on Android
-          // the control service may be stopping after a disconnected write.
-          _runMutationFollowUp();
-        }
-        if (onCatalogChanged != null && gen == _generation && !_disposed) {
-          await onCatalogChanged!();
-        }
+        _runFollowUp(gen, onMutationApplied);
+        _runFollowUp(gen, onCatalogChanged);
         return (ok: true, errorCode: null);
       } on Object catch (error) {
         final code = _errorCode(error);
@@ -568,12 +552,7 @@ class EndpointSubscriptionsController extends ChangeNotifier {
           'zero_trust_risk_acknowledged': zeroTrustRiskAcknowledged,
         });
         _acceptCatalog(reply, expectedGen: gen);
-        if (onMutationApplied != null && gen == _generation && !_disposed) {
-          // The Engine has confirmed the mutation. Refreshing accounts,
-          // settings and scenes must not keep the control busy: on Android
-          // the control service may be stopping after a disconnected write.
-          _runMutationFollowUp();
-        }
+        _runFollowUp(gen, onMutationApplied);
         return (
           applied: true,
           applyStatus: reply['apply_status'] as String?,
@@ -607,12 +586,7 @@ class EndpointSubscriptionsController extends ChangeNotifier {
           'operation_id': _newUuidV4(),
         });
         _acceptCatalog(reply, expectedGen: gen);
-        if (onMutationApplied != null && gen == _generation && !_disposed) {
-          // The Engine has confirmed the mutation. Refreshing accounts,
-          // settings and scenes must not keep the control busy: on Android
-          // the control service may be stopping after a disconnected write.
-          _runMutationFollowUp();
-        }
+        _runFollowUp(gen, onMutationApplied);
         return (
           applied: true,
           applyStatus: reply['apply_status'] as String?,

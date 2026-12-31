@@ -665,6 +665,77 @@ void main() {
   });
 
   test(
+    'confirmed catalog edits release the queue before scene readback',
+    () async {
+      final engine = SubscriptionTestEngine();
+      addTearDown(engine.closeEvents);
+      final controller = EndpointSubscriptionsController((request) async {
+        return {
+          ...engine.catalogPayload(),
+          if (request['action'] == 'add')
+            'subscription': engine.subscriptions.first,
+        };
+      });
+      addTearDown(controller.dispose);
+      controller.setCapabilities(await engine.getCapabilities());
+      await controller.refresh();
+      const limit = Duration(seconds: 2);
+      final reads = <Future<void>>[];
+      controller.onCatalogChanged = () {
+        final read = controller.refresh(force: true);
+        reads.add(read);
+        return read;
+      };
+      final added = await controller
+          .addSubscription(
+            name: 'Free List A',
+            url: 'https://example.com/free-a.txt',
+            accountTier: EndpointSubscriptionTier.free,
+          )
+          .timeout(limit);
+      expect(added.subscription?.id, 'sub-free-a');
+      final updated = await controller
+          .updateSubscription(
+            id: 'sub-free-a',
+            name: 'Renamed',
+            url: 'https://example.com/free-a.txt',
+            accountTier: EndpointSubscriptionTier.free,
+            autoRefresh: SubscriptionRefreshInterval.off,
+            expectedRevision: 'rev-1',
+          )
+          .timeout(limit);
+      expect(updated.ok, isTrue);
+      final deleted = await controller
+          .deleteSubscription(id: 'sub-free-a', expectedRevision: 'rev-2')
+          .timeout(limit);
+      expect(deleted.ok, isTrue);
+      expect(controller.busy, isFalse);
+      expect(reads, hasLength(3));
+      await Future.wait(reads).timeout(limit);
+    },
+  );
+
+  test('failed follow-ups cannot invalidate a confirmed delete', () async {
+    final controller = EndpointSubscriptionsController(
+      (_) async => {'revision': 'r2', 'subscriptions': <Object>[]},
+    );
+    addTearDown(controller.dispose);
+    controller.setCapabilities(
+      const EngineCapabilities(endpointSubscriptions: true),
+    );
+    controller.onCatalogChanged = () => throw StateError('scene read failed');
+    controller.onMutationApplied = () async => throw StateError('offline');
+    final result = await controller.deleteSubscription(
+      id: 'sub-free-a',
+      expectedRevision: 'rev-1',
+    );
+    expect(result.ok, isTrue);
+    expect(controller.catalog?.revision, 'r2');
+    expect(controller.errorCode, isNull);
+    expect(controller.busy, isFalse);
+  });
+
+  test(
     'a confirmed endpoint switch releases busy before slow follow-up refreshes',
     () async {
       final controller = EndpointSubscriptionsController(

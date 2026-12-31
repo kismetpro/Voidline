@@ -325,7 +325,7 @@ class AppController extends ChangeNotifier {
       if (!_disposed) _notifyListeners();
     };
     endpointSubscriptions.onCatalogChanged = () async {
-      await scenarios.refresh();
+      await scenarios.refreshAfterChange();
       if (!_disposed) _notifyListeners();
     };
     endpointSubscriptions.addListener(_notifyListeners);
