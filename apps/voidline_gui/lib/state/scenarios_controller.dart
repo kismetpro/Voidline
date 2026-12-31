@@ -151,9 +151,6 @@ class ScenariosController extends ChangeNotifier {
         current != null &&
         current.revision != null &&
         result['catalogue_revision'] == current.revision;
-    if (result['scenarios_unchanged'] == true && !unchanged) {
-      _fullListRequired = true;
-    }
     if (sequence >= _acceptedSequence &&
         (result.containsKey('scenarios') || unchanged)) {
       catalog = ScenarioCatalog.fromMap(
@@ -279,6 +276,19 @@ class ScenariosController extends ChangeNotifier {
         // the current view; another bind deadline would only prolong loading.
         invalidate();
         return;
+      }
+      // A list can omit templates only when it confirms the revision we
+      // actually sent and still hold. Check before settling any receipts.
+      if (result['error'] == null) {
+        final valid = result['scenarios_unchanged'] == true
+            ? known != null &&
+                  result['catalogue_revision'] == known &&
+                  catalog?.revision == known
+            : result['scenarios'] is List;
+        if (!valid) {
+          _fullListRequired = true;
+          throw const FormatException('Missing scene catalogue');
+        }
       }
       _accept(result, sequence, runtimeRevision);
       // A live reply can also predate a session switch. The invalidation

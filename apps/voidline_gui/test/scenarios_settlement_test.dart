@@ -226,8 +226,31 @@ void main() {
     await controller.refresh();
     await controller.refresh();
     expect(controller.catalog!.revision, 'catalogue-1');
+    expect(controller.queryUnconfirmed, true);
+    expect(controller.runtimeConfirmed, false);
     await controller.refresh();
     expect(requests.last.containsKey('known_revision'), false);
     expect(controller.catalog!.revision, 'catalogue-2');
+    expect(controller.runtimeConfirmed, true);
+  });
+
+  test('an incomplete list cannot settle a lost activation', () async {
+    var complete = false;
+    final controller = ScenariosController((request) async {
+      if (request['action'] == 'activate') {
+        throw TimeoutException('Reply lost');
+      }
+      final result = _catalog();
+      if (!complete) result.remove('scenarios');
+      return result;
+    })..setSupported(true);
+    addTearDown(controller.dispose);
+    expect(await controller.activate(_preview), false);
+    expect(await controller.synchronizeActivation(), false);
+    expect(controller.pendingOperationId, isNotNull);
+    expect(controller.queryUnconfirmed, true);
+    complete = true;
+    expect(await controller.synchronizeActivation(), true);
+    expect(controller.errorCode, 'SCENARIO_NOT_APPLIED');
   });
 }
