@@ -7,6 +7,7 @@ mod probe;
 mod race;
 mod relay;
 mod smart;
+mod tor;
 mod warmup;
 pub(crate) use race::terminal as terminal_failure;
 pub(crate) use smart::Endpoints;
@@ -34,9 +35,6 @@ use voidline_core::vpngate::{
     PreparedProfile, ServerSummary, WarpCatalogueSource,
 };
 use voidline_core::{AddressFamily, DataPlaneMode, Profile, TransportPolicy};
-
-const TOR_HELPER_CONNECT_ATTEMPTS: usize = 3;
-const TOR_HELPER_H2_TIMEOUT: Duration = Duration::from_secs(25);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum RegionError {
@@ -497,6 +495,7 @@ async fn connect_round(
                 Err(TransportError::VpnGate(GateFailure::Cleanup)) => {
                     return Err(RegionError::Cleanup.into());
                 }
+                Err(error) if race::authentication_rejected(&error) => return Err(error),
                 Err(
                     error @ (TransportError::InvalidIdentity
                     | TransportError::InvalidPrivateKey
@@ -589,7 +588,12 @@ impl Attempt<'_> {
                 Arc::new(GeoDirectPolicy::disabled()),
                 self.telemetry.for_region_underlay(self.cancel.clone()),
             ))
-            .await?;
+            .await
+            .inspect_err(|error| {
+                if self.source == "tor" {
+                    self.record_tor_pin_failure(tor::Leg::Underlay, error);
+                }
+            })?;
             let network = runtime.internal_network();
             underlay = Some(runtime);
             network
@@ -736,65 +740,14 @@ impl Attempt<'_> {
         private: &Profile,
         session: Arc<crate::tor_exit::TorSession>,
     ) -> DialResult {
-        let endpoint = private.endpoint.ipv4_socket();
         let identity = self
             .identity
             .on_route(None)
             .with_fingerprint(private.tls_fingerprint);
         let result = async {
-            let h2 = {
-                let mut attempts = 0usize;
-                loop {
-                    attempts += 1;
-                    if self.cancel.is_cancelled() {
-                        return Err(TransportError::TunnelClosed);
-                    }
-                    if Instant::now() >= self.deadline {
-                        return Err(RegionError::Timeout.into());
-                    }
-                    let connected = async {
-                        let stream = session
-                            .connect_region(
-                                country,
-                                retry || attempts > 1,
-                                endpoint,
-                                self.deadline,
-                                &self.cancel,
-                            )
-                            .await
-                            .map_err(|_| TransportError::from(RegionError::HelperUnavailable))?;
-                        let stream =
-                            tokio_util::compat::FuturesAsyncReadCompatExt::compat(stream);
-                        crate::h2::connect_h2_over_stream(
-                            stream,
-                            endpoint,
-                            &private.endpoint.sni,
-                            &identity,
-                            None,
-                            TOR_HELPER_H2_TIMEOUT,
-                            &self.cancel,
-                        )
-                        .await
-                    }
-                    .await;
-                    match connected {
-                        Ok(h2) => break h2,
-                        Err(error) => {
-                            let retryable = !race::terminal(&error)
-                                && !self.cancel.is_cancelled()
-                                && Instant::now() < self.deadline
-                                && attempts < TOR_HELPER_CONNECT_ATTEMPTS;
-                            if !retryable {
-                                return Err(error);
-                            }
-                            tracing::debug!(
-                                attempt = attempts,
-                                "retrying Tor helper stream on a fresh circuit"
-                            );
-                        }
-                    }
-                }
-            };
+            let h2 = self
+                .connect_tor_h2(private, &identity, &session, country, retry)
+                .await?;
             let path = crate::netstack::RuntimePath {
                 transport: voidline_core::Transport::Http2,
                 endpoint_family: AddressFamily::Ipv4,
@@ -840,7 +793,12 @@ impl Attempt<'_> {
                             readiness.map_err(|_| TransportError::from(RegionError::HelperUnavailable)),
                     };
                     let result = match ready {
-                        Ok(()) => self.dial_target(Helper::tunnel(helper_network, prepared)).await,
+                        Ok(()) => self
+                            .dial_target(Helper::tunnel(helper_network, prepared))
+                            .await
+                            .inspect_err(|error| {
+                                self.record_tor_pin_failure(tor::Leg::Target, error);
+                            }),
                         Err(error) => Err(error),
                     };
                     runtime.shutdown().await;

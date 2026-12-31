@@ -118,13 +118,19 @@ fn millis(value: Duration) -> u64 {
 fn to_value(snapshot: &ConnectionTimelineSnapshot) -> Value {
     let skipped = snapshot.events.len().saturating_sub(MAX_EVENTS);
     let events: Vec<_> = snapshot.events.iter().skip(skipped).map(|event| {
-        let failure = event.failure.as_ref().map(|failure| json!({
+        let mut failure = event.failure.as_ref().map(|failure| json!({
             "code": failure.code.as_str(), "stage": failure.stage.as_str(),
             "cause_code": failure.cause_code.map(|code| code.as_str()),
             "cause_stage": failure.cause_stage.map(|stage| stage.as_str()),
             "retryable": failure.retryable, "fallback_allowed": failure.fallback_allowed,
             "severity": failure.severity,
         }));
+        if let Some(detail @ ("tor_warp_underlay" | "tor_helper_h2" | "tor_target_h3")) =
+            event.failure.as_ref().and_then(|f| f.sanitized_detail.as_deref())
+            && let Some(value) = failure.as_mut()
+        {
+            value["sanitized_detail"] = json!(detail);
+        }
         json!({
             "sequence": event.sequence.min(i64::MAX as u64),
             "timestamp_unix_milliseconds": millis(event.timestamp.duration_since(UNIX_EPOCH).unwrap_or_default()),
@@ -222,6 +228,31 @@ mod tests {
         published.update(2, Default::default(), Some(id), true);
         assert!(published.retained);
         assert!(published.captured_at_milliseconds != 0);
+    }
+
+    #[test]
+    fn regional_pin_evidence_retains_only_fixed_leg_names() {
+        let telemetry = voidline_transport::ConnectionTelemetry::new(16);
+        for leg in ["tor_warp_underlay", "tor_helper_h2", "tor_target_h3"] {
+            telemetry.record(
+                ConnectionEventType::CandidateRejected,
+                Some(TransportStage::TlsHandshake),
+                Default::default(),
+                None,
+                Some(
+                    TransportFailure::new(
+                        TransportFailureCode::EndpointPinMismatch,
+                        TransportStage::TlsHandshake,
+                    )
+                    .with_sanitized_detail(leg),
+                ),
+            );
+            let value = to_value(&telemetry.snapshot());
+            assert_eq!(
+                value["events"].as_array().unwrap().last().unwrap()["failure"]["sanitized_detail"],
+                leg
+            );
+        }
     }
 
     #[test]

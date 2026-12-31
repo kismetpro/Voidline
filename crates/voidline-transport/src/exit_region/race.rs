@@ -11,6 +11,11 @@ use std::{
 type Outcome<S, T> = (Option<S>, Result<T, TransportError>);
 type Pending<'a, S, T> = Pin<Box<dyn Future<Output = Outcome<S, T>> + Send + 'a>>;
 
+pub(super) fn authentication_rejected(error: &TransportError) -> bool {
+    matches!(error, TransportError::Http3ConnectRejected(401 | 403))
+        || matches!(error, TransportError::ConnectRejected(status) if matches!(status.as_u16(), 401 | 403))
+}
+
 pub(crate) fn terminal(error: &TransportError) -> bool {
     matches!(
         error,
@@ -18,12 +23,11 @@ pub(crate) fn terminal(error: &TransportError) -> bool {
             | TransportError::InvalidPrivateKey
             | TransportError::InvalidEndpointPin
             | TransportError::EndpointPinMismatch
-            | TransportError::Http3ConnectRejected(401 | 403)
             | TransportError::SocketProtection(_)
             | TransportError::UnderlyingNetworkChanged
             | TransportError::ExitRegion(RegionError::Cleanup)
             | TransportError::VpnGate(GateFailure::Cleanup)
-    )
+    ) || authentication_rejected(error)
 }
 
 async fn timed<S, T: RaceConnection>(

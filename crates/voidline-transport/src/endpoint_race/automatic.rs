@@ -741,7 +741,10 @@ mod tests {
         )
         .await;
         assert!(matches!(result, Err(TransportError::EndpointPinMismatch)));
-        assert_eq!(calls.load(Ordering::SeqCst), 2 + recovery::H2_CANDIDATE_LIMIT);
+        assert_eq!(
+            calls.load(Ordering::SeqCst),
+            2 + recovery::H2_CANDIDATE_LIMIT
+        );
     }
 
     #[tokio::test(start_paused = true)]
