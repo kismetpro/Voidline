@@ -379,7 +379,9 @@ async fn an_older_inline_list_does_not_block_new_profiles_after_mirror_failures(
         .unwrap()
         .replace(",Japan,JP,", ",Korea,KR,");
     let document = official::parse(old.as_bytes()).unwrap();
-    store.save_official(document, (now - MINUTE) as u64).unwrap();
+    store
+        .save_official(document, (now - MINUTE) as u64)
+        .unwrap();
     let http = Arc::new(Http {
         files: [(OFFICIAL_URL.to_owned(), official::fixture())].into(),
         ..Default::default()
