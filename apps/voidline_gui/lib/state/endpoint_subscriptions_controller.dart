@@ -714,6 +714,18 @@ class EndpointSubscriptionsController extends ChangeNotifier {
     final beforeCancel = catalog;
     // Even if the request fails, this probe is no longer shown as running.
     _retireProbe(probeId);
+    final current = activeProbeProgress;
+    if (current != null && current.probeId == probeId) {
+      activeProbeProgress = EndpointProbeProgress(
+        probeId: probeId,
+        subscriptionId: current.subscriptionId,
+        state: EndpointProbeState.cancelled,
+        completed: current.completed,
+        total: current.total,
+        results: current.results,
+      );
+    }
+    _notify();
     try {
       final reply = await _dispatch(gen, <String, Object?>{
         'action': 'cancel_probe',
@@ -725,16 +737,6 @@ class EndpointSubscriptionsController extends ChangeNotifier {
     } on Object {
       // Cancellation is best-effort.
     } finally {
-      if (activeProbeProgress?.probeId == probeId) {
-        activeProbeProgress = EndpointProbeProgress(
-          probeId: probeId,
-          subscriptionId: activeProbeProgress!.subscriptionId,
-          state: EndpointProbeState.cancelled,
-          completed: activeProbeProgress!.completed,
-          total: activeProbeProgress!.total,
-          results: activeProbeProgress!.results,
-        );
-      }
       _notify();
     }
   }
@@ -749,10 +751,20 @@ class EndpointSubscriptionsController extends ChangeNotifier {
     }
     // A cancelled, failed-to-start or superseded probe cannot reappear.
     if (_retiredProbeIds.contains(progress.probeId)) return;
-    final activeId = activeProbeProgress?.probeId ?? catalog?.activeProbeId;
-    if (activeId != null && activeId != progress.probeId) {
-      // Ignore stale progress from a superseded probe unless we have none.
-      if (activeProbeProgress?.state == EndpointProbeState.running) return;
+    final activeId = runningProbeId;
+    if (activeId != null &&
+        (activeId != progress.probeId ||
+            runningProbeSubscriptionId != progress.subscriptionId)) {
+      return;
+    }
+    // Results are cumulative. An older running frame cannot replace a
+    // newer result, but a terminal frame must always stop the spinner.
+    final previous = activeProbeProgress;
+    if (previous != null &&
+        previous.probeId == progress.probeId &&
+        progress.state == EndpointProbeState.running &&
+        progress.completed < previous.completed) {
+      return;
     }
     final bucket = _probeResults.putIfAbsent(
       progress.subscriptionId,
