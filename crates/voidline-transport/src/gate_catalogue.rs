@@ -26,11 +26,7 @@ impl DirectGateHttp {
 
 #[async_trait::async_trait]
 impl CatalogueHttp for DirectGateHttp {
-    async fn get(
-        &self,
-        url: &str,
-        cancel: &CancellationToken,
-    ) -> Result<Vec<u8>, DirectoryError> {
+    async fn get(&self, url: &str, cancel: &CancellationToken) -> Result<Vec<u8>, DirectoryError> {
         if url != OFFICIAL_URL {
             return self.0.get(url, cancel).await;
         }

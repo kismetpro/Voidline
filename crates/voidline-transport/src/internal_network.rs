@@ -1841,7 +1841,10 @@ mod catalogue_tests {
             );
             assert_eq!(
                 network
-                    .get(voidline_core::vpngate::OFFICIAL_URL, &CancellationToken::new())
+                    .get(
+                        voidline_core::vpngate::OFFICIAL_URL,
+                        &CancellationToken::new()
+                    )
                     .await,
                 Err(expected)
             );
