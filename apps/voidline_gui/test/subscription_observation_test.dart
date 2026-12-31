@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:voidline/models/app_models.dart';
-import 'package:voidline/models/network_settings.dart';
 import 'package:voidline/services/engine_client.dart';
 import 'package:voidline/state/app_controller.dart';
 import 'package:voidline/state/endpoint_subscriptions_controller.dart';

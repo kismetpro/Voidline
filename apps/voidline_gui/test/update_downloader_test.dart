@@ -196,7 +196,13 @@ void main() {
   test('startup cleanup tolerates unavailable update storage', () async {
     final unavailable = UpdateDownloader(_UnavailableCache());
     await unavailable.cleanupStale();
-    final package = _package(Uri.parse('http://127.0.0.1:${server.port}/'), 2);
+    final package = _package(
+      Uri.parse(
+        'https://github.com/kismetpro/Voidline/releases/download/v0.4.2/'
+        'voidline-v0.4.2-android-arm64-v8a.apk',
+      ),
+      2,
+    );
     Future<String> download(UpdateDownloadCancellation token) => unavailable
         .download(package, cancellation: token, onProgress: (_, _) {});
     await expectLater(
