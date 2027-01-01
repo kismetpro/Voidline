@@ -6,7 +6,7 @@ to previously shipped behavior. See docs/RELEASE.md for the review checklist.
 
 ## Voidline {{release_tag}}
 
-Voidline opens directly on Home. New installations automatically register a free WARP account in the background. Review the [Cloudflare terms](https://www.cloudflare.com/application/terms/) and [privacy policy](https://www.cloudflare.com/application/privacypolicy/) before first launch.
+Voidline opens directly on Home. New installations automatically register a free WARP account in the background. Before opening Voidline, review the [Cloudflare terms and privacy policy linked in the installation guide](https://github.com/{{repository}}/blob/{{release_tag}}/docs/INSTALLATION.md#first-launch).
 
 > [**Before you upgrade**](https://github.com/{{repository}}/blob/{{release_tag}}/docs/INSTALLATION.md#configuration-compatibility-when-upgrading)<br>
 > Voidline v0.0.4 and this release both use configuration schema 31. Back up your installation, user data and platform-protected credentials before upgrading. An account export contains private credentials and covers only part of your data.
@@ -25,6 +25,11 @@ Voidline opens directly on Home. New installations automatically register a free
 🖥️ **Restore the desktop window** from the tray on Windows and Linux. Desktop clients check cleanup before quitting.<br>
 🧅 **Tor warmup** is off by default. You can still use Tor for a WARP region or a chain proxy.
 
+### WARP exit regions
+
+🌐 **New region selections** use an automatic Tor exit by default. Existing selections are preserved.<br>
+🙏 Thanks to @FrgfA4ftfzTdfyyyr5f6tESD3 for the reference implementation that inspired WARP exit regions. [warp-migration-engine-luajit](https://github.com/FrgfA4ftfzTdfyyyr5f6tESD3/warp-migration-engine-luajit) · [#228](https://github.com/GeorgeXie2333/usque-app/issues/228)
+
 <details>
 <summary>🇨🇳 中文版更新亮点（点击展开）</summary>
 
@@ -39,6 +44,11 @@ Voidline opens directly on Home. New installations automatically register a free
 🌍 **选择 VPN Gate 国家或地区** 后，账号已就绪且上次连接已完成清理时可以自动连接。<br>
 🖥️ **从托盘恢复窗口** 在 Windows 和 Linux 上更可靠，桌面端退出前会确认连接清理状态。<br>
 🧅 **后台预启动 Tor** 默认关闭，仍可在 WARP 出口地区或链式代理中使用 Tor。
+
+### WARP 出口地区
+
+🌐 **新选的地区** 默认自动选择 Tor 出口，已保存的选择保持不变。<br>
+🙏 感谢 @FrgfA4ftfzTdfyyyr5f6tESD3 分享参考实现，为 WARP 出口地区选择功能提供了灵感。[warp-migration-engine-luajit](https://github.com/FrgfA4ftfzTdfyyyr5f6tESD3/warp-migration-engine-luajit) · [#228](https://github.com/GeorgeXie2333/usque-app/issues/228)
 
 </details>
 
