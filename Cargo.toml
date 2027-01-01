@@ -62,7 +62,7 @@ todo = "deny"
 unimplemented = "deny"
 
 [workspace.dependencies]
-async-trait = "0.1.95"
+async-trait = "0.1.96"
 base64 = "0.23.1"
 bcrypt = { version = "=0.19.3", default-features = false, features = ["alloc", "zeroize"] }
 crypto-bigint = { version = "=0.7.12", features = ["subtle", "zeroize"] }
