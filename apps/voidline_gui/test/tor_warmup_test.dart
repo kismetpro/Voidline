@@ -10,6 +10,7 @@ import 'package:voidline/services/desktop_engine_transport.dart';
 import 'package:voidline/services/engine_client.dart';
 import 'package:voidline/state/app_controller.dart';
 
+import 'settings_navigation.dart';
 import 'app_test.dart' show FakeEngineClient;
 import 'endpoint_subscriptions_test.dart' show SubscriptionTestEngine;
 import 'ui_workflow_test.dart' show workflowHost;
@@ -196,6 +197,7 @@ void main() {
     app.section = AppSection.settings;
     await tester.pumpWidget(workflowHost(app));
     await tester.pumpAndSettle();
+    await openCategory(tester, 'protection');
     final toggle = find.byKey(const ValueKey('settings-tor-warmup'));
     await tester.ensureVisible(toggle);
     await tester.tap(toggle);

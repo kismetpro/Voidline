@@ -18,6 +18,7 @@ import 'package:voidline/ui/components.dart';
 import 'package:voidline/widgets/local_proxy_outputs.dart';
 import 'package:voidline/widgets/save_changes_bar.dart';
 
+import 'settings_navigation.dart';
 import 'section_navigation_test.dart' show openSettingsRow;
 import 'ui_workflow_test.dart'
     show WorkflowEngine, fieldWithLabel, pumpWorkflow, workflowHost;
@@ -34,6 +35,7 @@ void main() {
         section: AppSection.settings,
         size: size,
       );
+      await openCategory(tester, 'updates');
       final check = find.text(app.strings.get('check_now'));
       await tester.ensureVisible(check);
       await tester.pumpAndSettle();
@@ -73,7 +75,7 @@ void main() {
     final routing = top(heading('proxy_routing_group'));
     final tools = top(heading('tools_group'));
     final application = top(heading('application_group'));
-    expect(connection, lessThan(routing));
+    expect(routing, lessThan(connection));
     expect(routing, lessThan(tools));
     expect(tools, lessThan(application));
     final diagnostics = top(heading('diagnostics'));
@@ -100,8 +102,11 @@ void main() {
       SwitchListTile,
       app.strings.get('auto_connect'),
     );
+    expect(find.byType(SwitchListTile), findsNothing);
+    expect(autoConnect, findsNothing);
+    await openCategory(tester, 'protection');
     expect(autoConnect, findsOneWidget);
-    expect(top(autoConnect), lessThan(routing));
+    expect(find.byKey(const ValueKey('settings-search')), findsNothing);
   });
 
   testWidgets(
@@ -116,15 +121,10 @@ void main() {
       Rect tile(String key) => tester.getRect(
         find.widgetWithText(SwitchListTile, app.strings.get(key)),
       );
+      await openCategory(tester, 'application');
       final login = tile('start_on_boot');
       final automatic = tile('auto_connect');
       final close = tile('close_to_tray');
-      expect(
-        automatic.left,
-        greaterThan(
-          tester.getRect(find.byKey(const ValueKey('settings-accounts'))).right,
-        ),
-      );
       expect(automatic.left, login.left);
       expect(automatic.left, close.left);
       expect(automatic.top, greaterThan(login.top));
@@ -188,7 +188,10 @@ void main() {
     Future<void> show(VoidlineProfile profile) async {
       app.sharedNetwork = profile;
       await tester.pumpWidget(
-        workflowHost(app, home: SettingsScreen(controller: app)),
+        workflowHost(app, home: SettingsScreen(
+          controller: app,
+          category: SettingsCategory.protection,
+        )),
       );
       await tester.pumpAndSettle();
     }
@@ -226,6 +229,7 @@ void main() {
     app.initialized = true;
     app.networkSettings.supported = true;
     await tester.pumpWidget(workflowHost(app));
+    await openCategory(tester, 'protection');
     final row = find.byKey(const ValueKey('settings-kill-switch-row'));
     await tester.ensureVisible(row);
     await tester.pumpAndSettle();
@@ -248,7 +252,8 @@ void main() {
     expect(app.activeProfile.killSwitch, isFalse);
     expect(engine.writes, 2);
 
-    await tester.tap(find.widgetWithText(LinkRow, app.strings.get('advanced')));
+    await backToCategories(tester);
+    await openSettingsRow(tester, app, 'advanced');
     await tester.pumpAndSettle();
     expect(find.byType(AdvancedSettingsScreen), findsOneWidget);
     expect(find.text(app.strings.get('kill_switch')), findsNothing);
@@ -264,6 +269,7 @@ void main() {
       WorkflowEngine(),
       section: AppSection.settings,
     );
+    await openCategory(tester, 'appearance');
     final row = find.byKey(const ValueKey('settings-dynamic-color-row'));
     await tester.ensureVisible(row);
     await tester.pumpAndSettle();
@@ -289,6 +295,7 @@ void main() {
     app.initialized = true;
     app.networkSettings.supported = true;
     await tester.pumpWidget(workflowHost(app));
+    await openCategory(tester, 'protection');
     final row = find.byKey(const ValueKey('settings-kill-switch-row'));
     await tester.tap(row);
     await tester.pumpAndSettle();
@@ -390,6 +397,7 @@ void main() {
         findsOneWidget,
       );
     }
+    await openCategory(tester, 'updates');
     final version = find.byKey(const ValueKey('settings-app-version'));
     await tester.ensureVisible(version);
     await tester.pumpAndSettle();
@@ -413,10 +421,12 @@ void main() {
           'A longer Beta label must not pull the actions off the right edge.',
     );
     expect(tester.takeException(), isNull);
-    // Theme and language labels share the switch rows' text column.
+    final updatesLeft = tester.getTopLeft(find.text(app.strings.get('check_updates'))).dx;
+    await backToCategories(tester);
+    await openCategory(tester, 'appearance');
     expect(
       tester.getTopLeft(find.text(app.strings.get('theme'))).dx,
-      tester.getTopLeft(find.text(app.strings.get('check_updates'))).dx,
+      updatesLeft,
     );
   });
 

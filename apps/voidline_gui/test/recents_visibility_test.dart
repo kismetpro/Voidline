@@ -10,6 +10,7 @@ import 'package:voidline/services/desktop_engine_client.dart';
 import 'package:voidline/services/engine_client.dart';
 import 'package:voidline/state/app_controller.dart';
 
+import 'settings_navigation.dart';
 import 'ui_workflow_test.dart' show WorkflowEngine, pumpWorkflow, workflowHost;
 
 class RecentsEngine extends WorkflowEngine {
@@ -66,7 +67,7 @@ Future<AppController> _settings(
       scale: scale,
       home: ListenableBuilder(
         listenable: app,
-        builder: (_, _) => SettingsScreen(controller: app),
+        builder: (_, _) => SettingsScreen(controller: app, category: SettingsCategory.application),
       ),
     ),
   );
@@ -160,6 +161,7 @@ void main() {
         section: AppSection.settings,
         size: const Size(390, 844),
       );
+      await openCategory(tester, 'application');
       final row = find.byKey(_row);
       expect(tester.widget<SwitchListTile>(row).onChanged, isNull);
 

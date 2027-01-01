@@ -892,6 +892,11 @@ void main() {
             _Scene.proxy ||
             _Scene.proxyPhone => const ValueKey('settings-proxy'),
             _Scene.profiles => const ValueKey('settings-scenes'),
+            _Scene.serviceInstall ||
+            _Scene.serviceInstalled ||
+            _Scene.serviceMismatch ||
+            _Scene.serviceCancelled ||
+            _Scene.trayUnavailable => const ValueKey('settings-category-application'),
             _ => null,
           };
           if (settingsRow != null) {

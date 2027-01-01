@@ -18,6 +18,7 @@ import 'package:voidline/widgets/local_proxy_outputs.dart';
 import 'package:voidline/widgets/window_titlebar.dart';
 import 'package:voidline/widgets/zero_trust_enrollment_editor.dart';
 
+import 'settings_navigation.dart';
 import 'ui_workflow_test.dart' show WorkflowEngine, workflowHost;
 
 // Platform widget simulations only: there are no engine sockets, native
@@ -264,6 +265,7 @@ void main() {
       app.section = AppSection.settings;
       await tester.pumpWidget(workflowHost(app));
       await tester.pumpAndSettle();
+      await openCategory(tester, 'protection');
       final preference = app.activeProfile.killSwitch;
       final row = find.byKey(const ValueKey('settings-kill-switch-row'));
       final unavailable = app.strings.get('macos_kill_switch_unavailable');
@@ -300,6 +302,7 @@ void main() {
       app.section = AppSection.settings;
       await tester.pumpWidget(workflowHost(app));
       await tester.pumpAndSettle();
+      await openCategory(tester, 'application');
       final startup = find.widgetWithText(
         SwitchListTile,
         app.strings.get('start_on_boot'),

@@ -13,6 +13,7 @@ import 'package:voidline/screens/settings_screen.dart';
 import 'package:voidline/state/app_controller.dart';
 import 'package:voidline/ui/components.dart';
 
+import 'settings_navigation.dart';
 import 'ui_workflow_test.dart' show WorkflowEngine, pumpWorkflow, workflowHost;
 
 final _work = VoidlineProfile.defaultProfile().copyWith(
@@ -245,16 +246,15 @@ void main() {
     );
 
     final settings = find.byType(SettingsScreen);
-    final settingsSwitch = switchColumns(
-      settings,
-      app.strings.get('kill_switch'),
-    );
     final settingsLink = linkColumns(
       find.descendant(of: settings, matching: find.byType(LinkRow)).first,
     );
     final settingsLabel = tester
-        .getTopLeft(find.text(app.strings.get('connection_protection_group')))
+        .getTopLeft(find.text(app.strings.get('proxy_routing_group')))
         .dx;
+    await openCategory(tester, 'protection');
+    final settingsSwitch = switchColumns(settings, app.strings.get('kill_switch'));
+    await backToCategories(tester);
 
     final proxyRow = find.byKey(const ValueKey('settings-proxy'));
     await tester.ensureVisible(proxyRow);

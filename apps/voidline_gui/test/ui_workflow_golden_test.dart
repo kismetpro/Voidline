@@ -1915,7 +1915,7 @@ void main() {
             child: workflowHost(
               app,
               scale: scene.scale,
-              home: SettingsScreen(controller: app),
+              home: SettingsScreen(controller: app, category: SettingsCategory.application),
             ),
           ),
         );

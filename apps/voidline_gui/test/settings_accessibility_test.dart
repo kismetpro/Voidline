@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:voidline/models/app_models.dart';
 import 'package:voidline/ui/components.dart';
 
+import 'settings_navigation.dart';
 import 'ui_workflow_test.dart';
 
 void main() {
@@ -30,6 +31,7 @@ void main() {
             app.localePreference = locale;
             await tester.pumpWidget(workflowHost(app));
             await tester.pumpAndSettle();
+            await openCategory(tester, 'appearance');
             final theme = find.byWidgetPredicate(
               (widget) => widget is VoidlineDropdown<ThemePreference>,
             );

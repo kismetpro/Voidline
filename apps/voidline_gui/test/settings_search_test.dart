@@ -5,6 +5,7 @@ import 'package:voidline/models/app_models.dart';
 import 'package:voidline/screens/about_screen.dart';
 import 'package:voidline/ui/components.dart';
 
+import 'settings_navigation.dart';
 import 'ui_workflow_test.dart' show WorkflowEngine, pumpWorkflow, workflowHost;
 
 void main() {
@@ -44,7 +45,7 @@ void main() {
   );
 
   testWidgets(
-    'localized filters keep real controls and hide empty groups at 200%',
+    'localized filters open the matching category and hide empty groups at 200%',
     (tester) async {
       final app = await pumpWorkflow(
         tester,
@@ -57,9 +58,13 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(search, app.strings.get('language'));
       await tester.pumpAndSettle();
-      expect(find.byType(VoidlineDropdown<LocalePreference>), findsOneWidget);
+      expect(find.byType(VoidlineDropdown<LocalePreference>), findsNothing);
       expect(about, findsNothing);
       expect(find.text(app.strings.get('tools_group')), findsNothing);
+      await openCategory(tester, 'appearance');
+      expect(find.byType(VoidlineDropdown<LocalePreference>), findsOneWidget);
+      await backToCategories(tester);
+      expect(tester.widget<TextField>(search).controller!.text, app.strings.get('language'));
       expect(tester.takeException(), isNull);
     },
   );
@@ -74,7 +79,7 @@ void main() {
       );
       await tester.ensureVisible(about);
       await tester.pumpAndSettle();
-      expect(search.hitTestable(), findsNothing);
+      expect(tester.widget<TextField>(search).focusNode!.hasFocus, isFalse);
       await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
       await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);

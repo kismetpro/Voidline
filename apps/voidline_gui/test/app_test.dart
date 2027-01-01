@@ -3459,6 +3459,8 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('home-settings')));
       await tester.pumpAndSettle();
 
+      expect(find.byType(SwitchListTile), findsNothing);
+      await _openSettingsRowByKey(tester, 'settings-category-appearance');
       final themePicker = find.byWidgetPredicate(
         (widget) => widget is VoidlineDropdown<ThemePreference>,
       );
@@ -3470,18 +3472,20 @@ void main() {
         tester.getSemantics(themePicker).rect.height,
         greaterThanOrEqualTo(48),
       );
-      // Application rows sit directly under the group label.
-      expect(find.text('System integration'), findsNothing);
-      expect(find.text('Updates'), findsOneWidget);
-      expect(find.text('Start Voidline when you sign in'), findsOneWidget);
-      expect(find.text('Check for updates'), findsOneWidget);
-      for (final row in [
-        'Add Quick Settings Tile',
-        'Open Always-on VPN settings',
-        'Per-app proxy',
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      for (final (category, label) in [
+        ('application', 'Start Voidline when you sign in'),
+        ('application', 'Add Quick Settings Tile'),
+        ('updates', 'Check for updates'),
+        ('protection', 'Open Always-on VPN settings'),
       ]) {
-        expect(find.widgetWithText(LinkRow, row), findsOneWidget, reason: row);
+        await _openSettingsRowByKey(tester, 'settings-category-$category');
+        expect(find.text(label), findsOneWidget);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
       }
+      expect(find.widgetWithText(LinkRow, 'Per-app proxy'), findsOneWidget);
       expect(find.text('All apps use the VPN'), findsOneWidget);
     } finally {
       debugDefaultTargetPlatformOverride = null;
@@ -3607,7 +3611,10 @@ void main() {
 
         Widget app() => MaterialApp(
           theme: VoidlineTheme.light(),
-          home: SettingsScreen(controller: controller),
+          home: SettingsScreen(
+            controller: controller,
+            category: SettingsCategory.updates,
+          ),
         );
 
         await tester.pumpWidget(app());
@@ -3654,7 +3661,10 @@ void main() {
                 ),
                 child: child!,
               ),
-              home: SettingsScreen(controller: controller),
+              home: SettingsScreen(
+            controller: controller,
+            category: SettingsCategory.updates,
+          ),
             ),
           );
           await tester.ensureVisible(find.text('Restart and update'));
