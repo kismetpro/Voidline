@@ -64,7 +64,7 @@ impl DatagramEncodePool {
         let reserved = self
             .inner
             .allocated
-            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |allocated| {
+            .try_update(Ordering::AcqRel, Ordering::Acquire, |allocated| {
                 (allocated < HTTP_DATAGRAM_ENCODE_POOL_LIMIT).then_some(allocated + 1)
             })
             .is_ok();

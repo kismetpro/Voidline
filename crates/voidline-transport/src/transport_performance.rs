@@ -18,7 +18,7 @@ impl Drop for ActiveTask<'_> {
 }
 
 pub(crate) fn add(counter: &AtomicU64, value: u64) {
-    let _ = counter.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
+    let _ = counter.try_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
         Some(n.saturating_add(value))
     });
 }

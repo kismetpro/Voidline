@@ -121,7 +121,7 @@ impl Periods {
     fn advance(&self, suspended: bool) {
         let _ = self
             .epoch
-            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |old| {
+            .try_update(Ordering::AcqRel, Ordering::Acquire, |old| {
                 Some((old | 1).saturating_add(if suspended { 2 } else { 1 }))
             });
         self.changed.notify_waiters();

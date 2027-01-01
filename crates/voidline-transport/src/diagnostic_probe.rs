@@ -803,7 +803,7 @@ mod tests {
             panic!("a stale probe must never open an admitted socket")
         }
         fn network_generation(&self) -> Option<u64> {
-            if self.generation_reads_until_change.fetch_update(
+            if self.generation_reads_until_change.try_update(
                 Ordering::SeqCst,
                 Ordering::SeqCst,
                 |remaining| remaining.checked_sub(1),

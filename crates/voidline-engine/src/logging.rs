@@ -488,7 +488,7 @@ impl Drop for BufferedLogEvent {
         }
         if health
             .queued_events
-            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |events| {
+            .try_update(Ordering::AcqRel, Ordering::Acquire, |events| {
                 (events < MAX_QUEUED_EVENTS).then_some(events + 1)
             })
             .is_err()
@@ -499,7 +499,7 @@ impl Drop for BufferedLogEvent {
         }
         if health
             .queued_bytes
-            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |bytes| {
+            .try_update(Ordering::AcqRel, Ordering::Acquire, |bytes| {
                 bytes
                     .checked_add(event.len())
                     .filter(|total| *total <= MAX_QUEUED_BYTES)
