@@ -350,7 +350,13 @@ async fn prepare_initial_udp_socket(
         let expected_generation = protector.network_generation().unwrap_or_default();
         match prepare_udp_for_generation(target, expected_generation, protector).await {
             Ok(prepared) => return Ok(prepared),
-            Err(SocketPrepareError::StaleGeneration) => continue,
+            // An Agent refusal may precede the local notification. Reserve
+            // the second preparation for a different physical generation.
+            Err(SocketPrepareError::StaleGeneration)
+                if protector.network_generation().unwrap_or_default() != expected_generation =>
+            {
+                continue;
+            }
             Err(error) => return Err(error),
         }
     }
