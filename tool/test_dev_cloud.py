@@ -420,6 +420,17 @@ class CargoUpgradeTests(unittest.TestCase):
             with self.subTest(lock=lock):
                 check_locked_versions(tomllib.loads((ROOT / lock).read_text())["package"])
 
+    def test_url_and_idna_minimums_cover_duplicate_versions_in_test_locks(self):
+        safe = [
+            {"name": "url", "version": "2.5.4"},
+            {"name": "idna", "version": "1.0.3"},
+        ]
+        check_locked_versions(safe)
+        older = (("url", "2.5.2"), ("url", "2.5.3"), ("idna", "0.5.0"), ("idna", "1.0.1"))
+        for name, version in older:
+            with self.subTest(name=name, version=version), self.assertRaisesRegex(ValueError, name):
+                check_locked_versions([*safe, {"name": name, "version": version}])
+
     def test_rustix_xattr_fix_covers_every_affected_version_in_a_mixed_lock(self):
         safe = [{"name": "rustix", "version": v} for v in ("0.38.44", "1.1.6", "1.1.7")]
         check_locked_versions(safe)

@@ -36,6 +36,12 @@ simulation or opening a network device.
 The test lock also uses rustix 1.1.7 and libc 0.2.192 to match the
 workspace and retain the [xattr buffer fix](https://rustsec.org/advisories/RUSTSEC-2026-0486.html).
 
+The HTTP client example uses [url 2.5.9](https://docs.rs/crate/url/2.5.9)
+and idna 1.1.0. The unused direct pin to idna 1.0.1 kept Cargo on url
+2.5.2, which pulled in a second copy of idna affected by
+[RUSTSEC-2024-0421](https://rustsec.org/advisories/RUSTSEC-2024-0421).
+The standalone suite compiles the example without running its TUN client.
+
 `src/iface/socket_set.rs` also adds a checked typed lookup by slot index.
 Empty, out-of-range and differently typed slots return `None`. Callers still
 retain ownership tokens to prevent stale commands from using recycled slots.

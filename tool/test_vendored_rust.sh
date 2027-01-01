@@ -13,7 +13,8 @@ case "$manifest" in
     ;;
   third_party/smoltcp-*/Cargo.toml)
     "${test_lib[@]}"
-    cargo check --manifest-path "$manifest" --locked --features _netsim --test netsim --example loopback
+    cargo check --manifest-path "$manifest" --locked --features _netsim \
+      --test netsim --example loopback --example httpclient
     ;;
   third_party/ts_netstack_smoltcp-*/Cargo.toml)
     "${test_lib[@]}" --tests --features std,tokio

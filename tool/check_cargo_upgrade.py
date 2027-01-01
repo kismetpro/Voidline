@@ -59,13 +59,18 @@ def check_locked_versions(locked: list[dict]) -> None:
         name = package["name"]
         if name in {"humantime", "paste"} and "source" in package:
             raise ValueError(f"Unexpected external {name} dependency")
-        if name not in {"serde_json", "rustix"}:
+        if name not in {"serde_json", "rustix", "idna", "url"}:
             continue
         version = package["version"]
         match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", version)
         if not match:
             raise ValueError(f"Expected a stable {name} version, found {version}")
         release = tuple(map(int, match.groups()))
+        # Recommended direct and transitive minimums from RUSTSEC-2024-0421.
+        if name == "idna" and release < (1, 0, 3):
+            raise ValueError(f"Expected idna 1.0.3 or newer, found {version}")
+        if name == "url" and release < (2, 5, 4):
+            raise ValueError(f"Expected url 2.5.4 or newer, found {version}")
         if name == "serde_json" and release < (1, 0, 158):
             raise ValueError(f"Expected serde_json 1.0.158 or newer, found {version}")
         # RUSTSEC-2026-0486 concerns the Buffer API introduced in rustix 1.0.
