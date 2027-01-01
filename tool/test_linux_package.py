@@ -23,10 +23,13 @@ class LinuxPackageTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "tool").mkdir()
-            (root / "Cargo.toml").write_text('[workspace.package]\nversion = "1.2.3"\n')
+            (root / "Cargo.toml").write_text(
+                "[workspace.package]\nversion='1.2.3'\n[other]\nversion = \"9.9.9\"\n"
+            )
             (root / "tool/linux_package.py").write_text(
                 "import sys\n"
                 "from pathlib import Path\n"
+                "assert sys.argv[sys.argv.index('--version') + 1] == '1.2.3'\n"
                 "key = Path(sys.argv[sys.argv.index('--signing-key') + 1])\n"
                 "assert key.stat().st_mode & 0o777 == 0o600\n"
                 "Path('payload').touch()\n"
