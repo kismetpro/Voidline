@@ -118,12 +118,7 @@ impl crate::endpoint_race::RaceConnection for MasqueTunnel {
     async fn closed_error(self) -> TransportError {
         match self {
             Self::Http3(tunnel) => tunnel.closed_error().await,
-            Self::Http2(tunnel) => {
-                let (send, _, driver, _) = tunnel.into_parts();
-                let result = driver.wait().await;
-                send.shutdown().await;
-                result.err().unwrap_or(TransportError::TunnelClosed)
-            }
+            Self::Http2(tunnel) => tunnel.closed_error().await,
             Self::Parallel(tunnel) => tunnel.closed_error().await,
         }
     }

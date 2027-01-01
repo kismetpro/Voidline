@@ -211,10 +211,21 @@ impl H2Tunnel {
     }
 
     pub(crate) fn is_alive(&self) -> bool {
-        self.driver
-            .task
-            .as_ref()
-            .is_some_and(|task| !task.is_finished())
+        !self.driver.is_finished() && !self.receive.stream.is_end_stream()
+    }
+
+    pub(crate) async fn closed_error(self) -> TransportError {
+        // END_STREAM closes CONNECT-IP independently of the H2 connection.
+        // A driver still answering PINGs would otherwise never finish here.
+        if !self.driver.is_finished() {
+            let failed = &self.driver.liveness_failed;
+            let error = h2_termination_error(failed, TransportError::TunnelClosed);
+            self.shutdown().await;
+            return error;
+        }
+        let result = self.driver.wait().await;
+        self.send.shutdown().await;
+        result.err().unwrap_or(TransportError::TunnelClosed)
     }
 
     pub fn into_parts(
@@ -550,6 +561,10 @@ pub struct H2Driver {
 }
 
 impl H2Driver {
+    fn is_finished(&self) -> bool {
+        self.task.as_ref().is_none_or(JoinHandle::is_finished)
+    }
+
     pub(crate) fn abort_handle(&self) -> tokio::task::AbortHandle {
         self.task.as_ref().expect("driver is owned").abort_handle()
     }
@@ -815,6 +830,9 @@ where
         let response = response.await?;
         if response.status() != StatusCode::OK {
             return Err(TransportError::ConnectRejected(response.status()));
+        }
+        if response.body().is_end_stream() {
+            return Err(TransportError::TunnelClosed);
         }
         if let Some(attempt) = attempt {
             attempt.record(
@@ -2522,6 +2540,13 @@ pub(crate) mod tests {
     }
 
     async fn connect_h2_loopback_with_config(config: H2FlowControlConfig) -> H2Loopback {
+        connect_h2_loopback_with_response(config, false).await
+    }
+
+    async fn connect_h2_loopback_with_response(
+        config: H2FlowControlConfig,
+        end_stream: bool,
+    ) -> H2Loopback {
         use http::Response;
         use tokio::sync::oneshot;
 
@@ -2541,7 +2566,9 @@ pub(crate) mod tests {
                 .status(StatusCode::OK)
                 .body(())
                 .expect("ok response");
-            let send = respond.send_response(response, false).expect("send 200");
+            let send = respond
+                .send_response(response, end_stream)
+                .expect("send 200");
             let recv = request.into_body();
             let _ = streams_tx.send((send, recv));
             loop {
@@ -2602,7 +2629,10 @@ pub(crate) mod tests {
     }
 
     pub(crate) async fn pump_loopback() -> (H2Tunnel, impl FnOnce()) {
-        let peer = connect_h2_loopback().await;
+        into_pump_loopback(connect_h2_loopback().await)
+    }
+
+    fn into_pump_loopback(peer: H2Loopback) -> (H2Tunnel, impl FnOnce()) {
         let driver = peer._client_driver.abort_handle();
         let writer = peer.send.writer.abort_handle();
         let tunnel = H2Tunnel {
@@ -2621,6 +2651,23 @@ pub(crate) mod tests {
             drop((peer.peer_send, peer.peer_recv, peer.server_paused));
             peer._server.abort();
         })
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn closed_h2_stream_cannot_win_even_while_the_connection_driver_runs() {
+        let peer = connect_h2_loopback_with_response(H2FlowControlConfig::default(), true).await;
+        let (tunnel, check_shutdown) = into_pump_loopback(peer);
+        assert!(!tunnel.driver.is_finished());
+        assert!(!tunnel.is_alive());
+        let candidate = crate::tunnel::MasqueTunnel::Http2(Box::new(tunnel));
+        let result = timeout(
+            Duration::from_secs(1),
+            crate::endpoint_race::check_candidate(Ok(candidate)),
+        )
+        .await
+        .expect("retiring the stream must not wait for the peer to close the connection");
+        assert!(matches!(result, Err(TransportError::TunnelClosed)));
+        check_shutdown();
     }
 
     #[tokio::test(start_paused = true)]
@@ -3280,6 +3327,50 @@ pub(crate) mod tests {
             tokio::task::yield_now().await;
         }
         assert_eq!(quality.active_h2_ping_tasks(), 0);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn h2_connect_rejects_end_stream_before_admission_and_preserves_denials() {
+        for status in [StatusCode::OK, StatusCode::FORBIDDEN] {
+            let (client, peer) = tokio::io::duplex(4096);
+            let server = tokio::spawn(async move {
+                let mut connection = h2::server::handshake(peer).await.unwrap();
+                let (_request, mut reply) = connection.accept().await.unwrap().unwrap();
+                let response = http::Response::builder().status(status).body(()).unwrap();
+                let _stream = reply.send_response(response, true).unwrap();
+                let _ = connection.accept().await;
+            });
+            let telemetry = crate::ConnectionTelemetry::default();
+            let attempt = ConnectionAttemptTelemetry::new(
+                telemetry.clone(),
+                Transport::Http2,
+                AddressFamily::Ipv4,
+            );
+            let result = start_h2_session(
+                client,
+                Some(&attempt),
+                Duration::from_secs(1),
+                &CancellationToken::new(),
+            )
+            .await;
+            if status == StatusCode::OK {
+                assert!(matches!(result, Err(TransportError::TunnelClosed)));
+            } else {
+                assert!(matches!(result, Err(TransportError::ConnectRejected(s)) if s == status));
+            }
+            assert!(
+                telemetry
+                    .snapshot()
+                    .events
+                    .iter()
+                    .all(|event| event.event_type != ConnectionEventType::MasqueAccepted)
+            );
+            assert_eq!(attempt.quality().active_h2_ping_tasks(), 0);
+            timeout(Duration::from_secs(1), server)
+                .await
+                .unwrap()
+                .unwrap();
+        }
     }
 
     #[tokio::test(start_paused = true)]

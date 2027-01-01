@@ -334,7 +334,9 @@ where
             }
         }
     }
-    if cancellation.is_cancelled() && (region_policy.is_none() || terminal.is_none()) {
+    // The supervisor also cancels this scope on handover. Keep any denial
+    // collected while joining the candidates so it can still stop recovery.
+    if cancellation.is_cancelled() && terminal.is_none() {
         terminal = Some(TransportError::TunnelClosed);
     }
     // Joining cancelled siblings can outlive the old physical path.
@@ -402,6 +404,42 @@ mod tests {
         assert!(matches!(result, Err(TransportError::TunnelClosed)));
         assert_eq!(calls.load(Ordering::SeqCst), 1);
         assert_eq!(slots.available_permits(), 1);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn ordinary_dial_keeps_a_denial_during_cancellation_but_discards_a_stale_pin() {
+        for denied in [false, true] {
+            let startup = scope();
+            let cancel = startup.cancellation.clone();
+            let slots = startup.slots.clone();
+            let result = race_automatic(
+                profile(),
+                EndpointPool::WarpPlus,
+                crate::socket::noop_socket_protector(),
+                startup,
+                move |_, _, token| {
+                    cancel.cancel();
+                    async move {
+                        token.cancelled().await;
+                        Err::<Connected, _>(if denied {
+                            TransportError::Http3ConnectRejected(403)
+                        } else {
+                            TransportError::EndpointPinMismatch
+                        })
+                    }
+                },
+            )
+            .await;
+            assert!(matches!(
+                (denied, result),
+                (true, Err(TransportError::Http3ConnectRejected(403)))
+                    | (false, Err(TransportError::TunnelClosed))
+            ));
+            assert_eq!(
+                slots.available_permits(),
+                recovery::AUTOMATIC_CANDIDATE_LIMIT
+            );
+        }
     }
 
     #[tokio::test(start_paused = true)]
