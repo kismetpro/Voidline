@@ -102,7 +102,8 @@ class PreviewEngine
     final max = automatic ? 5 : 2;
     final deadline = DateTime.now().toUtc().add(const Duration(seconds: 120));
     final tor =
-        region.helperSource == 'tor' || region.custom?.source == ChainSource.tor;
+        region.helperSource == 'tor' ||
+        region.custom?.source == ChainSource.tor;
     final sources = tor
         ? ['tor']
         : automatic
