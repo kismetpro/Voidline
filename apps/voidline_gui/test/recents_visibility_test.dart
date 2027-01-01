@@ -14,6 +14,8 @@ import 'ui_workflow_test.dart' show WorkflowEngine, pumpWorkflow, workflowHost;
 
 class RecentsEngine extends WorkflowEngine {
   bool hidden = false;
+  bool startOnBoot = false;
+  Completer<void>? pendingStartupWrite;
   bool failRead = false;
   bool failWrite = false;
   int visibilityWrites = 0;
@@ -23,7 +25,16 @@ class RecentsEngine extends WorkflowEngine {
   @override
   Future<PlatformPreferences> platformPreferences() async {
     if (failRead) throw const FormatException('private path');
-    return PlatformPreferences(hideFromRecents: hidden);
+    return PlatformPreferences(
+      startOnBoot: startOnBoot,
+      hideFromRecents: hidden,
+    );
+  }
+
+  @override
+  Future<void> setStartOnBoot(bool enabled) async {
+    await pendingStartupWrite?.future;
+    startOnBoot = enabled;
   }
 
   @override
@@ -37,6 +48,7 @@ class RecentsEngine extends WorkflowEngine {
   @override
   Future<void> clearAllData({required bool confirmed}) async {
     clears++;
+    startOnBoot = false;
     await super.clearAllData(confirmed: confirmed);
     hidden = false;
   }
@@ -241,6 +253,43 @@ void main() {
     expect(app.hideFromRecents, isTrue);
     expect(app.recentsSettingsError, isFalse);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets(
+    'Android reset waits for startup policy and clears the switch',
+    (tester) async {
+      final engine = RecentsEngine()..pendingStartupWrite = Completer<void>();
+      final app = AppController(engine);
+      addTearDown(app.dispose);
+      final write = app.setStartOnBoot(true);
+      final clear = app.clearAllData();
+      await tester.pump();
+      expect(engine.clears, 0);
+      engine.pendingStartupWrite!.complete();
+      await write;
+      expect(await clear, isTrue);
+      expect(engine.startOnBoot, isFalse);
+      expect(app.startOnBoot, isFalse);
+      expect(app.startOnBootBusy, isFalse);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
+
+  testWidgets(
+    'Android reads back the native startup policy after a partial reset',
+    (tester) async {
+      final engine = RecentsEngine()
+        ..startOnBoot = true
+        ..clearAllDataError = const FormatException('private path');
+      final app = AppController(engine);
+      addTearDown(app.dispose);
+      await app.refreshHideFromRecents();
+      expect(app.startOnBoot, isTrue);
+      expect(await app.clearAllData(), isFalse);
+      expect(app.startOnBoot, isFalse);
+      expect(app.lastError, isNotNull);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
 
   testWidgets(
     'clear waits for pending visibility write and cannot be overwritten by its reply',

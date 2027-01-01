@@ -820,6 +820,7 @@ class AppController extends ChangeNotifier {
   bool dynamicColorEnabled = true;
   bool startOnBoot = false;
   bool startOnBootBusy = false;
+  Future<void>? _startOnBootWork;
   bool closeToTray = true;
   bool closeToTrayBusy = false;
   int _trayRevision = 0;
@@ -3783,7 +3784,12 @@ class AppController extends ChangeNotifier {
         () async {
           await _preferenceWrites;
           await _recentsWork;
+          final android = defaultTargetPlatform == TargetPlatform.android;
+          // Android clears the startup policy in the VPN process. Desktop
+          // login entries are managed separately by the OS.
+          if (android) await _startOnBootWork;
           await _engine.clearAllData(confirmed: true);
+          if (android) startOnBoot = false;
           activeTunnelHosts = 0;
           final preferences =
               _preferences ?? await SharedPreferences.getInstance();
@@ -4479,8 +4485,14 @@ class AppController extends ChangeNotifier {
   Future<Uint8List?> getAppIcon(String packageName) =>
       _engine.getAppIcon(packageName);
 
-  Future<void> setStartOnBoot(bool value) async {
-    if (startOnBootBusy || value == startOnBoot) return;
+  Future<void> setStartOnBoot(bool value) {
+    if (_disposed || _clearing || startOnBootBusy || value == startOnBoot) {
+      return Future<void>.value();
+    }
+    return _startOnBootWork = _saveStartOnBoot(value);
+  }
+
+  Future<void> _saveStartOnBoot(bool value) async {
     startOnBootBusy = true;
     _notifyListeners();
     try {
@@ -4511,8 +4523,13 @@ class AppController extends ChangeNotifier {
     _notifyListeners();
     try {
       if (value == null) {
+        final startupWrite = _startOnBootWork;
+        final readingStartup = !startOnBootBusy;
         final preferences = await _engine.platformPreferences();
         if (_disposed || generation != _dataGeneration) return;
+        if (readingStartup && identical(startupWrite, _startOnBootWork)) {
+          startOnBoot = preferences.startOnBoot;
+        }
         hideFromRecents = preferences.hideFromRecents;
       } else {
         await _engine.setHideFromRecents(value);
