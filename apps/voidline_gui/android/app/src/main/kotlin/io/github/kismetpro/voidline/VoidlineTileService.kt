@@ -31,7 +31,6 @@ import android.service.quicksettings.TileService
 class VoidlineTileService : TileService() {
     companion object {
         private const val CONTROL_TIMEOUT_MILLIS = 3_000L
-        private const val CLICK_DEBOUNCE_MILLIS = 1_000L
 
         internal fun requestRefresh(context: Context): Boolean =
             TileControlPolicy.trySystemUi {
@@ -44,7 +43,7 @@ class VoidlineTileService : TileService() {
     private var activeReplyMessenger: Messenger? = null
     private var activeTimeout: Runnable? = null
     private var nextRequestId = 1
-    private var lastClickElapsed = 0L
+    private val requests = TileControlPolicy.Requests<ServiceConnection>()
 
     override fun onStartListening() {
         super.onStartListening()
@@ -56,11 +55,6 @@ class VoidlineTileService : TileService() {
 
     override fun onClick() {
         super.onClick()
-        val now = SystemClock.elapsedRealtime()
-        if (lastClickElapsed != 0L && now - lastClickElapsed < CLICK_DEBOUNCE_MILLIS) return
-        lastClickElapsed = now
-
-        render(QuickSettingsTileState.pending("working"))
         sendControl(VoidlineVpnService.MSG_TILE_TOGGLE, openAppOnFailure = true)
     }
 
@@ -73,7 +67,6 @@ class VoidlineTileService : TileService() {
         what: Int,
         openAppOnFailure: Boolean,
     ) {
-        cancelActiveRequest()
         val requestId = nextRequestId++
         val connection =
             object : ServiceConnection {
@@ -126,7 +119,11 @@ class VoidlineTileService : TileService() {
                     onControlFailure(this, openAppOnFailure)
                 }
             }
+        val isToggle = what == VoidlineVpnService.MSG_TILE_TOGGLE
+        if (!requests.begin(connection, isToggle, SystemClock.elapsedRealtime())) return
+        cancelActiveRequest()
         activeConnection = connection
+        if (isToggle) render(QuickSettingsTileState.pending("working"))
 
         val bound =
             runCatching {
@@ -199,6 +196,7 @@ class VoidlineTileService : TileService() {
 
     private fun finishRequest(connection: ServiceConnection) {
         if (activeConnection !== connection) return
+        requests.finish(connection)
         activeTimeout?.let(mainHandler::removeCallbacks)
         activeTimeout = null
         val _ = runCatching { unbindService(connection) }

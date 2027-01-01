@@ -11,6 +11,27 @@ import java.io.IOException
 
 class TileControlPolicyTest {
     @Test
+    fun listeningRefreshCannotCancelAnInflightClickOrScheduleAnotherToggle() {
+        val requests = TileControlPolicy.Requests<Any>()
+        val snapshot = Any()
+        val first = Any()
+        val next = Any()
+        assertTrue(requests.begin(snapshot, false, 0))
+        assertTrue(requests.begin(first, true, 10))
+        requests.finish(snapshot)
+        assertFalse(requests.begin(Any(), false, 30))
+        assertFalse(requests.begin(next, true, 2_000))
+        requests.finish(first)
+        assertTrue(requests.begin(next, true, 3_010))
+        requests.finish(first)
+        assertFalse(requests.begin(Any(), false, 3_020))
+        requests.finish(next)
+        assertFalse(requests.begin(Any(), true, 3_030))
+        assertTrue(requests.begin(Any(), false, 3_040))
+        assertTrue(requests.begin(Any(), true, 4_010))
+    }
+
+    @Test
     fun aRejectedTileRefreshDoesNotBlockVpnWorkOrTheNextRefresh() {
         assertFalse(TileControlPolicy.trySystemUi { throw SecurityException("user changed") })
         assertFalse(TileControlPolicy.trySystemUi { throw IllegalStateException("SystemUI stopped") })

@@ -4,6 +4,31 @@ import org.json.JSONObject
 
 /** Quick Settings and launcher shortcuts may only start a current VPN profile. */
 internal object TileControlPolicy {
+    // SystemUI can request another snapshot while the click is still binding.
+    // Only the click's own reply, timeout or unbind can release its slot.
+    class Requests<T : Any> {
+        private var toggle: T? = null
+        private var lastClick: Long? = null
+
+        fun begin(
+            owner: T,
+            isToggle: Boolean,
+            now: Long,
+        ): Boolean {
+            if (toggle != null) return false
+            if (!isToggle) return true
+            val previous = lastClick
+            if (previous != null && now - previous < 1_000L) return false
+            lastClick = now
+            toggle = owner
+            return true
+        }
+
+        fun finish(owner: T) {
+            if (toggle === owner) toggle = null
+        }
+    }
+
     // The tile shares the VPN process. Losing SystemUI must not abort a
     // connection transition or prevent the service from releasing its TUN.
     fun trySystemUi(action: () -> Unit): Boolean =
