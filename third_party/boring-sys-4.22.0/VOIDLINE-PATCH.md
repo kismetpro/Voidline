@@ -1,7 +1,15 @@
 # Voidline patch notes
 
-This directory contains the crates.io `boring-sys` 4.22.0 source published
-from upstream commit `467cb51c987fbb0041b2f31bd56b697a956e5cea`.
+The Rust bindings and build script track [boring-sys 4.23.0](https://github.com/cloudflare/boring/tree/4863197008dd44afeab561ed50e5bbfadb2a09dd/boring-sys).
+The directory retains the name of the original 4.22.0 import at
+`467cb51c987fbb0041b2f31bd56b697a956e5cea`. The [upstream changes](https://github.com/cloudflare/boring/compare/v4.22.0...v4.23.0)
+in this crate affect only `build/main.rs` and `src/lib.rs`. Both native
+source trees are unchanged upstream. The Android build inputs and local
+adapters below continue to use those trees.
+
+Keep the transport and quiche pins together. The standalone quiche tests
+use the published 4.23.0 crate with SHA-256
+`d1d221ab78f85a23cc863178400b346d6c8f63d7f0398923eb32fdd1d54554c7`.
 
 ## Build portability
 

@@ -13,7 +13,7 @@
 edition = "2021"
 rust-version = "1.77"
 name = "boring-sys"
-version = "4.22.0"
+version = "4.23.0"
 authors = [
     "Alex Crichton <alex@alexcrichton.com>",
     "Steven Fackler <sfackler@gmail.com>",

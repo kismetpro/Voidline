@@ -134,7 +134,7 @@ fn get_boringssl_source_path(config: &Config) -> &PathBuf {
             println!("cargo:warning=fetching boringssl git submodule");
 
             run_command(
-                Command::new("git")
+                git_command()
                     .args(["submodule", "update", "--init", "--recursive"])
                     .arg(&submodule_path),
             )
@@ -409,8 +409,8 @@ fn verify_fips_clang_version() -> (&'static str, &'static str) {
     unreachable!()
 }
 
-fn pick_best_android_ndk_toolchain(toolchains_dir: &Path) -> std::io::Result<OsString> {
-    let toolchains = std::fs::read_dir(toolchains_dir)?.collect::<Result<Vec<_>, _>>()?;
+fn pick_best_android_ndk_toolchain(toolchains_dir: &Path) -> io::Result<OsString> {
+    let toolchains = fs::read_dir(toolchains_dir)?.collect::<Result<Vec<_>, _>>()?;
     // First look for one of the toolchains that Google has documented.
     // https://developer.android.com/ndk/guides/other_build_systems
     for known_toolchain in ["linux-x86_64", "darwin-x86_64", "windows-x86_64"] {
@@ -430,8 +430,8 @@ fn pick_best_android_ndk_toolchain(toolchains_dir: &Path) -> std::io::Result<OsS
         return Ok(toolchain.file_name());
     }
     // Finally give up.
-    Err(std::io::Error::new(
-        std::io::ErrorKind::NotFound,
+    Err(io::Error::new(
+        io::ErrorKind::NotFound,
         "no subdirectories at given path",
     ))
 }
@@ -456,7 +456,7 @@ fn get_extra_clang_args_for_bindgen(config: &Config) -> Vec<String> {
                 } else {
                     println!("cargo:warning=xcrun failed: killed");
                 }
-                std::io::stderr().write_all(&output.stderr).unwrap();
+                io::stderr().write_all(&output.stderr).unwrap();
                 // Uh... let's try anyway, I guess?
                 return params;
             }
@@ -538,7 +538,7 @@ fn ensure_patches_applied(config: &Config) -> io::Result<()> {
 
     // NOTE: init git in the copied files, so we can apply patches
     if !has_git {
-        run_command(Command::new("git").arg("init").current_dir(src_path))?;
+        run_command(git_command().arg("init").current_dir(src_path))?;
     }
 
     if config.features.pq_experimental {
@@ -579,13 +579,43 @@ fn apply_patch(config: &Config, patch_name: &str) -> io::Result<()> {
     }
 
     run_command(
-        Command::new("git")
+        git_command()
             .args(&args)
             .arg(cmd_path)
             .current_dir(src_path),
     )?;
 
     Ok(())
+}
+
+/// Repository-local variables, as listed by `git rev-parse --local-env-vars`.
+///
+/// Git sets these when it runs hooks, so a build started from a hook would
+/// otherwise run `git` against the caller's repository instead of the BoringSSL sources.
+const GIT_LOCAL_ENV_VARS: &[&str] = &[
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_CONFIG",
+    "GIT_CONFIG_PARAMETERS",
+    "GIT_CONFIG_COUNT",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_IMPLICIT_WORK_TREE",
+    "GIT_GRAFT_FILE",
+    "GIT_INDEX_FILE",
+    "GIT_NO_REPLACE_OBJECTS",
+    "GIT_REPLACE_REF_BASE",
+    "GIT_PREFIX",
+    "GIT_SHALLOW_FILE",
+    "GIT_COMMON_DIR",
+];
+
+fn git_command() -> Command {
+    let mut command = Command::new("git");
+    for var in GIT_LOCAL_ENV_VARS {
+        command.env_remove(var);
+    }
+    command
 }
 
 fn run_command(command: &mut Command) -> io::Result<Output> {

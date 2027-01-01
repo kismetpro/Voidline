@@ -67,7 +67,7 @@ base64 = "0.23.1"
 bcrypt = { version = "=0.19.3", default-features = false, features = ["alloc", "zeroize"] }
 crypto-bigint = { version = "=0.7.12", features = ["subtle", "zeroize"] }
 curve25519-dalek = { version = "~5.1.0", default-features = false, features = ["alloc", "zeroize"] }
-boring = "=4.22.0"
+boring = "=4.23.0"
 bytes = "1.12.2"
 boringtun = { version = "=0.7.1", default-features = false }
 brotli-decompressor = "=6.4.2"
@@ -108,7 +108,7 @@ subtle = "2.6.1"
 tempfile = "3.27.0"
 thiserror = "2.0.27"
 tokio = { version = "1.55.1", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
-tokio-boring = "=4.22.0"
+tokio-boring = "=4.23.0"
 tokio-rustls = { version = "0.26.6", default-features = false, features = ["logging", "ring", "tls12"] }
 tokio-util = { version = "0.7.20", features = ["rt"] }
 tracing = "0.1.45"
@@ -191,9 +191,8 @@ x25519-dalek = { path = "third_party/x25519-dalek-2.0.1" }
 # Provenance and the narrow patch are documented in the vendored directory.
 quiche = { path = "third_party/quiche-0.30.2" }
 
-# boring-sys 4.22.0 injects Cargo's API-unqualified Android target after the
-# NDK toolchain has selected an API-qualified target. Keep the exact upstream
-# release in-tree with only that Android build-script correction.
+# The 4.23.0 bindings use the same native sources as 4.22.0. Keep the original
+# vendor path, Android toolchain fix and per-context TLS adapters together.
 boring-sys = { path = "third_party/boring-sys-4.22.0" }
 
 # Preserve bounded buffers, per-family packet budgets and cancellation-safe

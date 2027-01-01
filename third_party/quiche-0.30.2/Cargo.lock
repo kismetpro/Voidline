@@ -49,9 +49,9 @@ checksum = "3b5a669bcc736fea33ebf6dd91582933f8a3a409fec6b08e0a36d401736a86a6"
 
 [[package]]
 name = "boring"
-version = "4.22.0"
+version = "4.23.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3b0e3bc837369e9e662d3845c374ac3771b054d4bc2dee5457591198d16d684c"
+checksum = "8ce53a93c857e75b768b5a109dddb2823f2f34b63dab0bd70f1fa3f4f1c3a121"
 dependencies = [
  "bitflags",
  "boring-sys",
@@ -62,9 +62,9 @@ dependencies = [
 
 [[package]]
 name = "boring-sys"
-version = "4.22.0"
+version = "4.23.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "15aad385759d3da2737772aefb391332227bef7cb71fb85c106cadd9d1e63a98"
+checksum = "d1d221ab78f85a23cc863178400b346d6c8f63d7f0398923eb32fdd1d54554c7"
 dependencies = [
  "bindgen",
  "cmake",

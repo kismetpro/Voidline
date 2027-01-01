@@ -537,6 +537,19 @@ class CloudWorkflowTests(unittest.TestCase):
             self.assertEqual(workspace["workspace"]["dependencies"][name], version)
         for name in ("boring", "boring-sys"):
             self.assertEqual(quiche["dependencies"][name]["version"], version)
+        quiche_lock = Path(patches["quiche"]["path"]) / "Cargo.lock"
+        for path, packages in (
+            (Path("Cargo.lock"), {"boring", "boring-sys", "tokio-boring"}),
+            (quiche_lock, {"boring", "boring-sys"}),
+            (Path(patches["boring-sys"]["path"]) / "Cargo.lock", {"boring-sys"}),
+        ):
+            with self.subTest(lock=path):
+                locked = [p for p in manifest(path)["package"] if p["name"] in packages]
+                self.assertCountEqual([p["name"] for p in locked], packages)
+                for package in locked:
+                    self.assertEqual("=" + package["version"], version)
+                    registry = package["name"] != "boring-sys" or path == quiche_lock
+                    self.assertEqual("source" in package, registry)
 
     def test_history_scan_is_manual_and_keeps_findings_on_the_runner(self):
         workflow = (WORKFLOWS / "dev.yml").read_text()
