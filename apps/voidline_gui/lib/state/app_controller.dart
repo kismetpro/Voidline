@@ -41,6 +41,15 @@ class AppController extends ChangeNotifier {
   bool _settingsNavigationPending = false;
   bool get settingsNavigationPending => _settingsNavigationPending;
 
+  // A tap on the mounted Home page can change sections immediately. This
+  // lets Android Back see the Settings pop guard on the first transition frame.
+  void openSettingsFromHome() {
+    if (_disposed || _clearing || section != AppSection.home) return;
+    _profilesDestination = null;
+    _settingsNavigationPending = false;
+    selectSection(AppSection.settings);
+  }
+
   void requestSettingsNavigation() {
     if (_disposed || _clearing) return;
     _profilesDestination = null;

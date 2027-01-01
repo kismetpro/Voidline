@@ -19,7 +19,7 @@ class HomeSettingsButton extends StatelessWidget {
     final label = controller.strings.get('settings');
     final settings = TextButton.icon(
       key: const ValueKey('home-settings'),
-      onPressed: controller.requestSettingsNavigation,
+      onPressed: controller.openSettingsFromHome,
       style: TextButton.styleFrom(
         backgroundColor: theme.colorScheme.sheet,
         foregroundColor: theme.colorScheme.onSurface,
