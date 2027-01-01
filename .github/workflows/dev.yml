@@ -320,10 +320,28 @@ jobs:
         run: cargo check --workspace --all-targets --locked
       - name: Format and lint
         if: matrix.task == 'clippy'
+        id: lint
         run: |
           cargo fmt --all --check
           rustfmt --edition 2021 --check third_party/boring-sys-4.22.0/build/main.rs
           cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Collect workspace Clippy suggestions after a failed Dev lint
+        if: failure() && steps.lint.outcome == 'failure' && github.event_name != 'pull_request'
+        run: |
+          cargo clippy --fix --workspace --all-targets --locked --keep-going
+          cargo fmt --all
+          git diff --binary -- 'crates/**/*.rs' > "$RUNNER_TEMP/clippy.patch"
+          if [[ -s "$RUNNER_TEMP/clippy.patch" ]]; then
+            echo "CLIPPY_PATCH=$RUNNER_TEMP/clippy.patch" >> "$GITHUB_ENV"
+          fi
+      - name: Upload suggested changes for review
+        if: failure() && env.CLIPPY_PATCH != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: clippy-suggestions
+          path: ${{ env.CLIPPY_PATCH }}
+          if-no-files-found: error
+          retention-days: 7
       - name: Test workspace or focused crate
         if: matrix.task == 'test'
         env:

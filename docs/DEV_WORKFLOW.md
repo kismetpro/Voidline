@@ -337,7 +337,10 @@ build number, catalog versions and workflow tags before committing the update.
 
 Review `rust-format-patch`, `dart-format-patch`, lockfile changes and refreshed
 goldens before adding the intended source changes to Git. A clean formatting
-run produces no patch. Dev keeps debug artifacts for three days and maintenance
+run produces no patch. After a failed Rust lint on a push or dispatch, Dev
+also collects available `clippy-suggestions` in the temporary checkout. The
+original lint failure still blocks the run. Review each suggestion before
+applying it. Dev keeps debug artifacts for three days and maintenance
 artifacts for seven days. Signed releases use a separate workflow and do not
 consume development build caches.
 
