@@ -858,7 +858,9 @@ impl SessionPool {
 
 fn prune_idle(idle: &mut Vec<PoolEntry>, context: &HttpContext) {
     idle.retain(|entry| {
-        context.geo_policy.routing_is_current(entry.routing_revision)
+        context
+            .geo_policy
+            .routing_is_current(entry.routing_revision)
             && entry.current(context)
             && !entry.sender.is_closed()
             && entry.last_used.elapsed() < UPSTREAM_IDLE_TIMEOUT
