@@ -25,6 +25,8 @@ internal object QuickSettingsTileState {
         CONNECT,
         DISCONNECT,
         OPEN_APP_PROTECTION_ACTIVE,
+        OPEN_APP_CLEANUP,
+        WAIT_FOR_CLEANUP,
         ERROR_PROXY_ONLY,
     }
 
@@ -39,10 +41,19 @@ internal object QuickSettingsTileState {
         anyFrontendActive: Boolean,
         vpnFrontendActive: Boolean,
         protectionRetained: Boolean,
+        cleanupPending: Boolean = false,
     ): ToggleAction =
         when {
             needsProtectionControls(phase, vpnFrontendActive, protectionRetained) -> {
                 ToggleAction.OPEN_APP_PROTECTION_ACTIVE
+            }
+
+            cleanupPending && phase == "error" -> {
+                ToggleAction.OPEN_APP_CLEANUP
+            }
+
+            cleanupPending -> {
+                ToggleAction.WAIT_FOR_CLEANUP
             }
 
             vpnFrontendActive && phase != "error" && phase != "disconnected" -> {
@@ -62,9 +73,12 @@ internal object QuickSettingsTileState {
         phase: String?,
         vpnFrontendActive: Boolean,
         protectionRetained: Boolean = false,
+        cleanupPending: Boolean = false,
     ): Presentation =
         when {
             needsProtectionControls(phase, vpnFrontendActive, protectionRetained) -> active("open_app")
+            cleanupPending && phase == "error" -> inactive("open_app")
+            cleanupPending -> pending("disconnecting")
             vpnFrontendActive -> fromActiveVpnPhase(phase)
             else -> inactive()
         }

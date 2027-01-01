@@ -1621,6 +1621,12 @@ class VoidlineVpnService : VpnService() {
 
     private fun isVpnProtectionRetained(): Boolean = tunnel.get()?.fileDescriptor?.valid() == true
 
+    // Disconnect clears the profile before releasing the worker. A normal
+    // startup also stops its predecessor but still owns a cancellable profile.
+    private fun tileCleanupPending(): Boolean =
+        activeProfileJson.get() == null &&
+            (snapshotState.phase == "disconnecting" || recoveryCleanupPending.get() || nativeStops.pendingCleanup())
+
     private fun toggleFromTile(request: Message) {
         val anyFrontendActive = activeProfileJson.get() != null
         val vpnFrontendActive = anyFrontendActive && activeMode.get() == "vpn"
@@ -1630,6 +1636,7 @@ class VoidlineVpnService : VpnService() {
                 anyFrontendActive = anyFrontendActive,
                 vpnFrontendActive = vpnFrontendActive,
                 protectionRetained = isVpnProtectionRetained(),
+                cleanupPending = tileCleanupPending(),
             )
         ) {
             QuickSettingsTileState.ToggleAction.OPEN_APP_PROTECTION_ACTIVE -> {
@@ -1642,6 +1649,18 @@ class VoidlineVpnService : VpnService() {
 
             QuickSettingsTileState.ToggleAction.DISCONNECT -> {
                 disconnect(stopService = true, request = request)
+            }
+
+            QuickSettingsTileState.ToggleAction.WAIT_FOR_CLEANUP -> {
+                replyWithSnapshot(request)
+            }
+
+            QuickSettingsTileState.ToggleAction.OPEN_APP_CLEANUP -> {
+                replyControlError(
+                    request,
+                    "DISCONNECT_CLEANUP_UNCONFIRMED",
+                    AndroidLocaleController.getString(this, R.string.tile_open_app),
+                )
             }
 
             QuickSettingsTileState.ToggleAction.ERROR_PROXY_ONLY -> {
@@ -1664,6 +1683,7 @@ class VoidlineVpnService : VpnService() {
                 snapshotState.phase,
                 activeProfileJson.get() != null && activeMode.get() == "vpn",
                 isVpnProtectionRetained(),
+                cleanupPending = tileCleanupPending(),
             )
         if (nextPresentation == lastTilePresentation) return
         lastTilePresentation = nextPresentation
@@ -3509,6 +3529,7 @@ class VoidlineVpnService : VpnService() {
             tileSnapshot = {
                 Bundle().apply {
                     putString(ServiceSnapshotState.WireKeys.PHASE, snapshotState.phase)
+                    putBoolean(ServiceSnapshotState.WireKeys.PENDING_CLEANUP, tileCleanupPending())
                     putBoolean(TILE_VPN_ACTIVE, activeProfileJson.get() != null && activeMode.get() == "vpn")
                     putBoolean(TILE_VPN_PROTECTION_RETAINED, isVpnProtectionRetained())
                 }

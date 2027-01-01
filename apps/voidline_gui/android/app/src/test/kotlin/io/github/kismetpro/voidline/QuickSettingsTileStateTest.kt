@@ -42,6 +42,31 @@ class QuickSettingsTileStateTest {
     }
 
     @Test
+    fun tileCannotRestartAProfileWhileDisconnectIsUnconfirmed() {
+        for (phase in listOf("disconnecting", "disconnected", "error")) {
+            val failed = phase == "error"
+            val action =
+                if (failed) {
+                    QuickSettingsTileState.ToggleAction.OPEN_APP_CLEANUP
+                } else {
+                    QuickSettingsTileState.ToggleAction.WAIT_FOR_CLEANUP
+                }
+            assertEquals(
+                action,
+                QuickSettingsTileState.toggleAction(phase, false, false, false, cleanupPending = true),
+            )
+            assertEquals(
+                QuickSettingsTileState.inactive(if (failed) "open_app" else "disconnecting"),
+                QuickSettingsTileState.fromSnapshot(phase, false, cleanupPending = true),
+            )
+        }
+        assertEquals(
+            QuickSettingsTileState.ToggleAction.CONNECT,
+            QuickSettingsTileState.toggleAction("disconnected", false, false, false),
+        )
+    }
+
+    @Test
     fun `inactive VPN frontend stays off through every phase`() {
         listOf(
             "connected",
