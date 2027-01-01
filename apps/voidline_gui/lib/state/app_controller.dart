@@ -2800,7 +2800,18 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> _disconnectForExit() async {
-    _connectionIntent++;
+    final mac = defaultTargetPlatform == TargetPlatform.macOS;
+    final asyncCleanup =
+        defaultTargetPlatform == TargetPlatform.windows ||
+        defaultTargetPlatform == TargetPlatform.linux;
+    final joiningStop = asyncCleanup && stoppingLocally;
+    if (joiningStop) {
+      // Keep the pending Stop's intent valid so its receipt (including a
+      // cleanup failure) survives the drain. Quit supersedes a queued restart.
+      _restartAfterStop = false;
+    } else {
+      _connectionIntent++;
+    }
     await _preferenceWrites;
     await LinuxPreferencesStore.flushPending();
     // Some accepted account writes (for example identity changes) run outside
@@ -2809,10 +2820,6 @@ class AppController extends ChangeNotifier {
     // Account and network edits share a queue above the Engine's RPC queue.
     // Drain already queued edits before the final stop can overtake them.
     await flushProfileWrites();
-    final mac = defaultTargetPlatform == TargetPlatform.macOS;
-    final asyncCleanup =
-        defaultTargetPlatform == TargetPlatform.windows ||
-        defaultTargetPlatform == TargetPlatform.linux;
     try {
       await _stopTunnelHostsForExit();
       // macOS may have a durable proxy rollback even with an idle snapshot.
@@ -2821,7 +2828,9 @@ class AppController extends ChangeNotifier {
         return;
       }
       var revision = _snapshotRevision;
-      var reply = await _engine.disconnect();
+      final observeOnly =
+          joiningStop || (asyncCleanup && snapshot.awaitingDisconnectCleanup);
+      var reply = observeOnly ? snapshot : await _engine.disconnect();
       // On Windows/Linux the ordinary Stop receipt can mean the data plane
       // has stopped while restoration is still running. Only Quit waits for
       // that work, and it never replays the mutating Disconnect request.

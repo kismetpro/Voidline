@@ -543,6 +543,68 @@ void main() {
   );
 
   testWidgets(
+    'Quit joins an in-flight Stop and cancels its queued restart',
+    (tester) async {
+      final engine = _CleanupEngine()
+        ..current = const EngineSnapshot(phase: ConnectionPhase.connected);
+      final app = AppController(engine);
+      addTearDown(app.dispose);
+      await app.initialize();
+      final stop = app.disconnect();
+      await app.connectOrDisconnect();
+      expect(app.restartQueued, isTrue);
+      final quit = app.disconnectForExit();
+      expect(app.restartQueued, isFalse);
+      engine.attempts.single.complete(
+        const EngineSnapshot(pendingCleanup: true),
+      );
+      await stop;
+      await tester.pump();
+      expect(engine.attempts, hasLength(1));
+      expect(app.snapshot.pendingCleanup, isTrue);
+      engine.current = const EngineSnapshot();
+      await tester.pump(const Duration(milliseconds: 150));
+      await quit;
+      expect(app.snapshot.cleanlyStopped, isTrue);
+      expect(engine.calls, isNot(contains('connect')));
+    },
+    variant: asyncCleanupPlatforms,
+  );
+
+  testWidgets(
+    'Quit preserves a failed Stop until the user explicitly retries',
+    (tester) async {
+      final engine = _CleanupEngine()
+        ..current = const EngineSnapshot(phase: ConnectionPhase.connected);
+      final app = AppController(engine);
+      addTearDown(app.dispose);
+      await app.initialize();
+      final stop = app.disconnect();
+      final denied = expectLater(
+        app.disconnectForExit(),
+        throwsA(isA<EngineException>()),
+      );
+      engine.attempts.single.complete(
+        const EngineSnapshot(
+          phase: ConnectionPhase.error,
+          errorCode: 'DISCONNECT_CLEANUP_FAILED',
+        ),
+      );
+      await stop;
+      await tester.pump();
+      expect(engine.attempts, hasLength(1));
+      await denied;
+      expect(app.needsDisconnectCleanup, isTrue);
+      final retry = app.disconnectForExit();
+      await tester.pump();
+      expect(engine.attempts, hasLength(2));
+      engine.attempts.last.complete(const EngineSnapshot());
+      await retry;
+    },
+    variant: asyncCleanupPlatforms,
+  );
+
+  testWidgets(
     'Quit retries idle receipts that still report TUN or protection',
     (tester) async {
       final engine = _CleanupEngine()
