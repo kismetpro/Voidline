@@ -196,6 +196,7 @@ pub(crate) async fn finish_generation<T: RaceConnection>(
     protector: &dyn crate::socket::SocketProtector,
     expected: Option<u64>,
 ) -> Result<T, TransportError> {
+    let result = check_candidate(result).await;
     if protector.network_generation() == expected {
         return result;
     }
@@ -783,11 +784,8 @@ mod tests {
                 delay: Duration::ZERO,
             })
             .collect();
-        let result = race_batch_with_policy(
-            targets,
-            None,
-            RacePolicy::Automatic,
-            move |peer, cancel| {
+        let result =
+            race_batch_with_policy(targets, None, RacePolicy::Automatic, move |peer, cancel| {
                 let lifetime = lifetime.clone();
                 async move {
                     if peer.port() == 1 {
@@ -798,9 +796,8 @@ mod tests {
                     lifetime.cancel();
                     Err(TransportError::EndpointPinMismatch)
                 }
-            },
-        )
-        .await;
+            })
+            .await;
         assert!(matches!(result, Err(TransportError::EndpointPinMismatch)));
     }
 

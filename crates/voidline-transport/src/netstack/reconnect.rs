@@ -87,8 +87,8 @@ pub(super) async fn drive_dial<T>(
         },
     };
     scoped.cancel_startup();
-    match dial.await {
-        Ok(late) => crate::endpoint_race::RaceConnection::shutdown(into_tunnel(late)).await,
+    match crate::endpoint_race::check_candidate(dial.await.map(into_tunnel)).await {
+        Ok(late) => crate::endpoint_race::RaceConnection::shutdown(late).await,
         Err(error) if interrupted.is_some() => {
             crate::endpoint_race::retain_failure(&mut interrupted, error);
         }

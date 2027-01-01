@@ -1759,14 +1759,11 @@ async fn connect_parallel_members(
         if generation != protector.network_generation() {
             retain_failure(&mut failure, TransportError::UnderlyingNetworkChanged);
         }
-        if telemetry.startup_is_cancelled() || !members.iter().all(RaceConnection::is_alive) {
+        if telemetry.startup_is_cancelled() {
             retain_failure(&mut failure, TransportError::TunnelClosed);
         }
-        if let Some(error) = failure {
-            for member in members {
-                member.shutdown().await;
-            }
-            return Err(error);
+        if failure.is_some() || !members.iter().all(RaceConnection::is_alive) {
+            return Err(crate::parallel_tunnel::retire_members(members, failure).await);
         }
         let remaining = usize::from(count) - members.len();
         if remaining == 0 {

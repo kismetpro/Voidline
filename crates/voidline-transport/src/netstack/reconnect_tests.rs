@@ -124,6 +124,45 @@ fn subscription_profile() -> Profile {
     profile
 }
 
+async fn failed_h3_driver(error: TransportError) -> MasqueTunnel {
+    use crate::h3::regression_tests::{ClosedTestChannel, tunnel_with_closed_channel};
+    use tokio::sync::oneshot;
+
+    let (finish, finished) = oneshot::channel();
+    let (closed, closing) = oneshot::channel();
+    let tunnel = tunnel_with_closed_channel(ClosedTestChannel::All, finished, closed);
+    closing.await.unwrap();
+    finish.send(Err(error)).unwrap();
+    timeout(Duration::from_secs(1), async {
+        while tunnel.is_alive() {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .unwrap();
+    MasqueTunnel::Http3(Box::new(tunnel))
+}
+
+#[tokio::test]
+async fn a_failed_parallel_member_preserves_its_denial_across_a_handover() {
+    let tunnel = failed_h3_driver(TransportError::Http3ConnectRejected(403)).await;
+    let platform = Arc::<PendingSubscription>::default();
+    let result = connect_parallel_members(
+        &subscription_profile(),
+        &test_identity(),
+        platform.clone(),
+        &ConnectionTelemetry::default(),
+        Some(1),
+        (tunnel, AddressFamily::Ipv4),
+    )
+    .await;
+    assert!(matches!(
+        result,
+        Err(TransportError::Http3ConnectRejected(403))
+    ));
+    assert!(!platform.0.load(Ordering::SeqCst));
+}
+
 #[tokio::test]
 async fn cancelling_a_parallel_member_revokes_its_batch_and_joins_the_first_carrier() {
     use crate::h3::regression_tests::{ClosedTestChannel, tunnel_with_closed_channel};
@@ -901,6 +940,33 @@ async fn cancellation_wins_over_network_and_ready_connection() {
     );
     let result = interrupt_ready_handshake(&mut schedule, &cancel).await;
     assert!(result.is_none());
+}
+
+#[tokio::test]
+async fn a_late_driver_denial_survives_handover_but_stale_pin_evidence_does_not() {
+    for rejected in [true, false] {
+        let tunnel = failed_h3_driver(if rejected {
+            TransportError::Http3ConnectRejected(403)
+        } else {
+            TransportError::EndpointPinMismatch
+        })
+        .await;
+        let (_sender, mut io) = packets();
+        let result = reconnect::drive_dial(
+            std::future::ready(Ok(tunnel)),
+            &ConnectionTelemetry::default(),
+            &mut io,
+            &CancellationToken::new(),
+            std::future::ready(()),
+            |tunnel| tunnel,
+        )
+        .await;
+        assert!(matches!(
+            (rejected, result),
+            (true, Some(Err(TransportError::Http3ConnectRejected(403))))
+                | (false, Some(Err(TransportError::UnderlyingNetworkChanged)))
+        ));
+    }
 }
 
 #[tokio::test]

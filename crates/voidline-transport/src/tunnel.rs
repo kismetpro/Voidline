@@ -124,10 +124,7 @@ impl crate::endpoint_race::RaceConnection for MasqueTunnel {
                 send.shutdown().await;
                 result.err().unwrap_or(TransportError::TunnelClosed)
             }
-            Self::Parallel(tunnel) => {
-                tunnel.shutdown().await;
-                TransportError::TunnelClosed
-            }
+            Self::Parallel(tunnel) => tunnel.closed_error().await,
         }
     }
 }
