@@ -1,5 +1,6 @@
 #include "desktop_shell.h"
 
+#include "../../native/desktop_quit.h"
 #include "engine_bridge.h"
 #include "linux_autostart.h"
 #include "preferences_writer.h"
@@ -61,14 +62,15 @@ struct Shell {
   guint menu_registration = 0;
   guint revision = 1;
   VoidlineTrayHost tray_host{[this] {
-    if (!quit_pending && !gtk_widget_get_visible(GTK_WIDGET(window))) show_window(this);
+    if (!quit.blocked() && !gtk_widget_get_visible(GTK_WIDGET(window))) show_window(this);
   }, [this](bool available, bool close_to_tray) {
     publish_availability(this, available, close_to_tray);
   }};
   VoidlineTrayRetry tray_retry{[this] { refresh_tray_host(this); }};
   bool watcher_present = false;
   bool registration_pending = false;
-  bool quit_pending = false;
+  voidline::DesktopQuit quit;
+  guint quit_timer = 0;
   bool tray_registered = false;
   guint watcher_generation = 0;
   guint host_query = 0;
@@ -254,25 +256,46 @@ bool compatible_record(FlValue* record) {
          trusted_file("/usr/lib/voidline/voidline-engine", true);
 }
 
+struct QuitRequest {
+  Shell* owner;
+  voidline::DesktopQuit::Attempt attempt;
+};
 void quit_finished(GObject* source, GAsyncResult* result, gpointer data) {
-  auto* self = static_cast<Shell*>(data);
+  std::unique_ptr<QuitRequest> request(static_cast<QuitRequest*>(data));
+  auto* self = request->owner;
   g_autoptr(FlMethodResponse) response = fl_method_channel_invoke_method_finish(
       FL_METHOD_CHANNEL(source), result, nullptr);
-  if (response && FL_IS_METHOD_SUCCESS_RESPONSE(response) &&
+  const bool complete = response && FL_IS_METHOD_SUCCESS_RESPONSE(response) &&
       boolean(fl_method_success_response_get_result(FL_METHOD_SUCCESS_RESPONSE(response)),
-              "cleanup_complete")) {
+              "cleanup_complete");
+  const auto decision = self->quit.Finish(request->attempt, complete);
+  if (decision == voidline::DesktopQuit::Result::Ignore) return;
+  if (self->quit_timer) g_source_remove(std::exchange(self->quit_timer, 0));
+  if (decision == voidline::DesktopQuit::Result::Exit) {
     quit_after_preferences(G_APPLICATION(self->application));
     return;
   }
-  self->quit_pending = false;
   show_window(self);
 }
 void tray_command(Shell* self, const char* command) {
-  if (self->quit_pending) return;
-  self->quit_pending = strcmp(command, "disconnectAndExit") == 0;
+  if (self->quit.blocked()) return;
   g_autoptr(FlValue) argument = fl_value_new_string(command);
+  if (strcmp(command, "disconnectAndExit") != 0) {
+    fl_method_channel_invoke_method(self->channel, "trayCommand", argument, nullptr, nullptr, nullptr);
+    return;
+  }
+  // Linux Stop allows 365 seconds including Secret Service prompts. Leave
+  // room for host shutdown, preference writes and asynchronous restoration.
+  constexpr std::chrono::seconds budget = std::chrono::minutes(7);
+  const auto attempt = self->quit.Begin(budget);
+  self->quit_timer = g_timeout_add_seconds(budget.count() + 1, [](gpointer data) -> gboolean {
+    auto* self = static_cast<Shell*>(data);
+    self->quit_timer = 0;
+    if (self->quit.CheckTimeout() == voidline::DesktopQuit::Result::Reopen) show_window(self);
+    return G_SOURCE_REMOVE;
+  }, self);
   fl_method_channel_invoke_method(self->channel, "trayCommand", argument, nullptr,
-      self->quit_pending ? quit_finished : nullptr, self);
+      quit_finished, new QuitRequest{self, attempt});
 }
 bool window_visible(Shell* self) {
   GtkWidget* widget = GTK_WIDGET(self->window);

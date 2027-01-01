@@ -1,3 +1,4 @@
+#include "../../native/desktop_quit.h"
 #include "async_engine_connection.h"
 #include "linux_autostart.h"
 #include "linux_preferences_store.h"
@@ -27,6 +28,23 @@ template<typename Predicate> void Until(Predicate done) {
     while (g_main_context_iteration(nullptr, FALSE)) {}
     g_usleep(1000);
   }
+}
+void QuitAfterCleanup() {
+  using Quit = voidline::DesktopQuit;
+  Quit quit;
+  const auto now = Quit::Clock::now();
+  const auto limit = std::chrono::minutes(7);
+  const auto first = quit.Begin(limit, now);
+  Check(first && !quit.Begin(limit, now), "quit coalesces repeated clicks");
+  Check(quit.CheckTimeout(now) == Quit::Result::Ignore, "allow cleanup to run");
+  Check(quit.CheckTimeout(now + limit) == Quit::Result::Reopen, "missing reply restores window");
+  Check(!quit.blocked(), "timeout permits retry");
+  const auto second = quit.Begin(limit, now + limit);
+  Check(quit.Finish(first, true, now + limit) == Quit::Result::Ignore, "ignore old success");
+  Check(quit.Finish(second, false, now + limit) == Quit::Result::Reopen, "reject incomplete cleanup");
+  const auto third = quit.Begin(limit, now + limit);
+  Check(quit.Finish(third, true, now + limit) == Quit::Result::Exit, "confirmed exit");
+  Check(quit.blocked() && !quit.Begin(limit, now + limit), "stay closed during preference flush");
 }
 void WindowVisibility() {
   VoidlineWindowVisibility visibility;
@@ -294,6 +312,7 @@ void Connections() {
 }
 }
 int main() {
+  QuitAfterCleanup();
   WindowVisibility();
   TrayMenuSelections();
   TrayActivation();
