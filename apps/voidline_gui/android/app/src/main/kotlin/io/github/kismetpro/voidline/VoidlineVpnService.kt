@@ -37,6 +37,8 @@ import java.util.concurrent.atomic.AtomicReference
 class VoidlineVpnService : VpnService() {
     companion object {
         const val ACTION_CONNECT = "io.github.kismetpro.voidline.CONNECT"
+        internal const val ACTION_CONNECT_BOOT = "io.github.kismetpro.voidline.CONNECT_BOOT"
+        internal const val EXTRA_BOOT_PROFILE_ID = "boot_profile_id"
         const val ACTION_DISCONNECT = "io.github.kismetpro.voidline.DISCONNECT"
         const val ACTION_CONTROL = "io.github.kismetpro.voidline.CONTROL"
         const val ACTION_CONNECT_LAST = "io.github.kismetpro.voidline.CONNECT_LAST"
@@ -637,6 +639,22 @@ class VoidlineVpnService : VpnService() {
                 return START_NOT_STICKY
             }
         }
+        if (intent?.action == ACTION_CONNECT_BOOT) {
+            val idle = startDecision(0L, connectionWanted = activeProfileJson.get() != null)
+            if (idle != ControlServiceStart.Decision.STOP_IDLE) {
+                acknowledgeForegroundStart()
+                return if (recoveryCleanupPending.get()) START_NOT_STICKY else START_STICKY
+            }
+            val profile = bootProfile(intent.getStringExtra(EXTRA_BOOT_PROFILE_ID))
+            if (profile == null) {
+                acknowledgeForegroundStart()
+                if (stopSelfResult(startId)) startedConnectionOwner = false
+                return START_NOT_STICKY
+            }
+            startedConnectionOwner = true
+            beginConnection(profile, bootStartId = startId)
+            return if (startedConnectionOwner) START_STICKY else START_NOT_STICKY
+        }
         startedConnectionOwner = true
         when (intent?.action) {
             ACTION_CONNECT -> {
@@ -690,6 +708,23 @@ class VoidlineVpnService : VpnService() {
             }
         }
         return if (recoveryCleanupPending.get()) START_NOT_STICKY else START_STICKY
+    }
+
+    private fun bootEnabled(): Boolean = AndroidPolicyStore.startup(this).getBoolean(START_ON_BOOT, false)
+
+    private fun bootProfile(id: String?): String? {
+        // A manual connect or disconnect in this service takes precedence.
+        if (id.isNullOrBlank() || connectionGeneration.get() != 0L || recoveryCleanupPending.get()) return null
+        return runCatching {
+            val catalog = NativeEngine.applyProfileCommand(settingsPath, """{"command":"list_profiles"}""")
+            val profile =
+                BootConnectPolicy.profile(JSONObject(requireNotNull(catalog)), id, bootEnabled())
+                    ?: return@runCatching null
+            if (VpnReconfigure.tunnelFrontendEnabled(profile) && VpnService.prepare(this) != null) {
+                return@runCatching null
+            }
+            profile.toString()
+        }.getOrNull()
     }
 
     private fun startDecision(
@@ -796,6 +831,7 @@ class VoidlineVpnService : VpnService() {
         desired: String,
         explicit: Boolean,
         automaticRecovery: Boolean = false,
+        boot: Boolean = false,
     ): Boolean =
         runCatching {
             val candidate = JSONObject(profile)
@@ -811,7 +847,9 @@ class VoidlineVpnService : VpnService() {
                     val catalog = NativeEngine.applyProfileCommand(settingsPath, """{"command":"list_profiles"}""")
                     if (catalog == null) return@commitForConnection false
                     val current = JSONObject(catalog)
-                    if (automaticRecovery) {
+                    if (boot) {
+                        BootConnectPolicy.canStart(candidate, current, bootEnabled())
+                    } else if (automaticRecovery) {
                         RecoveryProfilePolicy.canRestart(candidate, current)
                     } else {
                         CurrentAccountProfile.find(current, id) != null
@@ -829,6 +867,7 @@ class VoidlineVpnService : VpnService() {
         networkRecovery: Boolean = false,
         serviceRestart: Boolean = false,
         restartCircuit: Boolean = false,
+        bootStartId: Int? = null,
     ) {
         if (snapshotState.clearing) return
         val previousGeneration = connectionGeneration.get()
@@ -855,7 +894,7 @@ class VoidlineVpnService : VpnService() {
         }
         val (mode, tunnelEnabled, parsedVpnProfile) =
             try {
-                if (newSession) {
+                if (newSession && bootStartId == null) {
                     val configPath = File(noBackupFilesDir, "voidline_config/profiles-v2.json").absolutePath
                     val catalog =
                         requireNotNull(NativeEngine.applyProfileCommand(configPath, """{"command":"list_profiles"}"""))
@@ -905,7 +944,13 @@ class VoidlineVpnService : VpnService() {
         if (!networkRecovery) connectedProfileJson = null
         // A restarted process cannot tell whether its exit worked before.
         val recovering = serviceRestart || connectedProfileJson == profileJson
-        if (!admitConnection(profileJson, recoveryProfile, desired, newSession, automaticRecovery)) {
+        val boot = bootStartId != null
+        if (!admitConnection(profileJson, recoveryProfile, desired, newSession, automaticRecovery, boot)) {
+            if (bootStartId != null) {
+                acknowledgeForegroundStart()
+                if (stopSelfResult(bootStartId)) startedConnectionOwner = false
+                return
+            }
             if (serviceRestart) {
                 acknowledgeForegroundStart()
                 stopIdleRecovery()

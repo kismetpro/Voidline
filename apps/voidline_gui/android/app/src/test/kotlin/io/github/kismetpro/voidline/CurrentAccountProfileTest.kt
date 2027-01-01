@@ -14,7 +14,7 @@ class CurrentAccountProfileTest {
             listOf(
                 CurrentAccountProfile.read(catalog),
                 NetworkSettingsFields.savedProfile("""{"id":"b"}""", catalog),
-                BootConnectPolicy.profile(catalog),
+                BootConnectPolicy.profile(JSONObject(catalog), "b", startupEnabled = true)?.toString(),
             )
         for (profile in profiles) {
             val rules = JSONObject(requireNotNull(profile)).getJSONObject("routing")
