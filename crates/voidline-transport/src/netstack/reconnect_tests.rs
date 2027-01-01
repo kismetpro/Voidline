@@ -51,6 +51,29 @@ async fn supervisor_with_refresh(
     watch::Receiver<RuntimeHealth>,
     TrackedSender<OutboundPacket>,
 ) {
+    supervisor_with_refresh_profile(
+        error,
+        protector,
+        cancel,
+        pin_refresher,
+        pin_refresh_attempted,
+        false,
+    )
+    .await
+}
+
+async fn supervisor_with_refresh_profile(
+    error: TransportError,
+    protector: Arc<dyn SocketProtector>,
+    cancel: CancellationToken,
+    pin_refresher: Option<Arc<dyn EndpointPinRefresher>>,
+    pin_refresh_attempted: bool,
+    regional: bool,
+) -> (
+    tokio::task::JoinHandle<()>,
+    watch::Receiver<RuntimeHealth>,
+    TrackedSender<OutboundPacket>,
+) {
     use crate::h3::regression_tests::{ClosedTestChannel, tunnel_with_closed_channel};
     let key = voidline_core::MasqueKeyPair::generate();
     let identity = Arc::new(
@@ -74,6 +97,16 @@ async fn supervisor_with_refresh(
     };
     profile.endpoint.ipv4 = std::net::Ipv4Addr::LOCALHOST;
     profile.endpoint.selection = voidline_core::EndpointSelection::Custom;
+    if regional {
+        profile.exit_region = Some(Box::new(voidline_core::exit_region::ExitRegionSettings {
+            enabled: true,
+            country: "JP".into(),
+            helper_source: None,
+            node: None,
+            custom: None,
+            direct: false,
+        }));
+    }
     let path = runtime_path(Transport::Http3, AddressFamily::Ipv4);
     let (health_tx, health) = watch::channel(RuntimeHealth::Connected {
         path,
@@ -105,6 +138,42 @@ async fn supervisor_with_refresh(
         health,
         packets,
     )
+}
+
+#[tokio::test(start_paused = true)]
+async fn regional_endpoint_pin_failure_uses_authenticated_refresh_before_failing() {
+    struct CountingRefresh(std::sync::atomic::AtomicUsize);
+    #[async_trait::async_trait]
+    impl EndpointPinRefresher for CountingRefresh {
+        async fn refresh(
+            &self,
+            _: Arc<dyn SocketProtector>,
+        ) -> Result<MasqueTlsIdentity, TransportError> {
+            self.0.fetch_add(1, Ordering::Relaxed);
+            Err(TransportError::EndpointPinMismatch)
+        }
+    }
+
+    let refresher = Arc::new(CountingRefresh(0.into()));
+    let (task, health, _packets) = supervisor_with_refresh_profile(
+        TransportError::EndpointPinMismatch,
+        crate::socket::noop_socket_protector(),
+        CancellationToken::new(),
+        Some(refresher.clone()),
+        false,
+        true,
+    )
+    .await;
+    timeout(Duration::from_secs(1), task)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(refresher.0.load(Ordering::Relaxed), 1);
+    assert!(matches!(
+        &*health.borrow(),
+        RuntimeHealth::Failed { failure, .. }
+            if failure.code == TransportFailureCode::EndpointPinRefreshFailed
+    ));
 }
 
 #[tokio::test(start_paused = true)]

@@ -3319,19 +3319,6 @@ async fn run_transport_supervisor(
                             .await
                     };
                     match result {
-                        Some(Err(error)) if profile.active_region().is_some() => {
-                            let failure = error.failure(None, None);
-                            let message = region_failure_message(&error, &failure);
-                            health_tx.send_replace(RuntimeHealth::Failed {
-                                last_path: active_path,
-                                reconnect_count,
-                                message: message.clone(),
-                                failure: failure.clone(),
-                            });
-                            telemetry.phase(ConnectionEventType::Failed, Some(failure));
-                            report_failure(&cancellation, &failure_tx, message);
-                            return;
-                        }
                         Some(Ok((tunnel, family))) => {
                             active_tunnel = tunnel;
                             active_family = family;
@@ -3397,6 +3384,24 @@ async fn run_transport_supervisor(
                                 }
                                 None => return,
                             }
+                        }
+                        // Endpoint pin failures have one authenticated recovery
+                        // path, including an already established regional
+                        // carrier. Keep this arm after the pin-retry arm so a
+                        // Tor selection refreshes its pin instead of being
+                        // reported as permanently failed.
+                        Some(Err(error)) if profile.active_region().is_some() => {
+                            let failure = error.failure(None, None);
+                            let message = region_failure_message(&error, &failure);
+                            health_tx.send_replace(RuntimeHealth::Failed {
+                                last_path: active_path,
+                                reconnect_count,
+                                message: message.clone(),
+                                failure: failure.clone(),
+                            });
+                            telemetry.phase(ConnectionEventType::Failed, Some(failure));
+                            report_failure(&cancellation, &failure_tx, message);
+                            return;
                         }
                         Some(Err(error)) => {
                             tracing::debug!(%error, "bounded reconnect attempt failed");
