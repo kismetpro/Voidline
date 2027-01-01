@@ -457,10 +457,18 @@ mod tests {
     #[test]
     fn long_answers_share_the_first_batch_and_tor_attempts_between_families() {
         let v4 = (1..=20)
-            .map(|i| format!("162.159.193.{i}:443").parse::<SocketAddr>().unwrap())
+            .map(|i| {
+                format!("162.159.193.{i}:443")
+                    .parse::<SocketAddr>()
+                    .unwrap()
+            })
             .collect::<Vec<_>>();
         let v6 = (1..=3)
-            .map(|i| format!("[2606:4700:103::{i}]:443").parse::<SocketAddr>().unwrap())
+            .map(|i| {
+                format!("[2606:4700:103::{i}]:443")
+                    .parse::<SocketAddr>()
+                    .unwrap()
+            })
             .collect::<Vec<_>>();
         let candidates = |policy| {
             let input = v4.iter().chain(&v6).copied().collect();
@@ -616,7 +624,11 @@ mod tests {
     #[tokio::test]
     async fn excluded_dns_servers_do_not_consume_authorized_candidate_slots() {
         let addresses = (1..=40)
-            .map(|i| format!("162.159.193.{i}:443").parse::<SocketAddr>().unwrap())
+            .map(|i| {
+                format!("162.159.193.{i}:443")
+                    .parse::<SocketAddr>()
+                    .unwrap()
+            })
             .collect::<Vec<_>>();
         let mut profile = Profile {
             ip_policy: IpPolicy::Ipv4Only,

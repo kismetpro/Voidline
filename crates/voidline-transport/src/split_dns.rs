@@ -2010,7 +2010,8 @@ pub(crate) async fn resolve_endpoint_hostname_ips<S: SocketProtector + ?Sized>(
             break;
         }
     }
-    let candidates = crate::endpoint_subscription::resolver_candidates(all_addresses, port, ip_policy);
+    let candidates =
+        crate::endpoint_subscription::resolver_candidates(all_addresses, port, ip_policy);
     if candidates.is_empty() {
         Err("endpoint subscription physical DNS lookup failed".to_owned())
     } else {
