@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -51,11 +52,15 @@ void main() {
       ..permissionState = const OnboardingPermissionState(
         notification: OnboardingNotificationPermission.notRequested,
       );
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     await tester.pumpWidget(VoidlineBootstrap(engine: engine));
     await tester.pumpAndSettle();
     expect(find.byType(ShellScreen), findsOneWidget);
     expect(find.text('Welcome to Voidline'), findsNothing);
+    expect(engine.calls, isNot(contains('provision')));
+    expect(engine.prompts, 0);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
     expect(engine.lastProvisioningMethod, IdentityProvisioningMethod.register);
     expect(engine.calls, containsAllInOrder(['provision', 'notification']));
     expect(engine.homeVisible, isTrue);
@@ -70,6 +75,43 @@ void main() {
     expect(engine.calls.where((c) => c == 'provision'), hasLength(1));
     await tester.pumpWidget(const SizedBox.shrink());
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets(
+    'a tray launch waits for the first window show and registers only once',
+    (tester) async {
+      const channel = MethodChannel('io.github.kismetpro.voidline/engine');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'getWindowVisibility') return false;
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      final engine = _FreshEngine();
+      await tester.pumpWidget(VoidlineBootstrap(engine: engine));
+      await tester.pumpAndSettle();
+      expect(find.byType(ShellScreen), findsNothing);
+      expect(engine.calls, isNot(contains('provision')));
+      for (final visible in [true, false, true]) {
+        await messenger.handlePlatformMessage(
+          channel.name,
+          const StandardMethodCodec().encodeMethodCall(
+            MethodCall('windowVisibilityChanged', visible),
+          ),
+          null,
+        );
+        await tester.pumpAndSettle();
+        expect(engine.calls.where((c) => c == 'provision'), hasLength(1));
+      }
+      expect(engine.prompts, 0);
+      expect(engine.lastConnectedProfile, isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.linux,
+      TargetPlatform.macOS,
+      TargetPlatform.windows,
+    }),
+  );
 
   testWidgets('restored accounts never trigger a second registration', (
     tester,
