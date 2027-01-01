@@ -3162,6 +3162,15 @@ class EngineSnapshot {
   bool get needsDisconnectCleanup =>
       phase == ConnectionPhase.error && isDisconnectCleanupError(errorCode);
 
+  /// A stopped data plane alone does not confirm platform cleanup.
+  bool get cleanlyStopped =>
+      phase == ConnectionPhase.disconnected &&
+      !pendingCleanup &&
+      errorCode == null &&
+      !tunnelInterfacePresent &&
+      killSwitchState != 'active' &&
+      killSwitchState != 'error';
+
   /// Forwarding can stop before the platform finishes restoring its state.
   bool get awaitingDisconnectCleanup =>
       phase == ConnectionPhase.disconnecting ||

@@ -724,14 +724,6 @@ class AppController extends ChangeNotifier {
   bool get stoppingLocally => _localStopIntent == _connectionIntent;
   bool get restartQueued => stoppingLocally && _restartAfterStop;
 
-  bool get _cleanlyStopped =>
-      snapshot.phase == ConnectionPhase.disconnected &&
-      !snapshot.pendingCleanup &&
-      snapshot.errorCode == null &&
-      !snapshot.tunnelInterfacePresent &&
-      snapshot.killSwitchState != 'active' &&
-      snapshot.killSwitchState != 'error';
-
   // A tap during teardown changes the requested state immediately. Do not
   // submit a concurrent Start or hide failed DNS/route/descriptor cleanup.
   void _settleLocalStop() {
@@ -754,7 +746,7 @@ class AppController extends ChangeNotifier {
           !_disposed &&
           !_clearing &&
           _exitCleanup == null &&
-          _cleanlyStopped) {
+          snapshot.cleanlyStopped) {
         unawaited(_startConnection(retry: false));
       }
     });
@@ -2782,13 +2774,11 @@ class AppController extends ChangeNotifier {
         defaultTargetPlatform == TargetPlatform.linux;
     // macOS may have a durable proxy rollback even with an idle snapshot.
     // Do not launch a new sidecar just to close an idle Windows/Linux window.
-    if (!mac &&
-        snapshot.phase == ConnectionPhase.disconnected &&
-        !snapshot.pendingCleanup &&
-        _pendingConnection == null) {
+    if (!mac && snapshot.cleanlyStopped && _pendingConnection == null) {
       return;
     }
     try {
+      var revision = _snapshotRevision;
       var reply = await _engine.disconnect();
       // On Windows/Linux the ordinary Stop receipt can mean the data plane
       // has stopped while restoration is still running. Only Quit waits for
@@ -2797,10 +2787,24 @@ class AppController extends ChangeNotifier {
         const limit = Duration(seconds: 15);
         const interval = Duration(milliseconds: 150);
         final deadline = Stopwatch()..start();
-        while (reply.awaitingDisconnectCleanup) {
-          snapshot = reply;
-          _notifyListeners();
+        while (reply.awaitingDisconnectCleanup ||
+            (reply.cleanlyStopped &&
+                revision != _snapshotRevision &&
+                !snapshot.cleanlyStopped)) {
+          // An event and the Stop receipt can arrive in either order. Never
+          // overwrite a cleanup failure with a pending or stale idle reply.
+          if (revision == _snapshotRevision) {
+            snapshot = reply;
+            _notifyListeners();
+          } else if (snapshot.phase == ConnectionPhase.error) {
+            reply = snapshot;
+            break;
+          }
           await Future<void>.delayed(interval);
+          if (snapshot.phase == ConnectionPhase.error) {
+            reply = snapshot;
+            break;
+          }
           final remaining = limit - deadline.elapsed;
           if (remaining <= Duration.zero) {
             throw const EngineException(
@@ -2808,15 +2812,13 @@ class AppController extends ChangeNotifier {
               'Cleanup timed out.',
             );
           }
+          revision = _snapshotRevision;
           reply = await _engine.snapshot().timeout(remaining);
         }
       }
       snapshot = reply;
       _notifyListeners();
-      if ((mac || asyncCleanup) &&
-          (reply.phase != ConnectionPhase.disconnected ||
-              reply.pendingCleanup ||
-              reply.errorCode != null)) {
+      if ((mac || asyncCleanup) && !reply.cleanlyStopped) {
         throw const EngineException(
           'DISCONNECT_CLEANUP_FAILED',
           'Disconnection cleanup has not completed. Retry Disconnect before quitting.',
@@ -3005,7 +3007,7 @@ class AppController extends ChangeNotifier {
       if (profileId == activeProfileId &&
           (snapshot.awaitingDisconnectCleanup ||
               needsDisconnectCleanup ||
-              (reconnect && !_cleanlyStopped))) {
+              (reconnect && !snapshot.cleanlyStopped))) {
         throw const EngineException(
           'DISCONNECT_CLEANUP_FAILED',
           'The previous connection has not stopped safely.',
@@ -3023,7 +3025,7 @@ class AppController extends ChangeNotifier {
             !_disposed &&
             intent == _connectionIntent &&
             profileId == activeProfileId &&
-            _cleanlyStopped;
+            snapshot.cleanlyStopped;
         if (shouldReconnect() && engineCapabilities == null) {
           await _refreshCapabilities();
         }
@@ -3082,7 +3084,7 @@ class AppController extends ChangeNotifier {
     if (_ConnectionCommand.sameState(previous, snapshot) ||
         (snapshot.phase != ConnectionPhase.error &&
             receipt.phase == ConnectionPhase.error) ||
-        (_cleanlyStopped && receipt.awaitingDisconnectCleanup)) {
+        (snapshot.cleanlyStopped && receipt.awaitingDisconnectCleanup)) {
       snapshot = receipt;
       _notifyListeners();
     }
@@ -3407,15 +3409,15 @@ class AppController extends ChangeNotifier {
         'Voidline could not disconnect safely before installing the update.',
       );
       if (intent != _connectionIntent) throw unsafe;
-      bool stopped(EngineSnapshot value) =>
-          value.phase == ConnectionPhase.disconnected && !value.pendingCleanup;
-      if (!stopped(snapshot) && !snapshot.awaitingDisconnectCleanup) {
+      if (!snapshot.cleanlyStopped && !snapshot.awaitingDisconnectCleanup) {
         final revision = _snapshotRevision;
         final reply = await _engine.disconnect();
         if (_disposed || generation != _updateOperationGeneration) return;
         if (intent != _connectionIntent) throw unsafe;
-        if (!reply.awaitingDisconnectCleanup && !stopped(reply)) throw unsafe;
-        if (_snapshotRevision == revision || !stopped(snapshot)) {
+        if (!reply.awaitingDisconnectCleanup && !reply.cleanlyStopped) {
+          throw unsafe;
+        }
+        if (_snapshotRevision == revision) {
           snapshot = reply;
           _notifyListeners();
         }
@@ -3430,7 +3432,7 @@ class AppController extends ChangeNotifier {
           await refreshSnapshot(silent: true).timeout(limit - wait.elapsed);
         }
       }
-      if (!stopped(snapshot) ||
+      if (!snapshot.cleanlyStopped ||
           wait.elapsed >= limit ||
           intent != _connectionIntent) {
         throw unsafe;
@@ -3445,7 +3447,9 @@ class AppController extends ChangeNotifier {
         _notifyListeners();
       }
       if (_disposed || generation != _updateOperationGeneration) return;
-      if (!stopped(live) || !stopped(snapshot) || intent != _connectionIntent) {
+      if (!live.cleanlyStopped ||
+          !snapshot.cleanlyStopped ||
+          intent != _connectionIntent) {
         throw unsafe;
       }
       handedOff = true;

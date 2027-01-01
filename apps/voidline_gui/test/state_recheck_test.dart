@@ -174,6 +174,31 @@ void main() {
     expect(engine.calls, contains('disconnect'));
     expect(engine.calls, isNot(contains('installUpdatePackage')));
   });
+  test('update handoff rejects residual TUN or Kill Switch state', () async {
+    SharedPreferences.setMockInitialValues({'update_checks_enabled': false});
+    final engine = EventEngineClient();
+    final app = AppController(engine);
+    addTearDown(app.dispose);
+    await app.initialize();
+    prepareUpdate(app);
+    for (final retained in const [
+      EngineSnapshot(tunnelInterfacePresent: true),
+      EngineSnapshot(killSwitchState: 'active'),
+      EngineSnapshot(killSwitchState: 'error'),
+    ]) {
+      app.snapshot = const EngineSnapshot();
+      engine.current = retained;
+      await app.installDownloadedUpdate();
+      expect(engine.calls, isNot(contains('installUpdatePackage')));
+      expect(app.updatePhase, UpdateOperationPhase.ready);
+      expect(app.downloadedUpdatePath, 'test-only.msi');
+    }
+    await app.installDownloadedUpdate();
+    expect(engine.calls.where((c) => c == 'disconnect'), hasLength(1));
+    final installs = engine.calls.where((c) => c == 'installUpdatePackage');
+    expect(installs, hasLength(1));
+  });
+
   test('audit3 failed live readback must block a second install', () async {
     SharedPreferences.setMockInitialValues({'update_checks_enabled': false});
     final engine = RecheckEngine();

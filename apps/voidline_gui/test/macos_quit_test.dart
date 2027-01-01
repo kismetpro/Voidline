@@ -459,6 +459,69 @@ void main() {
   });
 
   testWidgets(
+    'Quit retries idle receipts that still report TUN or protection',
+    (tester) async {
+      final engine = _CleanupEngine()
+        ..current = const EngineSnapshot(tunnelInterfacePresent: true);
+      final app = AppController(engine);
+      addTearDown(app.dispose);
+      await app.initialize();
+      for (final retained in const [
+        EngineSnapshot(tunnelInterfacePresent: true),
+        EngineSnapshot(killSwitchState: 'active'),
+        EngineSnapshot(killSwitchState: 'error'),
+        EngineSnapshot(errorCode: 'DISCONNECT_CLEANUP_FAILED'),
+      ]) {
+        final denied = expectLater(
+          app.disconnectForExit(),
+          throwsA(isA<EngineException>()),
+        );
+        await tester.pump();
+        engine.attempts.last.complete(retained);
+        await denied;
+        expect(app.snapshot, retained);
+      }
+      final retry = app.disconnectForExit();
+      await tester.pump();
+      expect(engine.attempts, hasLength(5));
+      engine.attempts.last.complete(
+        const EngineSnapshot(killSwitchState: 'inactive'),
+      );
+      await retry;
+      await app.disconnectForExit();
+      expect(engine.attempts, hasLength(5));
+    },
+    variant: asyncCleanupPlatforms,
+  );
+
+  testWidgets(
+    'a delayed idle Stop reply cannot erase a newer cleanup failure',
+    (tester) async {
+      final engine = _CleanupEngine()
+        ..current = const EngineSnapshot(phase: ConnectionPhase.connected);
+      final app = AppController(engine);
+      addTearDown(app.dispose);
+      await app.initialize();
+      final denied = expectLater(
+        app.disconnectForExit(),
+        throwsA(isA<EngineException>()),
+      );
+      await tester.pump();
+      app.snapshot = const EngineSnapshot(
+        phase: ConnectionPhase.error,
+        errorCode: 'DISCONNECT_CLEANUP_FAILED',
+        killSwitchState: 'active',
+      );
+      engine.attempts.single.complete(const EngineSnapshot());
+      await denied;
+      expect(app.needsDisconnectCleanup, isTrue);
+      expect(app.snapshot.killSwitchState, 'active');
+      expect(engine.attempts, hasLength(1));
+    },
+    variant: asyncCleanupPlatforms,
+  );
+
+  testWidgets(
     'Quit waits for asynchronous restoration without replaying Stop',
     (tester) async {
       final engine = _CleanupEngine()
