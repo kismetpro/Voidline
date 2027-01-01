@@ -212,7 +212,7 @@ jobs:
           if (-not (Test-Path -LiteralPath $sdkManager -PathType Leaf)) {
             throw "sdkmanager.bat was not found at $sdkManager"
           }
-          & $sdkManager "ndk;29.0.14206865" "cmake;3.22.1"
+          & $sdkManager "ndk;30.0.16248370" "cmake;4.4.5"
 
       - name: Create ignored local SDK configuration
         if: matrix.variant == 'x64-v2'

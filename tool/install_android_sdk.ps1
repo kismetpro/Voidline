@@ -52,8 +52,8 @@ try {
         "platform-tools" `
         "platforms;android-36" `
         "build-tools;36.0.0" `
-        "cmake;3.22.1" `
-        "ndk;29.0.14206865"
+        "cmake;4.4.5" `
+        "ndk;30.0.16248370"
     if ($LASTEXITCODE -ne 0) {
         throw "sdkmanager package install failed with exit code $LASTEXITCODE"
     }

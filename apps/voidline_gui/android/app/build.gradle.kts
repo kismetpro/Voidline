@@ -10,7 +10,7 @@ plugins {
 android {
     namespace = "io.github.kismetpro.voidline"
     compileSdk = flutter.compileSdkVersion
-    ndkVersion = "29.0.14206865"
+    ndkVersion = "30.0.16248370"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
