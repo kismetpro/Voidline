@@ -20,8 +20,9 @@ internal fun recentsVisibilityController(activity: Activity): RecentsVisibilityC
             override val currentTaskId: Int get() = activity.taskId
 
             override fun tasks(): List<RecentsVisibilityController.Task> =
-                activity.getSystemService(ActivityManager::class.java).appTasks.map { task ->
-                    val info = task.taskInfo
+                activity.getSystemService(ActivityManager::class.java).appTasks.mapNotNull { task ->
+                    // A task can leave Recents between enumeration and the metadata lookup.
+                    val info = task.taskInfo ?: return@mapNotNull null
                     object : RecentsVisibilityController.Task {
                         @Suppress("DEPRECATION")
                         override val id: Int = if (Build.VERSION.SDK_INT >= 29) info.taskId else info.id
