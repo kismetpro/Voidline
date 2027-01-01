@@ -36,7 +36,10 @@ public example/test fixtures are retained. See [COPYING](COPYING) (BSD-2-Clause)
   retaining that cap would downgrade the workspace's rustix security fix.
   See [the upstream cap](https://github.com/cloudflare/quiche/commit/472f96a979ac30f0d2231beade581c75a4e9c735)
   and [RUSTSEC-2026-0486](https://rustsec.org/advisories/RUSTSEC-2026-0486.html).
-- On Windows the default TLS context checks its store before opening the
+- The normalized manifest uses the workspace's `windows-sys` 0.101.0 for
+  [WinSock](https://docs.rs/windows-sys/0.101.0/windows_sys/Win32/Networking/WinSock/)
+  and [certificate APIs](https://docs.rs/windows-sys/0.101.0/windows_sys/Win32/Security/Cryptography/).
+  On Windows the default TLS context checks its store before opening the
   system root store. The decoder uses the writable pointer cursor declared in
   [BoringSSL's header](../boring-sys-4.22.0/deps/boringssl/src/include/openssl/x509.h).
   [Certificate enumeration](https://learn.microsoft.com/en-us/windows/win32/api/wincrypt/nf-wincrypt-certenumcertificatesinstore)

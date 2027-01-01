@@ -508,6 +508,20 @@ class CloudWorkflowTests(unittest.TestCase):
             self.assertCountEqual(names, expected)
             self.assertTrue(all((ROOT / name).is_file() for name in names))
 
+    def test_quiche_refresh_tracks_workspace_windows_bindings(self):
+        def load(path):
+            return tomllib.loads((ROOT / path).read_text(encoding="utf-8"))
+
+        workspace = load("Cargo.toml")
+        version = workspace["workspace"]["dependencies"]["windows-sys"]["version"]
+        root = Path(workspace["patch"]["crates-io"]["quiche"]["path"])
+        target = load(root / "Cargo.toml")["target"]["cfg(windows)"]
+        self.assertEqual(target["dependencies"]["windows-sys"]["version"], version)
+        for lock in (Path("Cargo.lock"), root / "Cargo.lock"):
+            with self.subTest(lock=lock):
+                quiche = next(p for p in load(lock)["package"] if p["name"] == "quiche")
+                self.assertIn(f"windows-sys {version}", quiche["dependencies"])
+
     def test_quiche_refresh_tracks_the_transport_boring_pins(self):
         def manifest(path):
             return tomllib.loads((ROOT / path).read_text(encoding="utf-8"))
