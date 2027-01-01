@@ -33,6 +33,10 @@ old logger's [humantime dependency](https://rustsec.org/advisories/RUSTSEC-2026-
 The standalone suite also compiles both logging paths without running the
 simulation or opening a network device.
 
+The assembler tests and netsim use rand 0.10.5 and its `RngExt` API.
+Netsim retains the per-direction ChaCha20 seeds with rand_chacha 0.10.1.
+The standalone lock now shares getrandom 0.4 with tempfile.
+
 The test lock also uses rustix 1.1.7 and libc 0.2.192 to match the
 workspace and retain the [xattr buffer fix](https://rustsec.org/advisories/RUSTSEC-2026-0486.html).
 
