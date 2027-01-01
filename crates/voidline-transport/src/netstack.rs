@@ -1401,7 +1401,7 @@ async fn connect_initial_with_refresh(
     telemetry: &ConnectionTelemetry,
 ) -> Result<InitialConnection, TransportError> {
     DialIdentity::new(profile, &identity)
-        .connect(profile, protector, pin_refresher, telemetry)
+        .connect(profile, protector, pin_refresher, telemetry, None)
         .await
 }
 
@@ -1448,10 +1448,17 @@ impl DialIdentity {
         protector: Arc<dyn SocketProtector>,
         pin_refresher: Option<&Arc<dyn EndpointPinRefresher>>,
         telemetry: &ConnectionTelemetry,
+        round_generation: Option<u64>,
     ) -> Result<InitialConnection, TransportError> {
         loop {
             if telemetry.startup_is_cancelled() {
                 return Err(TransportError::TunnelClosed);
+            }
+            // Refresh and helper teardown can outlive the physical path.
+            // Keep the persisted identity, but let regional_dial wait for a
+            // usable network before spending another helper round.
+            if round_generation.is_some() && protector.network_generation() != round_generation {
+                return Err(TransportError::UnderlyingNetworkChanged);
             }
             let result = Box::pin(connect_with_policy(
                 profile,
@@ -2933,7 +2940,13 @@ async fn regional_dial(
                     .await?;
             }
             enrollment
-                .connect(profile, protector.clone(), pin_refresher, &scoped)
+                .connect(
+                    profile,
+                    protector.clone(),
+                    pin_refresher,
+                    &scoped,
+                    generation,
+                )
                 .await
         });
         let result = loop {
@@ -3030,6 +3043,7 @@ async fn run_initial_transport_supervisor(
                 context.protector.clone(),
                 context.pin_refresher.as_ref(),
                 &context.telemetry,
+                None,
             );
             tokio::pin!(dial);
             schedule

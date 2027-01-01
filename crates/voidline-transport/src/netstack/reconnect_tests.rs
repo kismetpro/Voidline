@@ -8,6 +8,9 @@ impl SocketProtector for Network {
     fn protect(&self, _: SocketHandle) -> Result<(), String> {
         Ok(())
     }
+    fn network_generation(&self) -> Option<u64> {
+        Some(self.0.borrow().generation)
+    }
     fn subscribe_physical_network(&self) -> Option<watch::Receiver<PhysicalNetworkSnapshot>> {
         Some(self.0.subscribe())
     }
@@ -62,6 +65,17 @@ async fn supervisor_with_refresh(
     .await
 }
 
+fn test_identity() -> MasqueTlsIdentity {
+    let key = voidline_core::MasqueKeyPair::generate();
+    MasqueTlsIdentity::new(
+        key.private_sec1_der().unwrap(),
+        &key.public_spki_der().unwrap(),
+        "172.16.0.2".parse().unwrap(),
+        "2001:db8::2".parse().unwrap(),
+    )
+    .unwrap()
+}
+
 async fn supervisor_with_refresh_profile(
     error: TransportError,
     protector: Arc<dyn SocketProtector>,
@@ -75,16 +89,7 @@ async fn supervisor_with_refresh_profile(
     TrackedSender<OutboundPacket>,
 ) {
     use crate::h3::regression_tests::{ClosedTestChannel, tunnel_with_closed_channel};
-    let key = voidline_core::MasqueKeyPair::generate();
-    let identity = Arc::new(
-        MasqueTlsIdentity::new(
-            key.private_sec1_der().unwrap(),
-            &key.public_spki_der().unwrap(),
-            "172.16.0.2".parse().unwrap(),
-            "2001:db8::2".parse().unwrap(),
-        )
-        .unwrap(),
-    );
+    let identity = Arc::new(test_identity());
     let (finish, finished) = tokio::sync::oneshot::channel();
     let (closed, closed_rx) = tokio::sync::oneshot::channel();
     let tunnel = tunnel_with_closed_channel(ClosedTestChannel::All, finished, closed);
@@ -156,7 +161,9 @@ impl EndpointPinRefresher for CountingRefresh {
 #[tokio::test(start_paused = true)]
 async fn regional_endpoint_pin_failure_uses_authenticated_refresh_before_failing() {
     let refresher = Arc::new(CountingRefresh(0.into()));
-    let network = Arc::new(Network(watch::channel(snapshot(1, Availability::Offline)).0));
+    let network = Arc::new(Network(
+        watch::channel(snapshot(1, Availability::Offline)).0,
+    ));
     let (mut task, health, _packets) = supervisor_with_refresh_profile(
         TransportError::EndpointPinMismatch,
         network.clone(),
@@ -184,6 +191,59 @@ async fn regional_endpoint_pin_failure_uses_authenticated_refresh_before_failing
         &*health.borrow(),
         RuntimeHealth::Failed { failure, .. }
             if failure.code == TransportFailureCode::EndpointPinRefreshFailed
+    ));
+}
+
+#[tokio::test(start_paused = true)]
+async fn regional_refresh_that_finishes_offline_waits_before_opening_another_helper() {
+    struct Handover(watch::Sender<PhysicalNetworkSnapshot>);
+
+    #[async_trait::async_trait]
+    impl EndpointPinRefresher for Handover {
+        async fn refresh(
+            &self,
+            _: Arc<dyn SocketProtector>,
+        ) -> Result<MasqueTlsIdentity, TransportError> {
+            assert_eq!(self.0.borrow().generation, 1);
+            self.0.send_replace(snapshot(2, Availability::Offline));
+            Ok(test_identity())
+        }
+    }
+
+    let network = Arc::new(Network(
+        watch::channel(snapshot(1, Availability::Unknown)).0,
+    ));
+    let (mut task, health, _packets) = supervisor_with_refresh_profile(
+        TransportError::EndpointPinMismatch,
+        network.clone(),
+        CancellationToken::new(),
+        Some(Arc::new(Handover(network.0.clone()))),
+        false,
+        true,
+    )
+    .await;
+    assert!(timeout(Duration::from_secs(2), &mut task).await.is_err());
+    assert_eq!(network.network_generation(), Some(2));
+    assert!(matches!(
+        &*health.borrow(),
+        RuntimeHealth::Reconnecting { .. }
+    ));
+    network.0.send_replace(snapshot(
+        3,
+        Availability::Online {
+            ipv4: true,
+            ipv6: false,
+        },
+    ));
+    timeout(Duration::from_secs(1), task)
+        .await
+        .unwrap()
+        .unwrap();
+    // The fixture deliberately has no helper. Only the new network may
+    // reach regional admission, and the original refresh must not repeat.
+    assert!(matches!(
+        &*health.borrow(),
+        RuntimeHealth::Failed { message, .. } if message == "exit_region_missing_helper"
     ));
 }
 
