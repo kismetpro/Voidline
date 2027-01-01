@@ -99,7 +99,7 @@ impl Attempt<'_> {
         session: &crate::tor_exit::TorSession,
         country: Option<&str>,
         retry: bool,
-    ) -> Result<crate::h2::H2Tunnel, TransportError> {
+    ) -> Result<(crate::h2::H2Tunnel, AddressFamily), TransportError> {
         let resolved = self.telemetry.region_endpoints.as_deref();
         if resolved.is_some_and(|set| set.generation != self.generation.unwrap_or_default()) {
             return Err(TransportError::UnderlyingNetworkChanged);
@@ -110,7 +110,7 @@ impl Attempt<'_> {
                 .connect_region(country, fresh, peer, self.deadline, &self.cancel)
                 .await
                 .map_err(|_| TransportError::from(RegionError::HelperUnavailable))?;
-            crate::h2::connect_h2_over_stream(
+            let tunnel = crate::h2::connect_h2_over_stream(
                 tokio_util::compat::FuturesAsyncReadCompatExt::compat(stream),
                 peer,
                 &private.endpoint.sni,
@@ -119,7 +119,13 @@ impl Attempt<'_> {
                 H2_TIMEOUT,
                 &self.cancel,
             )
-            .await
+            .await?;
+            let family = if peer.is_ipv4() {
+                AddressFamily::Ipv4
+            } else {
+                AddressFamily::Ipv6
+            };
+            Ok((tunnel, family))
         })
         .await
     }

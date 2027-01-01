@@ -807,6 +807,54 @@ async fn continuous_startup_keeps_a_refreshed_identity_while_offline() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn subscription_pin_retry_waits_for_the_selected_address_family() {
+    let state = watch::Sender::new(snapshot(
+        1,
+        Availability::Online {
+            ipv4: false,
+            ipv6: true,
+        },
+    ));
+    let protector = Arc::new(DeniedNetwork {
+        network: Network(state.clone()),
+        calls: 0.into(),
+    });
+    let mut profile = Profile {
+        transport: TransportPolicy::Http3,
+        ip_policy: IpPolicy::Ipv6Only,
+        subscription_endpoint: voidline_core::endpoint_subscriptions::parse_subscription_body(
+            b"162.159.193.10:2408",
+        )
+        .unwrap()
+        .endpoints
+        .pop(),
+        ..Profile::default()
+    };
+    profile.endpoint.selection = voidline_core::EndpointSelection::Custom;
+    profile.endpoint.subscription_id = Some(uuid::Uuid::new_v4());
+    let telemetry = ConnectionTelemetry::default();
+    telemetry.enable_continuous_connection();
+    let mut dial = DialIdentity::new(&profile, &test_identity());
+    dial.refreshed = true;
+    let retry = dial.connect(&profile, protector.clone(), None, &telemetry, None);
+    tokio::pin!(retry);
+    assert!(timeout(Duration::from_secs(2), &mut retry).await.is_err());
+    assert_eq!(protector.calls.load(Ordering::Relaxed), 0);
+    state.send_replace(snapshot(
+        2,
+        Availability::Online {
+            ipv4: true,
+            ipv6: false,
+        },
+    ));
+    assert!(matches!(
+        timeout(Duration::from_secs(1), retry).await.unwrap(),
+        Err(TransportError::SocketProtection(_))
+    ));
+    assert_eq!(protector.calls.load(Ordering::Relaxed), 1);
+}
+
+#[tokio::test(start_paused = true)]
 async fn handover_during_pin_retry_reuses_enrollment_and_preserves_a_real_denial() {
     struct Handover(AtomicU64);
     impl SocketProtector for Handover {

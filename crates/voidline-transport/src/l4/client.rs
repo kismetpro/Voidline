@@ -244,7 +244,8 @@ impl L4Client {
         ));
         let (requests, rx) = mpsc::channel(limits.pending + 80);
         let pool = super::pool::ReceivePool::shared(&budget);
-        let path = warp_path(&profile, Transport::Http3, AddressFamily::Ipv4);
+        let family = crate::endpoint_subscription::requested_family(&profile);
+        let path = warp_path(&profile, Transport::Http3, family);
         let (health_tx, health) = watch::channel(RuntimeHealth::Connecting {
             requested: path,
             attempt: 0,
@@ -373,6 +374,7 @@ impl Supervisor {
         let mut migration: Option<tokio_util::task::AbortOnDropHandle<H3MigrationResult>> = None;
         let mut generation = self.protector.network_generation();
         let mut network = self.protector.subscribe_physical_network();
+        let policy = crate::endpoint_subscription::dial_policy(&self.profile);
         let mut tick = interval(Duration::from_millis(100));
         tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         let mut next_connect = Instant::now();
@@ -566,9 +568,9 @@ impl Supervisor {
             // physical networks. Keep servicing existing sessions and Stop.
             let retry_offline = pin_retry_pending
                 && (ready || self.telemetry.continuous_connection())
-                && network.as_ref().is_some_and(|state| {
-                    state.borrow().usable_for(self.profile.ip_policy) == Some(false)
-                });
+                && network
+                    .as_ref()
+                    .is_some_and(|state| state.borrow().usable_for(policy) == Some(false));
             // One setup at a time shares the existing eight-candidate startup
             // budget. Live and draining sessions share requested + 1 slots.
             if active_count < requested

@@ -774,12 +774,12 @@ impl Attempt<'_> {
             .on_route(None)
             .with_fingerprint(private.tls_fingerprint);
         let result = async {
-            let h2 = self
+            let (h2, endpoint_family) = self
                 .connect_tor_h2(private, &identity, &session, country, retry)
                 .await?;
             let path = crate::netstack::RuntimePath {
                 transport: voidline_core::Transport::Http2,
-                endpoint_family: AddressFamily::Ipv4,
+                endpoint_family,
                 ipv4_available: identity.assigned_ipv4
                     != std::net::Ipv4Addr::UNSPECIFIED,
                 ipv6_available: identity.assigned_ipv6

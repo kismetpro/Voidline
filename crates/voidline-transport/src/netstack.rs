@@ -21,6 +21,7 @@ use voidline_core::{
 };
 use voidline_protocol::{IpAddressRange, IpPrefix, PeerNetworkState};
 
+use crate::endpoint_subscription::dial_policy;
 use crate::geo_direct::GeoDirectPolicy;
 use crate::h2::{MasqueTlsIdentity, TransportError};
 use crate::h3::H3MigrationResult;
@@ -1178,14 +1179,7 @@ impl ManagedTunnelRuntime {
             RuntimeHealth::Connecting {
                 requested: RuntimePath {
                     transport: configured_carrier(profile).unwrap_or(Transport::Http3),
-                    endpoint_family: if matches!(
-                        profile.ip_policy,
-                        IpPolicy::Ipv4Only | IpPolicy::PreferIpv4
-                    ) {
-                        AddressFamily::Ipv4
-                    } else {
-                        AddressFamily::Ipv6
-                    },
+                    endpoint_family: crate::endpoint_subscription::requested_family(profile),
                     ipv4_available: false,
                     ipv6_available: false,
                 },
@@ -1469,7 +1463,7 @@ impl DialIdentity {
                 tokio::select! {
                     biased;
                     _ = telemetry.startup_cancelled() => return Err(TransportError::TunnelClosed),
-                    _ = reconnect::wait_for_usable_network(protector.as_ref(), profile.ip_policy, false) => {}
+                    _ = reconnect::wait_for_usable_network(protector.as_ref(), dial_policy(profile), false) => {}
                 }
             }
             let result = Box::pin(connect_with_policy(
@@ -2930,7 +2924,7 @@ async fn regional_dial(
     loop {
         if !reconnect::wait_for_dial_network(
             protector.as_ref(),
-            profile.ip_policy,
+            dial_policy(profile),
             io,
             cancel,
             settle,
@@ -3010,8 +3004,10 @@ async fn run_initial_transport_supervisor(
     // A network event can interrupt the retry after the new enrollment was
     // persisted. Retain that identity and its one-refresh limit across dials.
     let mut enrollment = None;
-    let mut schedule =
-        reconnect::ReconnectSchedule::new(context.protector.as_ref(), context.profile.ip_policy);
+    let mut schedule = reconnect::ReconnectSchedule::new(
+        context.protector.as_ref(),
+        dial_policy(&context.profile),
+    );
     while connected.is_none() {
         let delay = if attempt == 0 {
             Duration::ZERO
@@ -3147,7 +3143,7 @@ async fn run_transport_supervisor(
     let mut reconnect_count = 0u32;
     let mut probe_generation = 0u32;
     let mut reconnect_schedule =
-        reconnect::ReconnectSchedule::new(protector.as_ref(), profile.ip_policy);
+        reconnect::ReconnectSchedule::new(protector.as_ref(), dial_policy(&profile));
 
     loop {
         active_tunnel.activate_network_quality();
@@ -3517,12 +3513,13 @@ async fn refresh_and_retry_connection(
         Err(error) => return Some(Err(error)),
     };
     context.telemetry.begin_pin_retry();
-    let mut schedule = reconnect::ReconnectSchedule::new(protector.as_ref(), profile.ip_policy);
+    let policy = dial_policy(profile);
+    let mut schedule = reconnect::ReconnectSchedule::new(protector.as_ref(), policy);
     let mut settle = generation != protector.network_generation();
     loop {
         if !reconnect::wait_for_dial_network(
             protector.as_ref(),
-            profile.ip_policy,
+            policy,
             context.packet_io,
             context.cancellation,
             settle,
@@ -3730,7 +3727,7 @@ async fn pump_active_tunnel(
                         reason: failure.code.to_string(), failure,
                     });
                     if !reconnect::wait_for_dial_network(
-                        protector.as_ref(), profile.ip_policy, packet_io, cancellation, true,
+                        protector.as_ref(), dial_policy(profile), packet_io, cancellation, true,
                     ).await {
                         break ActiveOutcome::Shutdown;
                     }

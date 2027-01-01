@@ -27,6 +27,29 @@ pub(crate) const RESOLUTION_TIMEOUT: Duration = Duration::from_secs(4);
 pub(crate) const MAX_CANDIDATES_PER_FAMILY: usize = 16;
 pub(crate) const BATCH_SIZE: usize = 8;
 
+/// A numeric subscription has exactly one usable family, independently of
+/// the saved policy for manual pairs and domain lookups.
+pub(crate) fn dial_policy(profile: &Profile) -> IpPolicy {
+    if profile.endpoint.subscription_id.is_some()
+        && let Some(endpoint) = &profile.subscription_endpoint
+        && let Some(peer) = endpoint.socket_addr(profile.endpoint.port)
+    {
+        return if peer.is_ipv4() {
+            IpPolicy::Ipv4Only
+        } else {
+            IpPolicy::Ipv6Only
+        };
+    }
+    profile.ip_policy
+}
+
+pub(crate) fn requested_family(profile: &Profile) -> voidline_core::AddressFamily {
+    match dial_policy(profile) {
+        IpPolicy::Ipv4Only | IpPolicy::PreferIpv4 => voidline_core::AddressFamily::Ipv4,
+        _ => voidline_core::AddressFamily::Ipv6,
+    }
+}
+
 /// Filters candidate sockets to public unicast addresses matching `port`, caps
 /// per family at `MAX_CANDIDATES_PER_FAMILY`, and orders them by `ip_policy`.
 pub(crate) fn canonical_subscription_candidates(
@@ -448,6 +471,9 @@ mod tests {
             note: String::new(),
             pinned: false,
         });
+        profile.ip_policy = IpPolicy::Ipv6Only;
+        assert_eq!(dial_policy(&profile), IpPolicy::Ipv4Only);
+        assert_eq!(requested_family(&profile), voidline_core::AddressFamily::Ipv4);
         assert_eq!(
             crate::h3_probe_endpoints(&profile),
             vec!["162.159.193.10:2408".parse::<SocketAddr>().unwrap()]
@@ -460,10 +486,19 @@ mod tests {
             note: String::new(),
             pinned: false,
         });
+        profile.ip_policy = IpPolicy::Ipv4Only;
+        assert_eq!(dial_policy(&profile), IpPolicy::Ipv6Only);
+        assert_eq!(requested_family(&profile), voidline_core::AddressFamily::Ipv6);
         assert_eq!(
             crate::h3_probe_endpoints(&profile),
             vec!["[2606:4700:103::9]:8443".parse::<SocketAddr>().unwrap()]
         );
+        profile.subscription_endpoint =
+            voidline_core::endpoint_subscriptions::parse_subscription_body(b"edge.example.com")
+                .unwrap()
+                .endpoints
+                .pop();
+        assert_eq!(dial_policy(&profile), profile.ip_policy);
     }
 
     #[derive(Default)]

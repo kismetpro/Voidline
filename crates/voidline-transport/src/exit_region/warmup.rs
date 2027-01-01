@@ -169,16 +169,17 @@ async fn supervise(
     const INITIAL_DELAY: Duration = Duration::from_secs(2);
     let mut delay = INITIAL_DELAY;
     let mut physical = protector.subscribe_physical_network();
+    let policy = crate::endpoint_subscription::dial_policy(&profile);
     while !cancel.is_cancelled() {
         // A laptop resuming or a phone regaining coverage should not have to
         // wait for a long backoff. Avoid opening sockets while known offline.
         if let Some(changes) = physical.as_mut()
-            && changes.borrow_and_update().usable_for(profile.ip_policy) == Some(false)
+            && changes.borrow_and_update().usable_for(policy) == Some(false)
         {
             state.send_replace(State::Backoff);
             let closed = tokio::select! {
                 _ = cancel.cancelled() => break,
-                result = changes.wait_for(|s| s.usable_for(profile.ip_policy) != Some(false)) => result.is_err(),
+                result = changes.wait_for(|s| s.usable_for(policy) != Some(false)) => result.is_err(),
             };
             if closed {
                 physical = None;
