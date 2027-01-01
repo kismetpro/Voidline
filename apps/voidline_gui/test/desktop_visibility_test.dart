@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:voidline/app.dart';
 import 'package:voidline/models/app_models.dart';
 import 'package:voidline/models/diagnostics_models.dart';
+import 'package:voidline/screens/shell_screen.dart';
 import 'package:voidline/services/engine_client.dart';
 import 'package:voidline/services/platform_shell_bridge.dart';
 import 'package:voidline/state/app_controller.dart';
@@ -55,6 +56,13 @@ class _DesktopEngine extends EventEngineClient {
     timelineReads++;
     return const ConnectionTimeline();
   }
+}
+
+class _LoginEngine extends _DesktopEngine {
+  Future<PlatformPreferences> status = Future.value(const PlatformPreferences());
+
+  @override
+  Future<PlatformPreferences> platformPreferences() => status;
 }
 
 class _PendingPreferences extends _DesktopEngine {
@@ -149,6 +157,56 @@ void main() {
       expect(engine.calls, isNot(contains('connect')));
     },
   );
+
+  testWidgets(
+    'desktop focus refreshes login approval without resetting tray state',
+    (tester) async {
+      final engine = _LoginEngine();
+      await tester.pumpWidget(VoidlineBootstrap(engine: engine));
+      await tester.pumpAndSettle();
+      final shell = tester.widget<ShellScreen>(find.byType(ShellScreen));
+      final app = shell.controller;
+      app.noteTrayAvailability(false);
+      app.lastError = app.strings.get('macos_login_approval');
+      expect(app.startOnBoot, isFalse);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      engine.status = Future.value(const PlatformPreferences(startOnBoot: true));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(app.startOnBoot, isTrue);
+      expect(app.lastError, isNull);
+      expect(app.trayAvailable, isFalse);
+      expect(engine.eventControllers, hasLength(1));
+      await tester.pumpWidget(const SizedBox());
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.linux,
+      TargetPlatform.windows,
+      TargetPlatform.macOS,
+    }),
+  );
+
+  test('stale login reads cannot undo newer reads or writes', () async {
+    final engine = _LoginEngine();
+    final app = AppController(engine);
+    addTearDown(app.dispose);
+    await app.initialize();
+    final first = Completer<PlatformPreferences>();
+    engine.status = first.future;
+    final reading = app.refreshLoginStartup();
+    engine.status = Future.value(const PlatformPreferences(startOnBoot: true));
+    await app.refreshLoginStartup();
+    first.complete(const PlatformPreferences());
+    await reading;
+    expect(app.startOnBoot, isTrue);
+    final second = Completer<PlatformPreferences>();
+    engine.status = second.future;
+    final stale = app.refreshLoginStartup();
+    await app.setStartOnBoot(false);
+    second.complete(const PlatformPreferences(startOnBoot: true));
+    await stale;
+    expect(app.startOnBoot, isFalse);
+  });
 
   test('background startup never toggles off a live connection', () async {
     final engine = _DesktopEngine()

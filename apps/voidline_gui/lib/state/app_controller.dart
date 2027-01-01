@@ -832,6 +832,7 @@ class AppController extends ChangeNotifier {
   bool startOnBoot = false;
   bool startOnBootBusy = false;
   Future<void>? _startOnBootWork;
+  int _loginStartupRevision = 0;
   bool closeToTray = true;
   bool closeToTrayBusy = false;
   int _trayRevision = 0;
@@ -4506,10 +4507,37 @@ class AppController extends ChangeNotifier {
   Future<Uint8List?> getAppIcon(String packageName) =>
       _engine.getAppIcon(packageName);
 
+  // Desktop login items can change outside the app, including when the user
+  // approves an item in System Settings. Tray state has its own event stream.
+  Future<void> refreshLoginStartup() async {
+    if (!initialized || !profileWritesAllowed || startOnBootBusy) return;
+    final generation = _dataGeneration;
+    final revision = ++_loginStartupRevision;
+    final PlatformPreferences preferences;
+    try {
+      preferences = await _engine.platformPreferences();
+    } on Object {
+      // Keep the last confirmed setting if the native host is unavailable.
+      return;
+    }
+    if (_disposed ||
+        generation != _dataGeneration ||
+        revision != _loginStartupRevision ||
+        preferences.startOnBoot == startOnBoot) {
+      return;
+    }
+    startOnBoot = preferences.startOnBoot;
+    if (startOnBoot && lastError == strings.get('macos_login_approval')) {
+      lastError = null;
+    }
+    _notifyListeners();
+  }
+
   Future<void> setStartOnBoot(bool value) {
     if (_disposed || _clearing || startOnBootBusy || value == startOnBoot) {
       return Future<void>.value();
     }
+    _loginStartupRevision++;
     return _startOnBootWork = _saveStartOnBoot(value);
   }
 
