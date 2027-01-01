@@ -4307,15 +4307,25 @@ pub(crate) mod tests {
                 _: DirectProtocol,
                 generation: u64,
             ) -> Result<crate::socket::DirectEgressLease, String> {
-                Ok(crate::socket::DirectEgressLease::for_generation(generation + 1))
+                Ok(crate::socket::DirectEgressLease::for_generation(
+                    generation + 1,
+                ))
             }
         }
         let server = UdpSocket::bind("127.0.0.1:0").await.unwrap();
         let addr = server.local_addr().unwrap();
         let expected = crate::socket::STALE_GENERATION_REASON;
-        let udp = timeout(Duration::from_secs(1), preset_dns_udp(&WrongLease, addr, &[1], 0));
+        let udp = timeout(
+            Duration::from_secs(1),
+            preset_dns_udp(&WrongLease, addr, &[1], 0),
+        );
         assert_eq!(udp.await.unwrap().unwrap_err(), expected);
-        assert_eq!(preset_dns_tcp(&WrongLease, addr, &[1], 0).await.unwrap_err(), expected);
+        assert_eq!(
+            preset_dns_tcp(&WrongLease, addr, &[1], 0)
+                .await
+                .unwrap_err(),
+            expected
+        );
         assert!(server.try_recv(&mut [0u8; 1]).is_err());
     }
 

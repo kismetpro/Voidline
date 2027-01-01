@@ -255,7 +255,10 @@ pub async fn h3_probe_endpoints_resolved(
                     }
                 };
                 let endpoints = crate::subscription_endpoint_candidates(
-                    profile, resolved, port, protector.as_ref(),
+                    profile,
+                    resolved,
+                    port,
+                    protector.as_ref(),
                 );
                 if protector.network_generation() != generation {
                     return Err(NetworkProbeResult::NetworkChanged);
@@ -1093,7 +1096,10 @@ mod tests {
                 "[2606:4700:103::9]:443".parse().unwrap(),
             ]
         );
-        assert!(matches!(resolve(true).await, Err(NetworkProbeResult::NetworkChanged)));
+        assert!(matches!(
+            resolve(true).await,
+            Err(NetworkProbeResult::NetworkChanged)
+        ));
     }
 
     #[tokio::test]
