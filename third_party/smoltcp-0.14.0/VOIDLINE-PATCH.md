@@ -39,6 +39,8 @@ Unicode support. This moves help text layout to unicode-width 0.2.3.
 The assembler tests and netsim use rand 0.10.5 and its `RngExt` API.
 Netsim retains the per-direction ChaCha20 seeds with rand_chacha 0.10.1.
 The standalone lock now shares getrandom 0.4 with tempfile.
+Netsim compares plain text snapshots with insta 1.49.0. Disabling colored
+diffs drops console and its separate Windows bindings from the test lock.
 
 The parameterized tests use [rstest 0.29.1](https://crates.io/crates/rstest/0.29.1)
 under its own name with synchronous cases. Disabling the unused async timeout

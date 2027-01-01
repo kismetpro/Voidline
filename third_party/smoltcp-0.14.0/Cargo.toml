@@ -536,7 +536,8 @@ features = ["regex"]
 version = "0.2.24"
 
 [dev-dependencies.insta]
-version = "1.41.1"
+version = "1.49.0"
+default-features = false
 
 [dev-dependencies.rand]
 version = "0.10.5"
