@@ -46,6 +46,9 @@ impl Worker {
             && self.profile.transport == profile.transport
             && self.profile.tls_fingerprint == profile.tls_fingerprint
             && self.profile.ip_policy == profile.ip_policy
+            && self.profile.congestion_control == profile.congestion_control
+            && self.profile.dns_servers == profile.dns_servers
+            && self.profile.warp_dns == profile.warp_dns
             && self.identity.same_enrollment(identity)
             && !self.task.is_finished()
     }
@@ -291,6 +294,35 @@ mod tests {
             },
             reconnect_count: 0,
         }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn warmup_tracks_the_private_carrier_and_resolver_settings() {
+        let profile = Profile::default();
+        let tls = identity();
+        let lifetime = CancellationToken::new();
+        let (_tx, state) = watch::channel(State::Starting);
+        let worker = Worker {
+            profile: private_profile(&profile),
+            identity: tls.clone(),
+            cancel: lifetime.clone().drop_guard(),
+            task: tokio::spawn(lifetime.cancelled_owned()),
+            state,
+        };
+        let mut changed = profile.clone();
+        changed.masque_connections = 1;
+        changed.warp_ipv4_only = true;
+        changed.mtu = 1400;
+        assert!(worker.matches(&changed, &tls));
+        changed.congestion_control = voidline_core::CongestionControlAlgorithm::Cubic;
+        assert!(!worker.matches(&changed, &tls));
+        changed = profile.clone();
+        changed.dns_servers = vec!["1.0.0.1".parse().unwrap()];
+        assert!(!worker.matches(&changed, &tls));
+        changed = profile;
+        changed.warp_dns.mode = voidline_core::WarpDnsMode::Dot;
+        changed.warp_dns.server_name = "dns.example.com".into();
+        assert!(!worker.matches(&changed, &tls));
     }
 
     #[tokio::test(start_paused = true)]

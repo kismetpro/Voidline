@@ -47,6 +47,7 @@ class EndpointSubscriptionsController extends ChangeNotifier {
 
   Future<void> Function()? onMutationApplied;
   Future<void> Function()? onCatalogChanged;
+  VoidCallback? onActiveBindingChanged;
 
   // Scene recovery can itself queue a subscription read. Never hold _serial
   // waiting for that read, or turn a confirmed edit into a failed mutation.
@@ -204,7 +205,8 @@ class EndpointSubscriptionsController extends ChangeNotifier {
     if (!reply.containsKey('revision') && !reply.containsKey('subscriptions')) {
       return;
     }
-    final prevAccountId = catalog?.activeAccountId;
+    final previous = catalog;
+    final prevAccountId = previous?.activeAccountId;
     final next = EndpointSubscriptionCatalog.fromMap(reply, previous: catalog);
     if (prevAccountId != null && prevAccountId != next.activeAccountId) {
       _clearProbeState();
@@ -222,6 +224,11 @@ class EndpointSubscriptionsController extends ChangeNotifier {
     }
     catalog = next;
     errorCode = null;
+    if (prevAccountId != next.activeAccountId ||
+        previous?.activeSubscriptionId != next.activeSubscriptionId ||
+        previous?.activeEndpointId != next.activeEndpointId) {
+      onActiveBindingChanged?.call();
+    }
   }
 
   /// Any queued list read (including a forced read after a write) covers all

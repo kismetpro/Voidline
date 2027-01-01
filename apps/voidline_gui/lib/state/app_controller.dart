@@ -319,7 +319,7 @@ class AppController extends ChangeNotifier {
       );
     });
     endpointSubscriptions.onMutationApplied = () async {
-      await _refreshProfileCatalog();
+      await _refreshProfileCatalog(forceTorWarmup: false);
       await networkSettings.refreshAfterChange();
       await scenarios.refresh();
       if (!_disposed) _notifyListeners();
@@ -327,6 +327,14 @@ class AppController extends ChangeNotifier {
     endpointSubscriptions.onCatalogChanged = () async {
       await scenarios.refreshAfterChange();
       if (!_disposed) _notifyListeners();
+    };
+    // A passive catalogue read can move the selected endpoint without a
+    // settings write. Ignore probe progress, notes and other list changes.
+    endpointSubscriptions.onActiveBindingChanged = () {
+      if (torWarmupEnabled &&
+          endpointSubscriptions.catalog?.activeAccountId == activeProfileId) {
+        unawaited(_syncTorWarmup());
+      }
     };
     endpointSubscriptions.addListener(_notifyListeners);
     diagnostics.resolveStrings = () => strings;
@@ -3152,7 +3160,7 @@ class AppController extends ChangeNotifier {
 
   /// Re-reads the catalog. An import never changes the shared network: the
   /// endpoint pair of a Consumer `config.json` is saved as a scene.
-  Future<void> _refreshProfileCatalog() async {
+  Future<void> _refreshProfileCatalog({bool forceTorWarmup = true}) async {
     if (_disposed || _clearing) return;
     final generation = _dataGeneration;
     final read = ++_profileReadSequence;
@@ -3161,7 +3169,9 @@ class AppController extends ChangeNotifier {
       '',
     );
     if (_disposed || generation != _dataGeneration || _clearing) return;
-    if (!_acceptProfileCatalog(catalog, read)) return;
+    if (!_acceptProfileCatalog(catalog, read, forceTorWarmup: forceTorWarmup)) {
+      return;
+    }
     scenarios.invalidate();
     if (endpointSubscriptions.supported) {
       unawaited(endpointSubscriptions.refresh(force: true));
@@ -3174,6 +3184,7 @@ class AppController extends ChangeNotifier {
     ProfileCatalog catalog,
     int read, {
     bool initializeNetwork = false,
+    bool forceTorWarmup = true,
   }) {
     if (read <= _retiredProfileRead) return false;
     _retiredProfileRead = read;
@@ -3189,18 +3200,14 @@ class AppController extends ChangeNotifier {
     for (final apply in _pendingAccountViews) {
       apply();
     }
-    _rememberManagedAccounts();
-    return true;
-  }
-
-  void _rememberManagedAccounts() {
     _managedAccountIds.addAll(
       profileIdentityStatuses.entries
           .where((entry) => entry.value.provider == IdentityProvider.zeroTrust)
           .map((entry) => entry.key),
     );
     // A credential replacement can retain the account ID and endpoint.
-    if (initialized) unawaited(_syncTorWarmup(force: true));
+    if (initialized) unawaited(_syncTorWarmup(force: forceTorWarmup));
+    return true;
   }
 
   /// Whether the scene library has no room for the scene a Consumer
@@ -4231,15 +4238,27 @@ class AppController extends ChangeNotifier {
     final p = activeProfile;
     final enabled =
         torWarmupEnabled && identityState(p.id) == ProfileIdentityState.ready;
+    // The engine's canonical endpoint ID encodes host kind, address and
+    // explicit port. The fallback port is already part of the profile.
+    final catalog = endpointSubscriptions.catalog;
+    final endpointId =
+        p.endpointSubscriptionId != null && catalog?.activeAccountId == p.id
+        ? catalog?.activeEndpointId
+        : null;
     final target = (
       enabled,
       p.id,
       p.transport,
       p.ipPolicy,
       p.tlsFingerprint,
+      p.congestionControl,
+      p.dnsIpv4,
+      p.dnsIpv6,
+      p.warpDns,
       p.endpointSelection,
       p.endpointPresetRegion,
       p.endpointSubscriptionId,
+      endpointId,
       p.endpointIpv4,
       p.endpointIpv6,
       p.endpointPort,
