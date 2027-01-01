@@ -95,7 +95,8 @@ def adapt(root: Path) -> None:
     for path in (supervisor, tunnel):
         edit(path, "*orchestration.Orchestrator", "BrokerOrchestrator", 2)
         edit(path, '"github.com/cloudflare/cloudflared/orchestration"', "")
-    edit(tunnel, '"github.com/getsentry/sentry-go"', '"net/http"')
+    # 2026.12.2 removed the old supervisor Sentry hook upstream.
+    edit(tunnel, '"net/netip"', '"net/netip"\n\t"net/http"')
     edit(
         tunnel,
         '"github.com/cloudflare/cloudflared/connection/dialopts"',
@@ -128,16 +129,20 @@ def adapt(root: Path) -> None:
     edit(supervisor, "go s.config.OriginDNSService.StartRefreshLoop(ctx)", "// No local resolver.")
     edit(
         supervisor,
-        "bootstrap.NewClient(credentialEndpoint, config.BootstrapBackoffRetries, log.Logger())",
-        "bootstrap.NewBrokerClient(credentialEndpoint, config.BootstrapBackoffRetries, log.Logger(), config.BootstrapTransport)",
+        "bootstrap.NewClientWithBaseURL(config.TunnelAPIURL, config.BootstrapBackoffRetries, log.Logger())",
+        "bootstrap.NewBrokerClient(config.BootstrapBackoffRetries, log.Logger(), config.BootstrapTransport)",
     )
     edit(
         "bootstrap/client.go",
         "// newClient creates",
-        """func NewBrokerClient(endpoint string, retries uint, log *zerolog.Logger, transport http.RoundTripper) *Client {
-        client := NewClient(endpoint, retries, log)
+        """func NewBrokerClient(retries uint, log *zerolog.Logger, transport http.RoundTripper) (*Client, error) {
+        // The broker only admits api.cftunnel.com:443 and rejects custom endpoints.
+        client, err := NewClientWithBaseURL(GlobalBaseURL, retries, log)
+        if err != nil {
+            return nil, err
+        }
         client.httpClient.Transport = transport
-        return client
+        return client, nil
     }
 
     // newClient creates""",
@@ -171,8 +176,6 @@ def adapt(root: Path) -> None:
         "if err != nil {",
         "conn, err := connection.DialQuic(ctx, quicConfig, config, edgeAddr, e.config.BrokerUDP)\n\t",
     )
-    edit(tunnel, "e.reportErrorToSentry(err, connOptions.FeatureSnapshot.PostQuantum)", "")
-    region(tunnel, "// The reportErrorToSentry", "type connectedFuse struct", "")
     quic = "connection/quic.go"
     region(
         quic,
