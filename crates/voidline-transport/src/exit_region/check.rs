@@ -98,7 +98,10 @@ impl ExitCheck {
             if carrier < helpers.first_carrier {
                 return;
             }
-            if let Some(helper) = helpers.current.take() {
+            // A late rejection can arrive after this same session migrated.
+            // A verified path clears the exclusions, but a later migration
+            // still needs the original helper if its country is wrong.
+            if let Some(helper) = helpers.current.clone() {
                 helpers.wrong.insert(helper);
             }
         }
@@ -247,6 +250,11 @@ mod tests {
                 .is_err()
         );
         check.rejected(first).await;
+        assert_eq!(check.wrong(), HashSet::from(["first".to_owned()]));
+        check.report(second, &ConnectionTelemetry::default(), Some("JP".into()));
+        assert!(check.wrong().is_empty());
+        let migrated = check.carry();
+        check.reject(migrated);
         assert_eq!(check.wrong(), HashSet::from(["first".to_owned()]));
         check.admitted(Some("second".into()));
         let next = check.carry();
