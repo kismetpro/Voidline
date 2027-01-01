@@ -1050,13 +1050,8 @@ jobs:
               count=$((count + 1))
               continue
             fi
+            python tool/stage_app_sbom.py "$RELEASE_TAG" "$artifact" "$context"
             cp "$artifact" "$context/"
-            cp Cargo.lock "$context/"
-            cp apps/voidline_gui/pubspec.lock "$context/"
-            cp apps/voidline_gui/pubspec.yaml "$context/"
-            cp LICENSE.md "$context/"
-            cp third_party/wintun-0.14.1/wintun/LICENSE.txt \
-              "$context/WINTUN-LICENSE.txt"
             "$SYFT" scan "dir:$context" \
               -o "spdx-json@2.3=$artifact.spdx.json"
             test -s "$artifact.spdx.json"

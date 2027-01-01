@@ -608,12 +608,18 @@ jobs:
           set -euo pipefail
           context=$(mktemp -d "$RUNNER_TEMP/sbom-fixture.XXXXXXXX")
           report="$RUNNER_TEMP/fixture.exe.spdx.json"
-          cp Cargo.lock apps/voidline_gui/windows/pubspec.lock "$context/"
+          python tool/stage_app_sbom.py v1.2.3 voidline-v1.2.3-windows-x64-v2.exe "$context"
           "$SYFT" scan "dir:$context" -o "spdx-json@2.3=$report"
           jq -e 'any(.packages[]; .name == "material_ui") and
                  any(.packages[]; .name == "tokio")' "$report" >/dev/null
           python tool/check_openvpn_sources.py --append-sbom "$report"
           python tool/windows_setup_dependencies.py --append-sbom "$report"
+          context=$(mktemp -d "$RUNNER_TEMP/sbom-fixture.XXXXXXXX")
+          report="$RUNNER_TEMP/fixture.apk.spdx.json"
+          python tool/stage_app_sbom.py v1.2.3 voidline-v1.2.3-android-x86_64.apk "$context"
+          "$SYFT" scan "dir:$context" -o "spdx-json@2.3=$report"
+          jq -e 'any(.packages[]; .name == "x86_64_release") and
+                 all(.packages[]; .name != "arm64_v8a_release" and .name != "junit")' "$report" >/dev/null
 
       - name: Verify v0.0.4 release version contract
         run: |
