@@ -24,6 +24,6 @@ internal object BootConnectPolicy {
     ): Boolean {
         val current = profile(catalog, candidate.optString("id"), startupEnabled) ?: return false
         return VpnReconfigure.tunnelFrontendEnabled(candidate) == VpnReconfigure.tunnelFrontendEnabled(current) &&
-            RecoveryProfilePolicy.canRestart(candidate, catalog)
+            RecoveryProfilePolicy.compatible(candidate, current)
     }
 }

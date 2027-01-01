@@ -350,7 +350,10 @@ without opening the app. While the tile shows a checking or working state you
 can tap it again, for example after the service restarted. The tile reflects
 the service's actual state, which can differ from what you tapped. If it cannot
 reach the service, it opens the app to handle permissions or errors. The tile
-does not replace Always-on VPN and system blocking.
+and launcher shortcut use the last connected account only while it is still
+selected and VPN output is enabled. After switching accounts, connect once
+from Home before using the tile. The tile does not replace Always-on VPN and
+system blocking.
 
 ### Keep apps blocked when the VPN ends
 

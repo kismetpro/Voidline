@@ -1,11 +1,49 @@
 package io.github.kismetpro.voidline
 
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
 
 class TileControlPolicyTest {
+    @Test
+    fun shortcutUsesCurrentVpnSettingsAndKeepsOnlyThePreviousRetryIntent() {
+        val last = JSONObject("""{"id":"a","mode":"vpn","mtu":1400,"continuous":true}""")
+        val catalog =
+            JSONObject(
+                """{"active_profile_id":"a","profiles":[
+                    {"id":"a","mode":"socks5","mtu":1300,"auto_connect":false,"frontends":{"tunnel":true}}],
+                    "shared_network_profile":{"routing":{"ads_enabled":true}}}""",
+            )
+        val candidate = requireNotNull(TileControlPolicy.vpnProfile(last, catalog))
+        assertTrue(candidate.getBoolean("continuous"))
+        assertEquals(1300, candidate.getInt("mtu"))
+        assertTrue(candidate.getJSONObject("routing").getBoolean("ads_enabled"))
+        assertTrue(TileControlPolicy.canStart(candidate, catalog))
+        val current = catalog.getJSONArray("profiles").getJSONObject(0)
+        current.getJSONObject("frontends").put("tunnel", false)
+        assertNull(TileControlPolicy.vpnProfile(last, catalog))
+        assertFalse(TileControlPolicy.canStart(candidate, catalog))
+    }
+
+    @Test
+    fun shortcutDoesNotReconnectAnInactiveAccountEvenWhenBothHaveVpnEnabled() {
+        val last = JSONObject("""{"id":"a","mode":"vpn"}""")
+        val catalog =
+            JSONObject(
+                """{"active_profile_id":"b","profiles":[{"id":"a","mode":"vpn"},{"id":"b","mode":"vpn"}]}""",
+            )
+        assertNull(TileControlPolicy.vpnProfile(last, catalog))
+        assertFalse(TileControlPolicy.canStart(last, catalog))
+        catalog.put("active_profile_id", "a")
+        assertTrue(TileControlPolicy.canStart(last, catalog))
+        assertFalse(TileControlPolicy.canStart(last.put("mode", "socks5"), catalog))
+    }
+
     @Test
     fun aProxyOnlyRecoveryTargetIsNeverShownAsAnActiveVpn() {
         val legacy = """{"mode":"socks5"}"""

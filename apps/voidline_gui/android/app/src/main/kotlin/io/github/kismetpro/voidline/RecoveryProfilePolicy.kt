@@ -13,7 +13,7 @@ internal object RecoveryProfilePolicy {
             runCatching { compatible(JSONObject(it), JSONObject(target)) }.getOrDefault(false)
         }
 
-    private fun compatible(
+    fun compatible(
         previous: JSONObject,
         target: JSONObject,
     ): Boolean {

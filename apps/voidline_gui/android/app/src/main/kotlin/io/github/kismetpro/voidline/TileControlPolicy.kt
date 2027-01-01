@@ -1,7 +1,36 @@
 package io.github.kismetpro.voidline
 
-/** Keeps tile presentation separate from full diagnostics and contains recovery-read failures. */
+import org.json.JSONObject
+
+/** Quick Settings and launcher shortcuts may only start a current VPN profile. */
 internal object TileControlPolicy {
+    // The last connection identifies the account and its retry intent. Only
+    // the current catalog can authorize the VPN frontend for that account.
+    fun vpnProfile(
+        last: JSONObject,
+        catalog: JSONObject,
+    ): JSONObject? {
+        val current = currentVpn(last, catalog) ?: return null
+        return JSONObject(current.toString()).put("continuous", last.optBoolean("continuous", false))
+    }
+
+    fun canStart(
+        candidate: JSONObject,
+        catalog: JSONObject,
+    ): Boolean {
+        val current = currentVpn(candidate, catalog) ?: return false
+        return VpnReconfigure.tunnelFrontendEnabled(candidate) && RecoveryProfilePolicy.compatible(candidate, current)
+    }
+
+    private fun currentVpn(
+        last: JSONObject,
+        catalog: JSONObject,
+    ): JSONObject? {
+        val id = last.opt("id") as? String ?: return null
+        if (id.isBlank() || id != catalog.opt("active_profile_id")) return null
+        return CurrentAccountProfile.find(catalog, id)?.takeIf { VpnReconfigure.tunnelFrontendEnabled(it) }
+    }
+
     fun recoveryPresentation(recoveryProfile: () -> String?): QuickSettingsTileState.Presentation =
         try {
             // Recovery records describe the desired frontend, not a live VPN.
