@@ -18,6 +18,8 @@ case "$manifest" in
     "${test_lib[@]}"
     "${test_lib[@]}" --no-default-features \
       --features std,medium-ip,proto-ipv6,socket-tcp,socket-udp,socket-icmp socket::
+    cargo check --manifest-path "$manifest" --locked --lib --no-default-features \
+      --features defmt,medium-ethernet,proto-ipv6,proto-dhcpv4,socket-udp,socket-dns
     cargo check --manifest-path "$manifest" --locked --features _netsim \
       --test netsim --example loopback --example httpclient
     ;;

@@ -506,7 +506,7 @@ version = "1.0"
 default-features = false
 
 [dependencies.defmt]
-version = "1"
+version = "1.2.0"
 features = ["ip_in_core"]
 optional = true
 
