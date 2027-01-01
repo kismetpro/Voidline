@@ -21,11 +21,56 @@ pub struct TorWarmup {
 }
 
 struct Worker {
+    owner: Owner,
     profile: Profile,
     identity: MasqueTlsIdentity,
     state: watch::Receiver<State>,
     cancel: DropGuard,
     task: tokio::task::JoinHandle<()>,
+}
+
+// Android's VPN runtime can be destroyed independently of the application
+// service. A pin refresh must use the original worker's runtime and sockets.
+#[derive(Clone)]
+struct Owner {
+    runtime: tokio::runtime::Handle,
+    cache: PathBuf,
+    protector: Arc<dyn SocketProtector>,
+}
+
+impl Owner {
+    fn new(cache_dir: &Path, protector: Arc<dyn SocketProtector>) -> Self {
+        Self {
+            runtime: tokio::runtime::Handle::current(),
+            // The on-demand fallback uses a separate Arti directory lock.
+            cache: cache_dir.join("tor-region"),
+            protector,
+        }
+    }
+
+    fn spawn(self, profile: Profile, identity: &MasqueTlsIdentity) -> Worker {
+        let identity = identity
+            .on_route(None)
+            .with_fingerprint(profile.tls_fingerprint);
+        let cancel = CancellationToken::new();
+        let (tx, state) = watch::channel(State::Starting);
+        let task = self.runtime.spawn(supervise(
+            profile.clone(),
+            identity.clone(),
+            self.cache.clone(),
+            self.protector.clone(),
+            cancel.clone(),
+            tx,
+        ));
+        Worker {
+            owner: self,
+            profile,
+            identity,
+            state,
+            cancel: cancel.drop_guard(),
+            task,
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -54,6 +99,29 @@ impl Worker {
     }
 }
 
+impl MasqueTlsIdentity {
+    /// Only replace the worker that was using the previous enrollment. A
+    /// late refresh cannot enable warmup or revert a newer account or target.
+    pub(crate) fn refresh_tor_warmup(&self, profile: &Profile, next: &Self) {
+        let Some(super::RegionRoute::Selection(intent)) = self.region.as_deref() else {
+            return;
+        };
+        let Some(warmup) = intent.warmup.as_ref().and_then(std::sync::Weak::upgrade) else {
+            return;
+        };
+        if !self.only_pin_changed(next) {
+            return;
+        }
+        let mut slot = warmup
+            .worker
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(worker) = slot.as_ref().filter(|w| w.matches(profile, self)) {
+            *slot = Some(worker.owner.clone().spawn(worker.profile.clone(), next));
+        }
+    }
+}
+
 impl TorWarmup {
     /// Schedule work on the application's runtime, never the VPN connection's.
     /// Replaying the command after changing only the exit is a no-op.
@@ -76,28 +144,7 @@ impl TorWarmup {
         }
         let mut private = private_profile(profile);
         private.masque_connections = 1;
-        let identity = identity
-            .on_route(None)
-            .with_fingerprint(private.tls_fingerprint);
-        let cancel = CancellationToken::new();
-        let (tx, state) = watch::channel(State::Starting);
-        // The independent long-lived chain and on-demand fallback must never
-        // wait for the background client's exclusive Arti directory lock.
-        let task = tokio::spawn(supervise(
-            private.clone(),
-            identity.clone(),
-            cache_dir.join("tor-region"),
-            protector,
-            cancel.clone(),
-            tx,
-        ));
-        *worker = Some(Worker {
-            profile: private,
-            identity,
-            state,
-            cancel: cancel.drop_guard(),
-            task,
-        });
+        *worker = Some(Owner::new(cache_dir, protector).spawn(private, &identity));
     }
 
     /// Synchronously signal service destruction when the caller cannot join.
@@ -284,6 +331,10 @@ mod tests {
         fixture_identity(&MasqueKeyPair::generate(), &MasqueKeyPair::generate())
     }
 
+    fn owner() -> Owner {
+        Owner::new(Path::new("unused"), crate::socket::noop_socket_protector())
+    }
+
     fn connected() -> RuntimeHealth {
         RuntimeHealth::Connected {
             path: crate::RuntimePath {
@@ -296,6 +347,80 @@ mod tests {
         }
     }
 
+    #[test]
+    fn pin_rotation_replaces_only_the_matching_worker_on_the_service_runtime() {
+        let runtime = || {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap()
+        };
+        let service = runtime();
+        let cache = tempfile::tempdir().unwrap();
+        let warmup = Arc::new(TorWarmup::default());
+        let profile = Profile {
+            exit_region: Some(Box::new(ExitRegionSettings {
+                country: "JP".into(),
+                enabled: true,
+                direct: false,
+                node: None,
+                custom: None,
+                helper_source: Some(RegionHelperSource::Tor),
+            })),
+            ..Profile::default()
+        };
+        let local = MasqueKeyPair::generate();
+        let mut current = fixture_identity(&local, &MasqueKeyPair::generate());
+        current
+            .bind_exit_region(&profile, cache.path(), None)
+            .unwrap();
+        current.bind_smart_tor();
+        current.bind_tor_warmup(&warmup);
+        let start = |profile: &Profile| {
+            let _guard = service.enter();
+            warmup.start(
+                profile,
+                current.clone(),
+                cache.path(),
+                crate::socket::noop_socket_protector(),
+            );
+            let slot = warmup.worker.lock().unwrap();
+            slot.as_ref().unwrap().cancel.token().clone()
+        };
+        let initial = start(&profile);
+        let refresh = |next| crate::netstack::checked_refresh(&profile, &current, next);
+        let replacement = fixture_identity(&local, &MasqueKeyPair::generate());
+        let mut changed = replacement.clone();
+        changed.assigned_ipv4 = std::net::Ipv4Addr::LOCALHOST;
+        assert!(refresh(changed).is_err());
+        refresh(current.clone()).unwrap();
+        current.refresh_tor_warmup(&profile, &identity());
+        assert!(!initial.is_cancelled());
+        {
+            let vpn = runtime();
+            let _guard = vpn.enter();
+            refresh(replacement.clone()).unwrap();
+        }
+        assert!(initial.is_cancelled());
+        // A late reply from the previous enrollment cannot replace this one.
+        refresh(fixture_identity(&local, &MasqueKeyPair::generate())).unwrap();
+        {
+            let slot = warmup.worker.lock().unwrap();
+            let worker = slot.as_ref().unwrap();
+            assert!(worker.matches(&profile, &replacement));
+            assert!(worker.identity.region.is_none());
+            assert_eq!(worker.profile.masque_connections, 1);
+        }
+        let mut switched = profile.clone();
+        switched.id = uuid::Uuid::new_v4();
+        let other = start(&switched);
+        refresh(replacement.clone()).unwrap();
+        assert!(!other.is_cancelled());
+        service.block_on(warmup.stop());
+        refresh(replacement).unwrap();
+        assert!(warmup.worker.lock().unwrap().is_none());
+    }
+
     #[tokio::test(start_paused = true)]
     async fn warmup_tracks_the_private_carrier_and_resolver_settings() {
         let profile = Profile::default();
@@ -303,6 +428,7 @@ mod tests {
         let lifetime = CancellationToken::new();
         let (_tx, state) = watch::channel(State::Starting);
         let worker = Worker {
+            owner: owner(),
             profile: private_profile(&profile),
             identity: tls.clone(),
             cancel: lifetime.clone().drop_guard(),
@@ -336,6 +462,7 @@ mod tests {
         let session = TorSession::recording(lifetime.child_token(), streams);
         let (_tx, state) = watch::channel(State::Ready(session.clone(), rx));
         *warmup.worker.lock().unwrap() = Some(Worker {
+            owner: owner(),
             profile: private_profile(&profile),
             identity: tls.clone(),
             cancel: lifetime.clone().drop_guard(),
@@ -457,6 +584,7 @@ mod tests {
             .endpoints
             .pop();
         *warmup.worker.lock().unwrap() = Some(Worker {
+            owner: owner(),
             profile: private_profile(&profile),
             identity: tls.clone(),
             cancel: lifetime.clone().drop_guard(),
@@ -517,6 +645,7 @@ mod tests {
         let cancel = lifetime.clone();
         let task = tokio::spawn(cancel.cancelled_owned());
         *warmup.worker.lock().unwrap() = Some(Worker {
+            owner: owner(),
             profile: private_profile(&profile),
             identity: tls.clone(),
             cancel: lifetime.clone().drop_guard(),

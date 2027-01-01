@@ -117,11 +117,18 @@ pub struct MasqueTlsIdentity {
 impl MasqueTlsIdentity {
     /// A replacement credential can retain both the account ID and addresses.
     pub(crate) fn same_enrollment(&self, other: &Self) -> bool {
+        self.endpoint_pin == other.endpoint_pin && self.same_device(other)
+    }
+
+    pub(crate) fn only_pin_changed(&self, other: &Self) -> bool {
+        self.endpoint_pin != other.endpoint_pin && self.same_device(other)
+    }
+
+    fn same_device(&self, other: &Self) -> bool {
         self.assigned_ipv4 == other.assigned_ipv4
             && self.assigned_ipv6 == other.assigned_ipv6
             && self.provider == other.provider
             && self.entitlement == other.entitlement
-            && self.endpoint_pin == other.endpoint_pin
             && self.private_key_pkcs8_der.eq(&other.private_key_pkcs8_der)
     }
 

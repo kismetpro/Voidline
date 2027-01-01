@@ -1609,6 +1609,7 @@ pub(crate) fn checked_refresh(
 ) -> Result<MasqueTlsIdentity, TransportError> {
     ensure_assignments_unchanged(current, &refreshed)?;
     ensure_endpoint_pool_unchanged(profile, current, &refreshed)?;
+    current.refresh_tor_warmup(profile, &refreshed);
     // Only the account supplies new pins. Keep the original helper scope
     // and country verification state for the one permitted retry.
     refreshed.region.clone_from(&current.region);
