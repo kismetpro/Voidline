@@ -71,8 +71,11 @@ class LinuxPreferencesStore extends SharedPreferencesStorePlatform {
   Future<bool> remove(String key) => _change((values) => values.remove(key));
 
   @override
-  Future<bool> setValue(String valueType, String key, Object value) =>
-      _change((values) => values[key] = value);
+  Future<bool> setValue(String valueType, String key, Object value) {
+    // Snapshot mutable values before waiting for earlier writes to finish.
+    final saved = value is List ? List<String>.from(value) : value;
+    return _change((values) => values[key] = saved);
+  }
 
   @override
   Future<bool> clear() => clearWithPrefix('flutter.');
@@ -118,7 +121,7 @@ class LinuxPreferencesStore extends SharedPreferencesStorePlatform {
           !(value is List && value.every((element) => element is String))) {
         throw const FormatException('Unsupported Linux preference value');
       }
-      selected[entry.key] = value!;
+      selected[entry.key] = value is List ? List<String>.from(value) : value!;
     }
     return selected;
   });

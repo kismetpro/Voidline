@@ -69,6 +69,44 @@ fn manual_profile(prepared: &PreparedProfile, port: u16) -> (Profile, MasqueTlsI
 }
 
 #[tokio::test]
+async fn manual_admission_rechecks_the_driver_after_helper_cleanup() {
+    use crate::h3::regression_tests::{ClosedTestChannel, tunnel_with_closed_channel};
+    use tokio::sync::oneshot;
+
+    for rejected in [false, true] {
+        let (finish, finished) = oneshot::channel();
+        let (closed, closing) = oneshot::channel();
+        let target = tunnel_with_closed_channel(ClosedTestChannel::All, finished, closed);
+        closing.await.unwrap();
+        let admitted = Admitted {
+            connection: (MasqueTunnel::Http3(Box::new(target)), AddressFamily::Ipv4),
+            source: "tor",
+            helper: None,
+        };
+        assert!(admitted.is_alive());
+        let result = if rejected {
+            Err(TransportError::Http3ConnectRejected(403))
+        } else {
+            Ok(())
+        };
+        finish.send(result).unwrap();
+        tokio::time::timeout(Duration::from_secs(1), async {
+            while admitted.is_alive() {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .unwrap();
+        let result = finish_manual_attempt(Ok(admitted), false).await;
+        assert!(matches!(
+            (rejected, result),
+            (true, Err(TransportError::Http3ConnectRejected(403)))
+                | (false, Err(TransportError::TunnelClosed))
+        ));
+    }
+}
+
+#[tokio::test]
 async fn cancelling_a_socks_handshake_closes_it_without_another_attempt() {
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
     let prepared = helper(listener.local_addr().unwrap().port());
@@ -353,6 +391,164 @@ async fn smart_source_restriction_never_falls_back_to_another_source() {
     .await;
     assert!(matches!(
         result,
+        Err(TransportError::ExitRegion(RegionError::NoNodes))
+    ));
+}
+
+#[tokio::test]
+async fn regional_hostname_cleanup_rechecks_the_network_before_requesting_a_pin_refresh() {
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    struct Network(AtomicU64);
+    #[async_trait::async_trait]
+    impl SocketProtector for Network {
+        fn protect(&self, _: crate::SocketHandle) -> Result<(), String> {
+            panic!("cleanup must not open a socket")
+        }
+        fn network_generation(&self) -> Option<u64> {
+            Some(self.0.load(Ordering::Acquire))
+        }
+        async fn authorize_endpoint_hostname_candidates(
+            &self,
+            host: &str,
+            candidates: &[SocketAddr],
+            generation: u64,
+        ) -> Result<(), String> {
+            assert_eq!(host, "edge.example.com");
+            assert!(candidates.is_empty());
+            assert_eq!(generation, 7);
+            tokio::task::yield_now().await;
+            self.0.store(8, Ordering::Release);
+            Ok(())
+        }
+    }
+
+    for denied in [false, true] {
+        let network = Network(AtomicU64::new(7));
+        let grant = CandidateGrant::Hostname("edge.example.com".into(), Some(7));
+        let error = if denied {
+            TransportError::Http3ConnectRejected(403)
+        } else {
+            TransportError::EndpointPinMismatch
+        };
+        let result = finish_region_failure(grant, &network, error).await;
+        assert_eq!(network.network_generation(), Some(8));
+        assert!(matches!(
+            (denied, result),
+            (false, TransportError::UnderlyingNetworkChanged)
+                | (true, TransportError::Http3ConnectRejected(403))
+        ));
+    }
+}
+
+#[tokio::test]
+async fn manual_tor_stops_on_an_agent_handover_before_the_watch_catches_up() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use voidline_core::chain_exit::{ChainExitSettings, tor_selection};
+
+    struct Retired(AtomicUsize);
+    impl SocketProtector for Retired {
+        fn protect(&self, _: crate::SocketHandle) -> Result<(), String> {
+            self.0.fetch_add(1, Ordering::Relaxed);
+            Err(crate::socket::STALE_GENERATION_REASON.into())
+        }
+        fn network_generation(&self) -> Option<u64> {
+            Some(7)
+        }
+    }
+
+    let mut profile = Profile {
+        exit_region: Some(Box::new(ExitRegionSettings {
+            country: String::new(),
+            enabled: true,
+            helper_source: None,
+            direct: false,
+            node: None,
+            custom: Some(ChainExitSettings {
+                enabled: true,
+                source: ChainSource::Tor,
+                tor_country: Some("JP".into()),
+                ..Default::default()
+            }),
+        })),
+        ip_policy: voidline_core::IpPolicy::Ipv4Only,
+        transport: TransportPolicy::Http2,
+        masque_connections: 1,
+        ..Default::default()
+    };
+    profile.apply_region_transport();
+    profile.endpoint.selection = voidline_core::EndpointSelection::Custom;
+    profile.endpoint.ipv4 = Ipv4Addr::LOCALHOST;
+    let mut identity = fixture_identity(
+        &voidline_core::MasqueKeyPair::generate(),
+        &voidline_core::MasqueKeyPair::generate(),
+    );
+    let cache = tempfile::tempdir().unwrap();
+    let manual = tor_selection(Some("JP"), None).unwrap();
+    identity
+        .bind_exit_region(&profile, cache.path(), Some(manual))
+        .unwrap();
+    let platform = Arc::new(Retired(AtomicUsize::new(0)));
+    let result = connect(
+        &profile,
+        &identity,
+        platform.clone(),
+        &ConnectionTelemetry::default(),
+    )
+    .await;
+    assert!(matches!(
+        result,
+        Err(TransportError::UnderlyingNetworkChanged)
+    ));
+    assert_eq!(platform.0.load(Ordering::Relaxed), 1);
+}
+
+#[tokio::test]
+async fn smart_discovery_during_handover_does_not_report_an_empty_country() {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    struct Network(AtomicU64);
+    impl SocketProtector for Network {
+        fn protect(&self, _: crate::SocketHandle) -> Result<(), String> {
+            panic!("discovery must not open a socket")
+        }
+        fn network_generation(&self) -> Option<u64> {
+            Some(self.0.load(Ordering::Relaxed))
+        }
+        fn region_ipv6_available(&self) -> bool {
+            self.0.store(2, Ordering::Relaxed);
+            false
+        }
+    }
+
+    let mut profile = Profile {
+        exit_region: Some(Box::new(ExitRegionSettings {
+            country: "DE".into(),
+            enabled: true,
+            helper_source: Some(voidline_core::exit_region::RegionHelperSource::Ipv6),
+            direct: false,
+            node: None,
+            custom: None,
+        })),
+        ..Default::default()
+    };
+    profile.apply_region_transport();
+    let mut identity = fixture_identity(
+        &voidline_core::MasqueKeyPair::generate(),
+        &voidline_core::MasqueKeyPair::generate(),
+    );
+    identity.provider = Some(voidline_core::IdentityProvider::Consumer);
+    identity.entitlement = Some(voidline_core::ConsumerEntitlement::Free);
+    identity
+        .bind_exit_region(&profile, Path::new("unused"), None)
+        .unwrap();
+    let network = Arc::new(Network(AtomicU64::new(1)));
+    let telemetry = ConnectionTelemetry::default();
+    assert!(matches!(
+        connect(&profile, &identity, network.clone(), &telemetry).await,
+        Err(TransportError::UnderlyingNetworkChanged)
+    ));
+    assert!(matches!(
+        connect(&profile, &identity, network, &telemetry).await,
         Err(TransportError::ExitRegion(RegionError::NoNodes))
     ));
 }

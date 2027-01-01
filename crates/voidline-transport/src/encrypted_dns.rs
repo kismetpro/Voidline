@@ -68,7 +68,7 @@ impl DnsConnector {
     fn session_generation(&self) -> Option<u64> {
         match self {
             Self::Direct => None,
-            Self::Final { dialer, .. } => dialer.session_generation(),
+            Self::Final { dialer, .. } => dialer.pool_generation(),
         }
     }
 }
@@ -1317,6 +1317,7 @@ impl EncryptedResolver {
                 .ready()
                 .await
                 .map_err(|_| DirectDnsError::QueryFailed)?;
+            self.ensure_connection_current(context, reservation.connection.generation)?;
             let (response, stream) = sender
                 .send_request(request, false)
                 .map_err(|_| DirectDnsError::QueryFailed)?;

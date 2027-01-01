@@ -11,6 +11,7 @@ use tokio::time::{Instant, timeout_at};
 use ts_netstack_smoltcp::netcore::Channel;
 use voidline_core::ProxyDnsMode;
 
+use crate::final_dns::query_ordered;
 use crate::h2::TransportError;
 use crate::port_allocator::next_udp_port;
 use crate::socket::SocketProtector;
@@ -100,18 +101,10 @@ impl Resolver {
         self.routing = policy;
         self
     }
-    fn decode_routed(
-        &self,
-        query: &[u8],
-        response: &[u8],
-        query_type: u16,
-    ) -> Result<Vec<IpAddr>, TransportError> {
-        crate::split_dns::check_routing_dns_response(query, response, &self.routing)
-            .map_err(TransportError::Dns)?;
-        filter_routing_addresses(
-            decode_query_response(query, response, query_type)?,
-            &self.routing,
-        )
+    fn decode_routed(&self, query: &[u8], response: &[u8]) -> Result<Vec<IpAddr>, TransportError> {
+        let policy = self.routing.freeze_routing();
+        let addresses = decode_query_response(query, response, Some(&policy))?;
+        filter_routing_addresses(addresses, &policy)
     }
 
     pub(crate) fn with_doh(
@@ -158,6 +151,7 @@ impl Resolver {
     pub(crate) fn with_final_exit(
         mut self,
         enabled: bool,
+        health: tokio::sync::watch::Receiver<crate::RuntimeHealth>,
         cancellation: tokio_util::sync::CancellationToken,
     ) -> Self {
         self.final_exit = enabled;
@@ -167,7 +161,8 @@ impl Resolver {
                 self.assigned_ipv4,
                 self.assigned_ipv6,
                 self.protector.clone(),
-                cancellation.clone(),
+                health,
+                cancellation,
             ))
         });
         self
@@ -358,6 +353,13 @@ impl Resolver {
         let deadline = deadline.min(Instant::now() + DNS_TIMEOUT);
         match self.mode {
             ProxyDnsMode::Remote | ProxyDnsMode::LocalConfigured => {
+                // Both lazy address families and all configured backups must
+                // belong to the same physical lookup.
+                let generation = if self.mode == ProxyDnsMode::LocalConfigured {
+                    self.protector.network_generation()
+                } else {
+                    None
+                };
                 let make_query = |ipv4| {
                     let resolver = self.clone();
                     let name = name.to_owned();
@@ -372,7 +374,9 @@ impl Resolver {
                                         .await
                                 } else {
                                     resolver
-                                        .query_with_configured_servers(&name, query_type, deadline)
+                                        .query_with_configured_servers(
+                                            &name, query_type, deadline, generation,
+                                        )
                                         .await
                                 }
                             },
@@ -434,7 +438,7 @@ impl Resolver {
                 .query(&query, deadline)
                 .await
                 .map_err(|error| TransportError::Dns(error.to_string()))?;
-            return self.decode_routed(&query, &response, query_type);
+            return self.decode_routed(&query, &response);
         }
         let query_server = |server, transport, deadline| {
             let query = &query;
@@ -450,14 +454,14 @@ impl Resolver {
                         .query(remote, query, deadline)
                         .await
                         .map_err(|error| TransportError::Dns(error.to_string()))?;
-                    return checked_dns_wire(query, &response, query_type);
+                    return checked_dns_wire(query, &response);
                 }
                 if let Some(dns) = &self.stream_dns {
                     let response = dns
                         .query(remote, query, deadline)
                         .await
                         .map_err(|error| TransportError::Dns(error.to_string()))?;
-                    return checked_dns_wire(query, &response, query_type);
+                    return checked_dns_wire(query, &response);
                 }
                 let local_ip = if server.is_ipv4() {
                     IpAddr::V4(self.assigned_ipv4)
@@ -501,39 +505,38 @@ impl Resolver {
                         .query(remote, query, deadline)
                         .await
                         .map_err(|error| TransportError::Dns(error.to_string()))?;
-                    return checked_dns_wire(query, &response, query_type);
+                    return checked_dns_wire(query, &response);
                 }
-                checked_dns_wire(query, &response, query_type)
+                checked_dns_wire(query, &response)
             }
         };
+        let servers = if private.is_some() {
+            private.as_slice()
+        } else {
+            &self.servers
+        };
         let response = if self.stream_dns.is_some() {
-            crate::final_dns::query_tcp(&self.servers, deadline, |server, deadline| {
+            crate::final_dns::query_tcp(servers, deadline, |server, deadline| {
                 let future = query_server(server, crate::final_dns::Transport::Tcp, deadline);
                 async move { future.await.map_err(|error| error.to_string()) }
             })
             .await
             .map_err(TransportError::Dns)
         } else if self.final_exit {
-            crate::final_dns::query_auto(&self.servers, deadline, |server, transport, deadline| {
+            crate::final_dns::query_auto(servers, deadline, |server, transport, deadline| {
                 let future = query_server(server, transport, deadline);
                 async move { future.await.map_err(|error| error.to_string()) }
             })
             .await
             .map_err(TransportError::Dns)
         } else {
-            let servers = private.as_slice();
-            query_servers(
-                if private.is_some() {
-                    servers
-                } else {
-                    &self.servers
-                },
-                deadline,
-                |server| query_server(server, crate::final_dns::Transport::Udp, deadline),
-            )
+            query_ordered(servers, deadline, |server, until| {
+                query_server(server, crate::final_dns::Transport::Udp, until)
+            })
             .await
+            .map_err(TransportError::Dns)
         }?;
-        self.decode_routed(&query, &response, query_type)
+        self.decode_routed(&query, &response)
     }
 
     async fn query_with_configured_servers(
@@ -541,20 +544,22 @@ impl Resolver {
         name: &str,
         query_type: u16,
         deadline: Instant,
+        generation: Option<u64>,
     ) -> Result<Vec<IpAddr>, TransportError> {
         let transaction_id = NEXT_DNS_ID.fetch_add(1, Ordering::Relaxed);
         let query = encode_query(transaction_id, name, query_type)?;
-        let response = query_servers(&self.servers, deadline, |server| {
+        let response = query_ordered(&self.servers, deadline, |server, until| {
             query_local_server(
                 self.protector.as_ref(),
                 SocketAddr::new(server, DNS_PORT),
                 &query,
-                query_type,
-                deadline,
+                until,
+                generation,
             )
         })
-        .await?;
-        self.decode_routed(&query, &response, query_type)
+        .await
+        .map_err(TransportError::Dns)?;
+        self.decode_routed(&query, &response)
     }
 }
 
@@ -823,51 +828,28 @@ fn bounded_query(
     })
 }
 
-async fn query_servers<T, F, Fut>(
-    servers: &[IpAddr],
-    deadline: Instant,
-    mut query: F,
-) -> Result<T, TransportError>
-where
-    F: FnMut(IpAddr) -> Fut,
-    Fut: Future<Output = Result<T, TransportError>>,
-{
-    let mut errors = Vec::new();
-    for server in servers {
-        if Instant::now() >= deadline {
-            return Err(dns_timeout());
-        }
-        match timeout_at(deadline, query(*server)).await {
-            // Valid NODATA/NXDOMAIN is terminal for this question, not a reason
-            // to repeat it against every configured resolver.
-            Ok(Ok(values)) => return Ok(values),
-            Ok(Err(error)) => errors.push(error.to_string()),
-            Err(_) => return Err(dns_timeout()),
-        }
-    }
-    Err(TransportError::Dns(if errors.is_empty() {
-        "no usable DNS servers".to_owned()
-    } else {
-        errors.join("; ")
-    }))
-}
-
 async fn query_local_server(
     protector: &dyn SocketProtector,
     remote: SocketAddr,
     query: &[u8],
-    query_type: u16,
     deadline: Instant,
+    generation: Option<u64>,
 ) -> Result<Vec<u8>, TransportError> {
     let work = async {
+        if protector.network_generation() != generation {
+            return Err(TransportError::UnderlyingNetworkChanged);
+        }
         let (std_socket, _lease) = protector
             .prepare_udp(
                 remote,
                 crate::socket::PhysicalSocketPurpose::BootstrapDns,
-                protector.network_generation().unwrap_or_default(),
+                generation.unwrap_or_default(),
             )
             .await
             .map_err(TransportError::SocketProtection)?;
+        if protector.network_generation() != generation {
+            return Err(TransportError::UnderlyingNetworkChanged);
+        }
         let socket = UdpSocket::from_std(std_socket)?;
         let sent = crate::socket::send_udp_to(&socket, query, remote).await?;
         if sent != query.len() {
@@ -875,12 +857,15 @@ async fn query_local_server(
         }
         let mut response = [0u8; MAX_DNS_PACKET];
         let (length, source) = socket.recv_from(&mut response).await?;
+        if protector.network_generation() != generation {
+            return Err(TransportError::UnderlyingNetworkChanged);
+        }
         if !crate::socket::connected_peer_matches(source, remote) {
             return Err(TransportError::Dns(
                 "DNS response source mismatch".to_owned(),
             ));
         }
-        checked_dns_wire(query, &response[..length], query_type)
+        checked_dns_wire(query, &response[..length])
     };
     timeout_at(deadline, work)
         .await
@@ -889,22 +874,20 @@ async fn query_local_server(
 
 // Resolver failover selects a structurally valid answer first. Routing rejects
 // are applied afterwards and must never trigger another resolver/transport.
-fn checked_dns_wire(
-    query: &[u8],
-    response: &[u8],
-    query_type: u16,
-) -> Result<Vec<u8>, TransportError> {
-    decode_query_response(query, response, query_type)?;
+fn checked_dns_wire(query: &[u8], response: &[u8]) -> Result<Vec<u8>, TransportError> {
+    decode_query_response(query, response, None)?;
     Ok(response.to_vec())
 }
 
 fn decode_query_response(
     query: &[u8],
     response: &[u8],
-    query_type: u16,
+    policy: Option<&crate::geo_direct::GeoDirectPolicy>,
 ) -> Result<Vec<IpAddr>, TransportError> {
-    crate::split_dns::validate_response_bytes(query, response).map_err(TransportError::Dns)?;
-    decode_response(response, read_u16(query, 0)?, query_type)
+    if response.len() > MAX_DNS_PACKET {
+        return Err(TransportError::Dns("malformed DNS response".to_owned()));
+    }
+    crate::split_dns::proxy_addresses(query, response, policy).map_err(TransportError::Dns)
 }
 
 fn validate_name(name: &str) -> Result<(), TransportError> {
@@ -945,110 +928,6 @@ fn encode_query(
     packet.extend_from_slice(&query_type.to_be_bytes());
     packet.extend_from_slice(&CLASS_IN.to_be_bytes());
     Ok(packet)
-}
-
-fn decode_response(
-    packet: &[u8],
-    transaction_id: u16,
-    expected_type: u16,
-) -> Result<Vec<IpAddr>, TransportError> {
-    if packet.len() < 12 || packet.len() > MAX_DNS_PACKET {
-        return Err(TransportError::Dns("malformed DNS response".to_owned()));
-    }
-    if read_u16(packet, 0)? != transaction_id {
-        return Err(TransportError::Dns(
-            "DNS transaction ID mismatch".to_owned(),
-        ));
-    }
-    let flags = read_u16(packet, 2)?;
-    if flags & 0x8000 == 0 {
-        return Err(TransportError::Dns("not a DNS response".to_owned()));
-    }
-    if flags & 0x0200 != 0 {
-        return Err(TransportError::Dns("truncated DNS response".to_owned()));
-    }
-    let rcode = flags & 0x000f;
-    if !matches!(rcode, 0 | 3) {
-        return Err(TransportError::Dns(format!("DNS rcode {rcode}")));
-    }
-
-    let question_count = usize::from(read_u16(packet, 4)?);
-    let answer_count = usize::from(read_u16(packet, 6)?);
-    let mut offset = 12;
-    for _ in 0..question_count {
-        offset = skip_name(packet, offset)?;
-        offset = offset
-            .checked_add(4)
-            .filter(|value| *value <= packet.len())
-            .ok_or_else(|| TransportError::Dns("truncated DNS question".to_owned()))?;
-    }
-
-    let mut addresses = Vec::new();
-    for _ in 0..answer_count {
-        offset = skip_name(packet, offset)?;
-        if offset + 10 > packet.len() {
-            return Err(TransportError::Dns("truncated DNS answer".to_owned()));
-        }
-        let record_type = read_u16(packet, offset)?;
-        let class = read_u16(packet, offset + 2)?;
-        let data_length = usize::from(read_u16(packet, offset + 8)?);
-        offset += 10;
-        let end = offset
-            .checked_add(data_length)
-            .filter(|value| *value <= packet.len())
-            .ok_or_else(|| TransportError::Dns("truncated DNS record data".to_owned()))?;
-        if class == CLASS_IN && record_type == expected_type {
-            match (record_type, data_length) {
-                (TYPE_A, 4) => addresses.push(IpAddr::V4(Ipv4Addr::new(
-                    packet[offset],
-                    packet[offset + 1],
-                    packet[offset + 2],
-                    packet[offset + 3],
-                ))),
-                (TYPE_AAAA, 16) => {
-                    let octets: [u8; 16] = packet[offset..end]
-                        .try_into()
-                        .map_err(|_| TransportError::Dns("invalid AAAA record".to_owned()))?;
-                    addresses.push(IpAddr::V6(Ipv6Addr::from(octets)));
-                }
-                _ => return Err(TransportError::Dns("invalid DNS address length".to_owned())),
-            }
-        }
-        offset = end;
-    }
-    Ok(if rcode == 3 { Vec::new() } else { addresses })
-}
-
-fn skip_name(packet: &[u8], mut offset: usize) -> Result<usize, TransportError> {
-    let mut labels = 0usize;
-    loop {
-        let length = *packet
-            .get(offset)
-            .ok_or_else(|| TransportError::Dns("truncated DNS name".to_owned()))?;
-        if length & 0xc0 == 0xc0 {
-            if offset + 2 > packet.len() {
-                return Err(TransportError::Dns(
-                    "truncated DNS compression pointer".to_owned(),
-                ));
-            }
-            return Ok(offset + 2);
-        }
-        if length & 0xc0 != 0 {
-            return Err(TransportError::Dns("invalid DNS label encoding".to_owned()));
-        }
-        offset += 1;
-        if length == 0 {
-            return Ok(offset);
-        }
-        offset = offset
-            .checked_add(usize::from(length))
-            .filter(|value| *value <= packet.len())
-            .ok_or_else(|| TransportError::Dns("truncated DNS label".to_owned()))?;
-        labels += 1;
-        if labels > 127 {
-            return Err(TransportError::Dns("too many DNS labels".to_owned()));
-        }
-    }
 }
 
 fn read_u16(packet: &[u8], offset: usize) -> Result<u16, TransportError> {
@@ -1152,6 +1031,7 @@ mod tests {
         use ts_netstack_smoltcp::CreateSocket;
         use ts_netstack_smoltcp::netcore::{Config, HasChannel, NetstackControl};
         for final_exit in [false, true] {
+            let health = crate::dns_stream::test_stack_health();
             for case in 0..3 {
                 let (client, server) = ts_netstack_smoltcp::piped_pair(Config::default());
                 let channel = client.command_channel();
@@ -1221,7 +1101,11 @@ mod tests {
                     ProxyDnsMode::Remote,
                     Arc::new(NoopSocketProtector),
                 )
-                .with_final_exit(final_exit, tokio_util::sync::CancellationToken::new())
+                .with_final_exit(
+                    final_exit,
+                    health.subscribe(),
+                    tokio_util::sync::CancellationToken::new(),
+                )
                 .with_routing(policy);
                 let deadline = Instant::now() + DNS_TIMEOUT;
                 let result = bounded_query(
@@ -1452,10 +1336,11 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn server_retries_cannot_restart_the_dns_deadline() {
-        let servers = ["192.0.2.1".parse().unwrap(), "192.0.2.2".parse().unwrap()];
+        let servers = ["192.0.2.1", "192.0.2.2"];
         let calls = AtomicUsize::new(0);
         let started = Instant::now();
-        let result: Result<Vec<IpAddr>, _> = query_servers(&servers, started + DNS_TIMEOUT, |_| {
+        let deadline = started + DNS_TIMEOUT;
+        let result: Result<Vec<IpAddr>, _> = query_ordered(&servers, deadline, |_, _| {
             calls.fetch_add(1, Ordering::SeqCst);
             async {
                 tokio::time::sleep(Duration::from_secs(3)).await;
@@ -1502,16 +1387,16 @@ mod tests {
 
     #[tokio::test]
     async fn validated_negative_answers_stop_only_their_server_retry_chain() {
-        let servers = ["192.0.2.1".parse().unwrap(), "192.0.2.2".parse().unwrap()];
+        let servers = ["192.0.2.1", "192.0.2.2"];
         for query_type in [TYPE_A, TYPE_AAAA] {
             for flags in [0x8180u16, 0x8183] {
                 let query = encode_query(0x1234, "example.test", query_type).unwrap();
                 let mut response = query.clone();
                 response[2..4].copy_from_slice(&flags.to_be_bytes());
                 let calls = AtomicUsize::new(0);
-                let result = query_servers(&servers, Instant::now() + DNS_TIMEOUT, |_| {
+                let result = query_ordered(&servers, Instant::now() + DNS_TIMEOUT, |_, _| {
                     calls.fetch_add(1, Ordering::SeqCst);
-                    std::future::ready(decode_query_response(&query, &response, query_type))
+                    std::future::ready(decode_query_response(&query, &response, None))
                 })
                 .await
                 .unwrap();
@@ -1527,11 +1412,11 @@ mod tests {
         let mut response = query.clone();
         response[2..4].copy_from_slice(&0x8183u16.to_be_bytes());
         response[13] = b'x';
-        assert!(decode_query_response(&query, &response, TYPE_A).is_err());
+        assert!(decode_query_response(&query, &response, None).is_err());
         let mut response = query.clone();
         response[2..4].copy_from_slice(&0x8183u16.to_be_bytes());
         response[8..10].copy_from_slice(&1u16.to_be_bytes());
-        assert!(decode_query_response(&query, &response, TYPE_A).is_err());
+        assert!(decode_query_response(&query, &response, None).is_err());
     }
 
     proptest::proptest! {
@@ -1546,7 +1431,7 @@ mod tests {
             response[2..4].copy_from_slice(&(if negative { 0x8183u16 } else { 0x8180 }).to_be_bytes());
             response[6..8].copy_from_slice(&count.to_be_bytes());
             response.extend_from_slice(&tail);
-            let _ = decode_query_response(&query, &response, TYPE_A);
+            let _ = decode_query_response(&query, &response, None);
         }
     }
 
@@ -1559,15 +1444,76 @@ mod tests {
     }
 
     #[test]
+    fn proxy_answers_follow_only_the_queried_name_and_its_aliases() {
+        for kind in [TYPE_A, TYPE_AAAA] {
+            let query = encode_query(123, "app.test", kind).unwrap();
+            let mut response = crate::split_dns::test_cname_response(&query, &["edge.test".into()]);
+            response[6..8].copy_from_slice(&4u16.to_be_bytes());
+            response.extend(b"\x05other\x04test\0");
+            response.extend([0, 1, 0, 1, 0, 0, 0, 60, 0, 4, 192, 0, 2, 7]);
+            response.extend(b"\x04edge\x04test\0");
+            response.extend([0, 28, 0, 1, 0, 0, 0, 60, 0, 16]);
+            response.extend("2001:db8::7".parse::<Ipv6Addr>().unwrap().octets());
+            let expected = if kind == TYPE_A {
+                "203.0.113.7"
+            } else {
+                "2001:db8::7"
+            };
+            assert_eq!(
+                decode_query_response(&query, &response, None).unwrap(),
+                [expected.parse::<IpAddr>().unwrap()]
+            );
+        }
+    }
+
+    #[test]
     fn decodes_a_response_with_compressed_answer_name() {
-        let mut response = encode_query(0x1234, "example.com", TYPE_A).unwrap();
+        let query = encode_query(0x1234, "example.com", TYPE_A).unwrap();
+        let mut response = query.clone();
         response[2..4].copy_from_slice(&0x8180u16.to_be_bytes());
         response[6..8].copy_from_slice(&1u16.to_be_bytes());
         response.extend_from_slice(&[0xc0, 0x0c, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4, 203, 0, 113, 9]);
         assert_eq!(
-            decode_response(&response, 0x1234, TYPE_A).unwrap(),
+            decode_query_response(&query, &response, None).unwrap(),
             vec![IpAddr::V4(Ipv4Addr::new(203, 0, 113, 9))]
         );
+    }
+
+    #[tokio::test]
+    async fn configured_dns_drops_a_late_answer_after_handover() {
+        struct Network(std::sync::atomic::AtomicU64);
+        impl SocketProtector for Network {
+            fn protect(&self, _: crate::SocketHandle) -> Result<(), String> {
+                Ok(())
+            }
+            fn network_generation(&self) -> Option<u64> {
+                Some(self.0.load(Ordering::SeqCst))
+            }
+        }
+        let network = Network(1.into());
+        let server = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+        let server_address = server.local_addr().unwrap();
+        let query = encode_query(123, "app.test", TYPE_A).unwrap();
+        let lookup = query_local_server(
+            &network,
+            server_address,
+            &query,
+            Instant::now() + DNS_TIMEOUT,
+            Some(1),
+        );
+        let serve = async {
+            let mut buf = [0; MAX_DNS_PACKET];
+            let (len, peer) = server.recv_from(&mut buf).await.unwrap();
+            let answer = crate::split_dns::test_cname_response(&buf[..len], &[]);
+            network.0.store(2, Ordering::SeqCst);
+            server.send_to(&answer, peer).await.unwrap();
+        };
+        let (answer, served) = tokio::join!(lookup, tokio::time::timeout(DNS_TIMEOUT, serve));
+        served.unwrap();
+        assert!(matches!(
+            answer,
+            Err(TransportError::UnderlyingNetworkChanged)
+        ));
     }
 
     #[tokio::test]
@@ -1590,13 +1536,13 @@ mod tests {
             &NoopSocketProtector,
             server_address,
             &query,
-            TYPE_A,
             Instant::now() + DNS_TIMEOUT,
+            None,
         )
         .await
         .unwrap();
         responder.await.unwrap();
-        let addresses = decode_query_response(&query, &addresses, TYPE_A).unwrap();
+        let addresses = decode_query_response(&query, &addresses, None).unwrap();
 
         assert_eq!(addresses, vec![IpAddr::V4(Ipv4Addr::new(203, 0, 113, 9))]);
     }

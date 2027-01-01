@@ -147,6 +147,22 @@ class NetworkSettingsController extends ChangeNotifier {
     }
   }
 
+  void _acceptReply(NetworkSettingsState incoming, int revision) {
+    // A first event can establish the current engine while an older engine's
+    // first reply is still in flight. Its epoch was never seen, so it cannot
+    // be in _retiredEpochs. Only same-engine sequences are comparable here.
+    if (revision != _observationRevision) {
+      if (!incoming.runtimeObserved) return;
+      final current = state;
+      if (current != null &&
+          current.runtimeObserved &&
+          incoming.sourceEpoch != current.sourceEpoch) {
+        return;
+      }
+    }
+    accept(incoming);
+  }
+
   Future<void> refresh({bool requireRuntime = false}) {
     if (_disposed || !supported || _resetting || !_observationVisible) {
       return Future<void>.value();
@@ -161,6 +177,15 @@ class NetworkSettingsController extends ChangeNotifier {
     _cancelConfirmationRetry();
     _confirmationRetries = 0;
     return _startRefresh(requireRuntime: requireRuntime);
+  }
+
+  /// A read already in flight may describe the settings before the edit.
+  /// Wait for that read, then share a fresh one with other waiting callers.
+  Future<void> refreshAfterChange() async {
+    final generation = _dataGeneration;
+    final pending = _refreshing;
+    if (pending != null) await pending;
+    if (generation == _dataGeneration) await refresh();
   }
 
   Future<void> _startRefresh({bool requireRuntime = false}) {
@@ -197,10 +222,7 @@ class NetworkSettingsController extends ChangeNotifier {
           'The runtime settings were not observed.',
         );
       }
-      if (generation == _dataGeneration &&
-          (incoming.runtimeObserved || revision == _observationRevision)) {
-        accept(incoming);
-      }
+      if (generation == _dataGeneration) _acceptReply(incoming, revision);
     } on Object catch (error) {
       // An older query failure must not invalidate a newer authoritative reply.
       if (generation == _dataGeneration && revision == _observationRevision) {
@@ -271,6 +293,7 @@ class NetworkSettingsController extends ChangeNotifier {
           requestedFields,
           state?.sharedNetwork ?? state?.storedProfile,
         );
+        final revision = _observationRevision;
         final result = await _engine.saveNetworkSettings(
           operationId,
           values.id,
@@ -291,7 +314,7 @@ class NetworkSettingsController extends ChangeNotifier {
           attempt.acknowledge();
           _saveAttempts.remove(operationId);
         }
-        accept(result);
+        _acceptReply(result, revision);
         attempt.unconfirmed = !attempt.acknowledged;
         return attempt.acknowledged;
       } on Object catch (error) {
@@ -329,7 +352,7 @@ class NetworkSettingsController extends ChangeNotifier {
         } else {
           attempt.unconfirmed = true;
           // A mutation is never replayed after an ambiguous reply.
-          await refresh();
+          await refreshAfterChange();
         }
         return attempt.acknowledged;
       } finally {
@@ -472,6 +495,9 @@ class NetworkSettingsController extends ChangeNotifier {
       : fields.contains('chain_exit')
       ? values.chainExit
       : current.chainExit;
+  final region = fields.contains('exit_region')
+      ? values.exitRegion
+      : current.exitRegion;
   var target = values.copyWith(
     dataPlane: fields.contains('data_plane')
         ? values.dataPlane
@@ -479,6 +505,8 @@ class NetworkSettingsController extends ChangeNotifier {
     vpnGate: fields.contains('vpn_gate') ? values.vpnGate : current.vpnGate,
     chainExit: chain,
     clearChainExit: chain == null,
+    exitRegion: region,
+    clearExitRegion: region == null,
     proxy: values.proxy.copyWith(
       dnsMode: changesDns ? values.proxy.dnsMode : current.proxy.dnsMode,
     ),

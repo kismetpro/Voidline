@@ -1,5 +1,4 @@
 //! Physical network changes and private path identity for measurements.
-use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::sync::watch;
 use tokio::time::{Instant, Interval, MissedTickBehavior, interval_at};
@@ -49,39 +48,56 @@ impl GenerationMonitor {
     }
 }
 
-#[derive(Clone, Default)]
-pub(crate) struct ActiveNetworkPath(Arc<Mutex<State>>);
+#[derive(Clone)]
+pub(crate) struct ActiveNetworkPath(watch::Sender<State>);
+
+impl Default for ActiveNetworkPath {
+    fn default() -> Self {
+        Self(watch::Sender::new(State::default()))
+    }
+}
 
 #[derive(Default)]
-struct State {
+pub(crate) struct State {
     epoch: u64,
     physical: Option<u64>,
     active: bool,
 }
 
+impl State {
+    pub(crate) fn permits_exit_probe(&self) -> bool {
+        // External packet drivers without a path monitor rely on health alone.
+        self.active || self.epoch == 0
+    }
+}
+
 impl ActiveNetworkPath {
+    pub(crate) fn subscribe(&self) -> watch::Receiver<State> {
+        self.0.subscribe()
+    }
+
     pub(crate) fn activate(&self, physical: Option<u64>) {
-        let mut state = self.0.lock().unwrap_or_else(|error| error.into_inner());
-        // Startup publishes before exposing Connected; the pump confirms that
-        // same path. Replacements deactivate first, even on the same network.
-        if state.active && state.physical == physical {
-            return;
-        }
-        state.epoch = state.epoch.wrapping_add(1);
-        state.physical = physical;
-        state.active = true;
+        self.0.send_if_modified(|state| {
+            // Startup publishes before exposing Connected; the pump confirms that
+            // same path. Replacements deactivate first, even on the same network.
+            if state.active && state.physical == physical {
+                return false;
+            }
+            state.epoch = state.epoch.wrapping_add(1);
+            state.physical = physical;
+            state.active = true;
+            true
+        });
     }
 
     pub(crate) fn deactivate(&self) {
         self.0
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .active = false;
+            .send_if_modified(|state| std::mem::take(&mut state.active));
     }
 
     #[cfg(any(feature = "wireguard", test))]
     pub(crate) fn generation(&self, physical: Option<u64>) -> Option<u64> {
-        let state = self.0.lock().unwrap_or_else(|error| error.into_inner());
+        let state = self.0.borrow();
         (state.active && state.physical == physical).then_some(state.epoch)
     }
 }

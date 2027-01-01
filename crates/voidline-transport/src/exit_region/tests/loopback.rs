@@ -86,6 +86,7 @@ async fn socks(
 
 #[cfg(feature = "wireguard")]
 mod concurrent;
+mod handover;
 
 struct Trace {
     tls: rustls::ServerConfig,

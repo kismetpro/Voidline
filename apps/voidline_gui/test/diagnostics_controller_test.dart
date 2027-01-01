@@ -114,6 +114,78 @@ DiagnosticSession runningSession({
 }
 
 void main() {
+  testWidgets('progress cannot reopen cancellation', (tester) async {
+    final engine = DiagnosticsEngineStub()
+      ..pendingCancel = Completer<DiagnosticSession>();
+    final controller = DiagnosticsController(engine);
+    addTearDown(controller.dispose);
+    await controller.start(DiagnosticMode.standard);
+    final cancel = controller.cancel();
+    controller.handleEngineEvent(
+      EngineSnapshotEvent(
+        diagnosticsChanged: true,
+        diagnosticSession: runningSession(),
+      ),
+    );
+    expect(controller.state, DiagnosticsControllerState.cancelling);
+    expect(controller.canCancel, isFalse);
+    await controller.cancel();
+    expect(engine.cancelCalls, 1);
+    engine.pendingCancel!.complete(
+      DiagnosticSession(
+        sessionId: 'session-one',
+        state: DiagnosticSessionState.cancelled,
+        startedAt: DateTime.fromMillisecondsSinceEpoch(1),
+        mode: DiagnosticMode.standard,
+      ),
+    );
+    await cancel;
+    expect(controller.state, DiagnosticsControllerState.completed);
+  });
+
+  testWidgets('a late poll cannot rewind Android progress', (tester) async {
+    final engine = DiagnosticsEngineStub()..recovered = runningSession();
+    final controller = DiagnosticsController(engine);
+    addTearDown(controller.dispose);
+    await controller.restore(refreshTimeline: false);
+    engine.pendingRestore = Completer<DiagnosticSession?>();
+    final poll = controller.restore(refreshTimeline: false);
+    final newer = DiagnosticSession(
+      sessionId: 'session-one',
+      state: DiagnosticSessionState.running,
+      startedAt: DateTime.fromMillisecondsSinceEpoch(1),
+      mode: DiagnosticMode.standard,
+      progressPercent: 80,
+    );
+    controller.handleEngineEvent(
+      EngineSnapshotEvent(diagnosticsChanged: true, diagnosticSession: newer),
+    );
+    engine.pendingRestore!.complete(runningSession());
+    await poll;
+    expect(controller.session, same(newer));
+  });
+
+  testWidgets('malformed replies leave start retryable', (tester) async {
+    final engine = DiagnosticsEngineStub()
+      ..pendingStart = Completer<DiagnosticSession>();
+    final controller = DiagnosticsController(engine);
+    addTearDown(controller.dispose);
+    final start = controller.start(DiagnosticMode.standard);
+    engine.pendingStart!.completeError(const FormatException('raw details'));
+    await start;
+    expect(controller.state, DiagnosticsControllerState.failed);
+    expect(controller.busy, isFalse);
+    expect(
+      controller.lastError,
+      controller.resolveStrings().get('operation_failed'),
+    );
+
+    engine.pendingStart = null;
+    await controller.start(DiagnosticMode.standard);
+    expect(controller.state, DiagnosticsControllerState.running);
+    expect(controller.lastError, isNull);
+  });
+
   testWidgets('an empty poll notifies listeners and stops polling', (
     tester,
   ) async {

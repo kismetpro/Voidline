@@ -654,7 +654,8 @@ internal object AndroidMaintenance {
     private fun safeRemediationKey(value: Any?): String? = (value as? String)?.takeIf(REMEDIATION_KEYS::contains)
 
     private fun safeFailureDetail(value: String): Boolean =
-        ProtonFailureDetail.isSafe(value) ||
+        value in setOf("tor_warp_underlay", "tor_helper_h2", "tor_target_h3") ||
+            ProtonFailureDetail.isSafe(value) ||
             (
                 value.length <= 64 &&
                     FAILURE_DETAIL_PREFIXES.any { prefix ->

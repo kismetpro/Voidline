@@ -104,9 +104,10 @@ pub use data_plane::{
 };
 pub use diagnostic_probe::{
     NetworkProbeResult, PROBE_IO_TIMEOUT as NETWORK_PROBE_IO_TIMEOUT, ResolvedH3ProbeEndpoints,
-    SubscriptionProbeOutcome, h3_probe_endpoints, h3_probe_endpoints_resolved, probe_encrypted_dns,
-    probe_h3_handshake, probe_h3_handshake_candidates, probe_resolved_subscription_target,
-    probe_subscription_endpoint,
+    SUBSCRIPTION_PROBE_TIMEOUT, SubscriptionProbeOutcome, h3_probe_endpoints,
+    h3_probe_endpoints_resolved, probe_encrypted_dns, probe_h3_handshake,
+    probe_h3_handshake_candidates, probe_resolved_subscription_target, probe_subscription_endpoint,
+    resolve_subscription_probe_domain,
 };
 pub use direct_diagnostics::DirectGatewaySnapshot;
 #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
@@ -118,6 +119,7 @@ pub use encrypted_dns::{DirectDnsError, DirectDnsQueryContext, DirectDnsResolver
 pub use endpoint_race::excludes_dns_server as excludes_automatic_endpoint_dns_server;
 pub use endpoint_subscription::{
     resolve_physical_endpoint_hostname, resolve_system_endpoint_hostname,
+    subscription_endpoint_candidates,
 };
 pub use feature_flags::{
     ENCRYPTED_DIRECT_DNS_ENABLED, NetworkFeatureFlags, PRODUCTION_NETWORK_FEATURES,

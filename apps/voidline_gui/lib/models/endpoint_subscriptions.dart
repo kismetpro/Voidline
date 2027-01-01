@@ -352,13 +352,16 @@ class EndpointProbeResult {
 
   factory EndpointProbeResult.fromMap(Map<Object?, Object?> map) {
     final endpointId = map['endpoint_id'];
-    if (endpointId is! String || endpointId.isEmpty) {
+    final rtt = map['rtt_ms'];
+    if (endpointId is! String ||
+        endpointId.isEmpty ||
+        (rtt != null && (rtt is! int || rtt < 0))) {
       throw const FormatException('Invalid probe result');
     }
     return EndpointProbeResult(
       endpointId: endpointId,
       status: EndpointProbeStatus.parse(map['status']),
-      rttMs: (map['rtt_ms'] as num?)?.toInt(),
+      rttMs: rtt as int?,
       protocol: EndpointProbeProtocol.parse(map['protocol']),
     );
   }
@@ -384,20 +387,29 @@ class EndpointProbeProgress {
   factory EndpointProbeProgress.fromMap(Map<Object?, Object?> map) {
     final probeId = map['probe_id'];
     final subscriptionId = map['subscription_id'];
+    final completed = map['completed'] ?? 0;
+    final total = map['total'] ?? 0;
+    final rawResults = map['results'] ?? const <Object>[];
+    final errorCode = map['error_code'];
     if (probeId is! String ||
         probeId.isEmpty ||
         subscriptionId is! String ||
-        subscriptionId.isEmpty) {
+        subscriptionId.isEmpty ||
+        completed is! int ||
+        completed < 0 ||
+        total is! int ||
+        total < completed ||
+        rawResults is! List ||
+        (errorCode != null && errorCode is! String)) {
       throw const FormatException('Invalid probe progress');
     }
-    final rawResults = map['results'] as List? ?? const <Object>[];
     return EndpointProbeProgress(
       probeId: probeId,
       subscriptionId: subscriptionId,
       state: EndpointProbeState.parse(map['state']),
-      completed: (map['completed'] as num?)?.toInt() ?? 0,
-      total: (map['total'] as num?)?.toInt() ?? 0,
-      errorCode: map['error_code'] as String?,
+      completed: completed,
+      total: total,
+      errorCode: errorCode as String?,
       results: List<EndpointProbeResult>.unmodifiable(
         rawResults.whereType<Map<Object?, Object?>>().map(
           EndpointProbeResult.fromMap,

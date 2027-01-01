@@ -27,7 +27,6 @@ impl TcpDialer for SocksTrace {
             return Err(DialError::InvalidTarget);
         }
         let (mut stream, _) = self.0.control_server(deadline, cancel).await?;
-        self.0.authenticate(&mut stream, deadline, cancel).await?;
         crate::proxy_exit::socks_command(&mut stream, 1, &target).await?;
         Ok(stream)
     }

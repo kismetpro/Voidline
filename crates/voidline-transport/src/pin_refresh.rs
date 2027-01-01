@@ -51,7 +51,7 @@ impl MasqueTlsIdentity {
 }
 
 /// Refreshes a Consumer WARP enrollment over a socket protected by the
-/// platform. TLS uses the operating system trust roots and strict hostname
+/// platform. TLS uses the configured trust roots and strict hostname
 /// verification; the untrusted response is parsed only after HTTP 200.
 pub async fn refresh_endpoint_pin_over_protected_socket(
     identity: &WarpIdentity,
@@ -60,22 +60,63 @@ pub async fn refresh_endpoint_pin_over_protected_socket(
 ) -> Result<EndpointPinRefresh, TransportError> {
     let request = prepare_endpoint_pin_refresh(identity, device_name)
         .map_err(|error| TransportError::EndpointPinRefresh(error.to_string()))?;
+    let generation = protector.network_generation().unwrap_or_default();
     let resolver = Arc::clone(&protector);
     let addresses = tokio::task::spawn_blocking(move || {
         resolver.resolve(REGISTRATION_API_HOST, REGISTRATION_API_PORT)
     })
     .await
-    .map_err(|error| TransportError::EndpointPinRefresh(error.to_string()))?
-    .map_err(|_| refresh_cause(Code::PhysicalDnsUnavailable, Stage::EndpointResolution))?;
+    .map_err(|error| TransportError::EndpointPinRefresh(error.to_string()))?;
+    if protector.network_generation().unwrap_or_default() != generation {
+        return Err(TransportError::UnderlyingNetworkChanged);
+    }
+    let addresses = addresses
+        .map_err(|_| refresh_cause(Code::PhysicalDnsUnavailable, Stage::EndpointResolution))?;
+    try_registration_addresses(addresses, protector.as_ref(), generation, |endpoint| {
+        refresh_at_endpoint(endpoint, &request, protector.as_ref(), generation)
+    })
+    .await
+}
 
+// Keep PATCH requests sequential. A definitive authentication rejection
+// applies to this enrollment across every address returned by DNS.
+async fn try_registration_addresses<T, F>(
+    addresses: Vec<SocketAddr>,
+    protector: &dyn SocketProtector,
+    generation: u64,
+    mut refresh: impl FnMut(SocketAddr) -> F,
+) -> Result<T, TransportError>
+where
+    F: Future<Output = Result<T, TransportError>>,
+{
     let mut failure = None;
-    for endpoint in prefer_ipv6_then_ipv4(addresses) {
-        match refresh_at_endpoint(endpoint, &request, protector.as_ref()).await {
-            Ok(refresh) => return Ok(refresh),
+    for endpoint in registration_candidates(addresses) {
+        if protector.network_generation().unwrap_or_default() != generation {
+            return Err(TransportError::UnderlyingNetworkChanged);
+        }
+        if protector.endpoint_family_available(endpoint) == Some(false) {
+            let code = if endpoint.is_ipv6() {
+                Code::PhysicalIpv6Unavailable
+            } else {
+                Code::PhysicalIpv4Unavailable
+            };
+            failure.get_or_insert_with(|| refresh_cause(code, Stage::EndpointResolution));
+            continue;
+        }
+        match refresh(endpoint).await {
+            Ok(value) => return Ok(value),
             Err(
                 error @ (TransportError::SocketProtection(_)
                 | TransportError::UnderlyingNetworkChanged),
             ) => return Err(error),
+            Err(TransportError::EndpointPinRefreshCause(cause))
+                if cause.code == Code::AuthenticationFailed =>
+            {
+                return Err(TransportError::EndpointPinRefreshCause(cause));
+            }
+            Err(_) if protector.network_generation().unwrap_or_default() != generation => {
+                return Err(TransportError::UnderlyingNetworkChanged);
+            }
             Err(error) => failure = Some(error),
         }
     }
@@ -87,8 +128,8 @@ async fn refresh_at_endpoint(
     endpoint: SocketAddr,
     request: &PreparedEndpointPinRefresh,
     protector: &dyn SocketProtector,
+    generation: u64,
 ) -> Result<EndpointPinRefresh, TransportError> {
-    let generation = protector.network_generation().unwrap_or_default();
     let (socket, egress_lease) = protector
         .prepare_tcp(
             endpoint,
@@ -97,7 +138,9 @@ async fn refresh_at_endpoint(
         )
         .await
         .map_err(|reason| crate::socket::SocketPrepareError::from(reason).into_transport_error())?;
-    if protector.network_generation().unwrap_or_default() != generation {
+    if protector.network_generation().unwrap_or_default() != generation
+        || egress_lease.generation() != Some(generation)
+    {
         drop(socket);
         drop(egress_lease);
         return Err(TransportError::UnderlyingNetworkChanged);
@@ -130,13 +173,19 @@ async fn refresh_at_endpoint(
     // Control-plane H2 deliberately keeps the crate's small default receive
     // windows. The 4/8 MiB CONNECT-IP builder in h2.rs is data-plane only.
     let builder = h2::client::Builder::new();
-    let (mut sender, connection) = builder
-        .handshake(LeasedIo::new(tls, egress_lease))
-        .await
-        .map_err(refresh_error)?;
+    let (mut sender, connection) = timeout(
+        CONTROL_CONNECT_TIMEOUT,
+        builder.handshake(LeasedIo::new(tls, egress_lease)),
+    )
+    .await
+    .map_err(|_| refresh_cause(Code::H2ConnectRejected, Stage::PeerSettings))?
+    .map_err(refresh_error)?;
     let driver = spawn_control_driver(connection);
     let result = timeout(CONTROL_REQUEST_TIMEOUT, async {
         sender = sender.ready().await.map_err(refresh_error)?;
+        if protector.network_generation().unwrap_or_default() != generation {
+            return Err(TransportError::UnderlyingNetworkChanged);
+        }
         let uri = format!(
             "https://{REGISTRATION_API_HOST}{}",
             request.path_and_query()
@@ -216,10 +265,22 @@ fn endpoint_pin_tls_config_with_provider(
         .with_no_client_auth())
 }
 
-fn prefer_ipv6_then_ipv4(mut addresses: Vec<SocketAddr>) -> Vec<SocketAddr> {
-    addresses.sort_by_key(|address| if address.is_ipv6() { 0 } else { 1 });
-    addresses.dedup();
-    addresses
+fn registration_candidates(addresses: Vec<SocketAddr>) -> Vec<SocketAddr> {
+    // Preserve resolver order within each family. Several unreachable IPv6
+    // addresses must not consume the whole refresh budget ahead of IPv4.
+    let mut seen = std::collections::HashSet::new();
+    let (v6, v4): (Vec<_>, Vec<_>) = addresses
+        .into_iter()
+        .filter(|endpoint| seen.insert(*endpoint))
+        .partition(SocketAddr::is_ipv6);
+    let mut ordered = Vec::with_capacity(seen.len());
+    let mut v6 = v6.into_iter();
+    let mut v4 = v4.into_iter();
+    while v6.len() + v4.len() > 0 {
+        ordered.extend(v6.next());
+        ordered.extend(v4.next());
+    }
+    ordered
 }
 
 fn refresh_cause(code: Code, stage: Stage) -> TransportError {
@@ -248,15 +309,72 @@ mod tests {
         let addresses = vec![
             "192.0.2.1:443".parse().unwrap(),
             "[2001:db8::1]:443".parse().unwrap(),
+            "[2001:db8::2]:443".parse().unwrap(),
+            "[2001:db8::1]:443".parse().unwrap(),
+            "192.0.2.2:443".parse().unwrap(),
             "192.0.2.1:443".parse().unwrap(),
         ];
         assert_eq!(
-            prefer_ipv6_then_ipv4(addresses),
+            registration_candidates(addresses),
             vec![
                 "[2001:db8::1]:443".parse().unwrap(),
                 "192.0.2.1:443".parse().unwrap(),
+                "[2001:db8::2]:443".parse().unwrap(),
+                "192.0.2.2:443".parse().unwrap(),
             ]
         );
+    }
+
+    #[tokio::test]
+    async fn registration_skips_unavailable_families_and_stops_after_denial_or_handover() {
+        use std::sync::atomic::{AtomicU64, Ordering};
+
+        struct Network(AtomicU64);
+        impl SocketProtector for Network {
+            fn protect(&self, _: crate::SocketHandle) -> Result<(), String> {
+                unreachable!()
+            }
+            fn endpoint_family_available(&self, endpoint: SocketAddr) -> Option<bool> {
+                Some(endpoint.is_ipv4())
+            }
+            fn network_generation(&self) -> Option<u64> {
+                Some(self.0.load(Ordering::Relaxed))
+            }
+        }
+
+        for denied in [false, true] {
+            let network = Network(AtomicU64::new(7));
+            let addresses = vec![
+                "[2001:db8::1]:443".parse().unwrap(),
+                "192.0.2.1:443".parse().unwrap(),
+                "192.0.2.2:443".parse().unwrap(),
+            ];
+            let mut calls = Vec::new();
+            let result = try_registration_addresses(addresses, &network, 7, |peer| {
+                calls.push(peer);
+                let error = if denied {
+                    refresh_cause(Code::AuthenticationFailed, Stage::MasqueConnect)
+                } else {
+                    network.0.store(8, Ordering::Relaxed);
+                    TransportError::ConnectTimeout
+                };
+                std::future::ready(Err::<(), _>(error))
+            })
+            .await;
+            assert_eq!(calls, ["192.0.2.1:443".parse::<SocketAddr>().unwrap()]);
+            if denied {
+                assert!(matches!(
+                    result,
+                    Err(TransportError::EndpointPinRefreshCause(cause))
+                        if cause.code == Code::AuthenticationFailed
+                ));
+            } else {
+                assert!(matches!(
+                    result,
+                    Err(TransportError::UnderlyingNetworkChanged)
+                ));
+            }
+        }
     }
 
     #[tokio::test]

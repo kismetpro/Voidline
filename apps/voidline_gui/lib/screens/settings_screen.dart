@@ -372,7 +372,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             title: Text(strings.get('dynamic_color')),
 
             value: controller.dynamicColorEnabled,
-            onChanged: controller.setDynamicColorEnabled,
+            onChanged: (value) =>
+                _savePreference(controller.setDynamicColorEnabled(value)),
           ),
         ),
       ),

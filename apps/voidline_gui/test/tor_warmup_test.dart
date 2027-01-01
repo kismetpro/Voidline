@@ -11,6 +11,7 @@ import 'package:voidline/services/engine_client.dart';
 import 'package:voidline/state/app_controller.dart';
 
 import 'app_test.dart' show FakeEngineClient;
+import 'endpoint_subscriptions_test.dart' show SubscriptionTestEngine;
 import 'ui_workflow_test.dart' show workflowHost;
 
 class _Engine extends FakeEngineClient implements TorWarmupClient {
@@ -21,6 +22,24 @@ class _Engine extends FakeEngineClient implements TorWarmupClient {
       const EngineCapabilities(
         chainTor: true,
         networkSettingsApplication: true,
+      );
+
+  @override
+  Future<void> setTorWarmup(bool enabled) async {
+    changes.add(enabled);
+  }
+}
+
+class _SubscriptionEngine extends SubscriptionTestEngine
+    implements TorWarmupClient {
+  final changes = <bool>[];
+
+  @override
+  Future<EngineCapabilities> getCapabilities() async =>
+      const EngineCapabilities(
+        chainTor: true,
+        networkSettingsApplication: true,
+        endpointSubscriptions: true,
       );
 
   @override
@@ -68,6 +87,75 @@ void main() {
     addTearDown(app.dispose);
     await app.initialize();
     expect(engine.changes, isEmpty);
+  });
+
+  test('catalogue changes track only the active subscription target', () async {
+    final engine = _SubscriptionEngine();
+    addTearDown(engine.closeEvents);
+    engine.activeSubByTier['free'] = 'sub-free-a';
+    final app = AppController(engine);
+    addTearDown(app.dispose);
+    await app.initialize();
+    final subscriptions = app.endpointSubscriptions;
+    await subscriptions.refresh();
+    expect(app.activeProfile.endpointSubscriptionId, 'sub-free-a');
+    engine.changes.clear();
+
+    // A passive refresh can arrive without a profile or settings readback.
+    engine.subscriptions.first['selected_endpoint_id'] = 'ep-2';
+    await subscriptions.refresh();
+    expect(engine.changes, [true]);
+    engine.subscriptions.first['revision'] = 'rev-2';
+    engine.subscriptions.last['selected_endpoint_id'] = 'ep-zt-2';
+    await subscriptions.refresh();
+    expect(engine.changes, [true]);
+
+    final result = await subscriptions.selectEndpoint(
+      subscriptionId: 'sub-free-a',
+      endpointId: 'ep-dom',
+    );
+    expect(result.applied, isTrue);
+    await Future<void>.delayed(Duration.zero);
+    expect(engine.changes, [true, true]);
+  });
+
+  test('warmup follows WARP DNS and congestion control changes', () async {
+    final engine = _Engine();
+    final app = AppController(engine);
+    addTearDown(app.dispose);
+    await app.initialize();
+    var sequence = 0;
+    void observe(VoidlineProfile profile) {
+      app.networkSettings.accept(
+        NetworkSettingsState(
+          sourceEpoch: 'warmup',
+          sequence: ++sequence,
+          sharedNetwork: profile,
+        ),
+      );
+    }
+
+    observe(app.activeProfile.copyWith(mtu: 1400, masqueConnections: 1));
+    expect(engine.changes, [true]);
+    observe(app.activeProfile.copyWith(dnsIpv4: '1.0.0.1'));
+    observe(app.activeProfile.copyWith(dnsIpv6: '2606:4700:4700::1001'));
+    observe(
+      app.activeProfile.copyWith(
+        warpDns: const WarpDnsSettings(
+          mode: WarpDnsMode.dot,
+          serverName: 'dns.example.com',
+        ),
+      ),
+    );
+    observe(
+      app.activeProfile.copyWith(
+        congestionControl: CongestionControlAlgorithm.cubic,
+      ),
+    );
+    expect(engine.changes, [true, true, true, true, true]);
+    final sameDns = app.activeProfile.warpDns.copyWith();
+    observe(app.activeProfile.copyWith(warpDns: sameDns));
+    expect(engine.changes, hasLength(5));
   });
 
   test('desktop sends both warmup commands without account data', () async {

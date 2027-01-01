@@ -59,7 +59,7 @@ async fn the_first_of_three_migrations_wins_and_the_others_release_their_sockets
     let remote = fixture_identity(&server_key, &client_key);
     let leases = Arc::<Leases>::default();
     let mut telemetry = ConnectionTelemetry::default();
-    telemetry.region_race = true;
+    telemetry.region_race = Some(crate::endpoint_race::RacePolicy::Strict);
     let mut responders = Vec::new();
     let mut probes = Vec::new();
     let mut lanes = Vec::new();

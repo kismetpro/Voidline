@@ -146,6 +146,13 @@ the Tor country exit for the target H3 handshake. After migration, this
 temporary connection closes. The background Tor client can stay ready for
 the next request. Application traffic goes directly through WARP.
 
+With Automatic WARP endpoints, the temporary H2 connection tries up to three
+distinct IPv4 endpoints from the account's H2 pool. Each retry requests a fresh
+Tor circuit, including after a pin refresh. A rejected endpoint closes immediately.
+Another candidate can win only after its own pin and authentication checks pass.
+Fixed endpoints keep their configured target. Authentication or socket protection
+failures stop the current search.
+
 The first session that completes its migration wins. Completed means that
 Cloudflare has acknowledged a full-sized packet sent directly from your network.
 Voidline closes the setup stream, cancels the other attempts, waits for their cleanup and
@@ -186,6 +193,8 @@ for **Server region at setup**.
 | Tor | Choose **Automatic** or a Tor exit country. The Tor helper always connects through WARP; direct connection is not offered. |
 
 Within 120 seconds Voidline retries only the selected helper, at most once.
+Tor can use the time left in the round to bootstrap and build a circuit.
+If it fails early, the retry shares the same deadline.
 If it has been removed or changed, check the profile and choose it again.
 
 Custom servers use MASQUE by default. **Connect directly to this server** exposes
@@ -215,10 +224,11 @@ application bypass to fix a loop. A failed MASQUE attempt never switches to dire
   the Smart winner are ephemeral. Applying a scene keeps the global entry switches.
 - On a network change, forwarding pauses. If Wi-Fi disconnects before mobile
   data is ready, Voidline waits for a usable network without consuming helper
-  attempts. It then moves the current H3 session, resumes traffic and looks up
-  the exit again. Smart starts a new round if it is now in another country.
-  Manual keeps the original helper observation and updates the WARP exit country.
-  A lookup without a country clears the old exit observation. A failed migration,
+  attempts. After moving the current H3 session, Voidline clears the previous
+  country verification, resumes traffic and checks the new exit. Smart starts
+  a new round if the exit is in another country. Manual keeps the original
+  helper observation. If the lookup cannot identify the country, it stays
+  unknown. A failed migration,
   or loss of the session, starts a new round. Manual then measures the same helper
   again. **Disconnect** cancels
   recovery. After exhaustion choose **Connect** to retry.
@@ -318,6 +328,11 @@ Tor 辅助节点可使用本轮剩余时间（最长 120 秒）完成引导与�
 Tor 辅助节点通过所选国家的 Tor 出口建立临时 WARP H2 CONNECT-IP 连接，用于目标 H3 握手。
 目标连接迁回本机网络后，临时连接随即关闭。后台 Tor 客户端可以继续待命，应用流量直接通过 WARP 传输。
 
+WARP 端点设为自动时，每次建立临时 H2 连接最多尝试 3 个符合账号类型的不同 IPv4 端点。
+每次重试都会请求新的 Tor 电路，包括刷新公钥后的重试。公钥不匹配的连接立即关闭，
+其他候选必须独立通过公钥校验和身份认证才能使用。固定端点仍使用原配置地址。
+身份认证或套接字保护失败会终止当前搜索。
+
 最先完成迁移的会话胜出。完成迁移是指 Cloudflare 已确认收到从你的网络直接发出的完整大小数据包。
 Voidline 关闭本次建连使用的辅助通道，取消其余尝试并等待清理完成，随后立即放行 WARP 流量。
 
@@ -345,7 +360,8 @@ Voidline 关闭本次建连使用的辅助通道，取消其余尝试并等待�
 | SOCKS5 | 要求支持 UDP ASSOCIATE，且 TCP 控制连接可用。如果代理拒绝地区查询所需的 TCP CONNECT，可能显示地区未知。SOCKS5 用户名和密码认证会在 SOCKS 链路上明文发送凭据。 |
 | Tor | 可选择**自动**或某个 Tor 出口国家。Tor 辅助节点始终通过 WARP 连接，不提供直连选项。 |
 
-120 秒内最多对原选择重试一次。节点已删除、配置已变化或无法连接时，请检查并重新选择。
+120 秒内最多对原选择重试一次。Tor 可使用本轮剩余时间完成引导和电路建立。
+如果提前失败，重试仍共用本轮的截止时间。节点已删除、配置已变化或无法连接时，请检查并重新选择。
 
 自定义节点默认通过 MASQUE 连接。选择 **直连此节点** 后，对方能看到本机网络的来源地址。
 局域网设备请填写具体 IP。本机其他程序提供的 SOCKS5 请填写 `localhost` 和监听端口，并开启直连。
@@ -364,6 +380,6 @@ Voidline 关闭本次建连使用的辅助通道，取消其余尝试并等待�
 - 在**配置**中编辑[场景](SCENARIOS.md)，可保存 Smart 的目标地区，或手动辅助节点引用和适用的直连选项。
   场景不保存实测地区或 Smart 自动选中的节点，应用场景保留全局入口开关。
 - 换网时暂停 WARP 转发。如果 Wi-Fi 已断开而蜂窝网络尚未就绪，Voidline 会等待网络恢复，期间不消耗辅助节点尝试次数。
-  网络就绪后优先迁移原 H3 会话，恢复流量后重新查询出口。Smart 发现出口已在其他国家时开始新一轮。
-  手动模式保留建连时的辅助节点位置，并更新 WARP 出口国家。查询结果不含国家时，清除旧的出口观测值。
+  网络就绪后优先迁移原 H3 会话。迁移成功后，清除上一次出口国家的核验结果，恢复流量并重新查询出口。
+  Smart 发现出口已在其他国家时开始新一轮。手动模式保留建连时的辅助节点位置。查询未能确定出口国家时，出口国家保持未知。
   迁移失败、原会话丢失时重新执行完整流程，手动模式重新测量同一辅助节点。主动断开会取消恢复。本轮耗尽后需手动重新连接。

@@ -77,6 +77,33 @@ void main() {
     expect(engine.calls, isNot(contains('connect')));
   });
 
+  testWidgets('Home preserves a connection already restored by repair', (
+    tester,
+  ) async {
+    final engine = WorkflowEngine();
+    final app = await pumpWorkflow(tester, engine, section: AppSection.home);
+    final ring = find.byType(ConnectionRing);
+    await tester.tap(find.descendant(of: ring, matching: find.byType(InkWell)));
+    await tester.pumpAndSettle();
+    expect(find.byType(VoidlineDialog), findsOneWidget);
+    // The session became live while the account dialog was open.
+    app.snapshot = engine.current = const EngineSnapshot(
+      phase: ConnectionPhase.connected,
+    );
+    final save = find.widgetWithText(FilledButton, app.strings.get('save'));
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(app.lastError, isNull);
+    expect(app.engineCapabilities?.automaticEndpoints, isTrue);
+    expect(find.byType(VoidlineDialog), findsNothing);
+    expect(engine.calls, contains('provision'));
+    expect(engine.calls.where((call) => call == 'connect'), hasLength(1));
+    expect(engine.calls.where((call) => call == 'disconnect'), hasLength(1));
+    expect(app.snapshot.isConnected, isTrue);
+    await app.disconnect();
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('degraded connection retains separate disconnect and retry', (
     tester,
   ) async {

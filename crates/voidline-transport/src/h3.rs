@@ -143,6 +143,11 @@ impl H3Tunnel {
         self.driver.shutdown().await;
     }
 
+    pub(crate) async fn closed_error(self) -> TransportError {
+        let result = self.driver.wait().await;
+        result.err().unwrap_or(TransportError::TunnelClosed)
+    }
+
     pub(crate) fn is_alive(&self) -> bool {
         self.driver
             .task
@@ -350,7 +355,13 @@ async fn prepare_initial_udp_socket(
         let expected_generation = protector.network_generation().unwrap_or_default();
         match prepare_udp_for_generation(target, expected_generation, protector).await {
             Ok(prepared) => return Ok(prepared),
-            Err(SocketPrepareError::StaleGeneration) => continue,
+            // An Agent refusal may precede the local notification. Reserve
+            // the second preparation for a different physical generation.
+            Err(SocketPrepareError::StaleGeneration)
+                if protector.network_generation().unwrap_or_default() != expected_generation =>
+            {
+                continue;
+            }
             Err(error) => return Err(error),
         }
     }
@@ -686,7 +697,7 @@ async fn connect_h3_application(
         h3_config,
         outgoing_rx,
         migration_rx,
-        protector,
+        Arc::clone(&protector),
         incoming_tx,
         control_tx,
         budget_tx,
@@ -713,6 +724,13 @@ async fn connect_h3_application(
         result = timeout(CONNECT_TIMEOUT, startup_rx) => result,
     };
     match startup {
+        // QUIC readiness can race a network change. Join the old actor and
+        // release its socket before handing control back to the dialer.
+        Ok(Ok(())) if protector.network_generation().unwrap_or_default() != initial_generation => {
+            actor_cancellation.cancel();
+            let _ = task.await;
+            Err(TransportError::UnderlyingNetworkChanged)
+        }
         Ok(Ok(())) => Ok(H3Tunnel {
             relay,
             send: H3SendHalf {

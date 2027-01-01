@@ -161,6 +161,13 @@ class VoidlineVpnService : VpnService() {
         Executors.newCachedThreadPool { task ->
             Thread(task, "voidline-android-sub").apply { isDaemon = true }
         }
+
+    // A cancellation must follow the start that loads the account secret.
+    // The native worker runs handshakes independently of this command queue.
+    private val probeCommands =
+        Executors.newSingleThreadExecutor { task ->
+            Thread(task, "voidline-probe-commands").apply { isDaemon = true }
+        }
     private val handoffDirectory: File by lazy { LargeIpcPayload.directory(this) }
     private val settingsApplication = NetworkSettingsApplicationTracker()
     private val settingsPublication = NetworkSettingsPublication()
@@ -777,6 +784,7 @@ class VoidlineVpnService : VpnService() {
         // NativeEngine.cancel() above already cancelled in-flight downloads
         // and probes; no new subscription work may start on this service.
         subscriptionExecutor.shutdownNow()
+        probeCommands.shutdownNow()
         statusExecutor.shutdownNow()
         networkMonitor.unregister(getSystemService(ConnectivityManager::class.java))
         super.onDestroy()
@@ -3033,7 +3041,12 @@ class VoidlineVpnService : VpnService() {
             return
         }
         val token = if (mutatingEndpoint && available) settingsApplication.begin(generation) else null
-        val executor = if (mutatingEndpoint) settingsExecutor else subscriptionExecutor
+        val executor =
+            when {
+                mutatingEndpoint -> settingsExecutor
+                action == "start_probe" || action == "cancel_probe" -> probeCommands
+                else -> subscriptionExecutor
+            }
         executor.execute {
             var secret = ByteArray(0)
             val outcome =
@@ -3071,6 +3084,8 @@ class VoidlineVpnService : VpnService() {
                         }
                         secret = loadWarpSecret(activeId, activeProfile.toString(), readOnly = true)
                             ?: error("WARP_IDENTITY_REQUIRED")
+                        if (!isCurrent(generation) || snapshotState.clearing) error("SUBSCRIPTION_CANCELLED")
+                        envelope.put("probe_account_id", activeId)
                     }
                     JSONObject(
                         requireNotNull(
@@ -3664,12 +3679,7 @@ class VoidlineVpnService : VpnService() {
     @Keep
     fun resolveUnderlyingHost(host: String): Array<String> {
         val network = networkMonitor.underlyingNetwork() ?: return emptyArray()
-        return network
-            .getAllByName(host)
-            .mapNotNull { address -> address.hostAddress?.substringBefore('%') }
-            .distinct()
-            .take(16)
-            .toTypedArray()
+        return underlyingHostAddresses(network.getAllByName(host))
     }
 
     @Keep

@@ -7,8 +7,8 @@ mod probe;
 mod race;
 mod relay;
 mod smart;
+mod tor;
 mod warmup;
-pub(crate) use race::terminal as terminal_failure;
 pub(crate) use smart::Endpoints;
 pub use warmup::TorWarmup;
 #[cfg(test)]
@@ -16,7 +16,7 @@ mod tests;
 use relay::Helper;
 pub(crate) use relay::Relay;
 
-use crate::endpoint_race::RaceConnection;
+use crate::endpoint_race::{CandidateGrant, RaceConnection, check_candidate};
 use crate::geo_direct::GeoDirectPolicy;
 use crate::tunnel::MasqueTunnel;
 use crate::{
@@ -34,9 +34,6 @@ use voidline_core::vpngate::{
     PreparedProfile, ServerSummary, WarpCatalogueSource,
 };
 use voidline_core::{AddressFamily, DataPlaneMode, Profile, TransportPolicy};
-
-const TOR_HELPER_CONNECT_ATTEMPTS: usize = 3;
-const TOR_HELPER_H2_TIMEOUT: Duration = Duration::from_secs(25);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum RegionError {
@@ -353,6 +350,9 @@ impl crate::endpoint_race::RaceConnection for Admitted {
     fn is_alive(&self) -> bool {
         crate::endpoint_race::RaceConnection::is_alive(&self.connection)
     }
+    async fn closed_error(self) -> TransportError {
+        self.connection.closed_error().await
+    }
 }
 
 type Admission = Result<Admitted, TransportError>;
@@ -371,6 +371,21 @@ fn manual_source(settings: &ExitRegionSettings) -> &'static str {
     }
 }
 
+fn tor_stream_retry(retry: &mut bool, pin_retry_started: bool) -> bool {
+    std::mem::replace(retry, true) || pin_retry_started
+}
+
+// The target can close while the helper and its private WARP are shutting
+// down. Preserve a completed driver's error for the normal retry policy.
+async fn finish_manual_attempt(result: Admission, interrupted: bool) -> Admission {
+    let admitted = check_candidate(result).await?;
+    if interrupted {
+        admitted.shutdown().await;
+        return Err(TransportError::TunnelClosed);
+    }
+    Ok(admitted)
+}
+
 /// Break the recursion through the headless A stack. It has no regional
 /// settings or route, so only the outer dial can start another runtime.
 pub(crate) fn connect<'a>(
@@ -380,8 +395,15 @@ pub(crate) fn connect<'a>(
     telemetry: &'a ConnectionTelemetry,
 ) -> std::pin::Pin<Box<dyn std::future::Future<Output = DialResult> + Send + 'a>> {
     Box::pin(async move {
-        let result = connect_round(profile, identity, protector, telemetry).await;
-        match result {
+        let generation = protector.network_generation();
+        let mut grant = CandidateGrant::None;
+        let result =
+            connect_round(profile, identity, protector.clone(), telemetry, &mut grant).await;
+        // A helper can report a pin mismatch while the old network is being
+        // retired. Only a current round may request a refresh or consume the
+        // one retry. Authentication, protection and cleanup errors still stop.
+        match crate::endpoint_race::finish_generation(result, protector.as_ref(), generation).await
+        {
             Ok(admitted) => {
                 if let Some(check) = identity.region.as_deref().and_then(RegionRoute::check) {
                     check.admitted(admitted.helper);
@@ -390,6 +412,8 @@ pub(crate) fn connect<'a>(
                 Ok(admitted.connection)
             }
             Err(error) => {
+                let error = finish_region_failure(grant, protector.as_ref(), error).await;
+                telemetry.set_helper_country(None);
                 telemetry.finish_region_round(None);
                 Err(error)
             }
@@ -397,11 +421,26 @@ pub(crate) fn connect<'a>(
     })
 }
 
+// Only the round owns this batch. All helpers have stopped, so a failed
+// dial can safely revoke it before any pin refresh.
+async fn finish_region_failure(
+    grant: CandidateGrant,
+    protector: &dyn SocketProtector,
+    error: TransportError,
+) -> TransportError {
+    match grant.revoke(protector).await {
+        Ok(()) => error,
+        Err(TransportError::UnderlyingNetworkChanged) => race::on_network_change(error),
+        Err(_) => RegionError::Cleanup.into(),
+    }
+}
+
 async fn connect_round(
     profile: &Profile,
     identity: &MasqueTlsIdentity,
     protector: Arc<dyn SocketProtector>,
     telemetry: &ConnectionTelemetry,
+    grant: &mut CandidateGrant,
 ) -> Admission {
     {
         telemetry.set_helper_country(None);
@@ -422,7 +461,7 @@ async fn connect_round(
         }
         if settings.automatic() {
             return Box::pin(smart::connect(
-                profile, identity, protector, telemetry, intent,
+                profile, identity, protector, telemetry, intent, grant,
             ))
             .await;
         }
@@ -436,7 +475,36 @@ async fn connect_round(
         };
         let mut round = Round::new(false, 0);
         let source = manual_source(settings);
+        if source == "tor" {
+            // As in Smart, a country circuit can take longer than half a
+            // round. A fast failure still leaves one retry before expiry.
+            round.slice = ROUND_LIMIT;
+        }
+        // A manual Tor underlay shares Smart Tor's bounded automatic search.
+        // Leave time for the authenticated refresh after a rejected pin.
+        let mut scoped = telemetry.clone();
+        if source == "tor"
+            && profile.endpoint.selection == voidline_core::EndpointSelection::Automatic
+            && profile.endpoint.preset_region.is_none()
+            && profile.endpoint.subscription_id.is_none()
+        {
+            scoped.region_race = Some(crate::endpoint_race::RacePolicy::Automatic);
+        }
         telemetry.begin_region_round(None, 0, round.remaining, round.expires, vec![source]);
+        if source == "tor" && profile.endpoint.subscription_id.is_some() {
+            // Use one physical lookup for the private WARP connection, the
+            // Tor stream and the migrating target, just as in a Smart round.
+            let generation = protector.network_generation();
+            scoped.region_endpoints = tokio::select! {
+                biased;
+                _ = telemetry.startup_cancelled() => return Err(TransportError::TunnelClosed),
+                _ = tokio::time::sleep_until(round.expires) => return Err(RegionError::Timeout.into()),
+                _ = crate::netstack::wait_for_network_change(&protector, generation) => {
+                    return Err(TransportError::UnderlyingNetworkChanged);
+                }
+                endpoints = smart::resolve(profile, identity, &protector, grant) => endpoints?,
+            };
+        }
         let mut last = RegionError::HelperUnavailable;
         while let Some(deadline) = round.next_deadline()? {
             if telemetry.startup_is_cancelled() {
@@ -450,7 +518,7 @@ async fn connect_round(
                 profile,
                 identity,
                 protector: protector.clone(),
-                telemetry,
+                telemetry: &scoped,
                 generation,
                 cancel: cancel.clone(),
                 deadline,
@@ -476,12 +544,8 @@ async fn connect_round(
                 || protector.network_generation() != generation
                 || Instant::now() >= attempt.deadline
                 || telemetry.startup_is_cancelled();
-            match result {
-                Ok(admitted) if !interrupted => return Ok(admitted),
-                Ok(Admitted {
-                    connection: (tunnel, _),
-                    ..
-                }) => tunnel.shutdown().await,
+            match finish_manual_attempt(result, interrupted).await {
+                Ok(admitted) => return Ok(admitted),
                 Err(TransportError::ExitRegion(
                     e @ (RegionError::NoNodes
                     | RegionError::DirectoryUnavailable
@@ -497,15 +561,12 @@ async fn connect_round(
                 Err(TransportError::VpnGate(GateFailure::Cleanup)) => {
                     return Err(RegionError::Cleanup.into());
                 }
-                Err(
-                    error @ (TransportError::InvalidIdentity
-                    | TransportError::InvalidPrivateKey
-                    | TransportError::InvalidEndpointPin
-                    | TransportError::SocketProtection(_)
-                    | TransportError::EndpointPinMismatch),
-                ) => return Err(error),
+                // The Agent can retire this generation before our network
+                // watch updates. Do not spend another manual attempt on it.
+                Err(error) if race::terminal(&error) => return Err(error),
                 Err(_) => last = RegionError::HelperUnavailable,
             }
+            telemetry.set_helper_country(None);
             if telemetry.startup_is_cancelled() {
                 return Err(TransportError::TunnelClosed);
             }
@@ -558,7 +619,10 @@ impl Attempt<'_> {
             {
                 // A retry can come from the outer Smart or manual loop after
                 // the previous stream connected but its H3 migration failed.
-                let retry = std::mem::replace(&mut selection.tor_retry, true);
+                // Refresh starts a new selection, even when the account returns
+                // the same pin and the warm session still matches.
+                let retry =
+                    tor_stream_retry(&mut selection.tor_retry, self.telemetry.pin_retry_started());
                 return Box::pin(self.dial_via_tor(
                     tor.country.as_deref(),
                     retry,
@@ -584,9 +648,14 @@ impl Attempt<'_> {
                 self.protector.clone(),
                 None,
                 Arc::new(GeoDirectPolicy::disabled()),
-                self.telemetry.for_region_underlay(self.cancel.clone()),
+                self.telemetry.for_auxiliary_dial(self.cancel.clone()),
             ))
-            .await?;
+            .await
+            .inspect_err(|error| {
+                if self.source == "tor" {
+                    self.record_tor_pin_failure(tor::Leg::Underlay, error);
+                }
+            })?;
             let network = runtime.internal_network();
             underlay = Some(runtime);
             network
@@ -641,9 +710,15 @@ impl Attempt<'_> {
             )
             .await
             .map_err(|_| RegionError::HelperUnavailable)?;
+            // A non-warmup attempt creates a new Arti client for each helper
+            // round, but Arti may still reuse the previous circuit unless the
+            // stream gets a fresh isolation group. Keep the same retry rule as
+            // the warmup path so a failed Tor exit is not selected again.
+            let retry =
+                tor_stream_retry(&mut selection.tor_retry, self.telemetry.pin_retry_started());
             return Box::pin(self.dial_via_tor(
                 tor.country.as_deref(),
-                false,
+                retry,
                 &prepared,
                 private,
                 session,
@@ -733,68 +808,17 @@ impl Attempt<'_> {
         private: &Profile,
         session: Arc<crate::tor_exit::TorSession>,
     ) -> DialResult {
-        let endpoint = private.endpoint.ipv4_socket();
         let identity = self
             .identity
             .on_route(None)
             .with_fingerprint(private.tls_fingerprint);
         let result = async {
-            let h2 = {
-                let mut attempts = 0usize;
-                loop {
-                    attempts += 1;
-                    if self.cancel.is_cancelled() {
-                        return Err(TransportError::TunnelClosed);
-                    }
-                    if Instant::now() >= self.deadline {
-                        return Err(RegionError::Timeout.into());
-                    }
-                    let connected = async {
-                        let stream = session
-                            .connect_region(
-                                country,
-                                retry || attempts > 1,
-                                endpoint,
-                                self.deadline,
-                                &self.cancel,
-                            )
-                            .await
-                            .map_err(|_| TransportError::from(RegionError::HelperUnavailable))?;
-                        let stream =
-                            tokio_util::compat::FuturesAsyncReadCompatExt::compat(stream);
-                        crate::h2::connect_h2_over_stream(
-                            stream,
-                            endpoint,
-                            &private.endpoint.sni,
-                            &identity,
-                            None,
-                            TOR_HELPER_H2_TIMEOUT,
-                            &self.cancel,
-                        )
-                        .await
-                    }
-                    .await;
-                    match connected {
-                        Ok(h2) => break h2,
-                        Err(error) => {
-                            let retryable = !race::terminal(&error)
-                                && !self.cancel.is_cancelled()
-                                && Instant::now() < self.deadline
-                                && attempts < TOR_HELPER_CONNECT_ATTEMPTS;
-                            if !retryable {
-                                return Err(error);
-                            }
-                            tracing::debug!(
-                                attempt = attempts,
-                                "retrying Tor helper stream on a fresh circuit"
-                            );
-                        }
-                    }
-                }
-            };
+            let (h2, endpoint_family) = self
+                .connect_tor_h2(private, &identity, &session, country, retry)
+                .await?;
             let path = crate::netstack::RuntimePath {
                 transport: voidline_core::Transport::Http2,
-                endpoint_family: AddressFamily::Ipv4,
+                endpoint_family,
                 ipv4_available: identity.assigned_ipv4
                     != std::net::Ipv4Addr::UNSPECIFIED,
                 ipv6_available: identity.assigned_ipv6
@@ -837,7 +861,12 @@ impl Attempt<'_> {
                             readiness.map_err(|_| TransportError::from(RegionError::HelperUnavailable)),
                     };
                     let result = match ready {
-                        Ok(()) => self.dial_target(Helper::tunnel(helper_network, prepared)).await,
+                        Ok(()) => self
+                            .dial_target(Helper::tunnel(helper_network, prepared))
+                            .await
+                            .inspect_err(|error| {
+                                self.record_tor_pin_failure(tor::Leg::Target, error);
+                            }),
                         Err(error) => Err(error),
                     };
                     runtime.shutdown().await;

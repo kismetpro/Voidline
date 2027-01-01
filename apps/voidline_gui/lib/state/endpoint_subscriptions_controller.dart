@@ -46,14 +46,15 @@ class EndpointSubscriptionsController extends ChangeNotifier {
   );
 
   Future<void> Function()? onMutationApplied;
-
-  void _runMutationFollowUp() {
-    final followUp = onMutationApplied;
-    if (followUp == null) return;
-    unawaited(followUp().catchError((Object _) {}));
-  }
-
   Future<void> Function()? onCatalogChanged;
+  VoidCallback? onActiveBindingChanged;
+
+  // Scene recovery can itself queue a subscription read. Never hold _serial
+  // waiting for that read, or turn a confirmed edit into a failed mutation.
+  void _runFollowUp(int generation, Future<void> Function()? followUp) {
+    if (_disposed || generation != _generation || followUp == null) return;
+    unawaited(Future<void>.sync(followUp).catchError((Object _) {}));
+  }
 
   Map<String, EndpointProbeResult> probeResultsFor(String subscriptionId) =>
       Map<String, EndpointProbeResult>.unmodifiable(
@@ -204,7 +205,8 @@ class EndpointSubscriptionsController extends ChangeNotifier {
     if (!reply.containsKey('revision') && !reply.containsKey('subscriptions')) {
       return;
     }
-    final prevAccountId = catalog?.activeAccountId;
+    final previous = catalog;
+    final prevAccountId = previous?.activeAccountId;
     final next = EndpointSubscriptionCatalog.fromMap(reply, previous: catalog);
     if (prevAccountId != null && prevAccountId != next.activeAccountId) {
       _clearProbeState();
@@ -222,6 +224,11 @@ class EndpointSubscriptionsController extends ChangeNotifier {
     }
     catalog = next;
     errorCode = null;
+    if (prevAccountId != next.activeAccountId ||
+        previous?.activeSubscriptionId != next.activeSubscriptionId ||
+        previous?.activeEndpointId != next.activeEndpointId) {
+      onActiveBindingChanged?.call();
+    }
   }
 
   /// Any queued list read (including a forced read after a write) covers all
@@ -346,9 +353,7 @@ class EndpointSubscriptionsController extends ChangeNotifier {
         final added = subMap is Map
             ? EndpointSubscription.fromMap(subMap)
             : null;
-        if (onCatalogChanged != null && gen == _generation && !_disposed) {
-          await onCatalogChanged!();
-        }
+        _runFollowUp(gen, onCatalogChanged);
         return (subscription: added, errorCode: null);
       } on Object catch (error) {
         final code = _errorCode(error);
@@ -385,15 +390,8 @@ class EndpointSubscriptionsController extends ChangeNotifier {
           'expected_revision': expectedRevision,
         });
         _acceptCatalog(reply, expectedGen: gen);
-        if (onCatalogChanged != null && gen == _generation && !_disposed) {
-          await onCatalogChanged!();
-        }
-        if (onMutationApplied != null && gen == _generation && !_disposed) {
-          // The Engine has confirmed the mutation. Refreshing accounts,
-          // settings and scenes must not keep the control busy: on Android
-          // the control service may be stopping after a disconnected write.
-          _runMutationFollowUp();
-        }
+        _runFollowUp(gen, onCatalogChanged);
+        _runFollowUp(gen, onMutationApplied);
         return (ok: true, errorCode: null);
       } on Object catch (error) {
         final code = _errorCode(error);
@@ -438,15 +436,8 @@ class EndpointSubscriptionsController extends ChangeNotifier {
           activeProbeProgress = null;
           lastProbeErrorCode = null;
         }
-        if (onMutationApplied != null && gen == _generation && !_disposed) {
-          // The Engine has confirmed the mutation. Refreshing accounts,
-          // settings and scenes must not keep the control busy: on Android
-          // the control service may be stopping after a disconnected write.
-          _runMutationFollowUp();
-        }
-        if (onCatalogChanged != null && gen == _generation && !_disposed) {
-          await onCatalogChanged!();
-        }
+        _runFollowUp(gen, onMutationApplied);
+        _runFollowUp(gen, onCatalogChanged);
         return (ok: true, errorCode: null);
       } on Object catch (error) {
         final code = _errorCode(error);
@@ -568,12 +559,7 @@ class EndpointSubscriptionsController extends ChangeNotifier {
           'zero_trust_risk_acknowledged': zeroTrustRiskAcknowledged,
         });
         _acceptCatalog(reply, expectedGen: gen);
-        if (onMutationApplied != null && gen == _generation && !_disposed) {
-          // The Engine has confirmed the mutation. Refreshing accounts,
-          // settings and scenes must not keep the control busy: on Android
-          // the control service may be stopping after a disconnected write.
-          _runMutationFollowUp();
-        }
+        _runFollowUp(gen, onMutationApplied);
         return (
           applied: true,
           applyStatus: reply['apply_status'] as String?,
@@ -607,12 +593,7 @@ class EndpointSubscriptionsController extends ChangeNotifier {
           'operation_id': _newUuidV4(),
         });
         _acceptCatalog(reply, expectedGen: gen);
-        if (onMutationApplied != null && gen == _generation && !_disposed) {
-          // The Engine has confirmed the mutation. Refreshing accounts,
-          // settings and scenes must not keep the control busy: on Android
-          // the control service may be stopping after a disconnected write.
-          _runMutationFollowUp();
-        }
+        _runFollowUp(gen, onMutationApplied);
         return (
           applied: true,
           applyStatus: reply['apply_status'] as String?,
@@ -740,6 +721,18 @@ class EndpointSubscriptionsController extends ChangeNotifier {
     final beforeCancel = catalog;
     // Even if the request fails, this probe is no longer shown as running.
     _retireProbe(probeId);
+    final current = activeProbeProgress;
+    if (current != null && current.probeId == probeId) {
+      activeProbeProgress = EndpointProbeProgress(
+        probeId: probeId,
+        subscriptionId: current.subscriptionId,
+        state: EndpointProbeState.cancelled,
+        completed: current.completed,
+        total: current.total,
+        results: current.results,
+      );
+    }
+    _notify();
     try {
       final reply = await _dispatch(gen, <String, Object?>{
         'action': 'cancel_probe',
@@ -751,16 +744,6 @@ class EndpointSubscriptionsController extends ChangeNotifier {
     } on Object {
       // Cancellation is best-effort.
     } finally {
-      if (activeProbeProgress?.probeId == probeId) {
-        activeProbeProgress = EndpointProbeProgress(
-          probeId: probeId,
-          subscriptionId: activeProbeProgress!.subscriptionId,
-          state: EndpointProbeState.cancelled,
-          completed: activeProbeProgress!.completed,
-          total: activeProbeProgress!.total,
-          results: activeProbeProgress!.results,
-        );
-      }
       _notify();
     }
   }
@@ -775,10 +758,20 @@ class EndpointSubscriptionsController extends ChangeNotifier {
     }
     // A cancelled, failed-to-start or superseded probe cannot reappear.
     if (_retiredProbeIds.contains(progress.probeId)) return;
-    final activeId = activeProbeProgress?.probeId ?? catalog?.activeProbeId;
-    if (activeId != null && activeId != progress.probeId) {
-      // Ignore stale progress from a superseded probe unless we have none.
-      if (activeProbeProgress?.state == EndpointProbeState.running) return;
+    final activeId = runningProbeId;
+    if (activeId != null &&
+        (activeId != progress.probeId ||
+            runningProbeSubscriptionId != progress.subscriptionId)) {
+      return;
+    }
+    // Results are cumulative. An older running frame cannot replace a
+    // newer result, but a terminal frame must always stop the spinner.
+    final previous = activeProbeProgress;
+    if (previous != null &&
+        previous.probeId == progress.probeId &&
+        progress.state == EndpointProbeState.running &&
+        progress.completed < previous.completed) {
+      return;
     }
     final bucket = _probeResults.putIfAbsent(
       progress.subscriptionId,

@@ -133,6 +133,7 @@ internal class VpnControlClient(
     var clearAllAcknowledgedListener: ClearAllAcknowledgedListener? = null
 
     private val pendingSnapshots = mutableMapOf<Int, MethodChannel.Result>()
+    private val unsentSnapshotReads = mutableMapOf<Int, MethodChannel.Result>()
 
     private data class SettingsRequest(
         val json: String?,
@@ -964,7 +965,7 @@ internal class VpnControlClient(
     ): Boolean = currentReply(result) && (domain == null || version == (jobVersions[domain] ?: 0))
 
     private fun pendingLiveReads(): Boolean =
-        pendingSnapshots.values.any { it !is ServiceResult } ||
+        unsentSnapshotReads.isNotEmpty() || pendingSnapshots.values.any { it !is ServiceResult } ||
             pendingSettings.values.any { it.result !is ServiceResult } ||
             pendingEndpointSubscriptions.values.any { it.result !is ServiceResult } ||
             pendingDiagnosticProbes.isNotEmpty() || pendingTimeline != null || pendingLogs != null ||
@@ -1013,6 +1014,7 @@ internal class VpnControlClient(
             scheduler.cancel("clear-all-bind")
             sendClearAllData(result)
         }
+        flushSnapshotReads()
         flushSettings()
         flushEndpointSubscriptions()
         flushVpnGate()
@@ -1332,33 +1334,62 @@ internal class VpnControlClient(
             )
             return
         }
-        val service = endpoint
-        if (service == null) {
-            bind()
+        // A passive bind can still be connecting to an active VPN. Only a
+        // fresh absence check can establish an idle session for auto-connect.
+        if (endpoint == null) bind()
+        if (controlServiceAbsentNow()) {
             result.success(disconnectedSnapshot())
             reconcileBindings()
             return
         }
-
         val requestId = allocateRequestId()
-        pendingSnapshots[requestId] = result
-        if (!service.send(VoidlineVpnService.MSG_SNAPSHOT, requestId)) {
-            pendingSnapshots.remove(requestId)
-            endpoint = null
-            result.error(
-                "ENGINE_IPC_UNAVAILABLE",
-                "The Android VPN process could not receive the status request.",
-                null,
-            )
-            return
-        }
-
+        unsentSnapshotReads[requestId] = result
+        // Binding and the reply share one deadline. A sent read never moves
+        // back to the bind queue, even when the service is replaced.
         postDelayed(snapshotTimeoutMillis, snapshotTimeoutToken(requestId)) {
-            pendingSnapshots.remove(requestId)?.error(
+            val waiting = unsentSnapshotReads.remove(requestId)
+            if (waiting != null && controlServiceAbsentNow()) {
+                waiting.success(disconnectedSnapshot())
+                return@postDelayed
+            }
+            val expired = waiting ?: pendingSnapshots.remove(requestId) ?: return@postDelayed
+            expired.error(
                 "ENGINE_IPC_TIMEOUT",
                 "The Android VPN process did not reply in time.",
                 null,
             )
+        }
+        flushSnapshotReads()
+    }
+
+    private fun controlServiceAbsentNow(): Boolean =
+        endpoint == null && !bindings.createsService && runCatching(controlServiceProcessAbsent).getOrDefault(false)
+
+    private fun flushSnapshotReads() {
+        for (id in unsentSnapshotReads.keys.toList()) {
+            val service = endpoint ?: return
+            val result = unsentSnapshotReads.remove(id) ?: continue
+            pendingSnapshots[id] = result
+            if (!service.send(VoidlineVpnService.MSG_SNAPSHOT, id)) {
+                endpoint = null
+                scheduler.cancel(snapshotTimeoutToken(id))
+                pendingSnapshots.remove(id)?.error(
+                    "ENGINE_IPC_UNAVAILABLE",
+                    "The Android VPN process could not receive the status request.",
+                    null,
+                )
+                reconcileBindings()
+                return
+            }
+        }
+    }
+
+    private fun cancelUnsentSnapshotReads(code: String) {
+        val cancelled = unsentSnapshotReads.toMap()
+        unsentSnapshotReads.clear()
+        cancelled.forEach { (id, result) ->
+            scheduler.cancel(snapshotTimeoutToken(id))
+            result.error(code, "The pending status request was cancelled.", null)
         }
     }
 
@@ -1887,6 +1918,7 @@ internal class VpnControlClient(
                 inFlightClearAll.also { inFlightClearAll = null }
             }
         cancelPendingConnections("ENGINE_IPC_CLOSED")
+        cancelUnsentSnapshotReads("ENGINE_IPC_CLOSED")
         pendingVpnGate.forEach { (id, request) ->
             scheduler.cancel("vpn-gate-$id")
             request.result.error("VPN_GATE_UNAVAILABLE", "The catalogue service was closed.", null)
@@ -1995,6 +2027,7 @@ internal class VpnControlClient(
 
     fun resetAfterClear() {
         cancelPendingConnections()
+        cancelUnsentSnapshotReads("ENGINE_REQUEST_CANCELLED")
         cancelPendingLogs()
         pendingPerAppRevision = null
         val oldTimeline = pendingTimeline

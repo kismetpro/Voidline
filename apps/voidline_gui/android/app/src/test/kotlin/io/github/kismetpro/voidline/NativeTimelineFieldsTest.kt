@@ -130,16 +130,19 @@ class NativeTimelineFieldsTest {
                 NativeTimelineFields.decode(
                     """{"schema_version":1,"source":"runtime","availability":"observed","events":[
             {"sequence":1,"event_type":"candidate_rejected","candidate_id":7,"enrollment_round":0,
-             "endpoint":"private.example","failure":{"code":"ENDPOINT_PIN_MISMATCH","stage":"tls_handshake"}},
+             "endpoint":"private.example","failure":{"code":"ENDPOINT_PIN_MISMATCH","stage":"tls_handshake",
+             "sanitized_detail":"tor_helper_h2"}},
             {"sequence":2,"event_type":"pin_refresh_failed","failure":{"code":"ENDPOINT_PIN_REFRESH_FAILED",
              "stage":"socket_connect","cause_code":"H2_TCP_CONNECT_FAILED","cause_stage":"socket_connect","private_key":"secret"}},
-            {"sequence":3,"event_type":"candidate_rejected","candidate_id":"private.example","enrollment_round":99}
+            {"sequence":3,"event_type":"candidate_rejected","candidate_id":"private.example","enrollment_round":99,
+             "failure":{"code":"ENDPOINT_PIN_MISMATCH","stage":"tls_handshake","sanitized_detail":"tor_helper_h2_private.example"}}
             ],"metrics":{},"retained":true}""",
                 ),
             )
         val events = AndroidMaintenance.sanitizeConnectionTimeline(decoded).getJSONArray("events")
         assertEquals(7L, events.getJSONObject(0).getLong("candidate_id"))
         assertEquals(0L, events.getJSONObject(0).getLong("enrollment_round"))
+        assertEquals("tor_helper_h2", events.getJSONObject(0).getJSONObject("failure").getString("sanitized_detail"))
         assertEquals("H2_TCP_CONNECT_FAILED", events.getJSONObject(1).getJSONObject("failure").getString("cause_code"))
         assertFalse(events.getJSONObject(2).has("candidate_id"))
         assertFalse(events.getJSONObject(2).has("enrollment_round"))

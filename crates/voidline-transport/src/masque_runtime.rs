@@ -46,6 +46,13 @@ pub struct MasqueTunIo {
     quality: NetworkQualityTelemetry,
 }
 
+impl Drop for MasqueTunIo {
+    fn drop(&mut self) {
+        // Owned sends and packets staged in the mux can outlive this handle.
+        self.cancellation.cancel();
+    }
+}
+
 struct TunOutbound {
     packet: OutboundPacket,
     attachment: CancellationToken,
@@ -162,20 +169,26 @@ impl MasqueTunIo {
 
     pub async fn receive_packet(&mut self) -> Result<Bytes, TransportError> {
         loop {
+            if self.cancellation.is_cancelled() {
+                return Err(TransportError::TunnelClosed);
+            }
             if let Some(packet) = self.pending_incoming.pop_front() {
                 return Ok(packet);
             }
-            self.pending_incoming = self
-                .incoming
-                .recv()
-                .await
-                .ok_or(TransportError::TunnelClosed)?;
+            self.pending_incoming = tokio::select! {
+                biased;
+                _ = self.cancellation.cancelled() => return Err(TransportError::TunnelClosed),
+                batch = self.incoming.recv() => batch.ok_or(TransportError::TunnelClosed)?,
+            };
         }
     }
 
     /// Receives an already queued packet without waiting. This lets platform
     /// packet pumps publish a bounded batch under one kernel wakeup.
     pub fn try_receive_packet(&mut self) -> Result<Option<Bytes>, TransportError> {
+        if self.cancellation.is_cancelled() {
+            return Err(TransportError::TunnelClosed);
+        }
         if let Some(packet) = self.pending_incoming.pop_front() {
             return Ok(Some(packet));
         }
@@ -475,6 +488,7 @@ impl MasqueRuntime {
             return Err(TransportError::InvalidIdentity);
         }
         crate::encrypted_dns::validate_direct_dns_support(&profile.direct_dns)?;
+        crate::encrypted_dns::validate_warp_dns_support(profile)?;
         let credentials = match profile.proxy.listener_credentials() {
             Ok(credentials) => credentials,
             Err(error) => {
@@ -553,19 +567,24 @@ impl MasqueRuntime {
 
     pub(crate) async fn start_over_bound_tunnel(
         profile: &Profile,
-        tunnel: ManagedTunnelRuntime,
+        mut tunnel: ManagedTunnelRuntime,
         addresses: (Ipv4Addr, Ipv6Addr),
         protector: Arc<dyn SocketProtector>,
         policy: Arc<GeoDirectPolicy>,
         bound: Option<BoundFrontends>,
     ) -> Result<Self, TransportError> {
         // Embedded/chain networks never inherit the WARP listener policy.
-        if profile.mesh_inbound || policy.mesh_inbound {
-            return Err(TransportError::InvalidIdentity);
-        }
-        let bound = match bound {
-            Some(bound) => bound,
-            None => BoundFrontends::bind(profile)?,
+        let binding = if profile.mesh_inbound || policy.mesh_inbound {
+            Err(TransportError::InvalidIdentity)
+        } else {
+            bound.map_or_else(|| BoundFrontends::bind(profile), Ok)
+        };
+        let bound = match binding {
+            Ok(bound) => bound,
+            Err(error) => {
+                tunnel.shutdown().await;
+                return Err(error);
+            }
         };
         Self::start_bound(profile, tunnel, addresses, protector, policy, bound).await
     }
@@ -588,7 +607,7 @@ impl MasqueRuntime {
         let quality = monitor.network_quality_telemetry();
         let cancellation = CancellationToken::new();
         let gateway_policy = Arc::clone(&geo_policy);
-        let (mut stack, proxy_pipe) = PacketStack::start_detached(
+        let (mut stack, proxy_pipe) = match PacketStack::start_detached(
             profile,
             (assigned_ipv4, assigned_ipv6),
             &monitor,
@@ -596,7 +615,14 @@ impl MasqueRuntime {
             protector,
             geo_policy,
         )
-        .await?;
+        .await
+        {
+            Ok(stack) => stack,
+            Err(error) => {
+                tunnel.shutdown().await;
+                return Err(error);
+            }
+        };
         let internal_network =
             crate::InternalNetwork::for_stack(profile, &stack, assigned_ipv4, assigned_ipv6);
         let gateway_protector = Arc::clone(&stack.protector);
@@ -606,6 +632,7 @@ impl MasqueRuntime {
             gateway_protector,
             Arc::clone(&stack.counters),
             Some((stack.channel.clone(), (assigned_ipv4, assigned_ipv6))),
+            stack.subscribe_health(),
             stack.warp_dns.clone(),
             &cancellation,
             quality.clone(),
@@ -624,16 +651,39 @@ impl MasqueRuntime {
             incoming: direct_incoming,
         };
 
-        let socks5 = socks5_bound
+        // Frontend activation happens after the tunnel and packet stack have
+        // been created. A credential or listener error here must still join
+        // both runtimes before returning, otherwise a regional retry can race
+        // the failed attempt's transport driver and socket cleanup.
+        let mut socks5 = match socks5_bound
             .map(|bound| {
                 Socks5Frontend::activate(profile, assigned_ipv4, assigned_ipv6, &stack, bound)
             })
-            .transpose()?;
-        let http = http_bound
+            .transpose()
+        {
+            Ok(frontend) => frontend,
+            Err(error) => {
+                stack.shutdown().await;
+                tunnel.shutdown().await;
+                return Err(error);
+            }
+        };
+        let mut http = match http_bound
             .map(|bound| {
                 HttpProxyFrontend::activate(profile, assigned_ipv4, assigned_ipv6, &stack, bound)
             })
-            .transpose()?;
+            .transpose()
+        {
+            Ok(frontend) => frontend,
+            Err(error) => {
+                if let Some(mut frontend) = socks5.take() {
+                    frontend.shutdown().await;
+                }
+                stack.shutdown().await;
+                tunnel.shutdown().await;
+                return Err(error);
+            }
+        };
         let socks5_spec = socks5.as_ref().map(|frontend| {
             FrontendSpec::socks5(frontend.listeners(), profile, credentials.clone())
         });
@@ -650,15 +700,18 @@ impl MasqueRuntime {
             .collect();
 
         tokio::task::yield_now().await;
-        if let Some(message) = socks5.as_ref().and_then(Socks5Frontend::failure) {
+        if let Err(error) = check_frontends(socks5.as_ref(), http.as_ref()) {
+            // A sibling accept loop can still own its listener after cancellation.
+            cancellation.cancel();
+            if let Some(frontend) = socks5.as_mut() {
+                frontend.shutdown().await;
+            }
+            if let Some(frontend) = http.as_mut() {
+                frontend.shutdown().await;
+            }
             stack.shutdown().await;
             tunnel.shutdown().await;
-            return Err(TransportError::Socks5(message));
-        }
-        if let Some(message) = http.as_ref().and_then(HttpProxyFrontend::failure) {
-            stack.shutdown().await;
-            tunnel.shutdown().await;
-            return Err(TransportError::HttpProxy(message));
+            return Err(error);
         }
 
         let raw_outgoing_metrics = quality.register_queue(
@@ -856,13 +909,7 @@ impl MasqueRuntime {
 
         self.refresh_listeners();
         tokio::task::yield_now().await;
-        if let Some(message) = self.socks5.as_ref().and_then(Socks5Frontend::failure) {
-            return Err(TransportError::Socks5(message));
-        }
-        if let Some(message) = self.http.as_ref().and_then(HttpProxyFrontend::failure) {
-            return Err(TransportError::HttpProxy(message));
-        }
-        Ok(())
+        check_frontends(self.socks5.as_ref(), self.http.as_ref())
     }
 
     fn refresh_listeners(&mut self) {
@@ -1660,6 +1707,19 @@ fn record_tun_sink_drop(dropped: usize, batches: &mut u64, packets: &mut u64) {
     }
 }
 
+fn check_frontends(
+    socks5: Option<&Socks5Frontend>,
+    http: Option<&HttpProxyFrontend>,
+) -> Result<(), TransportError> {
+    if let Some(message) = socks5.and_then(Socks5Frontend::failure) {
+        return Err(TransportError::Socks5(message));
+    }
+    if let Some(message) = http.and_then(HttpProxyFrontend::failure) {
+        return Err(TransportError::HttpProxy(message));
+    }
+    Ok(())
+}
+
 pub(crate) fn listeners_overlap(active: &[SocketAddr], wanted: &[SocketAddr]) -> bool {
     let active: HashSet<SocketAddr> = active.iter().copied().collect();
     wanted.iter().any(|address| active.contains(address))
@@ -2410,6 +2470,49 @@ mod tests {
         let admitted = outgoing.try_recv().unwrap();
         assert!(admitted.attachment.is_cancelled());
         assert!(outgoing.try_recv().is_err());
+    }
+
+    #[tokio::test]
+    async fn dropping_tun_cancels_staged_packets_and_owned_sends() {
+        let (io, mut outgoing, _incoming) = test_tun_io(1, 1);
+        let mut send = std::pin::pin!(io.start_send_batch(mutable_udp_packets(3000..3003)));
+        assert!(poll_once(send.as_mut()).await.is_pending());
+        drop(io);
+        assert!(matches!(
+            poll_once(send.as_mut()).await,
+            std::task::Poll::Ready(Err(TransportError::TunnelClosed))
+        ));
+        assert!(outgoing.try_recv().unwrap().attachment.is_cancelled());
+        assert!(outgoing.try_recv().is_err());
+    }
+
+    #[tokio::test]
+    async fn cancelled_tun_stops_waiting_and_rejects_buffered_packets() {
+        let (mut io, _outgoing, _incoming) = test_tun_io(1, 1);
+        let cancellation = io.cancellation.clone();
+        let mut waiting = std::pin::pin!(io.receive_packet());
+        assert!(poll_once(waiting.as_mut()).await.is_pending());
+        cancellation.cancel();
+        assert!(matches!(
+            poll_once(waiting.as_mut()).await,
+            std::task::Poll::Ready(Err(TransportError::TunnelClosed))
+        ));
+
+        let (mut io, _outgoing, incoming) = test_tun_io(1, 2);
+        let mut batch = PacketBatch::single(mux_udp_packet(3000));
+        batch.push_back(mux_udp_packet(3001)).unwrap();
+        let bytes = batch.bytes();
+        incoming.try_send(batch, bytes).unwrap();
+        assert_eq!(io.receive_packet().await.unwrap(), mux_udp_packet(3000));
+        io.cancellation.cancel();
+        assert!(matches!(
+            io.try_receive_packet(),
+            Err(TransportError::TunnelClosed)
+        ));
+        assert!(matches!(
+            io.receive_packet().await,
+            Err(TransportError::TunnelClosed)
+        ));
     }
 
     #[tokio::test]

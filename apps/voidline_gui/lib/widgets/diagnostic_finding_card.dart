@@ -65,7 +65,7 @@ class DiagnosticFindingCard extends StatelessWidget {
                   children: <Widget>[
                     Expanded(
                       child: Text(
-                        diagnosticFailureTitle(strings, failure.code),
+                        diagnosticFailureSummary(strings, failure),
                         style: theme.textTheme.titleSmall,
                       ),
                     ),
@@ -179,6 +179,7 @@ class DiagnosticFindingCard extends StatelessWidget {
     final parts = <String>[
       'code=${failure.code}',
       'stage=${failure.stage}',
+      if (failure.pinFailureCause case final cause?) 'cause_code=$cause',
       if (failure.transport != null) 'transport=${failure.transport}',
       if (failure.addressFamily != null) 'family=${failure.addressFamily}',
       'retryable=${failure.retryable}',

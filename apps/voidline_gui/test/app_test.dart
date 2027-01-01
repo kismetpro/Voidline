@@ -3045,6 +3045,40 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  test('startup isolates preferences stored with the wrong type', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'onboarding_complete': 'true',
+      'onboarding_terms_accepted': 1,
+      'onboarding_step': '3',
+      'onboarding_profile_id': false,
+      'tor_warmup_enabled': false,
+      'update_checks_enabled': false,
+      'dynamic_color_enabled': 'invalid',
+      'exit_region_setup_complete': 'invalid',
+      'exit_region_recent': 1,
+      'profiles_v1': 42,
+      'theme': 1,
+      'locale': 'simplifiedChinese',
+    });
+    final controller = AppController(FakeEngineClient());
+    addTearDown(controller.dispose);
+    await controller.initialize();
+    expect(controller.initialized, isTrue);
+    expect(controller.onboardingComplete, isFalse);
+    expect(controller.onboardingTermsAccepted, isFalse);
+    expect(controller.onboardingStep, 0);
+    expect(controller.torWarmupEnabled, isFalse);
+    expect(controller.updateChecksEnabled, isFalse);
+    expect(controller.dynamicColorEnabled, isTrue);
+    expect(controller.themePreference, ThemePreference.system);
+    expect(controller.localePreference, LocalePreference.simplifiedChinese);
+    expect(controller.regionSetupComplete, isFalse);
+    expect(controller.recentRegions, isEmpty);
+    final preferences = await SharedPreferences.getInstance();
+    expect(preferences.getString('profiles_v1_corrupt_backup'), '42');
+    expect(preferences.containsKey('profiles_v1'), isFalse);
+  });
+
   test('corrupt profile data is backed up and reset safely', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{
       'profiles_v1': '{"schema_version":1,"profiles":"broken"}',

@@ -3155,11 +3155,17 @@ class EngineSnapshot {
         chainError == null) {
       return null;
     }
-    return '${errorCode ?? ''}\u0000${message ?? ''}\u0000${failure?.sanitizedDetail ?? ''}\u0000${chainError ?? ''}';
+    final cause = failure?.code == errorCode ? failure?.pinFailureCause : null;
+    return '${errorCode ?? ''}\u0000${message ?? ''}\u0000${failure?.sanitizedDetail ?? ''}\u0000${chainError ?? ''}\u0000${cause ?? ''}';
   }
 
   bool get needsDisconnectCleanup =>
       phase == ConnectionPhase.error && isDisconnectCleanupError(errorCode);
+
+  /// Forwarding can stop before the platform finishes restoring its state.
+  bool get awaitingDisconnectCleanup =>
+      phase == ConnectionPhase.disconnecting ||
+      (phase == ConnectionPhase.disconnected && pendingCleanup);
 
   static bool isDisconnectCleanupError(String? code) =>
       code == 'DISCONNECT_CLEANUP_FAILED' ||

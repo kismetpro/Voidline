@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -139,6 +141,32 @@ void main() {
       );
     }
   }
+
+  testWidgets(
+    'a read started before a lost save reply cannot replace receipt lookup',
+    (tester) async {
+      final old = Completer<NetworkSettingsState>();
+      final engine = _ReceiptEngine()..queryResponse = old;
+      final controller = NetworkSettingsController(engine)..supported = true;
+      addTearDown(controller.dispose);
+      final reading = controller.refresh();
+      final saving = controller.save(invalid, _endpointFields);
+      await tester.pump();
+      expect(engine.queries, 1);
+      expect(engine.receipts, hasLength(1));
+      engine.queryResponse = null;
+      old.complete(
+        NetworkSettingsState(sourceEpoch: engine.settingsEpoch, sequence: 0),
+      );
+      await reading;
+      expect(await saving, isTrue);
+      await controller.flushed;
+      expect(controller.state?.operationId, engine.receipts.single);
+      expect(controller.unconfirmed, isFalse);
+      expect(engine.queries, 2);
+      expect(engine.submitted, hasLength(1));
+    },
+  );
 
   testWidgets(
     'readback of receipts confirms a lost reply without another save',

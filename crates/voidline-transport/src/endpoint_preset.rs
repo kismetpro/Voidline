@@ -7,6 +7,7 @@ use voidline_core::{
     EndpointPresetTier, IdentityProvider, IpPolicy, Profile, Transport, TransportPolicy,
 };
 
+use crate::endpoint_race::{CandidateGrant, RaceConnection, finish_generation};
 use crate::h2::{MasqueTlsIdentity, TransportError};
 use crate::socket::SocketProtector;
 
@@ -52,7 +53,7 @@ pub(crate) struct ResolvedPreset {
     pub(crate) generation: u64,
 }
 
-fn protection_error(reason: String) -> TransportError {
+pub(crate) fn protection_error(reason: String) -> TransportError {
     // The Agent can observe a physical change before the local network watch
     // catches up. Its exact-generation refusal is sufficient evidence to retry.
     let token = reason
@@ -65,12 +66,36 @@ fn protection_error(reason: String) -> TransportError {
     }
 }
 
+/// Both preset and subscription DNS use the physical-network resolver. Keep
+/// denials terminal, but discard ordinary errors and timeouts from old paths.
+pub(crate) fn finish_resolution(
+    result: Result<Result<Vec<SocketAddr>, String>, tokio::time::error::Elapsed>,
+    protector: &dyn SocketProtector,
+    expected: Option<u64>,
+    timeout_message: &'static str,
+) -> Result<Vec<SocketAddr>, TransportError> {
+    match result {
+        Ok(Err(reason))
+            if reason.starts_with("preset_dns_protection:")
+                || reason == crate::socket::STALE_GENERATION_REASON =>
+        {
+            Err(protection_error(reason))
+        }
+        _ if protector.network_generation() != expected => {
+            Err(TransportError::UnderlyingNetworkChanged)
+        }
+        Ok(result) => result.map_err(TransportError::Dns),
+        Err(_) => Err(TransportError::Dns(timeout_message.into())),
+    }
+}
+
 /// Revocation runs before resolution as well as before fallback. A previous
 /// connection's records can never become candidates for this attempt.
 pub(crate) async fn resolve(
     profile: &Profile,
     identity: &MasqueTlsIdentity,
     protector: &Arc<dyn SocketProtector>,
+    grant: &mut CandidateGrant,
 ) -> Result<ResolvedPreset, TransportError> {
     let region = profile
         .endpoint
@@ -82,11 +107,15 @@ pub(crate) async fn resolve(
         return Err(TransportError::UnsupportedOperatingMode);
     }
     let host = region.hostname(tier(identity)?);
-    let generation = protector.network_generation().unwrap_or_default();
+    let expected = protector.network_generation();
+    let generation = expected.unwrap_or_default();
     protector
         .authorize_endpoint_preset_candidates(host, &[], generation)
         .await
         .map_err(protection_error)?;
+    if protector.network_generation() != expected {
+        return Err(TransportError::UnderlyingNetworkChanged);
+    }
     let family_hint = SocketAddr::new(
         std::net::Ipv6Addr::UNSPECIFIED.into(),
         profile.endpoint.port,
@@ -101,27 +130,20 @@ pub(crate) async fn resolve(
         protector.resolve_endpoint_preset(host, profile.endpoint.port, generation),
     )
     .await;
-    if protector.network_generation().unwrap_or_default() != generation {
-        return Err(TransportError::UnderlyingNetworkChanged);
-    }
     let candidates = canonical_candidates(
-        result
-            .map_err(|_| TransportError::Dns("endpoint preset DNS timed out".into()))?
-            .map_err(|reason| {
-                if reason == crate::socket::STALE_GENERATION_REASON
-                    || reason.starts_with("preset_dns_protection:")
-                {
-                    protection_error(reason)
-                } else {
-                    TransportError::Dns(reason)
-                }
-            })?,
+        finish_resolution(
+            result,
+            protector.as_ref(),
+            expected,
+            "endpoint preset DNS timed out",
+        )?,
         profile.endpoint.port,
     );
-    protector
-        .authorize_endpoint_preset_candidates(host, &candidates, generation)
-        .await
-        .map_err(protection_error)?;
+    *grant = CandidateGrant::Preset(host, expected);
+    grant.publish(protector.as_ref(), &candidates).await?;
+    if protector.network_generation() != expected {
+        return Err(TransportError::UnderlyingNetworkChanged);
+    }
     if candidates.is_empty() {
         return Err(TransportError::Dns(
             "endpoint preset returned no usable AAAA records".into(),
@@ -143,7 +165,6 @@ pub(crate) fn protocols(policy: TransportPolicy) -> &'static [Transport] {
 
 pub(crate) fn may_fallback(profile: &Profile, error: &TransportError) -> bool {
     profile.ip_policy == IpPolicy::PreferIpv6
-        && !matches!(error, TransportError::UnderlyingNetworkChanged)
         && crate::recovery_policy::RecoveryDecision::may_try_another_candidate(error)
 }
 
@@ -157,7 +178,7 @@ pub(crate) async fn connect<T, F, Fut>(
     attempt: F,
 ) -> Result<T, TransportError>
 where
-    T: crate::endpoint_race::RaceConnection,
+    T: RaceConnection,
     F: FnMut(Vec<SocketAddr>, u64) -> Fut,
     Fut: std::future::Future<Output = Result<T, TransportError>>,
 {
@@ -166,7 +187,7 @@ where
         identity,
         protector,
         telemetry,
-        &tokio_util::sync::CancellationToken::new(),
+        &telemetry.startup_cancellation(),
         attempt,
     )
     .await
@@ -181,35 +202,54 @@ pub(crate) async fn connect_cancellable<T, F, Fut>(
     mut attempt: F,
 ) -> Result<T, TransportError>
 where
-    T: crate::endpoint_race::RaceConnection,
+    T: RaceConnection,
     F: FnMut(Vec<SocketAddr>, u64) -> Fut,
     Fut: std::future::Future<Output = Result<T, TransportError>>,
 {
-    let generation = protector.network_generation().unwrap_or_default();
+    let expected = protector.network_generation();
+    let mut grant = CandidateGrant::None;
     let resolved = tokio::select! {
         biased;
-        _ = cancellation.cancelled() => return Err(TransportError::UnderlyingNetworkChanged),
-        result = resolve(profile, identity, protector) => result,
+        _ = telemetry.startup_cancelled() => Err(TransportError::TunnelClosed),
+        _ = cancellation.cancelled() => Err(TransportError::UnderlyingNetworkChanged),
+        result = resolve(profile, identity, protector, &mut grant) => result,
+    };
+    let interrupted = || {
+        if telemetry.startup_is_cancelled() {
+            Err(TransportError::TunnelClosed)
+        } else if cancellation.is_cancelled() || protector.network_generation() != expected {
+            Err(TransportError::UnderlyingNetworkChanged)
+        } else {
+            Ok(())
+        }
+    };
+    let finish = |result: Result<T, TransportError>| async {
+        let connection = finish_generation(result, protector.as_ref(), expected).await?;
+        if let Err(error) = interrupted() {
+            connection.shutdown().await;
+            return Err(error);
+        }
+        Ok(connection)
     };
     let error = match resolved {
-        Ok(resolved) => match attempt(resolved.candidates, resolved.generation).await {
-            Ok(connection) => {
-                if protector.network_generation().unwrap_or_default() != generation {
-                    connection.shutdown().await;
-                    return Err(TransportError::UnderlyingNetworkChanged);
+        Ok(resolved) => match interrupted() {
+            Ok(()) => {
+                let result = attempt(resolved.candidates, resolved.generation).await;
+                match finish(result).await {
+                    Ok(connection) => return Ok(connection),
+                    Err(error) => error,
                 }
-                return Ok(connection);
             }
             Err(error) => error,
         },
         Err(error) => error,
     };
-    if protector.network_generation().unwrap_or_default() != generation {
-        return Err(TransportError::UnderlyingNetworkChanged);
-    }
+    // Retire the IPv6 batch before fallback, pin refresh or cancellation.
+    let error = grant.finish_failure(protector.as_ref(), error).await;
     if !may_fallback(profile, &error) {
         return Err(error);
     }
+    interrupted()?;
     telemetry.increment_fallback();
     telemetry.record(
         crate::ConnectionEventType::FallbackStarted,
@@ -218,12 +258,12 @@ where
         None,
         Some(error.failure(None, Some(voidline_core::AddressFamily::Ipv6))),
     );
-    let connection = attempt(vec![profile.endpoint.ipv4_socket()], generation).await?;
-    if protector.network_generation().unwrap_or_default() != generation {
-        connection.shutdown().await;
-        return Err(TransportError::UnderlyingNetworkChanged);
-    }
-    Ok(connection)
+    let result = attempt(
+        vec![profile.endpoint.ipv4_socket()],
+        expected.unwrap_or_default(),
+    )
+    .await;
+    finish(result).await
 }
 
 pub(crate) fn for_generation(
@@ -296,6 +336,9 @@ impl SocketProtector for PresetGenerationProtector {
     }
     fn network_generation(&self) -> Option<u64> {
         self.inner.network_generation()
+    }
+    fn subscribe_network_generation(&self) -> Option<tokio::sync::watch::Receiver<()>> {
+        self.inner.subscribe_network_generation()
     }
     async fn resolve_endpoint_hostname(
         &self,

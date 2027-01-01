@@ -614,6 +614,7 @@ class DesktopEngineClient
   Future<void> _requestTail = Future<void>.value();
   int _connectionIntent = 0;
   bool _continuousConnection = false;
+  int _capabilityEvents = 0;
   bool _desktopPerAppEnabled = false;
   bool _desktopSessionsEnabled = false;
   DesktopPerAppStatus? _perAppStatus;
@@ -622,10 +623,21 @@ class DesktopEngineClient
   int _sessionRevocations = 0;
   String? _desktopPerAppRevision;
   String? _lastObservedErrorSignature;
+  int _snapshotObservation = 0;
   int _nonErrorObservationEpoch = 0;
+
+  // The mutation may already have committed. Only a readback can resolve it.
+  static const _ambiguousReplyCodes = {
+    'ENGINE_REQUEST_TIMEOUT',
+    'ENGINE_IPC_UNAVAILABLE',
+    'ENGINE_IPC_TRUNCATED',
+    'ENGINE_IPC_INVALID_RESPONSE',
+    'ENGINE_IPC_REQUEST_MISMATCH',
+  };
 
   void _observeSnapshot(EngineSnapshot? snapshot) {
     if (snapshot == null) return;
+    _snapshotObservation++;
     if (snapshot.phase != ConnectionPhase.error) {
       _nonErrorObservationEpoch += 1;
     }
@@ -653,6 +665,8 @@ class DesktopEngineClient
           try {
             final event = _codec.decodeEvent(value);
             if (event.capabilities case final caps?) {
+              _capabilityEvents++;
+              _continuousConnection = caps.continuousConnection;
               if (!caps.desktopPerAppSessions || !caps.supportsDesktopPerApp) {
                 _sessionRevocations++;
                 _desktopSessionsEnabled = false;
@@ -1153,16 +1167,15 @@ class DesktopEngineClient
     bool background = false,
   }) {
     final intent = ++_connectionIntent;
-    return _serialized(() async {
+    return _serialized(() {
       final payload = ControlPayloadWriter()..string(1, profile.id);
       if (_continuousConnection) payload.boolean(2, true);
       if (background) payload.boolean(3, true);
-      final response = await _connectionRequest(
+      return _connectionRequest(
         12,
         payload.takeBytes(),
         connectionIntent: intent,
       );
-      return response.snapshot ?? const EngineSnapshot();
     });
   }
 
@@ -1186,21 +1199,21 @@ class DesktopEngineClient
   @override
   Future<EngineSnapshot> retry() {
     final intent = ++_connectionIntent;
-    return _serialized(() async {
+    return _serialized(() {
       final payload = ControlPayloadWriter();
       if (_continuousConnection) payload.boolean(1, true);
-      final response = await _connectionRequest(
+      return _connectionRequest(
         14,
         payload.takeBytes(),
         connectionIntent: intent,
       );
-      return response.snapshot ?? const EngineSnapshot();
     });
   }
 
   @override
   Future<EngineSnapshot> snapshot() {
     return _serialized(() async {
+      final observation = _snapshotObservation;
       final response = await _request(10, Uint8List(0));
       final snapshot = response.snapshot;
       if (snapshot == null) {
@@ -1211,7 +1224,9 @@ class DesktopEngineClient
           'The Engine did not return a status snapshot.',
         );
       }
-      _observeSnapshot(snapshot);
+      // A priority Disconnect or a newer event can overtake this read. Keep
+      // that observation as the baseline for the next Retry.
+      if (observation == _snapshotObservation) _observeSnapshot(snapshot);
       return snapshot;
     });
   }
@@ -1569,12 +1584,7 @@ class DesktopEngineClient
         try {
           await _request(22, payload.takeBytes());
         } on EngineException catch (error) {
-          if (!confirmed ||
-              !const {
-                'ENGINE_REQUEST_TIMEOUT',
-                'ENGINE_IPC_UNAVAILABLE',
-                'ENGINE_IPC_INVALID_RESPONSE',
-              }.contains(error.code)) {
+          if (!confirmed || !_ambiguousReplyCodes.contains(error.code)) {
             rethrow;
           }
           // An old Engine sees confirmed=false. A new Engine waits for this
@@ -1605,7 +1615,7 @@ class DesktopEngineClient
     await _request(15, request.takeBytes());
   }
 
-  Future<ControlResponse> _connectionRequest(
+  Future<EngineSnapshot> _connectionRequest(
     int payloadField,
     Uint8List payload, {
     required int connectionIntent,
@@ -1618,22 +1628,32 @@ class DesktopEngineClient
         payload,
         connectionIntent: connectionIntent,
       );
-      _observeSnapshot(response.snapshot);
-      return response;
-    } on EngineException catch (error) {
-      if (!_continuousConnection || error.code != 'ENGINE_REQUEST_TIMEOUT') {
-        rethrow;
+      _checkConnectionIntent(connectionIntent);
+      final snapshot = response.snapshot;
+      if (snapshot == null) {
+        throw const EngineException(
+          'ENGINE_IPC_INVALID_RESPONSE',
+          'The Engine did not return a connection snapshot.',
+        );
       }
+      _observeSnapshot(snapshot);
+      return snapshot;
+    } on EngineException catch (error) {
+      _checkConnectionIntent(connectionIntent);
+      // The command may have committed before the reply was lost. Only read
+      // status here, without replaying Connect or Retry on either protocol.
+      if (!_ambiguousReplyCodes.contains(error.code)) rethrow;
       final observed = await _request(
         10,
         Uint8List(0),
         connectionIntent: connectionIntent,
       );
+      _checkConnectionIntent(connectionIntent);
       final snapshot = observed.snapshot;
       _observeSnapshot(snapshot);
       if (snapshot != null &&
           (snapshot.isTransitional || snapshot.isConnected)) {
-        return observed;
+        return snapshot;
       }
       if (snapshot != null && snapshot.phase == ConnectionPhase.error) {
         final observedSignature = snapshot.connectionErrorKey;
@@ -1641,7 +1661,7 @@ class DesktopEngineClient
             (_isAuthoritativeRecoveryError(snapshot.errorCode) ||
                 observedSignature != previousErrorSignature ||
                 _nonErrorObservationEpoch != previousObservationEpoch)) {
-          return observed;
+          return snapshot;
         }
       }
       rethrow;
@@ -1655,6 +1675,7 @@ class DesktopEngineClient
     Duration? timeout,
   }) async {
     _checkConnectionIntent(connectionIntent);
+    final capabilityEvents = _capabilityEvents;
     if (_transport.isDisposed) {
       throw const EngineException(
         'ENGINE_CLOSED',
@@ -1718,7 +1739,9 @@ class DesktopEngineClient
             requestId,
             requireEmptyAck: payloadField == 22,
           );
-          if (response.capabilities != null) {
+          if (payloadField == 24 &&
+              capabilityEvents == _capabilityEvents &&
+              response.capabilities != null) {
             _continuousConnection = response.capabilities!.continuousConnection;
           }
           return response;

@@ -63,9 +63,12 @@ impl ExitCheck {
     }
 
     /// Called by the pump whenever a path starts to carry traffic.
-    pub(crate) fn carry(&self) -> u64 {
+    pub(crate) fn carry(&self, telemetry: &ConnectionTelemetry) -> u64 {
         let mut current = 0;
         self.carrier.send_modify(|carrier| {
+            // Exclude reports for the previous path while clearing its exit.
+            // The new lookup cannot start until this update is published.
+            telemetry.set_region_exit(None);
             *carrier += 1;
             current = *carrier;
         });
@@ -98,7 +101,10 @@ impl ExitCheck {
             if carrier < helpers.first_carrier {
                 return;
             }
-            if let Some(helper) = helpers.current.take() {
+            // A late rejection can arrive after this same session migrated.
+            // A verified path clears the exclusions, but a later migration
+            // still needs the original helper if its country is wrong.
+            if let Some(helper) = helpers.current.clone() {
                 helpers.wrong.insert(helper);
             }
         }
@@ -235,9 +241,10 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_wrong_exit_replaces_only_its_own_carrier_and_excludes_its_helper() {
         let check = ExitCheck::default();
+        let telemetry = ConnectionTelemetry::default();
         check.admitted(Some("first".into()));
-        let first = check.carry();
-        let second = check.carry();
+        let first = check.carry(&telemetry);
+        let second = check.carry(&telemetry);
         assert_ne!(first, second);
         check.reject(first);
         // A late answer about an older path leaves the running one alone.
@@ -248,9 +255,14 @@ mod tests {
         );
         check.rejected(first).await;
         assert_eq!(check.wrong(), HashSet::from(["first".to_owned()]));
+        check.report(second, &telemetry, Some("JP".into()));
+        assert!(check.wrong().is_empty());
+        let migrated = check.carry(&telemetry);
+        check.reject(migrated);
+        assert_eq!(check.wrong(), HashSet::from(["first".to_owned()]));
         check.admitted(Some("second".into()));
-        let next = check.carry();
-        check.report(next, &ConnectionTelemetry::default(), Some("JP".into()));
+        let next = check.carry(&telemetry);
+        check.report(next, &telemetry, Some("JP".into()));
         assert!(check.wrong().is_empty());
     }
 
@@ -260,7 +272,7 @@ mod tests {
         let telemetry = ConnectionTelemetry::default();
         check.reject_helper("excluded");
         check.admitted(Some("old".into()));
-        let old = check.carry();
+        let old = check.carry(&telemetry);
 
         let expires = Instant::now() + ROUND_LIMIT;
         telemetry.begin_region_round(Some("JP"), 1, MAX_NODES, expires, Vec::new());
@@ -272,20 +284,29 @@ mod tests {
         assert_eq!(check.wrong(), HashSet::from(["excluded".to_owned()]));
         assert_eq!(telemetry.region_progress().unwrap().verified_country, "");
 
-        let new = check.carry();
+        let new = check.carry(&telemetry);
         check.reject(old);
         check.reject(new);
         assert!(check.wrong().contains("replacement"));
         assert_eq!(*check.rejected.borrow(), new);
 
         check.admitted(Some("last".into()));
-        let first_path = check.carry();
-        let migrated = check.carry();
+        let first_path = check.carry(&telemetry);
+        let migrated = check.carry(&telemetry);
         check.report(first_path, &telemetry, Some("JP".into()));
         assert!(check.wrong().contains("replacement"));
         check.report(migrated, &telemetry, Some("JP".into()));
         check.report(first_path, &telemetry, None);
         assert!(check.wrong().is_empty());
+        assert_eq!(telemetry.region_progress().unwrap().verified_country, "JP");
+
+        let next = check.carry(&telemetry);
+        check.report(migrated, &telemetry, Some("JP".into()));
+        let pending = telemetry.region_progress().unwrap();
+        assert!(pending.verified_country.is_empty());
+        assert_eq!(pending.source, "proton");
+        assert!(!pending.searching);
+        check.report(next, &telemetry, Some("JP".into()));
         assert_eq!(telemetry.region_progress().unwrap().verified_country, "JP");
     }
 
@@ -439,7 +460,7 @@ mod tests {
                 .begin_region_round(Some("JP"), 0, MAX_NODES, expires, Vec::new());
             self.check().admitted(Some(helper.into()));
             self.telemetry.finish_region_round(Some("proton"));
-            self.check().carry()
+            self.check().carry(&self.telemetry)
         }
 
         fn exit(&self) -> String {
@@ -489,15 +510,18 @@ mod tests {
                 .is_err()
         );
         // The next path, for example after a network change, is asked again.
-        session.check().carry();
+        session.check().carry(&session.telemetry);
         session.leaves_in("JP").await;
     }
 
-    #[tokio::test]
-    async fn the_reported_exit_follows_reconnects_until_the_session_ends() {
-        let cancel = CancellationToken::new();
-        let (network, client_tls, _asked, health) = network(vec![US, JP], cancel.clone());
-        let (exits, mut reported) = tokio::sync::mpsc::unbounded_channel();
+    fn follow_exits(
+        network: InternalNetwork,
+        client_tls: rustls::ClientConfig,
+    ) -> (
+        tokio::sync::mpsc::UnboundedReceiver<String>,
+        tokio::task::JoinHandle<()>,
+    ) {
+        let (exits, reported) = tokio::sync::mpsc::unbounded_channel();
         let follow = tokio::spawn(crate::internal_network::FIXTURE_HTTPS_TLS.scope(
             client_tls,
             async move {
@@ -510,6 +534,14 @@ mod tests {
                     .await;
             },
         ));
+        (reported, follow)
+    }
+
+    #[tokio::test]
+    async fn the_reported_exit_follows_reconnects_until_the_session_ends() {
+        let cancel = CancellationToken::new();
+        let (network, client_tls, _asked, health) = network(vec![US, JP], cancel.clone());
+        let (mut reported, follow) = follow_exits(network, client_tls);
         assert_eq!(reported.recv().await.as_deref(), Some("US"));
         // Another status of the same connection changes nothing.
         health.send_replace(connected(0));
@@ -518,6 +550,35 @@ mod tests {
         cancel.cancel();
         follow.await.unwrap();
         assert!(reported.recv().await.is_none());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn exit_probes_follow_h3_migration_without_a_reconnect() {
+        let cancel = CancellationToken::new();
+        let (network, client_tls, asked, health) = network(vec![US, JP, US], cancel.clone());
+        let path = crate::netstack::ActiveNetworkPath::default();
+        path.activate(Some(1));
+        let (mut reported, follow) = follow_exits(network.with_test_path(path.clone()), client_tls);
+        assert_eq!(reported.recv().await.as_deref(), Some("US"));
+        path.activate(Some(1));
+        health.send_replace(connected(0));
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        assert_eq!(*asked.borrow(), 1);
+        // Rebind pauses forwarding before publishing the new generation.
+        path.deactivate();
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        assert_eq!(*asked.borrow(), 1);
+        // A subsequent make-before-break migration replaces the active path directly.
+        for (generation, country) in [(2, "JP"), (3, "US")] {
+            path.activate(Some(generation));
+            let exit = tokio::time::timeout(Duration::from_secs(5), reported.recv())
+                .await
+                .unwrap();
+            assert_eq!(exit.as_deref(), Some(country));
+        }
+        assert_eq!(health.borrow().reconnect_count(), 0);
+        cancel.cancel();
+        follow.await.unwrap();
     }
 
     #[tokio::test]

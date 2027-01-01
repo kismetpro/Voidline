@@ -3,12 +3,27 @@ use crate::l4::{BufferBudget, L4Client, L4Metrics};
 use crate::netstack::RuntimeHealth;
 use crate::tcp::{DialError, FlowClass, TcpDialer, TcpStream, TcpTarget};
 use async_trait::async_trait;
-use std::sync::Arc;
-use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex};
 use tokio::sync::watch;
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 use voidline_core::vpngate::{GateFailure, GateStatus};
+
+/// The health watcher may not have run yet when a new stream arrives.
+/// Check the exact WARP session that completed the exit handshake.
+#[derive(Default)]
+pub(crate) struct ExitVerification(Mutex<Option<u64>>);
+
+impl ExitVerification {
+    pub(crate) fn current(&self, network: &crate::InternalNetwork) -> Option<u64> {
+        let verified = (*self.0.lock().unwrap_or_else(|e| e.into_inner()))?;
+        (network.control_generation() == Some(verified)).then_some(verified)
+    }
+
+    pub(crate) fn set(&self, generation: Option<u64>) {
+        *self.0.lock().unwrap_or_else(|e| e.into_inner()) = generation;
+    }
+}
 
 #[derive(Clone)]
 pub(crate) enum FinalExit {
@@ -31,14 +46,14 @@ impl FinalExit {
     }
     pub(crate) fn is_verified(&self) -> bool {
         match self {
-            Self::Proxy(p) => p.verified.load(Ordering::Acquire),
-            Self::Tor(p) => p.verified.load(Ordering::Acquire),
+            Self::Proxy(p) => p.verified.current(&p.network).is_some(),
+            Self::Tor(p) => p.verified.current(&p.network).is_some(),
         }
     }
-    pub(crate) fn set_verified(&self, value: bool) {
+    pub(crate) fn invalidate(&self) {
         match self {
-            Self::Proxy(p) => p.verified.store(value, Ordering::Release),
-            Self::Tor(p) => p.verified.store(value, Ordering::Release),
+            Self::Proxy(p) => p.verified.set(None),
+            Self::Tor(p) => p.verified.set(None),
         }
     }
     pub(crate) fn fail(&self, failure: GateFailure) {
@@ -53,10 +68,10 @@ impl FinalExit {
             Self::Tor(p) => p.verify(deadline).await,
         }
     }
-    pub(crate) fn is_ready(&self) -> bool {
+    fn pool_generation(&self) -> Option<u64> {
         match self {
-            Self::Proxy(p) => p.is_ready(),
-            Self::Tor(p) => p.is_ready(),
+            Self::Proxy(p) => p.pool_generation(),
+            Self::Tor(p) => p.pool_generation(),
         }
     }
     pub(crate) fn session_generation(&self) -> Option<u64> {
@@ -120,7 +135,7 @@ impl StreamClient {
             c.cancellation.cancel();
         }
         if let Some(c) = &self.tor {
-            c.cancellation.cancel();
+            c.cancel();
         }
     }
     pub(crate) async fn shutdown(&self) {
@@ -133,8 +148,16 @@ impl StreamClient {
 #[async_trait]
 impl TcpDialer for StreamClient {
     fn is_ready(&self) -> bool {
-        matches!(*self.health.borrow(), RuntimeHealth::Connected { .. })
-            && self.final_exit().is_none_or(|exit| exit.is_ready())
+        self.pool_generation().is_some()
+    }
+    fn pool_generation(&self) -> Option<u64> {
+        if !matches!(*self.health.borrow(), RuntimeHealth::Connected { .. }) {
+            return None;
+        }
+        self.l4
+            .as_ref()
+            .and_then(|c| c.pool_generation())
+            .or_else(|| self.final_exit().and_then(|exit| exit.pool_generation()))
     }
     fn session_generation(&self) -> Option<u64> {
         if !self.is_ready() {

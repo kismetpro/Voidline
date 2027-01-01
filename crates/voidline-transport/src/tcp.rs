@@ -222,7 +222,18 @@ where
                         break;
                     }
                 },
-                result = &mut work => return result,
+                result = &mut work => {
+                    // The final poll of DNS or CONNECT can race a reconnect
+                    // after select has already polled the health watch.
+                    if cancellation.is_cancelled() {
+                        return Err(failure(DialError::Cancelled));
+                    }
+                    if matches!(*health.borrow(), RuntimeHealth::Connected { reconnect_count, .. } if reconnect_count == epoch) {
+                        return result;
+                    }
+                    remaining = remaining.saturating_sub(started.elapsed());
+                    break;
+                },
                 _ = tokio::time::sleep_until(deadline) => return Err(failure(DialError::Timeout)),
             }
         }
@@ -236,6 +247,11 @@ pub(crate) trait TcpDialer: Send + Sync {
     }
     fn session_generation(&self) -> Option<u64> {
         None
+    }
+    /// Session in which a connection may be reused. Packet-backed streams
+    /// have no TCP tag, but their runtime can still identify a reconnect.
+    fn pool_generation(&self) -> Option<u64> {
+        self.session_generation()
     }
     async fn connect(
         &self,
@@ -252,7 +268,7 @@ pub(crate) struct StackDialer {
     pub(crate) ipv6: Ipv6Addr,
 }
 
-/// Encrypted DNS pools follow the packet runtime's reconnect epoch. Numeric
+/// DNS pools follow the packet runtime's reconnect epoch. Numeric
 /// bootstrap connections still use the private stack without direct rules.
 pub(crate) struct RuntimeStackDialer {
     pub(crate) inner: StackDialer,
@@ -270,7 +286,7 @@ impl TcpDialer for RuntimeStackDialer {
             )
     }
 
-    fn session_generation(&self) -> Option<u64> {
+    fn pool_generation(&self) -> Option<u64> {
         if !self.is_ready() {
             return None;
         }
@@ -289,7 +305,7 @@ impl TcpDialer for RuntimeStackDialer {
         cancellation: &CancellationToken,
         class: FlowClass,
     ) -> Result<TcpStream, DialError> {
-        let generation = self.session_generation().ok_or(DialError::Closed)?;
+        let generation = self.pool_generation().ok_or(DialError::Closed)?;
         let mut health = self.health.clone();
         let operation = self.inner.connect(target, deadline, cancellation, class);
         tokio::pin!(operation);
@@ -298,12 +314,12 @@ impl TcpDialer for RuntimeStackDialer {
                 biased;
                 _ = self.cancellation.cancelled() => return Err(DialError::Cancelled),
                 changed = health.changed() => {
-                    if changed.is_err() || self.session_generation() != Some(generation) {
+                    if changed.is_err() || self.pool_generation() != Some(generation) {
                         return Err(DialError::Closed);
                     }
                 },
                 result = &mut operation => {
-                    if self.session_generation() != Some(generation) {
+                    if self.pool_generation() != Some(generation) {
                         return Err(DialError::Closed);
                     }
                     return result;
@@ -382,6 +398,13 @@ impl TcpDialer for DeferredDialer {
             .as_ref()
             .and_then(|s| s.dialer.session_generation())
     }
+    fn pool_generation(&self) -> Option<u64> {
+        self.0
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+            .and_then(|s| s.dialer.pool_generation())
+    }
     async fn connect(
         &self,
         target: TcpTarget,
@@ -402,7 +425,12 @@ impl TcpDialer for DeferredDialer {
 #[async_trait]
 impl crate::proxy_udp::UdpFactory for DeferredDialer {
     fn generation(&self) -> Option<u64> {
-        self.session_generation()
+        self.0
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+            .and_then(|s| s.udp.as_ref())
+            .and_then(|factory| factory.generation())
     }
     async fn open(
         &self,
@@ -455,7 +483,11 @@ impl ProxyServices {
                 profile.proxy.dns_mode,
                 Arc::clone(&stack.protector),
             )
-            .with_final_exit(profile.chain_enabled(), stack.cancellation.clone())
+            .with_final_exit(
+                profile.chain_enabled(),
+                stack.subscribe_health(),
+                stack.cancellation.clone(),
+            )
             .with_warp_dns(stack.warp_dns.clone())
             .with_warp_ipv4_only(profile.uses_ipv4_only_warp_exit()),
             protector: Arc::clone(&stack.protector),
@@ -571,7 +603,8 @@ mod tests {
             cancellation: cancellation.clone(),
         };
         assert!(dialer.is_ready());
-        assert_eq!(dialer.session_generation(), Some(3));
+        assert_eq!(dialer.session_generation(), None);
+        assert_eq!(dialer.pool_generation(), Some(3));
         sender.send_replace(RuntimeHealth::Reconnecting {
             last_path: path,
             attempt: 1,
@@ -583,7 +616,7 @@ mod tests {
             ),
         });
         assert!(!dialer.is_ready());
-        assert_eq!(dialer.session_generation(), None);
+        assert_eq!(dialer.pool_generation(), None);
         assert_eq!(
             dialer
                 .connect(
@@ -601,10 +634,10 @@ mod tests {
             reconnect_count: 4,
         });
         assert!(dialer.is_ready());
-        assert_eq!(dialer.session_generation(), Some(4));
+        assert_eq!(dialer.pool_generation(), Some(4));
         cancellation.cancel();
         assert!(!dialer.is_ready());
-        assert_eq!(dialer.session_generation(), None);
+        assert_eq!(dialer.pool_generation(), None);
     }
     #[test]
     fn authority_is_bounded_and_cannot_inject_headers() {

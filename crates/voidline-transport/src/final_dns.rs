@@ -10,6 +10,41 @@ pub(crate) enum Transport {
     Tcp,
 }
 
+/// Ordered resolvers keep their configured preference. Reserve a share of
+/// the remaining question budget for each backup, including socket setup
+/// and any TCP retry. Fast failures leave more time for later servers.
+pub(crate) async fn query_ordered<S: Copy, T, E, F, Fut>(
+    servers: &[S],
+    deadline: Instant,
+    mut query: F,
+) -> Result<T, String>
+where
+    E: std::fmt::Display,
+    F: FnMut(S, Instant) -> Fut,
+    Fut: Future<Output = Result<T, E>>,
+{
+    let mut errors = Vec::new();
+    for (index, &server) in servers.iter().enumerate() {
+        let now = Instant::now();
+        let remaining = deadline.saturating_duration_since(now);
+        let until = now + remaining / (servers.len() - index) as u32;
+        if until <= now {
+            return Err("DNS query timed out".into());
+        }
+        match timeout_at(until, query(server, until)).await {
+            // A validated negative answer also ends the retry chain.
+            Ok(Ok(value)) => return Ok(value),
+            Ok(Err(error)) => errors.push(error.to_string()),
+            Err(_) => errors.push("DNS candidate timed out".into()),
+        }
+    }
+    Err(if errors.is_empty() {
+        "no usable DNS servers".to_owned()
+    } else {
+        errors.join("; ")
+    })
+}
+
 /// All servers and protocols share the same two active slots and deadline.
 /// Preserve the 250 ms backup-server start. A single resolver gets a TCP
 /// hedge after 250 ms; with two UDP requests active, TCP waits for capacity.
@@ -210,6 +245,33 @@ async fn wait<F: Future + Unpin>(slot: &mut Option<F>) -> F::Output {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn ordered_resolvers_reserve_time_for_a_backup_after_a_silent_server() {
+        let start = Instant::now();
+        let deadline = start + Duration::from_secs(4);
+        let mut attempts = Vec::new();
+        let result = query_ordered(&[1, 2, 3], deadline, |server, until| {
+            attempts.push(server);
+            async move {
+                match server {
+                    1 => Err("unavailable"),
+                    2 => {
+                        assert_eq!(until, start + Duration::from_secs(2));
+                        std::future::pending().await
+                    }
+                    _ => {
+                        assert_eq!(until, deadline);
+                        Ok(server)
+                    }
+                }
+            }
+        })
+        .await;
+        assert_eq!(result, Ok(3));
+        assert_eq!(attempts, [1, 2, 3]);
+        assert_eq!(start.elapsed(), Duration::from_secs(2));
+    }
 
     #[tokio::test(start_paused = true)]
     async fn encrypted_candidates_do_not_wait_for_a_silent_bootstrap_family() {

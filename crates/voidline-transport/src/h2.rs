@@ -117,11 +117,18 @@ pub struct MasqueTlsIdentity {
 impl MasqueTlsIdentity {
     /// A replacement credential can retain both the account ID and addresses.
     pub(crate) fn same_enrollment(&self, other: &Self) -> bool {
+        self.endpoint_pin == other.endpoint_pin && self.same_device(other)
+    }
+
+    pub(crate) fn only_pin_changed(&self, other: &Self) -> bool {
+        self.endpoint_pin != other.endpoint_pin && self.same_device(other)
+    }
+
+    fn same_device(&self, other: &Self) -> bool {
         self.assigned_ipv4 == other.assigned_ipv4
             && self.assigned_ipv6 == other.assigned_ipv6
             && self.provider == other.provider
             && self.entitlement == other.entitlement
-            && self.endpoint_pin == other.endpoint_pin
             && self.private_key_pkcs8_der.eq(&other.private_key_pkcs8_der)
     }
 
@@ -200,13 +207,25 @@ impl H2Tunnel {
     pub(crate) async fn shutdown(self) {
         self.driver.abort();
         let _ = self.driver.wait().await;
+        self.send.shutdown().await;
     }
 
     pub(crate) fn is_alive(&self) -> bool {
-        self.driver
-            .task
-            .as_ref()
-            .is_some_and(|task| !task.is_finished())
+        !self.driver.is_finished() && !self.receive.stream.is_end_stream()
+    }
+
+    pub(crate) async fn closed_error(self) -> TransportError {
+        // END_STREAM closes CONNECT-IP independently of the H2 connection.
+        // A driver still answering PINGs would otherwise never finish here.
+        if !self.driver.is_finished() {
+            let failed = &self.driver.liveness_failed;
+            let error = h2_termination_error(failed, TransportError::TunnelClosed);
+            self.shutdown().await;
+            return error;
+        }
+        let result = self.driver.wait().await;
+        self.send.shutdown().await;
+        result.err().unwrap_or(TransportError::TunnelClosed)
     }
 
     pub fn into_parts(
@@ -249,7 +268,7 @@ struct H2Rejection {
 
 pub struct H2SendHalf {
     sender: Option<mpsc::Sender<H2Outgoing>>,
-    _writer: AbortOnDropHandle<Result<(), TransportError>>,
+    writer: AbortOnDropHandle<Result<(), TransportError>>,
     liveness_failed: Arc<AtomicBool>,
 }
 
@@ -361,6 +380,11 @@ impl H2SendHalf {
 
     pub fn close(&mut self) {
         self.sender.take();
+    }
+
+    pub(crate) async fn shutdown(self) {
+        self.writer.abort();
+        let _ = self.writer.await;
     }
 }
 
@@ -537,6 +561,10 @@ pub struct H2Driver {
 }
 
 impl H2Driver {
+    fn is_finished(&self) -> bool {
+        self.task.as_ref().is_none_or(JoinHandle::is_finished)
+    }
+
     pub(crate) fn abort_handle(&self) -> tokio::task::AbortHandle {
         self.task.as_ref().expect("driver is owned").abort_handle()
     }
@@ -644,7 +672,7 @@ pub(crate) async fn connect_h2_with_cancellation(
         );
     }
     let tcp = LeasedIo::new(tcp, egress_lease);
-    finish_h2_connect(
+    let tunnel = finish_h2_connect(
         tcp,
         endpoint,
         sni,
@@ -654,7 +682,14 @@ pub(crate) async fn connect_h2_with_cancellation(
         cancellation,
         Some((protector, expected_generation)),
     )
-    .await
+    .await?;
+    // The CONNECT response can arrive after the protected socket was checked.
+    // Never publish a tunnel tied to an older physical network generation.
+    if protector.network_generation().unwrap_or_default() != expected_generation {
+        tunnel.shutdown().await;
+        return Err(TransportError::UnderlyingNetworkChanged);
+    }
+    Ok(tunnel)
 }
 
 /// Establish CONNECT-IP HTTP/2 over an already connected byte stream. Used by
@@ -795,6 +830,9 @@ where
         let response = response.await?;
         if response.status() != StatusCode::OK {
             return Err(TransportError::ConnectRejected(response.status()));
+        }
+        if response.body().is_end_stream() {
+            return Err(TransportError::TunnelClosed);
         }
         if let Some(attempt) = attempt {
             attempt.record(
@@ -1087,7 +1125,7 @@ fn h2_tunnel_from_streams(
     H2Tunnel {
         send: H2SendHalf {
             sender: Some(outgoing_tx),
-            _writer: writer,
+            writer,
             liveness_failed: connection.liveness_failed.clone(),
         },
         receive: H2ReceiveHalf {
@@ -1399,7 +1437,7 @@ pub(crate) mod diagnostic {
 
     use super::{MasqueTlsIdentity, tls_connector};
     use crate::diagnostic_probe::{SubscriptionProbeOutcome, elapsed_ms};
-    use crate::socket::{PhysicalSocketPurpose, SocketProtector};
+    use crate::socket::{PhysicalSocketPurpose, SocketPrepareError, SocketProtector};
 
     /// Verifies TCP + TLS fingerprint + HTTP/2 ALPN + P-256 SPKI pin without
     /// opening a CONNECT-IP stream. Drops TLS sockets and egress leases before return.
@@ -1439,17 +1477,19 @@ pub(crate) mod diagnostic {
                 .await
             {
                 Ok(prepared) => prepared,
-                Err(_) => {
-                    return if protector.network_generation() != expected_generation {
-                        SubscriptionProbeOutcome::NetworkChanged
-                    } else {
-                        SubscriptionProbeOutcome::Failed
+                Err(reason) => {
+                    return match SocketPrepareError::from(reason) {
+                        SocketPrepareError::StaleGeneration => {
+                            SubscriptionProbeOutcome::NetworkChanged
+                        }
+                        SocketPrepareError::Protection(_) => SubscriptionProbeOutcome::Rejected,
+                        SocketPrepareError::Io(_) => SubscriptionProbeOutcome::Failed,
                     };
                 }
             };
             let (prepared_tcp, lease) = prepared;
             if protector.network_generation() != expected_generation
-                || expected_generation.is_some_and(|expected| lease.generation() != Some(expected))
+                || lease.generation() != Some(expected_generation.unwrap_or_default())
             {
                 drop(prepared_tcp);
                 drop(lease);
@@ -1466,6 +1506,11 @@ pub(crate) mod diagnostic {
                     };
                 }
             };
+            if protector.network_generation() != expected_generation {
+                drop(tcp);
+                drop(lease);
+                return SubscriptionProbeOutcome::NetworkChanged;
+            }
             let _ = tcp.set_nodelay(true);
             match tokio_boring::connect(config, sni, tcp).await {
                 Ok(tls) => {
@@ -1509,7 +1554,13 @@ pub(crate) mod diagnostic {
         tokio::select! {
             biased;
             _ = cancellation.cancelled() => SubscriptionProbeOutcome::Cancelled,
-            result = timeout(io_timeout, attempt) => result.unwrap_or(SubscriptionProbeOutcome::TimedOut),
+            result = timeout(io_timeout, attempt) => {
+                if protector.network_generation() != expected_generation {
+                    SubscriptionProbeOutcome::NetworkChanged
+                } else {
+                    result.unwrap_or(SubscriptionProbeOutcome::TimedOut)
+                }
+            },
         }
     }
 }
@@ -1958,7 +2009,7 @@ impl TransportError {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     include!("h2/receive_framing_tests.rs");
     use crate::network_quality::{MetricAvailability, NetworkQualitySampler};
@@ -2279,7 +2330,7 @@ mod tests {
         let held = sender.clone().reserve_owned().await.unwrap();
         let send = H2SendHalf {
             sender: Some(sender),
-            _writer: AbortOnDropHandle::new(tokio::spawn(std::future::pending())),
+            writer: AbortOnDropHandle::new(tokio::spawn(std::future::pending())),
             liveness_failed: Arc::new(AtomicBool::new(false)),
         };
         let allowed = Arc::new(AtomicBool::new(true));
@@ -2489,6 +2540,13 @@ mod tests {
     }
 
     async fn connect_h2_loopback_with_config(config: H2FlowControlConfig) -> H2Loopback {
+        connect_h2_loopback_with_response(config, false).await
+    }
+
+    async fn connect_h2_loopback_with_response(
+        config: H2FlowControlConfig,
+        end_stream: bool,
+    ) -> H2Loopback {
         use http::Response;
         use tokio::sync::oneshot;
 
@@ -2508,7 +2566,9 @@ mod tests {
                 .status(StatusCode::OK)
                 .body(())
                 .expect("ok response");
-            let send = respond.send_response(response, false).expect("send 200");
+            let send = respond
+                .send_response(response, end_stream)
+                .expect("send 200");
             let recv = request.into_body();
             let _ = streams_tx.send((send, recv));
             loop {
@@ -2565,6 +2625,110 @@ mod tests {
             _client_driver: driver,
             _server: server,
             server_paused,
+        }
+    }
+
+    pub(crate) async fn pump_loopback() -> (H2Tunnel, impl FnOnce()) {
+        into_pump_loopback(connect_h2_loopback().await)
+    }
+
+    fn into_pump_loopback(peer: H2Loopback) -> (H2Tunnel, impl FnOnce()) {
+        let driver = peer._client_driver.abort_handle();
+        let writer = peer.send.writer.abort_handle();
+        let tunnel = H2Tunnel {
+            send: peer.send,
+            receive: peer.receive,
+            driver: peer._client_driver,
+            control: peer.control,
+            flow_control: H2FlowControlConfig::default(),
+            ping_supported: true,
+            quality: peer.quality,
+            attempt: None,
+        };
+        (tunnel, move || {
+            assert!(driver.is_finished());
+            assert!(writer.is_finished());
+            drop((peer.peer_send, peer.peer_recv, peer.server_paused));
+            peer._server.abort();
+        })
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn closed_h2_stream_cannot_win_even_while_the_connection_driver_runs() {
+        let peer = connect_h2_loopback_with_response(H2FlowControlConfig::default(), true).await;
+        let (tunnel, check_shutdown) = into_pump_loopback(peer);
+        assert!(!tunnel.driver.is_finished());
+        assert!(!tunnel.is_alive());
+        let candidate = crate::tunnel::MasqueTunnel::Http2(Box::new(tunnel));
+        let result = timeout(
+            Duration::from_secs(1),
+            crate::endpoint_race::check_candidate(Ok(candidate)),
+        )
+        .await
+        .expect("retiring the stream must not wait for the peer to close the connection");
+        assert!(matches!(result, Err(TransportError::TunnelClosed)));
+        check_shutdown();
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn tor_helper_retires_the_driver_on_end_stream_stall_or_cancellation() {
+        use TransportFailureCode::{H2StreamClosed, PacketSendTimeout};
+
+        for expected in [Some(H2StreamClosed), Some(PacketSendTimeout), None] {
+            let mut peer = connect_h2_loopback().await;
+            let driver = peer._client_driver.abort_handle();
+            let tunnel = H2Tunnel {
+                send: peer.send,
+                receive: peer.receive,
+                driver: peer._client_driver,
+                control: peer.control,
+                flow_control: H2FlowControlConfig::default(),
+                ping_supported: true,
+                quality: peer.quality.clone(),
+                attempt: None,
+            };
+            let path = crate::RuntimePath {
+                transport: Transport::Http2,
+                endpoint_family: AddressFamily::Ipv4,
+                ipv4_available: true,
+                ipv6_available: false,
+            };
+            let mut runtime =
+                crate::ManagedTunnelRuntime::from_h2_tunnel(tunnel, path, peer.quality);
+            if expected == Some(H2StreamClosed) {
+                peer.peer_send.send_data(Bytes::new(), true).unwrap();
+            } else {
+                let sender = runtime.packet_sender().unwrap();
+                for _ in 0..3 {
+                    sender
+                        .send_owned_packet(sized_ipv4_packet(32_768))
+                        .await
+                        .unwrap();
+                }
+                // Withhold WINDOW_UPDATE while the H2 driver still answers pings.
+                hold_peer_receive_capacity(&mut peer.peer_recv, 65_535).await;
+            }
+            if let Some(code) = expected {
+                let closed = timeout(
+                    PACKET_SEND_TIMEOUT + Duration::from_secs(1),
+                    runtime.receive_packet(),
+                )
+                .await
+                .unwrap();
+                assert!(matches!(closed, Err(TransportError::TunnelClosed)));
+                let crate::RuntimeHealth::Failed { failure, .. } = runtime.health() else {
+                    panic!("a retired helper cannot accept another relay");
+                };
+                assert_eq!(failure.code, code);
+                assert_eq!(runtime.failure(), Some(code.to_string()));
+            }
+            timeout(Duration::from_secs(1), runtime.shutdown())
+                .await
+                .unwrap();
+            assert!(driver.is_finished());
+            if expected.is_none() {
+                assert!(runtime.failure().is_none());
+            }
         }
     }
 
@@ -3163,6 +3327,50 @@ mod tests {
             tokio::task::yield_now().await;
         }
         assert_eq!(quality.active_h2_ping_tasks(), 0);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn h2_connect_rejects_end_stream_before_admission_and_preserves_denials() {
+        for status in [StatusCode::OK, StatusCode::FORBIDDEN] {
+            let (client, peer) = tokio::io::duplex(4096);
+            let server = tokio::spawn(async move {
+                let mut connection = h2::server::handshake(peer).await.unwrap();
+                let (_request, mut reply) = connection.accept().await.unwrap().unwrap();
+                let response = http::Response::builder().status(status).body(()).unwrap();
+                let _stream = reply.send_response(response, true).unwrap();
+                let _ = connection.accept().await;
+            });
+            let telemetry = crate::ConnectionTelemetry::default();
+            let attempt = ConnectionAttemptTelemetry::new(
+                telemetry.clone(),
+                Transport::Http2,
+                AddressFamily::Ipv4,
+            );
+            let result = start_h2_session(
+                client,
+                Some(&attempt),
+                Duration::from_secs(1),
+                &CancellationToken::new(),
+            )
+            .await;
+            if status == StatusCode::OK {
+                assert!(matches!(result, Err(TransportError::TunnelClosed)));
+            } else {
+                assert!(matches!(result, Err(TransportError::ConnectRejected(s)) if s == status));
+            }
+            assert!(
+                telemetry
+                    .snapshot()
+                    .events
+                    .iter()
+                    .all(|event| event.event_type != ConnectionEventType::MasqueAccepted)
+            );
+            assert_eq!(attempt.quality().active_h2_ping_tasks(), 0);
+            timeout(Duration::from_secs(1), server)
+                .await
+                .unwrap()
+                .unwrap();
+        }
     }
 
     #[tokio::test(start_paused = true)]

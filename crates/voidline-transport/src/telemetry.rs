@@ -136,7 +136,9 @@ pub struct ConnectionTelemetry {
     continuous_connection: Arc<AtomicBool>,
     recovery_wake: Arc<tokio::sync::Notify>,
     pub(crate) candidate_slots: Arc<tokio::sync::Semaphore>,
-    pub(crate) region_race: bool,
+    /// Smart attempts share cancellation and socket slots. Only automatic
+    /// endpoint selection within one helper consults the candidate policy.
+    pub(crate) region_race: Option<crate::endpoint_race::RacePolicy>,
     pub(crate) region_endpoints: Option<Arc<crate::exit_region::Endpoints>>,
     waiting_requests: Arc<AtomicU64>,
     peak_waiting_requests: Arc<AtomicU64>,
@@ -329,7 +331,7 @@ impl ConnectionTelemetry {
             candidate_slots: Arc::new(tokio::sync::Semaphore::new(
                 voidline_core::recovery::AUTOMATIC_CANDIDATE_LIMIT,
             )),
-            region_race: false,
+            region_race: None,
             region_endpoints: None,
             waiting_requests: Arc::new(AtomicU64::new(0)),
             peak_waiting_requests: Arc::new(AtomicU64::new(0)),
@@ -491,8 +493,11 @@ impl ConnectionTelemetry {
         self
     }
 
-    pub(crate) fn for_region_underlay(&self, token: CancellationToken) -> Self {
-        let mut private = Self::default().with_startup_cancellation(token);
+    /// Separate timeline and quality sampler, shared admission and endpoints.
+    pub(crate) fn for_auxiliary_dial(&self, token: CancellationToken) -> Self {
+        let mut private =
+            Self::with_features(CONNECTION_TIMELINE_CAPACITY, self.quality.features())
+                .with_startup_cancellation(token);
         private.candidate_slots = self.candidate_slots.clone();
         private.region_race = self.region_race;
         private.region_endpoints.clone_from(&self.region_endpoints);
@@ -518,6 +523,10 @@ impl ConnectionTelemetry {
     pub(crate) fn begin_pin_retry(&self) {
         self.enrollment_round.store(1, Ordering::Release);
         self.phase(ConnectionEventType::PinRetryStarted, None);
+    }
+
+    pub(crate) fn pin_retry_started(&self) -> bool {
+        self.enrollment_round.load(Ordering::Acquire) != 0
     }
 
     /// Record a terminal startup error even when no runtime could be returned.
@@ -773,6 +782,28 @@ impl ConnectionTelemetry {
 mod tests {
     use super::*;
 
+    #[test]
+    fn parallel_members_keep_shared_region_authorizations_and_cancellation() {
+        let owner = ConnectionTelemetry {
+            region_race: Some(crate::endpoint_race::RacePolicy::Automatic),
+            region_endpoints: Some(Arc::new(crate::exit_region::Endpoints {
+                generation: 7,
+                candidates: vec!["[2001:db8::2]:443".parse().unwrap()],
+                fallback: None,
+            })),
+            ..Default::default()
+        };
+        let member = owner.for_auxiliary_dial(owner.startup_cancellation());
+        assert_eq!(member.region_race, owner.region_race);
+        assert!(Arc::ptr_eq(&owner.candidate_slots, &member.candidate_slots));
+        assert!(Arc::ptr_eq(
+            owner.region_endpoints.as_ref().unwrap(),
+            member.region_endpoints.as_ref().unwrap()
+        ));
+        owner.cancel_startup();
+        assert!(member.startup_is_cancelled());
+    }
+
     #[tokio::test]
     async fn region_progress_reaches_the_owner_from_every_clone() {
         let telemetry = ConnectionTelemetry::default();
@@ -820,7 +851,7 @@ mod tests {
         let failed = updates.borrow_and_update().clone().unwrap();
         assert!(!failed.searching && failed.verified_country.is_empty());
         // The regional underlay never reports to the owner.
-        let private = telemetry.for_region_underlay(CancellationToken::new());
+        let private = telemetry.for_auxiliary_dial(CancellationToken::new());
         private.begin_region_round(Some("US"), 0, 5, expires, Vec::new());
         assert!(!updates.has_changed().unwrap());
     }

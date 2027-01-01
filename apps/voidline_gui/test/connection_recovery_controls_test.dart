@@ -28,13 +28,20 @@ class _RecoveryControlsEngine extends FakeEngineClient {
   EngineSnapshot? snapshotReply;
   Completer<EngineSnapshot>? pendingSnapshot;
   int disconnectCalls = 0;
+  int licenseWrites = 0;
   int retryCalls = 0;
+  int statusReads = 0;
 
   @override
   bool get supportsSnapshotEvents => true;
 
   @override
   Stream<EngineSnapshotEvent> get snapshotEvents => events.stream;
+
+  @override
+  Future<void> updateLicenseKey(String profileId, String licenseKey) async {
+    licenseWrites++;
+  }
 
   @override
   Future<void> upsertProfile(VoidlineProfile profile) async {
@@ -45,6 +52,7 @@ class _RecoveryControlsEngine extends FakeEngineClient {
 
   @override
   Future<EngineSnapshot> snapshot() async {
+    statusReads++;
     final pending = pendingSnapshot;
     if (pending != null) return pending.future;
     final reply = snapshotReply;
@@ -1045,7 +1053,7 @@ void main() {
   }
 
   testWidgets(
-    'Android rechecks a pending Stop when the final event is missing',
+    'a local Stop is rechecked when the final event is missing',
     (tester) async {
       const stopping = EngineSnapshot(phase: ConnectionPhase.disconnecting);
       final engine = _RecoveryControlsEngine()
@@ -1069,11 +1077,252 @@ void main() {
       expect(engine.disconnectCalls, 1);
 
       engine.snapshotReply = stopping;
+      final reads = engine.statusReads;
       await tester.pump(const Duration(seconds: 1));
       expect(app.snapshot.phase, ConnectionPhase.disconnected);
+      expect(engine.statusReads, reads);
     },
-    variant: TargetPlatformVariant.only(TargetPlatform.android),
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.linux,
+      TargetPlatform.windows,
+    }),
   );
+
+  for (final finish in ['clean', 'cancel', 'failure']) {
+    testWidgets(
+      'a disconnected Stop with cleanup pending retains the restart until $finish',
+      (tester) async {
+        const pending = EngineSnapshot(pendingCleanup: true);
+        final engine = _RecoveryControlsEngine()
+          ..snapshotReply = const EngineSnapshot(
+            phase: ConnectionPhase.connected,
+          )
+          ..pendingDisconnect = Completer<EngineSnapshot>();
+        final app = await engine.openController();
+        final stop = app.disconnect();
+        await app.connectOrDisconnect();
+        engine.pendingDisconnect!.complete(pending);
+        await stop;
+        engine.snapshotReply = pending;
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(app.stoppingLocally, isTrue);
+        expect(app.restartQueued, isTrue);
+        await app.retry();
+        expect(engine.retryCalls, 0);
+        expect(engine.calls, isNot(contains('connect')));
+        if (finish == 'cancel') await app.connectOrDisconnect();
+
+        engine.snapshotReply = finish == 'failure'
+            ? const EngineSnapshot(
+                phase: ConnectionPhase.error,
+                errorCode: 'DISCONNECT_CLEANUP_FAILED',
+              )
+            : const EngineSnapshot();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(app.stoppingLocally, isFalse);
+        expect(app.restartQueued, isFalse);
+        expect(app.needsDisconnectCleanup, finish == 'failure');
+        expect(engine.disconnectCalls, 1);
+        expect(
+          engine.calls.where((e) => e == 'connect'),
+          hasLength(finish == 'clean' ? 1 : 0),
+        );
+      },
+      variant: const TargetPlatformVariant({
+        TargetPlatform.android,
+        TargetPlatform.linux,
+        TargetPlatform.windows,
+      }),
+    );
+  }
+
+  for (final outcome in ['clean', 'failure', 'read lost', 'newer failure']) {
+    testWidgets('identity change waits for Stop cleanup ($outcome)', (
+      tester,
+    ) async {
+      const pending = EngineSnapshot(pendingCleanup: true);
+      const failed = EngineSnapshot(
+        phase: ConnectionPhase.error,
+        errorCode: 'DISCONNECT_CLEANUP_FAILED',
+      );
+      final engine = _RecoveryControlsEngine()
+        ..snapshotReply = const EngineSnapshot(phase: ConnectionPhase.connected)
+        ..pendingDisconnect = Completer<EngineSnapshot>();
+      final app = await engine.openController();
+      final save = app.updateLicenseKey(app.activeProfileId, 'test-license');
+      engine.pendingDisconnect!.complete(
+        const EngineSnapshot(phase: ConnectionPhase.disconnecting),
+      );
+      await tester.pump();
+      expect(app.snapshot.phase, ConnectionPhase.disconnecting);
+      engine.snapshotReply = pending;
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(app.snapshot.pendingCleanup, isTrue);
+      expect(engine.licenseWrites, 0);
+      expect(engine.calls, isNot(contains('connect')));
+      engine.pendingSnapshot = Completer<EngineSnapshot>();
+      await tester.pump(const Duration(milliseconds: 150));
+      if (outcome == 'newer failure') {
+        engine.emit(failed);
+        await tester.pump();
+      }
+      if (outcome == 'read lost') {
+        engine.pendingSnapshot!.completeError(TimeoutException('lost status'));
+      } else {
+        engine.pendingSnapshot!.complete(
+          outcome == 'failure' ? failed : const EngineSnapshot(),
+        );
+      }
+      await tester.pump();
+      final clean = outcome == 'clean';
+      expect(await save, clean);
+      expect(engine.licenseWrites, clean ? 1 : 0);
+      expect(engine.disconnectCalls, 1);
+      expect(
+        engine.calls.where((e) => e == 'connect'),
+        hasLength(clean ? 1 : 0),
+      );
+      expect(app.needsDisconnectCleanup, !clean);
+      expect(app.snapshot.isConnected, clean);
+    });
+  }
+
+  testWidgets('identity reconnect keeps a newer session over a late reply', (
+    tester,
+  ) async {
+    const connected = EngineSnapshot(
+      phase: ConnectionPhase.connected,
+      transport: 'HTTP/3',
+    );
+    final engine = _RecoveryControlsEngine()
+      ..snapshotReply = connected
+      ..pendingConnect = Completer<EngineSnapshot>();
+    final app = await engine.openController();
+    final save = app.updateLicenseKey(app.activeProfileId, 'test-license');
+    await tester.pump();
+    expect(app.hasPendingConnectionStart, isTrue);
+    expect(app.connectionActionDisconnects, isTrue);
+    engine.emit(connected);
+    await tester.pump();
+    final reads = engine.statusReads;
+    engine.pendingConnect!.complete(
+      const EngineSnapshot(phase: ConnectionPhase.preparing),
+    );
+    await tester.pump();
+    expect(await save, isTrue);
+    expect(app.snapshot, connected);
+    expect(engine.statusReads, reads + 1);
+    expect(engine.calls.where((e) => e == 'connect'), hasLength(1));
+    expect(app.hasPendingConnectionStart, isFalse);
+  });
+
+  testWidgets('Stop supersedes a pending identity reconnect', (tester) async {
+    const connected = EngineSnapshot(phase: ConnectionPhase.connected);
+    final engine = _RecoveryControlsEngine()
+      ..snapshotReply = connected
+      ..pendingConnect = Completer<EngineSnapshot>();
+    final app = await engine.openController();
+    final save = app.updateLicenseKey(app.activeProfileId, 'test-license');
+    await tester.pump();
+    expect(app.connectionActionEnabled, isTrue);
+    await app.connectOrDisconnect();
+    engine.pendingConnect!.complete(connected);
+    await tester.pump();
+    expect(await save, isTrue);
+    expect(engine.licenseWrites, 1);
+    expect(engine.disconnectCalls, 2);
+    expect(engine.calls.where((e) => e == 'connect'), hasLength(1));
+    expect(app.snapshot.phase, ConnectionPhase.disconnected);
+    expect(app.hasPendingConnectionStart, isFalse);
+  });
+
+  testWidgets('closing identity setup reconciles a lost Stop reply', (
+    tester,
+  ) async {
+    const connected = EngineSnapshot(phase: ConnectionPhase.connected);
+    final engine = _RecoveryControlsEngine()
+      ..snapshotReply = connected
+      ..pendingConnect = Completer<EngineSnapshot>();
+    final app = await engine.openController();
+    final save = app.updateLicenseKey(app.activeProfileId, 'test-license');
+    await tester.pump();
+    expect(app.hasPendingConnectionStart, isTrue);
+    final reads = engine.statusReads;
+    engine.disconnectError = TimeoutException('lost Stop');
+    engine.snapshotReply = const EngineSnapshot();
+    app.cancelIdentityFlow(app.activeProfileId);
+    await tester.pump();
+    expect(engine.disconnectCalls, 2);
+    expect(engine.statusReads, reads + 1);
+    expect(app.snapshot.phase, ConnectionPhase.disconnected);
+    engine.pendingConnect!.complete(connected);
+    await tester.pump();
+    expect(await save, isTrue);
+    expect(app.snapshot.phase, ConnectionPhase.disconnected);
+    expect(app.lastError, isNull);
+  });
+
+  testWidgets('identity reconnect resumes polling without events', (
+    tester,
+  ) async {
+    const connected = EngineSnapshot(phase: ConnectionPhase.connected);
+    final engine = FakeEngineClient()
+      ..current = connected
+      ..pendingConnect = Completer<EngineSnapshot>();
+    final app = AppController(engine);
+    addTearDown(app.dispose);
+    await app.initialize();
+    final save = app.updateLicenseKey(app.activeProfileId, 'test-license');
+    await tester.pump();
+    engine.pendingConnect!.complete(
+      const EngineSnapshot(phase: ConnectionPhase.preparing),
+    );
+    await tester.pump();
+    expect(await save, isTrue);
+    expect(app.snapshot.phase, ConnectionPhase.preparing);
+    engine.current = connected;
+    await tester.pump(const Duration(seconds: 1));
+    expect(app.snapshot.isConnected, isTrue);
+    await app.disconnect();
+  });
+
+  test('an idle event cannot hide a failed identity Stop receipt', () async {
+    final engine = _RecoveryControlsEngine()
+      ..snapshotReply = const EngineSnapshot(phase: ConnectionPhase.connected)
+      ..pendingDisconnect = Completer<EngineSnapshot>();
+    final app = await engine.openController();
+    final save = app.updateLicenseKey(app.activeProfileId, 'test-license');
+    engine.emit(const EngineSnapshot());
+    await Future<void>.delayed(Duration.zero);
+    engine.pendingDisconnect!.complete(
+      const EngineSnapshot(
+        phase: ConnectionPhase.error,
+        errorCode: 'DISCONNECT_CLEANUP_FAILED',
+      ),
+    );
+    expect(await save, isFalse);
+    expect(app.needsDisconnectCleanup, isTrue);
+    expect(engine.disconnectCalls, 1);
+    expect(engine.licenseWrites, 0);
+    expect(engine.calls, isNot(contains('connect')));
+  });
+
+  test('external cleanup blocks new connections and retries', () async {
+    final engine = _RecoveryControlsEngine()
+      ..snapshotReply = const EngineSnapshot(pendingCleanup: true);
+    final app = await engine.openController();
+    expect(app.connectionActionEnabled, isFalse);
+    await app.connectOrDisconnect();
+    await app.retry();
+    expect(await app.updateLicenseKey(app.activeProfileId, 'test'), isFalse);
+    expect(engine.licenseWrites, 0);
+    engine.emit(const EngineSnapshot());
+    await Future<void>.delayed(Duration.zero);
+    expect(app.connectionActionEnabled, isTrue);
+    expect(engine.calls, isNot(contains('connect')));
+    expect(engine.retryCalls, 0);
+  });
 
   for (final finish in ['clean', 'cancel', 'failure']) {
     test('Stop leaves Connect usable during cleanup: $finish', () async {
@@ -1140,6 +1389,93 @@ void main() {
     },
   );
 
+  for (final outcome in ['idle', 'active', 'timeout', 'newer failure']) {
+    test('lost Stop receipt checks status once ($outcome)', () async {
+      const active = EngineSnapshot(phase: ConnectionPhase.connected);
+      const failure = EngineSnapshot(
+        phase: ConnectionPhase.error,
+        errorCode: 'DISCONNECT_CLEANUP_FAILED',
+      );
+      final engine = _RecoveryControlsEngine()
+        ..snapshotReply = active
+        ..disconnectError = const EngineException('ENGINE_IPC_TIMEOUT', 'lost');
+      final app = await engine.openController();
+      final pending = engine.pendingSnapshot = Completer<EngineSnapshot>();
+      final reads = engine.statusReads;
+      final stop = app.disconnect();
+      await Future<void>.delayed(Duration.zero);
+      if (outcome == 'newer failure') {
+        engine.emit(failure);
+        await Future<void>.delayed(Duration.zero);
+      }
+      if (outcome == 'timeout') {
+        pending.completeError(TimeoutException('status unavailable'));
+      } else {
+        pending.complete(outcome == 'active' ? active : const EngineSnapshot());
+      }
+      await stop;
+      expect(engine.statusReads, reads + 1);
+      expect(engine.disconnectCalls, 1);
+      expect(engine.retryCalls, 0);
+      if (outcome == 'idle') {
+        expect(app.snapshot.phase, ConnectionPhase.disconnected);
+        expect(app.lastError, isNull);
+        return;
+      }
+      expect(
+        app.snapshot.errorCode,
+        outcome == 'newer failure'
+            ? 'DISCONNECT_CLEANUP_FAILED'
+            : 'DISCONNECT_CLEANUP_UNCONFIRMED',
+      );
+      expect(app.connectionActionDisconnects, isTrue);
+      engine.disconnectError = null;
+      await app.retry();
+      expect(engine.disconnectCalls, 2);
+      expect(engine.retryCalls, 0);
+      expect(engine.calls, isNot(contains('connect')));
+    });
+  }
+
+  for (final observed in [
+    const EngineSnapshot(),
+    const EngineSnapshot(phase: ConnectionPhase.disconnecting),
+    const EngineSnapshot(
+      phase: ConnectionPhase.error,
+      errorCode: 'WINDOWS_RECOVERY_BLOCKED',
+    ),
+  ]) {
+    test(
+      'lost Stop and failed read preserve the earlier ${observed.phase.name} event',
+      () async {
+        final engine = _RecoveryControlsEngine()
+          ..snapshotReply = const EngineSnapshot(
+            phase: ConnectionPhase.connected,
+          )
+          ..pendingDisconnect = Completer<EngineSnapshot>();
+        final app = await engine.openController();
+        final stop = app.disconnect();
+        engine.emit(observed);
+        await Future<void>.delayed(Duration.zero);
+        expect(app.snapshot, observed);
+        final reads = engine.statusReads;
+        engine.pendingSnapshot = Completer<EngineSnapshot>();
+        engine.pendingDisconnect!.completeError(TimeoutException('lost Stop'));
+        await Future<void>.delayed(Duration.zero);
+        engine.pendingSnapshot!.completeError(TimeoutException('lost status'));
+        await stop;
+        expect(app.snapshot, observed);
+        expect(app.stoppingLocally, observed.awaitingDisconnectCleanup);
+        expect(engine.statusReads, reads + 1);
+        expect(engine.disconnectCalls, 1);
+        expect(engine.calls, isNot(contains('connect')));
+        if (observed.errorCode != null) {
+          expect(app.connectionActionEnabled, isFalse);
+        }
+      },
+    );
+  }
+
   test(
     'a lost Stop reply without any new event keeps retrying proxy cleanup',
     () async {
@@ -1165,6 +1501,83 @@ void main() {
       expect(app.snapshot.phase, ConnectionPhase.disconnected);
     },
   );
+
+  for (final viaPoll in [false, true]) {
+    test(
+      'same-protocol Tor exit from ${viaPoll ? 'GetStatus' : 'events'} survives a stale Retry reply',
+      () async {
+        EngineSnapshot connected(String country) => EngineSnapshot(
+          phase: ConnectionPhase.connected,
+          transport: 'http2',
+          region: RegionStatus(
+            targetCountry: country,
+            verifiedCountry: country,
+            source: 'tor',
+            attempts: 1,
+            maxAttempts: 5,
+          ),
+        );
+        final previous = connected('JP');
+        final replacement = connected('DE');
+        final engine = _RecoveryControlsEngine()
+          ..snapshotReply = previous
+          ..pendingRetry = Completer<EngineSnapshot>();
+        final app = await engine.openController();
+        final retry = app.retry();
+        await Future<void>.delayed(Duration.zero);
+        expect(engine.retryCalls, 1);
+        if (viaPoll) {
+          engine.snapshotReply = replacement;
+          await app.refreshSnapshot(silent: true);
+        } else {
+          engine.emit(replacement);
+          await Future<void>.delayed(Duration.zero);
+        }
+        expect(app.snapshot, replacement);
+        engine.pendingSnapshot = Completer<EngineSnapshot>();
+        engine.pendingRetry!.complete(previous);
+        await Future<void>.delayed(Duration.zero);
+        engine.pendingSnapshot!.completeError(TimeoutException('lost status'));
+        await retry;
+        expect(app.snapshot, replacement);
+        expect(app.lastError, isNull);
+      },
+    );
+  }
+
+  test('only a changed path retires probes between connected frames', () async {
+    final engine = _RecoveryControlsEngine();
+    final app = await engine.openController();
+    final probes = app.endpointSubscriptions;
+    probes.setCapabilities(
+      const EngineCapabilities(endpointSubscriptions: true),
+    );
+    EngineSnapshot connected(String id, int bytes) => EngineSnapshot(
+      phase: ConnectionPhase.connected,
+      downloadedBytes: bytes,
+      connectedAt: DateTime.fromMillisecondsSinceEpoch(bytes),
+      networkQuality: NetworkQualitySnapshot(connectionInstanceId: id),
+    );
+    app.snapshot = connected('first', 10);
+    final progress = <String, Object?>{
+      'probe_id': 'probe',
+      'subscription_id': 'sub',
+      'state': 'running',
+      'completed': 1,
+      'total': 2,
+      'results': [
+        {'endpoint_id': 'ep-1', 'status': 'reachable', 'rtt_ms': 23},
+      ],
+    };
+    probes.acceptProbeProgress(progress);
+    app.snapshot = connected('first', 20);
+    expect(probes.probeRunning, isTrue);
+    expect(probes.probeResultsFor('sub')['ep-1']?.rttMs, 23);
+    app.snapshot = connected('second', 20);
+    probes.acceptProbeProgress({...progress, 'state': 'completed'});
+    expect(probes.probeRunning, isFalse);
+    expect(probes.probeResultsFor('sub'), isEmpty);
+  });
 
   test(
     'same-phase retry replies reconcile changed transport and listeners',

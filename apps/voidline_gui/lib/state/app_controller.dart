@@ -278,7 +278,7 @@ class AppController extends ChangeNotifier {
     scenarios.addListener(_notifyListeners);
     scenarios.afterActivation = () async {
       await _refreshProfileCatalog();
-      await networkSettings.refresh();
+      await networkSettings.refreshAfterChange();
       await endpointSubscriptions.refresh(force: true);
       if (!_disposed) _notifyListeners();
     };
@@ -319,14 +319,22 @@ class AppController extends ChangeNotifier {
       );
     });
     endpointSubscriptions.onMutationApplied = () async {
-      await _refreshProfileCatalog();
-      await networkSettings.refresh();
+      await _refreshProfileCatalog(forceTorWarmup: false);
+      await networkSettings.refreshAfterChange();
       await scenarios.refresh();
       if (!_disposed) _notifyListeners();
     };
     endpointSubscriptions.onCatalogChanged = () async {
-      await scenarios.refresh();
+      await scenarios.refreshAfterChange();
       if (!_disposed) _notifyListeners();
+    };
+    // A passive catalogue read can move the selected endpoint without a
+    // settings write. Ignore probe progress, notes and other list changes.
+    endpointSubscriptions.onActiveBindingChanged = () {
+      if (torWarmupEnabled &&
+          endpointSubscriptions.catalog?.activeAccountId == activeProfileId) {
+        unawaited(_syncTorWarmup());
+      }
     };
     endpointSubscriptions.addListener(_notifyListeners);
     diagnostics.resolveStrings = () => strings;
@@ -551,7 +559,7 @@ class AppController extends ChangeNotifier {
       (!busy ||
           snapshot.isTransitional ||
           _pendingConnection?.intent == _connectionIntent) &&
-      (snapshot.phase != ConnectionPhase.disconnecting || stoppingLocally) &&
+      (!snapshot.awaitingDisconnectCleanup || stoppingLocally) &&
       snapshot.errorCode != 'WINDOWS_RECOVERY_BLOCKED';
 
   /// True while the Home and tray output shortcuts must not start a save.
@@ -567,15 +575,25 @@ class AppController extends ChangeNotifier {
       networkSettings.state?.operationId != null &&
           networkSettings.state?.status == NetworkSettingsApplyStatus.unknown;
   SharedPreferences? _preferences;
+
+  // A value written with another type must not prevent unrelated settings
+  // from loading or stop the user from repairing it in the UI.
+  T? _preference<T extends Object>(String key) {
+    final value = _preferences?.get(key);
+    return value is T ? value : null;
+  }
+
   bool get regionSetupComplete =>
-      _preferences?.getBool('exit_region_setup_complete') ?? false;
+      _preference<bool>('exit_region_setup_complete') ?? false;
 
   static const _recentRegionsKey = 'exit_region_recent';
 
   /// Smart countries whose WARP exit was verified, newest first. Local UI
   /// history only: cleared with app data and never exported.
-  List<String> get recentRegions =>
-      _preferences?.getStringList(_recentRegionsKey) ?? const <String>[];
+  List<String> get recentRegions {
+    final recent = _preference<List<Object?>>(_recentRegionsKey);
+    return recent?.whereType<String>().toList() ?? const <String>[];
+  }
 
   static const _chainChoicesKey = 'exit_chain_choices';
 
@@ -587,7 +605,7 @@ class AppController extends ChangeNotifier {
 
   Map<String, ChainExitSettings> _chainChoices() {
     try {
-      final stored = _preferences?.getString(_chainChoicesKey);
+      final stored = _preference<String>(_chainChoicesKey);
       if (stored == null) return {};
       return {
         for (final MapEntry(:key, :value)
@@ -606,37 +624,40 @@ class AppController extends ChangeNotifier {
     final previous = before?.profileId;
     final current = after?.profileId;
     if (previous == current) return;
-    final choices = _chainChoices();
-    // The settings hold the current one again.
-    var changed = choices.remove(current) != null;
-    if (previous != null &&
-        (before!.endpointOverride != null || before.protonServerId != null)) {
-      choices.remove(previous);
-      choices[previous] = before.copyWith(enabled: false);
-      if (choices.length > 16) choices.remove(choices.keys.first);
-      changed = true;
-    }
-    if (!changed) return;
-    final encoded = jsonEncode({
-      for (final MapEntry(:key, :value) in choices.entries) key: value.toMap(),
-    });
     try {
-      await _writePreference(
-        (preferences) => preferences.setString(_chainChoicesKey, encoded),
-      );
+      await _writePreference((preferences) async {
+        final choices = _chainChoices();
+        // The settings hold the current one again.
+        var changed = choices.remove(current) != null;
+        if (previous != null &&
+            (before!.endpointOverride != null ||
+                before.protonServerId != null)) {
+          choices.remove(previous);
+          choices[previous] = before.copyWith(enabled: false);
+          if (choices.length > 16) choices.remove(choices.keys.first);
+          changed = true;
+        }
+        if (!changed) return true;
+        final encoded = jsonEncode({
+          for (final entry in choices.entries) entry.key: entry.value.toMap(),
+        });
+        return preferences.setString(_chainChoicesKey, encoded);
+      });
     } on Object {
       // The chain itself is saved; only this convenience is lost.
     }
   }
 
   Future<void> _rememberRegion(String code) async {
-    final recent = recentRegions;
-    if (recent.isNotEmpty && recent.first == code) return;
-    final next = [code, ...recent.where((c) => c != code)].take(5).toList();
     try {
-      await _writePreference(
-        (preferences) => preferences.setStringList(_recentRegionsKey, next),
-      );
+      // Two verified exits can arrive before the first write completes.
+      // Read the list inside the same queue that commits the new order.
+      await _writePreference((preferences) async {
+        final recent = recentRegions;
+        if (recent.isNotEmpty && recent.first == code) return true;
+        final next = [code, ...recent.where((c) => c != code)].take(5).toList();
+        return preferences.setStringList(_recentRegionsKey, next);
+      });
     } on Object {
       // History is a convenience; the selection itself is already saved.
     }
@@ -679,6 +700,7 @@ class AppController extends ChangeNotifier {
   int _snapshotReconnectAttempt = 0;
   int _snapshotSubscriptionGeneration = 0;
   bool _snapshotStreamEstablished = false;
+  bool _snapshotEventsUnavailable = false;
   DateTime? _lastUpdateCheck;
   bool _disposed = false;
   int _connectionIntent = 0;
@@ -702,19 +724,24 @@ class AppController extends ChangeNotifier {
   bool get stoppingLocally => _localStopIntent == _connectionIntent;
   bool get restartQueued => stoppingLocally && _restartAfterStop;
 
+  bool get _cleanlyStopped =>
+      snapshot.phase == ConnectionPhase.disconnected &&
+      !snapshot.pendingCleanup &&
+      snapshot.errorCode == null &&
+      !snapshot.tunnelInterfacePresent &&
+      snapshot.killSwitchState != 'active' &&
+      snapshot.killSwitchState != 'error';
+
   // A tap during teardown changes the requested state immediately. Do not
   // submit a concurrent Start or hide failed DNS/route/descriptor cleanup.
   void _settleLocalStop() {
     if (!stoppingLocally || _pendingConnection != null) return;
-    // Android acknowledges a user Stop before cleanup finishes. Read back
-    // that command only, leaving update and external stops to their owners.
-    if (snapshot.phase == ConnectionPhase.disconnecting) {
-      if (_pollAndroidStop) _startPolling();
+    // Keep a queued restart cancellable until the platform finishes cleanup.
+    if (snapshot.awaitingDisconnectCleanup) {
+      _startPolling();
       return;
     }
-    if (defaultTargetPlatform == TargetPlatform.android &&
-        _engine.supportsSnapshotEvents &&
-        !snapshotStreamDegraded) {
+    if (_engine.supportsSnapshotEvents && !snapshotStreamDegraded) {
       _stopPolling();
     }
     final restart = _restartAfterStop;
@@ -727,12 +754,7 @@ class AppController extends ChangeNotifier {
           !_disposed &&
           !_clearing &&
           _exitCleanup == null &&
-          snapshot.phase == ConnectionPhase.disconnected &&
-          !snapshot.pendingCleanup &&
-          snapshot.errorCode == null &&
-          !snapshot.tunnelInterfacePresent &&
-          snapshot.killSwitchState != 'active' &&
-          snapshot.killSwitchState != 'error') {
+          _cleanlyStopped) {
         unawaited(_startConnection(retry: false));
       }
     });
@@ -1051,10 +1073,16 @@ class AppController extends ChangeNotifier {
     final becameConnected = !_snapshot.isConnected && value.isConnected;
     // Probe results describe one network path. Every snapshot source (event
     // stream or polling) retires them when the session settles elsewhere.
-    if (value.phase != _snapshot.phase &&
+    final settled =
+        value.phase != _snapshot.phase &&
         (value.phase == ConnectionPhase.disconnected ||
             value.phase == ConnectionPhase.connected ||
-            value.phase == ConnectionPhase.error)) {
+            value.phase == ConnectionPhase.error);
+    // Coalesced observations can skip Reconnecting entirely.
+    if (settled ||
+        (value.isConnected &&
+            _snapshot.isConnected &&
+            !_sameConnectionPath(_snapshot, value))) {
       endpointSubscriptions.invalidateProbeResults();
     }
     final banner = _connectionBanner(value);
@@ -1120,6 +1148,8 @@ class AppController extends ChangeNotifier {
   }
 
   EngineCapabilities? _engineCapabilities;
+  int _capabilitySequence = 0;
+  int _lastCapabilityUpdate = 0;
   EngineCapabilities? get engineCapabilities => _engineCapabilities;
   set engineCapabilities(EngineCapabilities? value) {
     _engineCapabilities = value;
@@ -1176,7 +1206,10 @@ class AppController extends ChangeNotifier {
   }
 
   String? lastNotice;
-  bool snapshotStreamDegraded = false;
+  // Cold-start failures still require polling during a connection, but only
+  // a previously live stream can report an interruption to the user.
+  bool get snapshotStreamDegraded =>
+      _snapshotStreamEstablished && _snapshotEventsUnavailable;
   bool _userDisconnectedThisSession = false;
   UpdateCheckResult? updateResult;
   bool _manualCheckCompleted = false;
@@ -1200,9 +1233,17 @@ class AppController extends ChangeNotifier {
   Timer? _adsTimer;
   bool adsRulesBusy = false;
   bool adsRulesFailed = false;
-  DateTime? get adsLastChecked {
-    final value = _preferences?.getInt('ads_last_checked');
-    return value == null ? null : DateTime.fromMillisecondsSinceEpoch(value);
+  DateTime? get adsLastChecked => _adsTimestamp('ads_last_checked');
+
+  DateTime? _adsTimestamp(String key) {
+    final value = _preferences?.get(key);
+    if (value is! int || value <= 0) return null;
+    try {
+      return DateTime.fromMillisecondsSinceEpoch(value);
+    } on ArgumentError {
+      // A damaged timestamp must not prevent a fresh verified download.
+      return null;
+    }
   }
 
   bool get supportsLiveAds =>
@@ -1252,6 +1293,8 @@ class AppController extends ChangeNotifier {
 
   NetworkSettingsState? _acceptedSettings;
   bool _profilesLoaded = false;
+  int _profileReadSequence = 0;
+  int _retiredProfileRead = 0;
   Future<void>? _profileLoadWork;
   String? _profileLoadError;
   bool _initialStatusLoaded = false;
@@ -1516,25 +1559,23 @@ class AppController extends ChangeNotifier {
     _preferences = await SharedPreferences.getInstance();
     GuiStartupObservation.instance.mark(3);
     if (_disposed || dataGeneration != _dataGeneration) return;
-    adsRulesFailed = _preferences?.getBool('ads_check_failed') ?? false;
-    onboardingComplete = _preferences?.getBool('onboarding_complete') ?? false;
+    adsRulesFailed = _preference<bool>('ads_check_failed') ?? false;
+    onboardingComplete = _preference<bool>('onboarding_complete') ?? false;
     onboardingTermsAccepted =
-        _preferences?.getBool('onboarding_terms_accepted') ?? false;
-    onboardingStep = (_preferences?.getInt('onboarding_step') ?? 0).clamp(0, 3);
-    _onboardingProfileId = _preferences?.getString('onboarding_profile_id');
-    torWarmupEnabled = _preferences?.getBool('tor_warmup_enabled') ?? true;
-    updateChecksEnabled =
-        _preferences?.getBool('update_checks_enabled') ?? true;
-    dynamicColorEnabled =
-        _preferences?.getBool('dynamic_color_enabled') ?? true;
+        _preference<bool>('onboarding_terms_accepted') ?? false;
+    onboardingStep = (_preference<int>('onboarding_step') ?? 0).clamp(0, 3);
+    _onboardingProfileId = _preference<String>('onboarding_profile_id');
+    torWarmupEnabled = _preference<bool>('tor_warmup_enabled') ?? true;
+    updateChecksEnabled = _preference<bool>('update_checks_enabled') ?? true;
+    dynamicColorEnabled = _preference<bool>('dynamic_color_enabled') ?? true;
     themePreference = _enumByName(
       ThemePreference.values,
-      _preferences?.getString('theme'),
+      _preference<String>('theme'),
       ThemePreference.system,
     );
     localePreference = _enumByName(
       LocalePreference.values,
-      _preferences?.getString('locale'),
+      _preference<String>('locale'),
       LocalePreference.system,
     );
     final startupEngine = _engine;
@@ -1751,11 +1792,15 @@ class AppController extends ChangeNotifier {
   Future<void> _loadProfilesOnce() async {
     final generation = _bootstrapGeneration;
     final preferences = _preferences;
-    final raw = preferences?.getString(_profilesKey);
+    final raw = preferences?.get(_profilesKey);
+    var removeLegacy = raw != null;
     var legacyProfiles = <VoidlineProfile>[VoidlineProfile.defaultProfile()];
     var legacyActiveProfileId = legacyProfiles.first.id;
     if (preferences != null && raw != null) {
       try {
+        if (raw is! String) {
+          throw const FormatException('Invalid profile data type');
+        }
         if (utf8.encode(raw).length > _maximumProfilePayloadBytes) {
           throw const FormatException('Profile data exceeds the safety limit');
         }
@@ -1787,8 +1832,16 @@ class AppController extends ChangeNotifier {
         legacyProfiles = decodedProfiles;
         legacyActiveProfileId = active;
       } on Object {
-        await preferences.setString(_corruptProfilesBackupKey, raw);
-        await preferences.remove(_profilesKey);
+        // Never remove the only copy if the store refuses the backup.
+        try {
+          final backup = raw.toString();
+          removeLegacy = await _writePreference(
+            (store) => store.setString(_corruptProfilesBackupKey, backup),
+          );
+        } on Object {
+          removeLegacy = false;
+        }
+        if (_disposed || generation != _bootstrapGeneration) return;
         lastError = strings.get('accounts_reset');
       }
     }
@@ -1798,23 +1851,17 @@ class AppController extends ChangeNotifier {
       activeProfileId = legacyActiveProfileId;
     }
     try {
+      final read = ++_profileReadSequence;
       final catalog = await _engine.importLegacyProfiles(
         legacyProfiles,
         legacyActiveProfileId,
       );
       if (_disposed || generation != _bootstrapGeneration) return;
-      _profilesLoaded = true;
       if (lastError == _profileLoadError) lastError = null;
       _profileLoadError = null;
-      profiles = catalog.profiles;
-      activeProfileId = catalog.activeProfileId;
-      profileIdentityStates = catalog.identityStates;
-      profileIdentityStatuses = catalog.identityStatuses;
-      _captureSharedNetwork();
-      sharedNetwork = catalog.sharedNetwork ?? sharedNetwork;
-      _rememberManagedAccounts();
-      if (preferences?.containsKey(_profilesKey) ?? false) {
-        await preferences?.remove(_profilesKey);
+      _acceptProfileCatalog(catalog, read, initializeNetwork: true);
+      if (removeLegacy) {
+        await _writePreference((store) => store.remove(_profilesKey));
       }
       GuiStartupObservation.instance.mark(6);
     } on Object catch (error) {
@@ -1877,6 +1924,7 @@ class AppController extends ChangeNotifier {
 
   Future<void> _refreshCapabilities({bool idleOnly = false}) async {
     final generation = _dataGeneration;
+    final read = ++_capabilitySequence;
     final observed = engineCapabilities;
     EngineCapabilities? value;
     try {
@@ -1885,11 +1933,13 @@ class AppController extends ChangeNotifier {
       // Older engines have no optional quality surface.
     }
     if (_disposed || generation != _dataGeneration || _clearing) return;
+    if (read < _lastCapabilityUpdate) return;
     if (idleOnly &&
         (!_idleForTunnelCheck || !identical(observed, engineCapabilities))) {
       return;
     }
     if (value != null) {
+      _lastCapabilityUpdate = read;
       engineCapabilities = value;
       unawaited(_syncTorWarmup());
       _notifyListeners();
@@ -2502,17 +2552,63 @@ class AppController extends ChangeNotifier {
       () async {
         _userDisconnectedThisSession = true;
         stop.dispatch();
-        await _acceptConnectionReply(stop, await _engine.disconnect());
+        final EngineSnapshot reply;
+        try {
+          reply = await _engine.disconnect();
+        } on Object catch (error) {
+          if (stop.intent != _connectionIntent) return;
+          if (!_ConnectionCommand.replyUnavailable(error) ||
+              _needsDisconnectCleanup(stop.latest)) {
+            rethrow;
+          }
+          // The command may have reached the service. A generic transport
+          // error would make the primary Retry action start a new connection.
+          await _confirmLostStop(stop);
+          return;
+        }
+        await _acceptConnectionReply(stop, reply);
         if (stop.intent != _connectionIntent) return;
         if (snapshot.phase == ConnectionPhase.disconnected &&
+            !snapshot.pendingCleanup &&
             !snapshotStreamDegraded) {
           _stopPolling();
-        } else if (!_engine.supportsSnapshotEvents || snapshotStreamDegraded) {
-          _startPolling(force: snapshotStreamDegraded);
+        } else {
+          _startPolling();
         }
       },
       connectionIntent: stop.intent,
       connectionCommand: stop,
+    );
+  }
+
+  Future<void> _confirmLostStop(_ConnectionCommand stop) async {
+    stop.acknowledged = true;
+    _snapshotRevision++;
+    final observations = stop.acceptedObservations;
+    EngineSnapshot? status;
+    try {
+      status = await _engine.snapshot().timeout(const Duration(seconds: 5));
+    } on Object {
+      // A newer event can still confirm the stop or report cleanup failure.
+    }
+    if (stop.intent != _connectionIntent) return;
+    // A failed read cannot erase a status already observed after dispatch.
+    // The pre-Stop baseline alone never confirms cleanup.
+    if (stop.acceptedObservations != observations ||
+        (status == null && stop.sawChange)) {
+      status = stop.latest;
+    }
+    if (status != null &&
+        (status.phase == ConnectionPhase.disconnected ||
+            status.awaitingDisconnectCleanup ||
+            _needsDisconnectCleanup(status) ||
+            status.errorCode == 'WINDOWS_RECOVERY_BLOCKED')) {
+      snapshot = status;
+      return;
+    }
+    throw const EngineException(
+      'DISCONNECT_CLEANUP_UNCONFIRMED',
+      'The Engine did not confirm disconnection cleanup. Retry Disconnect.',
     );
   }
 
@@ -2539,13 +2635,9 @@ class AppController extends ChangeNotifier {
   Future<void> retry() =>
       needsDisconnectCleanup ? disconnect() : _startConnection(retry: true);
 
-  Future<void> _startConnection({
-    required bool retry,
-    bool background = false,
-  }) async {
-    if (_disposed || _clearing || _exitCleanup != null) return;
+  _ConnectionCommand _beginConnection(int intent, {required bool retry}) {
     final start = _ConnectionCommand(
-      ++_connectionIntent,
+      intent,
       _pendingConnection?.latest ?? snapshot,
     );
     _pendingConnection = start;
@@ -2567,6 +2659,16 @@ class AppController extends ChangeNotifier {
       platformLockdown: snapshot.platformLockdown,
       alwaysOn: snapshot.alwaysOn,
     );
+    return start;
+  }
+
+  Future<void> _startConnection({
+    required bool retry,
+    bool background = false,
+  }) async {
+    if (_disposed || _clearing || _exitCleanup != null) return;
+    if (stoppingLocally || snapshot.awaitingDisconnectCleanup) return;
+    final start = _beginConnection(++_connectionIntent, retry: retry);
     final success = await _run(
       () => withControlOperation(() async {
         await _ensureConnectionInputs();
@@ -2608,9 +2710,8 @@ class AppController extends ChangeNotifier {
     );
     if (success &&
         start.intent == _connectionIntent &&
-        (snapshot.isConnected || snapshot.isTransitional) &&
-        (!_engine.supportsSnapshotEvents || snapshotStreamDegraded)) {
-      _startPolling(force: snapshotStreamDegraded);
+        (snapshot.isConnected || snapshot.isTransitional)) {
+      _startPolling();
     }
   }
 
@@ -2696,9 +2797,7 @@ class AppController extends ChangeNotifier {
         const limit = Duration(seconds: 15);
         const interval = Duration(milliseconds: 150);
         final deadline = Stopwatch()..start();
-        while (reply.phase == ConnectionPhase.disconnecting ||
-            (reply.phase == ConnectionPhase.disconnected &&
-                reply.pendingCleanup)) {
+        while (reply.awaitingDisconnectCleanup) {
           snapshot = reply;
           _notifyListeners();
           await Future<void>.delayed(interval);
@@ -2779,18 +2878,27 @@ class AppController extends ChangeNotifier {
         next,
         observeQuality: uiObservation == _uiObservationGeneration,
       );
-      if (!snapshot.isConnected &&
-          !snapshot.isTransitional &&
-          !snapshotStreamDegraded) {
+      final eventsRestored =
+          _engine.supportsSnapshotEvents && _snapshotStreamEstablished;
+      final pendingCleanup =
+          snapshot.phase == ConnectionPhase.disconnected &&
+          snapshot.pendingCleanup;
+      if (!snapshotStreamDegraded &&
+          !_pollLocalStop &&
+          (eventsRestored ||
+              (!snapshot.isConnected &&
+                  !snapshot.isTransitional &&
+                  !pendingCleanup))) {
         _stopPolling();
       }
       // Ordinary bootstrap keeps its existing polling policy. A visibility
       // resume must also recover engines whose authority changed while hidden.
-      if (_observationGeneration != 0 &&
-          (snapshot.isConnected ||
-              snapshot.isTransitional ||
-              snapshotStreamDegraded)) {
-        _startPolling(force: snapshotStreamDegraded);
+      if (pendingCleanup ||
+          _observationGeneration != 0 &&
+              (snapshot.isConnected ||
+                  snapshot.isTransitional ||
+                  snapshotStreamDegraded)) {
+        _startPolling();
       }
       _notifyListeners();
     } on EngineException catch (error) {
@@ -2848,7 +2956,7 @@ class AppController extends ChangeNotifier {
           } on Object {
             // Keep the original credential result if catalogue readback fails.
           }
-          await networkSettings.refresh();
+          await networkSettings.refreshAfterChange();
           await refreshSnapshot();
         }
       }),
@@ -2889,9 +2997,19 @@ class AppController extends ChangeNotifier {
     if (reconnect) _identityReconnectIntents[profileId] = intent;
     try {
       if (reconnect) {
-        final next = await _engine.disconnect();
-        if (intent == _connectionIntent) snapshot = next;
-        _notifyListeners();
+        await _stopForIdentityChange(profileId, intent);
+        if (intent != _connectionIntent || profileId != activeProfileId) {
+          throw const EngineException('ENGINE_REQUEST_CANCELLED', 'Cancelled.');
+        }
+      }
+      if (profileId == activeProfileId &&
+          (snapshot.awaitingDisconnectCleanup ||
+              needsDisconnectCleanup ||
+              (reconnect && !_cleanlyStopped))) {
+        throw const EngineException(
+          'DISCONNECT_CLEANUP_FAILED',
+          'The previous connection has not stopped safely.',
+        );
       }
       try {
         await mutation();
@@ -2899,17 +3017,19 @@ class AppController extends ChangeNotifier {
         await _refreshProfileCatalog();
         refreshed = true;
       } finally {
-        if (reconnect &&
+        bool shouldReconnect() =>
+            reconnect &&
             (!committed || refreshed) &&
             !_disposed &&
             intent == _connectionIntent &&
-            profileId == activeProfileId) {
+            profileId == activeProfileId &&
+            _cleanlyStopped;
+        if (shouldReconnect() && engineCapabilities == null) {
+          await _refreshCapabilities();
+        }
+        if (shouldReconnect()) {
           _requireDataPlaneCapability(activeProfile);
-          final next = await _engine.connect(activeProfile);
-          if (intent == _connectionIntent && profileId == activeProfileId) {
-            snapshot = next;
-          }
-          _notifyListeners();
+          await _reconnectAfterIdentityChange(profileId, intent);
         }
       }
     } finally {
@@ -2919,11 +3039,99 @@ class AppController extends ChangeNotifier {
     }
   }
 
+  // Keep the identity operation's cancellation intent. A connection event
+  // can arrive before the Connect reply, just as on a user-initiated start.
+  Future<void> _reconnectAfterIdentityChange(
+    String profileId,
+    int intent,
+  ) async {
+    final start = _beginConnection(intent, retry: false);
+    bool current() =>
+        intent == _connectionIntent && profileId == activeProfileId;
+    try {
+      start.dispatch();
+      final reply = _engine.connect(activeProfile);
+      _notifyListeners();
+      final next = await reply;
+      if (current()) await _acceptConnectionReply(start, next);
+    } on Object catch (error) {
+      if (current()) {
+        snapshot = start.latest;
+        if (_ConnectionCommand.replyUnavailable(error)) {
+          unawaited(refreshSnapshot(silent: true));
+        }
+      }
+      rethrow;
+    } finally {
+      if (identical(_pendingConnection, start)) _pendingConnection = null;
+      if (current() && (snapshot.isConnected || snapshot.isTransitional)) {
+        _startPolling();
+      }
+      _notifyListeners();
+    }
+  }
+
+  // Registration can use the old routes until asynchronous restoration
+  // completes. Only read status after the single Disconnect request.
+  Future<void> _stopForIdentityChange(String profileId, int intent) async {
+    bool current() =>
+        intent == _connectionIntent && profileId == activeProfileId;
+    final previous = snapshot;
+    final receipt = await _engine.disconnect();
+    if (!current()) return;
+    if (_ConnectionCommand.sameState(previous, snapshot) ||
+        (snapshot.phase != ConnectionPhase.error &&
+            receipt.phase == ConnectionPhase.error) ||
+        (_cleanlyStopped && receipt.awaitingDisconnectCleanup)) {
+      snapshot = receipt;
+      _notifyListeners();
+    }
+    const limit = Duration(seconds: 15);
+    final wait = Stopwatch()..start();
+    while (current() && snapshot.awaitingDisconnectCleanup) {
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      if (!current() || !snapshot.awaitingDisconnectCleanup) return;
+      final reading = _snapshotRevision;
+      final remaining = limit - wait.elapsed;
+      final EngineSnapshot status;
+      try {
+        if (remaining <= Duration.zero) throw TimeoutException('Cleanup');
+        status = await _engine.snapshot().timeout(remaining);
+      } on Object {
+        if (!current() || reading != _snapshotRevision) continue;
+        snapshot = EngineSnapshot(
+          phase: ConnectionPhase.error,
+          errorCode: 'DISCONNECT_CLEANUP_UNCONFIRMED',
+          killSwitchState: snapshot.killSwitchState,
+          tunnelInterfacePresent: snapshot.tunnelInterfacePresent,
+          platformLockdown: snapshot.platformLockdown,
+          alwaysOn: snapshot.alwaysOn,
+        );
+        _notifyListeners();
+        return;
+      }
+      if (!current() || reading != _snapshotRevision) continue;
+      snapshot = status;
+      _notifyListeners();
+    }
+  }
+
   void cancelIdentityFlow(String profileId) {
     final intent = _identityReconnectIntents.remove(profileId);
     if (intent == null || intent != _connectionIntent) return;
     final cancelled = ++_connectionIntent;
     _userDisconnectedThisSession = true;
+    final command = _pendingConnection;
+    if (command != null && command.intent == intent && !command.stopping) {
+      // The dialog may be disposing. Retire its Connect reply immediately,
+      // then use normal Stop reconciliation outside the widget teardown.
+      scheduleMicrotask(() {
+        if (!_disposed && cancelled == _connectionIntent) {
+          unawaited(disconnect());
+        }
+      });
+      return;
+    }
     unawaited(
       _engine
           .disconnect()
@@ -2952,22 +3160,17 @@ class AppController extends ChangeNotifier {
 
   /// Re-reads the catalog. An import never changes the shared network: the
   /// endpoint pair of a Consumer `config.json` is saved as a scene.
-  Future<void> _refreshProfileCatalog() async {
-    if (_clearing) return;
+  Future<void> _refreshProfileCatalog({bool forceTorWarmup = true}) async {
+    if (_disposed || _clearing) return;
     final generation = _dataGeneration;
+    final read = ++_profileReadSequence;
     final catalog = await _engine.importLegacyProfiles(
       const <VoidlineProfile>[],
       '',
     );
     if (_disposed || generation != _dataGeneration || _clearing) return;
-    _profilesLoaded = true;
-    profiles = catalog.profiles;
-    activeProfileId = catalog.activeProfileId;
-    profileIdentityStates = catalog.identityStates;
-    profileIdentityStatuses = catalog.identityStatuses;
-    _rememberManagedAccounts();
-    for (final apply in _pendingAccountViews) {
-      apply();
+    if (!_acceptProfileCatalog(catalog, read, forceTorWarmup: forceTorWarmup)) {
+      return;
     }
     scenarios.invalidate();
     if (endpointSubscriptions.supported) {
@@ -2975,14 +3178,36 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  void _rememberManagedAccounts() {
+  // Scene and subscription readbacks can overlap the account write queue.
+  // A late read must not undo a confirmed switch, rename or deletion.
+  bool _acceptProfileCatalog(
+    ProfileCatalog catalog,
+    int read, {
+    bool initializeNetwork = false,
+    bool forceTorWarmup = true,
+  }) {
+    if (read <= _retiredProfileRead) return false;
+    _retiredProfileRead = read;
+    profiles = catalog.profiles;
+    activeProfileId = catalog.activeProfileId;
+    profileIdentityStates = catalog.identityStates;
+    profileIdentityStatuses = catalog.identityStatuses;
+    if (initializeNetwork) {
+      _captureSharedNetwork();
+      sharedNetwork = catalog.sharedNetwork ?? sharedNetwork;
+    }
+    _profilesLoaded = true;
+    for (final apply in _pendingAccountViews) {
+      apply();
+    }
     _managedAccountIds.addAll(
       profileIdentityStatuses.entries
           .where((entry) => entry.value.provider == IdentityProvider.zeroTrust)
           .map((entry) => entry.key),
     );
     // A credential replacement can retain the account ID and endpoint.
-    if (initialized) unawaited(_syncTorWarmup(force: true));
+    if (initialized) unawaited(_syncTorWarmup(force: forceTorWarmup));
+    return true;
   }
 
   /// Whether the scene library has no room for the scene a Consumer
@@ -3184,15 +3409,12 @@ class AppController extends ChangeNotifier {
       if (intent != _connectionIntent) throw unsafe;
       bool stopped(EngineSnapshot value) =>
           value.phase == ConnectionPhase.disconnected && !value.pendingCleanup;
-      bool pending(EngineSnapshot value) =>
-          value.phase == ConnectionPhase.disconnecting ||
-          (value.phase == ConnectionPhase.disconnected && value.pendingCleanup);
-      if (!stopped(snapshot) && !pending(snapshot)) {
+      if (!stopped(snapshot) && !snapshot.awaitingDisconnectCleanup) {
         final revision = _snapshotRevision;
         final reply = await _engine.disconnect();
         if (_disposed || generation != _updateOperationGeneration) return;
         if (intent != _connectionIntent) throw unsafe;
-        if (!pending(reply) && !stopped(reply)) throw unsafe;
+        if (!reply.awaitingDisconnectCleanup && !stopped(reply)) throw unsafe;
         if (_snapshotRevision == revision || !stopped(snapshot)) {
           snapshot = reply;
           _notifyListeners();
@@ -3200,11 +3422,11 @@ class AppController extends ChangeNotifier {
       }
       final wait = Stopwatch()..start();
       const limit = Duration(seconds: 5);
-      while (pending(snapshot)) {
+      while (snapshot.awaitingDisconnectCleanup) {
         if (wait.elapsed >= limit || intent != _connectionIntent) throw unsafe;
         await Future<void>.delayed(const Duration(milliseconds: 100));
         if (_disposed || generation != _updateOperationGeneration) return;
-        if (_snapshotSubscription == null || snapshotStreamDegraded) {
+        if (_snapshotSubscription == null || _snapshotEventsUnavailable) {
           await refreshSnapshot(silent: true).timeout(limit - wait.elapsed);
         }
       }
@@ -3337,12 +3559,9 @@ class AppController extends ChangeNotifier {
       if (!current()) return false;
       if (next != null) geoRules = next;
       final now = _adsClock();
-      final deadline = _preferences?.getInt('ads_next_check');
-      final due = deadline == null
-          ? null
-          : DateTime.fromMillisecondsSinceEpoch(deadline);
+      final due = _adsTimestamp('ads_next_check');
       if (!manual && prepare && next?.hasAds == true) return true;
-      final retrying = _preferences?.getBool('ads_check_failed') ?? false;
+      final retrying = _preferences?.get('ads_check_failed') == true;
       final interval = retrying
           ? const Duration(hours: 1)
           : const Duration(days: 7);
@@ -3406,10 +3625,8 @@ class AppController extends ChangeNotifier {
           adsRulesBusy = false;
         }
         final now = _adsClock();
-        final next = _preferences?.getInt('ads_next_check');
-        final delay = next == null
-            ? const Duration(hours: 1)
-            : DateTime.fromMillisecondsSinceEpoch(next).difference(now);
+        final next = _adsTimestamp('ads_next_check');
+        final delay = next?.difference(now) ?? const Duration(hours: 1);
         _scheduleAdsCheck(
           delay.isNegative || delay == Duration.zero
               ? const Duration(hours: 1)
@@ -3714,6 +3931,13 @@ class AppController extends ChangeNotifier {
     unawaited(_checkForUpdates(manual: false, silent: true));
   }
 
+  UpdateOperationPhase get _phaseAfterFailedCheck {
+    if (updateResult?.available != true) return UpdateOperationPhase.idle;
+    return downloadedUpdatePath == null
+        ? UpdateOperationPhase.available
+        : UpdateOperationPhase.ready;
+  }
+
   Future<void> _checkForUpdates({
     required bool manual,
     required bool silent,
@@ -3744,9 +3968,7 @@ class AppController extends ChangeNotifier {
         if (!_disposed &&
             generation == _updateOperationGeneration &&
             updatePhase == UpdateOperationPhase.checking) {
-          updatePhase = updateResult?.available == true
-              ? UpdateOperationPhase.available
-              : UpdateOperationPhase.idle;
+          updatePhase = _phaseAfterFailedCheck;
           _notifyListeners();
         }
       }
@@ -3773,11 +3995,26 @@ class AppController extends ChangeNotifier {
     } else if (!_disposed &&
         generation == _updateOperationGeneration &&
         updatePhase == UpdateOperationPhase.checking) {
-      updatePhase = updateResult?.available == true
-          ? UpdateOperationPhase.available
-          : UpdateOperationPhase.idle;
+      updatePhase = _phaseAfterFailedCheck;
       _notifyListeners();
     }
+  }
+
+  bool _matchesVerifiedDownload(UpdateCheckResult result) {
+    final previous = updateResult?.package;
+    final next = result.package;
+    return result.available &&
+        result.version == updateResult?.version &&
+        previous != null &&
+        next != null &&
+        previous.name == next.name &&
+        previous.size == next.size &&
+        previous.sha256 == next.sha256 &&
+        previous.platform == next.platform &&
+        previous.variant == next.variant &&
+        previous.installFormat == next.installFormat &&
+        listEquals(previous.signature, next.signature) &&
+        listEquals(previous.signatureManifest, next.signatureManifest);
   }
 
   Future<void> _applyUpdateResult(
@@ -3785,10 +4022,7 @@ class AppController extends ChangeNotifier {
     int generation,
   ) async {
     String? cleanupError;
-    final previousName = updateResult?.package?.name;
-    final nextName = result.package?.name;
-    final packageChanged = previousName != nextName;
-    if (packageChanged && downloadedUpdatePath != null) {
+    if (downloadedUpdatePath != null && !_matchesVerifiedDownload(result)) {
       _updateCancellation?.cancel();
       try {
         await _updateDownloader.discard(downloadedUpdatePath);
@@ -3803,7 +4037,7 @@ class AppController extends ChangeNotifier {
     updateResult = result;
     if (!result.available) {
       updatePhase = UpdateOperationPhase.idle;
-    } else if (downloadedUpdatePath != null && !packageChanged) {
+    } else if (downloadedUpdatePath != null) {
       updatePhase = UpdateOperationPhase.ready;
     } else {
       updatePhase = UpdateOperationPhase.available;
@@ -4004,15 +4238,27 @@ class AppController extends ChangeNotifier {
     final p = activeProfile;
     final enabled =
         torWarmupEnabled && identityState(p.id) == ProfileIdentityState.ready;
+    // The engine's canonical endpoint ID encodes host kind, address and
+    // explicit port. The fallback port is already part of the profile.
+    final catalog = endpointSubscriptions.catalog;
+    final endpointId =
+        p.endpointSubscriptionId != null && catalog?.activeAccountId == p.id
+        ? catalog?.activeEndpointId
+        : null;
     final target = (
       enabled,
       p.id,
       p.transport,
       p.ipPolicy,
       p.tlsFingerprint,
+      p.congestionControl,
+      p.dnsIpv4,
+      p.dnsIpv6,
+      p.warpDns,
       p.endpointSelection,
       p.endpointPresetRegion,
       p.endpointSubscriptionId,
+      endpointId,
       p.endpointIpv4,
       p.endpointIpv6,
       p.endpointPort,
@@ -4043,12 +4289,10 @@ class AppController extends ChangeNotifier {
   );
 
   /// Enables Material You (Monet) colours when the platform provides them.
-  Future<void> setDynamicColorEnabled(bool value) async {
-    if (dynamicColorEnabled == value) return;
-    dynamicColorEnabled = value;
-    _notifyListeners();
-    await _preferences?.setBool('dynamic_color_enabled', value);
-  }
+  Future<bool> setDynamicColorEnabled(bool value) => _saveAppPreference(
+    (preferences) => preferences.setBool('dynamic_color_enabled', value),
+    () => dynamicColorEnabled = value,
+  );
 
   Object? _perAppSaveToken;
   String? _desktopPerAppRevision;
@@ -4430,8 +4674,8 @@ class AppController extends ChangeNotifier {
     );
     final generation = _dataGeneration;
     final imported = method == IdentityProvisioningMethod.importConfig;
-    ProfileCatalog? catalog;
     final success = await _run(() async {
+      final ProfileCatalog catalog;
       try {
         catalog = imported
             ? await _importing(
@@ -4463,15 +4707,7 @@ class AppController extends ChangeNotifier {
         rethrow;
       }
       if (_disposed || generation != _dataGeneration || _clearing) return;
-      _profilesLoaded = true;
-      profiles = catalog!.profiles;
-      activeProfileId = catalog!.activeProfileId;
-      profileIdentityStates = catalog!.identityStates;
-      profileIdentityStatuses = catalog!.identityStatuses;
-      _rememberManagedAccounts();
-      for (final apply in _pendingAccountViews) {
-        apply();
-      }
+      _acceptProfileCatalog(catalog, ++_profileReadSequence);
     }, affectsConnection: false);
     // A new account has no scenes yet, so any scene bound to it is new.
     if (success && imported) {
@@ -4653,19 +4889,37 @@ class AppController extends ChangeNotifier {
     VoidlineProfile updated, {
     List<String>? changedFields,
   }) async {
-    if (!profileWritesAllowed || updated.id != activeProfileId) return false;
-    if (identityStatus(updated.id).provider == IdentityProvider.zeroTrust &&
-        (changedFields ?? networkSettingsChangedFields(activeProfile, updated))
-            .any(
-              (field) => field == 'endpoint.ipv4' || field == 'endpoint.ipv6',
-            ) &&
+    final generation = _dataGeneration;
+    bool current() =>
+        profileWritesAllowed &&
+        generation == _dataGeneration &&
+        updated.id == activeProfileId;
+    if (!current()) return false;
+    // Capture the edit before capability or rule reads can change the baseline.
+    // A concurrent settings event must not expand the user's field selection.
+    final fields = changedFields == null
+        ? networkSettingsChangedFields(activeProfile, updated)
+        : List<String>.of(changedFields);
+    final zeroTrust =
+        identityStatus(updated.id).provider == IdentityProvider.zeroTrust;
+    if (zeroTrust &&
+        fields.any(
+          (field) => field == 'endpoint.ipv4' || field == 'endpoint.ipv6',
+        ) &&
         !(engineCapabilities?.zeroTrustEndpointEditing ?? false)) {
       lastError = strings.get('zero_trust_endpoint_unsupported');
       _notifyListeners();
       return false;
     }
+    if (engineCapabilities == null &&
+        (updated.endpointPresetRegion != null ||
+            updated.endpointSubscriptionId != null ||
+            updated.endpointSelection == EndpointSelection.automatic &&
+                !zeroTrust)) {
+      await _refreshCapabilities();
+      if (!current()) return false;
+    }
     if (updated.endpointPresetRegion != null) {
-      if (engineCapabilities == null) await _refreshCapabilities();
       if (!(engineCapabilities?.endpointPresets ?? false)) {
         lastError = strings.get('endpoint_preset_unsupported');
         _notifyListeners();
@@ -4679,7 +4933,6 @@ class AppController extends ChangeNotifier {
       }
     }
     if (updated.endpointSubscriptionId != null) {
-      if (engineCapabilities == null) await _refreshCapabilities();
       if (!(engineCapabilities?.endpointSubscriptions ?? false)) {
         lastError = strings.get('sub_err_unavailable');
         _notifyListeners();
@@ -4693,7 +4946,6 @@ class AppController extends ChangeNotifier {
     }
     if (updated.endpointSelection == EndpointSelection.automatic &&
         identityStatus(updated.id).provider != IdentityProvider.zeroTrust) {
-      if (engineCapabilities == null) await _refreshCapabilities();
       if (!(engineCapabilities?.automaticEndpoints ?? false)) {
         lastError = strings.get('endpoint_unsupported');
         _notifyListeners();
@@ -4723,8 +4975,6 @@ class AppController extends ChangeNotifier {
       _notifyListeners();
       return Future.value(false);
     }
-    final fields =
-        changedFields ?? networkSettingsChangedFields(activeProfile, updated);
     if (fields.contains('exit_region') &&
         (engineCapabilities?.exitRegion != true ||
             updated.regionEnabled && updated.chainEnabled)) {
@@ -4732,21 +4982,12 @@ class AppController extends ChangeNotifier {
       _notifyListeners();
       return false;
     }
-    final generation = _dataGeneration;
     if (fields.contains('routing') &&
         updated.routing.adsEnabled &&
         supportsLiveAds) {
       await updateAdsRules(prepare: true);
-      if (_disposed ||
-          _clearing ||
-          generation != _dataGeneration ||
-          updated.id != activeProfileId) {
-        return false;
-      }
+      if (!current()) return false;
     }
-    // Capability checks and rule preparation may have awaited while Quit
-    // closed admission. No prepared save may enter the queue after its drain.
-    if (!profileWritesAllowed) return false;
     final replacedChain = activeProfile.chainExit;
     final saved = await networkSettings.save(updated, fields);
     if (saved && !_disposed && generation == _dataGeneration) {
@@ -4844,6 +5085,8 @@ class AppController extends ChangeNotifier {
       var succeeded = false;
       try {
         await mutation();
+        // Even if the readback fails, older catalogues predate this commit.
+        _retiredProfileRead = _profileReadSequence;
         succeeded = true;
       } on Object catch (error) {
         lastError = userFacingError(strings, error);
@@ -4915,29 +5158,35 @@ class AppController extends ChangeNotifier {
       }
       if (snapshot.isConnected ||
           snapshot.isTransitional ||
+          _pollLocalStop ||
           snapshotStreamDegraded) {
-        _startPolling(force: snapshotStreamDegraded);
+        _startPolling();
       }
       unawaited(_finishBootstrap());
     }
   }
 
-  bool get _pollAndroidStop =>
-      defaultTargetPlatform == TargetPlatform.android &&
+  // Desktop reports Disconnecting while routes and DNS are restored.
+  // Android may already report Disconnected with pendingCleanup. In either
+  // case a lost final event must not strand a local restart. Update and
+  // external stops have separate lifetimes.
+  bool get _pollLocalStop =>
       stoppingLocally &&
       _pendingConnection == null &&
-      snapshot.phase == ConnectionPhase.disconnecting;
+      snapshot.awaitingDisconnectCleanup;
 
-  void _startPolling({bool force = false}) {
+  void _startPolling() {
     if (_disposed || !_observationVisible) return;
-    if (_engine.supportsSnapshotEvents && !force && !_pollAndroidStop) {
+    if (_engine.supportsSnapshotEvents &&
+        !_snapshotEventsUnavailable &&
+        !_pollLocalStop) {
       return;
     }
     if (_snapshotTimer != null) {
       return;
     }
     _snapshotTimer = Timer.periodic(
-      _pollAndroidStop
+      _pollLocalStop
           ? const Duration(milliseconds: 300)
           : const Duration(seconds: 1),
       (_) => unawaited(refreshSnapshot(silent: true)),
@@ -4997,18 +5246,19 @@ class AppController extends ChangeNotifier {
     }
     final next = event.snapshot;
     final deferError = next != null && _connectionErrorNeedsReadback(next);
-    // Repeated unconfirmed snapshots must not invalidate their status read.
-    if ((next != null && !deferError) || event.networkQuality != null) {
+    // Heartbeats and quality samples confirm the pipe, not the connection.
+    // Keep a fallback read alive until a full status can settle the gap.
+    if (next != null && !deferError) {
       _snapshotRevision++;
+      if (!_pollLocalStop) _stopPolling();
     }
-    _snapshotStreamEstablished = true;
     final wasDegraded = snapshotStreamDegraded;
+    _snapshotStreamEstablished = true;
     _snapshotReconnectAttempt = 0;
     _snapshotReconnectTimer?.cancel();
     _snapshotReconnectTimer = null;
-    snapshotStreamDegraded = false;
+    _snapshotEventsUnavailable = false;
     quality.markStreamUnavailable(false);
-    if (!_pollAndroidStop) _stopPolling();
     diagnostics.handleEngineEvent(event);
     if (wasDegraded) {
       unawaited(_syncTorWarmup(force: true));
@@ -5033,6 +5283,11 @@ class AppController extends ChangeNotifier {
     }
     final handledCapabilities =
         event.capabilities != null && event.capabilities != engineCapabilities;
+    // A new stream can repeat the current capabilities. It still supersedes
+    // any handshake started before that observation.
+    if (event.capabilities != null) {
+      _lastCapabilityUpdate = ++_capabilitySequence;
+    }
     if (handledCapabilities) {
       engineCapabilities = event.capabilities;
       unawaited(_syncTorWarmup());
@@ -5073,6 +5328,7 @@ class AppController extends ChangeNotifier {
     if (!snapshotChanged &&
         !errorChanged &&
         !wasDegraded &&
+        _lostObservationIntent == null &&
         !handledNetworkQuality &&
         !handledCapabilities) {
       return;
@@ -5102,12 +5358,16 @@ class AppController extends ChangeNotifier {
     }
     final established = _snapshotStreamEstablished;
     _noteObservationGap();
+    if (!_snapshotEventsUnavailable && (established || snapshot.isConnected)) {
+      // A request sent before the gap cannot confirm the recovered session.
+      _snapshotRevision++;
+    }
+    _snapshotEventsUnavailable = true;
     if (established) {
-      snapshotStreamDegraded = true;
       quality.markStreamUnavailable(true);
       diagnostics.markEventStreamUnavailable();
     }
-    _startPolling(force: true);
+    _startPolling();
     if (_snapshotReconnectTimer == null) {
       final delay =
           _snapshotReconnectDelays[_snapshotReconnectAttempt.clamp(
@@ -5167,6 +5427,26 @@ class AppController extends ChangeNotifier {
   }
 }
 
+// An exit can change while phase, protocol and listeners stay the same.
+// Rates, sample timestamps and desktop's estimated connectedAt vary even
+// on a steady path. Some reply types omit quality data altogether.
+bool _sameConnectionPath(EngineSnapshot a, EngineSnapshot b) {
+  final first = a.networkQuality?.connectionInstanceId;
+  final second = b.networkQuality?.connectionInstanceId;
+  return (first == null || second == null || first == second) &&
+      a.transport == b.transport &&
+      a.addressFamily == b.addressFamily &&
+      a.dataPlane == b.dataPlane &&
+      a.endpointSource == b.endpointSource &&
+      a.reconnectCount == b.reconnectCount &&
+      a.chainExit.generation == b.chainExit.generation &&
+      a.vpnGate.generation == b.vpnGate.generation &&
+      a.regionHelperCountry == b.regionHelperCountry &&
+      a.region?.targetCountry == b.region?.targetCountry &&
+      a.region?.source == b.region?.source &&
+      a.region?.verifiedCountry == b.region?.verifiedCountry;
+}
+
 /// Engine observations during one local connection command, independent of
 /// the optimistic Preparing or Disconnecting state shown before its receipt.
 class _ConnectionCommand {
@@ -5217,9 +5497,11 @@ class _ConnectionCommand {
 
   static bool sameState(EngineSnapshot a, EngineSnapshot b) =>
       a.phase == b.phase &&
-      a.transport == b.transport &&
-      a.addressFamily == b.addressFamily &&
-      a.dataPlane == b.dataPlane &&
+      a.pendingCleanup == b.pendingCleanup &&
+      _sameConnectionPath(a, b) &&
+      a.region == b.region &&
+      a.chainExit == b.chainExit &&
+      a.vpnGate == b.vpnGate &&
       listEquals(a.activeListeners, b.activeListeners) &&
       listEquals(a.frontends, b.frontends) &&
       a.connectionErrorKey == b.connectionErrorKey &&

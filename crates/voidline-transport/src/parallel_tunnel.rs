@@ -176,6 +176,21 @@ pub(crate) struct ParallelTunnel {
     budgets: Vec<watch::Receiver<Option<H3PacketBudget>>>,
 }
 
+/// An earlier member can fail while the rest of the set is still dialing.
+/// Keep any completed driver's denial ahead of a sibling pin or handover.
+pub(crate) async fn retire_members(
+    members: Vec<MasqueTunnel>,
+    mut failure: Option<TransportError>,
+) -> TransportError {
+    for member in members {
+        match crate::endpoint_race::check_candidate(Ok(member)).await {
+            Ok(member) => member.shutdown().await,
+            Err(error) => crate::endpoint_race::retain_failure(&mut failure, error),
+        }
+    }
+    failure.unwrap_or(TransportError::TunnelClosed)
+}
+
 impl ParallelTunnel {
     pub(crate) fn new(
         members: Vec<MasqueTunnel>,
@@ -222,6 +237,10 @@ impl ParallelTunnel {
         for member in self.members {
             member.shutdown().await;
         }
+    }
+
+    pub(crate) async fn closed_error(self) -> TransportError {
+        retire_members(self.members, None).await
     }
 
     pub(crate) fn into_parts(
@@ -361,6 +380,11 @@ impl ParallelTunnel {
             }
             // Joining the driver waits is the socket/lease cleanup barrier.
             while children.join_next().await.is_some() {}
+            for send in sends {
+                if let MasqueSendHalf::Http2(writer) = send {
+                    writer.shutdown().await;
+                }
+            }
             result
         });
         (
