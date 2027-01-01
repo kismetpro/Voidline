@@ -55,6 +55,36 @@ pub(crate) fn validate_response_bytes(query: &[u8], response: &[u8]) -> Result<(
     response_hints(response, &query).map(|_| ())
 }
 
+/// Proxy connections can use only addresses belonging to the question or
+/// its CNAME chain, in the requested family and in resolver order.
+pub(crate) fn proxy_addresses(
+    query: &[u8],
+    response: &[u8],
+    policy: Option<&GeoDirectPolicy>,
+) -> Result<Vec<IpAddr>, String> {
+    let parsed = parse_query(query)?;
+    let [question] = parsed.questions.as_slice() else {
+        return Err("expected one proxy DNS question".into());
+    };
+    if response_is_truncated(response) {
+        return Err("truncated DNS response".into());
+    }
+    let addresses = response_hints_filtered(response, &parsed, policy)?;
+    let rcode = read_u16(response, 2)? & 0x000f;
+    if !matches!(rcode, 0 | 3) {
+        return Err(format!("DNS rcode {rcode}"));
+    }
+    Ok(addresses
+        .into_iter()
+        .map(|(ip, _)| ip)
+        .filter(|ip| match question.query_type {
+            1 => ip.is_ipv4(),
+            28 => ip.is_ipv6(),
+            _ => false,
+        })
+        .collect())
+}
+
 /// Failover applies to a configured resolver set, never an app-chosen target.
 pub(crate) fn validate_resolver_response(query: &[u8], response: &[u8]) -> Result<(), String> {
     validate_response_bytes(query, response)?;
@@ -1714,6 +1744,7 @@ fn response_hints_filtered(
                         .or_default()
                         .push((IpAddr::V6(Ipv6Addr::from(octets)), ttl));
                 }
+                (1 | 28, _) => return Err("invalid DNS address length".into()),
                 (5, _) => {
                     let (target, consumed) = read_name(response, data)?;
                     if consumed != end {
