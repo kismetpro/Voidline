@@ -502,7 +502,7 @@ version = "2.13.4"
 default-features = false
 
 [dependencies.byteorder]
-version = "1.0"
+version = "1.5.1"
 default-features = false
 
 [dependencies.defmt]

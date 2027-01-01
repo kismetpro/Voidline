@@ -56,6 +56,9 @@ The optional defmt logger and its macros use 1.2.0, matching the workspace
 and netstack locks. The standalone suite checks a no_std Ethernet build
 with defmt, IPv6, DHCPv4 and DNS separately from the default log build.
 
+The wire formats use [byteorder 1.5.1](https://docs.rs/crate/byteorder/1.5.1)
+with default features disabled in the workspace and both standalone stacks.
+
 The DNS, DHCPv4 and IPv6 neighbor discovery flags use bitflags 2.13.4
 in [impl mode](https://docs.rs/bitflags/latest/bitflags/macro.bitflags.html)
 so defmt can derive formatting on the integer fields. Wire writers mask
