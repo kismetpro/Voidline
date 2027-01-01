@@ -68,6 +68,16 @@ struct StartupContext {
     deadline: Option<Instant>,
 }
 
+fn warp_startup_deadline(profile: &Profile, now: Instant, overall: Instant) -> Instant {
+    // A regional search includes its private WARP carrier, helper and target.
+    // Only a separate chain exit needs time reserved after WARP is ready.
+    if profile.active_region().is_some() {
+        overall
+    } else {
+        overall.min(now + voidline_core::endpoint_underlay_budget(profile))
+    }
+}
+
 type DialedGate = (
     crate::vpngate::GateDriver,
     crate::netstack::ManagedTunnelRuntime,
@@ -561,10 +571,11 @@ impl DataPlaneRuntime {
         if let Some(region) = region {
             telemetry.attach_region_sink(region);
         }
-        let overall_deadline = deadline
-            .unwrap_or_else(|| Instant::now() + voidline_core::endpoint_connection_budget(profile));
-        let underlay_deadline =
-            overall_deadline.min(Instant::now() + voidline_core::endpoint_underlay_budget(profile));
+        let now = Instant::now();
+        let overall_deadline =
+            deadline.unwrap_or_else(|| now + voidline_core::endpoint_connection_budget(profile));
+        let warp_deadline =
+            (!continuous).then(|| warp_startup_deadline(profile, now, overall_deadline));
         if !profile.chain_enabled() {
             return Self::start_cancellable(
                 profile,
@@ -575,7 +586,7 @@ impl DataPlaneRuntime {
                 StartupContext {
                     telemetry,
                     cancellation,
-                    deadline: (!continuous).then_some(underlay_deadline),
+                    deadline: warp_deadline,
                 },
             )
             .await;
@@ -612,7 +623,7 @@ impl DataPlaneRuntime {
             StartupContext {
                 telemetry,
                 cancellation: cancellation.clone(),
-                deadline: (!continuous).then_some(underlay_deadline),
+                deadline: warp_deadline,
             },
         )
         .await
@@ -3321,6 +3332,44 @@ mod tests {
             validate_private_policy(&profile, &identity, &GeoDirectPolicy::disabled()).is_err()
         );
         assert!(validate_private_policy(&Profile::default(), &identity, &policy).is_err());
+    }
+
+    #[test]
+    fn regional_startup_keeps_the_search_budget_without_extending_the_callers_deadline() {
+        use voidline_core::exit_region::{ExitRegionSettings, RegionHelperSource};
+        use voidline_core::{EndpointSelection, TransportPolicy, endpoint_connection_budget};
+
+        let now = Instant::now();
+        let mut profile = Profile {
+            transport: TransportPolicy::Http3,
+            exit_region: Some(Box::new(ExitRegionSettings {
+                enabled: true,
+                country: "JP".into(),
+                helper_source: Some(RegionHelperSource::Tor),
+                node: None,
+                custom: None,
+                direct: false,
+            })),
+            ..Profile::default()
+        };
+        for selection in [EndpointSelection::Automatic, EndpointSelection::Custom] {
+            profile.endpoint.selection = selection;
+            let overall = now + endpoint_connection_budget(&profile);
+            assert_eq!(overall - now, Duration::from_secs(435));
+            assert_eq!(warp_startup_deadline(&profile, now, overall), overall);
+            let remaining = now + Duration::from_secs(30);
+            assert_eq!(warp_startup_deadline(&profile, now, remaining), remaining);
+        }
+
+        profile.exit_region = None;
+        profile.endpoint.selection = EndpointSelection::Automatic;
+        profile.vpn_gate.enabled = true;
+        let overall = now + endpoint_connection_budget(&profile);
+        assert_eq!(overall - now, Duration::from_secs(360));
+        assert_eq!(
+            warp_startup_deadline(&profile, now, overall),
+            now + Duration::from_secs(180)
+        );
     }
 
     #[test]
