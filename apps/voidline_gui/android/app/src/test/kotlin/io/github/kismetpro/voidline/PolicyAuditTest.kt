@@ -131,6 +131,7 @@ class PolicyAuditTest {
         try {
             val file = File(root, "recovery.json")
             val store = AtomicPolicyStore(file)
+
             fun presentation() =
                 TileControlPolicy.recoveryPresentation {
                     AtomicPolicyStore(file).checkedRecoveryProfile("key")

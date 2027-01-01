@@ -16,6 +16,7 @@ class AndroidVpnConfigurationTest {
     @Test
     fun savedStartsValidateTheFrontendBeforePermissionOrServiceOwnership() {
         val calls = mutableListOf<Boolean>()
+
         fun start(
             source: JSONObject,
             allowed: Boolean = true,

@@ -33,6 +33,7 @@ class RecoveryProfilePolicyTest {
         val proxy = profile("JP").put("mode", "socks5")
         val disabled = profile("JP").put("mode", "vpn").put("frontends", JSONObject().put("tunnel", false))
         var preparations = 0
+
         fun resume(
             saved: JSONObject,
             current: JSONObject,

@@ -18,6 +18,7 @@ class ScenarioFieldsTest {
                 .put("preview", JSONObject().put("preview_token", "confirmed"))
                 .put("observation_session_id", "4")
         var preparations = 0
+
         fun authorize() =
             ScenarioFields.authorizeLiveVpn(command, preview) {
                 preparations++

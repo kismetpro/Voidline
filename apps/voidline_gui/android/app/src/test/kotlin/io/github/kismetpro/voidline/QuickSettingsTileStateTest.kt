@@ -111,6 +111,7 @@ class QuickSettingsTileStateTest {
     fun quickConnectWaitsForBothNativeStopAndTheDisconnectCallback() {
         val stops = NativeStopTracker()
         val ticket = stops.begin()
+
         fun action(phase: String) =
             QuickSettingsTileState.toggleAction(phase, false, false, false, stops.pendingCleanup())
 
