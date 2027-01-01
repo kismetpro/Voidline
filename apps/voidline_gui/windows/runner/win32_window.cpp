@@ -152,6 +152,7 @@ bool Win32Window::Create(const std::wstring& title,
     return false;
   }
 
+  destroyed_ = false;
   UpdateTheme(window);
 
   return OnCreate();
@@ -256,7 +257,10 @@ Win32Window::MessageHandler(HWND hwnd,
 void Win32Window::Destroy() {
   if (destroying_) return;
   destroying_ = true;
-  OnDestroy();
+  if (!destroyed_) {
+    OnDestroy();
+    destroyed_ = true;
+  }
 
   if (window_handle_) {
     DestroyWindow(window_handle_);
