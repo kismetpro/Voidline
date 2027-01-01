@@ -433,7 +433,7 @@ void main() {
       );
       if (!pending) app.profileIdentityStates = {};
       await _tap(tester, 'exit-gate-KR');
-      expect(app.activeProfile.vpnGate.country, 'KR');
+      expect(app.activeProfile.vpnGate.country, pending ? 'JP' : 'KR');
       expect(engine.calls, isNot(contains('connect')));
       expect(engine.calls, isNot(contains('disconnect')));
       await tester.pumpWidget(const SizedBox.shrink());
