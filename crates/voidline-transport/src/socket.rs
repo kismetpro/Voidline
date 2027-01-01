@@ -322,17 +322,11 @@ impl<T: AsyncWrite + Unpin> AsyncWrite for LeasedIo<T> {
 /// A zero scope in a link-local packet is resolved by the Agent's verified
 /// interface binding. Explicit caller scopes must still match exactly.
 pub(crate) fn connected_peer_matches(peer: SocketAddr, expected: SocketAddr) -> bool {
-    if peer == expected {
-        return true;
-    }
-    #[cfg(target_os = "macos")]
-    if matches!((peer, expected), (SocketAddr::V6(a), SocketAddr::V6(b))
-        if b.ip().is_unicast_link_local() && b.scope_id() == 0
-            && a.ip() == b.ip() && a.port() == b.port())
-    {
-        return true;
-    }
-    false
+    peer == expected
+        || (cfg!(target_os = "macos")
+            && matches!((peer, expected), (SocketAddr::V6(a), SocketAddr::V6(b))
+                if b.ip().is_unicast_link_local() && b.scope_id() == 0
+                    && a.ip() == b.ip() && a.port() == b.port()))
 }
 
 /// Darwin rejects sendto(destination) on a connected UDP socket. Agent-owned
