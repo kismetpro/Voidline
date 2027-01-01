@@ -43,7 +43,6 @@ pub struct InternalNetwork {
     pub(crate) proton_selector: Arc<crate::proton_vpn::selection::Selector>,
     #[cfg(feature = "wireguard")]
     probe_protector: Option<Arc<dyn crate::socket::SocketProtector>>,
-    #[cfg(feature = "wireguard")]
     probe_path: Option<crate::netstack::ActiveNetworkPath>,
     dialer: Arc<dyn TcpDialer>,
     resolver: Option<Arc<Resolver>>,
@@ -189,15 +188,19 @@ impl InternalNetwork {
             result = probe => result.map_err(|_| DirectoryError::Request),
         }
     }
-    /// Reports the exit once it is known, and again after every reconnect,
-    /// which can lead somewhere else. Returns when the session ends.
+    /// A promoted H3 path can change the exit without a reconnect. Follow
+    /// both signals and withdraw any lookup still running on a retired path.
     pub async fn follow_exit<Reported: Future<Output = ()>>(
         &self,
         report: impl Fn(voidline_core::ExitInfo) -> Reported,
     ) {
         let mut health = self.health.clone();
+        let mut paths = self.probe_path.as_ref().map(|path| path.subscribe());
         while self.wait_until_ready().await.is_ok() {
             let connection = health.borrow_and_update().reconnect_count();
+            let active = paths
+                .as_mut()
+                .is_none_or(|path| path.borrow_and_update().permits_exit_probe());
             let probe = async {
                 if let Ok(exit) = self.probe_exit().await {
                     report(exit).await;
@@ -207,9 +210,17 @@ impl InternalNetwork {
             tokio::select! {
                 biased;
                 _ = self.cancellation.cancelled() => return,
-                replaced = health.wait_for(|health| health.reconnect_count() != connection) =>
+                replaced = health.wait_for(|health| {
+                    !matches!(health, RuntimeHealth::Connected { .. })
+                        || health.reconnect_count() != connection
+                }) =>
                     if replaced.is_err() { return },
-                () = probe => {}
+                _ = async {
+                    if let Some(path) = &mut paths {
+                        let _ = path.changed().await;
+                    }
+                }, if paths.is_some() => {}
+                () = probe, if active => {}
             }
         }
     }
@@ -263,7 +274,6 @@ impl InternalNetwork {
             proton_selector: Arc::default(),
             #[cfg(feature = "wireguard")]
             probe_protector: Some(stack.protector.clone()),
-            #[cfg(feature = "wireguard")]
             probe_path: Some(stack.network_path.clone()),
             dialer: Arc::new(StackDialer {
                 channel: stack.channel.clone(),
@@ -300,7 +310,6 @@ impl InternalNetwork {
             proton_selector: Arc::default(),
             #[cfg(feature = "wireguard")]
             probe_protector: None,
-            #[cfg(feature = "wireguard")]
             probe_path: None,
             dialer,
             resolver: None,
@@ -363,6 +372,11 @@ impl InternalNetwork {
         self.packet_channel = Some((channel, ipv4, ipv6));
         self
     }
+    #[cfg(test)]
+    pub(crate) fn with_test_path(mut self, path: crate::netstack::ActiveNetworkPath) -> Self {
+        self.probe_path = Some(path);
+        self
+    }
     #[cfg(all(test, feature = "wireguard"))]
     pub(crate) fn with_test_probe_path(
         mut self,
@@ -370,8 +384,7 @@ impl InternalNetwork {
         path: crate::netstack::ActiveNetworkPath,
     ) -> Self {
         self.probe_protector = Some(protector);
-        self.probe_path = Some(path);
-        self
+        self.with_test_path(path)
     }
     pub(crate) fn with_resolver(mut self, resolver: Resolver) -> Self {
         self.resolver = Some(Arc::new(resolver));

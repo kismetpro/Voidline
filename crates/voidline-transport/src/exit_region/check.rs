@@ -514,11 +514,14 @@ mod tests {
         session.leaves_in("JP").await;
     }
 
-    #[tokio::test]
-    async fn the_reported_exit_follows_reconnects_until_the_session_ends() {
-        let cancel = CancellationToken::new();
-        let (network, client_tls, _asked, health) = network(vec![US, JP], cancel.clone());
-        let (exits, mut reported) = tokio::sync::mpsc::unbounded_channel();
+    fn follow_exits(
+        network: InternalNetwork,
+        client_tls: rustls::ClientConfig,
+    ) -> (
+        tokio::sync::mpsc::UnboundedReceiver<String>,
+        tokio::task::JoinHandle<()>,
+    ) {
+        let (exits, reported) = tokio::sync::mpsc::unbounded_channel();
         let follow = tokio::spawn(crate::internal_network::FIXTURE_HTTPS_TLS.scope(
             client_tls,
             async move {
@@ -531,6 +534,14 @@ mod tests {
                     .await;
             },
         ));
+        (reported, follow)
+    }
+
+    #[tokio::test]
+    async fn the_reported_exit_follows_reconnects_until_the_session_ends() {
+        let cancel = CancellationToken::new();
+        let (network, client_tls, _asked, health) = network(vec![US, JP], cancel.clone());
+        let (mut reported, follow) = follow_exits(network, client_tls);
         assert_eq!(reported.recv().await.as_deref(), Some("US"));
         // Another status of the same connection changes nothing.
         health.send_replace(connected(0));
@@ -539,6 +550,35 @@ mod tests {
         cancel.cancel();
         follow.await.unwrap();
         assert!(reported.recv().await.is_none());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn exit_probes_follow_h3_migration_without_a_reconnect() {
+        let cancel = CancellationToken::new();
+        let (network, client_tls, asked, health) = network(vec![US, JP, US], cancel.clone());
+        let path = crate::netstack::ActiveNetworkPath::default();
+        path.activate(Some(1));
+        let (mut reported, follow) = follow_exits(network.with_test_path(path.clone()), client_tls);
+        assert_eq!(reported.recv().await.as_deref(), Some("US"));
+        path.activate(Some(1));
+        health.send_replace(connected(0));
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        assert_eq!(*asked.borrow(), 1);
+        // Rebind pauses forwarding before publishing the new generation.
+        path.deactivate();
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        assert_eq!(*asked.borrow(), 1);
+        // A subsequent make-before-break migration replaces the active path directly.
+        for (generation, country) in [(2, "JP"), (3, "US")] {
+            path.activate(Some(generation));
+            let exit = tokio::time::timeout(Duration::from_secs(5), reported.recv())
+                .await
+                .unwrap();
+            assert_eq!(exit.as_deref(), Some(country));
+        }
+        assert_eq!(health.borrow().reconnect_count(), 0);
+        cancel.cancel();
+        follow.await.unwrap();
     }
 
     #[tokio::test]
