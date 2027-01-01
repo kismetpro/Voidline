@@ -383,7 +383,8 @@ pub(crate) fn connect<'a>(
         // A helper can report a pin mismatch while the old network is being
         // retired. Only a current round may request a refresh or consume the
         // one retry. Authentication, protection and cleanup errors still stop.
-        match crate::endpoint_race::finish_generation(result, protector.as_ref(), generation).await {
+        match crate::endpoint_race::finish_generation(result, protector.as_ref(), generation).await
+        {
             Ok(admitted) => {
                 if let Some(check) = identity.region.as_deref().and_then(RegionRoute::check) {
                     check.admitted(admitted.helper);
