@@ -57,6 +57,27 @@ void TrayActivation() {
   pending.Clear();
   Check(pending.Take(":1.2", now).empty(), "lost tray host clears activation");
 }
+void TrayWatcherRetries() {
+  int attempts = 0;
+  VoidlineTrayRetry retry([&] { ++attempts; }, 0);
+  retry.Schedule();
+  retry.Reset();
+  while (g_main_context_iteration(nullptr, FALSE)) {}
+  Check(attempts == 0, "watcher loss cancels queued registration");
+  for (int i = 0; i < 8; ++i) {
+    retry.Schedule();
+    retry.Schedule();
+    while (g_main_context_iteration(nullptr, FALSE)) {}
+  }
+  Check(attempts == 5, "watcher retries are coalesced and bounded");
+  retry.Reset();
+  retry.Schedule();
+  Until([&] { return attempts == 6; });
+  retry.Schedule();
+  retry.Reset();
+  while (g_main_context_iteration(nullptr, FALSE)) {}
+  Check(attempts == 6, "successful host query cancels further retries");
+}
 void TrayHostRecovery() {
   int reveals = 0;
   VoidlineTrayHost host([&] { ++reveals; }, 0);
@@ -215,6 +236,7 @@ void Connections() {
 }
 int main() {
   TrayActivation();
+  TrayWatcherRetries();
   TrayHostRecovery();
   LoginStartup();
   Preferences();

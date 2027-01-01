@@ -6,6 +6,39 @@
 #include <functional>
 #include <utility>
 
+// A watcher can own its bus name before its methods are ready. Retries are
+// independent of the window fallback so a broken watcher cannot hide the UI.
+class VoidlineTrayRetry {
+ public:
+  explicit VoidlineTrayRetry(std::function<void()> retry, guint delay_ms = 400)
+      : retry_(std::move(retry)), delay_ms_(delay_ms) {}
+  VoidlineTrayRetry(const VoidlineTrayRetry&) = delete;
+  VoidlineTrayRetry& operator=(const VoidlineTrayRetry&) = delete;
+  ~VoidlineTrayRetry() { Reset(); }
+
+  void Schedule() {
+    if (timer_ || attempts_ >= 5) return;
+    ++attempts_;
+    timer_ = g_timeout_add(delay_ms_, [](gpointer data) -> gboolean {
+      auto* self = static_cast<VoidlineTrayRetry*>(data);
+      self->timer_ = 0;
+      self->retry_();
+      return G_SOURCE_REMOVE;
+    }, this);
+  }
+
+  void Reset() {
+    if (timer_) g_source_remove(std::exchange(timer_, 0));
+    attempts_ = 0;
+  }
+
+ private:
+  std::function<void()> retry_;
+  guint delay_ms_;
+  guint timer_ = 0;
+  unsigned attempts_ = 0;
+};
+
 // Only the GTK main context updates the host or runs the fallback.
 class VoidlineTrayHost {
  public:

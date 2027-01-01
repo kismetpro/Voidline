@@ -202,8 +202,11 @@ an Engine running as root, so the window reports this, or a session without an
 absolute `XDG_RUNTIME_DIR`, instead of starting the Engine.
 
 The tray uses StatusNotifierItem. A background launch or a tray host restart
-allows 2.5 seconds for the host to appear. A brief restart keeps a hidden
-window in the background. If the host stays unavailable, Voidline shows the
+allows 2.5 seconds for the host to appear. If the watcher already owns its
+D-Bus name but registration fails or no host is ready, Voidline retries up to
+five times at 400 ms intervals. The window deadline stays the same.
+A brief restart keeps a hidden window in the background. If the host stays
+unavailable, Voidline shows the
 window and suspends close-to-tray until a host returns. The saved preference
 then applies again, including after GNOME's AppIndicator extension restarts.
 Window size and maximization are saved; Wayland placement belongs to the

@@ -32,6 +32,7 @@ namespace {
 constexpr const char* kPreferences = "desktop.ini";
 struct Shell;
 void show_window(Shell* self, const std::string& activation = {});
+void refresh_tray_host(Shell* self);
 
 struct Shell {
   GtkApplication* application;
@@ -58,7 +59,9 @@ struct Shell {
   VoidlineTrayHost tray_host{[this] {
     if (!quit_pending && !gtk_widget_get_visible(GTK_WIDGET(window))) show_window(this);
   }};
+  VoidlineTrayRetry tray_retry{[this] { refresh_tray_host(this); }};
   bool watcher_present = false;
+  bool registration_pending = false;
   bool close_to_tray = false;
   bool quit_pending = false;
   bool tray_registered = false;
@@ -528,6 +531,11 @@ void tray_host_checked(GObject* object, GAsyncResult* result, gpointer data) {
     g_autoptr(GVariant) value = g_variant_get_variant(wrapped);
     available = g_variant_is_of_type(value, G_VARIANT_TYPE_BOOLEAN) && g_variant_get_boolean(value);
   }
+  if (available) {
+    self->tray_retry.Reset();
+  } else if (self->watcher_present) {
+    self->tray_retry.Schedule();
+  }
   publish_availability(self, available);
 }
 void check_tray_host(Shell* self) {
@@ -535,7 +543,7 @@ void check_tray_host(Shell* self) {
   g_dbus_connection_call(self->bus, "org.kde.StatusNotifierWatcher", "/StatusNotifierWatcher",
       "org.freedesktop.DBus.Properties", "Get",
       g_variant_new("(ss)", "org.kde.StatusNotifierWatcher", "IsStatusNotifierHostRegistered"),
-      G_VARIANT_TYPE("(v)"), G_DBUS_CALL_FLAGS_NONE, 5000, nullptr, tray_host_checked,
+      G_VARIANT_TYPE("(v)"), G_DBUS_CALL_FLAGS_NO_AUTO_START, 5000, nullptr, tray_host_checked,
       new TrayRequest{self, ++self->host_query});
 }
 void tray_registered(GObject* object, GAsyncResult* result, gpointer data) {
@@ -543,29 +551,49 @@ void tray_registered(GObject* object, GAsyncResult* result, gpointer data) {
   auto* self = request->owner;
   g_autoptr(GVariant) reply = g_dbus_connection_call_finish(G_DBUS_CONNECTION(object), result, nullptr);
   if (request->generation != self->watcher_generation) return;
+  self->registration_pending = false;
   self->tray_registered = reply != nullptr && self->watcher_present;
-  if (self->tray_registered) check_tray_host(self);
-  else publish_availability(self, false);
+  if (self->tray_registered) {
+    self->tray_retry.Reset();
+    check_tray_host(self);
+  } else {
+    publish_availability(self, false);
+    if (self->watcher_present) self->tray_retry.Schedule();
+  }
 }
-void watcher_appeared(GDBusConnection* connection, const gchar*, const gchar*, gpointer data) {
-  auto* self = static_cast<Shell*>(data);
-  self->watcher_present = true;
-  g_dbus_connection_call(connection, "org.kde.StatusNotifierWatcher", "/StatusNotifierWatcher",
+void refresh_tray_host(Shell* self) {
+  if (!self->watcher_present || self->registration_pending) return;
+  if (self->tray_registered) {
+    check_tray_host(self);
+    return;
+  }
+  self->registration_pending = true;
+  g_dbus_connection_call(self->bus, "org.kde.StatusNotifierWatcher", "/StatusNotifierWatcher",
       "org.kde.StatusNotifierWatcher", "RegisterStatusNotifierItem",
-      g_variant_new("(s)", "/StatusNotifierItem"), nullptr, G_DBUS_CALL_FLAGS_NONE,
+      g_variant_new("(s)", "/StatusNotifierItem"), nullptr, G_DBUS_CALL_FLAGS_NO_AUTO_START,
       5000, nullptr, tray_registered, new TrayRequest{self, ++self->watcher_generation});
+}
+void watcher_appeared(GDBusConnection*, const gchar*, const gchar*, gpointer data) {
+  auto* self = static_cast<Shell*>(data);
+  self->tray_retry.Reset();
+  self->watcher_present = true;
+  refresh_tray_host(self);
 }
 void watcher_vanished(GDBusConnection*, const gchar*, gpointer data) {
   auto* self = static_cast<Shell*>(data);
   ++self->watcher_generation;
   ++self->host_query;
+  self->tray_retry.Reset();
+  self->registration_pending = false;
   self->tray_registered = false;
   self->watcher_present = false;
   publish_availability(self, false);
 }
 void watcher_signal(GDBusConnection*, const gchar*, const gchar*, const gchar*,
                       const gchar*, GVariant*, gpointer data) {
-  check_tray_host(static_cast<Shell*>(data));
+  auto* self = static_cast<Shell*>(data);
+  self->tray_retry.Reset();
+  refresh_tray_host(self);
 }
 
 void pick_files(Shell* self, FlMethodCall* call) {
