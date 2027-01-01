@@ -1059,6 +1059,38 @@ class VpnControlClientTest {
     }
 
     @Test
+    fun unboundTorStopTimesOutAndRetriesWithoutCreatingAService() {
+        client.setTorWarmup(true)
+        client.setTorWarmup(false)
+        scheduler.fireAllDelayed()
+        assertFalse(client.creatingBindingForTest())
+        client.setTorWarmup(false)
+        assertFalse(client.creatingBindingForTest())
+        val endpoint = RecordingEndpoint()
+        client.attachEndpointForTest(endpoint)
+        client.attachEndpointForTest(endpoint)
+        val stop = endpoint.messages.single()
+        assertEquals(VoidlineVpnService.MSG_TOR_WARMUP, stop.what)
+        assertEquals(false, stop.extras?.get("enabled"))
+        assertFalse(client.creatingBindingForTest())
+    }
+
+    @Test
+    fun reenabledTorWarmupSupersedesAnUndeliveredStop() {
+        client.setTorWarmup(true)
+        client.setTorWarmup(false)
+        val expired = scheduler.pendingActions().single()
+        client.setTorWarmup(true)
+        assertEquals(0, scheduler.pendingTimeoutCount())
+        expired()
+        val endpoint = RecordingEndpoint()
+        client.attachEndpointForTest(endpoint)
+        val start = endpoint.messages.single()
+        assertEquals(true, start.extras?.get("enabled"))
+        assertTrue(client.creatingBindingForTest())
+    }
+
+    @Test
     fun localeUpdateIsRetainedUntilTheVpnProcessIsReachable() {
         client.updateLocale("ja")
         val endpoint = RecordingEndpoint()
