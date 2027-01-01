@@ -825,13 +825,18 @@ class AppController extends ChangeNotifier {
   bool trayAvailable = true;
   int activeTunnelHosts = 0;
   int _tunnelObservation = 0;
+  int _lastTunnelStart = 0;
   bool get supportsTunnelHosting => _engine is TunnelHostClient;
   Future<Map<String, Object?>> tunnelHostCommand(
     Map<String, Object?> command, {
     String token = '',
     String apiToken = '',
   }) async {
-    if (!supportsTunnelHosting || _disposed || _clearing) {
+    final action = command['action'];
+    if (!supportsTunnelHosting ||
+        _disposed ||
+        _clearing ||
+        (_exitCleanup != null && action == 'start')) {
       throw const EngineException('TUNNEL_UNAVAILABLE', 'Cloudflare Tunnel');
     }
     if (_verifyingMacosReplacement &&
@@ -840,6 +845,9 @@ class AppController extends ChangeNotifier {
     }
     final generation = _dataGeneration;
     final observation = ++_tunnelObservation;
+    // Start can reach the Engine before the count event or even lose its
+    // reply. Only a later successful Stop All retires this request.
+    if (action == 'start') _lastTunnelStart = observation;
     final response = await (_engine as TunnelHostClient).tunnelHostCommand(
       command,
       token: token,
@@ -857,10 +865,30 @@ class AppController extends ChangeNotifier {
         'Cloudflare Tunnel',
       );
     }
+    if (action == 'stop_all') {
+      if (response.containsKey('active') && response['active'] != 0) {
+        throw const EngineException('TUNNEL_BUSY', 'Cloudflare Tunnel');
+      }
+      if (_lastTunnelStart < observation) _lastTunnelStart = 0;
+    }
     if (observation == _tunnelObservation) {
-      if (response['active'] case final int count) _onTunnelCount(count);
+      if (response['active'] case final int count) {
+        _onTunnelCount(count);
+      } else if (action == 'stop_all') {
+        _onTunnelCount(0);
+      }
     }
     return response;
+  }
+
+  Future<void> _stopTunnelHostsForExit() async {
+    if (!supportsTunnelHosting ||
+        (activeTunnelHosts == 0 && _lastTunnelStart == 0)) {
+      return;
+    }
+    // The Engine cancels pending starts and joins running brokers before
+    // replying. An idle VPN snapshot says nothing about those brokers.
+    await tunnelHostCommand({'action': 'stop_all'});
   }
 
   void _onTunnelCount(int count) {
@@ -2783,12 +2811,13 @@ class AppController extends ChangeNotifier {
     final asyncCleanup =
         defaultTargetPlatform == TargetPlatform.windows ||
         defaultTargetPlatform == TargetPlatform.linux;
-    // macOS may have a durable proxy rollback even with an idle snapshot.
-    // Do not launch a new sidecar just to close an idle Windows/Linux window.
-    if (!mac && snapshot.cleanlyStopped && _pendingConnection == null) {
-      return;
-    }
     try {
+      await _stopTunnelHostsForExit();
+      // macOS may have a durable proxy rollback even with an idle snapshot.
+      // Do not launch a new sidecar just to close an idle Windows/Linux window.
+      if (!mac && snapshot.cleanlyStopped && _pendingConnection == null) {
+        return;
+      }
       var revision = _snapshotRevision;
       var reply = await _engine.disconnect();
       // On Windows/Linux the ordinary Stop receipt can mean the data plane
@@ -3800,6 +3829,7 @@ class AppController extends ChangeNotifier {
           await _recentsWork;
           await _engine.clearAllData(confirmed: true);
           activeTunnelHosts = 0;
+          _lastTunnelStart = 0;
           final preferences =
               _preferences ?? await SharedPreferences.getInstance();
           if (!await preferences.clear()) {

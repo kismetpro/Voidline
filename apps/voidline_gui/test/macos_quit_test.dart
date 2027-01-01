@@ -29,6 +29,29 @@ class _CleanupEngine extends FakeEngineClient {
   }
 }
 
+class _HostingEngine extends _CleanupEngine implements TunnelHostClient {
+  final start = Completer<Map<String, Object?>>();
+  final stops = <Completer<Map<String, Object?>>>[];
+
+  @override
+  Future<Map<String, Object?>> tunnelHostCommand(
+    Map<String, Object?> command, {
+    String token = '',
+    String apiToken = '',
+  }) {
+    switch (command['action']) {
+      case 'start':
+        return start.future;
+      case 'stop_all':
+        final stop = Completer<Map<String, Object?>>();
+        stops.add(stop);
+        return stop.future;
+      default:
+        throw StateError('Unexpected host command');
+    }
+  }
+}
+
 class _QueuedWritesEngine extends _CleanupEngine {
   final renames = <Completer<void>>[];
   final operations = <String>[];
@@ -457,6 +480,67 @@ void main() {
     TargetPlatform.windows,
     TargetPlatform.linux,
   });
+
+  testWidgets(
+    'Quit stops an unreported host start before acknowledging idle VPN',
+    (tester) async {
+      final engine = _HostingEngine();
+      final app = AppController(engine);
+      addTearDown(app.dispose);
+      await app.initialize();
+      final bridge = PlatformShellBridge(app);
+      addTearDown(bridge.dispose);
+      final starting = app.tunnelHostCommand({'action': 'start'});
+      expect(app.activeTunnelHosts, 0);
+      final quit = _requestQuit(tester);
+      await tester.pump();
+      expect(engine.stops, hasLength(1));
+      expect(app.nativeNetworkActionsAllowed, isFalse);
+      await expectLater(
+        app.tunnelHostCommand({'action': 'start'}),
+        throwsA(isA<EngineException>()),
+      );
+      engine.stops.single.complete({});
+      expect(await quit, {'cleanup_complete': true});
+      engine.start.complete({'active': 1});
+      await starting;
+      expect(app.activeTunnelHosts, 0);
+      await app.disconnectForExit();
+      expect(engine.stops, hasLength(1));
+      expect(engine.attempts, isEmpty);
+    },
+    variant: asyncCleanupPlatforms,
+  );
+
+  testWidgets(
+    'a failed Stop All keeps Quit retryable after a lost host Start reply',
+    (tester) async {
+      final engine = _HostingEngine();
+      final app = AppController(engine);
+      addTearDown(app.dispose);
+      await app.initialize();
+      final start = expectLater(
+        app.tunnelHostCommand({'action': 'start'}),
+        throwsA(isA<EngineException>()),
+      );
+      engine.start.completeError(const EngineException('TIMEOUT', 'lost'));
+      await start;
+      final denied = expectLater(
+        app.disconnectForExit(),
+        throwsA(isA<EngineException>()),
+      );
+      await tester.pump();
+      engine.stops.single.complete({'error': 'TUNNEL_BUSY'});
+      await denied;
+      expect(app.nativeNetworkActionsAllowed, isTrue);
+      final retry = app.disconnectForExit();
+      await tester.pump();
+      expect(engine.stops, hasLength(2));
+      engine.stops.last.complete({});
+      await retry;
+    },
+    variant: asyncCleanupPlatforms,
+  );
 
   testWidgets(
     'Quit retries idle receipts that still report TUN or protection',
