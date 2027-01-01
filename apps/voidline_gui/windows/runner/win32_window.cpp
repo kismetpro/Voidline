@@ -242,7 +242,9 @@ Win32Window::MessageHandler(HWND hwnd,
     }
 
     case WM_ACTIVATE:
-      if (child_content_ != nullptr) {
+      // WM_ACTIVATE also reports deactivation and activation while minimized.
+      if (LOWORD(wparam) != WA_INACTIVE && HIWORD(wparam) == 0 &&
+          child_content_ != nullptr) {
         SetFocus(child_content_);
       }
       return 0;
@@ -288,7 +290,12 @@ void Win32Window::SetChildContent(HWND content) {
   MoveWindow(content, frame.left, frame.top, frame.right - frame.left,
              frame.bottom - frame.top, true);
 
-  SetFocus(child_content_);
+  // A login launch attaches Flutter while the top-level window is hidden.
+  // Its first real activation will transfer keyboard focus to the view.
+  if (::GetActiveWindow() == window_handle_ && ::IsWindowVisible(window_handle_) &&
+      !::IsIconic(window_handle_)) {
+    SetFocus(child_content_);
+  }
 }
 
 RECT Win32Window::GetClientArea() {
