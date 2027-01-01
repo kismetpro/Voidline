@@ -106,7 +106,7 @@ pub use diagnostic_probe::{
     NetworkProbeResult, PROBE_IO_TIMEOUT as NETWORK_PROBE_IO_TIMEOUT, ResolvedH3ProbeEndpoints,
     SubscriptionProbeOutcome, h3_probe_endpoints, h3_probe_endpoints_resolved, probe_encrypted_dns,
     probe_h3_handshake, probe_h3_handshake_candidates, probe_resolved_subscription_target,
-    probe_subscription_endpoint,
+    probe_subscription_endpoint, resolve_subscription_probe_domain,
 };
 pub use direct_diagnostics::DirectGatewaySnapshot;
 #[cfg(any(windows, target_os = "linux", target_os = "macos"))]

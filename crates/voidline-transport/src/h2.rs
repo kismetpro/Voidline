@@ -1406,7 +1406,7 @@ pub(crate) mod diagnostic {
 
     use super::{MasqueTlsIdentity, tls_connector};
     use crate::diagnostic_probe::{SubscriptionProbeOutcome, elapsed_ms};
-    use crate::socket::{PhysicalSocketPurpose, SocketProtector};
+    use crate::socket::{PhysicalSocketPurpose, SocketPrepareError, SocketProtector};
 
     /// Verifies TCP + TLS fingerprint + HTTP/2 ALPN + P-256 SPKI pin without
     /// opening a CONNECT-IP stream. Drops TLS sockets and egress leases before return.
@@ -1446,17 +1446,17 @@ pub(crate) mod diagnostic {
                 .await
             {
                 Ok(prepared) => prepared,
-                Err(_) => {
-                    return if protector.network_generation() != expected_generation {
-                        SubscriptionProbeOutcome::NetworkChanged
-                    } else {
-                        SubscriptionProbeOutcome::Failed
+                Err(reason) => {
+                    return match SocketPrepareError::from(reason) {
+                        SocketPrepareError::StaleGeneration => SubscriptionProbeOutcome::NetworkChanged,
+                        SocketPrepareError::Protection(_) => SubscriptionProbeOutcome::Rejected,
+                        SocketPrepareError::Io(_) => SubscriptionProbeOutcome::Failed,
                     };
                 }
             };
             let (prepared_tcp, lease) = prepared;
             if protector.network_generation() != expected_generation
-                || expected_generation.is_some_and(|expected| lease.generation() != Some(expected))
+                || lease.generation() != Some(expected_generation.unwrap_or_default())
             {
                 drop(prepared_tcp);
                 drop(lease);
@@ -1473,6 +1473,11 @@ pub(crate) mod diagnostic {
                     };
                 }
             };
+            if protector.network_generation() != expected_generation {
+                drop(tcp);
+                drop(lease);
+                return SubscriptionProbeOutcome::NetworkChanged;
+            }
             let _ = tcp.set_nodelay(true);
             match tokio_boring::connect(config, sni, tcp).await {
                 Ok(tls) => {
@@ -1516,7 +1521,13 @@ pub(crate) mod diagnostic {
         tokio::select! {
             biased;
             _ = cancellation.cancelled() => SubscriptionProbeOutcome::Cancelled,
-            result = timeout(io_timeout, attempt) => result.unwrap_or(SubscriptionProbeOutcome::TimedOut),
+            result = timeout(io_timeout, attempt) => {
+                if protector.network_generation() != expected_generation {
+                    SubscriptionProbeOutcome::NetworkChanged
+                } else {
+                    result.unwrap_or(SubscriptionProbeOutcome::TimedOut)
+                }
+            },
         }
     }
 }

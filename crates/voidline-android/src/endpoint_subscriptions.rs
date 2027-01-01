@@ -1246,10 +1246,7 @@ pub(crate) fn command(
             let protector = context.protector;
             let runtime_cancel = context.runtime_cancel.unwrap_or_default();
             let emitter = context.on_probe_progress;
-            let transport = profile.transport;
-            let data_plane = profile.data_plane;
-            let ip_policy = profile.ip_policy;
-            let default_port = profile.endpoint.port;
+            let profile = Arc::new(profile);
 
             let spawned = std::thread::Builder::new()
                 .name("voidline-android-sub-probe".to_owned())
@@ -1291,7 +1288,7 @@ pub(crate) fn command(
                             let protector = Arc::clone(&protector);
                             let cancel = cancel.clone();
                             let runtime_cancel = runtime_cancel.clone();
-                            let port = ep.effective_port(default_port);
+                            let profile = Arc::clone(&profile);
                             join_set.spawn(async move {
                                 let _permit = sem.acquire_owned().await.ok();
                                 if cancel.is_cancelled() || runtime_cancel.is_cancelled() {
@@ -1312,12 +1309,9 @@ pub(crate) fn command(
                                         SubscriptionProbeOutcome::Cancelled
                                     }
                                     out = probe_subscription_endpoint(
-                                        &ep.host,
-                                        port,
+                                        &ep,
+                                        &profile,
                                         &sni,
-                                        transport,
-                                        data_plane,
-                                        ip_policy,
                                         &identity,
                                         protector,
                                         child_cancel.clone(),
@@ -1498,7 +1492,7 @@ fn probe_outcome_to_result(
             rtt_ms: None,
             protocol: None,
         },
-        SubscriptionProbeOutcome::Failed => ProbeEndpointResult {
+        SubscriptionProbeOutcome::Failed | SubscriptionProbeOutcome::Rejected => ProbeEndpointResult {
             endpoint_id,
             status: "failed",
             rtt_ms: None,

@@ -4,6 +4,7 @@ use std::{future::Future, net::SocketAddr, sync::Arc, time::Duration};
 use bytes::Bytes;
 use tokio::time::{Instant, timeout_at};
 use tokio_util::sync::CancellationToken;
+use voidline_core::endpoint_subscriptions::{SubscriptionEndpoint, SubscriptionEndpointHost};
 use voidline_core::{DirectDnsMode, DirectDnsSettings, IpPolicy, Profile};
 
 use crate::{
@@ -203,6 +204,52 @@ impl ResolvedH3ProbeEndpoints {
     }
 }
 
+/// Resolve only the selected subscription domain. Both diagnostics and
+/// catalogue probes must filter the same DNS conflicts as a live dial.
+pub async fn resolve_subscription_probe_domain(
+    profile: &Profile,
+    host: &str,
+    port: u16,
+    protector: &dyn SocketProtector,
+    cancellation: &CancellationToken,
+    generation: Option<u64>,
+    budget: Duration,
+) -> Result<Vec<SocketAddr>, NetworkProbeResult> {
+    if cancellation.is_cancelled() {
+        return Err(NetworkProbeResult::Cancelled);
+    }
+    if protector.network_generation() != generation {
+        return Err(NetworkProbeResult::NetworkChanged);
+    }
+    let lookup = protector.resolve_endpoint_hostname(
+        host,
+        port,
+        profile.ip_policy,
+        generation.unwrap_or_default(),
+    );
+    let resolved = tokio::select! {
+        biased;
+        _ = cancellation.cancelled() => return Err(NetworkProbeResult::Cancelled),
+        result = tokio::time::timeout(budget, lookup) => result,
+    };
+    if protector.network_generation() != generation {
+        return Err(NetworkProbeResult::NetworkChanged);
+    }
+    let addresses = match resolved {
+        Ok(Ok(addresses)) => addresses,
+        Ok(Err(reason)) if reason == crate::socket::STALE_GENERATION_REASON => {
+            return Err(NetworkProbeResult::NetworkChanged);
+        }
+        Ok(Err(_)) => return Err(NetworkProbeResult::Failed),
+        Err(_) => return Err(NetworkProbeResult::TimedOut),
+    };
+    let candidates = crate::subscription_endpoint_candidates(profile, addresses, port, protector);
+    if protector.network_generation() != generation {
+        return Err(NetworkProbeResult::NetworkChanged);
+    }
+    Ok(candidates)
+}
+
 /// Discovery and its exact network generation are an inseparable probe input.
 pub async fn h3_probe_endpoints_resolved(
     profile: &Profile,
@@ -218,57 +265,22 @@ pub async fn h3_probe_endpoints_resolved(
                 generation,
             });
         };
-        let port = sub_ep.effective_port(profile.endpoint.port);
-        match &sub_ep.host {
-            voidline_core::endpoint_subscriptions::SubscriptionEndpointHost::Ipv4(ip) => {
-                return Ok(ResolvedH3ProbeEndpoints {
-                    endpoints: vec![SocketAddr::new(std::net::IpAddr::V4(*ip), port)],
-                    generation,
-                });
-            }
-            voidline_core::endpoint_subscriptions::SubscriptionEndpointHost::Ipv6(ip) => {
-                return Ok(ResolvedH3ProbeEndpoints {
-                    endpoints: vec![SocketAddr::new(std::net::IpAddr::V6(*ip), port)],
-                    generation,
-                });
-            }
-            voidline_core::endpoint_subscriptions::SubscriptionEndpointHost::Domain(host) => {
-                let expected = generation.unwrap_or_default();
-                let resolved = tokio::select! {
-                    biased;
-                    _ = cancellation.cancelled() => return Err(NetworkProbeResult::Cancelled),
-                    res = tokio::time::timeout(
-                        PROBE_IO_TIMEOUT,
-                        protector.resolve_endpoint_hostname(host, port, profile.ip_policy, expected),
-                    ) => match res {
-                        Ok(Ok(addrs)) => addrs,
-                        Ok(Err(reason)) => {
-                            return Err(if reason == crate::socket::STALE_GENERATION_REASON
-                                || protector.network_generation() != generation {
-                                NetworkProbeResult::NetworkChanged
-                            } else {
-                                NetworkProbeResult::Failed
-                            });
-                        }
-                        Err(_) if protector.network_generation() != generation => return Err(NetworkProbeResult::NetworkChanged),
-                        Err(_) => return Err(NetworkProbeResult::TimedOut),
-                    }
-                };
-                let endpoints = crate::subscription_endpoint_candidates(
+        let endpoints = match &sub_ep.host {
+            SubscriptionEndpointHost::Domain(host) => {
+                resolve_subscription_probe_domain(
                     profile,
-                    resolved,
-                    port,
+                    host,
+                    sub_ep.effective_port(profile.endpoint.port),
                     protector.as_ref(),
-                );
-                if protector.network_generation() != generation {
-                    return Err(NetworkProbeResult::NetworkChanged);
-                }
-                return Ok(ResolvedH3ProbeEndpoints {
-                    endpoints,
+                    &cancellation,
                     generation,
-                });
+                    PROBE_IO_TIMEOUT,
+                )
+                .await?
             }
-        }
+            _ => sub_ep.socket_addr(profile.endpoint.port).into_iter().collect(),
+        };
+        return Ok(ResolvedH3ProbeEndpoints { endpoints, generation });
     }
     if profile.endpoint.preset_region.is_none() {
         return Ok(ResolvedH3ProbeEndpoints {
@@ -440,6 +452,8 @@ pub enum SubscriptionProbeOutcome {
         transport: voidline_core::Transport,
     },
     PinMismatch,
+    /// An identity or platform refusal must end the probe for this entry.
+    Rejected,
     TimedOut,
     Cancelled,
     NetworkChanged,
@@ -509,7 +523,11 @@ async fn probe_resolved_subscription_target_at(
     if protector.network_generation() != generation {
         return SubscriptionProbeOutcome::NetworkChanged;
     }
-    if protector.endpoint_family_available(target) == Some(false) {
+    let available = protector.endpoint_family_available(target);
+    if protector.network_generation() != generation {
+        return SubscriptionProbeOutcome::NetworkChanged;
+    }
+    if available == Some(false) {
         return SubscriptionProbeOutcome::Failed;
     }
     let fenced = match generation {
@@ -548,7 +566,7 @@ async fn probe_resolved_subscription_target_at(
                 }
                 H3ProbeOutcome::Terminal(
                     H3ProbeTerminal::Identity | H3ProbeTerminal::Protection,
-                ) => SubscriptionProbeOutcome::Failed,
+                ) => SubscriptionProbeOutcome::Rejected,
             }
         }
     };
@@ -557,8 +575,14 @@ async fn probe_resolved_subscription_target_at(
         let fenced = Arc::clone(&fenced);
         let cancellation = cancellation.clone();
         async move {
-            crate::h2::diagnostic::handshake(target, sni, identity, fenced, cancellation, budget)
-                .await
+            if fenced.network_generation() != generation {
+                return SubscriptionProbeOutcome::NetworkChanged;
+            }
+            let outcome = crate::h2::diagnostic::handshake(target, sni, identity, fenced.clone(), cancellation, budget).await;
+            if fenced.network_generation() != generation {
+                return SubscriptionProbeOutcome::NetworkChanged;
+            }
+            outcome
         }
     };
 
@@ -574,10 +598,11 @@ async fn probe_resolved_subscription_target_at(
     // Auto: prefer H3 within half budget, then fall back to H2 with remaining budget.
     let started = Instant::now();
     let half = io_timeout / 2;
-    let h3_outcome = run_h3(half.max(Duration::from_millis(250))).await;
+    let h3_outcome = run_h3(half.max(Duration::from_millis(250)).min(io_timeout)).await;
     match h3_outcome {
         SubscriptionProbeOutcome::Passed { .. }
         | SubscriptionProbeOutcome::PinMismatch
+        | SubscriptionProbeOutcome::Rejected
         | SubscriptionProbeOutcome::Cancelled
         | SubscriptionProbeOutcome::NetworkChanged => h3_outcome,
         SubscriptionProbeOutcome::Failed | SubscriptionProbeOutcome::TimedOut => {
@@ -590,6 +615,7 @@ async fn probe_resolved_subscription_target_at(
                     h2_outcome,
                     SubscriptionProbeOutcome::Passed { .. }
                         | SubscriptionProbeOutcome::PinMismatch
+                        | SubscriptionProbeOutcome::Rejected
                         | SubscriptionProbeOutcome::Cancelled
                         | SubscriptionProbeOutcome::NetworkChanged
                 ) {
@@ -606,15 +632,12 @@ async fn probe_resolved_subscription_target_at(
     }
 }
 
-/// Resolves (if domain) and probes a single subscription endpoint on the physical network.
-#[allow(clippy::too_many_arguments)]
+/// Resolve and probe a catalogue entry using the active profile's DNS and
+/// transport policy. Explicit numeric entries retain their own address family.
 pub async fn probe_subscription_endpoint(
-    host: &voidline_core::endpoint_subscriptions::SubscriptionEndpointHost,
-    port: u16,
+    endpoint: &SubscriptionEndpoint,
+    profile: &Profile,
     sni: &str,
-    transport: voidline_core::TransportPolicy,
-    data_plane: voidline_core::DataPlaneMode,
-    ip_policy: IpPolicy,
     identity: &MasqueTlsIdentity,
     protector: Arc<dyn SocketProtector>,
     cancellation: CancellationToken,
@@ -625,63 +648,34 @@ pub async fn probe_subscription_endpoint(
     }
     let generation = protector.network_generation();
     let started = Instant::now();
-    let candidates = match host {
-        voidline_core::endpoint_subscriptions::SubscriptionEndpointHost::Ipv4(ip) => {
-            vec![SocketAddr::new(std::net::IpAddr::V4(*ip), port)]
-        }
-        voidline_core::endpoint_subscriptions::SubscriptionEndpointHost::Ipv6(ip) => {
-            vec![SocketAddr::new(std::net::IpAddr::V6(*ip), port)]
-        }
-        voidline_core::endpoint_subscriptions::SubscriptionEndpointHost::Domain(domain) => {
-            let resolved = tokio::select! {
-                biased;
-                _ = cancellation.cancelled() => return SubscriptionProbeOutcome::Cancelled,
-                res = tokio::time::timeout(
-                    io_timeout,
-                    protector.resolve_endpoint_hostname(
-                        domain,
-                        port,
-                        ip_policy,
-                        generation.unwrap_or_default(),
-                    ),
-                ) => match res {
-                    Ok(Ok(addrs)) => addrs,
-                    Ok(Err(reason)) => {
-                        return if reason == crate::socket::STALE_GENERATION_REASON
-                            || protector.network_generation() != generation {
-                            SubscriptionProbeOutcome::NetworkChanged
-                        } else {
-                            SubscriptionProbeOutcome::Failed
-                        };
-                    }
-                    Err(_) if protector.network_generation() != generation => return SubscriptionProbeOutcome::NetworkChanged,
-                    Err(_) => return SubscriptionProbeOutcome::TimedOut,
-                }
-            };
-            if protector.network_generation() != generation {
-                return SubscriptionProbeOutcome::NetworkChanged;
-            }
-            crate::endpoint_subscription::canonical_subscription_candidates(
-                resolved, port, ip_policy,
+    let candidates = match &endpoint.host {
+        SubscriptionEndpointHost::Domain(host) => {
+            match resolve_subscription_probe_domain(
+                profile,
+                host,
+                endpoint.effective_port(profile.endpoint.port),
+                protector.as_ref(),
+                &cancellation,
+                generation,
+                io_timeout,
             )
+            .await
+            {
+                Ok(candidates) => candidates,
+                Err(outcome) => return outcome.into(),
+            }
         }
+        _ => endpoint.socket_addr(profile.endpoint.port).into_iter().collect(),
     };
-    let candidates = candidates
-        .into_iter()
-        .filter(|addr| protector.endpoint_family_available(*addr) != Some(false))
-        .collect::<Vec<_>>();
-    if protector.network_generation() != generation {
-        return SubscriptionProbeOutcome::NetworkChanged;
-    }
-    probe_subscription_candidates(
+    let outcome = probe_subscription_candidates(
         &candidates,
         io_timeout.saturating_sub(started.elapsed()),
         |target, budget| {
             probe_resolved_subscription_target_at(
                 target,
                 sni,
-                transport,
-                data_plane,
+                profile.transport,
+                profile.data_plane,
                 identity,
                 Arc::clone(&protector),
                 cancellation.clone(),
@@ -690,7 +684,14 @@ pub async fn probe_subscription_endpoint(
             )
         },
     )
-    .await
+    .await;
+    if cancellation.is_cancelled() {
+        SubscriptionProbeOutcome::Cancelled
+    } else if protector.network_generation() != generation {
+        SubscriptionProbeOutcome::NetworkChanged
+    } else {
+        outcome
+    }
 }
 
 async fn probe_subscription_candidates<F, Fut>(
@@ -1100,6 +1101,74 @@ mod tests {
             resolve(true).await,
             Err(NetworkProbeResult::NetworkChanged)
         ));
+    }
+
+    #[tokio::test]
+    async fn catalogue_probes_skip_dns_and_stop_on_stale_or_denied_socket_grants() {
+        use voidline_core::TransportPolicy;
+        use voidline_core::endpoint_subscriptions::parse_subscription_body;
+
+        struct Refusal {
+            reason: &'static str,
+            calls: AtomicUsize,
+        }
+        #[async_trait::async_trait]
+        impl SocketProtector for Refusal {
+            fn protect(&self, _: crate::SocketHandle) -> Result<(), String> {
+                panic!("only target-specific admission is expected")
+            }
+            async fn resolve_endpoint_hostname(
+                &self,
+                _: &str,
+                _: u16,
+                _: IpPolicy,
+                _: u64,
+            ) -> Result<Vec<SocketAddr>, String> {
+                Ok(vec![
+                    "162.159.36.1:443".parse().unwrap(),
+                    "162.159.36.2:443".parse().unwrap(),
+                    "162.159.193.10:443".parse().unwrap(),
+                    "162.159.193.11:443".parse().unwrap(),
+                ])
+            }
+            async fn protect_masque_endpoint_generation(
+                &self,
+                _: crate::SocketHandle,
+                target: SocketAddr,
+                _: crate::DirectProtocol,
+                _: u64,
+            ) -> Result<crate::DirectEgressLease, String> {
+                assert_eq!(target, "162.159.193.10:443".parse::<SocketAddr>().unwrap());
+                self.calls.fetch_add(1, Ordering::Relaxed);
+                Err(self.reason.into())
+            }
+        }
+
+        let endpoint = parse_subscription_body(b"edge.example.com:443")
+            .unwrap().endpoints.pop().unwrap();
+        let mut profile = Profile {
+            ip_policy: IpPolicy::Ipv4Only,
+            dns_servers: vec!["162.159.36.1".parse().unwrap()],
+            data_plane: voidline_core::DataPlaneMode::ConnectIp,
+            ..Default::default()
+        };
+        profile.proxy.dns_mode = voidline_core::ProxyDnsMode::LocalConfigured;
+        profile.proxy.dns_servers = vec!["162.159.36.2".parse().unwrap()];
+        for transport in [TransportPolicy::Http2, TransportPolicy::Http3, TransportPolicy::Auto] {
+            profile.transport = transport;
+            for (reason, expected) in [
+                ("denied", SubscriptionProbeOutcome::Rejected),
+                (crate::socket::STALE_GENERATION_REASON, SubscriptionProbeOutcome::NetworkChanged),
+            ] {
+                let platform = Arc::new(Refusal { reason, calls: AtomicUsize::new(0) });
+                let result = probe_subscription_endpoint(
+                    &endpoint, &profile, "example.invalid", &identity_fixture(),
+                    platform.clone(), CancellationToken::new(), Duration::from_secs(1),
+                ).await;
+                assert_eq!(result, expected);
+                assert_eq!(platform.calls.load(Ordering::Relaxed), 1);
+            }
+        }
     }
 
     #[tokio::test]
