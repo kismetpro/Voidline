@@ -37,10 +37,20 @@ enum ProfilesDestination { root, accounts, subscriptions }
 enum ProfilesTab { scenes, subscriptions }
 
 class AppController extends ChangeNotifier {
-  final settingsNavigationRequests = ValueNotifier<int>(0);
+  bool _settingsNavigationPending = false;
+  bool get settingsNavigationPending => _settingsNavigationPending;
 
   void requestSettingsNavigation() {
-    if (!_disposed) settingsNavigationRequests.value++;
+    if (_disposed || _clearing) return;
+    _profilesDestination = null;
+    _settingsNavigationPending = true;
+    _notifyListeners();
+  }
+
+  bool takeSettingsNavigation() {
+    final pending = _settingsNavigationPending;
+    _settingsNavigationPending = false;
+    return pending;
   }
 
   /// The mounted desktop shell checks its current dialogs and unsaved drafts
@@ -440,6 +450,7 @@ class AppController extends ChangeNotifier {
 
   void _requestProfiles(ProfilesDestination destination) {
     if (_disposed || _clearing) return;
+    _settingsNavigationPending = false;
     _profilesDestination = destination;
     _notifyListeners();
   }
@@ -3769,6 +3780,7 @@ class AppController extends ChangeNotifier {
     endpointSubscriptions.reset();
     _profilesTab = ProfilesTab.scenes;
     _profilesDestination = null;
+    _settingsNavigationPending = false;
     _updateOperationGeneration++;
     _updateCancellation?.cancel();
     String? cleanupWarning;
@@ -5408,7 +5420,6 @@ class AppController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _pendingConnection = null;
-    settingsNavigationRequests.dispose();
     _adsTimer?.cancel();
     _zeroTrustCurrentOwner = null;
     _onboardingPollTimer?.cancel();
