@@ -1,0 +1,20 @@
+name: Set up .NET for Windows installers
+description: Run the pinned WiX tool with the same SDK and runtime in authoring and release jobs
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+      env:
+        # WiX 5 rolls forward to the nearest available major runtime.
+        DOTNET_INSTALL_DIR: ${{ runner.temp }}/installer-dotnet
+      with:
+        global-json-file: global.json
+        skip-lts-prepass: true
+    - shell: pwsh
+      run: |
+        $expected = (Get-Content -Raw global.json | ConvertFrom-Json).sdk.version
+        $actual = dotnet --version
+        if ($LASTEXITCODE -ne 0 -or $actual -ne $expected) {
+          throw "Expected .NET SDK $expected, got $actual"
+        }
+        dotnet --list-runtimes
