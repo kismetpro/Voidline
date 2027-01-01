@@ -1636,7 +1636,7 @@ class VoidlineVpnService : VpnService() {
             return
         }
 
-        if (VpnService.prepare(this) != null) {
+        if (!TileControlPolicy.vpnReady { VpnService.prepare(this) == null }) {
             request?.let {
                 replyControlError(
                     it,
@@ -1644,13 +1644,15 @@ class VoidlineVpnService : VpnService() {
                     AndroidLocaleController.getString(this, R.string.tile_vpn_permission_required),
                 )
             }
+            rejectLastProfile(startId)
             if (request == null) {
-                packageManager.getLaunchIntentForPackage(packageName)?.let { launch ->
-                    launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    startActivity(launch)
+                TileControlPolicy.trySystemUi {
+                    packageManager.getLaunchIntentForPackage(packageName)?.let { launch ->
+                        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        startActivity(launch)
+                    }
                 }
             }
-            rejectLastProfile(startId)
             return
         }
         // Shortcuts already arrived as started commands. A bound tile uses

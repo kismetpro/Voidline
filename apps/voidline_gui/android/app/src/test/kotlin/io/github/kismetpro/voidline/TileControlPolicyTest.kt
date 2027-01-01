@@ -41,6 +41,14 @@ class TileControlPolicyTest {
     }
 
     @Test
+    fun quickStartNeedsConfirmedPermissionAndCanRetryAfterSystemFailure() {
+        assertFalse(TileControlPolicy.vpnReady { false })
+        assertFalse(TileControlPolicy.vpnReady { throw SecurityException("user changed") })
+        assertFalse(TileControlPolicy.vpnReady { throw IllegalStateException("VPN service unavailable") })
+        assertTrue(TileControlPolicy.vpnReady { true })
+    }
+
+    @Test
     fun shortcutUsesCurrentVpnSettingsAndKeepsOnlyThePreviousRetryIntent() {
         val last = JSONObject("""{"id":"a","mode":"vpn","mtu":1400,"continuous":true}""")
         val catalog =

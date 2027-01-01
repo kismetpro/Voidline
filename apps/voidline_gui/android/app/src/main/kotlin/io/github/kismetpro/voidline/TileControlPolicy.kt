@@ -39,6 +39,14 @@ internal object TileControlPolicy {
             false
         }
 
+    // Both a consent prompt and a failed system call require the app UI.
+    fun vpnReady(prepare: () -> Boolean): Boolean =
+        try {
+            prepare()
+        } catch (_: Exception) {
+            false
+        }
+
     // The last connection identifies the account and its retry intent. Only
     // the current catalog can authorize the VPN frontend for that account.
     fun vpnProfile(
