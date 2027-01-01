@@ -65,4 +65,4 @@ Proxy varsayılan olarak yalnızca cihazdan erişilebilir. LAN erişiminden önc
 
 ---
 
-<sub>Voidline bağımsız, resmî olmayan bir istemcidir. Cloudflare ve WARP, Cloudflare, Inc. markalarıdır. [MIT](LICENSE.md) · [Usque](UPSTREAM_LICENSE.md) · [Third-party licenses](third_party) · [Proton SRP](apps/voidline_gui/assets/licenses/proton-srp.txt)</sub>
+<sub>Voidline bağımsız, resmî olmayan bir istemcidir. Cloudflare ve WARP, Cloudflare, Inc. markalarıdır. [MIT](LICENSE.md) · [Usque](UPSTREAM_LICENSE.md) · [Third-party licenses](https://github.com/kismetpro/Voidline/tree/main/third_party) · [Proton SRP](apps/voidline_gui/assets/licenses/proton-srp.txt)</sub>

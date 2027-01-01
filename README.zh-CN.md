@@ -65,4 +65,4 @@ Windows 手动安装选 EXE。Android 不确定处理器架构时，选通用版
 
 ---
 
-<sub>Voidline 是独立的非官方客户端，与 Cloudflare, Inc. 无隶属关系。Cloudflare 和 WARP 商标归其所有。 [MIT](LICENSE.md) · [Usque](UPSTREAM_LICENSE.md) · [Third-party licenses](third_party) · [Proton SRP](apps/voidline_gui/assets/licenses/proton-srp.txt)</sub>
+<sub>Voidline 是独立的非官方客户端，与 Cloudflare, Inc. 无隶属关系。Cloudflare 和 WARP 商标归其所有。 [MIT](LICENSE.md) · [Usque](UPSTREAM_LICENSE.md) · [Third-party licenses](https://github.com/kismetpro/Voidline/tree/main/third_party) · [Proton SRP](apps/voidline_gui/assets/licenses/proton-srp.txt)</sub>

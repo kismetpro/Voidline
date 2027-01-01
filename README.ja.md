@@ -65,4 +65,4 @@ Windows は EXE、Android の CPU が不明な場合は汎用 APK を選びま�
 
 ---
 
-<sub>Voidline は独立した非公式クライアントです。Cloudflare と WARP は Cloudflare, Inc. の商標です。 [MIT](LICENSE.md) · [Usque](UPSTREAM_LICENSE.md) · [Third-party licenses](third_party) · [Proton SRP](apps/voidline_gui/assets/licenses/proton-srp.txt)</sub>
+<sub>Voidline は独立した非公式クライアントです。Cloudflare と WARP は Cloudflare, Inc. の商標です。 [MIT](LICENSE.md) · [Usque](UPSTREAM_LICENSE.md) · [Third-party licenses](https://github.com/kismetpro/Voidline/tree/main/third_party) · [Proton SRP](apps/voidline_gui/assets/licenses/proton-srp.txt)</sub>

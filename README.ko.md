@@ -65,4 +65,4 @@ Windows는 EXE를, Android의 CPU를 모르면 범용 APK를 선택하세요.
 
 ---
 
-<sub>Voidline은 독립적인 비공식 클라이언트입니다. Cloudflare와 WARP는 Cloudflare, Inc.의 상표입니다. [MIT](LICENSE.md) · [Usque](UPSTREAM_LICENSE.md) · [Third-party licenses](third_party) · [Proton SRP](apps/voidline_gui/assets/licenses/proton-srp.txt)</sub>
+<sub>Voidline은 독립적인 비공식 클라이언트입니다. Cloudflare와 WARP는 Cloudflare, Inc.의 상표입니다. [MIT](LICENSE.md) · [Usque](UPSTREAM_LICENSE.md) · [Third-party licenses](https://github.com/kismetpro/Voidline/tree/main/third_party) · [Proton SRP](apps/voidline_gui/assets/licenses/proton-srp.txt)</sub>

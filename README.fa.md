@@ -65,4 +65,4 @@
 
 ---
 
-<sub>Voidline کارخواهی مستقل و غیررسمی است. Cloudflare و WARP نشان‌های تجاری Cloudflare, Inc. هستند. [MIT](LICENSE.md) · [Usque](UPSTREAM_LICENSE.md) · [Third-party licenses](third_party) · [Proton SRP](apps/voidline_gui/assets/licenses/proton-srp.txt)</sub>
+<sub>Voidline کارخواهی مستقل و غیررسمی است. Cloudflare و WARP نشان‌های تجاری Cloudflare, Inc. هستند. [MIT](LICENSE.md) · [Usque](UPSTREAM_LICENSE.md) · [Third-party licenses](https://github.com/kismetpro/Voidline/tree/main/third_party) · [Proton SRP](apps/voidline_gui/assets/licenses/proton-srp.txt)</sub>

@@ -65,4 +65,4 @@
 
 ---
 
-<sub>Voidline — независимый неофициальный клиент. Cloudflare и WARP — товарные знаки Cloudflare, Inc. [MIT](LICENSE.md) · [Usque](UPSTREAM_LICENSE.md) · [Third-party licenses](third_party) · [Proton SRP](apps/voidline_gui/assets/licenses/proton-srp.txt)</sub>
+<sub>Voidline — независимый неофициальный клиент. Cloudflare и WARP — товарные знаки Cloudflare, Inc. [MIT](LICENSE.md) · [Usque](UPSTREAM_LICENSE.md) · [Third-party licenses](https://github.com/kismetpro/Voidline/tree/main/third_party) · [Proton SRP](apps/voidline_gui/assets/licenses/proton-srp.txt)</sub>

@@ -65,4 +65,4 @@ Local proxies listen on loopback by default. Enabling LAN access can expose an u
 
 ---
 
-<sub>Independent, unofficial client. Cloudflare, Inc. owns the Cloudflare and WARP marks and has no affiliation with Voidline. [MIT](LICENSE.md) · [Usque](UPSTREAM_LICENSE.md) · [Third-party licenses](third_party) · [Proton SRP](apps/voidline_gui/assets/licenses/proton-srp.txt)</sub>
+<sub>Independent, unofficial client. Cloudflare, Inc. owns the Cloudflare and WARP marks and has no affiliation with Voidline. [MIT](LICENSE.md) · [Usque](UPSTREAM_LICENSE.md) · [Third-party licenses](https://github.com/kismetpro/Voidline/tree/main/third_party) · [Proton SRP](apps/voidline_gui/assets/licenses/proton-srp.txt)</sub>
