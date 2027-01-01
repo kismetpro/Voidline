@@ -3033,7 +3033,10 @@ class AppController extends ChangeNotifier {
 
   // Keep the identity operation's cancellation intent. A connection event
   // can arrive before the Connect reply, just as on a user-initiated start.
-  Future<void> _reconnectAfterIdentityChange(String profileId, int intent) async {
+  Future<void> _reconnectAfterIdentityChange(
+    String profileId,
+    int intent,
+  ) async {
     final start = _beginConnection(intent, retry: false);
     bool current() =>
         intent == _connectionIntent && profileId == activeProfileId;
@@ -3110,6 +3113,17 @@ class AppController extends ChangeNotifier {
     if (intent == null || intent != _connectionIntent) return;
     final cancelled = ++_connectionIntent;
     _userDisconnectedThisSession = true;
+    final command = _pendingConnection;
+    if (command != null && command.intent == intent && !command.stopping) {
+      // The dialog may be disposing. Retire its Connect reply immediately,
+      // then use normal Stop reconciliation outside the widget teardown.
+      scheduleMicrotask(() {
+        if (!_disposed && cancelled == _connectionIntent) {
+          unawaited(disconnect());
+        }
+      });
+      return;
+    }
     unawaited(
       _engine
           .disconnect()

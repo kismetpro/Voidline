@@ -1237,6 +1237,32 @@ void main() {
     expect(app.hasPendingConnectionStart, isFalse);
   });
 
+  testWidgets('closing identity setup reconciles a lost Stop reply', (
+    tester,
+  ) async {
+    const connected = EngineSnapshot(phase: ConnectionPhase.connected);
+    final engine = _RecoveryControlsEngine()
+      ..snapshotReply = connected
+      ..pendingConnect = Completer<EngineSnapshot>();
+    final app = await engine.openController();
+    final save = app.updateLicenseKey(app.activeProfileId, 'test-license');
+    await tester.pump();
+    expect(app.hasPendingConnectionStart, isTrue);
+    final reads = engine.statusReads;
+    engine.disconnectError = TimeoutException('lost Stop');
+    engine.snapshotReply = const EngineSnapshot();
+    app.cancelIdentityFlow(app.activeProfileId);
+    await tester.pump();
+    expect(engine.disconnectCalls, 2);
+    expect(engine.statusReads, reads + 1);
+    expect(app.snapshot.phase, ConnectionPhase.disconnected);
+    engine.pendingConnect!.complete(connected);
+    await tester.pump();
+    expect(await save, isTrue);
+    expect(app.snapshot.phase, ConnectionPhase.disconnected);
+    expect(app.lastError, isNull);
+  });
+
   testWidgets('identity reconnect resumes polling without events', (
     tester,
   ) async {
