@@ -29,8 +29,9 @@ public example/test fixtures are retained. See [COPYING](COPYING) (BSD-2-Clause)
   standalone lock includes `foldhash` for qlog's ordered JSON maps.
   The vendored crate is excluded from workspace formatting and membership to
   preserve upstream source formatting.
-- The normalized manifest requires `libc >=0.2.191,<0.3`, retaining the existing
-  workspace resolution and patched `rustix` 1.1.6. Upstream's temporary
+- The standalone tests use the same `url` 2.5.9 and `idna` 1.1.0 as the workspace.
+  The normalized manifest requires `libc >=0.2.192,<0.3`, retaining the existing
+  workspace resolution and patched `rustix` 1.1.7. Upstream's temporary
   `<0.2.190` cap works around an iOS `backtrace` dependency absent from Voidline;
   retaining that cap would downgrade the workspace's rustix security fix.
   See [the upstream cap](https://github.com/cloudflare/quiche/commit/472f96a979ac30f0d2231beade581c75a4e9c735)

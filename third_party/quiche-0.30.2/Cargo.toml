@@ -145,8 +145,8 @@ version = "0.10.3"
 
 [dependencies.libc]
 # Upstream's cap works around an iOS backtrace dependency absent from Voidline.
-# Retain libc 0.2.191 so resolving quiche cannot downgrade patched rustix 1.1.6.
-version = "0.2.191"
+# Follow the workspace floor to keep the patched rustix release resolvable.
+version = "0.2.192"
 default-features = false
 
 [dependencies.libm]
@@ -204,7 +204,7 @@ version = "0.17.8"
 version = "0.26.1"
 
 [dev-dependencies.url]
-version = "2"
+version = "2.5.9"
 
 [build-dependencies.cdylib-link-lines]
 version = "0.1"
