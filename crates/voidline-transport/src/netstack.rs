@@ -1394,6 +1394,33 @@ async fn connect_initial_with_refresh(
     pin_refresher: Option<&Arc<dyn EndpointPinRefresher>>,
     telemetry: &ConnectionTelemetry,
 ) -> Result<InitialConnection, TransportError> {
+    if profile.active_region().is_some() {
+        // Before the packet stack exists there is no TUN to drain. Keep the
+        // same handover and pin state as the supervisor, with one finite
+        // startup budget even for callers without a DataPlaneRuntime.
+        let scoped = telemetry
+            .clone()
+            .with_startup_cancellation(telemetry.startup_cancellation().child_token());
+        let mut dial = Box::pin(connect_region_with_refresh(
+            profile,
+            &identity,
+            pin_refresher,
+            false,
+            &protector,
+            &scoped,
+        ));
+        let failure = tokio::select! {
+            biased;
+            _ = telemetry.startup_cancelled() => TransportError::TunnelClosed,
+            _ = sleep(voidline_core::endpoint_connection_budget(profile)) => TransportError::ConnectTimeout,
+            result = &mut dial => return result,
+        };
+        scoped.cancel_startup();
+        if let Ok((tunnel, ..)) = dial.await {
+            crate::endpoint_race::RaceConnection::shutdown(tunnel).await;
+        }
+        return Err(failure);
+    }
     DialIdentity::new(profile, &identity)
         .connect(profile, protector, pin_refresher, telemetry, None)
         .await
@@ -1449,7 +1476,7 @@ impl DialIdentity {
                 return Err(TransportError::TunnelClosed);
             }
             // Refresh and helper teardown can outlive the physical path.
-            // Keep the persisted identity, but let regional_dial wait for a
+            // Keep the persisted identity, but let the regional loop wait for a
             // usable network before spending another helper round.
             if round_generation.is_some() && protector.network_generation() != round_generation {
                 return Err(TransportError::UnderlyingNetworkChanged);
@@ -2902,45 +2929,61 @@ fn region_failure_message(error: &TransportError, failure: &TransportFailure) ->
     }
 }
 
-// A round owns its own monotonic budget. Only a different physical network
-// can supersede it. Always finish the old helper's cleanup before redialing.
 async fn regional_dial(
     profile: &Profile,
     identity: &Arc<MasqueTlsIdentity>,
     pin_refresher: Option<&Arc<dyn EndpointPinRefresher>>,
-    mut refresh_first: bool,
+    refresh_first: bool,
     protector: &Arc<dyn SocketProtector>,
     context: RefreshRetryContext<'_>,
-) -> Option<Result<(MasqueTunnel, AddressFamily, Arc<MasqueTlsIdentity>, bool), TransportError>> {
-    let RefreshRetryContext {
-        packet_io: io,
-        cancellation: cancel,
-        telemetry,
-    } = context;
+) -> Option<Result<InitialConnection, TransportError>> {
+    let scoped = context
+        .telemetry
+        .clone()
+        .with_startup_cancellation(context.cancellation.child_token());
+    let mut dial = Box::pin(connect_region_with_refresh(
+        profile,
+        identity,
+        pin_refresher,
+        refresh_first,
+        protector,
+        &scoped,
+    ));
+    let result = reconnect::while_draining(&mut dial, context.packet_io, context.cancellation).await;
+    if result.is_none() {
+        scoped.cancel_startup();
+        if let Ok((tunnel, ..)) = dial.await {
+            crate::endpoint_race::RaceConnection::shutdown(tunnel).await;
+        }
+    }
+    result
+}
+
+// A round owns its own monotonic budget. Only a different physical network
+// can supersede it. Always finish the old helper's cleanup before redialing.
+async fn connect_region_with_refresh(
+    profile: &Profile,
+    identity: &MasqueTlsIdentity,
+    pin_refresher: Option<&Arc<dyn EndpointPinRefresher>>,
+    mut refresh_first: bool,
+    protector: &Arc<dyn SocketProtector>,
+    telemetry: &ConnectionTelemetry,
+) -> Result<InitialConnection, TransportError> {
     let mut settle = false;
     let mut enrollment = DialIdentity::new(profile, identity);
     loop {
-        if !reconnect::wait_for_dial_network(
-            protector.as_ref(),
-            dial_policy(profile),
-            io,
-            cancel,
-            settle,
-        )
-        .await
-        {
-            return None;
+        tokio::select! {
+            biased;
+            _ = telemetry.startup_cancelled() => return Err(TransportError::TunnelClosed),
+            _ = reconnect::wait_for_usable_network(protector.as_ref(), dial_policy(profile), settle) => {}
         }
         let generation = protector.network_generation();
-        let scoped = telemetry
-            .clone()
-            .with_startup_cancellation(cancel.child_token());
-        let mut dial = Box::pin(async {
+        let result = async {
             // An established carrier already observed the mismatch. If the
             // refresh is interrupted, redial on the new network first.
             if std::mem::take(&mut refresh_first) {
                 enrollment
-                    .refresh(profile, protector.clone(), pin_refresher, &scoped)
+                    .refresh(profile, protector.clone(), pin_refresher, telemetry)
                     .await?;
             }
             enrollment
@@ -2948,28 +2991,25 @@ async fn regional_dial(
                     profile,
                     protector.clone(),
                     pin_refresher,
-                    &scoped,
+                    telemetry,
                     generation,
                 )
                 .await
-        });
-        let Some(result) = reconnect::while_draining(&mut dial, io, cancel).await else {
-            scoped.cancel_startup();
-            if let Ok((tunnel, ..)) = dial.await {
-                crate::endpoint_race::RaceConnection::shutdown(tunnel).await;
-            }
-            return None;
-        };
+        }
+        .await;
         let interrupted = match &result {
             Err(TransportError::UnderlyingNetworkChanged) => {
-                reconnect::while_draining(handover_observed(protector, generation), io, cancel)
-                    .await?
+                tokio::select! {
+                    biased;
+                    _ = telemetry.startup_cancelled() => return Err(TransportError::TunnelClosed),
+                    changed = handover_observed(protector, generation) => changed,
+                }
             }
             Err(error) if !region_interrupted(error) => false,
             _ => generation != protector.network_generation(),
         };
         if !interrupted {
-            return Some(result);
+            return result;
         }
         if let Ok((tunnel, ..)) = result {
             crate::endpoint_race::RaceConnection::shutdown(tunnel).await;

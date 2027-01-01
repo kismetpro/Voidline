@@ -357,6 +357,58 @@ pub(super) fn packets() -> (TrackedSender<OutboundPacket>, PacketIo) {
 }
 
 #[tokio::test(start_paused = true)]
+async fn finite_region_start_waits_without_spending_attempts_and_honors_its_deadline() {
+    let profile = Profile {
+        exit_region: Some(Box::new(voidline_core::exit_region::ExitRegionSettings {
+            enabled: true,
+            country: "JP".into(),
+            helper_source: None,
+            node: None,
+            custom: None,
+            direct: false,
+        })),
+        transport: TransportPolicy::Http3,
+        ip_policy: IpPolicy::Ipv4Only,
+        ..Profile::default()
+    };
+    for stop in [false, true] {
+        let state = watch::Sender::new(snapshot(1, Availability::Offline));
+        let telemetry = ConnectionTelemetry::default();
+        let started = Instant::now();
+        let dial = connect_initial_with_refresh(
+            &profile,
+            Arc::new(test_identity()),
+            Arc::new(Network(state.clone())),
+            None,
+            &telemetry,
+        );
+        tokio::pin!(dial);
+        assert!(timeout(Duration::from_secs(30), &mut dial).await.is_err());
+        state.send_replace(snapshot(
+            2,
+            Availability::Online {
+                ipv4: false,
+                ipv6: true,
+            },
+        ));
+        assert!(timeout(Duration::from_secs(30), &mut dial).await.is_err());
+        assert!(telemetry.region_progress().is_none());
+        if stop {
+            telemetry.cancel_startup();
+            assert!(matches!(dial.await, Err(TransportError::TunnelClosed)));
+            assert_eq!(started.elapsed(), Duration::from_secs(60));
+        } else {
+            assert!(matches!(dial.await, Err(TransportError::ConnectTimeout)));
+            assert_eq!(
+                started.elapsed(),
+                voidline_core::endpoint_connection_budget(&profile)
+            );
+            assert!(!telemetry.startup_is_cancelled());
+        }
+    }
+}
+
+#[tokio::test(start_paused = true)]
 async fn regional_wait_drains_traffic_until_a_compatible_network_settles() {
     let network = Network(watch::channel(snapshot(1, Availability::Offline)).0);
     let (sender, mut io) = packets();

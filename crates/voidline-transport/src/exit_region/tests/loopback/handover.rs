@@ -128,45 +128,162 @@ async fn fixed_h2_rejection_after_lease_retirement_cannot_request_a_pin_refresh(
     }));
 }
 
-#[tokio::test]
-async fn stale_tor_underlay_rejection_cannot_spend_the_regional_pin_retry() {
+fn tor_underlay(
+    smart: bool,
+    local: &MasqueKeyPair,
+    cache: &Path,
+    port: u16,
+) -> (Profile, MasqueTlsIdentity) {
     use voidline_core::chain_exit::{ChainExitSettings, tor_selection};
     use voidline_core::exit_region::RegionHelperSource;
 
+    let mut profile = Profile {
+        exit_region: Some(Box::new(ExitRegionSettings {
+            country: if smart { "JP".into() } else { String::new() },
+            enabled: true,
+            helper_source: smart.then_some(RegionHelperSource::Tor),
+            direct: false,
+            node: None,
+            custom: (!smart).then(|| ChainExitSettings {
+                enabled: true,
+                source: ChainSource::Tor,
+                tor_country: Some("JP".into()),
+                ..Default::default()
+            }),
+        })),
+        ip_policy: voidline_core::IpPolicy::Ipv4Only,
+        transport: TransportPolicy::Http2,
+        masque_connections: 1,
+        ..Default::default()
+    };
+    profile.apply_region_transport();
+    profile.endpoint.selection = voidline_core::EndpointSelection::Custom;
+    profile.endpoint.ipv4 = Ipv4Addr::LOCALHOST;
+    profile.endpoint.port = port;
+    let mut identity = fixture_identity(local, &MasqueKeyPair::generate());
+    let manual = (!smart).then(|| tor_selection(Some("JP"), None).unwrap());
+    identity.bind_exit_region(&profile, cache, manual).unwrap();
+    identity.bind_smart_tor();
+    (profile, identity)
+}
+
+#[tokio::test]
+async fn finite_tor_start_retains_a_refresh_across_an_offline_handover() {
+    use crate::socket::{PhysicalNetworkAvailability as Availability, PhysicalNetworkSnapshot};
+    use tokio::sync::watch;
+
+    struct Platform {
+        state: watch::Sender<PhysicalNetworkSnapshot>,
+        refreshed: MasqueTlsIdentity,
+    }
+
+    impl SocketProtector for Platform {
+        fn network_generation(&self) -> Option<u64> {
+            Some(self.state.borrow().generation)
+        }
+
+        fn subscribe_physical_network(&self) -> Option<watch::Receiver<PhysicalNetworkSnapshot>> {
+            Some(self.state.subscribe())
+        }
+
+        fn protect(&self, _: SocketHandle) -> Result<(), String> {
+            match self.state.borrow().generation {
+                1 => Ok(()),
+                3 => Err("fixture denial on the new network".into()),
+                _ => panic!("the refreshed pin must not be tried while offline"),
+            }
+        }
+    }
+
+    #[async_trait::async_trait]
+    impl crate::EndpointPinRefresher for Platform {
+        async fn refresh(
+            &self,
+            _: Arc<dyn SocketProtector>,
+        ) -> Result<MasqueTlsIdentity, TransportError> {
+            assert_eq!(self.network_generation(), Some(1));
+            self.state.send_replace(PhysicalNetworkSnapshot {
+                generation: 2,
+                availability: Availability::Offline,
+            });
+            Ok(self.refreshed.clone())
+        }
+    }
+
+    let local = MasqueKeyPair::generate();
+    let remote = MasqueKeyPair::generate();
+    let cache = tempfile::tempdir().unwrap();
+    for smart in [false, true] {
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+        let (profile, identity) = tor_underlay(
+            smart,
+            &local,
+            cache.path(),
+            listener.local_addr().unwrap().port(),
+        );
+        let _peer = AbortOnDropHandle::new(tokio::spawn(h2_peer(
+            listener,
+            fixture_identity(&remote, &local),
+        )));
+        let (state, mut changes) = watch::channel(PhysicalNetworkSnapshot {
+            generation: 1,
+            availability: Availability::Unknown,
+        });
+        let platform = Arc::new(Platform {
+            state: state.clone(),
+            refreshed: fixture_identity(&local, &remote),
+        });
+        let telemetry = ConnectionTelemetry::default();
+        let start = crate::netstack::ManagedTunnelRuntime::start_with_telemetry(
+            &profile,
+            identity,
+            platform.clone(),
+            Some(platform),
+            telemetry.clone(),
+        );
+        let handover = async {
+            changes.changed().await.unwrap();
+            tokio::time::sleep(voidline_core::recovery::TRANSPORT_RACE_DELAY * 2).await;
+            assert!(telemetry.pin_retry_started());
+            state.send_replace(PhysicalNetworkSnapshot {
+                generation: 3,
+                availability: Availability::Online {
+                    ipv4: true,
+                    ipv6: false,
+                },
+            });
+        };
+        let (result, ()) = tokio::time::timeout(Duration::from_secs(8), async {
+            tokio::join!(start, handover)
+        })
+        .await
+        .unwrap();
+        assert!(matches!(result, Err(TransportError::SocketProtection(_))));
+        assert_eq!(
+            telemetry
+                .snapshot()
+                .events
+                .iter()
+                .filter(|event| event.event_type == ConnectionEventType::PinRefreshStarted)
+                .count(),
+            1
+        );
+    }
+}
+
+#[tokio::test]
+async fn stale_tor_underlay_rejection_cannot_spend_the_regional_pin_retry() {
     let local = MasqueKeyPair::generate();
     let peer = fixture_identity(&MasqueKeyPair::generate(), &local);
     let cache = tempfile::tempdir().unwrap();
     for smart in [false, true] {
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
-        let mut profile = Profile {
-            exit_region: Some(Box::new(ExitRegionSettings {
-                country: if smart { "JP".into() } else { String::new() },
-                enabled: true,
-                helper_source: smart.then_some(RegionHelperSource::Tor),
-                direct: false,
-                node: None,
-                custom: (!smart).then(|| ChainExitSettings {
-                    enabled: true,
-                    source: ChainSource::Tor,
-                    tor_country: Some("JP".into()),
-                    ..Default::default()
-                }),
-            })),
-            ip_policy: voidline_core::IpPolicy::Ipv4Only,
-            transport: TransportPolicy::Http2,
-            masque_connections: 1,
-            ..Default::default()
-        };
-        profile.apply_region_transport();
-        profile.endpoint.selection = voidline_core::EndpointSelection::Custom;
-        profile.endpoint.ipv4 = Ipv4Addr::LOCALHOST;
-        profile.endpoint.port = listener.local_addr().unwrap().port();
-        let mut identity = fixture_identity(&local, &MasqueKeyPair::generate());
-        let manual = (!smart).then(|| tor_selection(Some("JP"), None).unwrap());
-        identity
-            .bind_exit_region(&profile, cache.path(), manual)
-            .unwrap();
-        identity.bind_smart_tor();
+        let (profile, identity) = tor_underlay(
+            smart,
+            &local,
+            cache.path(),
+            listener.local_addr().unwrap().port(),
+        );
         let protector = Arc::<Handover>::default();
         let _peer = AbortOnDropHandle::new(tokio::spawn(h2_peer(listener, peer.clone())));
         let result = tokio::time::timeout(
