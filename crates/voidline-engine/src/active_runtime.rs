@@ -1224,13 +1224,16 @@ async fn attach_vpn(
     let masque = proxy.runtime.into_data_plane();
     match crate::windows_agent::WindowsVpnRuntime::attach_existing(profile, masque, device).await {
         Ok(vpn) => Ok(ActiveRuntime::Vpn(Box::new(vpn))),
-        Err((masque, error)) => Err((
-            ActiveRuntime::Proxy(Box::new(ActiveProxyRuntime {
-                runtime: ProxyRuntime::from_data_plane(masque),
-                system_proxy: None,
-            })),
-            map_platform_vpn_error(error),
-        )),
+        Err(failure) => {
+            let (masque, error) = *failure;
+            Err((
+                ActiveRuntime::Proxy(Box::new(ActiveProxyRuntime {
+                    runtime: ProxyRuntime::from_data_plane(masque),
+                    system_proxy: None,
+                })),
+                map_platform_vpn_error(error),
+            ))
+        }
     }
 }
 
