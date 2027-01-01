@@ -567,6 +567,20 @@ class CloudWorkflowTests(unittest.TestCase):
                     registry = package["name"] != "boring-sys" or path == quiche_lock
                     self.assertEqual("source" in package, registry)
 
+    def test_local_boring_bindings_use_the_same_generator_in_both_locks(self):
+        workspace = tomllib.loads((ROOT / "Cargo.toml").read_text())
+        native = ROOT / workspace["patch"]["crates-io"]["boring-sys"]["path"]
+        manifest = tomllib.loads((native / "Cargo.toml").read_text())
+        generator = manifest["build-dependencies"]["bindgen"]
+        self.assertFalse(generator["default-features"])
+        self.assertEqual(generator["features"], ["runtime"])
+        for root in (ROOT, native):
+            with self.subTest(root=root):
+                packages = tomllib.loads((root / "Cargo.lock").read_text())["package"]
+                bindings = [p for p in packages if p["name"] == "bindgen"]
+                self.assertEqual([p["version"] for p in bindings], [generator["version"]])
+                self.assertNotIn("shlex 1.3.0", bindings[0]["dependencies"])
+
     def test_history_scan_is_manual_and_keeps_findings_on_the_runner(self):
         workflow = (WORKFLOWS / "dev.yml").read_text()
         job = workflow.split("\n  scan-history:\n", 1)[1].split("\n  policy:", 1)[0]

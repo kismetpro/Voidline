@@ -805,7 +805,7 @@ fn generate_bindings(config: &Config) {
         bindgen::RustTarget::stable(77, 0).expect("bindgen does not recognize target rust version");
 
     let mut builder = bindgen::Builder::default()
-        .rust_target(target_rust_version) // bindgen MSRV is 1.70, so this is enough
+        .rust_target(target_rust_version)
         .derive_copy(true)
         .derive_debug(true)
         .derive_default(true)
@@ -873,7 +873,7 @@ fn generate_bindings(config: &Config) {
     let bindings = builder.generate().expect("Unable to generate bindings");
     let mut source_code = Vec::new();
     bindings
-        .write(Box::new(&mut source_code))
+        .write(&mut source_code)
         .expect("Couldn't serialize bindings!");
     ensure_err_lib_enum_is_named(&mut source_code);
     fs::write(config.out_dir.join("bindings.rs"), source_code).expect("Couldn't write bindings!");

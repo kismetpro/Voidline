@@ -13,6 +13,11 @@ use the published 4.23.0 crate with SHA-256
 
 ## Build portability
 
+The workspace uses [bindgen 0.73.2](https://github.com/rust-lang/rust-bindgen/blob/v0.73.2/CHANGELOG.md#0732-2026-09-08)
+with runtime libclang loading. The build script writes directly into the
+bindings buffer and keeps Rust 1.77 as the generated code target. The
+standalone quiche tests follow the published boring-sys build dependencies.
+
 Voidline changes the Android cross-compilation setup in `build/main.rs`.
 Upstream passes the API-unqualified Rust target (for example
 `aarch64-linux-android`) through `CMAKE_C_COMPILER_TARGET`. That value
