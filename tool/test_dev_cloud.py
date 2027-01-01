@@ -121,6 +121,30 @@ class CloudTaskTests(unittest.TestCase):
                     values = dict(line.split("=", 1) for line in output.read_text().splitlines())
                     self.assertIs(json.loads(values["windows_upgrade"]), enabled)
 
+    def test_native_macos_inputs_select_both_hosts_on_batch_push(self):
+        action = ".github/actions/test-macos-swift/action.yml"
+        swift = (ROOT / action).read_text()
+        for script in ("desktop_contracts", "native_contracts", "maintenance"):
+            path = f"tool/test_macos_{script}.sh"
+            self.assertIn(f"bash {path}", swift)
+            self.assertTrue(dev_plan.change_plan([path], batch=True)["macos_native"])
+        for path in (
+            action,
+            "apps/voidline_gui/macos/Runner/DesktopContracts.swift",
+            "apps/voidline_gui/macos/NetworkExtensions/Shared/Protocol.swift",
+            "tool/macos-maintenance/Tests.swift",
+        ):
+            self.assertTrue((ROOT / path).is_file())
+            self.assertTrue(dev_plan.change_plan([path], batch=True)["macos_native"])
+            self.assertNotIn("macos_native", dev_plan.change_plan([path], pull_request=True))
+        self.assertFalse(dev_plan.change_plan(["README.md"], batch=True)["macos_native"])
+        self.assertTrue(dev_plan.change_plan(None, batch=True)["macos_native"])
+        for name in ("ci.yml", "dev.yml"):
+            workflow = (WORKFLOWS / name).read_text()
+            self.assertIn("uses: ./.github/actions/test-macos-swift", workflow)
+            self.assertIn("macos-26", workflow)
+            self.assertIn("runner: macos-26-intel", workflow)
+
     def test_proton_wheels_and_offline_checks_follow_transport_changes(self):
         for path in (
             "tool/proton_poc/requirements.lock",

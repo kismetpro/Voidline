@@ -46,6 +46,7 @@ git push --set-upstream origin HEAD
 | Rust | 格式、Clippy、工作区测试、Linux 调试程序与编译耗时报告。 |
 | Flutter | 分析、四组组件测试、Linux 截图对比、预览截图与调试包。Windows 原生目录变动时增加 Windows 截图对比。 |
 | Android | 宿主单元测试和静态检查与 ARM64 调试 APK 并行运行。Rust JNI 改动也会触发 Rust 任务。 |
+| macOS | 修改原生客户端、维护工具或 Swift 测试时，在 macOS 26 的 ARM64 和 Intel 主机上验证托盘、窗口恢复、网络状态转换和更新回滚。测试只用临时文件和内存数据。 |
 | 同仓库正式批次 PR | Dev、PR Check、CodeQL 和 [Batch regression](../.github/workflows/batch.yml)。后者复用 CI（含 Linux 打包和 macOS DMG 验证）及 Windows、Android Build，汇总到 `Batch / gate`。 |
 
 按每次 push 的最终 SHA 记录运行。一次推送包含多个提交时，中间提交可能没有单独的运行。
@@ -288,7 +289,10 @@ run produces no patch. Dev keeps debug artifacts for three days and maintenance
 artifacts for seven days. Signed releases use a separate workflow and do not
 consume development build caches.
 
+macOS jobs use `macos-26` and `macos-26-intel` by default. The deployment
+target remains macOS 13. CI records the native architecture, Xcode, SDK
+and Swift versions before exercising the Swift fixtures on each host.
 If GitHub cancels the ARM64 DMG fixture and connector jobs before assigning a
-runner, a maintainer can set the repository Actions variable `CI_MACOS_ARM64` to
-`macos-26` for a subsequent run. Remove it to return to `macos-15`. This changes
-the hosted image and leaves the runner quota, signing and golden baselines intact.
+runner, a maintainer can set the repository Actions variable `CI_MACOS_ARM64`
+to `macos-15` for those two jobs. Remove it to restore the default. Release
+jobs always use the specified macOS 26 images.

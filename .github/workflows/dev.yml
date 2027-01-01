@@ -102,6 +102,7 @@ jobs:
       flutter: ${{ steps.tasks.outputs.flutter }}
       windows: ${{ steps.tasks.outputs.windows }}
       windows_upgrade: ${{ steps.tasks.outputs.windows_upgrade }}
+      macos_native: ${{ steps.tasks.outputs.macos_native }}
       android: ${{ steps.tasks.outputs.android }}
       android_tasks: ${{ steps.tasks.outputs.android_tasks }}
       android_maintenance: ${{ steps.tasks.outputs.android_maintenance }}
@@ -234,11 +235,33 @@ jobs:
           python -m unittest discover -s tool -p "test_proton_transport_security.py" -v
           python -m unittest discover -s tool -p "test_proton_end_to_end.py" -v
 
+  macos-native:
+    name: Native macOS fixtures · ${{ matrix.arch }}
+    needs: plan
+    if: needs.plan.outputs.macos_native == 'true'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-26
+          - arch: x86_64
+            runner: macos-26-intel
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/test-macos-swift
+        with:
+          arch: ${{ matrix.arch }}
+
   macos-engine:
     name: Rust · macOS Engine fixtures
     needs: plan
     if: github.event_name == 'workflow_dispatch' && inputs.rust == 'test' && inputs.focus == 'voidline-engine'
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -537,7 +560,7 @@ jobs:
           esac
 
   batch-report:
-    needs: [plan, policy, rust, macos-engine, flutter, windows-goldens, android, gate, pastey-migration, upgrade-dependencies, windows-flutter-upgrade, update-android-lock]
+    needs: [plan, policy, rust, macos-native, macos-engine, flutter, windows-goldens, android, gate, pastey-migration, upgrade-dependencies, windows-flutter-upgrade, update-android-lock]
     if: >-
       always() && !cancelled() && !github.event.deleted &&
       ((github.event_name == 'push' && startsWith(github.ref, 'refs/heads/batch/') &&
@@ -561,7 +584,7 @@ jobs:
       matrix:
         include:
           - { platform: linux, runner: ubuntu-24.04, tag: linux-golden, directory: linux/ }
-          - { platform: macos-arm64, runner: macos-15, tag: macos-golden, directory: macos/arm64/ }
+          - { platform: macos-arm64, runner: macos-26, tag: macos-golden, directory: macos/arm64/ }
           - { platform: windows, runner: windows-2025, tag: golden, directory: '' }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45

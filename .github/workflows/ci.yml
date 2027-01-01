@@ -44,9 +44,9 @@ jobs:
       matrix:
         include:
           - arch: arm64
-            runner: ${{ vars.CI_MACOS_ARM64 == 'macos-26' && 'macos-26' || 'macos-15' }}
+            runner: ${{ vars.CI_MACOS_ARM64 == 'macos-15' && 'macos-15' || 'macos-26' }}
           - arch: x86_64
-            runner: macos-15-intel
+            runner: macos-26-intel
     env:
       ARCH: ${{ matrix.arch }}
     steps:
@@ -62,6 +62,9 @@ jobs:
       - name: Check native signing and keychain cleanup before the full build
         timeout-minutes: 3
         run: bash tool/sign_macos_release.sh "$ARCH" fixture fixture-probe
+      - uses: ./.github/actions/test-macos-swift
+        with:
+          arch: ${{ matrix.arch }}
       - uses: ./.github/actions/setup-rust
         with:
           scope: macos-dmg

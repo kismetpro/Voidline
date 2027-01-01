@@ -75,6 +75,19 @@ def change_plan(
         return {**full_plan(), "android": "host" if android else "none"}
     if batch:
         changed = set(paths or [])
+        macos_native = paths is None or any(
+            path.startswith(
+                (
+                    "apps/voidline_gui/macos/",
+                    "tool/macos-maintenance/",
+                    "tool/test_macos_desktop_contracts.",
+                    "tool/test_macos_native_contracts.",
+                    "tool/test_macos_maintenance.",
+                    ".github/actions/test-macos-swift/",
+                )
+            )
+            for path in changed
+        )
         windows = any(
             path.startswith("apps/voidline_gui/windows/")
             or path == "tool/flutter_windows_backend.dart"
@@ -95,6 +108,7 @@ def change_plan(
         return {
             "policy": True,
             "proton": proton,
+            "macos_native": macos_native,
             "upgrades": upgrades,
             "pastey": any(path.startswith("tool/paste-compat/") for path in paths or []),
             "rust": ["clippy", "test", "build"] if rust else [],
