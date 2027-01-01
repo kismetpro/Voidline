@@ -786,6 +786,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        id: python
         with:
           python-version: '3.15.3'
       - uses: ./.github/actions/setup-flutter
@@ -810,7 +811,7 @@ jobs:
         run: |
           python -m unittest discover -s tool -p "test_flutter_windows*.py" -v
           if ($LASTEXITCODE -ne 0) { throw "Engine tooling tests failed." }
-          & ./tool/test_flutter_windows_timer.ps1
+          & ./tool/test_flutter_windows_timer.ps1 -Python "${{ steps.python.outputs.python-path }}"
       - name: Compile the GUI against the stock SDK with the candidate Windows lock
         working-directory: apps/voidline_gui
         shell: pwsh
