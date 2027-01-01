@@ -130,7 +130,8 @@ python tool/check_repository_policy.py
 git diff --check
 ```
 
-Use a verified Python 3.10+ executable if `python` is not on PATH. The policy
+Repository tools require Python 3.11+ for the standard library TOML parser.
+Use a verified executable if `python` is not on PATH. The policy
 check covers first-party local link targets, UTF-8, and repository rules; it
 does not validate external URLs, heading anchors, or the truth of documentation.
 Review those separately. Check release-note template edits with the renderer's
@@ -490,7 +491,7 @@ matching host architecture; a cross-architecture test is recorded as `not_run`.
 & ./tool/build_windows_bootstrapper.ps1 -Variant arm64 -OutputDirectory target/bootstrapper-arm64 -Test
 ```
 
-Pass `-PythonPath` when Python 3.10+ is not on PATH. To inspect only simulated
+Pass `-PythonPath` when Python 3.11+ is not on PATH. To inspect only simulated
 pages, add `-Preview` and open the separate `voidline-setup-preview.exe`; it cannot
 enter Burn or execute installation actions, even without command-line flags.
 For the Rust uninstall preview, initialize the native environment through the
@@ -676,7 +677,7 @@ native fixture from the repository root:
 & ./tool/test_flutter_windows_timer.ps1
 ```
 
-Pass `-Python` with a verified Python 3.10+ executable if `python` is not available.
+Pass `-Python` with a verified Python 3.11+ executable if `python` is not available.
 The helper selects the x64 MSVC environment through `vswhere`, verifies the frozen
 upstream sources, applies the retained patch only in a fresh `target/` directory,
 and compiles and runs the bounded timer regressions. It neither accesses a shared

@@ -3,9 +3,8 @@
 import argparse
 import json
 import os
-from pathlib import Path
-
 import tomllib
+from pathlib import Path
 
 BRIDGE = Path(__file__).resolve().parent
 PASTEY_SHA256 = "7a28d003a040eac4d70a6c40185593e79451f27a6e870dcdfb90b53fa7b2083b"

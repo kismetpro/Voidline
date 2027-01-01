@@ -9,7 +9,7 @@ configuration loader, system DNS discovery, ICMP forwarding or management API.
 
 ## Build and test
 
-Use Python 3.10+ and Go 1.27.5. From the workspace root run
+Use Python 3.11+ and Go 1.27.5. From the workspace root run
 
 ```sh
 python companions/cloudflared/build.py test

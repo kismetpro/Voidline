@@ -1,13 +1,13 @@
 [project]
 name = "voidline-tools"
 version = "0.1.0"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 description = "Voidline repository tooling and release-contract helpers"
 
 [tool.ruff]
 # Pin and verify in CI / tool/check_source.ps1: ruff 0.17.8
 required-version = "==0.17.8"
-target-version = "py310"
+target-version = "py311"
 line-length = 100
 src = ["tool"]
 extend-exclude = [

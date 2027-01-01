@@ -70,7 +70,7 @@ class ChallengeTests(unittest.TestCase):
             patch.dict(os.environ, {}, clear=True),
             patch("proton_poc.challenge.Path.resolve", return_value=Path("/unavailable/zone")),
         ):
-            self.assertEqual(_timezone_name(dt.datetime(2026, 1, 1, tzinfo=dt.timezone.utc)), "UTC")
+            self.assertEqual(_timezone_name(dt.datetime(2026, 1, 1, tzinfo=dt.UTC)), "UTC")
 
     def test_timezone_uses_runtime_override_and_correct_offset_sign(self):
         now = dt.datetime(2026, 1, 1, tzinfo=dt.timezone(dt.timedelta(hours=9)))

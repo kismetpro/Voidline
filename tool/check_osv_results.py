@@ -7,12 +7,11 @@ import json
 import math
 import os
 import sys
+import tomllib
 from collections.abc import Iterable
 from datetime import date
 from pathlib import Path
 from typing import Any
-
-import tomllib
 
 SEVERITY_ORDER = {"low": 1, "medium": 2, "high": 3, "critical": 4, "unknown": 5}
 LABEL_ALIASES = {

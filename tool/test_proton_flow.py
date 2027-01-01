@@ -9,7 +9,7 @@ import json
 import unittest
 import warnings
 from dataclasses import asdict
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest import mock
 
@@ -167,7 +167,7 @@ class ProtonFlowTests(unittest.TestCase):
             contextlib.redirect_stdout(output),
             contextlib.redirect_stderr(output),
         ):
-            clock.now.return_value = datetime(2026, 1, 2, 3, 4, 5, tzinfo=timezone.utc)
+            clock.now.return_value = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
             result = flow.run(
                 transport,
                 identity=identity,
