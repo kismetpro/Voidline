@@ -6,6 +6,7 @@ use tokio::sync::oneshot;
 
 use super::*;
 use crate::h3::regression_tests::{ClosedTestChannel, tunnel_with_closed_channel};
+use crate::masque_runtime::{BoundFrontends, MasqueRuntime};
 
 const CHANNELS: [ClosedTestChannel; 4] = [
     ClosedTestChannel::Send,
@@ -13,6 +14,42 @@ const CHANNELS: [ClosedTestChannel; 4] = [
     ClosedTestChannel::Control,
     ClosedTestChannel::All,
 ];
+
+#[tokio::test]
+async fn failed_frontend_activation_joins_the_bound_tunnel() {
+    let mut profile = Profile {
+        frontends: voidline_core::FrontendSettings {
+            tunnel: false,
+            socks5: true,
+            http: false,
+        },
+        ..Profile::default()
+    };
+    profile.proxy.socks5_listeners = vec!["127.0.0.1:0".parse().unwrap()];
+    let bound = BoundFrontends::bind(&profile).unwrap();
+    // Fail activation after the listener has been reserved.
+    profile.proxy.auth_username = Some("missing-password".into());
+    let (mut tunnel, _outgoing, _incoming) = ManagedTunnelRuntime::packet_mux_test_channels(8);
+    tunnel.telemetry.join_on_shutdown = true;
+    let (finished, mut joined) = oneshot::channel();
+    let cancellation = tunnel.cancellation.clone();
+    tunnel.tasks.push(tokio::spawn(async move {
+        cancellation.cancelled().await;
+        finished.send(()).unwrap();
+    }));
+
+    let result = MasqueRuntime::start_over_bound_tunnel(
+        &profile,
+        tunnel,
+        ("172.16.0.2".parse().unwrap(), "::".parse().unwrap()),
+        crate::socket::noop_socket_protector(),
+        Arc::new(GeoDirectPolicy::disabled()),
+        Some(bound),
+    )
+    .await;
+    assert!(matches!(result, Err(TransportError::Socks5(_))));
+    joined.try_recv().expect("tunnel shutdown completed");
+}
 
 async fn pump_fixture(tunnel: MasqueTunnel, cancellation: CancellationToken) -> ActiveOutcome {
     pump_on_path(tunnel, cancellation, &ActiveNetworkPath::default()).await
