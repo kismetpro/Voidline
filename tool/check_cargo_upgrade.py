@@ -37,8 +37,12 @@ def check_upgrade(manifest: Path, packages: list[dict]) -> None:
         if len(resolved) != 1 or len(locked) != 1 or "source" in locked[0]:
             raise ValueError(f"Expected only the local patch for {package_name} {version}")
 
-    # Check the lock as well as the active graph. The qlog feature is optional.
-    for package in lock["package"]:
+    check_json_versions(lock["package"])
+
+
+def check_json_versions(locked: list[dict]) -> None:
+    """Include optional dependencies such as quiche's qlog in the version check."""
+    for package in locked:
         if package["name"] == "serde_json":
             version = package["version"]
             match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", version)

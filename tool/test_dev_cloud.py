@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 import dev_plan
 import prepare_windows_flutter_upgrade as windows_upgrade
-from check_cargo_upgrade import check_upgrade
+from check_cargo_upgrade import check_json_versions, check_upgrade
 
 ROOT = Path(__file__).resolve().parent.parent
 WORKFLOWS = ROOT / ".github/workflows"
@@ -349,13 +349,18 @@ class CargoUpgradeTests(unittest.TestCase):
                 ):
                     check_upgrade(manifest, [local])
 
+    def test_committed_cargo_locks_meet_the_json_minimum(self):
+        for lock in dev_plan.CARGO_LOCKS.values():
+            with self.subTest(lock=lock):
+                check_json_versions(tomllib.loads((ROOT / lock).read_text())["package"])
+
     def test_optional_json_dependency_must_also_be_refreshed(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             manifest = root / "Cargo.toml"
             manifest.write_text('[package]\nname = "fixture"\n')
             lock = root / "Cargo.lock"
-            for version in ("1.0.150", "1.0.154", "1.0.158-rc.1", "1.0.99"):
+            for version in ("1.0.150", "1.0.154", "1.0.157", "1.0.158-rc.1", "1.0.99"):
                 lock.write_text(f'[[package]]\nname = "serde_json"\nversion = "{version}"\n')
                 with self.assertRaisesRegex(ValueError, "serde_json"):
                     check_upgrade(manifest, [])

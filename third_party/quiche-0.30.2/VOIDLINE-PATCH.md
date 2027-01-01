@@ -24,7 +24,9 @@ public example/test fixtures are retained. See [COPYING](COPYING) (BSD-2-Clause)
   pins `boring` and `boring-sys` to 4.22.0 so refreshing the independent test
   lock cannot switch to a different TLS API. Upgrade both pins with the
   transport and the workspace's Android build patch. The standalone tests
-  use the registry build of this version and `qlog` 0.18.3.
+  use the registry build of this version and `qlog` 0.18.3. The optional
+  `serde_json` dependency shares the workspace minimum of 1.0.158. The
+  standalone lock includes `foldhash` for qlog's ordered JSON maps.
   The vendored crate is excluded from workspace formatting and membership to
   preserve upstream source formatting.
 - The normalized manifest requires `libc >=0.2.191,<0.3`, retaining the existing
