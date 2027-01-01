@@ -28,7 +28,7 @@ impl RacePolicy {
         if matches!(error, TransportError::Ipv6MinimumMtuUnavailable(_)) {
             return false;
         }
-        if self == Self::Automatic && matches!(error, TransportError::UnderlyingNetworkChanged) {
+        if matches!(error, TransportError::UnderlyingNetworkChanged) {
             return true;
         }
         match RecoveryDecision::for_failure(&error.failure(None, None)) {
@@ -127,19 +127,19 @@ pub(crate) async fn finish_generation<T: RaceConnection>(
     protector: &dyn crate::socket::SocketProtector,
     expected: Option<u64>,
 ) -> Result<T, TransportError> {
+    if protector.network_generation() == expected {
+        return result;
+    }
     if let Err(error) = &result
         && !matches!(error, TransportError::Ipv6MinimumMtuUnavailable(_))
         && RecoveryDecision::for_failure(&error.failure(None, None)) == RecoveryDecision::Stop
     {
         return result;
     }
-    if protector.network_generation() != expected {
-        if let Ok(connection) = result {
-            connection.shutdown().await;
-        }
-        return Err(TransportError::UnderlyingNetworkChanged);
+    if let Ok(connection) = result {
+        connection.shutdown().await;
     }
-    result
+    Err(TransportError::UnderlyingNetworkChanged)
 }
 
 /// Whether an automatic ingress would overlap a configured DNS destination.
@@ -889,6 +889,35 @@ mod tests {
         tokio::time::timeout(Duration::from_secs(1), stopped.notified())
             .await
             .unwrap();
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn stale_generation_cancels_a_strict_batch_and_outranks_a_late_pin_mismatch() {
+        let started = tokio::time::Instant::now();
+        let targets = (1..=2)
+            .map(|last| RaceTarget {
+                endpoint: format!("162.159.199.{last}:443").parse().unwrap(),
+                delay: Duration::ZERO,
+            })
+            .collect();
+        let result = race_batch(
+            targets,
+            Some(Duration::from_secs(1)),
+            |endpoint, cancel| async move {
+                if endpoint.ip().to_string().ends_with(".1") {
+                    Err::<FakeConnection, _>(TransportError::UnderlyingNetworkChanged)
+                } else {
+                    cancel.cancelled().await;
+                    Err(TransportError::EndpointPinMismatch)
+                }
+            },
+        )
+        .await;
+        assert!(matches!(
+            result,
+            Err(TransportError::UnderlyingNetworkChanged)
+        ));
+        assert_eq!(started.elapsed(), Duration::ZERO);
     }
 
     #[tokio::test]

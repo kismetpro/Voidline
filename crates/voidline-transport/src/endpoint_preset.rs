@@ -168,7 +168,6 @@ pub(crate) fn protocols(policy: TransportPolicy) -> &'static [Transport] {
 
 pub(crate) fn may_fallback(profile: &Profile, error: &TransportError) -> bool {
     profile.ip_policy == IpPolicy::PreferIpv6
-        && !matches!(error, TransportError::UnderlyingNetworkChanged)
         && crate::recovery_policy::RecoveryDecision::may_try_another_candidate(error)
 }
 
@@ -344,6 +343,9 @@ impl SocketProtector for PresetGenerationProtector {
     }
     fn network_generation(&self) -> Option<u64> {
         self.inner.network_generation()
+    }
+    fn subscribe_network_generation(&self) -> Option<tokio::sync::watch::Receiver<()>> {
+        self.inner.subscribe_network_generation()
     }
     async fn resolve_endpoint_hostname(
         &self,

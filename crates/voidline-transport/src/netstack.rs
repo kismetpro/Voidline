@@ -2164,10 +2164,7 @@ async fn connect_resolved_candidate_set(
         h3,
         h2,
         voidline_core::recovery::TRANSPORT_RACE_DELAY,
-        |error| {
-            matches!(error, TransportError::UnderlyingNetworkChanged)
-                || !RecoveryDecision::may_try_another_candidate(error)
-        },
+        |error| !RecoveryDecision::may_try_another_candidate(error),
     )
     .await
     {
@@ -2568,6 +2565,11 @@ async fn connect_endpoint_cancellable(
                 return Err(TransportError::TunnelClosed);
             }
             result = &mut connecting => {
+                // The last socket can be released while a failed handshake
+                // returns, before the network watch below gets another poll.
+                let result = crate::endpoint_race::finish_generation(
+                    result, protector.as_ref(), network_generation,
+                ).await;
                 match &result {
                     Ok(_) => {
                         telemetry.record(
@@ -2590,12 +2592,18 @@ async fn connect_endpoint_cancellable(
             },
             _ = wait_for_network_change(&protector, network_generation), if network_generation.is_some() => {
                 attempt_cancellation.cancel();
-                if let Ok(tunnel) = connecting.await {
-                    crate::endpoint_race::RaceConnection::shutdown(tunnel).await;
+                match crate::endpoint_race::finish_generation(
+                    connecting.await, protector.as_ref(), network_generation,
+                ).await {
+                    Ok(tunnel) => crate::endpoint_race::RaceConnection::shutdown(tunnel).await,
+                    Err(TransportError::UnderlyingNetworkChanged) => {}
+                    Err(error) => return Err(error),
                 }
                 if telemetry.region_race.is_some() { return Err(TransportError::UnderlyingNetworkChanged); }
                 if cancellation.is_cancelled() { return Err(TransportError::TunnelClosed); }
-                if preset_generation.is_some() { return Err(TransportError::UnderlyingNetworkChanged); }
+                if preset_generation.is_some() || telemetry.pin_retry_started() {
+                    return Err(TransportError::UnderlyingNetworkChanged);
+                }
                 telemetry.increment_network_change();
                 telemetry.record(
                     ConnectionEventType::NetworkChanged,

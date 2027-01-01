@@ -61,6 +61,74 @@ async fn h2_peer(listener: TcpListener, identity: MasqueTlsIdentity) {
 }
 
 #[tokio::test]
+async fn fixed_h2_rejection_after_lease_retirement_cannot_request_a_pin_refresh() {
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    struct Platform(Arc<AtomicU64>);
+    struct Lease(Arc<AtomicU64>);
+    impl Drop for Lease {
+        fn drop(&mut self) {
+            self.0.store(8, Ordering::SeqCst);
+        }
+    }
+    #[async_trait::async_trait]
+    impl SocketProtector for Platform {
+        fn protect(&self, _: SocketHandle) -> Result<(), String> {
+            panic!("expected an exact target lease");
+        }
+        async fn protect_for_target(
+            &self,
+            _: SocketHandle,
+            target: SocketAddr,
+            _: DirectProtocol,
+        ) -> Result<DirectEgressLease, String> {
+            assert!(target.ip().is_loopback());
+            assert_eq!(self.network_generation(), Some(7));
+            Ok(DirectEgressLease::hold(Lease(self.0.clone())))
+        }
+        fn network_generation(&self) -> Option<u64> {
+            Some(self.0.load(Ordering::SeqCst))
+        }
+    }
+    let local = MasqueKeyPair::generate();
+    let identity = fixture_identity(&local, &MasqueKeyPair::generate());
+    let peer = fixture_identity(&MasqueKeyPair::generate(), &local);
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+    let mut profile = Profile {
+        ip_policy: voidline_core::IpPolicy::Ipv4Only,
+        transport: TransportPolicy::Http2,
+        ..Default::default()
+    };
+    profile.endpoint.selection = voidline_core::EndpointSelection::Custom;
+    profile.endpoint.ipv4 = Ipv4Addr::LOCALHOST;
+    profile.endpoint.port = listener.local_addr().unwrap().port();
+    let _peer = AbortOnDropHandle::new(tokio::spawn(h2_peer(listener, peer)));
+    let platform = Arc::new(Platform(Arc::new(AtomicU64::new(7))));
+    let telemetry = ConnectionTelemetry::default();
+    let result = tokio::time::timeout(
+        Duration::from_secs(5),
+        crate::netstack::connect_single_with_policy(
+            &profile,
+            &identity,
+            platform.clone(),
+            &telemetry,
+        ),
+    )
+    .await
+    .unwrap();
+    assert_eq!(platform.network_generation(), Some(8));
+    assert!(matches!(
+        result,
+        Err(TransportError::UnderlyingNetworkChanged)
+    ));
+    assert!(!telemetry.snapshot().events.iter().any(|event| {
+        event.failure.as_ref().is_some_and(|failure| {
+            failure.code == voidline_core::TransportFailureCode::EndpointPinMismatch
+        })
+    }));
+}
+
+#[tokio::test]
 async fn stale_tor_underlay_rejection_cannot_spend_the_regional_pin_retry() {
     use voidline_core::chain_exit::{ChainExitSettings, tor_selection};
     use voidline_core::exit_region::RegionHelperSource;

@@ -90,6 +90,14 @@ async fn dial_detects_a_signalled_handover_immediately_and_ignores_duplicate_wak
     assert!(futures::poll!(&mut changed).is_ready());
     // The update preceded this subscription.
     assert!(futures::poll!(Box::pin(wait_for_network_change(&protector, Some(1)))).is_ready());
+    // A DNS generation fence must retain event-driven cancellation too.
+    let fenced = crate::endpoint_preset::for_generation(protector.clone(), 2);
+    let changed = wait_for_network_change(&fenced, Some(2));
+    tokio::pin!(changed);
+    assert!(futures::poll!(&mut changed).is_pending());
+    source.generation.store(3, Ordering::Release);
+    source.changes.send_replace(());
+    assert!(futures::poll!(&mut changed).is_ready());
 }
 
 #[tokio::test(start_paused = true)]

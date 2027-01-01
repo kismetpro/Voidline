@@ -258,7 +258,6 @@ where
                 if target.delay.is_zero()
                     && let Err(error) = &result
                     && !region_policy.unwrap_or(RacePolicy::Automatic).stops(error)
-                    && !matches!(error, TransportError::UnderlyingNetworkChanged)
                     && start.remaining.fetch_sub(1, Ordering::Relaxed) == 1
                 {
                     start.alternate.cancel();
@@ -328,7 +327,9 @@ where
         }
         connection.shutdown().await;
     }
-    Err(terminal.unwrap_or_else(|| failures.exhausted()))
+    // Joining cancelled siblings can outlive the old physical path.
+    let error = terminal.unwrap_or_else(|| failures.exhausted());
+    finish_generation(Err(error), protector.as_ref(), generation).await
 }
 
 #[cfg(test)]
@@ -745,6 +746,54 @@ mod tests {
             result,
             Err(TransportError::Http3ConnectRejected(403))
         ));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn stale_rejection_during_automatic_cleanup_preserves_only_terminal_denials() {
+        struct Network(std::sync::atomic::AtomicU64);
+        impl crate::SocketProtector for Network {
+            fn protect(&self, _: crate::SocketHandle) -> Result<(), String> {
+                panic!("scripted candidates do not open sockets")
+            }
+            fn network_generation(&self) -> Option<u64> {
+                Some(self.0.load(Ordering::SeqCst))
+            }
+        }
+        for denied in [false, true] {
+            let network = Arc::new(Network(1.into()));
+            let first = Arc::<AtomicUsize>::default();
+            let result = race_automatic(
+                profile(),
+                EndpointPool::WarpPlus,
+                network.clone(),
+                RaceScope {
+                    region_policy: Some(RacePolicy::Strict),
+                    ..scope()
+                },
+                move |_, _, token| {
+                    let network = network.clone();
+                    let first = first.clone();
+                    async move {
+                        if first.fetch_add(1, Ordering::SeqCst) == 0 {
+                            token.cancelled().await;
+                            network.0.store(2, Ordering::SeqCst);
+                            return Err::<Connected, _>(TransportError::TunnelClosed);
+                        }
+                        Err(if denied {
+                            TransportError::Http3ConnectRejected(403)
+                        } else {
+                            TransportError::EndpointPinMismatch
+                        })
+                    }
+                },
+            )
+            .await;
+            assert!(matches!(
+                (denied, result),
+                (false, Err(TransportError::UnderlyingNetworkChanged))
+                    | (true, Err(TransportError::Http3ConnectRejected(403)))
+            ));
+        }
     }
 
     #[tokio::test(start_paused = true)]
