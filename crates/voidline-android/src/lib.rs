@@ -3624,7 +3624,12 @@ impl SocketProtector for AndroidSocketProtector {
     }
 
     fn resolve(&self, host: &str, port: u16) -> Result<Vec<SocketAddr>, String> {
-        resolve_underlying_host(&self.java_vm, &self.service, host, port)
+        // Only subscription DNS needs the larger, family-aware answer set.
+        let mut addresses = resolve_underlying_host(&self.java_vm, &self.service, host, port)?;
+        addresses.truncate(16);
+        addresses.sort();
+        addresses.dedup();
+        Ok(addresses)
     }
 }
 
@@ -3671,9 +3676,6 @@ fn resolve_underlying_host(
             addresses.push(SocketAddr::new(ip, port));
         }
     }
-    addresses.sort();
-    addresses.dedup();
-    addresses.truncate(16);
     if addresses.is_empty() {
         Err("Android underlying network returned no usable address".to_owned())
     } else {

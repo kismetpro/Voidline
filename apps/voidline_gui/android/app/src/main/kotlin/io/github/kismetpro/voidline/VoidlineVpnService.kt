@@ -3664,12 +3664,7 @@ class VoidlineVpnService : VpnService() {
     @Keep
     fun resolveUnderlyingHost(host: String): Array<String> {
         val network = networkMonitor.underlyingNetwork() ?: return emptyArray()
-        return network
-            .getAllByName(host)
-            .mapNotNull { address -> address.hostAddress?.substringBefore('%') }
-            .distinct()
-            .take(16)
-            .toTypedArray()
+        return underlyingHostAddresses(network.getAllByName(host))
     }
 
     @Keep
