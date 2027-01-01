@@ -624,16 +624,39 @@ impl MasqueRuntime {
             incoming: direct_incoming,
         };
 
-        let socks5 = socks5_bound
+        // Frontend activation happens after the tunnel and packet stack have
+        // been created. A credential or listener error here must still join
+        // both runtimes before returning, otherwise a regional retry can race
+        // the failed attempt's transport driver and socket cleanup.
+        let mut socks5 = match socks5_bound
             .map(|bound| {
                 Socks5Frontend::activate(profile, assigned_ipv4, assigned_ipv6, &stack, bound)
             })
-            .transpose()?;
-        let http = http_bound
+            .transpose()
+        {
+            Ok(frontend) => frontend,
+            Err(error) => {
+                stack.shutdown().await;
+                tunnel.shutdown().await;
+                return Err(error);
+            }
+        };
+        let http = match http_bound
             .map(|bound| {
                 HttpProxyFrontend::activate(profile, assigned_ipv4, assigned_ipv6, &stack, bound)
             })
-            .transpose()?;
+            .transpose()
+        {
+            Ok(frontend) => frontend,
+            Err(error) => {
+                if let Some(mut frontend) = socks5.take() {
+                    frontend.shutdown().await;
+                }
+                stack.shutdown().await;
+                tunnel.shutdown().await;
+                return Err(error);
+            }
+        };
         let socks5_spec = socks5.as_ref().map(|frontend| {
             FrontendSpec::socks5(frontend.listeners(), profile, credentials.clone())
         });
@@ -2712,6 +2735,45 @@ mod tests {
         ));
 
         runtime.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn failed_frontend_activation_joins_the_bound_tunnel() {
+        let mut profile = Profile {
+            frontends: FrontendSettings {
+                tunnel: false,
+                socks5: true,
+                http: false,
+            },
+            ..Profile::default()
+        };
+        profile.proxy.socks5_listeners = vec![free_loopback()];
+        profile.proxy.auth_username = Some("missing-password".into());
+        let bound = BoundFrontends {
+            socks5: Some(Socks5Frontend::prebind(&profile).expect("bind SOCKS5")),
+            http: None,
+            credentials: None,
+        };
+        let (mut tunnel, _channels) = ManagedTunnelRuntime::packet_mux_test_channels(8);
+        let joined = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let task_joined = Arc::clone(&joined);
+        let cancellation = tunnel.cancellation.clone();
+        tunnel.tasks.push(tokio::spawn(async move {
+            cancellation.cancelled().await;
+            task_joined.store(true, std::sync::atomic::Ordering::SeqCst);
+        }));
+
+        let result = MasqueRuntime::start_over_bound_tunnel(
+            &profile,
+            tunnel,
+            (Ipv4Addr::new(172, 16, 0, 2), Ipv6Addr::UNSPECIFIED),
+            crate::socket::noop_socket_protector(),
+            Arc::new(GeoDirectPolicy::disabled()),
+            Some(bound),
+        )
+        .await;
+        assert!(matches!(result, Err(TransportError::Socks5(_))));
+        assert!(joined.load(std::sync::atomic::Ordering::SeqCst));
     }
 
     #[tokio::test]
