@@ -50,6 +50,30 @@ class ServiceForegroundStateTest {
     }
 
     @Test
+    fun localeAndCleanupUpdatesCannotRepostARetiredNotification() {
+        val foreground = state()
+        foreground.refresh { calls += "idle" }
+        foreground.promote("Preparing")
+        foreground.refresh { calls += "connected" }
+        foreground.demote()
+        foreground.refresh { calls += "disconnecting" }
+        foreground.refresh { calls += "cleanup failed" }
+        assertEquals(listOf("enter:Preparing", "connected", "leave"), calls)
+    }
+
+    @Test
+    fun rejectedStatusRefreshDoesNotStopCleanupOrTheNextSession() {
+        val foreground = state()
+        foreground.promote("First")
+        foreground.refresh { throw SecurityException("notification unavailable") }
+        assertTrue(foreground.active)
+        foreground.demote()
+        foreground.promote("Second")
+        foreground.refresh { calls += "new status" }
+        assertEquals(listOf("enter:First", "leave", "enter:Second", "new status"), calls)
+    }
+
+    @Test
     fun demotedSessionMustAcknowledgeTheNextStartAgain() {
         val foreground = state()
         foreground.promote("Preparing")

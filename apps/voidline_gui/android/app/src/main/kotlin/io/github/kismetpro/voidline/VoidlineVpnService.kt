@@ -3644,7 +3644,7 @@ class VoidlineVpnService : VpnService() {
         )
 
     private fun updateNotification() {
-        notifications.update(notifications.copyFor(snapshotState))
+        foreground.refresh { notifications.update(notifications.copyFor(snapshotState)) }
     }
 
     private fun updateLocale(catalogId: String?) {
