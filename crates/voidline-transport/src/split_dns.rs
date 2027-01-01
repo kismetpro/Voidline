@@ -1754,7 +1754,10 @@ fn response_hints_filtered(
         return Err("DNS response has trailing or unparsed bytes".to_owned());
     }
 
-    let mut hints = HashMap::<IpAddr, u32>::new();
+    // Keep first-answer order for endpoint selection. Duplicate records
+    // still use the longest TTL allowed by their respective CNAME chains.
+    let mut positions = HashMap::<IpAddr, usize>::new();
+    let mut hints = Vec::<(IpAddr, u32)>::new();
     for question in &query.questions {
         let mut name = question.name.clone();
         let mut chain_ttl = u32::MAX;
@@ -1777,10 +1780,12 @@ fn response_hints_filtered(
             if let Some(values) = addresses.get(&name) {
                 for (ip, ttl) in values {
                     let ttl = (*ttl).min(chain_ttl);
-                    hints
-                        .entry(*ip)
-                        .and_modify(|existing| *existing = (*existing).max(ttl))
-                        .or_insert(ttl);
+                    if let Some(&index) = positions.get(ip) {
+                        hints[index].1 = hints[index].1.max(ttl);
+                    } else {
+                        positions.insert(*ip, hints.len());
+                        hints.push((*ip, ttl));
+                    }
                 }
             }
             let Some((target, ttl)) = cnames.get(&name) else {
@@ -1794,7 +1799,7 @@ fn response_hints_filtered(
         }
     }
     if read_u16(response, 2)? & 0x000f == 0 {
-        Ok(hints.into_iter().collect())
+        Ok(hints)
     } else {
         Ok(Vec::new())
     }
@@ -2005,11 +2010,7 @@ pub(crate) async fn resolve_endpoint_hostname_ips<S: SocketProtector + ?Sized>(
             break;
         }
     }
-    let candidates = crate::endpoint_subscription::canonical_subscription_candidates(
-        all_addresses,
-        port,
-        ip_policy,
-    );
+    let candidates = crate::endpoint_subscription::resolver_candidates(all_addresses, port, ip_policy);
     if candidates.is_empty() {
         Err("endpoint subscription physical DNS lookup failed".to_owned())
     } else {
@@ -2899,6 +2900,26 @@ pub(crate) mod tests {
         response.extend_from_slice(&4_u16.to_be_bytes());
         response.extend_from_slice(&ip);
         response
+    }
+
+    #[test]
+    fn repeated_answers_preserve_dns_order_and_maximum_ttl() {
+        let request = build_host_query("edge.example.com", 1, 7).unwrap();
+        let parsed = parse_query(&request).unwrap();
+        let mut response = error_response(&request, 0);
+        response[6..8].copy_from_slice(&4_u16.to_be_bytes());
+        for (last, ttl) in [(9, 2), (1, 30), (9, 45), (7, 5)] {
+            let answer = a_response(&request, ttl, [162, 159, 193, last]);
+            response.extend_from_slice(&answer[parsed.question_end..]);
+        }
+        assert_eq!(
+            response_hints(&response, &parsed).unwrap(),
+            [
+                ("162.159.193.9".parse().unwrap(), 45),
+                ("162.159.193.1".parse().unwrap(), 30),
+                ("162.159.193.7".parse().unwrap(), 5),
+            ]
+        );
     }
 
     fn routing_hint_cases() -> [(IpAddr, &'static str); 3] {

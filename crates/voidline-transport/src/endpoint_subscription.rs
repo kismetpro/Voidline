@@ -59,6 +59,26 @@ pub(crate) fn canonical_subscription_candidates(
     port: u16,
     ip_policy: IpPolicy,
 ) -> Vec<SocketAddr> {
+    ordered_candidates(addresses, port, ip_policy, MAX_CANDIDATES_PER_FAMILY)
+}
+
+/// A platform resolver does not know which tunnel and proxy DNS addresses
+/// the profile will exclude. Reserve space for both lists until admission.
+pub(crate) fn resolver_candidates(
+    addresses: Vec<SocketAddr>,
+    port: u16,
+    ip_policy: IpPolicy,
+) -> Vec<SocketAddr> {
+    let limit = MAX_CANDIDATES_PER_FAMILY + 2 * voidline_core::config::MAX_DNS_SERVERS;
+    ordered_candidates(addresses, port, ip_policy, limit)
+}
+
+fn ordered_candidates(
+    addresses: Vec<SocketAddr>,
+    port: u16,
+    ip_policy: IpPolicy,
+    limit: usize,
+) -> Vec<SocketAddr> {
     if port == 0 {
         return Vec::new();
     }
@@ -73,23 +93,26 @@ pub(crate) fn canonical_subscription_candidates(
             continue;
         }
         match addr {
-            SocketAddr::V4(_) if v4.len() < MAX_CANDIDATES_PER_FAMILY => v4.push(addr),
-            SocketAddr::V6(_) if v6.len() < MAX_CANDIDATES_PER_FAMILY => v6.push(addr),
+            SocketAddr::V4(_) if v4.len() < limit => v4.push(addr),
+            SocketAddr::V6(_) if v6.len() < limit => v6.push(addr),
             _ => {}
         }
     }
-    match ip_policy {
-        IpPolicy::Ipv4Only => v4,
-        IpPolicy::Ipv6Only => v6,
-        IpPolicy::PreferIpv4 => {
-            v4.extend(v6);
-            v4
-        }
-        IpPolicy::Auto | IpPolicy::PreferIpv6 => {
-            v6.extend(v4);
-            v6
-        }
+    // A batch has eight slots and Tor has only three stream attempts. Do
+    // not spend either budget exclusively on the first family of a long
+    // answer. Preserve the resolver's ordering within each family.
+    let (preferred, alternate) = match ip_policy {
+        IpPolicy::Ipv4Only => return v4,
+        IpPolicy::Ipv6Only => return v6,
+        IpPolicy::PreferIpv4 => (v4, v6),
+        IpPolicy::Auto | IpPolicy::PreferIpv6 => (v6, v4),
+    };
+    let mut ordered = Vec::with_capacity(preferred.len() + alternate.len());
+    for index in 0..preferred.len().max(alternate.len()) {
+        ordered.extend(preferred.get(index).copied());
+        ordered.extend(alternate.get(index).copied());
     }
+    ordered
 }
 
 pub async fn resolve_physical_endpoint_hostname<S: SocketProtector + ?Sized>(
@@ -145,20 +168,18 @@ pub(crate) async fn resolve_domain(
         protector.resolve_endpoint_hostname(&canonical, port, profile.ip_policy, generation),
     )
     .await;
-    let resolved = finish_resolution(
+    let mut resolved = finish_resolution(
         resolved,
         protector.as_ref(),
         expected,
         "endpoint subscription DNS lookup timed out",
     )?;
 
-    let mut candidates = canonical_subscription_candidates(resolved, port, profile.ip_policy);
     // Agents reject a batch that names a tunnel DNS server; such an address
     // can never be a MASQUE endpoint for this session anyway.
-    candidates.retain(|addr| {
-        protector.endpoint_family_available(*addr) != Some(false)
-            && !profile.dns_servers.contains(&addr.ip())
-    });
+    resolved.retain(|addr| !crate::endpoint_race::excludes_dns_server(profile, *addr));
+    let mut candidates = canonical_subscription_candidates(resolved, port, profile.ip_policy);
+    candidates.retain(|addr| protector.endpoint_family_available(*addr) != Some(false));
     if candidates.is_empty() {
         return Err(TransportError::Dns(
             "endpoint subscription DNS returned no usable public endpoint".to_owned(),
@@ -318,9 +339,7 @@ fn system_addresses(host: &str, port: u16, ip_policy: IpPolicy) -> Result<Vec<So
             }
         }
         libc::freeaddrinfo(result);
-        Ok(canonical_subscription_candidates(
-            addresses, port, ip_policy,
-        ))
+        Ok(resolver_candidates(addresses, port, ip_policy))
     }
 }
 
@@ -386,9 +405,7 @@ fn system_addresses(host: &str, port: u16, ip_policy: IpPolicy) -> Result<Vec<So
             }
         }
         FreeAddrInfoW(result);
-        Ok(canonical_subscription_candidates(
-            addresses, port, ip_policy,
-        ))
+        Ok(resolver_candidates(addresses, port, ip_policy))
     }
 }
 
@@ -435,6 +452,33 @@ mod tests {
                 "162.159.193.10:443".parse().unwrap(),
             ]
         );
+    }
+
+    #[test]
+    fn long_answers_share_the_first_batch_and_tor_attempts_between_families() {
+        let v4 = (1..=20)
+            .map(|i| format!("162.159.193.{i}:443").parse::<SocketAddr>().unwrap())
+            .collect::<Vec<_>>();
+        let v6 = (1..=3)
+            .map(|i| format!("[2606:4700:103::{i}]:443").parse::<SocketAddr>().unwrap())
+            .collect::<Vec<_>>();
+        let candidates = |policy| {
+            let input = v4.iter().chain(&v6).copied().collect();
+            canonical_subscription_candidates(input, 443, policy)
+        };
+        assert_eq!(candidates(IpPolicy::Ipv4Only), v4[..16]);
+        assert_eq!(candidates(IpPolicy::Ipv6Only), v6);
+        for policy in [IpPolicy::Auto, IpPolicy::PreferIpv6, IpPolicy::PreferIpv4] {
+            let ordered = candidates(policy);
+            let (first, other) = if policy == IpPolicy::PreferIpv4 {
+                (&v4, &v6)
+            } else {
+                (&v6, &v4)
+            };
+            assert_eq!(&ordered[..3], &[first[0], other[0], first[1]]);
+            assert_eq!(&ordered[3..6], &[other[1], first[2], other[2]]);
+            assert_eq!(&ordered[6..], &v4[3..16]);
+        }
     }
 
     #[test]
@@ -567,6 +611,31 @@ mod tests {
                 .await,
             Err(crate::socket::STALE_GENERATION_REASON.to_owned())
         );
+    }
+
+    #[tokio::test]
+    async fn excluded_dns_servers_do_not_consume_authorized_candidate_slots() {
+        let addresses = (1..=40)
+            .map(|i| format!("162.159.193.{i}:443").parse::<SocketAddr>().unwrap())
+            .collect::<Vec<_>>();
+        let mut profile = Profile {
+            ip_policy: IpPolicy::Ipv4Only,
+            dns_servers: addresses[..8].iter().map(SocketAddr::ip).collect(),
+            ..Profile::default()
+        };
+        profile.proxy.dns_mode = voidline_core::ProxyDnsMode::LocalConfigured;
+        profile.proxy.dns_servers = addresses[8..16].iter().map(SocketAddr::ip).collect();
+        let platform = Arc::new(MockHostProtector {
+            addresses: resolver_candidates(addresses.clone(), 443, profile.ip_policy),
+            ..host_fixture()
+        });
+        let protector: Arc<dyn SocketProtector> = platform.clone();
+        let resolved = resolve_domain(&profile, "edge.example.com", 443, &protector, Some(1))
+            .await
+            .unwrap();
+        assert_eq!(resolved, addresses[16..32]);
+        let grants = platform.authorizations.lock().unwrap();
+        assert_eq!(grants[1].1, resolved);
     }
 
     #[tokio::test]

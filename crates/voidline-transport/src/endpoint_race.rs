@@ -155,6 +155,31 @@ pub(crate) struct RaceTarget {
     pub(crate) delay: Duration,
 }
 
+/// The batch is already ordered by preference. Give its first usable
+/// family the usual head start, even if the other family has more records.
+pub(crate) fn resolved_targets(
+    batch: &[SocketAddr],
+    protector: &dyn crate::SocketProtector,
+) -> Vec<RaceTarget> {
+    let mut first_is_v4 = None;
+    batch
+        .iter()
+        .copied()
+        .filter(|endpoint| protector.endpoint_family_available(*endpoint) != Some(false))
+        .map(|endpoint| {
+            let preferred = *first_is_v4.get_or_insert(endpoint.is_ipv4());
+            RaceTarget {
+                endpoint,
+                delay: if endpoint.is_ipv4() == preferred {
+                    Duration::ZERO
+                } else {
+                    FAMILY_DELAY
+                },
+            }
+        })
+        .collect()
+}
+
 #[async_trait]
 pub(crate) trait RaceConnection: Send + 'static {
     async fn shutdown(self);
@@ -821,6 +846,42 @@ mod tests {
         assert!(result.is_err());
         assert_eq!(started.elapsed(), Duration::from_secs(2));
         assert_eq!(stopped.load(Ordering::SeqCst), 10);
+    }
+
+    #[test]
+    fn resolved_batches_delay_only_the_alternate_available_family() {
+        struct Families(Option<bool>);
+        impl crate::SocketProtector for Families {
+            fn protect(&self, _: crate::SocketHandle) -> Result<(), String> {
+                Ok(())
+            }
+            fn endpoint_family_available(&self, endpoint: SocketAddr) -> Option<bool> {
+                self.0.map(|ipv4| ipv4 == endpoint.is_ipv4())
+            }
+        }
+        let v4: SocketAddr = "162.159.193.1:443".parse().unwrap();
+        let v6: SocketAddr = "[2606:4700:103::1]:443".parse().unwrap();
+        let other: SocketAddr = "[2606:4700:103::2]:443".parse().unwrap();
+        let schedule = |batch: &[SocketAddr], family| {
+            resolved_targets(batch, &Families(family))
+                .into_iter()
+                .map(|target| (target.endpoint, target.delay))
+                .collect::<Vec<_>>()
+        };
+        let now = Duration::ZERO;
+        let later = Duration::from_millis(250);
+        assert_eq!(
+            schedule(&[v4, v6, other], None),
+            [(v4, now), (v6, later), (other, later)]
+        );
+        assert_eq!(
+            schedule(&[v6, v4, other], None),
+            [(v6, now), (v4, later), (other, now)]
+        );
+        assert_eq!(schedule(&[v6, v4], Some(true)), [(v4, now)]);
+        assert_eq!(schedule(&[v4, v6], Some(false)), [(v6, now)]);
+        assert_eq!(schedule(&[v6, other], None), [(v6, now), (other, now)]);
+        assert!(schedule(&[v6, other], Some(true)).is_empty());
     }
 
     #[tokio::test(start_paused = true)]

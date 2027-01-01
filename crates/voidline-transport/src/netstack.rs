@@ -2235,23 +2235,7 @@ async fn connect_preset_candidate_set(
             if expected.unwrap_or_default() != generation {
                 return Err(TransportError::UnderlyingNetworkChanged);
             }
-            let stagger = telemetry.region_race.is_some()
-                && profile.endpoint.subscription_id.is_none()
-                && profile.endpoint.preset_region.is_none();
-            let targets = batch
-                .iter()
-                .copied()
-                .filter(|endpoint| protector.endpoint_family_available(*endpoint) != Some(false))
-                .enumerate()
-                .map(|(index, endpoint)| crate::endpoint_race::RaceTarget {
-                    endpoint,
-                    delay: if stagger && index > 0 {
-                        HAPPY_EYEBALLS_DELAY
-                    } else {
-                        Duration::ZERO
-                    },
-                })
-                .collect();
+            let targets = crate::endpoint_race::resolved_targets(batch, protector.as_ref());
             let deadline = (transport == Transport::Http2)
                 .then_some(voidline_core::endpoints::AUTOMATIC_H2_BATCH_TIMEOUT);
             let result = crate::endpoint_race::race_batch(targets, deadline, connect.clone()).await;

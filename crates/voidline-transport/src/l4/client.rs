@@ -968,17 +968,7 @@ impl Setup {
             }
             let setup = self.clone();
             let slot = slot.clone();
-            let targets = batch
-                .iter()
-                .copied()
-                .filter(|endpoint| {
-                    self.protector.endpoint_family_available(*endpoint) != Some(false)
-                })
-                .map(|endpoint| crate::endpoint_race::RaceTarget {
-                    endpoint,
-                    delay: Duration::ZERO,
-                })
-                .collect();
+            let targets = crate::endpoint_race::resolved_targets(batch, self.protector.as_ref());
             let result =
                 crate::endpoint_race::race_batch(targets, None, move |endpoint, cancellation| {
                     let setup = setup.clone();
