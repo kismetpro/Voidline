@@ -600,8 +600,12 @@ jobs:
           "$sdk/build-tools/37.0.0/aapt2" dump badging "$apk" > "$RUNNER_TEMP/apk-info"
           grep -F "package: name='$VOIDLINE_ANDROID_APPLICATION_ID'" "$RUNNER_TEMP/apk-info"
           grep -F "compileSdkVersion='37'" "$RUNNER_TEMP/apk-info"
-          grep -Fx "sdkVersion:'26'" "$RUNNER_TEMP/apk-info"
-          grep -Fx "targetSdkVersion:'36'" "$RUNNER_TEMP/apk-info"
+          analyzer="$sdk/cmdline-tools/latest/bin/apkanalyzer"
+          min_sdk="$("$analyzer" manifest min-sdk "$apk")"
+          target_sdk="$("$analyzer" manifest target-sdk "$apk")"
+          echo "APK minSdk=$min_sdk targetSdk=$target_sdk"
+          test "$min_sdk" = 26
+          test "$target_sdk" = 36
       - name: Upload debug APK
         if: env.ANDROID_TASK != 'host'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
