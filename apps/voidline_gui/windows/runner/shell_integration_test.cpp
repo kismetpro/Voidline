@@ -73,6 +73,24 @@ class FakePlatform final : public Platform {
   }
 };
 
+void TrayRegistrationHandlesEarlyTaskbarRestart() {
+  voidline::TrayRegistration tray;
+  Expect(!tray.QueueTaskbarRefresh(), "noTrayBeforeWindowSetup");
+  tray.Refresh(
+      [&](DWORD) {
+        Expect(tray.QueueTaskbarRefresh(), "restartDuringFirstAdd");
+        Expect(!tray.QueueTaskbarRefresh(), "coalesceRepeatedBroadcast");
+        return true;
+      },
+      [](UINT) { return false; });
+  Expect(tray.TakeTaskbarRefresh(), "refreshEvenAfterSuccessfulFirstAdd");
+  Expect(!tray.TakeTaskbarRefresh(), "onlyOneRefreshPerBroadcastBurst");
+  Expect(tray.QueueTaskbarRefresh(), "subsequentRestartCanRefresh");
+  tray = {};
+  Expect(!tray.TakeTaskbarRefresh() && !tray.QueueTaskbarRefresh(),
+         "shutdownDropsQueuedAndNewBroadcasts");
+}
+
 void TrayRegistrationRecoversOrShowsWindow() {
   voidline::TrayRegistration tray;
   unsigned schedules = 0;
@@ -100,6 +118,8 @@ void TrayRegistrationRecoversOrShowsWindow() {
   }
   tray.Refresh(unavailable, schedule);
   Expect(!tray.CanStayHidden() && schedules == 5, "lostTrayRevealsWindow");
+  Expect(tray.QueueTaskbarRefresh() && tray.TakeTaskbarRefresh(),
+         "taskbarCanReturnAfterRetryDeadline");
   tray.Refresh(unavailable, schedule);
   Expect(tray.pending(), "newTaskbarGetsFreshRetries");
   tray.Refresh(unavailable, [](UINT) { return false; });
@@ -515,6 +535,7 @@ void NativeLinksStayInsideTemporaryDirectory() {
 
 int RunShellIntegrationTests() {
   failures = 0;
+  TrayRegistrationHandlesEarlyTaskbarRestart();
   TrayRegistrationRecoversOrShowsWindow();
   ParsesOnlyFixedInternalCommands();
   PathsAndOwnershipAreStrict();

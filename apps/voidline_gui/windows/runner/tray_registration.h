@@ -17,8 +17,23 @@ class TrayRegistration {
   bool pending() const { return pending_; }
   bool CanStayHidden() const { return available_ || pending_; }
 
+  // Explorer can broadcast while Shell_NotifyIcon is still on the stack.
+  // Coalesce those broadcasts and refresh once the window pumps messages.
+  bool QueueTaskbarRefresh() {
+    if (!started_ || queued_) return false;
+    queued_ = true;
+    return true;
+  }
+
+  bool TakeTaskbarRefresh() {
+    if (!queued_) return false;
+    queued_ = false;
+    return true;
+  }
+
   template <class Notify, class Schedule>
   void Refresh(Notify notify, Schedule schedule) {
+    started_ = true;
     // TaskbarCreated can also arrive when the existing icon is still present.
     available_ = notify(NIM_ADD) || notify(NIM_MODIFY);
     pending_ = !available_ && retries_ < kMaxRetries && schedule(kIntervalMs);
@@ -27,6 +42,8 @@ class TrayRegistration {
 
  private:
   unsigned retries_ = 0;
+  bool started_ = false;
+  bool queued_ = false;
   bool pending_ = false;
   bool available_ = false;
 };

@@ -209,6 +209,7 @@ constexpr UINT kEngineIpcComplete = WM_APP + 17;
 constexpr UINT kEngineEventAvailable = WM_APP + 18;
 constexpr UINT kTrayCallback = WM_APP + 19;
 constexpr UINT kEngineReadyComplete = WM_APP + 20;
+constexpr UINT kTaskbarRefresh = WM_APP + 21;
 constexpr UINT_PTR kZeroTrustLoginTimer = 41004;
 constexpr UINT kZeroTrustLoginTimeoutMs = 10 * 60 * 1000;
 constexpr UINT kZeroTrustCleanupRetryMs = 10 * 1000;
@@ -1074,11 +1075,12 @@ void FlutterWindow::RefreshTrayIcon() {
 }
 
 void FlutterWindow::RemoveTrayIcon() {
+  const bool was_available = tray_registration_.available();
+  tray_registration_ = {};
   if (tray_icon_.hWnd) ::KillTimer(tray_icon_.hWnd, kTrayRetryTimer);
-  if (tray_registration_.available()) {
+  if (was_available) {
     ::Shell_NotifyIconW(NIM_DELETE, &tray_icon_);
   }
-  tray_registration_ = {};
   first_frame_ready_ = false;
   tray_icon_.hIcon = nullptr;
   if (tray_badge_icon_ != nullptr) {
@@ -1361,8 +1363,17 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     if (tray_registration_.pending()) RefreshTrayIcon();
     return 0;
   }
-  if (kTaskbarCreated != 0 && message == kTaskbarCreated && engine_channel_) {
-    RefreshTrayIcon();
+  if (kTaskbarCreated != 0 && message == kTaskbarCreated) {
+    // The initial icon can precede the Flutter channel at login.
+    if (tray_registration_.QueueTaskbarRefresh() &&
+        !::PostMessageW(hwnd, kTaskbarRefresh, 0, 0) &&
+        tray_registration_.TakeTaskbarRefresh()) {
+      RefreshTrayIcon();
+    }
+    return 0;
+  }
+  if (message == kTaskbarRefresh) {
+    if (tray_registration_.TakeTaskbarRefresh()) RefreshTrayIcon();
     return 0;
   }
   if (message == WM_COPYDATA) {
