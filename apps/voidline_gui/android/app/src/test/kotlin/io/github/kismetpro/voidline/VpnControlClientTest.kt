@@ -1039,9 +1039,15 @@ class VpnControlClientTest {
     }
 
     @Test
-    fun reEnablingTorWhileUnboundSupersedesAPendingStop() {
+    fun unboundTorStopKeepsBindingUntilDelivered() {
         client.setTorWarmup(true)
         client.setTorWarmup(false)
+        // The stop must keep the creating binding alive until the service can
+        // receive it. Releasing it here would leave the warmup worker running.
+        assertTrue(client.creatingBindingForTest())
+        val stopped = RecordingEndpoint()
+        client.attachEndpointForTest(stopped)
+        assertEquals(false, stopped.messages.single().extras?.get("enabled"))
         assertFalse(client.creatingBindingForTest())
         client.setTorWarmup(true)
         val next = RecordingEndpoint()

@@ -985,7 +985,7 @@ internal class VpnControlClient(
                     bindings.close()
                 } else {
                     val work =
-                        torWarmup || serviceResults.any { it.retainsCurrentService } ||
+                        torWarmup || torStopPending || serviceResults.any { it.retainsCurrentService } ||
                             controlOwners.values.any { it.epoch == null || it.epoch == serviceEpoch } ||
                             jobs.values.any { it.epoch == serviceEpoch }
                     val retainRead = bindings.createsService && pendingLiveReads() && endpoint != null
