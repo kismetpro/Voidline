@@ -209,10 +209,6 @@ impl TrafficCounters {
 }
 
 pub(crate) struct PacketStack {
-    #[cfg_attr(
-        not(feature = "wireguard"),
-        expect(dead_code, reason = "path-bound Proton probes require WireGuard")
-    )]
     pub(crate) network_path: ActiveNetworkPath,
     pub(crate) frontend_admission: Arc<crate::tcp::FrontendAdmission>,
     pub(crate) warp_dns: Option<Arc<crate::encrypted_dns::FinalDohResolver>>,
@@ -3627,19 +3623,8 @@ async fn pump_active_tunnel(
         .map(|handle| handle.initial_generation())
         .or(network_generation);
     let mut observed_generation = active_generation;
-    let (mut send, mut receive, driver, mut control) = tunnel.into_parts();
-    let mut peer_state = match control.as_ref() {
-        Some(control) => {
-            let state = control.borrow().clone();
-            control_tx.send_replace(state.clone());
-            state
-        }
-        None => {
-            let state = PeerNetworkState::default();
-            control_tx.send_replace(state.clone());
-            state
-        }
-    };
+    let mut peer_state = tunnel.control_state();
+    control_tx.send_replace(peer_state.clone());
     let base_path = active_path;
     let mut current_path = apply_peer_network_state(
         base_path,
@@ -3648,6 +3633,10 @@ async fn pump_active_tunnel(
         identity.assigned_ipv6,
     );
     if !current_path.ipv4_available && !current_path.ipv6_available {
+        // The peer may already have withdrawn both families before the
+        // pump starts. Retire the published path and join the intact tunnel.
+        network_path.deactivate();
+        crate::endpoint_race::RaceConnection::shutdown(tunnel).await;
         return ActiveOutcome::Terminal(
             TransportFailure::new(
                 TransportFailureCode::AddressAssignmentInvalid,
@@ -3656,6 +3645,7 @@ async fn pump_active_tunnel(
             .on_path(active_transport, active_path.endpoint_family),
         );
     }
+    let (mut send, mut receive, driver, mut control) = tunnel.into_parts();
     let regional = profile.active_region().is_some();
     let rebind = migration_handle.as_ref().is_some_and(|h| h.enabled())
         && protector.supports_masque_udp_rebind()
@@ -4059,10 +4049,12 @@ async fn pump_active_tunnel(
                                 .on_path(active_transport, active_path.endpoint_family),
                             );
                         }
-                        let _ = health_tx.send(RuntimeHealth::Connected {
-                            path: current_path,
-                            reconnect_count,
-                        });
+                        if !stale_handover(active_generation) {
+                            let _ = health_tx.send(RuntimeHealth::Connected {
+                                path: current_path,
+                                reconnect_count,
+                            });
+                        }
                     }
                     Err(()) => {
                         if active_transport == Transport::Http3 || pipeline > 1 {

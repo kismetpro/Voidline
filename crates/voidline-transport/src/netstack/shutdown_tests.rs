@@ -15,6 +15,14 @@ const CHANNELS: [ClosedTestChannel; 4] = [
 ];
 
 async fn pump_fixture(tunnel: MasqueTunnel, cancellation: CancellationToken) -> ActiveOutcome {
+    pump_on_path(tunnel, cancellation, &ActiveNetworkPath::default()).await
+}
+
+async fn pump_on_path(
+    tunnel: MasqueTunnel,
+    cancellation: CancellationToken,
+    network_path: &ActiveNetworkPath,
+) -> ActiveOutcome {
     let key = voidline_core::MasqueKeyPair::generate();
     let identity = Arc::new(
         MasqueTlsIdentity::new(
@@ -58,9 +66,40 @@ async fn pump_fixture(tunnel: MasqueTunnel, cancellation: CancellationToken) -> 
         0,
         None,
         None,
-        &ActiveNetworkPath::default(),
+        network_path,
     )
     .await
+}
+
+#[tokio::test(start_paused = true)]
+async fn withdrawn_initial_assignments_retire_the_path_and_join_the_driver() {
+    let (finish, finished) = oneshot::channel();
+    let (closed, closing) = oneshot::channel();
+    let tunnel = crate::h3::regression_tests::closing_tunnel(
+        ClosedTestChannel::All,
+        finished,
+        closed,
+        PeerNetworkState {
+            assignments_advertised: true,
+            ..Default::default()
+        },
+    );
+    closing.await.unwrap();
+    let path = ActiveNetworkPath::default();
+    path.activate(None);
+    let pump = pump_on_path(
+        MasqueTunnel::Http3(Box::new(tunnel)),
+        CancellationToken::new(),
+        &path,
+    );
+    tokio::pin!(pump);
+    assert!(futures::poll!(&mut pump).is_pending());
+    assert_eq!(path.generation(None), None);
+    finish.send(Ok(())).unwrap();
+    let ActiveOutcome::Terminal(failure) = pump.await else {
+        panic!("invalid initial settings must stop the tunnel");
+    };
+    assert_eq!(failure.code, TransportFailureCode::AddressAssignmentInvalid);
 }
 
 fn reconnect_failure(outcome: ActiveOutcome) -> TransportFailure {

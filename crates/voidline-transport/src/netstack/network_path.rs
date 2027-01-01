@@ -91,7 +91,8 @@ impl ActiveNetworkPath {
     }
 
     pub(crate) fn deactivate(&self) {
-        self.0.send_if_modified(|state| std::mem::take(&mut state.active));
+        self.0
+            .send_if_modified(|state| std::mem::take(&mut state.active));
     }
 
     #[cfg(any(feature = "wireguard", test))]
