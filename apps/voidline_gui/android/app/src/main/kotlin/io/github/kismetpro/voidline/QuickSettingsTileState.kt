@@ -25,6 +25,7 @@ internal object QuickSettingsTileState {
         CONNECT,
         DISCONNECT,
         OPEN_APP_PROTECTION_ACTIVE,
+        OPEN_APP_CLEANUP_PENDING,
         ERROR_PROXY_ONLY,
     }
 
@@ -39,6 +40,7 @@ internal object QuickSettingsTileState {
         anyFrontendActive: Boolean,
         vpnFrontendActive: Boolean,
         protectionRetained: Boolean,
+        cleanupPending: Boolean = false,
     ): ToggleAction =
         when {
             needsProtectionControls(phase, vpnFrontendActive, protectionRetained) -> {
@@ -51,6 +53,12 @@ internal object QuickSettingsTileState {
 
             anyFrontendActive && !vpnFrontendActive -> {
                 ToggleAction.ERROR_PROXY_ONLY
+            }
+
+            // Disconnect drops the Java profile before native stop finishes.
+            // A pending start is still cancellable through DISCONNECT above.
+            phase == "disconnecting" || cleanupPending -> {
+                ToggleAction.OPEN_APP_CLEANUP_PENDING
             }
 
             else -> {

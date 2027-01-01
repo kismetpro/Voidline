@@ -356,8 +356,10 @@ can tap it again, for example after the service restarted. The tile reflects
 the service's actual state, which can differ from what you tapped. If it cannot
 reach the service, it opens the app to handle permissions or errors. The tile
 and launcher shortcut use the last connected account only while it is still
-selected and VPN output is enabled. After switching accounts, connect once
-from Home before using the tile. Restoring the app from Recents does not
+selected and VPN output is enabled. Neither starts a new VPN while cleanup
+is pending. The launcher Connect shortcut leaves a running session or retained
+VPN protection in place. After switching accounts, connect once from Home
+before using the tile. Restoring the app from Recents does not
 repeat an earlier Connect or Disconnect shortcut. The tile does not replace
 Always-on VPN and system blocking.
 

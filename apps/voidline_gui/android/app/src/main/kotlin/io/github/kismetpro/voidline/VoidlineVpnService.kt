@@ -1577,6 +1577,12 @@ class VoidlineVpnService : VpnService() {
         request: Message? = null,
         startId: Int? = null,
     ) {
+        // A launcher Connect is one-way. It must never replace a live session,
+        // a retained TUN or the cleanup that is retiring the previous owner.
+        if (startId != null && quickControlAction() != QuickSettingsTileState.ToggleAction.CONNECT) {
+            rejectLastProfile(startId)
+            return
+        }
         val profileJson = lastProfile()
         if (
             profileJson == null ||
@@ -1680,21 +1686,31 @@ class VoidlineVpnService : VpnService() {
 
     private fun isVpnProtectionRetained(): Boolean = tunnel.get()?.fileDescriptor?.valid() == true
 
-    private fun toggleFromTile(request: Message) {
+    private fun quickControlAction(): QuickSettingsTileState.ToggleAction {
         val anyFrontendActive = activeProfileJson.get() != null
-        val vpnFrontendActive = anyFrontendActive && activeMode.get() == "vpn"
-        when (
-            QuickSettingsTileState.toggleAction(
-                phase = snapshotState.phase,
-                anyFrontendActive = anyFrontendActive,
-                vpnFrontendActive = vpnFrontendActive,
-                protectionRetained = isVpnProtectionRetained(),
-            )
-        ) {
+        return QuickSettingsTileState.toggleAction(
+            phase = snapshotState.phase,
+            anyFrontendActive = anyFrontendActive,
+            vpnFrontendActive = anyFrontendActive && activeMode.get() == "vpn",
+            protectionRetained = isVpnProtectionRetained(),
+            cleanupPending = recoveryCleanupPending.get() || nativeStops.pendingCleanup(),
+        )
+    }
+
+    private fun toggleFromTile(request: Message) {
+        when (quickControlAction()) {
             QuickSettingsTileState.ToggleAction.OPEN_APP_PROTECTION_ACTIVE -> {
                 replyControlError(
                     request,
                     TILE_PROTECTION_ACTIVE_ERROR,
+                    AndroidLocaleController.getString(this, R.string.tile_open_app),
+                )
+            }
+
+            QuickSettingsTileState.ToggleAction.OPEN_APP_CLEANUP_PENDING -> {
+                replyControlError(
+                    request,
+                    "TILE_CLEANUP_PENDING",
                     AndroidLocaleController.getString(this, R.string.tile_open_app),
                 )
             }
