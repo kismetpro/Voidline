@@ -1147,10 +1147,10 @@ class AppController extends ChangeNotifier {
       _unexpectedDisconnect = true;
     }
     _lostObservationIntent = null;
-    final wasStopped = _cleanlyStopped;
+    final wasStopped = previous.cleanlyStopped;
     _snapshot = value;
     _settleLocalStop();
-    if (!wasStopped && _cleanlyStopped) _recheckIdleOutputSupport();
+    if (!wasStopped && value.cleanlyStopped) _recheckIdleOutputSupport();
     if (!previous.isConnected || previous.region != value.region) {
       _observeRegion(value);
     }
@@ -1961,7 +1961,7 @@ class AppController extends ChangeNotifier {
       !_clearing &&
       !_macosServiceBusy &&
       _exitCleanup == null &&
-      _cleanlyStopped;
+      snapshot.cleanlyStopped;
 
   void _recheckIdleOutputSupport({bool force = false}) {
     if (!_idleForOutputCheck ||

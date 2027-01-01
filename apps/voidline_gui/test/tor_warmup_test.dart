@@ -10,9 +10,9 @@ import 'package:voidline/services/desktop_engine_transport.dart';
 import 'package:voidline/services/engine_client.dart';
 import 'package:voidline/state/app_controller.dart';
 
-import 'settings_navigation.dart';
 import 'app_test.dart' show FakeEngineClient;
 import 'endpoint_subscriptions_test.dart' show SubscriptionTestEngine;
+import 'settings_navigation.dart';
 import 'ui_workflow_test.dart' show workflowHost;
 
 class _Engine extends FakeEngineClient implements TorWarmupClient {

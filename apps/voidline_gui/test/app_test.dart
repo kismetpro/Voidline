@@ -36,6 +36,8 @@ import 'package:voidline/widgets/home/home_settings_button.dart';
 import 'package:voidline/widgets/profile_identity_dialog.dart';
 import 'package:voidline/widgets/voidline_logo.dart';
 
+import 'settings_navigation.dart';
+
 class FakeEngineClient
     implements
         EngineClient,
@@ -4724,8 +4726,10 @@ void main() {
       expect(controller.activeProfile.proxy.systemProxy, isFalse);
       expect(controller.activeProfile.autoConnect, isFalse);
 
+      await openCategory(tester, 'application');
       await toggle('Connect the current account automatically on start');
       expect(controller.activeProfile.autoConnect, isTrue);
+      await backToCategories(tester);
 
       await _openSettingsRowByKey(tester, 'settings-proxy');
       expect(find.text('Device traffic'), findsOneWidget);

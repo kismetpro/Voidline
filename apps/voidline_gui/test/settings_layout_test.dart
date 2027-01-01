@@ -18,8 +18,8 @@ import 'package:voidline/ui/components.dart';
 import 'package:voidline/widgets/local_proxy_outputs.dart';
 import 'package:voidline/widgets/save_changes_bar.dart';
 
-import 'settings_navigation.dart';
 import 'section_navigation_test.dart' show openSettingsRow;
+import 'settings_navigation.dart';
 import 'ui_workflow_test.dart'
     show WorkflowEngine, fieldWithLabel, pumpWorkflow, workflowHost;
 

@@ -161,6 +161,12 @@ void main() {
   testWidgets(
     'desktop focus refreshes login approval without resetting tray state',
     (tester) async {
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(_channel, (call) async {
+        if (call.method == 'getWindowVisibility') return true;
+        throw MissingPluginException();
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(_channel, null));
       final engine = _LoginEngine();
       await tester.pumpWidget(VoidlineBootstrap(engine: engine));
       await tester.pumpAndSettle();
