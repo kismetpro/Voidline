@@ -41,6 +41,9 @@ class AndroidToolchainTests(unittest.TestCase):
         rust = (ROOT / "tool/build_android_rust.ps1").read_text()
         self.assertIn(f'$ndkVersion = "{ndk[0]}"', rust)
         self.assertIn(f'"cmake/{cmake[0]}/bin"', rust)
+        windows = (ROOT / "tool/build_windows_rust_release.ps1").read_text()
+        self.assertIn(f'"cmake/{cmake[0]}/bin"', windows)
+        self.assertIn(f'"ndk/{ndk[0]}"', windows)
         for path in (
             ".github/actions/setup-android/action.yml",
             ".github/workflows/release.yml",
@@ -52,7 +55,9 @@ class AndroidToolchainTests(unittest.TestCase):
                 script = (ROOT / path).read_text()
                 self.assertIn(f"ndk;{ndk[0]}", script)
                 self.assertIn(f"cmake;{cmake[0]}", script)
-                if not path.endswith("/build.yml"):
+                if path.endswith("/build.yml"):
+                    self.assertIn(f'"cmake/{cmake[0]}/bin/$tool"', script)
+                else:
                     self.assertIn(f"build-tools;{tools[0]}", script)
         for path in (
             ".github/workflows/dev.yml",

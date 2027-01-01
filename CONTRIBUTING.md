@@ -453,8 +453,9 @@ Pin external Actions to a full commit SHA and put the human release in a trailin
 
 Do not run a plain `cargo build --release` in a fresh Windows shell. Use the helper so MSVC, Ninja, CMake, and libclang are set up.
 
-With Visual Studio 18 Build Tools, CMake 3.22 cannot name the Visual Studio 18
-generator, so BoringSSL needs the helper's Ninja environment. When editing
+The x64 Build job installs the pinned SDK copy of CMake and Ninja. Native
+ARM64 and release runners use their host tools. Keep BoringSSL on Ninja
+with the MSVC environment selected by the helper. When editing
 `tool/build_windows_rust_release.ps1`, preserve these invariants:
 
 - call the selected `vcvars*.bat` without `-arch` or `-host_arch`;

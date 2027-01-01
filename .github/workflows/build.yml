@@ -213,6 +213,15 @@ jobs:
             throw "sdkmanager.bat was not found at $sdkManager"
           }
           & $sdkManager "ndk;30.0.16248370" "cmake;4.4.5"
+          if ($LASTEXITCODE -ne 0) {
+            throw "Android SDK installation failed with exit code $LASTEXITCODE."
+          }
+          foreach ($tool in "cmake.exe", "ninja.exe") {
+            $path = Join-Path $androidSdk "cmake/4.4.5/bin/$tool"
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+              throw "The pinned SDK tool is missing at $path."
+            }
+          }
 
       - name: Create ignored local SDK configuration
         if: matrix.variant == 'x64-v2'
