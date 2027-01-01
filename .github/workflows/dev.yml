@@ -96,6 +96,7 @@ jobs:
     outputs:
       policy: ${{ steps.tasks.outputs.policy }}
       proton: ${{ steps.tasks.outputs.proton }}
+      pastey: ${{ steps.tasks.outputs.pastey }}
       rust: ${{ steps.tasks.outputs.rust }}
       flutter: ${{ steps.tasks.outputs.flutter }}
       windows: ${{ steps.tasks.outputs.windows }}
@@ -632,6 +633,43 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon --dependency-verification strict :app:ktlintCheck :app:testDebugUnitTest :app:lintDebug
+
+  pastey-migration:
+    name: Check the pastey replacement and prepare both Cargo lock changes
+    needs: plan
+    if: needs.plan.outputs.pastey == 'true' || (github.event_name == 'workflow_dispatch' && inputs.upgrade_dependencies)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-rust
+        with:
+          scope: pastey-migration
+          cache: 'false'
+      - name: Resolve the compatibility crate for both Cargo manifests
+        run: |
+          set -euo pipefail
+          stack=third_party/ts_netstack_smoltcp-0.7.1
+          for root in . "$stack"; do
+            python3 tool/paste-compat/prepare.py "$root"
+            cargo update --manifest-path "$root/Cargo.toml" -p paste
+            cargo metadata --manifest-path "$root/Cargo.toml" --locked --all-features \
+              --format-version 1 > "$RUNNER_TEMP/graph.json"
+            python3 tool/paste-compat/prepare.py "$root" --verify "$RUNNER_TEMP/graph.json"
+          done
+          cargo check --workspace --all-targets --locked
+          cargo check --manifest-path "$stack/Cargo.toml" --locked --lib --tests --features std,tokio
+          git diff -- Cargo.toml Cargo.lock "$stack/Cargo.toml" "$stack/Cargo.lock" \
+            > "$RUNNER_TEMP/pastey.patch"
+          test -s "$RUNNER_TEMP/pastey.patch"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dependencies-pastey
+          path: ${{ runner.temp }}/pastey.patch
+          if-no-files-found: error
+          retention-days: 7
 
   prepare-patch-release:
     name: Prepare a workspace patch version

@@ -228,6 +228,15 @@ from the latest published releases. Each changed
 lockfile produces a reviewable patch in `dependencies-cargo`, `dependencies-flutter`
 or `dependencies-windows`. Check the run's source SHA before applying each patch.
 
+Changes under `tool/paste-compat/` on batch branches and the dependency
+upgrade task also prepare a separate `dependencies-pastey` candidate. It
+re-exports the macros from [pastey](https://crates.io/crates/pastey/0.2.4),
+an alternative listed in [RUSTSEC-2024-0436](https://rustsec.org/advisories/RUSTSEC-2024-0436.html).
+The job checks both the workspace and standalone netstack, including the
+registry checksum, before offering a combined manifest and lockfile patch.
+The replacement takes effect only after that patch is reviewed and committed.
+Resolve this patch separately from a general Cargo refresh.
+
 Run `prepare_patch_release=true` on the reviewed dependency baseline. The
 `workspace-version` artifact contains a patch for Cargo.toml and Cargo.lock
 with the next stable patch version. Review it alongside the matching Flutter

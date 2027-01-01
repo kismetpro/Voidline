@@ -60,6 +60,7 @@ def change_plan(
         return {
             "policy": True,
             "proton": proton,
+            "pastey": any(path.startswith("tool/paste-compat/") for path in paths or []),
             "rust": ["clippy", "test", "build"] if rust else [],
             "flutter": ["analyze", *WIDGETS, "linux-golden", "preview"] if flutter else [],
             "windows": flutter

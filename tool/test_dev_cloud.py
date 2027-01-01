@@ -14,6 +14,11 @@ WORKFLOWS = ROOT / ".github/workflows"
 
 
 class CloudTaskTests(unittest.TestCase):
+    def test_pastey_candidate_runs_on_its_own_batch_changes(self):
+        for path in ("tool/paste-compat/Cargo.toml", "tool/paste-compat/src/lib.rs"):
+            self.assertTrue(dev_plan.change_plan([path], batch=True)["pastey"])
+        self.assertFalse(dev_plan.change_plan(["Cargo.lock"], batch=True)["pastey"])
+
     def test_proton_wheels_and_offline_checks_follow_transport_changes(self):
         for path in (
             "tool/proton_poc/requirements.lock",
