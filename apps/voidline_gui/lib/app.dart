@@ -176,7 +176,8 @@ class _VoidlineBootstrapState extends State<VoidlineBootstrap>
           // but no tabs yet. Once opened, retain navigation and unsaved edits
           // across subsequent hides.
           if (view.uiVisible) _waitingForFirstShow = false;
-          if (view.initialized && view.uiVisible &&
+          if (view.initialized &&
+              view.uiVisible &&
               (!_shown || (_checkNotifications && view.onboardingComplete))) {
             WidgetsBinding.instance.addPostFrameCallback((_) => _afterShow());
           }

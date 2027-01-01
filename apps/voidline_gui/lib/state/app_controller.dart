@@ -2034,8 +2034,11 @@ class AppController extends ChangeNotifier {
     final generation = _dataGeneration;
     _freeAccountSetup = true;
     if (!_profilesLoaded) await _loadProfiles();
-    if (_disposed || _clearing || generation != _dataGeneration ||
-        onboardingComplete || _onboardingSubmitting) {
+    if (_disposed ||
+        _clearing ||
+        generation != _dataGeneration ||
+        onboardingComplete ||
+        _onboardingSubmitting) {
       return false;
     }
     if (!_profilesLoaded || (!retry && (!_uiVisible || !_observationVisible))) {
@@ -2098,7 +2101,9 @@ class AppController extends ChangeNotifier {
             final checked = automatic
                 ? await refreshInitialIdentityState()
                 : await _checkInitialIdentityForUserAction();
-            if (!checked || _disposed || generation != _dataGeneration ||
+            if (!checked ||
+                _disposed ||
+                generation != _dataGeneration ||
                 _clearing) {
               return;
             }
@@ -2138,10 +2143,13 @@ class AppController extends ChangeNotifier {
               }
               // Only an idle, confirmed-empty account is safe to register
               // automatically. An interrupted request may have succeeded.
-              if (automatic && (onboardingPhase != OnboardingPhase.idle ||
-                  !_uiVisible || !_observationVisible ||
-                  _onboardingProfileId != activeProfileId ||
-                  identityState(activeProfileId) != ProfileIdentityState.missing)) {
+              if (automatic &&
+                  (onboardingPhase != OnboardingPhase.idle ||
+                      !_uiVisible ||
+                      !_observationVisible ||
+                      _onboardingProfileId != activeProfileId ||
+                      identityState(activeProfileId) !=
+                          ProfileIdentityState.missing)) {
                 return;
               }
               // An unusable file fails here, before any setup state changes.
@@ -4718,7 +4726,9 @@ class AppController extends ChangeNotifier {
 
   Future<void> setStartOnBoot(bool value) {
     // A pending macOS item is registered even though it cannot launch yet.
-    if (_disposed || _clearing || startOnBootBusy ||
+    if (_disposed ||
+        _clearing ||
+        startOnBootBusy ||
         (value == startOnBoot && !loginApprovalRequired)) {
       return Future<void>.value();
     }

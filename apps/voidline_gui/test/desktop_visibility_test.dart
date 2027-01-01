@@ -59,7 +59,9 @@ class _DesktopEngine extends EventEngineClient {
 }
 
 class _LoginEngine extends _DesktopEngine {
-  Future<PlatformPreferences> status = Future.value(const PlatformPreferences());
+  Future<PlatformPreferences> status = Future.value(
+    const PlatformPreferences(),
+  );
 
   @override
   Future<PlatformPreferences> platformPreferences() => status;
@@ -176,7 +178,9 @@ void main() {
       app.loginApprovalRequired = true;
       expect(app.startOnBoot, isFalse);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-      engine.status = Future.value(const PlatformPreferences(startOnBoot: true));
+      engine.status = Future.value(
+        const PlatformPreferences(startOnBoot: true),
+      );
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pump();
       expect(app.startOnBoot, isTrue);

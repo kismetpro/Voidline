@@ -38,37 +38,37 @@ class _FreshEngine extends FakeEngineClient {
 }
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({
-    'update_checks_enabled': false,
-  }));
-
-  testWidgets(
-    'Home registers once then prompts only for notifications',
-    (tester) async {
-      final engine = _FreshEngine()
-        ..permissionState = const OnboardingPermissionState(
-          notification: OnboardingNotificationPermission.notRequested,
-        );
-      await tester.pumpWidget(VoidlineBootstrap(engine: engine));
-      await tester.pumpAndSettle();
-      expect(find.byType(ShellScreen), findsOneWidget);
-      expect(find.text('Welcome to Voidline'), findsNothing);
-      expect(engine.lastProvisioningMethod, IdentityProvisioningMethod.register);
-      expect(engine.calls, containsAllInOrder(['provision', 'notification']));
-      expect(engine.homeVisible, isTrue);
-      expect(engine.lastConnectedProfile, isNull);
-      final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getBool('onboarding_complete'), isTrue);
-      expect(prefs.containsKey('onboarding_terms_accepted'), isFalse);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-      await tester.pumpAndSettle();
-      expect(engine.prompts, 1);
-      expect(engine.calls.where((c) => c == 'provision'), hasLength(1));
-      await tester.pumpWidget(const SizedBox.shrink());
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  setUp(
+    () => SharedPreferences.setMockInitialValues({
+      'update_checks_enabled': false,
+    }),
   );
+
+  testWidgets('Home registers once then prompts only for notifications', (
+    tester,
+  ) async {
+    final engine = _FreshEngine()
+      ..permissionState = const OnboardingPermissionState(
+        notification: OnboardingNotificationPermission.notRequested,
+      );
+    await tester.pumpWidget(VoidlineBootstrap(engine: engine));
+    await tester.pumpAndSettle();
+    expect(find.byType(ShellScreen), findsOneWidget);
+    expect(find.text('Welcome to Voidline'), findsNothing);
+    expect(engine.lastProvisioningMethod, IdentityProvisioningMethod.register);
+    expect(engine.calls, containsAllInOrder(['provision', 'notification']));
+    expect(engine.homeVisible, isTrue);
+    expect(engine.lastConnectedProfile, isNull);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool('onboarding_complete'), isTrue);
+    expect(prefs.containsKey('onboarding_terms_accepted'), isFalse);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(engine.prompts, 1);
+    expect(engine.calls.where((c) => c == 'provision'), hasLength(1));
+    await tester.pumpWidget(const SizedBox.shrink());
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets('restored accounts never trigger a second registration', (
     tester,
@@ -79,7 +79,10 @@ void main() {
     expect(find.byType(ShellScreen), findsOneWidget);
     expect(engine.calls, isNot(contains('provision')));
     expect(engine.prompts, 0);
-    expect((await SharedPreferences.getInstance()).getBool('onboarding_complete'), isTrue);
+    expect(
+      (await SharedPreferences.getInstance()).getBool('onboarding_complete'),
+      isTrue,
+    );
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -100,7 +103,10 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
     expect(engine.calls, isNot(contains('provision')));
-    expect((await SharedPreferences.getInstance()).getBool('onboarding_complete'), isTrue);
+    expect(
+      (await SharedPreferences.getInstance()).getBool('onboarding_complete'),
+      isTrue,
+    );
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

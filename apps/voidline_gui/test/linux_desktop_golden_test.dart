@@ -896,7 +896,9 @@ void main() {
             _Scene.serviceInstalled ||
             _Scene.serviceMismatch ||
             _Scene.serviceCancelled ||
-            _Scene.trayUnavailable => const ValueKey('settings-category-application'),
+            _Scene.trayUnavailable => const ValueKey(
+              'settings-category-application',
+            ),
             _ => null,
           };
           if (settingsRow != null) {

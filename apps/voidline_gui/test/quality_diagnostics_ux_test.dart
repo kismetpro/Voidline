@@ -277,18 +277,17 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('clearing all data is isolated in General', (
-    tester,
-  ) async {
+  testWidgets('clearing all data is isolated in General', (tester) async {
     final app = await _diagnostics(tester, _completed(_passed));
     expect(find.byType(ClearDataPanel), findsNothing);
     await tester.pumpWidget(_host(AboutScreen(controller: app)));
     await tester.pumpAndSettle();
     expect(find.byType(ClearDataPanel), findsNothing);
-    await tester.pumpWidget(_host(SettingsScreen(
-      controller: app,
-      category: SettingsCategory.application,
-    )));
+    await tester.pumpWidget(
+      _host(
+        SettingsScreen(controller: app, category: SettingsCategory.application),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.byType(ClearDataPanel), findsOneWidget);
   });

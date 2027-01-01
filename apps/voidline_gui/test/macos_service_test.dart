@@ -896,19 +896,19 @@ void main() {
             home: RepaintBoundary(
               key: const ValueKey('mac-capture'),
               child: Scaffold(
-                      body: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Column(
-                          children: [
-                            MacosServiceSection(controller: app),
-                            if (!chinese) ...[
-                              const SizedBox(height: 24),
-                              LocalProxyOutputs(controller: app, enabled: true),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ),
+                body: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    children: [
+                      MacosServiceSection(controller: app),
+                      if (!chinese) ...[
+                        const SizedBox(height: 24),
+                        LocalProxyOutputs(controller: app, enabled: true),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
             ),
           ),
         );

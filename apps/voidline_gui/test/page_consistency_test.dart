@@ -253,7 +253,10 @@ void main() {
         .getTopLeft(find.text(app.strings.get('proxy_routing_group')))
         .dx;
     await openCategory(tester, 'protection');
-    final settingsSwitch = switchColumns(settings, app.strings.get('kill_switch'));
+    final settingsSwitch = switchColumns(
+      settings,
+      app.strings.get('kill_switch'),
+    );
     await backToCategories(tester);
 
     final proxyRow = find.byKey(const ValueKey('settings-proxy'));
@@ -317,53 +320,57 @@ void main() {
     }
   });
 
-  testWidgets('Settings separates Cloudflare documents from Voidline licenses', (
-    tester,
-  ) async {
-    final app = await pumpWorkflow(
-      tester,
-      WorkflowEngine(),
-      section: AppSection.settings,
-    );
-    final terms = find.byKey(const ValueKey('settings-cloudflare-terms'));
-    await tester.ensureVisible(terms);
-    await tester.pumpAndSettle();
-    await tester.tap(terms);
-    await tester.pumpAndSettle();
-    expect(find.byType(CloudflareTermsScreen), findsOneWidget);
-    expect(find.text(app.strings.get('unofficial')), findsOneWidget);
-    expect(find.text(app.strings.get('trademark_attribution')), findsOneWidget);
-    for (final key in [
-      'terms-onboarding_application_terms',
-      'terms-onboarding_personal_privacy',
-      'terms-onboarding_zero_trust_privacy',
-    ]) {
-      final link = tester.widget<LinkRow>(find.byKey(ValueKey(key)));
-      expect(link.external, isTrue);
-      expect(link.onTap, isNotNull);
-    }
-    await backToCategories(tester);
-    final about = find.byKey(const ValueKey('settings-about'));
-    await tester.ensureVisible(about);
-    await tester.pumpAndSettle();
-    await tester.tap(about);
-    await tester.pumpAndSettle();
-    expect(find.byType(AboutScreen), findsOneWidget);
-    expect(find.text('About Voidline'), findsWidgets);
-    expect(find.text(app.strings.get('app_version')), findsOneWidget);
-    expect(find.textContaining('Cloudflare'), findsNothing);
-    expect(find.text(app.strings.get('clear_all_data')), findsNothing);
-    for (final key in [
-      'about-telegram',
-      'about-source-code',
-      'about-licenses',
-    ]) {
-      expect(find.byKey(ValueKey(key)), findsOneWidget, reason: key);
-    }
-    await tester.tap(find.byKey(const ValueKey('about-licenses')));
-    await tester.pumpAndSettle();
-    expect(find.byType(LicensePage), findsOneWidget);
-  });
+  testWidgets(
+    'Settings separates Cloudflare documents from Voidline licenses',
+    (tester) async {
+      final app = await pumpWorkflow(
+        tester,
+        WorkflowEngine(),
+        section: AppSection.settings,
+      );
+      final terms = find.byKey(const ValueKey('settings-cloudflare-terms'));
+      await tester.ensureVisible(terms);
+      await tester.pumpAndSettle();
+      await tester.tap(terms);
+      await tester.pumpAndSettle();
+      expect(find.byType(CloudflareTermsScreen), findsOneWidget);
+      expect(find.text(app.strings.get('unofficial')), findsOneWidget);
+      expect(
+        find.text(app.strings.get('trademark_attribution')),
+        findsOneWidget,
+      );
+      for (final key in [
+        'terms-onboarding_application_terms',
+        'terms-onboarding_personal_privacy',
+        'terms-onboarding_zero_trust_privacy',
+      ]) {
+        final link = tester.widget<LinkRow>(find.byKey(ValueKey(key)));
+        expect(link.external, isTrue);
+        expect(link.onTap, isNotNull);
+      }
+      await backToCategories(tester);
+      final about = find.byKey(const ValueKey('settings-about'));
+      await tester.ensureVisible(about);
+      await tester.pumpAndSettle();
+      await tester.tap(about);
+      await tester.pumpAndSettle();
+      expect(find.byType(AboutScreen), findsOneWidget);
+      expect(find.text('About Voidline'), findsWidgets);
+      expect(find.text(app.strings.get('app_version')), findsOneWidget);
+      expect(find.textContaining('Cloudflare'), findsNothing);
+      expect(find.text(app.strings.get('clear_all_data')), findsNothing);
+      for (final key in [
+        'about-telegram',
+        'about-source-code',
+        'about-licenses',
+      ]) {
+        expect(find.byKey(ValueKey(key)), findsOneWidget, reason: key);
+      }
+      await tester.tap(find.byKey(const ValueKey('about-licenses')));
+      await tester.pumpAndSettle();
+      expect(find.byType(LicensePage), findsOneWidget);
+    },
+  );
 
   testWidgets('a disabled listener keeps its capabilities and status', (
     tester,

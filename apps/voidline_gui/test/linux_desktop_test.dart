@@ -698,7 +698,10 @@ void main() {
       controller.setUiVisible(false);
       engine
         ..pendingRead = null
-        ..state = const LinuxServiceState(compatible: true, socketMissing: true);
+        ..state = const LinuxServiceState(
+          compatible: true,
+          socketMissing: true,
+        );
       controller.setUiVisible(true);
       await tester.pumpAndSettle();
       old.complete(const LinuxServiceState(canInstall: true));
@@ -708,7 +711,10 @@ void main() {
         find.text(controller.strings.get('linux_service_socket_missing')),
         findsOneWidget,
       );
-      expect(find.byKey(const ValueKey('linux-service-maintain')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('linux-service-maintain')),
+        findsNothing,
+      );
       controller.selectSection(AppSection.home);
       engine.state = const LinuxServiceState(compatible: true);
       controller.selectSection(AppSection.settings);

@@ -343,8 +343,7 @@ const Map<String, String> kZhCnCatalog = <String, String>{
   'license': '许可证',
   'clear_all_data': '清除全部数据',
   'clear_all_data_help': '断开连接，并从此设备永久删除所有账号、WARP 登录信息、设置、缓存和诊断记录。',
-  'clear_all_data_confirm':
-      '此操作无法撤销。Voidline 会断开连接，删除全部账号及登录信息。',
+  'clear_all_data_confirm': '此操作无法撤销。Voidline 会断开连接，删除全部账号及登录信息。',
   'clear_all_data_complete': '已清除全部本地 Voidline 数据。',
   'unofficial':
       '兼容 Cloudflare® WARP® 服务的非官方客户端。Voidline 与 Cloudflare, Inc. 无隶属、赞助或背书关系。',

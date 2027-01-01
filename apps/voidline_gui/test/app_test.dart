@@ -3663,9 +3663,9 @@ void main() {
                 child: child!,
               ),
               home: SettingsScreen(
-            controller: controller,
-            category: SettingsCategory.updates,
-          ),
+                controller: controller,
+                category: SettingsCategory.updates,
+              ),
             ),
           );
           await tester.ensureVisible(find.text('Restart and update'));

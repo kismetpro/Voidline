@@ -64,7 +64,10 @@ void main() {
       await openCategory(tester, 'appearance');
       expect(find.byType(VoidlineDropdown<LocalePreference>), findsOneWidget);
       await backToCategories(tester);
-      expect(tester.widget<TextField>(search).controller!.text, app.strings.get('language'));
+      expect(
+        tester.widget<TextField>(search).controller!.text,
+        app.strings.get('language'),
+      );
       expect(tester.takeException(), isNull);
     },
   );

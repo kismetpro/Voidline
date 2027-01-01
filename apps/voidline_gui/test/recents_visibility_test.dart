@@ -79,7 +79,10 @@ Future<AppController> _settings(
       scale: scale,
       home: ListenableBuilder(
         listenable: app,
-        builder: (_, _) => SettingsScreen(controller: app, category: SettingsCategory.application),
+        builder: (_, _) => SettingsScreen(
+          controller: app,
+          category: SettingsCategory.application,
+        ),
       ),
     ),
   );
@@ -256,25 +259,23 @@ void main() {
     expect(app.recentsSettingsError, isFalse);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
-  testWidgets(
-    'Android reset waits for startup policy and clears the switch',
-    (tester) async {
-      final engine = RecentsEngine()..pendingStartupWrite = Completer<void>();
-      final app = AppController(engine);
-      addTearDown(app.dispose);
-      final write = app.setStartOnBoot(true);
-      final clear = app.clearAllData();
-      await tester.pump();
-      expect(engine.clears, 0);
-      engine.pendingStartupWrite!.complete();
-      await write;
-      expect(await clear, isTrue);
-      expect(engine.startOnBoot, isFalse);
-      expect(app.startOnBoot, isFalse);
-      expect(app.startOnBootBusy, isFalse);
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.android),
-  );
+  testWidgets('Android reset waits for startup policy and clears the switch', (
+    tester,
+  ) async {
+    final engine = RecentsEngine()..pendingStartupWrite = Completer<void>();
+    final app = AppController(engine);
+    addTearDown(app.dispose);
+    final write = app.setStartOnBoot(true);
+    final clear = app.clearAllData();
+    await tester.pump();
+    expect(engine.clears, 0);
+    engine.pendingStartupWrite!.complete();
+    await write;
+    expect(await clear, isTrue);
+    expect(engine.startOnBoot, isFalse);
+    expect(app.startOnBoot, isFalse);
+    expect(app.startOnBootBusy, isFalse);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets(
     'Android reads back the native startup policy after a partial reset',

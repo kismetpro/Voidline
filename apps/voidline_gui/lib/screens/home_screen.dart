@@ -441,7 +441,8 @@ class _ErrorSlot extends StatelessWidget {
       ),
       builder: (context, view) {
         if (view.setup case final phase?) {
-          final pending = view.busy ||
+          final pending =
+              view.busy ||
               phase == OnboardingPhase.submitting ||
               (phase == OnboardingPhase.reconciling && view.error == null);
           final uncertain = phase == OnboardingPhase.interrupted;
@@ -449,11 +450,13 @@ class _ErrorSlot extends StatelessWidget {
             child: pending
                 ? Semantics(
                     liveRegion: true,
-                    child: HintText(strings.get(
-                      phase == OnboardingPhase.reconciling
-                          ? 'onboarding_reconciling'
-                          : 'onboarding_submitting',
-                    )),
+                    child: HintText(
+                      strings.get(
+                        phase == OnboardingPhase.reconciling
+                            ? 'onboarding_reconciling'
+                            : 'onboarding_submitting',
+                      ),
+                    ),
                   )
                 : WarningBanner(
                     title: strings.get('identity_title'),
@@ -463,9 +466,11 @@ class _ErrorSlot extends StatelessWidget {
                     action: TextButton(
                       key: const ValueKey('home-setup-retry'),
                       onPressed: () => controller.setupFreeAccount(retry: true),
-                      child: Text(strings.get(
-                        uncertain ? 'onboarding_retry_registration' : 'retry',
-                      )),
+                      child: Text(
+                        strings.get(
+                          uncertain ? 'onboarding_retry_registration' : 'retry',
+                        ),
+                      ),
                     ),
                   ),
           );

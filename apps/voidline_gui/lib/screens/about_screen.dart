@@ -131,7 +131,9 @@ class CloudflareTermsScreen extends StatelessWidget {
             ],
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: RowInsets.horizontal),
+            padding: const EdgeInsets.symmetric(
+              horizontal: RowInsets.horizontal,
+            ),
             child: HintText(strings.get('trademark_attribution')),
           ),
         ],

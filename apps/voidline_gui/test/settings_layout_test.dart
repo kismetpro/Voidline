@@ -259,10 +259,13 @@ void main() {
     Future<void> show(VoidlineProfile profile) async {
       app.sharedNetwork = profile;
       await tester.pumpWidget(
-        workflowHost(app, home: SettingsScreen(
-          controller: app,
-          category: SettingsCategory.protection,
-        )),
+        workflowHost(
+          app,
+          home: SettingsScreen(
+            controller: app,
+            category: SettingsCategory.protection,
+          ),
+        ),
       );
       await tester.pumpAndSettle();
     }
@@ -492,7 +495,9 @@ void main() {
           'A longer Beta label must not pull the actions off the right edge.',
     );
     expect(tester.takeException(), isNull);
-    final updatesLeft = tester.getTopLeft(find.text(app.strings.get('check_updates'))).dx;
+    final updatesLeft = tester
+        .getTopLeft(find.text(app.strings.get('check_updates')))
+        .dx;
     await backToCategories(tester);
     await openCategory(tester, 'appearance');
     expect(

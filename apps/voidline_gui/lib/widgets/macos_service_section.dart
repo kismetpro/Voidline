@@ -7,10 +7,7 @@ import '../state/app_controller.dart';
 import '../ui/components.dart';
 
 class MacosServiceSection extends StatefulWidget {
-  const MacosServiceSection({
-    required this.controller,
-    super.key,
-  });
+  const MacosServiceSection({required this.controller, super.key});
   final AppController controller;
   @override
   State<MacosServiceSection> createState() => _MacosServiceSectionState();

@@ -1070,6 +1070,7 @@ void main() {
     });
   });
 }
+
 /// An Engine whose import always fails with one structured code. The message
 /// carries text that must never be shown.
 class _FailingImportEngine extends _ImportEngine {

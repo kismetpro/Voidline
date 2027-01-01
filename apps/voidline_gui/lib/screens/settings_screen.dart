@@ -486,9 +486,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               ...notices,
-              ContentList(children: [
-                for (final (_, row) in options[category]!) row,
-              ]),
+              ContentList(
+                children: [for (final (_, row) in options[category]!) row],
+              ),
               if (category == SettingsCategory.application) ...[
                 const SizedBox(height: VoidlineSpace.l),
                 ClearDataPanel(controller: controller),
@@ -517,45 +517,35 @@ class _SettingsScreenState extends State<SettingsScreen> {
           title: title,
           onTap: () {
             _searchFocus.unfocus();
-            _open(context, SettingsScreen(controller: controller, category: target));
+            _open(
+              context,
+              SettingsScreen(controller: controller, category: target),
+            );
           },
         ),
       );
     }
 
     final networkGroups = groups([
-      (strings.get('profiles'), [
-        link(
-          LinkRow(
-            key: const ValueKey('settings-accounts'),
-            icon: LucideIcons.users,
-            title: strings.get('profiles_manage_accounts'),
-            subtitle: strings.accountName(controller.activeProfile),
-            onTap: () => _open(context, AccountsPage(controller: controller)),
-          ),
-        ),
-        link(
-          LinkRow(
-            key: const ValueKey('settings-scenes'),
-            icon: LucideIcons.layers3,
-            title: strings.get('scenario_scenes'),
-            onTap: () {
-              controller.setProfilesTab(ProfilesTab.scenes);
-              _open(
-                context,
-                ProfilesScreen(controller: controller, embedded: true),
-              );
-            },
-          ),
-        ),
-        if (controller.endpointSubscriptions.supported)
+      (
+        strings.get('profiles'),
+        [
           link(
             LinkRow(
-              key: const ValueKey('settings-subscriptions'),
-              icon: LucideIcons.listChecks,
-              title: strings.get('sub_tab_label'),
+              key: const ValueKey('settings-accounts'),
+              icon: LucideIcons.users,
+              title: strings.get('profiles_manage_accounts'),
+              subtitle: strings.accountName(controller.activeProfile),
+              onTap: () => _open(context, AccountsPage(controller: controller)),
+            ),
+          ),
+          link(
+            LinkRow(
+              key: const ValueKey('settings-scenes'),
+              icon: LucideIcons.layers3,
+              title: strings.get('scenario_scenes'),
               onTap: () {
-                controller.setProfilesTab(ProfilesTab.subscriptions);
+                controller.setProfilesTab(ProfilesTab.scenes);
                 _open(
                   context,
                   ProfilesScreen(controller: controller, embedded: true),
@@ -563,124 +553,155 @@ class _SettingsScreenState extends State<SettingsScreen> {
               },
             ),
           ),
-      ]),
-      (strings.get('proxy_routing_group'), [
-        category(SettingsCategory.protection),
-        link(
-          LinkRow(
-            icon: LucideIcons.slidersHorizontal,
-            title: strings.get('advanced'),
-            onTap: () =>
-                _open(context, AdvancedSettingsScreen(controller: controller)),
-          ),
-        ),
-        if (desktop && controller.supportsTunnelHosting)
+          if (controller.endpointSubscriptions.supported)
+            link(
+              LinkRow(
+                key: const ValueKey('settings-subscriptions'),
+                icon: LucideIcons.listChecks,
+                title: strings.get('sub_tab_label'),
+                onTap: () {
+                  controller.setProfilesTab(ProfilesTab.subscriptions);
+                  _open(
+                    context,
+                    ProfilesScreen(controller: controller, embedded: true),
+                  );
+                },
+              ),
+            ),
+        ],
+      ),
+      (
+        strings.get('proxy_routing_group'),
+        [
+          category(SettingsCategory.protection),
           link(
             LinkRow(
-              icon: LucideIcons.cloud,
-              title: 'Cloudflare Tunnel',
-              subtitle: controller.activeTunnelHosts == 0
-                  ? strings.get('tunnelIntro')
-                  : '${strings.get('tunnelRunning')} · ${controller.activeTunnelHosts}',
-              onTap: () =>
-                  _open(context, TunnelHostsScreen(controller: controller)),
+              icon: LucideIcons.slidersHorizontal,
+              title: strings.get('advanced'),
+              onTap: () => _open(
+                context,
+                AdvancedSettingsScreen(controller: controller),
+              ),
             ),
           ),
-        link(
-          LinkRow(
-            key: const ValueKey('settings-proxy'),
-            icon: LucideIcons.network,
-            title: strings.get('proxy'),
-            onTap: () => _open(
-              context,
-              ProxyScreen(controller: controller, showBack: true),
+          if (desktop && controller.supportsTunnelHosting)
+            link(
+              LinkRow(
+                icon: LucideIcons.cloud,
+                title: 'Cloudflare Tunnel',
+                subtitle: controller.activeTunnelHosts == 0
+                    ? strings.get('tunnelIntro')
+                    : '${strings.get('tunnelRunning')} · ${controller.activeTunnelHosts}',
+                onTap: () =>
+                    _open(context, TunnelHostsScreen(controller: controller)),
+              ),
             ),
-          ),
-        ),
-        link(
-          LinkRow(
-            icon: LucideIcons.route,
-            title: strings.get('geo_direct'),
-            subtitle: _bypassSummary(controller),
-            onTap: () =>
-                _open(context, GeoDirectSettingsScreen(controller: controller)),
-          ),
-        ),
-        if (android || controller.supportsDesktopPerApp)
           link(
             LinkRow(
-              icon: LucideIcons.layers3,
-              title: strings.get('per_app_proxy'),
-              subtitle: !android
-                  ? strings.get('desktop_per_app_selection')
-                  : switch (controller.perAppProxy.mode) {
-                      PerAppMode.off => strings.get('per_app_proxy_off'),
-                      PerAppMode.include =>
-                        strings
-                            .get('per_app_proxy_on')
-                            .replaceAll(
-                              '{count}',
-                              '${controller.perAppProxy.packageNames.length}',
-                            ),
-                      PerAppMode.exclude =>
-                        strings
-                            .get('per_app_bypass_on')
-                            .replaceAll(
-                              '{count}',
-                              '${controller.perAppProxy.bypassPackageNames.length}',
-                            ),
-                    },
-              onTap: () =>
-                  _open(context, PerAppProxyScreen(controller: controller)),
+              key: const ValueKey('settings-proxy'),
+              icon: LucideIcons.network,
+              title: strings.get('proxy'),
+              onTap: () => _open(
+                context,
+                ProxyScreen(controller: controller, showBack: true),
+              ),
             ),
           ),
-      ]),
+          link(
+            LinkRow(
+              icon: LucideIcons.route,
+              title: strings.get('geo_direct'),
+              subtitle: _bypassSummary(controller),
+              onTap: () => _open(
+                context,
+                GeoDirectSettingsScreen(controller: controller),
+              ),
+            ),
+          ),
+          if (android || controller.supportsDesktopPerApp)
+            link(
+              LinkRow(
+                icon: LucideIcons.layers3,
+                title: strings.get('per_app_proxy'),
+                subtitle: !android
+                    ? strings.get('desktop_per_app_selection')
+                    : switch (controller.perAppProxy.mode) {
+                        PerAppMode.off => strings.get('per_app_proxy_off'),
+                        PerAppMode.include =>
+                          strings
+                              .get('per_app_proxy_on')
+                              .replaceAll(
+                                '{count}',
+                                '${controller.perAppProxy.packageNames.length}',
+                              ),
+                        PerAppMode.exclude =>
+                          strings
+                              .get('per_app_bypass_on')
+                              .replaceAll(
+                                '{count}',
+                                '${controller.perAppProxy.bypassPackageNames.length}',
+                              ),
+                      },
+                onTap: () =>
+                    _open(context, PerAppProxyScreen(controller: controller)),
+              ),
+            ),
+        ],
+      ),
     ]);
     final appGroups = groups([
-      (strings.get('tools_group'), [
-        if (controller.engineCapabilities?.networkQuality ?? false)
+      (
+        strings.get('tools_group'),
+        [
+          if (controller.engineCapabilities?.networkQuality ?? false)
+            link(
+              LinkRow(
+                icon: LucideIcons.gauge,
+                title: strings.get('network_quality'),
+                onTap: () => _open(
+                  context,
+                  NetworkQualityScreen(controller: controller),
+                ),
+              ),
+            ),
           link(
             LinkRow(
-              icon: LucideIcons.gauge,
-              title: strings.get('network_quality'),
+              icon: LucideIcons.activity,
+              title: strings.get('diagnostics'),
               onTap: () =>
-                  _open(context, NetworkQualityScreen(controller: controller)),
+                  _open(context, DiagnosticsScreen(controller: controller)),
             ),
           ),
-        link(
-          LinkRow(
-            icon: LucideIcons.activity,
-            title: strings.get('diagnostics'),
-            onTap: () =>
-                _open(context, DiagnosticsScreen(controller: controller)),
+        ],
+      ),
+      (
+        strings.get('application_group'),
+        [
+          category(SettingsCategory.application),
+          category(SettingsCategory.appearance),
+          category(SettingsCategory.updates),
+          setting(
+            ['terms_title', for (final (key, _) in kCloudflareLegalLinks) key],
+            LinkRow(
+              key: const ValueKey('settings-cloudflare-terms'),
+              icon: LucideIcons.fileText,
+              title: strings.get('terms_title'),
+              onTap: () =>
+                  _open(context, CloudflareTermsScreen(controller: controller)),
+            ),
           ),
-        ),
-      ]),
-      (strings.get('application_group'), [
-        category(SettingsCategory.application),
-        category(SettingsCategory.appearance),
-        category(SettingsCategory.updates),
-        setting(
-          ['terms_title', for (final (key, _) in kCloudflareLegalLinks) key],
-          LinkRow(
-            key: const ValueKey('settings-cloudflare-terms'),
-            icon: LucideIcons.fileText,
-            title: strings.get('terms_title'),
-            onTap: () =>
-                _open(context, CloudflareTermsScreen(controller: controller)),
+          link(
+            LinkRow(
+              key: const ValueKey('settings-about'),
+              icon: LucideIcons.info,
+              title: MaterialLocalizations.of(
+                context,
+              ).aboutListTileTitle('Voidline'),
+              onTap: () => _open(context, AboutScreen(controller: controller)),
+            ),
           ),
-        ),
-        link(
-          LinkRow(
-            key: const ValueKey('settings-about'),
-            icon: LucideIcons.info,
-            title: MaterialLocalizations.of(
-              context,
-            ).aboutListTileTitle('Voidline'),
-            onTap: () => _open(context, AboutScreen(controller: controller)),
-          ),
-        ),
-      ]),
+        ],
+      ),
     ]);
     return PageShortcut(
       activator: primaryDesktopShortcut(LogicalKeyboardKey.keyF),
@@ -927,4 +948,3 @@ class _Picker<T> extends StatelessWidget {
     onChanged: onChanged,
   );
 }
-
