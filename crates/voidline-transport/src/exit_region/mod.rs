@@ -9,7 +9,6 @@ mod relay;
 mod smart;
 mod tor;
 mod warmup;
-pub(crate) use race::terminal as terminal_failure;
 pub(crate) use smart::Endpoints;
 pub use warmup::TorWarmup;
 #[cfg(test)]

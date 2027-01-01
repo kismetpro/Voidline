@@ -1077,10 +1077,13 @@ async fn pin_refresh_is_interruptible_and_never_dials_after_cancellation() {
 #[tokio::test]
 async fn terminal_candidate_cancels_the_other_candidate_without_waiting() {
     let result = race_candidates(
-        async { Err::<(), _>(TransportError::Http3ConnectRejected(403)) },
-        std::future::pending(),
+        &ConnectionTelemetry::default(),
+        &crate::NoopSocketProtector,
         Duration::ZERO,
-        |error| !error.failure(Some(Transport::Http3), None).retryable,
+        |other, _| async move {
+            assert!(!other);
+            Err::<MasqueTunnel, _>(TransportError::Http3ConnectRejected(403))
+        },
     )
     .await;
     assert!(matches!(
@@ -1096,4 +1099,49 @@ async fn terminal_candidate_cancels_the_other_candidate_without_waiting() {
         TransportError::SocketProtection("denied".into()),
     );
     assert!(matches!(combined, TransportError::SocketProtection(_)));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_handover_during_carrier_cleanup_retires_the_winner_and_stale_pin_failure() {
+    struct Carrier(CancellationToken);
+    #[async_trait::async_trait]
+    impl crate::endpoint_race::RaceConnection for Carrier {
+        async fn shutdown(self) {
+            self.0.cancel();
+        }
+        fn is_alive(&self) -> bool {
+            !self.0.is_cancelled()
+        }
+    }
+    for rejected in [false, true] {
+        let network = Network(watch::channel(PhysicalNetworkSnapshot::default()).0);
+        let closed = CancellationToken::new();
+        let result = race_candidates(
+            &ConnectionTelemetry::default(),
+            &network,
+            Duration::from_millis(10),
+            |other, scoped| {
+                let network = &network;
+                let closed = closed.clone();
+                async move {
+                    if other {
+                        return if rejected {
+                            Err(TransportError::EndpointPinMismatch)
+                        } else {
+                            Ok(Carrier(closed))
+                        };
+                    }
+                    scoped.startup_cancelled().await;
+                    network.0.send_modify(|s| s.generation += 1);
+                    Err(TransportError::TunnelClosed)
+                }
+            },
+        )
+        .await;
+        assert!(matches!(
+            result,
+            Err(CandidateErrors::Terminal(TransportError::UnderlyingNetworkChanged))
+        ));
+        assert_eq!(closed.is_cancelled(), !rejected);
+    }
 }

@@ -269,7 +269,24 @@ where
     F: Fn(SocketAddr, CancellationToken) -> Fut + Clone + Send + 'static,
     Fut: Future<Output = Result<T, TransportError>> + Send + 'static,
 {
-    let cancellation = CancellationToken::new();
+    race_batch_cancellable(targets, deadline, policy, CancellationToken::new(), connect).await
+}
+
+pub(crate) async fn race_batch_cancellable<T, F, Fut>(
+    targets: Vec<RaceTarget>,
+    deadline: Option<Duration>,
+    policy: RacePolicy,
+    cancellation: CancellationToken,
+    connect: F,
+) -> Result<T, TransportError>
+where
+    T: RaceConnection,
+    F: Fn(SocketAddr, CancellationToken) -> Fut + Clone + Send + 'static,
+    Fut: Future<Output = Result<T, TransportError>> + Send + 'static,
+{
+    if cancellation.is_cancelled() {
+        return Err(TransportError::TunnelClosed);
+    }
     let mut owner = RaceOwner {
         task: Some(tokio::spawn(race_batch_inner(
             targets,
@@ -317,7 +334,10 @@ where
         alternate_start.cancel();
     }
     for (index, target) in targets.into_iter().enumerate() {
-        let cancellation = cancellation.child_token();
+        let batch_stop = cancellation.clone();
+        // The winning H3 driver outlives its regional startup scope. The
+        // batch owner cancels every remaining token explicitly before joining.
+        let cancellation = CancellationToken::new();
         cancellations.0.push(Some(cancellation.clone()));
         let connect = connect.clone();
         let alternate_start = alternate_start.clone();
@@ -329,6 +349,9 @@ where
                     _ = alternate_start.cancelled() => {},
                     _ = tokio::time::sleep(target.delay) => {}
                 }
+            }
+            if batch_stop.is_cancelled() || cancellation.is_cancelled() {
+                return (index, Err(TransportError::TunnelClosed));
             }
             (index, connect(target.endpoint, cancellation).await)
         });
@@ -409,6 +432,14 @@ where
     if cancellation.is_cancelled() {
         if let Some(connection) = winner {
             connection.shutdown().await;
+        }
+        if let Some(error) = terminal_failure {
+            retain_failure(&mut failure, error);
+        }
+        if let Some(error) = failure
+            && policy.stops(&error)
+        {
+            return Err(error);
         }
         return Err(TransportError::TunnelClosed);
     }
@@ -573,6 +604,74 @@ mod tests {
         fn is_alive(&self) -> bool {
             true
         }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn carrier_cancellation_joins_started_candidates_and_skips_delayed_sockets() {
+        let stop = CancellationToken::new();
+        let trigger = stop.clone();
+        let closed = Arc::new(AtomicUsize::new(0));
+        let retired = closed.clone();
+        let started = tokio::time::Instant::now();
+        let result = race_batch_cancellable(
+            vec![
+                RaceTarget {
+                    endpoint: "192.0.2.1:443".parse().unwrap(),
+                    delay: Duration::ZERO,
+                },
+                RaceTarget {
+                    endpoint: "[2001:db8::2]:443".parse().unwrap(),
+                    delay: FAMILY_DELAY,
+                },
+            ],
+            None,
+            RacePolicy::Strict,
+            stop,
+            move |peer, token| {
+                assert!(peer.is_ipv4());
+                trigger.cancel();
+                let retired = retired.clone();
+                async move {
+                    token.cancelled().await;
+                    tokio::task::yield_now().await;
+                    Ok(FakeConnection(retired))
+                }
+            },
+        )
+        .await;
+        assert!(matches!(result, Err(TransportError::TunnelClosed)));
+        assert_eq!(closed.load(Ordering::SeqCst), 1);
+        assert_eq!(started.elapsed(), Duration::ZERO);
+    }
+
+    #[tokio::test]
+    async fn a_batch_winner_is_independent_of_its_finished_startup() {
+        struct Driver(CancellationToken);
+        #[async_trait]
+        impl RaceConnection for Driver {
+            async fn shutdown(self) {
+                self.0.cancel();
+            }
+            fn is_alive(&self) -> bool {
+                !self.0.is_cancelled()
+            }
+        }
+        let stop = CancellationToken::new();
+        let winner = race_batch_cancellable(
+            vec![RaceTarget {
+                endpoint: "192.0.2.1:443".parse().unwrap(),
+                delay: Duration::ZERO,
+            }],
+            None,
+            RacePolicy::Strict,
+            stop.child_token(),
+            |_, token| async move { Ok(Driver(token)) },
+        )
+        .await
+        .unwrap();
+        stop.cancel();
+        assert!(winner.is_alive());
+        winner.shutdown().await;
     }
 
     fn policy() -> AutomaticEndpointPolicy {

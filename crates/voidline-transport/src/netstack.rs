@@ -1811,40 +1811,19 @@ pub(crate) async fn connect_single_with_policy(
     }
     // A regional dial nests a complete underlay startup on the Android
     // service thread. Keep both family races off that thread's bounded stack.
-    let dial = |transport| {
-        Box::pin(connect_happy_eyeballs(
-            profile,
-            identity,
-            transport,
-            protector.clone(),
-            telemetry,
-        ))
+    let dial = |transport, scoped: ConnectionTelemetry| {
+        let protector = protector.clone();
+        async move {
+            Box::pin(connect_happy_eyeballs(
+                profile, identity, transport, protector, &scoped,
+            ))
+            .await
+        }
     };
     match profile.transport {
-        TransportPolicy::Http3 => dial(Transport::Http3).await,
-        TransportPolicy::Http2 => dial(Transport::Http2).await,
-        TransportPolicy::Auto => {
-            match race_candidates(
-                dial(Transport::Http3),
-                dial(Transport::Http2),
-                voidline_core::recovery::TRANSPORT_RACE_DELAY,
-                |error| !RecoveryDecision::may_try_another_candidate(error),
-            )
-            .await
-            {
-                Ok((connected, h2)) => {
-                    if h2 {
-                        telemetry.increment_fallback();
-                    }
-                    Ok(connected)
-                }
-                Err(CandidateErrors::Terminal(error)) => Err(error),
-                Err(CandidateErrors::Both(h3, h2)) => Err(TransportError::AllTransportsFailed {
-                    h3: Box::new(h3.failure(Some(Transport::Http3), None)),
-                    h2: Box::new(h2.failure(Some(Transport::Http2), None)),
-                }),
-            }
-        }
+        TransportPolicy::Http3 => dial(Transport::Http3, telemetry.clone()).await,
+        TransportPolicy::Http2 => dial(Transport::Http2, telemetry.clone()).await,
+        TransportPolicy::Auto => race_transports(telemetry, protector.as_ref(), dial).await,
     }
 }
 
@@ -1985,47 +1964,34 @@ async fn connect_happy_eyeballs(
         ))
         .await;
     }
-    let preferred_connect = Box::pin(connect_endpoint(
-        transport,
-        EndpointCandidate::new(preferred, preferred_family),
-        &profile.endpoint.sni,
-        identity,
-        usize::from(profile.mtu),
-        profile.congestion_control,
-        Arc::clone(&protector),
-        telemetry,
-    ));
-
-    if single_family {
-        return preferred_connect
+    let dial = |other, scoped: ConnectionTelemetry| {
+        let protector = protector.clone();
+        let target = if other {
+            EndpointCandidate::new(alternate, alternate_family)
+        } else {
+            EndpointCandidate::new(preferred, preferred_family)
+        };
+        async move {
+            Box::pin(connect_endpoint(
+                transport,
+                target,
+                &profile.endpoint.sni,
+                identity,
+                usize::from(profile.mtu),
+                profile.congestion_control,
+                protector,
+                &scoped,
+            ))
+            .await
+        }
+    };
+    if single_family || alternate_available == Some(false) {
+        return dial(false, telemetry.clone())
             .await
             .map(|tunnel| (tunnel, preferred_family));
     }
 
-    if alternate_available == Some(false) {
-        return preferred_connect
-            .await
-            .map(|tunnel| (tunnel, preferred_family));
-    }
-
-    let alternate_connect = Box::pin(connect_endpoint(
-        transport,
-        EndpointCandidate::new(alternate, alternate_family),
-        &profile.endpoint.sni,
-        identity,
-        usize::from(profile.mtu),
-        profile.congestion_control,
-        protector,
-        telemetry,
-    ));
-    match race_candidates(
-        preferred_connect,
-        alternate_connect,
-        HAPPY_EYEBALLS_DELAY,
-        |error| !RecoveryDecision::may_try_another_candidate(error),
-    )
-    .await
-    {
+    match race_candidates(telemetry, protector.as_ref(), HAPPY_EYEBALLS_DELAY, dial).await {
         Ok((tunnel, false)) => Ok((tunnel, preferred_family)),
         Ok((tunnel, true)) => Ok((tunnel, alternate_family)),
         Err(CandidateErrors::Terminal(error)) => Err(error),
@@ -2139,33 +2105,36 @@ async fn connect_resolved_candidate_set(
         )
         .await;
     }
-    let mut h3_profile = profile.clone();
-    h3_profile.transport = TransportPolicy::Http3;
-    let mut h2_profile = profile.clone();
-    h2_profile.transport = TransportPolicy::Http2;
-    // Each arm is a full candidate-set connector; box them so the race does
-    // not inline two copies into every caller's state machine.
-    let h3 = Box::pin(connect_preset_candidate_set(
-        &h3_profile,
-        identity,
-        candidates,
-        generation,
-        protector.clone(),
-        telemetry,
-    ));
-    let h2 = Box::pin(connect_preset_candidate_set(
-        &h2_profile,
-        identity,
-        candidates,
-        generation,
-        protector,
-        telemetry,
-    ));
+    race_transports(telemetry, protector.as_ref(), |transport, scoped| {
+        let mut carrier = profile.clone();
+        carrier.transport = match transport {
+            Transport::Http3 => TransportPolicy::Http3,
+            Transport::Http2 => TransportPolicy::Http2,
+        };
+        let protector = protector.clone();
+        async move {
+            Box::pin(connect_preset_candidate_set(
+                &carrier, identity, candidates, generation, protector, &scoped,
+            ))
+            .await
+        }
+    })
+    .await
+}
+
+async fn race_transports<Fut>(
+    telemetry: &ConnectionTelemetry,
+    protector: &dyn SocketProtector,
+    dial: impl Fn(Transport, ConnectionTelemetry) -> Fut,
+) -> Result<(MasqueTunnel, AddressFamily), TransportError>
+where
+    Fut: Future<Output = Result<(MasqueTunnel, AddressFamily), TransportError>>,
+{
     match race_candidates(
-        h3,
-        h2,
+        telemetry,
+        protector,
         voidline_core::recovery::TRANSPORT_RACE_DELAY,
-        |error| !RecoveryDecision::may_try_another_candidate(error),
+        |other, scoped| dial(if other { Transport::Http2 } else { Transport::Http3 }, scoped),
     )
     .await
     {
@@ -2239,7 +2208,14 @@ async fn connect_preset_candidate_set(
             let targets = crate::endpoint_race::resolved_targets(batch, protector.as_ref());
             let deadline = (transport == Transport::Http2)
                 .then_some(voidline_core::endpoints::AUTOMATIC_H2_BATCH_TIMEOUT);
-            let result = crate::endpoint_race::race_batch(targets, deadline, connect.clone()).await;
+            let result = crate::endpoint_race::race_batch_cancellable(
+                targets,
+                deadline,
+                crate::endpoint_race::RacePolicy::Strict,
+                telemetry.startup_cancellation().child_token(),
+                connect.clone(),
+            )
+            .await;
             match crate::endpoint_race::finish_generation(result, protector.as_ref(), expected)
                 .await
             {
@@ -2326,67 +2302,90 @@ async fn connect_automatic_policy(
 }
 
 #[derive(Debug)]
-enum CandidateErrors<E> {
-    Terminal(E),
-    Both(E, E),
+enum CandidateErrors {
+    Terminal(TransportError),
+    Both(TransportError, TransportError),
 }
 
-impl<E> CandidateErrors<E> {
-    fn classified(preferred: E, alternate: E, terminal: &impl Fn(&E) -> bool) -> Self {
-        if terminal(&preferred) {
-            Self::Terminal(preferred)
-        } else if terminal(&alternate) {
-            Self::Terminal(alternate)
-        } else {
-            Self::Both(preferred, alternate)
-        }
-    }
-}
-
-async fn race_candidates<P, A, T, E>(
-    preferred: P,
-    alternate: A,
+/// Fixed families and Auto carriers can each own a nested batch of sockets.
+/// Join the losing branch before releasing its grants or refreshing the pin.
+/// A cancelled loser cannot cancel the winner or the parent startup.
+async fn race_candidates<T, Fut>(
+    telemetry: &ConnectionTelemetry,
+    protector: &dyn SocketProtector,
     delay: Duration,
-    terminal: impl Fn(&E) -> bool,
-) -> Result<(T, bool), CandidateErrors<E>>
+    dial: impl Fn(bool, ConnectionTelemetry) -> Fut,
+) -> Result<(T, bool), CandidateErrors>
 where
-    P: Future<Output = Result<T, E>>,
-    A: Future<Output = Result<T, E>>,
+    T: crate::endpoint_race::RaceConnection,
+    Fut: Future<Output = Result<T, TransportError>>,
 {
-    tokio::pin!(preferred);
-    tokio::pin!(alternate);
-    match timeout(delay, &mut preferred).await {
-        Ok(Ok(value)) => return Ok((value, false)),
-        Ok(Err(error)) if terminal(&error) => return Err(CandidateErrors::Terminal(error)),
-        Ok(Err(preferred_error)) => {
-            return alternate
-                .await
-                .map(|value| (value, true))
-                .map_err(|alternate_error| {
-                    CandidateErrors::classified(preferred_error, alternate_error, &terminal)
-                });
-        }
-        Err(_) => {}
-    }
+    use crate::endpoint_race::{finish_generation, retain_failure};
 
-    tokio::select! {
-        result = &mut preferred => match result {
-            Ok(value) => Ok((value, false)),
-            Err(error) if terminal(&error) => Err(CandidateErrors::Terminal(error)),
-            Err(preferred_error) => alternate
-                .await
-                .map(|value| (value, true))
-                .map_err(|alternate_error| CandidateErrors::classified(preferred_error, alternate_error, &terminal)),
+    let start = |other, cancel: CancellationToken| {
+        let scoped = telemetry.clone().with_startup_cancellation(cancel);
+        let dial = &dial;
+        Box::pin(async move {
+            if scoped.startup_is_cancelled() {
+                return Err(TransportError::TunnelClosed);
+            }
+            dial(other, scoped).await
+        })
+    };
+    let parent = telemetry.startup_cancellation();
+    let first_stop = parent.child_token();
+    let second_stop = parent.child_token();
+    let mut preferred = start(false, first_stop.clone());
+    let mut alternate = start(true, second_stop.clone());
+    let (first, other, stop, pending) = match timeout(delay, &mut preferred).await {
+        Ok(result) => (result, false, second_stop, alternate),
+        Err(_) => tokio::select! {
+            result = &mut preferred => (result, false, second_stop, alternate),
+            result = &mut alternate => (result, true, first_stop, preferred),
         },
-        result = &mut alternate => match result {
-            Ok(value) => Ok((value, true)),
-            Err(error) if terminal(&error) => Err(CandidateErrors::Terminal(error)),
-            Err(alternate_error) => preferred
-                .await
-                .map(|value| (value, false))
-                .map_err(|preferred_error| CandidateErrors::classified(preferred_error, alternate_error, &terminal)),
-        },
-    }
+    };
+    let first = match first {
+        Err(first) if RecoveryDecision::may_try_another_candidate(&first) => {
+            return match pending.await {
+                Ok(value) => Ok((value, !other)),
+                Err(error) if !RecoveryDecision::may_try_another_candidate(&error) => {
+                    Err(CandidateErrors::Terminal(error))
+                }
+                Err(error) => Err(if other {
+                    CandidateErrors::Both(error, first)
+                } else {
+                    CandidateErrors::Both(first, error)
+                }),
+            };
+        }
+        result => result,
+    };
+
+    let generation = protector.network_generation();
+    stop.cancel();
+    let mut terminal = match pending.await {
+        Ok(late) => {
+            late.shutdown().await;
+            None
+        }
+        Err(error) if !RecoveryDecision::may_try_another_candidate(&error) => Some(error),
+        Err(_) => None,
+    };
+    let result = match first {
+        Err(error) => {
+            retain_failure(&mut terminal, error);
+            Err(terminal.expect("terminal first candidate"))
+        }
+        Ok(value) if terminal.is_some() || parent.is_cancelled() || !value.is_alive() => {
+            value.shutdown().await;
+            Err(terminal.unwrap_or(TransportError::TunnelClosed))
+        }
+        Ok(value) => Ok(value),
+    };
+    finish_generation(result, protector, generation)
+        .await
+        .map(|value| (value, other))
+        .map_err(CandidateErrors::Terminal)
 }
 
 const fn preferred_family_label(family: AddressFamily) -> &'static str {
@@ -2542,9 +2541,11 @@ async fn connect_endpoint_cancellable(
             biased;
             _ = telemetry.startup_cancelled() => {
                 attempt_cancellation.cancel();
-                match connecting.await {
+                match crate::endpoint_race::finish_generation(
+                    connecting.await, protector.as_ref(), network_generation,
+                ).await {
                     Ok(tunnel) => crate::endpoint_race::RaceConnection::shutdown(tunnel).await,
-                    Err(error) if telemetry.region_race.is_some() && crate::exit_region::terminal_failure(&error) => return Err(error),
+                    Err(error) if !RecoveryDecision::may_try_another_candidate(&error) => return Err(error),
                     Err(_) => {}
                 }
                 return Err(TransportError::TunnelClosed);
@@ -5272,51 +5273,86 @@ mod tests {
         assert!(v6.ipv6_available);
     }
 
-    #[tokio::test]
-    async fn happy_eyeballs_starts_alternate_after_delay_when_preferred_is_blackholed() {
-        let result = race_candidates(
-            async {
-                sleep(Duration::from_secs(5)).await;
-                Ok::<_, &'static str>("ipv6")
+    struct Candidate(CancellationToken);
+
+    #[async_trait::async_trait]
+    impl crate::endpoint_race::RaceConnection for Candidate {
+        async fn shutdown(self) {
+            self.0.cancel();
+        }
+        fn is_alive(&self) -> bool {
+            !self.0.is_cancelled()
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn happy_eyeballs_joins_the_blackholed_preferred_path_after_the_delay() {
+        let telemetry = ConnectionTelemetry::default();
+        let stopped = CancellationToken::new();
+        let started = Instant::now();
+        let (winner, other) = race_candidates(
+            &telemetry,
+            &crate::NoopSocketProtector,
+            HAPPY_EYEBALLS_DELAY,
+            |other, scoped| {
+                let stopped = stopped.clone();
+                async move {
+                    if other {
+                        return Ok(Candidate(scoped.startup_cancellation()));
+                    }
+                    scoped.startup_cancelled().await;
+                    tokio::task::yield_now().await;
+                    stopped.cancel();
+                    Err(TransportError::TunnelClosed)
+                }
             },
-            async { Ok::<_, &'static str>("ipv4") },
-            Duration::from_millis(20),
-            |_| false,
         )
         .await
         .unwrap();
-        assert_eq!(result, ("ipv4", true));
+        assert_eq!(started.elapsed(), HAPPY_EYEBALLS_DELAY);
+        assert!(other && stopped.is_cancelled());
+        assert!(!telemetry.startup_is_cancelled());
+        assert!(!winner.0.is_cancelled());
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn happy_eyeballs_starts_alternate_immediately_after_preferred_failure() {
         let started = Instant::now();
-        let result = race_candidates(
-            async { Err::<&'static str, _>("ipv6 failed") },
-            async { Ok::<_, &'static str>("ipv4") },
+        let (_, other) = race_candidates(
+            &ConnectionTelemetry::default(),
+            &crate::NoopSocketProtector,
             Duration::from_secs(1),
-            |_| false,
+            |other, scoped| async move {
+                if other {
+                    Ok(Candidate(scoped.startup_cancellation()))
+                } else {
+                    Err(TransportError::ConnectTimeout)
+                }
+            },
         )
         .await
         .unwrap();
-        assert_eq!(result, ("ipv4", true));
-        assert!(started.elapsed() < Duration::from_millis(250));
+        assert!(other);
+        assert_eq!(started.elapsed(), Duration::ZERO);
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn happy_eyeballs_keeps_preferred_alive_when_alternate_fails() {
-        let result = race_candidates(
-            async {
-                sleep(Duration::from_millis(30)).await;
-                Ok::<_, &'static str>("ipv6")
-            },
-            async { Err::<&'static str, _>("ipv4 failed") },
+        let (winner, other) = race_candidates(
+            &ConnectionTelemetry::default(),
+            &crate::NoopSocketProtector,
             Duration::from_millis(10),
-            |_| false,
+            |other, scoped| async move {
+                if other {
+                    return Err(TransportError::ConnectTimeout);
+                }
+                sleep(Duration::from_millis(30)).await;
+                Ok(Candidate(scoped.startup_cancellation()))
+            },
         )
         .await
         .unwrap();
-        assert_eq!(result, ("ipv6", false));
+        assert!(!other && !winner.0.is_cancelled());
     }
 
     #[tokio::test(start_paused = true)]
@@ -5324,19 +5360,19 @@ mod tests {
         for (preferred_delay, alternate_delay, alternate_pin) in
             [(0, 10, true), (300, 200, true), (600, 10, false)]
         {
-            let candidate = |delay, pin| async move {
-                sleep(Duration::from_millis(delay)).await;
-                Err::<(), _>(if pin {
-                    TransportError::EndpointPinMismatch
-                } else {
-                    TransportError::ConnectTimeout
-                })
-            };
             let result = race_candidates(
-                candidate(preferred_delay, !alternate_pin),
-                candidate(alternate_delay, alternate_pin),
+                &ConnectionTelemetry::default(),
+                &crate::NoopSocketProtector,
                 Duration::from_millis(250),
-                |error| matches!(error, TransportError::EndpointPinMismatch),
+                |other, _| async move {
+                    let delay = if other { alternate_delay } else { preferred_delay };
+                    sleep(Duration::from_millis(delay)).await;
+                    Err::<Candidate, _>(if alternate_pin == other {
+                        TransportError::EndpointPinMismatch
+                    } else {
+                        TransportError::ConnectTimeout
+                    })
+                },
             )
             .await;
             assert!(matches!(
@@ -5345,6 +5381,38 @@ mod tests {
                     TransportError::EndpointPinMismatch
                 ))
             ));
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn late_denial_beats_a_pin_refresh_and_closes_a_tentative_winner() {
+        for rejected in [false, true] {
+            let stopped = CancellationToken::new();
+            let result = race_candidates(
+                &ConnectionTelemetry::default(),
+                &crate::NoopSocketProtector,
+                HAPPY_EYEBALLS_DELAY,
+                |other, scoped| {
+                    let stopped = stopped.clone();
+                    async move {
+                        if !other {
+                            scoped.startup_cancelled().await;
+                            return Err(TransportError::ConnectRejected(http::StatusCode::FORBIDDEN));
+                        }
+                        if rejected {
+                            Err(TransportError::EndpointPinMismatch)
+                        } else {
+                            Ok(Candidate(stopped))
+                        }
+                    }
+                },
+            )
+            .await;
+            assert!(matches!(
+                result,
+                Err(CandidateErrors::Terminal(TransportError::ConnectRejected(_)))
+            ));
+            assert_eq!(stopped.is_cancelled(), !rejected);
         }
     }
 
