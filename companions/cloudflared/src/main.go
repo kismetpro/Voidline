@@ -36,7 +36,7 @@ import (
 //go:embed roots.pem
 var publicCAs []byte
 
-const version = "2026.12.1"
+const version = "2026.12.2"
 
 type settings struct {
 	Version    int      `json:"version"`

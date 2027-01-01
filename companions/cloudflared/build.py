@@ -14,7 +14,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 CACHE = HERE / ".build"
-COMMIT = "95a2e917c062e198555acd6c3f541636cbf0010a"  # cloudflared 2026.12.1
+COMMIT = "73fc76dfd2d2af8e9714d0b31fbb81b95e4f40df"  # cloudflared 2026.12.2
 TOOLCHAIN = "go1.27.5"
 SCANNER = "golang.org/x/vuln/cmd/govulncheck@v1.11.0"
 PACKAGE = "./cmd/voidline-cloudflared"
@@ -22,7 +22,7 @@ NOTICES = HERE.parents[1] / "apps/voidline_gui/assets/licenses/cloudflared.txt"
 INPUTS = {
     "cloudflared.tar.gz": (
         f"https://codeload.github.com/cloudflare/cloudflared/tar.gz/{COMMIT}",
-        "101a3be9fd83667fc3068f39233087c98a89cfb7df788dc16a05066f6321ba76",
+        "27867a1032400efa3df42efdece0f86f1f46302066054501a1b4f7944e6e817a",
     ),
     "roots.pem": (
         "https://curl.se/ca/cacert-2026-12-03.pem",
@@ -240,7 +240,7 @@ def linked_packages(root: Path, env: dict[str, str]):
                 module = module.get("Replace", module)
                 name = f"{module['Path']} {module.get('Version', '')}"
                 if module.get("Main"):
-                    name = "cloudflared 2026.12.1"
+                    name = "cloudflared 2026.12.2"
                 yield name, Path(module["Dir"]), Path(package["Dir"])
 
 

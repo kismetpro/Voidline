@@ -125,7 +125,7 @@ isolated network before claiming compatibility.
 
 ## Source and attribution
 
-The builder adapts [cloudflared 2026.12.1](https://github.com/cloudflare/cloudflared/tree/95a2e917c062e198555acd6c3f541636cbf0010a)
+The builder adapts [cloudflared 2026.12.2](https://github.com/cloudflare/cloudflared/tree/73fc76dfd2d2af8e9714d0b31fbb81b95e4f40df)
 under the [Apache License 2.0](LICENSE-cloudflared). The Voidline integration
 changes supervisor injection, edge selection, HTTP/2 and QUIC dialers,
 bootstrap transport, configuration size handling and registration checks.

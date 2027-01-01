@@ -1,6 +1,6 @@
 Voidline's Cloudflare Tunnel connector is a modified build of cloudflared.
 It is a separate download and is not made or endorsed by Cloudflare.
-Source: https://github.com/cloudflare/cloudflared/tree/95a2e917c062e198555acd6c3f541636cbf0010a
+Source: https://github.com/cloudflare/cloudflared/tree/73fc76dfd2d2af8e9714d0b31fbb81b95e4f40df
 Changes: https://github.com/kismetpro/Voidline/tree/main/companions/cloudflared
 
 It contains the Mozilla CA certificates from https://curl.se/ca/cacert-2026-12-03.pem
@@ -46,7 +46,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------
 
-cloudflared 2026.12.1
+cloudflared 2026.12.2
 github.com/go-jose/go-jose/v4 v4.1.6
 github.com/go-logr/stdr v1.2.2
 github.com/modern-go/concurrent v0.0.0-20180306012644-bacd9c7ef1dd
