@@ -335,8 +335,8 @@ their own node metadata and configuration hashes.
 
 ## Native implementation and verification
 
-`voidline-openvpn` embeds OpenVPN 3 Core 3.11.8 at
-`4f3bdef73245d4ee9e8216c5d65baccc9568f6ef`, C++17 and Mbed TLS 3.6.7. Its C ABI
+`voidline-openvpn` embeds OpenVPN 3 Core 3.11.9 at
+`268396ca6762d0fbc29f3a5fa619765c3a664fa1`, C++17 and Mbed TLS 3.6.8. Its C ABI
 exchanges bounded packets and typed events with a dedicated core thread.
 Transport generation checks reject old callbacks. Native input and output are
 each limited to 256 entries / 4 MiB; Rust IP channels have independent byte
@@ -370,9 +370,9 @@ The native TUN builder captures assignments and never executes pushed OS routes.
 
 Mbed TLS authenticates the OpenVPN CA chain and configured OpenVPN certificate
 constraints, rather than assuming an HTTPS DNS SAN for a numeric VPN remote.
-Compatibility patches explicitly select CBC PKCS#7 padding and enforce TLS
-version limits. The complete patch rationale is in
-[the upstream patch record](../third_party/openvpn3-3.11.8/VOIDLINE-PATCH.md).
+OpenVPN Core selects CBC PKCS#7 padding. A local compatibility patch enforces
+TLS version limits. The complete patch rationale is in
+[the upstream patch record](../third_party/openvpn3-3.11.9/VOIDLINE-PATCH.md).
 
 ## Lifecycle, cleanup and privacy
 

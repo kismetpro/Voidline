@@ -1,22 +1,17 @@
 [
   {
     "name": "openvpn3",
-    "directory": "third_party/openvpn3-3.11.8",
-    "url": "https://codeload.github.com/OpenVPN/openvpn3/tar.gz/4f3bdef73245d4ee9e8216c5d65baccc9568f6ef",
-    "sha256": "522faf3f7485117423a9c398606062105c4453c11d4d5ebab45e7c209cc3a9ef",
-    "files": 563,
-    "version": "3.11.8",
+    "directory": "third_party/openvpn3-3.11.9",
+    "url": "https://codeload.github.com/OpenVPN/openvpn3/tar.gz/268396ca6762d0fbc29f3a5fa619765c3a664fa1",
+    "sha256": "ecf34812eca6f5b87a955e0b545c5d195d77a9808dfc985f0856ee32b1b4ecf6",
+    "files": 569,
+    "version": "3.11.9",
     "license": "MPL-2.0",
     "patches": [
       {
         "path": "openvpn/client/cliopt.hpp",
         "upstream_sha256": "2fe1b963c668ee235fe805a7ac673b9ee669b29a0e39d65e57b0bdcce3b23484",
         "sha256": "75cdd1e2cf7f48b218ea1bf12fd315b6341eb797665199df5ec07292cc1e68d3"
-      },
-      {
-        "path": "openvpn/mbedtls/crypto/cipher.hpp",
-        "upstream_sha256": "2ba367900a8af9afed7c20e920905b7601cb4d0a379f5d0cf01104b65f7e493e",
-        "sha256": "68cb6cdb0042f0bedd7a3d1e80fb854eab022bc3688d39fc65a76de82818e42b"
       },
       {
         "path": "openvpn/mbedtls/ssl/sslctx.hpp",
@@ -30,8 +25,8 @@
       },
       {
         "path": "openvpn/ssl/proto.hpp",
-        "upstream_sha256": "f36354f3ff93b11b17217b906189a7f97f5ac5770c6fbae1dff903de66a38bdf",
-        "sha256": "9ee4bcf2952d9a5dd54b9adc12ac54fe22c7c1926aca1925c73fd782b463d5b0"
+        "upstream_sha256": "a46d8257906a04fe1134672b8da3d2826c58d2f35e1166193ffb2977d3ba0880",
+        "sha256": "fea4d219aeab7d126b06e6ab1406644923aeff004aba5467504c943c5849cf7e"
       },
       {
         "path": "openvpn/transport/dco.hpp",

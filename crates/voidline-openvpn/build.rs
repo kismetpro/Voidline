@@ -66,7 +66,7 @@ fn main() {
     }
     println!("cargo:rerun-if-changed=native");
     for path in [
-        "openvpn3-3.11.8",
+        "openvpn3-3.11.9",
         "mbedtls-3.6.8",
         "asio-1.38.2",
         "lz4-1.12.0",
