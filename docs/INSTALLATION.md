@@ -192,6 +192,11 @@ by another application is not overwritten. You can always open Voidline from the
 Start Menu and complete first-run setup. Installation itself does not start a
 VPN or change your saved automatic-connection preference.
 
+Windows limits [Run commands](https://learn.microsoft.com/en-us/windows/win32/setupapi/run-and-runonce-registry-keys)
+to 260 characters, including quotes and the `--background` argument. If the
+installation path makes the command longer, Voidline leaves login startup
+off. Choose a shorter installation path to use this option.
+
 If installation requires a restart, desktop and login-startup choices remain
 available. Opening Voidline is disabled until Windows restarts. Save your work
 before choosing **Restart now**, or choose **Restart later**.

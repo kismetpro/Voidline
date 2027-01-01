@@ -239,6 +239,28 @@ void PathsAndOwnershipAreStrict() {
   Expect(!ShortcutOwned(exe, L"", L"other.product", exe), "otherProductNotDeleted");
 }
 
+void StartupLimitIncludesQuotesAndBackgroundArgument() {
+  const std::wstring base = L"C:\\Voidline\\voidline.exe";
+  const std::wstring command = L"\"" + base + L"\" --background";
+  const auto exact = base.substr(0, 3) + std::wstring(260 - command.size(), L'x') +
+                     base.substr(3);
+  const auto accepted = detail::StartupCommand(exact);
+  Expect(accepted && accepted->size() == 260 &&
+         detail::ClassifyStartup(*accepted, exact) == EntryState::kOwned,
+         "fullLengthStartupAccepted");
+  const auto longer = exact.substr(0, 3) + L"x" + exact.substr(3);
+  Expect(!detail::StartupCommand(longer), "oversizedStartupRejectedBeforeWrite");
+  const auto legacy = L"\"" + longer + L"\" --background";
+  FakePlatform platform;
+  platform.executable = longer;
+  platform.startup = detail::ClassifyStartup(legacy, longer);
+  Expect(platform.startup == EntryState::kOversizedStartup &&
+         ExecuteInstallerOptions({CommandMode::kQuery}, platform).startup.enabled == false,
+         "oversizedOwnedEntryNotAdvertisedAsEnabled");
+  Expect(detail::ClassifyStartup(legacy + L" --connect", longer) == EntryState::kForeign,
+         "oversizedForeignCommandStillProtected");
+}
+
 void CommandsUseCurrentUserBoundaryAndIndependentResults() {
   FakePlatform platform;
   platform.allowed = false;
@@ -585,6 +607,7 @@ int RunShellIntegrationTests() {
   TrayRegistrationRecoversOrShowsWindow();
   ParsesOnlyFixedInternalCommands();
   PathsAndOwnershipAreStrict();
+  StartupLimitIncludesQuotesAndBackgroundArgument();
   CommandsUseCurrentUserBoundaryAndIndependentResults();
   CleanupKeepsDesktopFailuresNonFatal();
   ComFailureStillRemovesStartup();

@@ -19,6 +19,8 @@ constexpr wchar_t kAppId[] = L"io.github.kismetpro.voidline";
 constexpr wchar_t kRunKey[] =
     L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 constexpr wchar_t kRunValue[] = L"Voidline";
+// The Run key limit applies to the entire command, including quotes and flags.
+constexpr size_t kMaxRunCommand = 260;
 constexpr DWORD kMaxLinkBytes = 64 * 1024;
 
 class FileHandle {
@@ -48,6 +50,7 @@ ItemResult FromState(EntryState state, bool startup, bool keep = false) {
       return {keep ? ItemStatus::kKept
                    : startup ? ItemStatus::kEnabled : ItemStatus::kPresent,
               true};
+    case EntryState::kOversizedStartup:
     case EntryState::kAbsent:
       return {keep ? ItemStatus::kKept
                    : startup ? ItemStatus::kDisabled : ItemStatus::kAbsent,
@@ -153,8 +156,7 @@ EntryState ReadStartup(const std::wstring& executable) {
       std::find(command, command + count - 1, L'\0') != command + count - 1) {
     return EntryState::kForeign;
   }
-  return StartupCommandOwned(std::wstring(command, count - 1), executable)
-             ? EntryState::kOwned : EntryState::kForeign;
+  return detail::ClassifyStartup(std::wstring(command, count - 1), executable);
 }
 
 ItemResult WriteStartup(const std::wstring& executable, bool enabled) {
@@ -169,6 +171,8 @@ ItemResult WriteStartup(const std::wstring& executable, bool enabled) {
   if (!enabled && state == EntryState::kAbsent) {
     return {ItemStatus::kUnchanged, false};
   }
+  const auto command = enabled ? detail::StartupCommand(executable) : std::nullopt;
+  if (enabled && !command) return {ItemStatus::kError, std::nullopt};
   HKEY key = nullptr;
   LSTATUS result = enabled
       ? ::RegCreateKeyExW(HKEY_CURRENT_USER, kRunKey, 0, nullptr, 0,
@@ -179,11 +183,10 @@ ItemResult WriteStartup(const std::wstring& executable, bool enabled) {
   }
   if (result != ERROR_SUCCESS) return {ItemStatus::kError, std::nullopt};
   if (enabled) {
-    const std::wstring command = L"\"" + executable + L"\" --background";
     result = ::RegSetValueExW(
         key, kRunValue, 0, REG_SZ,
-        reinterpret_cast<const BYTE*>(command.c_str()),
-        static_cast<DWORD>((command.size() + 1) * sizeof(wchar_t)));
+        reinterpret_cast<const BYTE*>(command->c_str()),
+        static_cast<DWORD>((command->size() + 1) * sizeof(wchar_t)));
   } else {
     result = ::RegDeleteValueW(key, kRunValue);
     if (result == ERROR_FILE_NOT_FOUND) result = ERROR_SUCCESS;
@@ -400,6 +403,21 @@ bool SameExecutable(const std::wstring& left, const std::wstring& right) {
   return long_left && long_right &&
       ::CompareStringOrdinal(long_left->c_str(), -1,
                              long_right->c_str(), -1, TRUE) == CSTR_EQUAL;
+}
+
+std::optional<std::wstring> detail::StartupCommand(const std::wstring& executable) {
+  if (!NormalizeAbsolutePath(executable)) return std::nullopt;
+  std::wstring command = L"\"" + executable + L"\" --background";
+  if (command.size() > kMaxRunCommand) return std::nullopt;
+  return command;
+}
+
+EntryState detail::ClassifyStartup(const std::wstring& command,
+                                   const std::wstring& executable) {
+  if (!StartupCommandOwned(command, executable)) return EntryState::kForeign;
+  // Keep ownership so disabling or uninstalling can remove a legacy entry.
+  return command.size() > kMaxRunCommand ? EntryState::kOversizedStartup
+                                         : EntryState::kOwned;
 }
 
 bool StartupCommandOwned(const std::wstring& command,
