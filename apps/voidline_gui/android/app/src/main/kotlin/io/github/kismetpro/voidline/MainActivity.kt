@@ -177,7 +177,7 @@ class MainActivity : FlutterFragmentActivity() {
         }
     private var pendingDiagnosticsPayload: AndroidEngineMethodHandler.DiagnosticExportPayload? = null
     private var pendingWarpSecretResult: MethodChannel.Result? = null
-    private var pendingWarpSecretProfileId: String? = null
+    private var pendingWarpSecretExport: AndroidEngineMethodHandler.WarpSecretExport? = null
     private var pendingUpdateResult: MethodChannel.Result? = null
     private var pendingUpdateRequest: AndroidUpdateInstaller.Request? = null
     private var pendingUpdateToken: Long? = null
@@ -257,10 +257,10 @@ class MainActivity : FlutterFragmentActivity() {
             }
 
             override fun selectWarpSecretDestination(
-                profileId: String,
+                export: AndroidEngineMethodHandler.WarpSecretExport,
                 result: MethodChannel.Result,
             ) {
-                this@MainActivity.selectWarpSecretDestination(profileId, result)
+                this@MainActivity.selectWarpSecretDestination(export, result)
             }
 
             override fun copySensitiveText(
@@ -665,7 +665,7 @@ class MainActivity : FlutterFragmentActivity() {
             null,
         )
         pendingWarpSecretResult = null
-        pendingWarpSecretProfileId = null
+        pendingWarpSecretExport = null
         cancelPendingUpdateOperation()
         AndroidUpdateInstaller.terminalListener = null
         engineMethodChannel = null
@@ -1040,7 +1040,7 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     private fun selectWarpSecretDestination(
-        profileId: String,
+        export: AndroidEngineMethodHandler.WarpSecretExport,
         result: MethodChannel.Result,
     ) {
         if (pendingWarpSecretResult != null) {
@@ -1052,13 +1052,13 @@ class MainActivity : FlutterFragmentActivity() {
             return
         }
         pendingWarpSecretResult = result
-        pendingWarpSecretProfileId = profileId
+        pendingWarpSecretExport = export
         try {
             // The name upstream voidline reads by default.
             warpSecretDestinationLauncher.launch("config.json")
         } catch (error: Exception) {
             pendingWarpSecretResult = null
-            pendingWarpSecretProfileId = null
+            pendingWarpSecretExport = null
             result.error(
                 "SENSITIVE_OUTPUT_FAILED",
                 "No Android document provider is available.",
@@ -1069,8 +1069,8 @@ class MainActivity : FlutterFragmentActivity() {
 
     private fun finishWarpSecretExport(destination: android.net.Uri?) {
         val result = pendingWarpSecretResult ?: return
-        val profileId = pendingWarpSecretProfileId ?: return
-        pendingWarpSecretProfileId = null
+        val export = pendingWarpSecretExport ?: return
+        pendingWarpSecretExport = null
         if (destination == null) {
             pendingWarpSecretResult = null
             result.success(null)
@@ -1083,10 +1083,11 @@ class MainActivity : FlutterFragmentActivity() {
                 // The upstream voidline config.json of the account: converted from its
                 // decrypted identity only now, so no secret waits in memory while
                 // the destination picker is open.
-                document = methodHandler.exportUpstreamDocument(profileId)
+                document = methodHandler.exportUpstreamDocument(export)
                 checkNotNull(contentResolver.openOutputStream(destination, "wt")) {
                     "The document provider returned no output stream"
                 }.use { output ->
+                    check(methodHandler.matchesExportCapture(export))
                     output.write(document)
                     output.flush()
                 }

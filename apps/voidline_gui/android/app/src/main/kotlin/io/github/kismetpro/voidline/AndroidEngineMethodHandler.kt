@@ -79,6 +79,11 @@ internal class AndroidEngineMethodHandler(
         val dataGeneration: Long? = null,
     )
 
+    data class WarpSecretExport(
+        val profileId: String,
+        val dataGeneration: Long,
+    )
+
     /**
      * Activity-owned flows that require UI / permission surfaces.
      */
@@ -116,7 +121,7 @@ internal class AndroidEngineMethodHandler(
         )
 
         fun selectWarpSecretDestination(
-            profileId: String,
+            export: WarpSecretExport,
             result: MethodChannel.Result,
         )
 
@@ -899,6 +904,8 @@ internal class AndroidEngineMethodHandler(
     fun matchesExportCapture(payload: DiagnosticExportPayload): Boolean =
         payload.dataGeneration == dataGeneration.get() && !controlClient.isClosed
 
+    fun matchesExportCapture(export: WarpSecretExport): Boolean = export.dataGeneration == dataGeneration.get()
+
     private fun runDiagnosticsCommand(
         result: MethodChannel.Result,
         command: () -> Map<String, Any?>,
@@ -1426,22 +1433,28 @@ internal class AndroidEngineMethodHandler(
             result.error("INVALID_ARGUMENT", "The profile ID is missing.", null)
             return
         }
+        val export = WarpSecretExport(profileId, dataGeneration.get())
         identityExecutor.execute {
+            var failure: String? = null
             try {
                 // Convert once before the destination picker opens, so a failure never
                 // leaves an empty file at a location the user already chose. The
                 // document itself is converted again when the destination is known.
-                exportUpstreamDocument(profileId).fill(0)
-                mainScheduler.post {
-                    activityCommands.selectWarpSecretDestination(profileId, result)
-                }
+                exportUpstreamDocument(export).fill(0)
             } catch (error: Exception) {
-                mainScheduler.post {
+                failure = error.javaClass.simpleName
+            }
+            mainScheduler.post {
+                if (controlClient.isClosed || !matchesExportCapture(export)) {
+                    result.error("SENSITIVE_OUTPUT_CANCELLED", "The export request was cancelled.", null)
+                } else if (failure != null) {
                     result.error(
                         "SENSITIVE_OUTPUT_FAILED",
                         "The account's credentials are unavailable or incomplete.",
-                        error.javaClass.simpleName,
+                        failure,
                     )
+                } else {
+                    activityCommands.selectWarpSecretDestination(export, result)
                 }
             }
         }
@@ -1453,7 +1466,11 @@ internal class AndroidEngineMethodHandler(
      * Both Consumer and Zero Trust accounts export. The caller wipes the result;
      * the decrypted identity never outlives this call.
      */
-    fun exportUpstreamDocument(profileId: String): ByteArray {
+    fun exportUpstreamDocument(export: WarpSecretExport): ByteArray {
+        // The document picker can outlive a reset, even if a new account
+        // subsequently reuses the same profile ID.
+        check(matchesExportCapture(export))
+        val profileId = export.profileId
         var secret: ByteArray? = null
         try {
             if (!storedIdentityProvider(profileId).valid) {
@@ -1462,8 +1479,14 @@ internal class AndroidEngineMethodHandler(
             secret =
                 identityStore.get(profileId, SecureIdentityStore.Record.WARP_SECRET)
                     ?: throw IllegalStateException("The Profile identity is missing")
-            return engineBridge.exportUpstreamConfig(profileConfigPath, profileId, secret)
-                ?: throw IllegalStateException("The native engine is unavailable")
+            val document =
+                engineBridge.exportUpstreamConfig(profileConfigPath, profileId, secret)
+                    ?: throw IllegalStateException("The native engine is unavailable")
+            if (!matchesExportCapture(export)) {
+                document.fill(0)
+                throw IllegalStateException("The export request was cancelled")
+            }
+            return document
         } finally {
             secret?.fill(0)
         }
