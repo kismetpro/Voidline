@@ -922,7 +922,7 @@ class AppController extends ChangeNotifier {
     if (state.cleanupConfirmed &&
         !state.protectionRetained &&
         !state.recoveryPending) {
-      if (state.tunAvailable) _recheckIdleTunnelSupport();
+      if (state.tunAvailable) _recheckIdleOutputSupport();
       if (observed == snapshot.connectionErrorKey &&
           lastError == strings.get('macos_agent_quit_failed')) {
         clearError();
@@ -1130,7 +1130,7 @@ class AppController extends ChangeNotifier {
     final wasStopped = _cleanlyStopped;
     _snapshot = value;
     _settleLocalStop();
-    if (!wasStopped && _cleanlyStopped) _recheckIdleTunnelSupport();
+    if (!wasStopped && _cleanlyStopped) _recheckIdleOutputSupport();
     if (!previous.isConnected || previous.region != value.region) {
       _observeRegion(value);
     }
@@ -1920,37 +1920,41 @@ class AppController extends ChangeNotifier {
     _notifyListeners();
   }
 
-  // An event stream reopened during recovery starts with VPN unavailable.
+  // A stream reopened during recovery may lack VPN or system proxy support.
   // It does not publish a second capability set when cleanup finishes.
-  bool _checkingIdleTunnel = false;
-  bool _idleTunnelCheckQueued = false;
-  bool get _idleForTunnelCheck =>
+  bool _checkingIdleOutputs = false;
+  bool _idleOutputCheckQueued = false;
+  bool get _idleForOutputCheck =>
       !_disposed &&
       !_clearing &&
       !_macosServiceBusy &&
       _exitCleanup == null &&
       _cleanlyStopped;
 
-  void _recheckIdleTunnelSupport() {
-    if (!_idleForTunnelCheck ||
-        engineCapabilities?.vpn != false ||
+  void _recheckIdleOutputSupport({bool force = false}) {
+    if (!_idleForOutputCheck ||
         (defaultTargetPlatform != TargetPlatform.macOS &&
             defaultTargetPlatform != TargetPlatform.linux)) {
       return;
     }
-    // A second cleanup can finish while the first Agent read is pending.
-    // Retire that read and coalesce new requests into one fresh check.
-    if (_checkingIdleTunnel) {
-      _idleTunnelCheckQueued = true;
+    if (!force &&
+        (engineCapabilities == null ||
+            (tunnelOutputSupported && systemProxyOutputSupported))) {
       return;
     }
-    _checkingIdleTunnel = true;
+    // A second cleanup can finish while the first Agent read is pending.
+    // Retire that read and coalesce new requests into one fresh check.
+    if (_checkingIdleOutputs) {
+      _idleOutputCheckQueued = true;
+      return;
+    }
+    _checkingIdleOutputs = true;
     unawaited(
       _refreshCapabilities(idleOnly: true).whenComplete(() {
-        _checkingIdleTunnel = false;
-        if (_idleTunnelCheckQueued) {
-          _idleTunnelCheckQueued = false;
-          _recheckIdleTunnelSupport();
+        _checkingIdleOutputs = false;
+        if (_idleOutputCheckQueued) {
+          _idleOutputCheckQueued = false;
+          _recheckIdleOutputSupport(force: true);
         }
       }),
     );
@@ -1969,8 +1973,8 @@ class AppController extends ChangeNotifier {
     if (_disposed || generation != _dataGeneration || _clearing) return;
     if (read < _lastCapabilityUpdate) return;
     if (idleOnly &&
-        (_idleTunnelCheckQueued ||
-            !_idleForTunnelCheck ||
+        (_idleOutputCheckQueued ||
+            !_idleForOutputCheck ||
             !identical(observed, engineCapabilities))) {
       return;
     }
@@ -5225,9 +5229,9 @@ class AppController extends ChangeNotifier {
       _observationGeneration++;
       _snapshotRevision++;
       unawaited(refreshSnapshot(silent: true));
-      // The Agent may have recovered while the window was in the tray.
+      // The Agent may have stopped or recovered while the window was hidden.
       // An idle event stream only advertises capabilities on subscription.
-      if (_initialStatusLoaded) _recheckIdleTunnelSupport();
+      if (_initialStatusLoaded) _recheckIdleOutputSupport(force: true);
     }
     _notifyListeners();
   }

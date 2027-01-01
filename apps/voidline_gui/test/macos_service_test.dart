@@ -561,6 +561,62 @@ void main() {
   );
 
   testWidgets(
+    'cleanup can restore system proxy support while VPN stays available',
+    (tester) async {
+      final engine = ServiceEngine();
+      final app = AppController(engine)
+        ..engineCapabilities = const EngineCapabilities(vpn: true);
+      addTearDown(app.dispose);
+      final ready = engine.capabilities = Completer<EngineCapabilities?>();
+      app.snapshot = const EngineSnapshot(pendingCleanup: true);
+      expect(engine.capabilityReads, 0);
+      app.snapshot = const EngineSnapshot();
+      ready.complete(const EngineCapabilities(vpn: true, systemProxy: true));
+      await tester.pump();
+      expect(engine.capabilityReads, 1);
+      expect(app.tunnelOutputSupported, isTrue);
+      expect(app.systemProxyOutputSupported, isTrue);
+    },
+    variant: TargetPlatformVariant({
+      TargetPlatform.macOS,
+      TargetPlatform.linux,
+    }),
+  );
+
+  testWidgets(
+    'tray restore retires stale output support when the Agent stopped',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'onboarding_complete': true,
+        'update_checks_enabled': false,
+      });
+      final engine = ServiceEngine();
+      final app = AppController(engine);
+      addTearDown(app.dispose);
+      await app.initialize();
+      app.engineCapabilities = const EngineCapabilities(
+        vpn: true,
+        systemProxy: true,
+      );
+      final reads = engine.capabilityReads;
+      app.setUiVisible(false);
+      final stopped = engine.capabilities = Completer<EngineCapabilities?>();
+      app.setUiVisible(true);
+      stopped.complete(const EngineCapabilities());
+      await tester.pump();
+      expect(engine.capabilityReads, reads + 1);
+      expect(app.tunnelOutputSupported, isFalse);
+      expect(app.systemProxyOutputSupported, isFalse);
+      expect(engine.actions, isEmpty);
+      expect(engine.calls, isNot(contains('connect')));
+    },
+    variant: TargetPlatformVariant({
+      TargetPlatform.macOS,
+      TargetPlatform.linux,
+    }),
+  );
+
+  testWidgets(
     'restoring an idle tray window discovers a recovered VPN service',
     (tester) async {
       SharedPreferences.setMockInitialValues({
