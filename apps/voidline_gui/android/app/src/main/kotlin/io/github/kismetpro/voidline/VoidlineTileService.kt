@@ -248,7 +248,7 @@ class VoidlineTileService : TileService() {
 
     private fun cachedPresentation(): QuickSettingsTileState.Presentation =
         TileControlPolicy.recoveryPresentation {
-            AndroidPolicyStore.recovery(this).checkedRecoveryProfile(VoidlineVpnService.RECOVERY_PROFILE) != null
+            AndroidPolicyStore.recovery(this).checkedRecoveryProfile(VoidlineVpnService.RECOVERY_PROFILE)
         }
 
     private fun requestAuthoritativeRefresh() {

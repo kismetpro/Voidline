@@ -2,9 +2,15 @@ package io.github.kismetpro.voidline
 
 /** Keeps tile presentation separate from full diagnostics and contains recovery-read failures. */
 internal object TileControlPolicy {
-    fun recoveryPresentation(hasRecoveryProfile: () -> Boolean): QuickSettingsTileState.Presentation =
+    fun recoveryPresentation(recoveryProfile: () -> String?): QuickSettingsTileState.Presentation =
         try {
-            if (hasRecoveryProfile()) QuickSettingsTileState.active() else QuickSettingsTileState.inactive()
+            // Recovery records describe the desired frontend, not a live VPN.
+            val profile = recoveryProfile()
+            if (profile != null && VpnReconfigure.tunnelFrontendEnabled(profile)) {
+                QuickSettingsTileState.pending("checking")
+            } else {
+                QuickSettingsTileState.inactive()
+            }
         } catch (_: Exception) {
             // A failed read is unknown; it must not crash the colocated VPN process.
             QuickSettingsTileState.pending("checking")

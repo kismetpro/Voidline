@@ -7,9 +7,24 @@ import java.io.IOException
 
 class TileControlPolicyTest {
     @Test
-    fun recoveryFallbackPreservesTheSavedPresentation() {
-        assertEquals(QuickSettingsTileState.active(), TileControlPolicy.recoveryPresentation { true })
-        assertEquals(QuickSettingsTileState.inactive(), TileControlPolicy.recoveryPresentation { false })
+    fun aProxyOnlyRecoveryTargetIsNeverShownAsAnActiveVpn() {
+        val legacy = """{"mode":"socks5"}"""
+        val proxyOnly = """{"mode":"vpn","frontends":{"tunnel":false}}"""
+        for (profile in listOf(null, legacy, proxyOnly)) {
+            assertEquals(QuickSettingsTileState.inactive(), TileControlPolicy.recoveryPresentation { profile })
+        }
+    }
+
+    @Test
+    fun aSavedTunnelOrUnreadableProfileNeedsLiveConfirmation() {
+        val legacy = """{"mode":"vpn"}"""
+        val tunnel = """{"mode":"socks5","frontends":{"tunnel":true}}"""
+        for (profile in listOf(legacy, tunnel, "{", """{"frontends":{"tunnel":123}}""")) {
+            assertEquals(
+                QuickSettingsTileState.pending("checking"),
+                TileControlPolicy.recoveryPresentation { profile },
+            )
+        }
     }
 
     @Test
