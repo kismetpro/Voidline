@@ -2530,7 +2530,10 @@ mod tests {
         let runtime = &service.endpoint_subscriptions;
         let lifetime = CancellationToken::new();
         let first = CancellationToken::new();
-        let running = runtime.probe_permit(false, &first, &lifetime).await.unwrap();
+        let running = runtime
+            .probe_permit(false, &first, &lifetime)
+            .await
+            .unwrap();
         first.cancel();
         let second = CancellationToken::new();
         let replacement = runtime.probe_permit(false, &second, &lifetime);
@@ -2541,7 +2544,10 @@ mod tests {
             _ = std::future::ready(()) => {}
         }
         second.cancel();
-        assert!(matches!(replacement.await, Err(SubscriptionError::Cancelled)));
+        assert!(matches!(
+            replacement.await,
+            Err(SubscriptionError::Cancelled)
+        ));
         let third = CancellationToken::new();
         assert!(matches!(
             runtime.probe_permit(false, &third, &lifetime).await,
@@ -2558,7 +2564,10 @@ mod tests {
         let runtime = &service.endpoint_subscriptions;
         let disconnected = service.state.lock().await.disconnected_activity().unwrap();
         let cancel = CancellationToken::new();
-        let running = runtime.probe_permit(true, &cancel, &disconnected).await.unwrap();
+        let running = runtime
+            .probe_permit(true, &cancel, &disconnected)
+            .await
+            .unwrap();
         let queued = runtime.probe_permit(true, &cancel, &disconnected);
         tokio::pin!(queued);
         tokio::select! {
