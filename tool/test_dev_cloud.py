@@ -49,6 +49,33 @@ class CloudTaskTests(unittest.TestCase):
             self.assertEqual(len(matrix), 6)
             locks = {row["target"]: row["lockfile"] for row in matrix}
             self.assertEqual(locks, dev_plan.UPGRADE_LOCKS)
+            self.assertEqual(json.loads(values["android_maintenance"]), ["gradle", "gradle-agp"])
+
+    def test_android_lock_refresh_preserves_current_toolchain_and_requires_dispatch(self):
+        cases = (
+            ("workflow_dispatch", False, ["current"]),
+            ("workflow_dispatch", True, ["current", "gradle", "gradle-agp"]),
+            ("push", True, []),
+            ("pull_request", True, []),
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for event, upgrade, expected in cases:
+                output = root / f"{event}-{upgrade}"
+                env = {
+                    "GITHUB_EVENT_NAME": event,
+                    "GITHUB_REF": "refs/heads/batch/android",
+                    "GITHUB_OUTPUT": str(output),
+                    "GITHUB_STEP_SUMMARY": str(root / "summary"),
+                    "RUNNER_TEMP": directory,
+                    "DEV_INPUTS": json.dumps(
+                        {"update_android_lock": True, "upgrade_dependencies": upgrade}
+                    ),
+                }
+                with patch.dict(os.environ, env):
+                    dev_plan.main()
+                values = dict(line.split("=", 1) for line in output.read_text().splitlines())
+                self.assertEqual(json.loads(values.get("android_maintenance", "[]")), expected)
 
     def test_pastey_candidate_runs_on_its_own_batch_changes(self):
         for path in ("tool/paste-compat/Cargo.toml", "tool/paste-compat/src/lib.rs"):

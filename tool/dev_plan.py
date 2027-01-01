@@ -154,9 +154,13 @@ def main() -> None:
     inputs = json.loads(os.environ.get("DEV_INPUTS") or "{}") or {}
     if event == "workflow_dispatch":
         plan = manual_plan(inputs)
+        android_maintenance = ["current"] if inputs.get("update_android_lock") else []
         if inputs.get("upgrade_dependencies"):
             plan["upgrades"] = list(UPGRADE_LOCKS)
             plan["windows_upgrade"] = True
+            android_maintenance.extend(["gradle", "gradle-agp"])
+        if android_maintenance:
+            plan["android_maintenance"] = android_maintenance
     else:
         changes = Path(os.environ["RUNNER_TEMP"]) / "changed-paths"
         paths = (

@@ -113,7 +113,7 @@ jobs:
         uses: ./.github/actions/workflow-lint
 
       - name: Lint cloud development scripts
-        run: shellcheck tool/cloud.sh tool/ci_preview.sh tool/install_syft.sh tool/test_vendored_rust.sh
+        run: shellcheck tool/cloud.sh tool/ci_preview.sh tool/install_syft.sh tool/test_vendored_rust.sh tool/prepare_android_upgrade.sh
 
       - name: Validate repository policy
         run: python tool/check_repository_policy.py

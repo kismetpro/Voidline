@@ -238,6 +238,25 @@ lockfile produces a reviewable patch in `dependencies-cargo`, `dependencies-quic
 `dependencies-smoltcp`, `dependencies-netstack`, `dependencies-flutter` or
 `dependencies-windows`. Check the run's source SHA before applying each patch.
 
+The manual Dev task `upgrade_dependencies=true` also evaluates two Android
+upgrades in separate checkouts. Both generate the wrapper with the verified
+[Gradle 9.9.4 distribution](https://gradle.org/release-checksums/#9.9.4)
+and check the wrapper JAR against its own published digest.
+`dependencies-android-gradle` keeps the current Android Gradle plugin.
+`dependencies-android-gradle-agp` also tries AGP 9.5.3. These versions exceed
+the [fully supported range for Kotlin 2.5.0](https://kotlinlang.org/docs/gradle-configure-project.html#gradle).
+Choose at most one patch. Each includes its generated locks and verification
+metadata alongside the wrapper and plugin changes. Check the new checksums
+against the publishers before committing. Existing checksums and the
+verification policy must remain intact. Strict host checks and an all-ABI
+debug build precede each candidate upload. Run the full Android regression
+before accepting a toolchain change.
+
+`update_android_lock=true` refreshes only the checked-in toolchain and
+retains the separate lock and metadata artifacts for diagnosis. Selecting
+both maintenance inputs keeps these outputs separate from the two upgrades.
+Push and PR builds use the checked-in Gradle files.
+
 While the Windows engine uses Flutter 3.44.7, Dev also prepares a separate
 `dependencies-windows-flutter` patch for 3.50.4. A batch push that changes
 the preparation script, candidate patches, shared timer test patch or primary

@@ -5,7 +5,7 @@ inputs:
     description: Android ABI or all for strict multi-ABI validation
     default: all
   profile:
-    description: Separate debug and release compiler caches
+    description: Compiler cache scope. Use maintenance for isolated dependency updates.
     default: debug
 runs:
   using: composite
@@ -28,14 +28,17 @@ runs:
       with:
         scope: android-ndk30-cmake4-${{ inputs.abi }}-${{ inputs.profile }}
         targets: ${{ steps.jni.outputs.targets }}
+        cache: ${{ inputs.profile != 'maintenance' }}
     - uses: ./.github/actions/setup-flutter
       if: inputs.profile != 'clippy'
+      with:
+        cache: ${{ inputs.profile != 'maintenance' }}
     - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
       with:
         distribution: temurin
         java-version: '25.0.5.1+2'
         verify-signature: 'true'
-        cache: ${{ inputs.profile != 'clippy' && 'gradle' || '' }}
+        cache: ${{ inputs.profile != 'clippy' && inputs.profile != 'maintenance' && 'gradle' || '' }}
         cache-dependency-path: |
           .github/actions/setup-android/action.yml
           apps/voidline_gui/pubspec.lock

@@ -48,7 +48,7 @@ on:
         type: boolean
         default: false
       upgrade_dependencies:
-        description: Upgrade compatible Cargo and Flutter dependencies and upload lockfile patches
+        description: Prepare Cargo, Flutter and Android upgrade patches for review
         type: boolean
         default: false
       prepare_patch_release:
@@ -104,6 +104,7 @@ jobs:
       windows_upgrade: ${{ steps.tasks.outputs.windows_upgrade }}
       android: ${{ steps.tasks.outputs.android }}
       android_tasks: ${{ steps.tasks.outputs.android_tasks }}
+      android_maintenance: ${{ steps.tasks.outputs.android_maintenance }}
     steps:
       - name: Prefer the full PR suite over duplicate push checks
         id: pr
@@ -211,7 +212,7 @@ jobs:
       - name: Check embedded sources
         run: python tool/check_openvpn_sources.py
       - name: Lint cloud development scripts
-        run: shellcheck tool/cloud.sh tool/ci_preview.sh tool/install_syft.sh tool/test_vendored_rust.sh
+        run: shellcheck tool/cloud.sh tool/ci_preview.sh tool/install_syft.sh tool/test_vendored_rust.sh tool/prepare_android_upgrade.sh
 
       - name: Fast tooling unit tests
         run: |
@@ -536,7 +537,7 @@ jobs:
           esac
 
   batch-report:
-    needs: [plan, policy, rust, macos-engine, flutter, windows-goldens, android, gate, pastey-migration, upgrade-dependencies, windows-flutter-upgrade]
+    needs: [plan, policy, rust, macos-engine, flutter, windows-goldens, android, gate, pastey-migration, upgrade-dependencies, windows-flutter-upgrade, update-android-lock]
     if: >-
       always() && !cancelled() && !github.event.deleted &&
       ((github.event_name == 'push' && startsWith(github.ref, 'refs/heads/batch/') &&
@@ -585,11 +586,15 @@ jobs:
           retention-days: 7
 
   update-android-lock:
-    name: Regenerate Android Gradle lockfile and verify Android tests
+    name: Android maintenance · ${{ matrix.mode }}
     needs: plan
-    if: inputs.update_android_lock
+    if: github.event_name == 'workflow_dispatch' && needs.plan.outputs.android_maintenance != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: ${{ fromJSON(needs.plan.outputs.android_maintenance) }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -597,6 +602,15 @@ jobs:
           persist-credentials: false
 
       - uses: ./.github/actions/setup-android
+        with:
+          profile: maintenance
+
+      - name: Generate and verify the candidate Gradle wrapper before using it
+        if: matrix.mode != 'current'
+        working-directory: apps/voidline_gui/android
+        env:
+          MODE: ${{ matrix.mode }}
+        run: bash ../../../tool/prepare_android_upgrade.sh "$MODE"
 
       - name: Resolve locked Flutter packages
         working-directory: apps/voidline_gui
@@ -610,6 +624,7 @@ jobs:
         working-directory: apps/voidline_gui/android
         run: |
           chmod +x gradlew
+          git show HEAD:apps/voidline_gui/android/gradle/verification-metadata.xml > "$RUNNER_TEMP/original-verification.xml"
           ./gradlew --no-daemon --write-verification-metadata sha256 :app:dependencies --write-locks
 
       # Lint resolves Flutter plugins' own unit-test classpaths outside :app.
@@ -619,8 +634,11 @@ jobs:
         working-directory: apps/voidline_gui/android
         run: ./gradlew --no-daemon --write-verification-metadata sha256 generateDebugUnitTestLintModel
 
+      - name: Check existing checksums and list new artifacts for review
+        run: python3 tool/check_gradle_upgrade.py "$RUNNER_TEMP/original-verification.xml" apps/voidline_gui/android/gradle/verification-metadata.xml
+
       - name: Upload Gradle lockfile
-        if: always()
+        if: always() && matrix.mode == 'current'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gradle-lockfile
@@ -629,7 +647,7 @@ jobs:
           retention-days: 7
 
       - name: Upload Gradle verification metadata
-        if: always()
+        if: always() && matrix.mode == 'current'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gradle-verification-metadata
@@ -642,6 +660,26 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon --dependency-verification strict :app:ktlintCheck :app:testDebugUnitTest :app:lintDebug
+
+      - name: Check all debug ABIs with strict verification and prepare a single review patch
+        if: matrix.mode != 'current'
+        working-directory: apps/voidline_gui/android
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon --dependency-verification strict :app:assembleDebug
+          git diff --binary -- settings.gradle.kts gradlew gradlew.bat gradle/wrapper/gradle-wrapper.jar \
+            gradle/wrapper/gradle-wrapper.properties app/gradle.lockfile gradle/verification-metadata.xml \
+            > "$RUNNER_TEMP/android-upgrade.patch"
+          test -s "$RUNNER_TEMP/android-upgrade.patch"
+          git -C "$GITHUB_WORKSPACE" apply --cached --check "$RUNNER_TEMP/android-upgrade.patch"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.mode != 'current'
+        with:
+          name: dependencies-android-${{ matrix.mode }}
+          path: ${{ runner.temp }}/android-upgrade.patch
+          if-no-files-found: error
+          retention-days: 7
 
   windows-flutter-upgrade:
     name: Check Flutter 3.50.4 Windows sources and prepare a migration diff
