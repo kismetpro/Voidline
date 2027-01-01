@@ -8,6 +8,40 @@ import org.junit.Test
 
 class ScenarioFieldsTest {
     @Test
+    fun onlyACurrentLiveTunnelActivationMayPrepareAndroidVpn() {
+        val request = JSONObject().put("preview_token", "confirmed")
+        val command = JSONObject().put("request", request).put("available", false).put("session_id", "4")
+        val frontends = JSONObject().put("tunnel", true)
+        val preview =
+            JSONObject()
+                .put("preview_target", JSONObject().put("frontends", frontends))
+                .put("preview", JSONObject().put("preview_token", "confirmed"))
+                .put("observation_session_id", "4")
+        var preparations = 0
+        fun authorize() =
+            ScenarioFields.authorizeLiveVpn(command, preview) {
+                preparations++
+                true
+            }
+
+        assertFalse(authorize())
+        command.put("available", true)
+        frontends.put("tunnel", false)
+        assertFalse(authorize())
+        frontends.put("tunnel", true)
+        preview.put("observation_session_id", "3")
+        assertFalse(authorize())
+        preview.put("observation_session_id", "4")
+        request.put("preview_token", "stale")
+        assertEquals("SCENARIO_PREVIEW_STALE", runCatching { authorize() }.exceptionOrNull()?.message)
+        assertEquals(0, preparations)
+        request.put("preview_token", "confirmed")
+        assertTrue(authorize())
+        assertEquals(1, preparations)
+        assertFalse(ScenarioFields.authorizeLiveVpn(command, preview) { throw SecurityException("denied") })
+    }
+
+    @Test
     fun scenePreflightRejectsUnavailableStartupAuthorityBeforeInspectingSecrets() {
         val target = JSONObject().put("id", "zero-trust").put("endpoint_v4", "192.0.2.1")
         val source = JSONObject().put("preview_target", target)

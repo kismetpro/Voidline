@@ -2756,7 +2756,6 @@ class VoidlineVpnService : VpnService() {
         }
         val saving = request.what == MSG_SAVE_SETTINGS || activatingScenario
         val token = if (saving && available) settingsApplication.begin(generation) else null
-        val vpnAuthorized = !activatingScenario || VpnService.prepare(this) == null
         settingsExecutor.execute {
             val outcome =
                 runCatching {
@@ -2767,7 +2766,7 @@ class VoidlineVpnService : VpnService() {
                                 .put("phase", phase)
                                 .put("available", available)
                                 .put("session_id", generation.toString())
-                                .put("vpn_authorized", vpnAuthorized)
+                                .put("vpn_authorized", false)
                         } else if (saving) {
                             JSONObject(request.data.getString("settings_request").orEmpty()).apply {
                                 put("command", "save")
@@ -2781,21 +2780,7 @@ class VoidlineVpnService : VpnService() {
                     JSONObject(
                         requireNotNull(
                             if (scenario) {
-                                if (activatingScenario) {
-                                    val preflight =
-                                        JSONObject(command.toString())
-                                            .put(
-                                                "request",
-                                                ScenarioFields.previewRequest(command.getJSONObject("request")),
-                                            )
-                                    val prepared =
-                                        JSONObject(
-                                            requireNotNull(
-                                                NativeEngine.scenarioCommand(settingsPath, preflight.toString()),
-                                            ),
-                                        )
-                                    command.put("identity_account_id", validateScenarioIdentity(prepared))
-                                }
+                                if (activatingScenario) prepareScenarioActivation(command, generation)
                                 NativeEngine.scenarioCommand(settingsPath, command.toString())
                             } else {
                                 NativeEngine.networkSettings(settingsPath, command.toString())
@@ -2912,6 +2897,25 @@ class VoidlineVpnService : VpnService() {
                 )
             }
         }
+    }
+
+    private fun prepareScenarioActivation(
+        command: JSONObject,
+        generation: Long,
+    ) {
+        val preflight =
+            JSONObject(command.toString())
+                .put("request", ScenarioFields.previewRequest(command.getJSONObject("request")))
+        val prepared = JSONObject(requireNotNull(NativeEngine.scenarioCommand(settingsPath, preflight.toString())))
+        command.put("identity_account_id", validateScenarioIdentity(prepared))
+        check(isCurrent(generation) && (!command.getBoolean("available") || nativeRuntimeActive.get())) {
+            "SCENARIO_RUNTIME_UNCONFIRMED"
+        }
+        val authorized =
+            ScenarioFields.authorizeLiveVpn(command, prepared) {
+                VpnService.prepare(this) == null
+            }
+        command.put("vpn_authorized", authorized)
     }
 
     private fun validateScenarioIdentity(source: JSONObject): String =
