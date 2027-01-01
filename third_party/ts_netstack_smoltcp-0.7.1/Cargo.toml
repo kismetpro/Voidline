@@ -302,6 +302,4 @@ private_intra_doc_links = "deny"
 [patch.crates-io]
 # console-subscriber uses the duration wrapper to parse environment variables.
 humantime = { path = "../../crates/humantime-compat" }
-# netlink-packet-core uses paste in the standalone test graph.
-paste = { path = "../../crates/paste-compat" }
 smoltcp = { path = "../smoltcp-0.14.0" }
