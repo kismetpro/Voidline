@@ -990,9 +990,20 @@ async fn start_stream_exit(
                         let verified = tokio::select! {
                             biased;
                             _ = exit_cancel.cancelled() => break,
-                            changed = health.changed() => { if changed.is_err() { break; } continue; },
+                            changed = network.session_changed(&mut health, current) => {
+                                if changed.is_err() { break; }
+                                continue;
+                            },
                             result = final_exit.verify(tokio::time::Instant::now() + std::time::Duration::from_secs(10)) => result,
                         };
+                        // Carry forward any path updates consumed during verification.
+                        // A replacement can also arrive in the last poll of the dial.
+                        let state = health.borrow_and_update().clone();
+                        if !matches!(state, RuntimeHealth::Connected { .. })
+                            || network.control_generation() != current
+                        {
+                            continue;
+                        }
                         match verified {
                             Ok(()) => {
                                 ever_ready = true;

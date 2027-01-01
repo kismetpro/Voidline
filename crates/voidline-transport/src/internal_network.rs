@@ -366,6 +366,22 @@ impl InternalNetwork {
             .session_generation()
             .or(Some(u64::from(reconnect_count)))
     }
+
+    // Peer settings and additional L4 pool members can update health without
+    // replacing the session that owns a pending lookup or exit handshake.
+    pub(crate) async fn session_changed(
+        &self,
+        health: &mut watch::Receiver<RuntimeHealth>,
+        generation: Option<u64>,
+    ) -> Result<(), watch::error::RecvError> {
+        loop {
+            health.changed().await?;
+            if generation.is_none() || self.control_generation() != generation {
+                return Ok(());
+            }
+        }
+    }
+
     #[cfg(test)]
     pub(crate) fn with_test_packets(
         mut self,
@@ -474,13 +490,7 @@ impl InternalNetwork {
             biased;
             _ = cancel.cancelled() => Err(DialError::Cancelled),
             _ = self.cancellation.cancelled() => Err(DialError::Closed),
-            // A new L4 pool member can change reconnect_count without
-            // replacing the session that owns a pending DNS answer.
-            _ = async {
-                while health.changed().await.is_ok() {
-                    if self.control_generation() != Some(generation) { break; }
-                }
-            }, if literal.is_none() => Err(DialError::Closed),
+            _ = self.session_changed(&mut health, Some(generation)), if literal.is_none() => Err(DialError::Closed),
             result = crate::tcp_candidates::race_candidates(
                 Arc::new(InternalEndpointDialer(self.clone())), resolution, endpoint.port,
                 deadline, cancel, crate::tcp_candidates::DialPlan::ProxyEndpoint(class),

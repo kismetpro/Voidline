@@ -9,7 +9,7 @@ use std::pin::Pin;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::task::{Context, Poll};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, DuplexStream, ReadBuf};
-use tokio::sync::watch;
+use tokio::sync::{mpsc, oneshot, watch};
 use tokio::time::{Duration, Instant, advance, timeout};
 use voidline_core::chain_exit::{
     ChainSource, ImportSecrets, ProxyAuthMode, ProxyExitConfiguration,
@@ -71,6 +71,7 @@ struct ProxyPeer {
     wire: Arc<TrafficCounters>,
     generation: Arc<AtomicU64>,
     tags_streams: bool,
+    dials: Option<mpsc::UnboundedSender<oneshot::Sender<()>>>,
 }
 
 #[async_trait]
@@ -89,6 +90,11 @@ impl TcpDialer for ProxyPeer {
         assert_eq!(target.authority(), "198.51.100.10:1080");
         if self.generation.load(Ordering::Acquire) == 0 {
             return Err(DialError::Timeout);
+        }
+        if let Some(dials) = &self.dials {
+            let (resume, wait) = oneshot::channel();
+            dials.send(resume).unwrap();
+            wait.await.unwrap();
         }
         let (client, peer) = tokio::io::duplex(4096);
         let source = self.source;
@@ -147,6 +153,15 @@ struct Underlay {
 
 impl Underlay {
     fn new(source: ChainSource, transport: Transport, data_plane: DataPlaneMode) -> Self {
+        Self::with_dials(source, transport, data_plane, None)
+    }
+
+    fn with_dials(
+        source: ChainSource,
+        transport: Transport,
+        data_plane: DataPlaneMode,
+        dials: Option<mpsc::UnboundedSender<oneshot::Sender<()>>>,
+    ) -> Self {
         let quality = NetworkQualityTelemetry::default();
         if data_plane == DataPlaneMode::L4Proxy {
             quality.use_stream_data_plane();
@@ -179,6 +194,7 @@ impl Underlay {
                 wire: wire.clone(),
                 generation: generation.clone(),
                 tags_streams: data_plane == DataPlaneMode::L4Proxy,
+                dials,
             }),
             health,
             cancellation.clone(),
@@ -317,6 +333,53 @@ async fn continuous_proxy_waits_for_warp_and_reports_node_retries_separately() {
         .clone();
         assert_eq!(failed.failure_source, Some(GateFailureSource::Warp));
         runtime.shutdown().await;
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn pending_exit_verification_only_restarts_when_the_warp_session_changes() {
+    let source = ChainSource::Socks5Proxy;
+    for plane in [DataPlaneMode::ConnectIp, DataPlaneMode::L4Proxy] {
+        for replaced in [false, true] {
+            let (dials, mut attempts) = mpsc::unbounded_channel();
+            let underlay = Underlay::with_dials(source, Transport::Http3, plane, Some(dials));
+            let mut runtime = underlay.start_mode(source, plane, Some(false)).await;
+            let mut health = runtime.client.health.clone();
+            let limit = Duration::from_secs(1);
+            let first = timeout(limit, attempts.recv()).await.unwrap().unwrap();
+            let mut path = underlay.network.health_snapshot().path();
+            path.ipv6_available = false;
+            // A new L4 pool member increments the count without changing the
+            // epoch. A packet underlay uses the count itself as its epoch.
+            let reconnect_count = u32::from(replaced || plane == DataPlaneMode::L4Proxy);
+            if replaced {
+                underlay.generation.store(2, Ordering::Release);
+            }
+            underlay.health.send_replace(RuntimeHealth::Connected {
+                path,
+                reconnect_count,
+            });
+            if replaced {
+                let next = timeout(limit, attempts.recv()).await.unwrap().unwrap();
+                assert!(first.is_closed());
+                next.send(()).unwrap();
+            } else {
+                first.send(()).unwrap();
+            }
+            let ready = timeout(
+                limit,
+                health.wait_for(|h| matches!(h, RuntimeHealth::Connected { .. })),
+            )
+            .await
+            .unwrap()
+            .unwrap()
+            .clone();
+            assert_eq!(ready.path(), path);
+            assert_eq!(ready.reconnect_count(), reconnect_count);
+            assert!(runtime.client.is_ready());
+            assert!(attempts.try_recv().is_err());
+            runtime.shutdown().await;
+        }
     }
 }
 
