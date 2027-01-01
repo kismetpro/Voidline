@@ -7,9 +7,9 @@ executable contracts are [release.yml](../.github/workflows/release.yml) and
 
 ## Preparing Voidline v0.0.5
 
-Compare the release notes against the previous stable release. Its manual
-workflow produced 16 packages and a release manifest. The current tag workflow
-also builds six connector packages. [Voidline v0.0.4](https://github.com/kismetpro/Voidline/releases/tag/v0.0.4)
+Compare the release notes against [Voidline v0.0.4](https://github.com/kismetpro/Voidline/releases/tag/v0.0.4).
+That release included 16 client packages, six connector packages, checksums,
+signature files, software bills of materials and a release manifest.
 
 Use `0.0.5` for the 14 workspace packages and 21 app catalogs, and
 `0.0.5+5` for Flutter. The Android universal, ARMv7, ARM64 and x86_64 codes
