@@ -3,6 +3,7 @@
 #include "engine_bridge.h"
 #include "preferences_writer.h"
 #include "linux_preferences_store.h"
+#include "login_startup.h"
 #include "startup_observation.h"
 #include "proton_verification.h"
 #include "tray_activation.h"
@@ -184,10 +185,7 @@ std::string autostart_path() {
 bool start_on_boot() {
   g_autoptr(GKeyFile) file = g_key_file_new();
   return g_key_file_load_from_file(file, autostart_path().c_str(), G_KEY_FILE_NONE, nullptr) &&
-         g_key_file_has_key(file, "Desktop Entry", "Exec", nullptr) &&
-         !g_key_file_get_boolean(file, "Desktop Entry", "Hidden", nullptr) &&
-         (!g_key_file_has_key(file, "Desktop Entry", "X-GNOME-Autostart-enabled", nullptr) ||
-          g_key_file_get_boolean(file, "Desktop Entry", "X-GNOME-Autostart-enabled", nullptr));
+         voidline::login::Enabled(file, voidline::login::Executable());
 }
 
 bool trusted_file(const char* path, bool executable = false) {
@@ -821,21 +819,12 @@ void method_call(FlMethodChannel*, FlMethodCall* call, gpointer data) {
       else fail(call, "PREFERENCE_SAVE_FAILED", "The login startup entry could not be removed.");
       return;
     }
-    g_autofree gchar* executable = g_file_read_link("/proc/self/exe", nullptr);
-    // AppImage extraction paths are transient. Persist its original file path.
-    const char* appimage = g_getenv("APPIMAGE");
-    const char* launch = appimage != nullptr && appimage[0] == '/' ? appimage : executable;
-    if (launch == nullptr || launch[0] != '/' || strchr(launch, '\n') != nullptr) {
+    auto quoted = voidline::login::QuotedExecutable(voidline::login::Executable());
+    if (quoted.empty()) {
       fail(call, "PREFERENCE_SAVE_FAILED", "The application launch path is unavailable.");
       return;
     }
-    std::string quoted = "\"";
-    for (const char* p = launch; *p != '\0'; ++p) {
-      if (*p == '\\' || *p == '"' || *p == '$' || *p == '`') quoted += '\\';
-      if (*p == '%') quoted += '%';
-      quoted += *p;
-    }
-    quoted += "\" --background";
+    quoted += " --background";
     g_autoptr(GKeyFile) file = g_key_file_new();
     g_key_file_set_string(file, "Desktop Entry", "Type", "Application");
     g_key_file_set_string(file, "Desktop Entry", "Name", "Voidline");
