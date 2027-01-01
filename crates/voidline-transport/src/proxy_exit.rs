@@ -250,6 +250,9 @@ impl TcpDialer for ProxyDialer {
     fn session_generation(&self) -> Option<u64> {
         self.network.session_generation()
     }
+    fn pool_generation(&self) -> Option<u64> {
+        self.ready_generation()
+    }
     fn is_ready(&self) -> bool {
         self.ready_generation().is_some()
     }

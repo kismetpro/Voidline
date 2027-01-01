@@ -68,10 +68,10 @@ impl FinalExit {
             Self::Tor(p) => p.verify(deadline).await,
         }
     }
-    pub(crate) fn is_ready(&self) -> bool {
+    fn pool_generation(&self) -> Option<u64> {
         match self {
-            Self::Proxy(p) => p.is_ready(),
-            Self::Tor(p) => p.is_ready(),
+            Self::Proxy(p) => p.pool_generation(),
+            Self::Tor(p) => p.pool_generation(),
         }
     }
     pub(crate) fn session_generation(&self) -> Option<u64> {
@@ -148,8 +148,16 @@ impl StreamClient {
 #[async_trait]
 impl TcpDialer for StreamClient {
     fn is_ready(&self) -> bool {
-        matches!(*self.health.borrow(), RuntimeHealth::Connected { .. })
-            && self.final_exit().is_none_or(|exit| exit.is_ready())
+        self.pool_generation().is_some()
+    }
+    fn pool_generation(&self) -> Option<u64> {
+        if !matches!(*self.health.borrow(), RuntimeHealth::Connected { .. }) {
+            return None;
+        }
+        self.l4
+            .as_ref()
+            .and_then(|c| c.pool_generation())
+            .or_else(|| self.final_exit().and_then(|exit| exit.pool_generation()))
     }
     fn session_generation(&self) -> Option<u64> {
         if !self.is_ready() {

@@ -332,6 +332,8 @@ async fn coalesced_packet_reconnect_rechecks_the_exit_before_opening_new_streams
         let mut status = proxy.status.subscribe();
         assert!(runtime.client.is_ready());
         assert_eq!(underlay.network.session_generation(), None);
+        assert_eq!(runtime.client.session_generation(), None);
+        assert_eq!(runtime.client.pool_generation(), Some(0));
 
         // The observer sees only the replacement session. Its proxy is down.
         underlay.generation.store(0, Ordering::Release);
@@ -341,6 +343,7 @@ async fn coalesced_packet_reconnect_rechecks_the_exit_before_opening_new_streams
         });
         // No yield yet. The watcher still holds the previous Connected state.
         assert!(!runtime.client.is_ready());
+        assert_eq!(runtime.client.pool_generation(), None);
         assert!(matches!(
             runtime
                 .client
@@ -380,6 +383,8 @@ async fn coalesced_packet_reconnect_rechecks_the_exit_before_opening_new_streams
         .unwrap()
         .unwrap();
         assert!(runtime.client.is_ready());
+        assert_eq!(runtime.client.session_generation(), None);
+        assert_eq!(runtime.client.pool_generation(), Some(1));
         echo(&runtime, b"verified replacement").await;
         runtime.shutdown().await;
     }

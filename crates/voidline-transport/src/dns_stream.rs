@@ -16,7 +16,7 @@ const DNS_TIMEOUT: Duration = Duration::from_secs(4);
 const IDLE_TIMEOUT: Duration = Duration::from_secs(30);
 
 struct Entry {
-    session_generation: Option<u64>,
+    pool_generation: Option<u64>,
     server: TcpTarget,
     stream: TcpStream,
     used: Instant,
@@ -164,11 +164,10 @@ impl StreamDns {
                 .map_err(|_| DialError::Closed)?;
             let reused = {
                 let mut idle = self.idle.lock().unwrap_or_else(|e| e.into_inner());
-                idle.retain(|e| {
-                    e.used.elapsed() < IDLE_TIMEOUT
-                        && e.generation == generation
-                        && e.session_generation == self.dialer.session_generation()
-                });
+                if self.protector.network_generation() != generation {
+                    return Err(DialError::Closed);
+                }
+                self.retain_current(&mut idle, generation);
                 let result = idle
                     .iter()
                     .position(|e| e.server == server)
@@ -182,16 +181,18 @@ impl StreamDns {
                 result
             };
             let was_reused = reused.is_some();
-            let mut stream = match reused {
-                Some(entry) => entry.stream,
-                None => self.dial(server.clone(), deadline).await?,
+            let mut entry = match reused {
+                Some(entry) => entry,
+                None => self.dial(server.clone(), generation, deadline).await?,
             };
-            let response = match exchange(&mut stream, query).await {
+            self.ensure_current(&entry)?;
+            let response = match exchange(&mut entry.stream, query).await {
                 Ok(response) => response,
                 Err(_) if was_reused => {
-                    drop(stream);
-                    stream = self.dial(server.clone(), deadline).await?;
-                    exchange(&mut stream, query).await?
+                    drop(entry);
+                    entry = self.dial(server, generation, deadline).await?;
+                    self.ensure_current(&entry)?;
+                    exchange(&mut entry.stream, query).await?
                 }
                 Err(error) => return Err(error),
             };
@@ -202,23 +203,12 @@ impl StreamDns {
             if response[2] & 0x02 != 0 {
                 return Err(DialError::Protocol);
             }
-            if self.protector.network_generation() != generation {
-                return Err(DialError::Closed);
-            }
-            let session_generation = stream.session_generation();
-            if session_generation != self.dialer.session_generation() {
-                return Err(DialError::Closed);
-            }
+            self.ensure_current(&entry)?;
             let mut idle = self.idle.lock().unwrap_or_else(|e| e.into_inner());
-            let for_server = idle.iter().filter(|e| e.server == server).count();
+            let for_server = idle.iter().filter(|e| e.server == entry.server).count();
             if idle.len() < DNS_OPERATIONS && for_server < 2 {
-                idle.push(Entry {
-                    session_generation,
-                    server,
-                    stream,
-                    used: Instant::now(),
-                    generation,
-                });
+                entry.used = Instant::now();
+                idle.push(entry);
             }
             Ok(response)
         };
@@ -234,22 +224,56 @@ impl StreamDns {
         result
     }
 
-    async fn dial(&self, server: TcpTarget, deadline: Instant) -> Result<TcpStream, DialError> {
-        self.dialer
-            .connect(server, deadline, &self.cancellation, FlowClass::Dns)
-            .await
+    async fn dial(
+        &self,
+        server: TcpTarget,
+        generation: Option<u64>,
+        deadline: Instant,
+    ) -> Result<Entry, DialError> {
+        let before = self.dialer.pool_generation();
+        let stream = self
+            .dialer
+            .connect(server.clone(), deadline, &self.cancellation, FlowClass::Dns)
+            .await?;
+        // L4 can retry an undelivered CONNECT on a new session and tag the
+        // resulting stream. An untagged packet stream needs the pre-dial epoch.
+        let pool_generation = if stream.session_generation().is_some() {
+            self.dialer.pool_generation()
+        } else {
+            before
+        };
+        Ok(Entry {
+            pool_generation,
+            server,
+            stream,
+            used: Instant::now(),
+            generation,
+        })
+    }
+
+    fn ensure_current(&self, entry: &Entry) -> Result<(), DialError> {
+        if !self.dialer.is_ready()
+            || self.protector.network_generation() != entry.generation
+            || entry.stream.session_generation() != self.dialer.session_generation()
+            || entry.pool_generation != self.dialer.pool_generation()
+        {
+            return Err(DialError::Closed);
+        }
+        Ok(())
+    }
+
+    fn retain_current(&self, idle: &mut Vec<Entry>, generation: Option<u64>) {
+        let pool_generation = self.dialer.pool_generation();
+        idle.retain(|e| {
+            e.used.elapsed() < IDLE_TIMEOUT
+                && e.generation == generation
+                && e.pool_generation == pool_generation
+        });
     }
 
     pub(crate) fn prune(&self) {
-        let generation = self.protector.network_generation();
-        self.idle
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .retain(|e| {
-                e.used.elapsed() < IDLE_TIMEOUT
-                    && e.generation == generation
-                    && e.session_generation == self.dialer.session_generation()
-            });
+        let mut idle = self.idle.lock().unwrap_or_else(|e| e.into_inner());
+        self.retain_current(&mut idle, self.protector.network_generation());
     }
 
     pub(crate) fn clear(&self) {

@@ -148,8 +148,8 @@ impl crate::tcp::TcpDialer for RetiringDotDialer {
     fn is_ready(&self) -> bool {
         self.inner.is_ready()
     }
-    fn session_generation(&self) -> Option<u64> {
-        self.inner.session_generation()
+    fn pool_generation(&self) -> Option<u64> {
+        self.inner.pool_generation()
     }
     async fn connect(
         &self,

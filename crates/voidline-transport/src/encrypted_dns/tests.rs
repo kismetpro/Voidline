@@ -1656,7 +1656,8 @@ impl crate::tcp::TcpDialer for FinalTestDialer {
     fn is_ready(&self) -> bool {
         self.ready.load(Ordering::Acquire)
     }
-    fn session_generation(&self) -> Option<u64> {
+    // Like CONNECT-IP exits, FinalTestStream has no TCP session tag.
+    fn pool_generation(&self) -> Option<u64> {
         self.ready
             .load(Ordering::Acquire)
             .then(|| self.generation.load(Ordering::Acquire))

@@ -188,18 +188,26 @@ impl AdmissionFixture {
             )
             .await
     }
-    async fn query(&self) {
+    async fn try_query(&self) -> Result<Vec<u8>, DialError> {
         let query = [0, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, b'a', 0, 0, 1, 0, 1];
-        let response = self
-            .dns
+        self.dns
             .query(
                 "203.0.113.53:53".parse().unwrap(),
                 &query,
                 Instant::now() + std::time::Duration::from_secs(2),
             )
             .await
-            .unwrap();
+    }
+    async fn query(&self) {
+        let response = self.try_query().await.unwrap();
         assert_eq!(&response[2..4], &[0x81, 0x80]);
+    }
+    fn replace_session(&self) {
+        self.health.send_replace(crate::RuntimeHealth::Connected {
+            path: self.proxy.network.health_snapshot().path(),
+            reconnect_count: 1,
+        });
+        self.proxy.verified.set(Some(1));
     }
     fn released(&self) {
         self.dns.clear();
@@ -225,6 +233,54 @@ impl Drop for AdmissionFixture {
     fn drop(&mut self) {
         self.proxy.cancellation.cancel();
     }
+}
+
+#[tokio::test]
+async fn untagged_proxy_dns_reuses_only_the_verified_packet_session() {
+    let fixture = AdmissionFixture::new();
+    assert_eq!(fixture.proxy.session_generation(), None);
+    fixture.query().await;
+    fixture.query().await;
+    assert_eq!(fixture.peer.classes.lock().unwrap().len(), 1);
+
+    // No maintenance tick or intermediate Reconnecting update.
+    fixture.replace_session();
+    fixture.query().await;
+    fixture.query().await;
+    assert_eq!(fixture.peer.classes.lock().unwrap().len(), 2);
+    fixture.proxy.verified.set(None);
+    assert_eq!(fixture.try_query().await, Err(DialError::Closed));
+    assert_eq!(fixture.proxy.dns_active.available_permits(), 1);
+    fixture.released();
+    fixture.shutdown().await;
+}
+
+#[tokio::test]
+async fn untagged_proxy_dns_discards_a_reply_after_packet_reconnect() {
+    let fixture = AdmissionFixture::new();
+    let (sender, receiver) = tokio::sync::oneshot::channel();
+    *fixture.peer.next_peer.lock().unwrap() = Some(sender);
+    let respond = async {
+        let mut peer = receiver.await.unwrap();
+        assert!(read_header(&mut peer).await.starts_with(b"CONNECT "));
+        peer.write_all(b"HTTP/1.1 200 Established\r\n\r\n")
+            .await
+            .unwrap();
+        let length = peer.read_u16().await.unwrap();
+        let mut query = vec![0; usize::from(length)];
+        peer.read_exact(&mut query).await.unwrap();
+        fixture.replace_session();
+        query[2..4].copy_from_slice(&[0x81, 0x80]);
+        peer.write_u16(length).await.unwrap();
+        peer.write_all(&query).await.unwrap();
+    };
+    let (result, ()) = tokio::join!(fixture.try_query(), respond);
+    assert_eq!(result, Err(DialError::Closed));
+    assert_eq!(fixture.proxy.dns_active.available_permits(), 1);
+    fixture.query().await;
+    assert_eq!(fixture.peer.classes.lock().unwrap().len(), 2);
+    fixture.released();
+    fixture.shutdown().await;
 }
 
 #[tokio::test]
