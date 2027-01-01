@@ -68,7 +68,7 @@ fn main() {
     for path in [
         "openvpn3-3.11.8",
         "mbedtls-3.6.8",
-        "asio-1.30.2",
+        "asio-1.38.2",
         "lz4-1.12.0",
         "xxhash-0.8.4",
     ] {

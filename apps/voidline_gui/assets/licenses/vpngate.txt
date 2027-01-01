@@ -1021,9 +1021,9 @@ Public License instead of this License.
  * SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-or-later
  */
 
-asio 1.30.2 (BSL-1.0)
-Source: https://codeload.github.com/chriskohlhoff/asio/tar.gz/asio-1-30-2
-Archive SHA-256: 755bd7f85a4b269c67ae0ea254907c078d408cce8e1a352ad2ed664d233780e8
+asio 1.38.2 (BSL-1.0)
+Source: https://codeload.github.com/chriskohlhoff/asio/tar.gz/asio-1-38-2
+Archive SHA-256: 9f2648fa483e58a6bf848d970ee0ea650ca19ed7769dfa520ed4f7b8d27af1db
 
 --- asio/LICENSE_1_0.txt ---
 Boost Software License - Version 1.0 - August 17th, 2003

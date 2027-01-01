@@ -52,11 +52,11 @@
   },
   {
     "name": "asio",
-    "directory": "third_party/asio-1.30.2",
-    "url": "https://codeload.github.com/chriskohlhoff/asio/tar.gz/asio-1-30-2",
-    "sha256": "755bd7f85a4b269c67ae0ea254907c078d408cce8e1a352ad2ed664d233780e8",
-    "files": 625,
-    "version": "1.30.2",
+    "directory": "third_party/asio-1.38.2",
+    "url": "https://codeload.github.com/chriskohlhoff/asio/tar.gz/asio-1-38-2",
+    "sha256": "9f2648fa483e58a6bf848d970ee0ea650ca19ed7769dfa520ed4f7b8d27af1db",
+    "files": 607,
+    "version": "1.38.2",
     "license": "BSL-1.0",
     "patches": []
   },

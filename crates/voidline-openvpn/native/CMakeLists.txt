@@ -34,7 +34,7 @@ add_library(voidline_openvpn STATIC
     "${VENDOR}/lz4-1.12.0/lib/lz4.c"
     "${VENDOR}/xxhash-0.8.4/xxhash.c")
 target_include_directories(voidline_openvpn PRIVATE
-    "${CMAKE_CURRENT_SOURCE_DIR}/compat" "${CORE}" "${VENDOR}/asio-1.30.2/asio/include"
+    "${CMAKE_CURRENT_SOURCE_DIR}/compat" "${CORE}" "${VENDOR}/asio-1.38.2/asio/include"
     "${VENDOR}/lz4-1.12.0/lib" "${VENDOR}/xxhash-0.8.4")
 target_compile_definitions(voidline_openvpn PRIVATE
     ASIO_STANDALONE USE_ASIO USE_MBEDTLS HAVE_LZ4
