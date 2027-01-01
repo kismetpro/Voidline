@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import importlib.util
+import ssl
 import unittest
 from types import SimpleNamespace
 from unittest import mock
 
 _HAVE_HTTPX = importlib.util.find_spec("httpx") is not None
+_HAVE_SOCKS = importlib.util.find_spec("python_socks") is not None
 if _HAVE_HTTPX:
     import httpx
 
@@ -108,6 +110,8 @@ class ProtonTransportSecurityTests(unittest.TestCase):
             "http://127.0.0.1",
             "http://name:private-secret@127.0.0.1:8080",
             "socks5://127.0.0.1:1080",
+            "socks5h://127.0.0.1:0",
+            "socks5h://user@127.0.0.1:1080",
             "http://127.0.0.1:8080/path?private-secret",
         ):
             with (
@@ -183,7 +187,7 @@ class ProtonTransportSecurityTests(unittest.TestCase):
         self.assertEqual(str(raised.exception), "invalid_json_response")
 
     def test_tls_proxy_and_environment_policy_reaches_http_client(self):
-        proxy = "socks5h://127.0.0.1:1080"
+        proxy = "https://127.0.0.1:8080"
         with mock.patch.object(transport.httpx, "Client") as client:
             transport.Transport(app_version="external-vpn@0.1.0", direct=False, proxy=proxy)
         options = client.call_args.kwargs
@@ -191,6 +195,63 @@ class ProtonTransportSecurityTests(unittest.TestCase):
         self.assertTrue(options["verify"])
         self.assertFalse(options["trust_env"])
         self.assertFalse(options["follow_redirects"])
+
+    def socks_adapter(self):
+        adapter = transport.Transport(
+            app_version="external-vpn@0.1.0", direct=False, proxy="socks5h://[::1]:1080"
+        )
+        self.addCleanup(adapter.close)
+        return adapter
+
+    @unittest.skipUnless(_HAVE_SOCKS, "install the PoC's locked SOCKS dependency")
+    def test_socks_sends_hostname_then_verifies_destination_tls(self):
+        sock = mock.Mock()
+        sock.recv.side_effect = [b"\x05\x00", b"\x05\x00\x00", b"\x01", bytes(6)]
+        with (
+            mock.patch("socket.create_connection", return_value=sock) as dial,
+            mock.patch("socket.getaddrinfo", side_effect=AssertionError("unexpected DNS")),
+            mock.patch.object(
+                ssl.SSLContext, "wrap_socket", autospec=True, side_effect=ssl.SSLError("private")
+            ) as tls,
+            self.assertRaises(transport.PocError) as raised,
+        ):
+            self.socks_adapter().request("GET", "/vpn/v1/example")
+        self.assertEqual(str(raised.exception), "transport_failed")
+        dial.assert_called_once_with(("::1", 1080), 10.0, source_address=None)
+        host = b"vpn-api.proton.me"
+        connect = b"\x05\x01\x00\x03" + bytes([len(host)]) + host + b"\x01\xbb"
+        self.assertEqual(
+            sock.sendall.call_args_list, [mock.call(b"\x05\x01\x00"), mock.call(connect)]
+        )
+        context = tls.call_args.args[0]
+        self.assertEqual(context.verify_mode, ssl.CERT_REQUIRED)
+        self.assertTrue(context.check_hostname)
+        self.assertEqual(tls.call_args.kwargs["server_hostname"], host.decode())
+        sock.close.assert_called_once()
+
+    @unittest.skipUnless(_HAVE_SOCKS, "install the PoC's locked SOCKS dependency")
+    def test_socks_errors_are_sanitized_without_direct_retry(self):
+        for dial_error, reply, category in (
+            (TimeoutError("private"), None, "network_timeout"),
+            (ConnectionRefusedError("private"), None, "transport_failed"),
+            (None, TimeoutError("private"), "network_timeout"),
+            (None, b"\x05\xff", "transport_failed"),
+            (None, b"", "transport_failed"),
+        ):
+            sock = mock.Mock()
+            sock.recv.side_effect = [reply]
+            with (
+                self.subTest(category=category, reply=reply),
+                mock.patch(
+                    "socket.create_connection", side_effect=dial_error, return_value=sock
+                ) as dial,
+                self.assertRaises(transport.PocError) as raised,
+            ):
+                self.socks_adapter().request("GET", "/vpn/v1/example")
+            self.assertEqual(str(raised.exception), category)
+            dial.assert_called_once_with(("::1", 1080), 10.0, source_address=None)
+            if dial_error is None:
+                sock.close.assert_called_once()
 
     def test_proxy_connection_failure_has_no_direct_retry(self):
         attempts = []
