@@ -113,7 +113,7 @@ enum PumpEvent {
     Sent(Result<(), TransportError>),
     Read(io::Result<usize>),
     Received(Result<Bytes, TransportError>),
-    Written(io::Result<()>),
+    Written(io::Result<usize>),
 }
 
 /// Run until cancellation (Ok) or the first device/transport failure (Err).
@@ -126,7 +126,7 @@ pub(crate) async fn run_pump<T: PumpTransport, F: TunFraming>(
 ) -> io::Result<()> {
     let mut inbound = vec![0u8; F::MAX_FRAME];
     let mut upload = std::pin::pin!(None);
-    let mut outbound: Option<Bytes> = None;
+    let mut download = std::pin::pin!(None);
     let mut stage = TunReadStage::new();
     let after_write = if F::WRITE_QUEUES_REPLIES {
         ReadPath::Immediate
@@ -134,6 +134,7 @@ pub(crate) async fn run_pump<T: PumpTransport, F: TunFraming>(
         ReadPath::Ready
     };
     loop {
+        let mut outbound = None;
         let mut completed_write = None;
         // Admit staged uploads one ordered batch at a time. Reading does not
         // wait for this admission, so the device queue keeps draining.
@@ -151,8 +152,8 @@ pub(crate) async fn run_pump<T: PumpTransport, F: TunFraming>(
                 tokio::select! {
                     result = wait_pending(upload.as_mut()) => PumpEvent::Sent(result),
                     result = read_frame(device, &mut inbound), if can_read => PumpEvent::Read(result),
-                    result = transport.receive(), if outbound.is_none() => PumpEvent::Received(result),
-                    result = write_packet(device, &framing, outbound.as_deref()), if outbound.is_some() => PumpEvent::Written(result),
+                    result = transport.receive(), if download.is_none() => PumpEvent::Received(result),
+                    result = wait_pending(download.as_mut()) => PumpEvent::Written(result),
                 }
             } => event,
         };
@@ -179,8 +180,8 @@ pub(crate) async fn run_pump<T: PumpTransport, F: TunFraming>(
                 outbound = Some(result.map_err(io::Error::other)?);
             }
             PumpEvent::Written(result) => {
-                result?;
-                completed_write = outbound.take().map(|packet| packet.len());
+                download.set(None);
+                completed_write = Some(result?);
                 fill_from_device(
                     &mut stage,
                     device,
@@ -191,10 +192,16 @@ pub(crate) async fn run_pump<T: PumpTransport, F: TunFraming>(
                 )?;
             }
         }
+        // An upload wakeup must not restart a sleeping Darwin ENOBUFS retry
+        // or re-encode a packet still waiting for device writability.
+        if download.is_some() {
+            continue;
+        }
         let mut batch = ReadyBatch::new();
         if let Some(bytes) = completed_write {
             batch.completed(bytes);
         }
+        let mut delay_retry = false;
         let drained = drain_ready_packets(
             &mut outbound,
             &mut batch,
@@ -205,6 +212,7 @@ pub(crate) async fn run_pump<T: PumpTransport, F: TunFraming>(
                 let written = match try_write_frame(device, &frame) {
                     // Keep the packet for the awaited write and its retry delay.
                     Err(error) if framing.retry_write(&error) => {
+                        delay_retry = true;
                         Err(io::ErrorKind::WouldBlock.into())
                     }
                     result => result,
@@ -228,6 +236,9 @@ pub(crate) async fn run_pump<T: PumpTransport, F: TunFraming>(
             Ok(_) => {}
             Err(ReadyDrainError::Receive(error)) => return Err(io::Error::other(error)),
             Err(ReadyDrainError::Write(error)) => return Err(error),
+        }
+        if let Some(packet) = outbound {
+            download.set(Some(write_packet(device, &framing, packet, delay_retry)));
         }
     }
 }
@@ -356,16 +367,20 @@ fn try_write_frame(device: &AsyncFd<OwnedFd>, frame: &[u8]) -> io::Result<()> {
     })
 }
 
+const WRITE_RETRY_DELAY: std::time::Duration = std::time::Duration::from_millis(1);
+
 async fn write_packet<F: TunFraming>(
     device: &AsyncFd<OwnedFd>,
     framing: &F,
-    packet: Option<&[u8]>,
-) -> io::Result<()> {
-    let Some(packet) = packet else {
-        return std::future::pending().await;
-    };
-    let frame = framing.encode(packet)?;
-    write_frame(device, framing, &frame).await
+    packet: Bytes,
+    delay_retry: bool,
+) -> io::Result<usize> {
+    if delay_retry {
+        tokio::time::sleep(WRITE_RETRY_DELAY).await;
+    }
+    let frame = framing.encode(&packet)?;
+    write_frame(device, framing, &frame).await?;
+    Ok(packet.len())
 }
 
 pub(crate) async fn write_frame<F: TunFraming>(
@@ -378,7 +393,7 @@ pub(crate) async fn write_frame<F: TunFraming>(
         match ready.try_io(|descriptor| write_once(descriptor.get_ref(), frame)) {
             Ok(Err(error)) if framing.retry_write(&error) => {
                 // Dropping this future on cancellation still closes the pump.
-                tokio::time::sleep(std::time::Duration::from_millis(1)).await;
+                tokio::time::sleep(WRITE_RETRY_DELAY).await;
             }
             Ok(value) => return value,
             Err(_) => continue,
@@ -803,6 +818,83 @@ mod tests {
             .unwrap();
         drop(uploaded);
         assert!(peer.send(&[0]).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn uploads_do_not_restart_a_blocked_device_write() {
+        struct CountEncodes(Arc<AtomicUsize>);
+        impl TunFraming for CountEncodes {
+            const MAX_FRAME: usize = RawFraming::MAX_FRAME;
+            const WRITE_QUEUES_REPLIES: bool = false;
+
+            fn decode<'a>(&self, frame: &'a [u8]) -> io::Result<&'a [u8]> {
+                Ok(frame)
+            }
+
+            fn encode<'a>(&self, packet: &'a [u8]) -> io::Result<Cow<'a, [u8]>> {
+                self.0.fetch_add(1, Ordering::SeqCst);
+                Ok(Cow::Borrowed(packet))
+            }
+
+            fn retry_write(&self, error: &io::Error) -> bool {
+                DarwinFraming.retry_write(error)
+            }
+        }
+
+        let (fd, peer) = burst_pair();
+        let filler = [0; 1024];
+        let mut queued = 0;
+        loop {
+            match fd.send(&filler) {
+                Ok(_) => queued += 1,
+                Err(error) if error.kind() == io::ErrorKind::WouldBlock => break,
+                Err(error) if DarwinFraming.retry_write(&error) => break,
+                Err(error) => panic!("{error}"),
+            }
+        }
+        let peer = tokio::net::UnixDatagram::from_std(peer).unwrap();
+        // SAFETY: uniquely owned nonblocking test socket.
+        let device = unsafe { AsyncFd::register(OwnedFd::from(fd)) }.unwrap();
+        let (upload, mut uploaded) = mpsc::channel(1);
+        let (download, receive) = mpsc::channel(2);
+        let queue = Queue {
+            upload,
+            download: receive,
+            batches: Arc::default(),
+        };
+        let encodes = Arc::new(AtomicUsize::new(0));
+        let framing = CountEncodes(encodes.clone());
+        let cancel = CancellationToken::new();
+        let task_cancel = cancel.clone();
+        let task =
+            tokio::spawn(async move { run_pump(queue, &device, framing, &task_cancel).await });
+        timeout(Duration::from_secs(2), async {
+            for id in 1..=2 {
+                download.send(Bytes::from(ipv4(id, 1024))).await.unwrap();
+            }
+            while encodes.load(Ordering::SeqCst) == 0 {
+                tokio::task::yield_now().await;
+            }
+            for id in 0..8 {
+                peer.send(&ipv4(id, 20)).await.unwrap();
+                assert_eq!(uploaded.recv().await.unwrap()[4], id);
+            }
+            // One immediate attempt and at most one encoding for the pending write.
+            assert!(encodes.load(Ordering::SeqCst) <= 2);
+            let mut frame = [0; 1024];
+            for _ in 0..queued {
+                peer.recv(&mut frame).await.unwrap();
+                assert_eq!(frame, filler);
+            }
+            for id in 1..=2 {
+                assert_eq!(peer.recv(&mut frame).await.unwrap(), frame.len());
+                assert_eq!(frame[4], id);
+            }
+        })
+        .await
+        .unwrap();
+        cancel.cancel();
+        task.await.unwrap().unwrap();
     }
 
     #[tokio::test]
