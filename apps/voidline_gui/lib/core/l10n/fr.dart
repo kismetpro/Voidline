@@ -406,7 +406,7 @@ const Map<String, String> kFrCatalog = <String, String>{
   'clear_all_data_help':
       'Déconnecte et supprime définitivement de cet appareil tous les comptes, informations de connexion WARP, paramètres, caches et diagnostics.',
   'clear_all_data_confirm':
-      'Cette action est irréversible. Voidline se déconnectera, supprimera tous les comptes et informations de connexion, puis reviendra à la configuration initiale.',
+      'Cette action est irréversible. Voidline se déconnectera et supprimera tous les comptes et identifiants.',
   'clear_all_data_complete':
       'Toutes les données locales Voidline ont été effacées.',
   'unofficial':
@@ -421,7 +421,7 @@ const Map<String, String> kFrCatalog = <String, String>{
       'Voidline a besoin d’une autorisation pour faire passer le trafic des applications par le VPN. Selon le mode choisi, il configure aussi le DNS, les routes réseau, la protection du pare-feu ou le proxy système.',
   'terms_title': 'Conditions Cloudflare',
   'terms_body':
-      'Voidline est un client indépendant. L’utilisation de WARP personnel ou de l’inscription expérimentale Zero Trust reste soumise aux conditions et à la politique de confidentialité de Cloudflare.',
+      'Au premier démarrage, Voidline crée automatiquement un compte WARP gratuit si aucun compte n’existe. Voidline est un client indépendant. L’utilisation de WARP personnel ou de l’inscription expérimentale Zero Trust reste soumise aux conditions et à la politique de confidentialité de Cloudflare.',
   'terms_accept': 'Je comprends et j’accepte ces conditions.',
   'identity_title': 'Configurer un compte WARP personnel',
   'register_new': 'Créer un compte WARP gratuit',

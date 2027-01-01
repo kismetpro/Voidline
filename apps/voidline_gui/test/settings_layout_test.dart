@@ -687,10 +687,7 @@ void main() {
       tester.getTopLeft(details).dx,
       tester.getTopLeft(find.byType(ExpansionTile)).dx,
     );
-    expect(
-      tester.getTopLeft(details).dx,
-      tester.getTopLeft(find.text(app.strings.get('unofficial'))).dx,
-    );
+    expect(find.text(app.strings.get('unofficial')), findsNothing);
   });
 
   testWidgets('Bypass apply bar lines up with the form column', (tester) async {

@@ -343,7 +343,8 @@ const Map<String, String> kZhCnCatalog = <String, String>{
   'license': '许可证',
   'clear_all_data': '清除全部数据',
   'clear_all_data_help': '断开连接，并从此设备永久删除所有账号、WARP 登录信息、设置、缓存和诊断记录。',
-  'clear_all_data_confirm': '此操作无法撤销。Voidline 会断开连接，删除全部账号及登录信息，然后返回首次设置。',
+  'clear_all_data_confirm':
+      '此操作无法撤销。Voidline 会断开连接，删除全部账号及登录信息。',
   'clear_all_data_complete': '已清除全部本地 Voidline 数据。',
   'unofficial':
       '兼容 Cloudflare® WARP® 服务的非官方客户端。Voidline 与 Cloudflare, Inc. 无隶属、赞助或背书关系。',
@@ -357,7 +358,7 @@ const Map<String, String> kZhCnCatalog = <String, String>{
       'Voidline 需要系统权限才能让应用通过 VPN 联网。根据连接模式，还会设置 DNS、网络路由、防火墙保护或系统代理。',
   'terms_title': 'Cloudflare 条款',
   'terms_body':
-      'Voidline 是独立客户端。使用个人版 WARP 或实验性 Zero Trust 注册，仍须遵守 Cloudflare 的条款和隐私政策。',
+      '首次打开且没有可用账号时，Voidline 会自动注册免费 WARP 账号。 Voidline 是独立客户端。使用个人版 WARP 或实验性 Zero Trust 注册，仍须遵守 Cloudflare 的条款和隐私政策。',
   'terms_accept': '我理解并接受这些条件。',
   'identity_title': '设置个人 WARP 账号',
   'register_new': '创建免费 WARP 账号',

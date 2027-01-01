@@ -344,7 +344,8 @@ const Map<String, String> kZhTwCatalog = <String, String>{
   'license': '授權',
   'clear_all_data': '清除所有資料',
   'clear_all_data_help': '中斷連線，並永久刪除此裝置上的所有帳號、WARP 登入資訊、設定、快取和診斷資料。',
-  'clear_all_data_confirm': '此操作無法復原。連線將中斷，所有帳號和登入資訊將刪除，並返回初始設定畫面。',
+  'clear_all_data_confirm':
+      '此操作無法復原。Voidline 將中斷連線並刪除所有帳號和登入資訊。',
   'clear_all_data_complete': '已清除所有本機 Voidline 資料。',
   'unofficial':
       '相容於 Cloudflare® WARP® 服務的非官方用戶端。Voidline 與 Cloudflare, Inc. 無隸屬、贊助或背書關係。',
@@ -358,7 +359,7 @@ const Map<String, String> kZhTwCatalog = <String, String>{
       '需要系統權限才能透過 VPN 傳輸應用程式流量。依選取的模式，也可能變更 DNS、網路路由、防火牆或系統代理設定。',
   'terms_title': 'Cloudflare 條款',
   'terms_body':
-      'Voidline 是獨立用戶端。使用個人版 WARP 或實驗性 Zero Trust 註冊時，仍須遵守 Cloudflare 的條款與隱私權政策。',
+      '首次開啟且沒有帳號時，Voidline 會自動註冊免費 WARP 帳號。 Voidline 是獨立用戶端。使用個人版 WARP 或實驗性 Zero Trust 註冊時，仍須遵守 Cloudflare 的條款與隱私權政策。',
   'terms_accept': '我了解並接受這些條件。',
   'identity_title': '設定個人 WARP 帳號',
   'register_new': '建立免費 WARP 帳號',

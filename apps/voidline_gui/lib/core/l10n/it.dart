@@ -404,7 +404,7 @@ const Map<String, String> kItCatalog = <String, String>{
   'clear_all_data_help':
       'Disconnette ed elimina definitivamente dal dispositivo tutti gli account, dati di accesso WARP, impostazioni, cache e registri diagnostici.',
   'clear_all_data_confirm':
-      'L’operazione è irreversibile. Voidline si disconnetterà, eliminerà tutti gli account e i dati di accesso e tornerà alla configurazione iniziale.',
+      'L’operazione è irreversibile. Voidline si disconnetterà ed eliminerà tutti gli account e i dati di accesso.',
   'clear_all_data_complete':
       'Tutti i dati locali di Voidline sono stati cancellati.',
   'unofficial':
@@ -419,7 +419,7 @@ const Map<String, String> kItCatalog = <String, String>{
       'Voidline richiede il permesso di instradare il traffico delle app nella VPN. In base alla modalità, imposta anche DNS, percorsi di rete, protezione firewall o proxy di sistema.',
   'terms_title': 'Termini Cloudflare',
   'terms_body':
-      'Voidline è un client indipendente. L’uso di WARP personale o della registrazione sperimentale Zero Trust resta soggetto ai termini e all’informativa sulla privacy di Cloudflare.',
+      'Al primo avvio, se non esistono account, Voidline registra automaticamente un account WARP gratuito. Voidline è un client indipendente. L’uso di WARP personale o della registrazione sperimentale Zero Trust resta soggetto ai termini e all’informativa sulla privacy di Cloudflare.',
   'terms_accept': 'Ho compreso e accetto queste condizioni.',
   'identity_title': 'Configura account WARP personale',
   'register_new': 'Crea account WARP gratuito',

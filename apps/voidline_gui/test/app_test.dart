@@ -13,7 +13,6 @@ import 'package:voidline/core/diagnostics_strings.dart';
 import 'package:voidline/core/l10n/catalogs.dart';
 import 'package:voidline/models/app_models.dart';
 import 'package:voidline/models/diagnostics_models.dart';
-import 'package:voidline/screens/about_screen.dart';
 import 'package:voidline/screens/advanced_settings_screen.dart';
 import 'package:voidline/screens/diagnostics_screen.dart';
 import 'package:voidline/screens/geo_direct_settings_screen.dart';
@@ -3860,12 +3859,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('home-settings')));
     await tester.pumpAndSettle();
-    // Clearing all data is an application action, kept in About.
-    final about = find.byKey(const ValueKey('settings-about'));
-    await tester.ensureVisible(about);
-    await tester.pumpAndSettle();
-    await tester.tap(about);
-    await tester.pumpAndSettle();
+    await _openSettingsRowByKey(tester, 'settings-category-application');
 
     final clearButton = find.widgetWithText(OutlinedButton, 'Clear all data');
     await tester.ensureVisible(clearButton);
@@ -3875,12 +3869,13 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Clear all data'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(AboutScreen), findsNothing);
+    expect(find.byType(ClearDataPanel), findsNothing);
+    expect(find.byKey(const ValueKey('home-settings')), findsOneWidget);
     expect(find.byType(ShellScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('failed data clearing stays on About and shows the error', (
+  testWidgets('failed data clearing stays on General and shows the error', (
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;
@@ -3898,12 +3893,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('home-settings')));
     await tester.pumpAndSettle();
-    // Clearing all data is an application action, kept in About.
-    final about = find.byKey(const ValueKey('settings-about'));
-    await tester.ensureVisible(about);
-    await tester.pumpAndSettle();
-    await tester.tap(about);
-    await tester.pumpAndSettle();
+    await _openSettingsRowByKey(tester, 'settings-category-application');
 
     final clearButton = find.widgetWithText(OutlinedButton, 'Clear all data');
     await tester.ensureVisible(clearButton);
@@ -3913,7 +3903,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Clear all data'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(AboutScreen), findsOneWidget);
+    expect(find.byType(ClearDataPanel), findsOneWidget);
     expect(
       find.descendant(
         of: find.byType(ClearDataPanel),

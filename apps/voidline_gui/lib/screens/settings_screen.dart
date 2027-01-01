@@ -3,11 +3,13 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/legal_links.dart';
 import '../models/app_models.dart';
 import '../models/network_settings.dart';
 import '../state/app_controller.dart';
 import '../ui/components.dart';
 import '../ui/voidline_theme.dart';
+import '../widgets/clear_data_panel.dart';
 import '../widgets/controller_selector.dart';
 import '../widgets/desktop_shortcuts.dart';
 import '../widgets/linux_service_section.dart';
@@ -466,6 +468,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ContentList(children: [
                 for (final (_, row) in options[category]!) row,
               ]),
+              if (category == SettingsCategory.application) ...[
+                const SizedBox(height: VoidlineSpace.l),
+                ClearDataPanel(controller: controller),
+              ],
             ],
           ),
         ),
@@ -477,7 +483,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     // are initiated while the user is browsing categories.
     (String, Widget) category(SettingsCategory target) {
       final title = strings.get(target.label);
-      final labels = options[target]!.map((item) => item.$1).join(' ');
+      final labels = [
+        for (final (label, _) in options[target]!) label,
+        if (target == SettingsCategory.application)
+          strings.get('clear_all_data'),
+      ].join(' ');
       return (
         '$title $labels',
         LinkRow(
@@ -629,6 +639,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
         category(SettingsCategory.application),
         category(SettingsCategory.appearance),
         category(SettingsCategory.updates),
+        setting(
+          ['terms_title', for (final (key, _) in kCloudflareLegalLinks) key],
+          LinkRow(
+            key: const ValueKey('settings-cloudflare-terms'),
+            icon: LucideIcons.fileText,
+            title: strings.get('terms_title'),
+            onTap: () =>
+                _open(context, CloudflareTermsScreen(controller: controller)),
+          ),
+        ),
         link(
           LinkRow(
             key: const ValueKey('settings-about'),

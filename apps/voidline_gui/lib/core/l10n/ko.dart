@@ -367,7 +367,7 @@ const Map<String, String> kKoCatalog = <String, String>{
   'clear_all_data_help':
       '연결을 끊고 이 기기의 모든 계정, WARP 로그인 정보, 설정, 캐시와 진단 기록을 영구 삭제합니다.',
   'clear_all_data_confirm':
-      '되돌릴 수 없습니다. Voidline는 연결을 끊고 저장된 모든 계정과 로그인 정보를 삭제한 뒤 초기 설정으로 돌아갑니다.',
+      '되돌릴 수 없습니다. Voidline은 연결을 끊고 저장된 모든 계정과 로그인 정보를 삭제합니다.',
   'clear_all_data_complete': '로컬 Voidline 데이터를 모두 지웠습니다.',
   'unofficial':
       'Cloudflare® WARP® 서비스와 호환되는 비공식 클라이언트입니다. Voidline는 Cloudflare, Inc.와 제휴하지 않으며 해당 회사의 후원이나 보증을 받지 않습니다.',
@@ -381,7 +381,7 @@ const Map<String, String> kKoCatalog = <String, String>{
       '앱 트래픽을 VPN으로 전달하려면 시스템 권한이 필요합니다. 연결 모드에 따라 DNS, 네트워크 경로, 방화벽 보호 또는 시스템 프록시도 설정합니다.',
   'terms_title': 'Cloudflare 약관',
   'terms_body':
-      'Voidline는 독립 클라이언트입니다. 개인용 WARP 또는 실험적 Zero Trust 등록을 사용할 때는 Cloudflare의 약관과 개인정보 처리방침이 계속 적용됩니다.',
+      '처음 실행할 때 계정이 없으면 Voidline이 무료 WARP 계정을 자동으로 등록합니다. Voidline는 독립 클라이언트입니다. 개인용 WARP 또는 실험적 Zero Trust 등록을 사용할 때는 Cloudflare의 약관과 개인정보 처리방침이 계속 적용됩니다.',
   'terms_accept': '이 조건을 이해하고 동의합니다.',
   'identity_title': '개인 WARP 계정 설정',
   'register_new': '무료 WARP 계정 만들기',

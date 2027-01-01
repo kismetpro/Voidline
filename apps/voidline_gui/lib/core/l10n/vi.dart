@@ -390,7 +390,7 @@ const Map<String, String> kViCatalog = <String, String>{
   'clear_all_data_help':
       'Ngắt kết nối và xóa vĩnh viễn mọi tài khoản, thông tin đăng nhập WARP, cài đặt, bộ nhớ đệm và dữ liệu chẩn đoán trên thiết bị này.',
   'clear_all_data_confirm':
-      'Không thể hoàn tác thao tác này. Kết nối sẽ bị ngắt, mọi tài khoản và thông tin đăng nhập sẽ bị xóa, ứng dụng sẽ quay về bước thiết lập ban đầu.',
+      'Không thể hoàn tác thao tác này. Voidline sẽ ngắt kết nối và xóa mọi tài khoản cũng như thông tin đăng nhập.',
   'clear_all_data_complete': 'Đã xóa toàn bộ dữ liệu Voidline cục bộ.',
   'unofficial':
       'Ứng dụng không chính thức tương thích với dịch vụ Cloudflare® WARP®. Không liên kết, được tài trợ hay được xác nhận bởi Cloudflare, Inc.',
@@ -404,7 +404,7 @@ const Map<String, String> kViCatalog = <String, String>{
       'Cần có quyền hệ thống để truyền dữ liệu của ứng dụng qua VPN. Tùy chế độ đã chọn, DNS, tuyến mạng, tường lửa hoặc proxy hệ thống cũng có thể được thay đổi.',
   'terms_title': 'Điều khoản Cloudflare',
   'terms_body':
-      'Voidline là ứng dụng độc lập. Việc dùng WARP cá nhân hoặc đăng ký Zero Trust thử nghiệm vẫn tuân theo điều khoản và chính sách quyền riêng tư của Cloudflare.',
+      'Khi khởi chạy lần đầu, Voidline tự động đăng ký tài khoản WARP miễn phí nếu chưa có tài khoản. Voidline là ứng dụng độc lập. Việc dùng WARP cá nhân hoặc đăng ký Zero Trust thử nghiệm vẫn tuân theo điều khoản và chính sách quyền riêng tư của Cloudflare.',
   'terms_accept': 'Tôi hiểu và chấp nhận các điều kiện này.',
   'identity_title': 'Thiết lập tài khoản WARP cá nhân',
   'register_new': 'Tạo tài khoản WARP miễn phí',

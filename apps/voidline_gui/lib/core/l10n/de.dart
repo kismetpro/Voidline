@@ -403,7 +403,7 @@ const Map<String, String> kDeCatalog = <String, String>{
   'clear_all_data_help':
       'Trennt die Verbindung und löscht alle Konten, WARP-Anmeldedaten, Einstellungen, Caches und Diagnosedaten dauerhaft von diesem Gerät.',
   'clear_all_data_confirm':
-      'Das lässt sich nicht rückgängig machen. Voidline trennt die Verbindung, löscht alle Konten samt Anmeldedaten und kehrt zur Ersteinrichtung zurück.',
+      'Dies lässt sich nicht rückgängig machen. Voidline trennt die Verbindung und löscht alle Konten samt Anmeldedaten.',
   'clear_all_data_complete': 'Alle lokalen Voidline-Daten wurden gelöscht.',
   'unofficial':
       'Inoffizieller Client, kompatibel mit den Diensten von Cloudflare® WARP®. Nicht mit Cloudflare, Inc. verbunden und nicht von diesem Unternehmen gesponsert oder empfohlen.',
@@ -417,7 +417,7 @@ const Map<String, String> kDeCatalog = <String, String>{
       'Voidline benötigt die Erlaubnis, App-Datenverkehr durch das VPN zu leiten. Je nach Modus werden auch DNS, Netzwerkrouten, Firewall-Schutz oder Systemproxy eingerichtet.',
   'terms_title': 'Cloudflare-Bedingungen',
   'terms_body':
-      'Voidline ist ein unabhängiger Client. Für die Nutzung von persönlichem WARP oder der experimentellen Zero-Trust-Registrierung gelten weiterhin die Bedingungen und die Datenschutzrichtlinie von Cloudflare.',
+      'Beim ersten Start registriert Voidline automatisch ein kostenloses WARP-Konto, falls keines vorhanden ist. Voidline ist ein unabhängiger Client. Für die Nutzung von persönlichem WARP oder der experimentellen Zero-Trust-Registrierung gelten weiterhin die Bedingungen und die Datenschutzrichtlinie von Cloudflare.',
   'terms_accept': 'Ich verstehe und akzeptiere diese Bedingungen.',
   'identity_title': 'Persönliches WARP-Konto einrichten',
   'register_new': 'Kostenloses WARP-Konto erstellen',

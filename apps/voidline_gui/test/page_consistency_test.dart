@@ -317,7 +317,7 @@ void main() {
     }
   });
 
-  testWidgets('Settings opens About with legal documents and licenses', (
+  testWidgets('Settings separates Cloudflare documents from Voidline licenses', (
     tester,
   ) async {
     final app = await pumpWorkflow(
@@ -325,6 +325,24 @@ void main() {
       WorkflowEngine(),
       section: AppSection.settings,
     );
+    final terms = find.byKey(const ValueKey('settings-cloudflare-terms'));
+    await tester.ensureVisible(terms);
+    await tester.pumpAndSettle();
+    await tester.tap(terms);
+    await tester.pumpAndSettle();
+    expect(find.byType(CloudflareTermsScreen), findsOneWidget);
+    expect(find.text(app.strings.get('unofficial')), findsOneWidget);
+    expect(find.text(app.strings.get('trademark_attribution')), findsOneWidget);
+    for (final key in [
+      'terms-onboarding_application_terms',
+      'terms-onboarding_personal_privacy',
+      'terms-onboarding_zero_trust_privacy',
+    ]) {
+      final link = tester.widget<LinkRow>(find.byKey(ValueKey(key)));
+      expect(link.external, isTrue);
+      expect(link.onTap, isNotNull);
+    }
+    await backToCategories(tester);
     final about = find.byKey(const ValueKey('settings-about'));
     await tester.ensureVisible(about);
     await tester.pumpAndSettle();
@@ -333,12 +351,9 @@ void main() {
     expect(find.byType(AboutScreen), findsOneWidget);
     expect(find.text('About Voidline'), findsWidgets);
     expect(find.text(app.strings.get('app_version')), findsOneWidget);
-    expect(find.text(app.strings.get('unofficial')), findsOneWidget);
-    expect(find.text(app.strings.get('trademark_attribution')), findsOneWidget);
+    expect(find.textContaining('Cloudflare'), findsNothing);
+    expect(find.text(app.strings.get('clear_all_data')), findsNothing);
     for (final key in [
-      'about-onboarding_application_terms',
-      'about-onboarding_personal_privacy',
-      'about-onboarding_zero_trust_privacy',
       'about-telegram',
       'about-source-code',
       'about-licenses',

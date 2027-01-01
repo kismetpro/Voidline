@@ -391,7 +391,7 @@ const Map<String, String> kEnCatalog = <String, String>{
   'clear_all_data_help':
       'Disconnect and permanently delete all accounts, WARP login information, settings, caches and diagnostic records from this device.',
   'clear_all_data_confirm':
-      'This cannot be undone. Voidline will disconnect, delete all saved accounts and login information, then return to setup.',
+      'This cannot be undone. Voidline will disconnect and delete all saved accounts and login information.',
   'clear_all_data_complete': 'All local Voidline data was cleared.',
   'unofficial':
       'Unofficial client compatible with Cloudflare® WARP® services. Not affiliated with, sponsored by, or endorsed by Cloudflare, Inc.',
@@ -405,7 +405,7 @@ const Map<String, String> kEnCatalog = <String, String>{
       'Voidline needs permission to route app traffic through the VPN. Depending on the connection mode, it also sets DNS, network routes, firewall protection or the system proxy.',
   'terms_title': 'Cloudflare terms',
   'terms_body':
-      'Voidline is an independent client. Using personal WARP or experimental Zero Trust enrollment is still subject to Cloudflare’s terms and privacy policy.',
+      'On first launch, Voidline automatically registers a free WARP account if none exists. Voidline is an independent client. Using personal WARP or experimental Zero Trust enrollment is still subject to Cloudflare’s terms and privacy policy.',
   'terms_accept': 'I understand and accept these conditions.',
   'identity_title': 'Set up a personal WARP account',
   'register_new': 'Create a free WARP account',
