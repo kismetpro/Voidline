@@ -57,6 +57,10 @@ class PlatformShellBridge {
   }
 
   Future<Object?> _handleMethod(MethodCall call) async {
+    if (call.method == 'openAccounts') {
+      _controller.openAccounts();
+      return null;
+    }
     if (call.method == 'openSettings') {
       _controller.requestSettingsNavigation();
       return null;

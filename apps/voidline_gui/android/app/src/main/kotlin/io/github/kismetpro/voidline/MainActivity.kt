@@ -182,6 +182,7 @@ class MainActivity : FlutterFragmentActivity() {
     private var pendingUpdateRequest: AndroidUpdateInstaller.Request? = null
     private var pendingUpdateToken: Long? = null
     private var pendingLaunchTarget: String? = null
+    private var launchTargetReady = false
     private val zeroTrustCallbackSession = ZeroTrustCallbackSession()
     private val updateInstaller by lazy { AndroidUpdateInstaller(this) }
     private var eventSink: EventChannel.EventSink? = null
@@ -276,7 +277,10 @@ class MainActivity : FlutterFragmentActivity() {
                 clipboard.setPrimaryClip(clip)
             }
 
-            override fun consumeLaunchTarget(): String? = pendingLaunchTarget.also { pendingLaunchTarget = null }
+            override fun consumeLaunchTarget(): String? {
+                launchTargetReady = true
+                return pendingLaunchTarget.also { pendingLaunchTarget = null }
+            }
 
             override fun beginZeroTrustLogin(team: String): String = zeroTrustCallbackSession.begin(team)
 
@@ -463,7 +467,13 @@ class MainActivity : FlutterFragmentActivity() {
             }
 
             ACTION_SHORTCUT_PROFILES -> {
-                pendingLaunchTarget = "profiles"
+                // Flutter pulls the initial target once. Later singleTop
+                // deliveries must reach the already mounted shell directly.
+                if (launchTargetReady) {
+                    engineMethodChannel?.invokeMethod("openAccounts", null)
+                } else {
+                    pendingLaunchTarget = "profiles"
+                }
             }
         }
     }

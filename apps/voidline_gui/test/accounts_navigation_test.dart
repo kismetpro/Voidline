@@ -9,6 +9,7 @@ import 'package:voidline/screens/profiles_screen.dart';
 import 'package:voidline/screens/scenario_editor_screen.dart';
 import 'package:voidline/screens/settings_screen.dart';
 import 'package:voidline/services/engine_client.dart';
+import 'package:voidline/services/platform_shell_bridge.dart';
 import 'package:voidline/state/app_controller.dart';
 import 'package:voidline/widgets/tv_input_scope.dart';
 import 'package:voidline/widgets/voidline_dialog.dart';
@@ -222,6 +223,37 @@ void main() {
       expect(find.byType(AccountsPage), findsNothing);
       expect(scroll.position.pixels, before);
     },
+  );
+
+  testWidgets(
+    'a warm Android shortcut opens Accounts once in the current shell',
+    (tester) async {
+      final app = await _profiles(
+        tester,
+        SceneEngine(),
+        section: AppSection.home,
+        size: const Size(390, 844),
+      );
+      final bridge = PlatformShellBridge(app);
+      addTearDown(bridge.dispose);
+      final delivered = Completer<void>();
+      tester.binding.channelBuffers.push(
+        'io.github.kismetpro.voidline/engine',
+        const StandardMethodCodec().encodeMethodCall(
+          const MethodCall('openAccounts'),
+        ),
+        (_) => delivered.complete(),
+      );
+      await delivered.future;
+      await tester.pumpAndSettle();
+      expect(app.section, AppSection.settings);
+      expect(find.byType(AccountsPage), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(AccountsPage), findsNothing);
+      expect(app.pendingProfilesDestination, isNull);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
   );
 
   testWidgets('account launch target is consumed after the first Shell mount', (
