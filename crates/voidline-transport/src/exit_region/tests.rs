@@ -401,7 +401,9 @@ async fn manual_tor_stops_on_an_agent_handover_before_the_watch_catches_up() {
     );
     let cache = tempfile::tempdir().unwrap();
     let manual = tor_selection(Some("JP"), None).unwrap();
-    identity.bind_exit_region(&profile, cache.path(), Some(manual)).unwrap();
+    identity
+        .bind_exit_region(&profile, cache.path(), Some(manual))
+        .unwrap();
     let platform = Arc::new(Retired(AtomicUsize::new(0)));
     let result = connect(
         &profile,
@@ -410,7 +412,10 @@ async fn manual_tor_stops_on_an_agent_handover_before_the_watch_catches_up() {
         &ConnectionTelemetry::default(),
     )
     .await;
-    assert!(matches!(result, Err(TransportError::UnderlyingNetworkChanged)));
+    assert!(matches!(
+        result,
+        Err(TransportError::UnderlyingNetworkChanged)
+    ));
     assert_eq!(platform.0.load(Ordering::Relaxed), 1);
 }
 

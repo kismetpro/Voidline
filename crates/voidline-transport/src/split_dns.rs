@@ -1894,7 +1894,9 @@ pub async fn resolve_endpoint_preset_aaaa<S: SocketProtector + ?Sized>(
     let addresses = endpoint_dns_records(protector, &servers, host, port, 28, context)
         .await?
         .ok_or_else(|| "endpoint preset physical DNS lookup failed".to_owned())?;
-    Ok(crate::endpoint_preset::canonical_candidates(addresses, port))
+    Ok(crate::endpoint_preset::canonical_candidates(
+        addresses, port,
+    ))
 }
 
 fn endpoint_dns_servers<S: SocketProtector + ?Sized>(protector: &S) -> Vec<SocketAddr> {
@@ -1960,7 +1962,8 @@ async fn endpoint_dns_records<S: SocketProtector + ?Sized>(
             Err(reason) if reason == crate::socket::STALE_GENERATION_REASON => return Err(reason),
             Err(_) => continue,
         };
-        if response_is_truncated(&response) || validate_resolver_response(&wire, &response).is_err() {
+        if response_is_truncated(&response) || validate_resolver_response(&wire, &response).is_err()
+        {
             continue;
         }
         let addresses = response_hints(&response, &query)?
@@ -1991,10 +1994,15 @@ pub(crate) async fn resolve_endpoint_hostname_ips<S: SocketProtector + ?Sized>(
     if servers.is_empty() {
         return Err("endpoint subscription physical DNS servers unavailable".to_owned());
     }
-    let available = |ip| protector.endpoint_family_available(SocketAddr::new(ip, port)) != Some(false);
+    let available =
+        |ip| protector.endpoint_family_available(SocketAddr::new(ip, port)) != Some(false);
     let v4 = ip_policy != IpPolicy::Ipv6Only && available(Ipv4Addr::UNSPECIFIED.into());
     let v6 = ip_policy != IpPolicy::Ipv4Only && available(Ipv6Addr::UNSPECIFIED.into());
-    let budget = if v4 && v6 { DNS_TIMEOUT / 2 } else { DNS_TIMEOUT };
+    let budget = if v4 && v6 {
+        DNS_TIMEOUT / 2
+    } else {
+        DNS_TIMEOUT
+    };
     let context = DirectDnsQueryContext {
         network_generation: expected_generation,
         deadline: tokio::time::Instant::now() + budget,
@@ -2022,7 +2030,9 @@ pub(crate) async fn resolve_endpoint_hostname_ips<S: SocketProtector + ?Sized>(
 
 fn endpoint_dns_prepare_error(reason: String) -> String {
     match reason.as_str() {
-        crate::socket::STALE_GENERATION_REASON | crate::socket::ENDPOINT_UNREACHABLE_REASON => reason,
+        crate::socket::STALE_GENERATION_REASON | crate::socket::ENDPOINT_UNREACHABLE_REASON => {
+            reason
+        }
         _ if reason.starts_with("preset_dns_protection:") => reason,
         _ => format!("preset_dns_protection:{reason}"),
     }
@@ -4225,7 +4235,10 @@ pub(crate) mod tests {
         let (result, ()) = timeout(DNS_TIMEOUT, async { tokio::join!(resolve, answer) })
             .await
             .unwrap();
-        assert_eq!(result.unwrap(), ["162.159.193.9:443".parse::<SocketAddr>().unwrap()]);
+        assert_eq!(
+            result.unwrap(),
+            ["162.159.193.9:443".parse::<SocketAddr>().unwrap()]
+        );
         assert_eq!(active.load(Ordering::SeqCst), 0);
     }
 
@@ -4272,7 +4285,10 @@ pub(crate) mod tests {
         }
         let unreachable = Refusal(crate::socket::ENDPOINT_UNREACHABLE_REASON);
         let preset = resolve_endpoint_preset_aaaa(&unreachable, "edge.example.com", 443, 0).await;
-        assert_eq!(preset.unwrap_err(), "endpoint preset physical DNS lookup failed");
+        assert_eq!(
+            preset.unwrap_err(),
+            "endpoint preset physical DNS lookup failed"
+        );
     }
 
     #[tokio::test]
