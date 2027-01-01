@@ -23,7 +23,10 @@ fn fractions_and_formatted_durations_round_trip_exactly() {
     assert_eq!(parse_duration("1.234s0.567ms789ns"), Ok(expected));
     assert_eq!(parse_duration("1.234567s 0.789µs"), Ok(expected));
     assert_eq!(parse_duration("1.23456778900s"), Ok(expected));
-    assert_eq!(parse_duration("0.0000000001m"), Ok(StdDuration::from_nanos(6)));
+    assert_eq!(
+        parse_duration("0.0000000001m"),
+        Ok(StdDuration::from_nanos(6))
+    );
     for value in [StdDuration::ZERO, expected, StdDuration::MAX] {
         let text = format_duration(value).to_string();
         assert_eq!(parse_duration(&text), Ok(value), "{text}");
