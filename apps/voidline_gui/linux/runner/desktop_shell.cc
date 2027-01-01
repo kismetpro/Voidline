@@ -7,6 +7,7 @@
 #include "startup_observation.h"
 #include "proton_verification.h"
 #include "tray_activation.h"
+#include "tray_host.h"
 
 #ifdef GDK_WINDOWING_WAYLAND
 #include <gdk/gdkwayland.h>
@@ -29,6 +30,9 @@
 
 namespace {
 constexpr const char* kPreferences = "desktop.ini";
+struct Shell;
+void show_window(Shell* self, const std::string& activation = {});
+
 struct Shell {
   GtkApplication* application;
   GtkWindow* window;
@@ -51,7 +55,9 @@ struct Shell {
   guint item_registration = 0;
   guint menu_registration = 0;
   guint revision = 1;
-  bool tray_available = false;
+  VoidlineTrayHost tray_host{[this] {
+    if (!quit_pending && !gtk_widget_get_visible(GTK_WIDGET(window))) show_window(this);
+  }};
   bool watcher_present = false;
   bool close_to_tray = false;
   bool quit_pending = false;
@@ -240,8 +246,6 @@ bool compatible_record(FlValue* record) {
          trusted_file("/usr/lib/voidline/voidline-engine", true);
 }
 
-void show_window(Shell* self, const std::string& activation = {});
-
 void quit_finished(GObject* source, GAsyncResult* result, gpointer data) {
   auto* self = static_cast<Shell*>(data);
   g_autoptr(FlMethodResponse) response = fl_method_channel_invoke_method_finish(
@@ -272,7 +276,7 @@ void show_window(Shell* self, const std::string& activation) {
 }
 gboolean delete_window(GtkWidget*, GdkEvent*, gpointer data) {
   auto* self = static_cast<Shell*>(data);
-  if (self->tray_available && self->close_to_tray) {
+  if (self->close_to_tray && self->tray_host.CanStayHidden()) {
     gtk_widget_hide(GTK_WIDGET(self->window));
   } else {
     tray_command(self, "disconnectAndExit");
@@ -505,12 +509,8 @@ constexpr const char* kTrayXml = R"xml(<node>
 // AppIndicator extension releases the watcher on every screen lock, so a lost
 // host must suspend the preference rather than clear it for the session.
 void publish_availability(Shell* self, bool available) {
-  const bool lost = self->tray_available && !available;
-  self->tray_available = available;
-  if (lost) {
-    self->tray_activation.Clear();
-    if (!gtk_widget_get_visible(GTK_WIDGET(self->window))) show_window(self);
-  }
+  if (!available) self->tray_activation.Clear();
+  self->tray_host.SetAvailable(available);
   g_autoptr(FlValue) value = fl_value_new_map();
   put(value, "available", fl_value_new_bool(available));
   put(value, "close_to_tray", fl_value_new_bool(available && self->close_to_tray));
@@ -805,13 +805,13 @@ void method_call(FlMethodChannel*, FlMethodCall* call, gpointer data) {
         autostart_path(), login_launcher(), g_getenv("XDG_CURRENT_DESKTOP"))));
     return prefs;
     }, [self](FlValue* prefs) {
-    put(prefs, "close_to_tray", fl_value_new_bool(self->close_to_tray && self->tray_available));
-    put(prefs, "tray_available", fl_value_new_bool(self->tray_available));
+    put(prefs, "close_to_tray", fl_value_new_bool(self->close_to_tray && self->tray_host.available()));
+    put(prefs, "tray_available", fl_value_new_bool(self->tray_host.available()));
     }); });
   } else if (strcmp(method, "setCloseToTray") == 0) {
     bool enabled = boolean(args, "enabled");
     after_files(self, call, [self, call, enabled] {
-    if (enabled && !self->tray_available) {
+    if (enabled && !self->tray_host.available()) {
       fail(call, "TRAY_UNAVAILABLE", "The desktop session has no status notifier host.");
       return;
     }
@@ -823,7 +823,7 @@ void method_call(FlMethodChannel*, FlMethodCall* call, gpointer data) {
         fail(call, "PREFERENCE_SAVE_FAILED", "The window preference could not be saved.");
       } else {
         self->close_to_tray = enabled;
-        publish_availability(self, self->tray_available);
+        publish_availability(self, self->tray_host.available());
         success(call);
       }
       g_object_unref(call);
@@ -999,13 +999,7 @@ void load_shell_files(Shell* self) {
 
 void voidline_desktop_background_start() {
   // At login the notifier host may register after the first Flutter frame.
-  // Never hide a window that the user has already opened in the meantime.
-  g_timeout_add(2500, [](gpointer data) -> gboolean {
-    auto* self = static_cast<Shell*>(data);
-    if (!self->tray_available && !self->quit_pending &&
-        !gtk_widget_get_visible(GTK_WIDGET(self->window))) show_window(self);
-    return G_SOURCE_REMOVE;
-  }, shell);
+  shell->tray_host.WaitForHost();
 }
 
 void voidline_desktop_open_uri(const char* uri) {

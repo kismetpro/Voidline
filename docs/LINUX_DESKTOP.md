@@ -199,10 +199,11 @@ Start Voidline as the desktop user, not as root or with `sudo`. The Agent reject
 an Engine running as root, so the window reports this, or a session without an
 absolute `XDG_RUNTIME_DIR`, instead of starting the Engine.
 
-The tray uses StatusNotifierItem. If no compatible tray host is available, or
-the host disappears, the window remains visible and close-to-tray is suspended.
-The saved preference applies again when a host returns, for example after
-GNOME's AppIndicator extension is re-enabled on screen unlock.
+The tray uses StatusNotifierItem. A background launch or a tray host restart
+allows 2.5 seconds for the host to appear. A brief restart keeps a hidden
+window in the background. If the host stays unavailable, Voidline shows the
+window and suspends close-to-tray until a host returns. The saved preference
+then applies again, including after GNOME's AppIndicator extension restarts.
 Window size and maximization are saved; Wayland placement belongs to the
 compositor. GNOME, KDE, Cinnamon and DDE (deepin) system proxy settings apply in
 the user's session and require the HTTP proxy output. DDE uses its wrapped

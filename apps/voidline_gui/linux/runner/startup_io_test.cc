@@ -2,6 +2,7 @@
 #include "linux_autostart.h"
 #include "linux_preferences_store.h"
 #include "tray_activation.h"
+#include "tray_host.h"
 #include <gio/gio.h>
 #include <glib/gstdio.h>
 #include <fcntl.h>
@@ -55,6 +56,28 @@ void TrayActivation() {
   pending.Offer(":1.2", "item", now);
   pending.Clear();
   Check(pending.Take(":1.2", now).empty(), "lost tray host clears activation");
+}
+void TrayHostRecovery() {
+  int reveals = 0;
+  VoidlineTrayHost host([&] { ++reveals; }, 0);
+  host.SetAvailable(false);
+  Check(!host.CanStayHidden(), "absent host does not hide a foreground launch");
+  host.WaitForHost();
+  Check(!host.available() && host.CanStayHidden(), "wait for login host");
+  host.SetAvailable(true);
+  host.SetAvailable(false);
+  Check(!host.available() && host.CanStayHidden(), "keep a hidden window during restart");
+  host.SetAvailable(true);
+  while (g_main_context_iteration(nullptr, FALSE)) {}
+  Check(host.available() && reveals == 0, "recovery cancels both fallback timers");
+  host.SetAvailable(false);
+  host.SetAvailable(false);
+  Until([&] { return reveals == 1; });
+  Check(!host.CanStayHidden(), "permanent host loss reveals the window");
+  host.SetAvailable(false);
+  Check(!host.CanStayHidden(), "repeated absence cannot renew grace period");
+  host.SetAvailable(true);
+  Check(host.CanStayHidden(), "later host restores close-to-tray");
 }
 void LoginStartup() {
   g_autofree gchar* directory = g_dir_make_tmp("voidline-login-XXXXXX", nullptr);
@@ -192,6 +215,7 @@ void Connections() {
 }
 int main() {
   TrayActivation();
+  TrayHostRecovery();
   LoginStartup();
   Preferences();
   Connections();
