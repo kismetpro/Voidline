@@ -293,7 +293,7 @@ async fn l4_handover_during_refresh_restarts_on_the_new_network_and_honors_denia
     use crate::socket::{SocketHandle, SocketProtector};
     use std::sync::atomic::{AtomicU64, Ordering};
 
-    struct Network(AtomicU64);
+    struct Network(Arc<AtomicU64>);
     impl SocketProtector for Network {
         fn network_generation(&self) -> Option<u64> {
             Some(self.0.load(Ordering::Relaxed))
@@ -313,7 +313,12 @@ async fn l4_handover_during_refresh_restarts_on_the_new_network_and_honors_denia
             &self,
             _: Arc<dyn SocketProtector>,
         ) -> Result<MasqueTlsIdentity, TransportError> {
-            assert_eq!(self.0.swap(2, Ordering::Relaxed), 1);
+            assert_eq!(self.network_generation(), Some(1));
+            let generation = self.0.clone();
+            tokio::spawn(async move {
+                tokio::time::sleep(Duration::from_millis(50)).await;
+                generation.store(2, Ordering::Relaxed);
+            });
             Err(TransportError::UnderlyingNetworkChanged)
         }
     }
@@ -340,7 +345,7 @@ async fn l4_handover_during_refresh_restarts_on_the_new_network_and_honors_denia
         targets.clone(),
         None,
     )));
-    let network = Arc::new(Network(AtomicU64::new(1)));
+    let network = Arc::new(Network(Arc::new(AtomicU64::new(1))));
     let result = timeout(
         Duration::from_secs(5),
         L4Client::start(
@@ -358,6 +363,50 @@ async fn l4_handover_during_refresh_restarts_on_the_new_network_and_honors_denia
     assert_eq!(network.network_generation(), Some(2));
     assert!(matches!(result, Err(TransportError::SocketProtection(_))));
     assert!(targets.lock().unwrap().is_empty());
+}
+
+#[tokio::test(start_paused = true)]
+async fn finite_l4_start_waits_for_an_agent_handover_before_retrying() {
+    use crate::socket::{SocketHandle, SocketProtector};
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    struct Network(AtomicU64, Mutex<Vec<u64>>);
+    impl SocketProtector for Network {
+        fn network_generation(&self) -> Option<u64> {
+            Some(self.0.load(Ordering::Relaxed))
+        }
+        fn protect(&self, _: SocketHandle) -> Result<(), String> {
+            let generation = self.network_generation().unwrap();
+            self.1.lock().unwrap().push(generation);
+            if generation == 1 {
+                Err(crate::socket::STALE_GENERATION_REASON.into())
+            } else {
+                Err("fixture denied".into())
+            }
+        }
+    }
+    let (mut identity, _) = identities();
+    identity.provider = Some(IdentityProvider::Consumer);
+    let mut profile = Profile {
+        data_plane: DataPlaneMode::L4Proxy,
+        transport: TransportPolicy::Http3,
+        ip_policy: IpPolicy::Ipv4Only,
+        ..Profile::default()
+    };
+    profile.endpoint.selection = voidline_core::EndpointSelection::Custom;
+    profile.endpoint.ipv4 = std::net::Ipv4Addr::LOCALHOST;
+    let network = Arc::new(Network(AtomicU64::new(1), Mutex::default()));
+    let cancel = CancellationToken::new();
+    let client = L4Client::start(
+        profile, identity, network.clone(), None, Default::default(), Arc::default(), &cancel,
+    );
+    tokio::pin!(client);
+    assert!(timeout(Duration::from_millis(150), &mut client).await.is_err());
+    assert_eq!(*network.1.lock().unwrap(), [1]);
+    network.0.store(2, Ordering::Relaxed);
+    let result = timeout(Duration::from_secs(1), client).await.unwrap();
+    assert!(matches!(result, Err(TransportError::SocketProtection(_))));
+    assert_eq!(*network.1.lock().unwrap(), [1, 2]);
 }
 
 #[tokio::test]

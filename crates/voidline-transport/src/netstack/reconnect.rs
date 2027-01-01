@@ -33,7 +33,6 @@ pub(super) async fn wait_for_usable_network(
     }
 }
 
-/// Keep draining the TUN without forwarding traffic while the path is unverified.
 pub(super) async fn wait_for_dial_network(
     protector: &dyn SocketProtector,
     policy: IpPolicy,
@@ -41,14 +40,28 @@ pub(super) async fn wait_for_dial_network(
     cancellation: &CancellationToken,
     settle: bool,
 ) -> bool {
-    let ready = wait_for_usable_network(protector, policy, settle);
-    tokio::pin!(ready);
+    while_draining(
+        wait_for_usable_network(protector, policy, settle),
+        packet_io,
+        cancellation,
+    )
+    .await
+    .is_some()
+}
+
+/// Keep draining the TUN without forwarding traffic while the path is unverified.
+pub(super) async fn while_draining<T>(
+    operation: impl Future<Output = T>,
+    packet_io: &mut PacketIo,
+    cancellation: &CancellationToken,
+) -> Option<T> {
+    tokio::pin!(operation);
     loop {
         tokio::select! {
             biased;
-            _ = cancellation.cancelled() => return false,
-            _ = &mut ready => return true,
-            batch = packet_io.receive_outgoing_batch() => if batch.is_none() { return false; },
+            _ = cancellation.cancelled() => return None,
+            result = &mut operation => return Some(result),
+            batch = packet_io.receive_outgoing_batch() => { batch?; },
         }
     }
 }

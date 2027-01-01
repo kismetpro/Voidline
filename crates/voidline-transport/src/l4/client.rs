@@ -594,8 +594,10 @@ impl Supervisor {
                     slots: self.slots.clone(),
                     startup_slots: self.startup_slots.clone(),
                 };
+                let finite =
+                    pin_retry_pending || (!ready && !self.telemetry.continuous_connection());
                 connecting = Some(tokio_util::task::AbortOnDropHandle::new(tokio::spawn(
-                    setup.connect(),
+                    setup.connect_on_generation(generation, finite),
                 )));
             }
             tokio::select! {
@@ -635,7 +637,7 @@ impl Supervisor {
                         Err(TransportError::EndpointPinMismatch) if !pin_refreshed && self.pin_refresher.is_some() => {
                             let result = tokio::select! {
                                 _ = self.cancellation.cancelled() => break,
-                                result = crate::netstack::refresh_pin(&self.profile, self.pin_refresher.as_ref().expect("checked refresher"), self.protector.clone(), &self.telemetry) => result,
+                                result = self.refresh_pin(generation) => result,
                             };
                             match result {
                                 Ok(identity) if identity.provider == self.identity.provider && identity.assigned_ipv4 == self.identity.assigned_ipv4 && identity.assigned_ipv6 == self.identity.assigned_ipv6 => {
@@ -717,6 +719,23 @@ impl Supervisor {
         });
     }
 
+    async fn refresh_pin(
+        &self,
+        generation: Option<u64>,
+    ) -> Result<MasqueTlsIdentity, TransportError> {
+        let result = crate::netstack::refresh_pin(
+            &self.profile,
+            self.pin_refresher.as_ref().expect("checked refresher"),
+            self.protector.clone(),
+            &self.telemetry,
+        )
+        .await;
+        if matches!(result, Err(TransportError::UnderlyingNetworkChanged)) {
+            crate::netstack::handover_observed(&self.protector, generation).await;
+        }
+        result
+    }
+
     fn fail(&mut self, error: TransportError, reconnects: u32) {
         let failure = super::failure(&error);
         let last_path = self.health.borrow().path();
@@ -748,6 +767,25 @@ struct Setup {
 }
 
 impl Setup {
+    async fn connect_on_generation(
+        self,
+        generation: Option<u64>,
+        finite: bool,
+    ) -> Result<Session, TransportError> {
+        let protector = self.protector.clone();
+        let cancel = self.cancellation.clone();
+        let result = self.connect().await;
+        // Continuous reconnects already have a retry timer. For finite dials,
+        // keep the supervisor responsive while the network monitor catches up.
+        if finite && matches!(result, Err(TransportError::UnderlyingNetworkChanged)) {
+            tokio::select! {
+                _ = cancel.cancelled() => {},
+                _ = crate::netstack::handover_observed(&protector, generation) => {},
+            }
+        }
+        result
+    }
+
     async fn connect(self) -> Result<Session, TransportError> {
         let slot = Arc::new(tokio::select! {
             biased;

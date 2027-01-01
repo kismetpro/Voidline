@@ -247,7 +247,8 @@ where
         };
         let candidates = match resolution {
             Ok(candidates) => candidates,
-            Err(TransportError::UnderlyingNetworkChanged) => continue,
+            Err(TransportError::UnderlyingNetworkChanged)
+                if protector.network_generation() != expected => continue,
             Err(error) => return Err(error),
         };
         let result = async {
@@ -291,7 +292,9 @@ where
             return Err(TransportError::TunnelClosed);
         }
         let result = finish_generation(Err(error), protector.as_ref(), expected).await;
-        if matches!(result, Err(TransportError::UnderlyingNetworkChanged)) {
+        if matches!(result, Err(TransportError::UnderlyingNetworkChanged))
+            && protector.network_generation() != expected
+        {
             continue;
         }
         return result;
@@ -556,7 +559,7 @@ mod tests {
         generation: AtomicU64,
         change_during_lookup: AtomicBool,
         pending_publish: bool,
-        lookup_failure: Option<&'static str>,
+        lookup_failure: Mutex<Option<&'static str>>,
         authorizations: Mutex<Vec<(String, Vec<SocketAddr>, u64)>>,
         addresses: Vec<SocketAddr>,
     }
@@ -579,9 +582,9 @@ mod tests {
             assert_eq!(self.network_generation(), Some(expected));
             if self.change_during_lookup.swap(false, Ordering::SeqCst) {
                 self.generation.fetch_add(1, Ordering::SeqCst);
-                if let Some(reason) = self.lookup_failure {
-                    return Err(reason.into());
-                }
+            }
+            if let Some(reason) = self.lookup_failure.lock().unwrap().take() {
+                return Err(reason.into());
             }
             Ok(self.addresses.clone())
         }
@@ -708,6 +711,35 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn agent_retirement_never_repeats_resolution_or_dials_on_the_same_generation() {
+        for stale_lookup in [true, false] {
+            let platform = Arc::new(MockHostProtector {
+                lookup_failure: Mutex::new(stale_lookup.then_some(crate::socket::STALE_GENERATION_REASON)),
+                ..host_fixture()
+            });
+            let protector: Arc<dyn SocketProtector> = platform.clone();
+            let mut calls = 0;
+            let result = connect_domain_cancellable::<DummyConn, _, _>(
+                &Profile::default(),
+                "edge.example.com",
+                2408,
+                &protector,
+                &CancellationToken::new(),
+                |_, _| {
+                    calls += 1;
+                    std::future::ready(Err(TransportError::UnderlyingNetworkChanged))
+                },
+            )
+            .await;
+            assert!(matches!(result, Err(TransportError::UnderlyingNetworkChanged)));
+            assert_eq!(calls, usize::from(!stale_lookup));
+            let grants = platform.authorizations.lock().unwrap();
+            assert_eq!(grants.len(), if stale_lookup { 1 } else { 3 });
+            assert!(grants.last().unwrap().1.is_empty());
+        }
+    }
+
+    #[tokio::test]
     async fn handover_retries_stale_pins_and_timeouts_but_preserves_denials() {
         for (error, retry) in [
             (TransportError::EndpointPinMismatch, true),
@@ -806,7 +838,7 @@ mod tests {
     async fn domain_connect_authorizes_clears_and_retries_stale_generation() {
         let protector_impl = Arc::new(MockHostProtector {
             change_during_lookup: AtomicBool::new(true),
-            lookup_failure: Some("old network unreachable"),
+            lookup_failure: Mutex::new(Some("old network unreachable")),
             ..host_fixture()
         });
         let protector: Arc<dyn SocketProtector> = protector_impl.clone();

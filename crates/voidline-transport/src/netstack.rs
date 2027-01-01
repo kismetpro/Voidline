@@ -2942,26 +2942,22 @@ async fn regional_dial(
                 )
                 .await
         });
-        let result = loop {
-            tokio::select! {
-                biased;
-                _ = cancel.cancelled() => break None,
-                result = &mut dial => break Some(result),
-                batch = io.receive_outgoing_batch() => if batch.is_none() { break None; }
-            }
-        };
-        let Some(result) = result else {
+        let Some(result) = reconnect::while_draining(&mut dial, io, cancel).await else {
             scoped.cancel_startup();
             if let Ok((tunnel, ..)) = dial.await {
                 crate::endpoint_race::RaceConnection::shutdown(tunnel).await;
             }
             return None;
         };
-        if generation == protector.network_generation()
-            || result
-                .as_ref()
-                .is_err_and(|error| !region_interrupted(error))
-        {
+        let interrupted = match &result {
+            Err(TransportError::UnderlyingNetworkChanged) => {
+                reconnect::while_draining(handover_observed(protector, generation), io, cancel)
+                    .await?
+            }
+            Err(error) if !region_interrupted(error) => false,
+            _ => generation != protector.network_generation(),
+        };
+        if !interrupted {
             return Some(result);
         }
         if let Ok((tunnel, ..)) = result {
@@ -3040,19 +3036,9 @@ async fn run_initial_transport_supervisor(
                 &context.telemetry,
                 None,
             );
-            tokio::pin!(dial);
             schedule
                 .connect(
-                    async {
-                        loop {
-                            tokio::select! {
-                                biased;
-                                _ = context.cancellation.cancelled() => return None,
-                                result = &mut dial => return Some(result),
-                                packets = packet_io.receive_outgoing_batch() => { packets?; },
-                            }
-                        }
-                    },
+                    reconnect::while_draining(dial, &mut packet_io, &context.cancellation),
                     &context.cancellation,
                 )
                 .await
@@ -3478,22 +3464,25 @@ async fn refresh_and_retry_connection(
         Arc::clone(&protector),
         context.telemetry,
     );
-    tokio::pin!(refresh);
-    let refreshed = loop {
-        tokio::select! {
-            biased;
-            _ = context.cancellation.cancelled() => return None,
-            result = &mut refresh => match result {
-                Ok(refreshed) => break refreshed,
-                Err(TransportError::UnderlyingNetworkChanged)
-                    if generation != protector.network_generation() =>
-                {
-                    return Some(Ok(PinRecovery::Interrupted));
-                }
-                Err(error) => return Some(Err(error)),
-            },
-            batch = context.packet_io.receive_outgoing_batch() => { batch?; },
+    let refreshed = match reconnect::while_draining(
+        refresh,
+        context.packet_io,
+        context.cancellation,
+    )
+    .await?
+    {
+        Ok(refreshed) => refreshed,
+        Err(TransportError::UnderlyingNetworkChanged)
+            if reconnect::while_draining(
+                handover_observed(&protector, generation),
+                context.packet_io,
+                context.cancellation,
+            )
+            .await? =>
+        {
+            return Some(Ok(PinRecovery::Interrupted));
         }
+        Err(error) => return Some(Err(error)),
     };
     let refreshed = match checked_refresh(profile, current, refreshed) {
         Ok(identity) => Arc::new(identity),
@@ -3530,7 +3519,12 @@ async fn refresh_and_retry_connection(
                 return Some(Ok(PinRecovery::Connected(tunnel, family, refreshed)));
             }
             Err(TransportError::UnderlyingNetworkChanged)
-                if protector.network_generation() != generation =>
+                if reconnect::while_draining(
+                    handover_observed(&protector, generation),
+                    context.packet_io,
+                    context.cancellation,
+                )
+                .await? =>
             {
                 schedule
                     .wait(
@@ -4294,6 +4288,23 @@ async fn connect_while_dropping_packets(
     }
 }
 
+/// An Agent can refuse a retired generation before the local monitor catches
+/// up. Allow one retry interval for confirmation, without dialing the rejected
+/// path again or extending a finite search on duplicate notifications.
+pub(crate) async fn handover_observed(
+    protector: &Arc<dyn SocketProtector>,
+    baseline: Option<u64>,
+) -> bool {
+    if baseline.is_some() && protector.network_generation() == baseline {
+        let _ = timeout(
+            voidline_core::recovery::RETRY_INTERVAL,
+            wait_for_network_change(protector, baseline),
+        )
+        .await;
+    }
+    protector.network_generation() != baseline
+}
+
 pub(crate) async fn wait_for_network_change(
     protector: &Arc<dyn SocketProtector>,
     baseline: Option<u64>,
@@ -4303,11 +4314,8 @@ pub(crate) async fn wait_for_network_change(
         return;
     };
     let mut monitor = network_path::GenerationMonitor::new(protector.as_ref());
-    loop {
+    while protector.network_generation() == Some(baseline) {
         monitor.changed().await;
-        if protector.network_generation() != Some(baseline) {
-            return;
-        }
     }
 }
 

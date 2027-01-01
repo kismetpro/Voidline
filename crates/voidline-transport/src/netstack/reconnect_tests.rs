@@ -661,6 +661,83 @@ async fn generation_change_cancels_an_obsolete_ready_handshake() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn regional_and_plain_refresh_allow_a_late_handover_without_repeating_refresh() {
+    struct EarlyRefusal(AtomicU64);
+    #[async_trait::async_trait]
+    impl EndpointPinRefresher for EarlyRefusal {
+        async fn refresh(
+            &self,
+            _: Arc<dyn SocketProtector>,
+        ) -> Result<MasqueTlsIdentity, TransportError> {
+            self.0.fetch_add(1, Ordering::Relaxed);
+            Err(TransportError::UnderlyingNetworkChanged)
+        }
+    }
+
+    struct Platform(Network);
+    impl SocketProtector for Platform {
+        fn protect(&self, _: SocketHandle) -> Result<(), String> {
+            assert_eq!(self.network_generation(), Some(2));
+            Err("fixture denied".into())
+        }
+        fn network_generation(&self) -> Option<u64> {
+            self.0.network_generation()
+        }
+        fn subscribe_physical_network(&self) -> Option<watch::Receiver<PhysicalNetworkSnapshot>> {
+            self.0.subscribe_physical_network()
+        }
+    }
+
+    for regional in [true, false] {
+        let state = watch::Sender::new(snapshot(1, Availability::Unknown));
+        let refresh = Arc::new(EarlyRefusal(AtomicU64::new(0)));
+        let (mut task, health, _packets) = supervisor_with_refresh_profile(
+            TransportError::EndpointPinMismatch,
+            Arc::new(Platform(Network(state.clone()))),
+            CancellationToken::new(),
+            Some(refresh.clone()),
+            false,
+            regional,
+        )
+        .await;
+        assert!(timeout(Duration::from_millis(150), &mut task).await.is_err());
+        assert_eq!(refresh.0.load(Ordering::Relaxed), 1);
+        state.send_replace(snapshot(2, Availability::Online { ipv4: true, ipv6: false }));
+        timeout(Duration::from_secs(1), task).await.unwrap().unwrap();
+        assert_eq!(refresh.0.load(Ordering::Relaxed), 1);
+        // Only the new generation can reach the missing helper or socket denial.
+        let state = health.borrow();
+        let RuntimeHealth::Failed { message, failure, .. } = &*state else {
+            panic!("the replacement must reach its own admission checks");
+        };
+        if regional {
+            assert_eq!(message, "exit_region_missing_helper");
+        } else {
+            assert_eq!(failure.code, TransportFailureCode::SocketProtectionFailed);
+        }
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn stale_refusal_wait_is_bounded_and_stop_interrupts_it() {
+    let network: Arc<dyn SocketProtector> = Arc::new(Network(
+        watch::Sender::new(snapshot(7, Availability::Unknown)),
+    ));
+    let started = Instant::now();
+    assert!(!handover_observed(&network, Some(7)).await);
+    assert_eq!(started.elapsed(), voidline_core::recovery::RETRY_INTERVAL);
+    let (_sender, mut io) = packets();
+    let stop = CancellationToken::new();
+    let wait = reconnect::while_draining(handover_observed(&network, Some(7)), &mut io, &stop);
+    tokio::pin!(wait);
+    assert!(futures::poll!(&mut wait).is_pending());
+    stop.cancel();
+    let started = Instant::now();
+    assert!(wait.await.is_none());
+    assert_eq!(started.elapsed(), Duration::ZERO);
+}
+
+#[tokio::test(start_paused = true)]
 async fn interrupted_refresh_redials_on_the_new_network_before_requesting_another_refresh() {
     struct Handover(AtomicU64);
     impl SocketProtector for Handover {
