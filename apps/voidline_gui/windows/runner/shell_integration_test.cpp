@@ -73,6 +73,27 @@ class FakePlatform final : public Platform {
   }
 };
 
+void ForegroundLaunchWaitsForLoginWindow() {
+  int waits = 0;
+  int lookups = 0;
+  int window = 0;
+  const auto find = [&]() {
+    ++lookups;
+    return waits >= 2 ? &window : nullptr;
+  };
+  const auto wait = [&]() { ++waits; };
+  Expect(!detail::FindPrimaryWindow(true, find, wait) && lookups == 0 && waits == 0,
+         "backgroundLaunchDoesNotActivate");
+  Expect(detail::FindPrimaryWindow(false, find, wait) == &window && waits == 2,
+         "foregroundWaitsForLoginWindow");
+  Expect(detail::FindPrimaryWindow(false, find, wait) == &window && waits == 2,
+         "existingWindowActivatedImmediately");
+  waits = 0;
+  Expect(!detail::FindPrimaryWindow(false, []() -> int* { return nullptr; }, wait) &&
+             waits == detail::kWindowLookupRetries,
+         "missingWindowWaitIsBounded");
+}
+
 void TrayRecoversAtLoginAndAfterExplorerRestarts() {
   voidline::TrayRegistration tray;
   int attempts = 0;
@@ -521,6 +542,7 @@ void NativeLinksStayInsideTemporaryDirectory() {
 
 int RunShellIntegrationTests() {
   failures = 0;
+  ForegroundLaunchWaitsForLoginWindow();
   TrayRecoversAtLoginAndAfterExplorerRestarts();
   ParsesOnlyFixedInternalCommands();
   PathsAndOwnershipAreStrict();

@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "flutter_window.h"
-#include "shell_integration.h"
+#include "shell_integration_internal.h"
 #include "utils.h"
 #include "window_placement.h"
 #include "zero_trust_callback.h"
@@ -86,9 +86,11 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   const bool start_hidden = !forwarded_callback.has_value() &&
                             HasArgument(command_line_arguments, "--background");
   if (mutex_status == ERROR_ALREADY_EXISTS) {
-    HWND existing =
-        ::FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW", L"Voidline");
-    if (existing != nullptr && !start_hidden) {
+    HWND existing = voidline::shell::detail::FindPrimaryWindow(
+        start_hidden,
+        []() { return ::FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW", L"Voidline"); },
+        []() { ::Sleep(50); });
+    if (existing != nullptr) {
       // SW_RESTORE would also un-maximize a window hidden in the tray.
       ::ShowWindow(existing, ::IsIconic(existing) ? SW_RESTORE : SW_SHOW);
       ::SetForegroundWindow(existing);
@@ -98,7 +100,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     }
     ::CloseHandle(instance_mutex);
     ::CoUninitialize();
-    return EXIT_SUCCESS;
+    return start_hidden || existing != nullptr ? EXIT_SUCCESS : EXIT_FAILURE;
   }
 
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
