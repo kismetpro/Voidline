@@ -233,9 +233,11 @@ smoltcp dependency. The workspace candidate must compile and pass the core
 library tests. Each standalone candidate runs the same suite as CI, including
 quiche's optional qlog tests. The local boring-sys suite builds with
 `pq-experimental` and creates a TLS context without network access.
-These locks cover independent test builds and
-do not replace the workspace lock in the application SBOM. The Cargo
-log lists newer versions outside the resolved set and the manifest requirements
+The application SBOM uses the workspace lock. The OSV tooling scan requires
+a package inventory for each standalone lock and evaluates those packages
+independently of the application's Cargo feature selection.
+
+The Cargo log lists newer versions outside the resolved set and the manifest requirements
 of packages that depend on RSA, boring-sys, derive-deftly, generic-array,
 paste or humantime.
 It queries published transport crates from the runner's temporary directory

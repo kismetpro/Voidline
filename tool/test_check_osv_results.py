@@ -46,6 +46,11 @@ class InventoryTests(unittest.TestCase):
         }
         self.assertEqual(inputs, missing_inventories(report, inputs))
 
+    def test_cargo_locks_with_the_same_filename_require_independent_inventories(self):
+        locks = ["Cargo.lock", "third_party/one/Cargo.lock", "third_party/two/Cargo.lock"]
+        report = {"results": [self.source(locks[0]), self.source(locks[2])]}
+        self.assertEqual([locks[1]], missing_inventories(report, locks))
+
 
 class SeverityTests(unittest.TestCase):
     def test_calculates_high_cvss_vector(self) -> None:

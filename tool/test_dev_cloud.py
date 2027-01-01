@@ -423,6 +423,16 @@ class CargoUpgradeTests(unittest.TestCase):
             with self.subTest(lock=lock):
                 check_locked_versions(tomllib.loads((ROOT / lock).read_text())["package"])
 
+    def test_standalone_cargo_locks_are_scanned_as_tooling(self):
+        ci = (WORKFLOWS / "ci.yml").read_text()
+        scans = ci.split('scan_locks "$RUNNER_TEMP/osv-shipping.json"', 1)[1]
+        shipping, tooling = scans.split('scan_locks "$RUNNER_TEMP/osv-tooling.json"', 1)
+        tooling = tooling.split("\n\n", 1)[0]
+        for name, lock in dev_plan.CARGO_LOCKS.items():
+            with self.subTest(lock=lock):
+                self.assertEqual(lock in shipping.split(), name == "cargo")
+                self.assertEqual(lock in tooling.split(), name != "cargo")
+
     def test_patched_rsa_does_not_hide_a_second_legacy_copy(self):
         fixed = {"name": "rsa", "version": "0.10.0"}
         legacy = {"name": "rsa", "version": "0.9.10"}
