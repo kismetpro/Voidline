@@ -552,10 +552,19 @@ fn check_probe_route(
             if envelope.allow_physical
                 && context.allow_physical
                 && context.warp.is_none()
-                && context.runtime_cancel.is_none() => Ok(()),
+                && context.runtime_cancel.is_none() =>
+        {
+            Ok(())
+        }
         "connected" | "degraded"
             if envelope.available
-                && context.runtime_cancel.as_ref().is_some_and(|c| !c.is_cancelled()) => Ok(()),
+                && context
+                    .runtime_cancel
+                    .as_ref()
+                    .is_some_and(|c| !c.is_cancelled()) =>
+        {
+            Ok(())
+        }
         _ => Err(SubscriptionError::ProtectedPathUnavailable),
     }
 }
@@ -605,7 +614,9 @@ fn fetch_and_parse_sync(
 /// the blocking pool after the lookup times out or is cancelled. Dropping the
 /// runtime would wait for the OS resolver to give up while the download still
 /// counts as in flight, holding Stop and Clear All Data in the join barrier.
-fn block_on_subscription<F: std::future::Future>(download: F) -> Result<F::Output, SubscriptionError> {
+fn block_on_subscription<F: std::future::Future>(
+    download: F,
+) -> Result<F::Output, SubscriptionError> {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -1304,12 +1315,9 @@ pub(crate) fn command(
             if targets.is_empty() {
                 return Err(SubscriptionError::EndpointNotFound.code().to_owned());
             }
-            let registration = ProbeRegistration::register(
-                context.download_generation,
-                probe_id,
-                subscription_id,
-            )
-            .map_err(|error| error.code().to_owned())?;
+            let registration =
+                ProbeRegistration::register(context.download_generation, probe_id, subscription_id)
+                    .map_err(|error| error.code().to_owned())?;
             let total = targets.len();
             let protector = context.protector;
             let runtime_cancel = context.runtime_cancel.unwrap_or_default();
