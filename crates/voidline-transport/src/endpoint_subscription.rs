@@ -473,7 +473,10 @@ mod tests {
         });
         profile.ip_policy = IpPolicy::Ipv6Only;
         assert_eq!(dial_policy(&profile), IpPolicy::Ipv4Only);
-        assert_eq!(requested_family(&profile), voidline_core::AddressFamily::Ipv4);
+        assert_eq!(
+            requested_family(&profile),
+            voidline_core::AddressFamily::Ipv4
+        );
         assert_eq!(
             crate::h3_probe_endpoints(&profile),
             vec!["162.159.193.10:2408".parse::<SocketAddr>().unwrap()]
@@ -488,7 +491,10 @@ mod tests {
         });
         profile.ip_policy = IpPolicy::Ipv4Only;
         assert_eq!(dial_policy(&profile), IpPolicy::Ipv6Only);
-        assert_eq!(requested_family(&profile), voidline_core::AddressFamily::Ipv6);
+        assert_eq!(
+            requested_family(&profile),
+            voidline_core::AddressFamily::Ipv6
+        );
         assert_eq!(
             crate::h3_probe_endpoints(&profile),
             vec!["[2606:4700:103::9]:8443".parse::<SocketAddr>().unwrap()]
