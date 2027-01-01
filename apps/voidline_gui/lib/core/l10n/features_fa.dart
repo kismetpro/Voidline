@@ -3,7 +3,7 @@
 const Map<String, String> kUiWorkflowFa = <String, String>{
   'preview_banner': 'پیش‌نمایش رابط · داده‌های شبیه‌سازی‌شده · بدون VPN',
   'preview_reset': 'بازنشانی پیش‌نمایش',
-  'preview_restart_onboarding': 'شروع دوباره راه‌اندازی اولیه',
+  'preview_first_launch': 'شبیه‌سازی اولین اجرا',
   'home_local_proxies': 'پروکسی‌های محلی',
   'home_manage_proxies': 'مدیریت پروکسی‌ها',
   'home_exit_ip': 'IP خروجی:',

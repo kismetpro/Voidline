@@ -36,10 +36,10 @@ class _PreviewAppState extends State<PreviewApp> {
     super.initState();
     SharedPreferencesStorePlatform.instance =
         InMemorySharedPreferencesStore.empty();
-    unawaited(_reset(onboarding: false));
+    unawaited(_reset(firstLaunch: false));
   }
 
-  Future<void> _reset({required bool onboarding}) async {
+  Future<void> _reset({required bool firstLaunch}) async {
     if (_resetting) return;
     _resetting = true;
     setState(() => _ready = false);
@@ -53,10 +53,10 @@ class _PreviewAppState extends State<PreviewApp> {
     final preferences = await SharedPreferences.getInstance();
     await preferences.reload();
     await preferences.clear();
-    await preferences.setBool('onboarding_complete', !onboarding);
+    await preferences.setBool('onboarding_complete', !firstLaunch);
     await preferences.setBool('update_checks_enabled', false);
     if (!mounted) return;
-    _engine = PreviewEngine(identityReady: !onboarding);
+    _engine = PreviewEngine(identityReady: !firstLaunch);
     _hasEngine = true;
     _generation++;
     _phase = ConnectionPhase.disconnected;
@@ -145,15 +145,15 @@ class _PreviewAppState extends State<PreviewApp> {
                     key: const ValueKey('preview-reset'),
                     onPressed: _resetting
                         ? null
-                        : () => _reset(onboarding: false),
+                        : () => _reset(firstLaunch: false),
                     child: Text(strings.get('preview_reset')),
                   ),
                   TextButton(
-                    key: const ValueKey('preview-restart-onboarding'),
+                    key: const ValueKey('preview-first-launch'),
                     onPressed: _resetting
                         ? null
-                        : () => _reset(onboarding: true),
-                    child: Text(strings.get('preview_restart_onboarding')),
+                        : () => _reset(firstLaunch: true),
+                    child: Text(strings.get('preview_first_launch')),
                   ),
                 ],
               ),

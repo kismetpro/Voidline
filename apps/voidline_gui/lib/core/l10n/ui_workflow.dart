@@ -23,7 +23,7 @@ import 'features_zh_tw.dart';
 const Map<String, String> kUiWorkflowEn = <String, String>{
   'preview_banner': 'UI preview · simulated data · no VPN',
   'preview_reset': 'Reset preview',
-  'preview_restart_onboarding': 'Restart onboarding',
+  'preview_first_launch': 'Simulate first launch',
   'home_local_proxies': 'Local proxies',
   'home_manage_proxies': 'Manage proxies',
   'home_enabled_interfaces': 'Enabled: {interfaces}',
@@ -93,7 +93,7 @@ const Map<String, String> kUiWorkflowEn = <String, String>{
 const Map<String, String> kUiWorkflowZhCn = <String, String>{
   'preview_banner': '界面预览 · 模拟数据 · 不启动 VPN',
   'preview_reset': '重置预览',
-  'preview_restart_onboarding': '重新开始首次引导',
+  'preview_first_launch': '模拟首次启动',
   'home_local_proxies': '本地代理',
   'home_manage_proxies': '管理代理',
   'home_enabled_interfaces': '已启用：{interfaces}',

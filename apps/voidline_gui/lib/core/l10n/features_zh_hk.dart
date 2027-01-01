@@ -3,7 +3,7 @@
 const Map<String, String> kUiWorkflowZhHk = <String, String>{
   'preview_banner': '介面預覽 · 模擬資料 · 不啟動 VPN',
   'preview_reset': '重設預覽',
-  'preview_restart_onboarding': '重新開始首次引導',
+  'preview_first_launch': '模擬首次開啟',
   'home_local_proxies': '本機代理',
   'home_manage_proxies': '管理代理',
   'home_exit_ip': '出口 IP：',

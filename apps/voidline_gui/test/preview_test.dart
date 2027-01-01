@@ -171,7 +171,7 @@ void main() {
     }
   });
 
-  testWidgets('preview resets accounts and preferences before onboarding', (
+  testWidgets('preview resets accounts and preferences before simulating first launch', (
     tester,
   ) async {
     await tester.pumpWidget(const PreviewApp());
@@ -188,7 +188,7 @@ void main() {
     expect(controller.activeProfile.name, 'Changed account');
     final preferences = await SharedPreferences.getInstance();
     await preferences.setString('theme', 'dark');
-    await tester.tap(find.text('Restart onboarding'));
+    await tester.tap(find.text('Simulate first launch'));
     for (var frame = 0; frame < 5; frame++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
@@ -252,7 +252,7 @@ void main() {
       expect(find.text(strings.get('preview_banner')), findsOneWidget);
       expect(find.text(strings.get('preview_reset')), findsOneWidget);
       expect(
-        find.text(strings.get('preview_restart_onboarding')),
+        find.text(strings.get('preview_first_launch')),
         findsOneWidget,
       );
       expect(find.text('UI preview · simulated data · no VPN'), findsNothing);
@@ -265,7 +265,7 @@ void main() {
             : TextDirection.ltr,
       );
     }
-    await tester.tap(find.byKey(const ValueKey('preview-restart-onboarding')));
+    await tester.tap(find.byKey(const ValueKey('preview-first-launch')));
     for (var frame = 0; frame < 5; frame++) {
       await tester.pump(const Duration(milliseconds: 100));
     }

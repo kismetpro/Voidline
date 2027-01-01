@@ -3,7 +3,7 @@
 const Map<String, String> kUiWorkflowTr = <String, String>{
   'preview_banner': 'Arayüz önizlemesi · simüle edilmiş veriler · VPN yok',
   'preview_reset': 'Önizlemeyi sıfırla',
-  'preview_restart_onboarding': 'İlk kurulumu yeniden başlat',
+  'preview_first_launch': 'İlk açılışı simüle et',
   'home_local_proxies': 'Yerel proxy’ler',
   'home_manage_proxies': 'Proxy’leri yönet',
   'home_exit_ip': 'Çıkış IP:',
