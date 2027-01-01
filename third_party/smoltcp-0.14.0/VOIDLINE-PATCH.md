@@ -37,6 +37,11 @@ The assembler tests and netsim use rand 0.10.5 and its `RngExt` API.
 Netsim retains the per-direction ChaCha20 seeds with rand_chacha 0.10.1.
 The standalone lock now shares getrandom 0.4 with tempfile.
 
+The parameterized tests use [rstest 0.29.1](https://crates.io/crates/rstest/0.29.1)
+under its own name with synchronous cases. Disabling the unused async timeout
+and crate lookup features keeps futures and proc-macro-crate out of the test
+lock. The macros now share syn 3 with the other test dependencies.
+
 TCP and UDP tests share address fixtures selected by Rust's `#[cfg]`.
 This removes the direct cfg-if dependency from production builds and keeps
 the crate's Rust 1.91 floor. The standalone suite also runs IPv6-only socket

@@ -545,7 +545,8 @@ version = "0.10.5"
 version = "0.10.1"
 
 [dev-dependencies.rstest]
-version = "0.17"
+version = "0.29.1"
+default-features = false
 
 [dev-dependencies.url]
 version = "2.5.9"

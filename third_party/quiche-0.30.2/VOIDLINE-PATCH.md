@@ -29,6 +29,10 @@ public example/test fixtures are retained. See [COPYING](COPYING) (BSD-2-Clause)
   standalone lock includes `foldhash` for qlog's ordered JSON maps.
   The vendored crate is excluded from workspace formatting and membership to
   preserve upstream source formatting.
+- The standalone tests use [rstest 0.29.1](https://crates.io/crates/rstest/0.29.1)
+  with synchronous cases and the standard crate name. The normalized manifest
+  disables async timeouts and crate lookup to avoid pulling in futures and
+  proc-macro-crate for those tests.
 - The standalone tests use the same `url` 2.5.9 and `idna` 1.1.0 as the workspace.
   The normalized manifest requires `libc >=0.2.192,<0.3`, retaining the existing
   workspace resolution and patched `rustix` 1.1.7. Upstream's temporary
