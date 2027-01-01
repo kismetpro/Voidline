@@ -151,7 +151,7 @@ Python, pip and Ruff. These checks do not contact Proton or use a real account:
 
 ```shell
 . /tmp/voidline-proton-poc-venv/bin/activate
-pip install ruff==0.17.8
+python -m pip install --require-hashes --only-binary=:all: -r tool/requirements-ci.txt
 ruff check tool
 ruff format --check tool
 python -m unittest discover -s tool -p "test_*.py" -v

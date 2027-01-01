@@ -95,6 +95,7 @@ jobs:
       pull-requests: read
     outputs:
       policy: ${{ steps.tasks.outputs.policy }}
+      proton: ${{ steps.tasks.outputs.proton }}
       rust: ${{ steps.tasks.outputs.rust }}
       flutter: ${{ steps.tasks.outputs.flutter }}
       windows: ${{ steps.tasks.outputs.windows }}
@@ -141,8 +142,10 @@ jobs:
       - name: Validate committed Python, JSON and YAML changes
         if: steps.pr.outputs.active != 'true' && (github.event_name != 'workflow_dispatch' || inputs.tooling)
         run: |
-          python3 -m pip install --only-binary=:all: "PyYAML==6.0.5"
-          python3 tool/dev_changes.py "$RUNNER_TEMP/changed-paths"
+          python3 -m venv "$RUNNER_TEMP/dev-syntax"
+          source "$RUNNER_TEMP/dev-syntax/bin/activate"
+          python -m pip install --require-hashes --only-binary=:all: -r tool/requirements-ci.txt
+          python tool/dev_changes.py "$RUNNER_TEMP/changed-paths"
       - name: Select jobs
         id: tasks
         if: steps.pr.outputs.active != 'true'
@@ -188,7 +191,7 @@ jobs:
 
       - name: Install and verify Ruff 0.17.8
         run: |
-          python -m pip install "ruff==0.17.8" "PyYAML==6.0.5"
+          python -m pip install --require-hashes --only-binary=:all: -r tool/requirements-ci.txt
           test "$(ruff --version)" = "ruff 0.17.8"
 
       - name: Ruff lint and format check
@@ -214,6 +217,17 @@ jobs:
           python -m unittest discover -s tool -p "test_check_repository_policy.py" -v
           python -m unittest discover -s tool -p "test_check_openvpn_sources.py" -v
           python -m unittest discover -s tool -p "test_release_contract.py" -k ReleaseWorkflowPolicyTests -v
+
+      - name: Test locked Proton transport offline
+        if: needs.plan.outputs.proton == 'true' || inputs.tooling
+        run: |
+          python -m venv "$RUNNER_TEMP/proton"
+          source "$RUNNER_TEMP/proton/bin/activate"
+          python -m pip install --require-hashes --only-binary=:all: -r tool/proton_poc/requirements.lock
+          python -m pip check
+          python -c "import httpx, python_socks"
+          python -m unittest discover -s tool -p "test_proton_transport_security.py" -v
+          python -m unittest discover -s tool -p "test_proton_end_to_end.py" -v
 
   macos-engine:
     name: Rust · macOS Engine fixtures

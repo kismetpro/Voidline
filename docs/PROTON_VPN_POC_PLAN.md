@@ -249,7 +249,7 @@ Python 工具若加入 `tool/`，按 [Contributing](../CONTRIBUTING.md) 的 Pyth
 范围运行精确检查；在专用 WSL 环境中安装固定 Ruff，认证依赖另行锁定：
 
 ```shell
-pip install ruff==0.17.8
+python -m pip install --require-hashes --only-binary=:all: -r tool/requirements-ci.txt
 ruff check tool
 ruff format --check tool
 python -m unittest discover -s tool -p "test_*.py" -v

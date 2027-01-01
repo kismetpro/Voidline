@@ -22,7 +22,8 @@ an unavailable compatible wheel is a failure, not permission to compile sources.
 | cffi | 2.1.1 | MIT-0, additional bundled notices retained | Native-library interface |
 | pycparser | 3.13 | BSD-3-Clause | cffi dependency |
 | typing_extensions | 4.16.0 | PSF-2.0 | anyio dependency |
-| ruff | 0.17.8 | MIT | Repository-required validation only |
+
+Ruff and PyYAML are installed separately from the [repository checks lock](../requirements-ci.txt).
 
 The SOCKS5h path uses the synchronous python-socks API without HTTPX's
 optional `socksio` dependency. HTTP and HTTPS proxies use HTTPX directly.

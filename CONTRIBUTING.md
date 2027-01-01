@@ -74,7 +74,7 @@ instruction files from published documents.
 - Rust `1.101.0`, always with `--locked`
 - Dev and CI use Flutter `3.50.4` (commit `fd84ba6db81a704a5cc59ea539c3ecc244c930b3`). Windows release builds keep their separately pinned engine.
 - Android NDK `29.0.14206865` and SDK CMake `3.22.1`
-- Ruff `0.16.0`, PSScriptAnalyzer `1.25.0`, Buf `1.72.0`, actionlint `1.7.12`
+- Ruff `0.17.8`, PSScriptAnalyzer `1.25.0`, Buf `1.72.0`, actionlint `1.7.12`
 - WiX `5.0.2` via the checked-in .NET tool manifest
 
 Flutter and Android SDK paths come from `apps/voidline_gui/android/local.properties`
@@ -392,15 +392,16 @@ Kotlin compiler warnings and Android lint warnings are errors. ktlint is pinned 
 ### Python tooling
 
 ```shell
-pip install ruff==0.16.0
+python -m pip install --require-hashes --only-binary=:all: -r tool/requirements-ci.txt
 ruff check tool
 ruff format --check tool
 python -m unittest discover -s tool -p "test_*.py" -v
 ```
 
-CI also installs `tool/macos_dmg_requirements.lock` with
-`--require-hashes --only-binary=:all:` for this suite. Without it, the macOS
-disk-image `.DS_Store` round-trip test is skipped locally; report that skip as not run.
+CI also installs `tool/macos_dmg_requirements.lock` and
+`tool/proton_poc/requirements.lock` with `--require-hashes --only-binary=:all:`
+on Python 3.11 or newer. Report skipped tests separately when optional
+dependencies are unavailable.
 
 Security-rule suppressions such as `S603` or `S607` must be per-line and include a short reason. Do not add a global Ruff or Bandit suppression.
 

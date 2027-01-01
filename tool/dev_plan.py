@@ -23,6 +23,7 @@ ABIS = ("arm64-v8a", "armeabi-v7a", "x86_64")
 def full_plan() -> dict:
     return {
         "policy": True,
+        "proton": True,
         "rust": ["clippy", "test"],
         "flutter": ["analyze", *WIDGETS, "linux-golden", "preview"],
         "windows": True,
@@ -33,6 +34,11 @@ def change_plan(
     paths: list[str] | None, *, pull_request: bool = False, batch: bool = False
 ) -> dict:
     rust = flutter = android = paths is None
+    proton = paths is None or any(
+        path.startswith(("tool/proton_poc/", "tool/test_proton_"))
+        or path in {".github/workflows/dev.yml", "tool/requirements-ci.txt"}
+        for path in paths
+    )
     for path in paths or []:
         if path.startswith(("apps/voidline_gui/android/", "tool/build_android_")):
             android = True
@@ -53,6 +59,7 @@ def change_plan(
     if batch:
         return {
             "policy": True,
+            "proton": proton,
             "rust": ["clippy", "test", "build"] if rust else [],
             "flutter": ["analyze", *WIDGETS, "linux-golden", "preview"] if flutter else [],
             "windows": flutter
@@ -61,6 +68,7 @@ def change_plan(
         }
     return {
         "policy": True,
+        "proton": proton,
         "rust": ["clippy"] if rust else [],
         "flutter": ["analyze", "preview"] if flutter else [],
         "android": "arm64-v8a" if android else "none",

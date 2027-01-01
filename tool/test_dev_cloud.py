@@ -14,6 +14,19 @@ WORKFLOWS = ROOT / ".github/workflows"
 
 
 class CloudTaskTests(unittest.TestCase):
+    def test_proton_wheels_and_offline_checks_follow_transport_changes(self):
+        for path in (
+            "tool/proton_poc/requirements.lock",
+            "tool/proton_poc/socks_transport.py",
+            "tool/test_proton_transport_security.py",
+            ".github/workflows/dev.yml",
+        ):
+            for batch in (False, True):
+                self.assertTrue(dev_plan.change_plan([path], batch=batch)["proton"])
+        self.assertFalse(dev_plan.change_plan(["docs/guide.md"])["proton"])
+        self.assertTrue(dev_plan.change_plan(None)["proton"])
+        self.assertTrue(dev_plan.change_plan([], pull_request=True)["proton"])
+
     def test_batch_builds_and_tests_only_the_changed_components(self):
         docs = dev_plan.change_plan(["docs/guide.md"], batch=True)
         self.assertTrue(docs["policy"])
