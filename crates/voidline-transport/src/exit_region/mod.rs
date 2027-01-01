@@ -438,6 +438,11 @@ async fn connect_round(
         };
         let mut round = Round::new(false, 0);
         let source = manual_source(settings);
+        if source == "tor" {
+            // As in Smart, a country circuit can take longer than half a
+            // round. A fast failure still leaves one retry before expiry.
+            round.slice = ROUND_LIMIT;
+        }
         // A manual Tor underlay shares Smart Tor's bounded automatic search.
         // Leave time for the authenticated refresh after a rejected pin.
         let mut scoped = telemetry.clone();

@@ -619,9 +619,14 @@ mod tests {
                 let stream = opened.recv().await.unwrap();
                 assert!(stream.starts_with("162.159.193.10:2408 "));
                 assert!(stream.contains("JP"));
+                // A strict-country circuit can take 90 seconds. The manual
+                // scheduler must not discard it halfway through this round.
+                tokio::time::sleep(Duration::from_secs(75)).await;
+                assert_eq!(telemetry.region_progress().unwrap().attempts, 1);
+                assert!(opened.try_recv().is_err());
                 telemetry.cancel_startup();
             };
-            let (result, ()) = tokio::time::timeout(Duration::from_secs(5), async {
+            let (result, ()) = tokio::time::timeout(Duration::from_secs(90), async {
                 tokio::join!(dial, observe)
             })
             .await

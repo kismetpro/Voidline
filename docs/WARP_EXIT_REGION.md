@@ -193,6 +193,8 @@ for **Server region at setup**.
 | Tor | Choose **Automatic** or a Tor exit country. The Tor helper always connects through WARP; direct connection is not offered. |
 
 Within 120 seconds Voidline retries only the selected helper, at most once.
+Tor can use the time left in the round to bootstrap and build a circuit.
+If it fails early, the retry shares the same deadline.
 If it has been removed or changed, check the profile and choose it again.
 
 Custom servers use MASQUE by default. **Connect directly to this server** exposes
@@ -357,7 +359,8 @@ Voidline 关闭本次建连使用的辅助通道，取消其余尝试并等待�
 | SOCKS5 | 要求支持 UDP ASSOCIATE，且 TCP 控制连接可用。如果代理拒绝地区查询所需的 TCP CONNECT，可能显示地区未知。SOCKS5 用户名和密码认证会在 SOCKS 链路上明文发送凭据。 |
 | Tor | 可选择**自动**或某个 Tor 出口国家。Tor 辅助节点始终通过 WARP 连接，不提供直连选项。 |
 
-120 秒内最多对原选择重试一次。节点已删除、配置已变化或无法连接时，请检查并重新选择。
+120 秒内最多对原选择重试一次。Tor 可使用本轮剩余时间完成引导和电路建立。
+如果提前失败，重试仍共用本轮的截止时间。节点已删除、配置已变化或无法连接时，请检查并重新选择。
 
 自定义节点默认通过 MASQUE 连接。选择 **直连此节点** 后，对方能看到本机网络的来源地址。
 局域网设备请填写具体 IP。本机其他程序提供的 SOCKS5 请填写 `localhost` 和监听端口，并开启直连。
