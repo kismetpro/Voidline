@@ -375,14 +375,9 @@ fn tor_stream_retry(retry: &mut bool, pin_retry_started: bool) -> bool {
 // The target can close while the helper and its private WARP are shutting
 // down. Preserve a completed driver's error for the normal retry policy.
 async fn finish_manual_attempt(result: Admission, interrupted: bool) -> Admission {
-    let admitted = result?;
+    let admitted = race::check_target(result).await?;
     if interrupted {
         admitted.shutdown().await;
-        return Err(TransportError::TunnelClosed);
-    }
-    if !admitted.is_alive() {
-        let (_, _, driver, _) = admitted.connection.0.into_parts();
-        driver.wait().await?;
         return Err(TransportError::TunnelClosed);
     }
     Ok(admitted)

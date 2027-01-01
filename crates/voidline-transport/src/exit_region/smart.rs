@@ -230,10 +230,10 @@ async fn dial(
             };
             selection.manual = Some(&prepared);
             let result = Box::pin(attempt.run(&mut selection)).await;
-            // A fast transient Tor failure may leave time and slots in the same
-            // round; retry with the remaining budget instead of ending at once.
-            let retry = result.is_err().then_some(Source::Tor { retry: true });
-            (retry, opened_by(result, Some("tor".into())))
+            // The scheduler only uses this slot after a retryable failure,
+            // including a target that closed while its helper was stopping.
+            let next = Some(Source::Tor { retry: true });
+            (next, opened_by(result, Some("tor".into())))
         }
         #[cfg(feature = "wireguard")]
         Source::Proton(accounts, mut nodes) => {
