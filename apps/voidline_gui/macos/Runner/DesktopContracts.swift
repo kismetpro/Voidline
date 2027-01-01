@@ -69,11 +69,14 @@ struct DesktopTrayState {
   func command(for selection: Toggle) -> String? {
     switch selection {
     case .connection(let shown):
-      return connectionEnabled && connected == shown ? "toggle" : nil
+      guard connectionEnabled, connected == shown else { return nil }
+      return shown ? "disconnect" : "connect"
     case .tunnel(let shown):
-      return !tunnelLabel.isEmpty && canToggleTunnel && tunnel == shown ? "toggleTunnel" : nil
+      guard !tunnelLabel.isEmpty, canToggleTunnel, tunnel == shown else { return nil }
+      return shown ? "disableTunnel" : "enableTunnel"
     case .systemProxy(let shown):
-      return !systemProxyLabel.isEmpty && canToggleSystemProxy && systemProxy == shown ? "toggleSystemProxy" : nil
+      guard !systemProxyLabel.isEmpty, canToggleSystemProxy, systemProxy == shown else { return nil }
+      return shown ? "disableSystemProxy" : "enableSystemProxy"
     }
   }
 

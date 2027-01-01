@@ -384,7 +384,8 @@ GVariant* tray_pixmap(Shell* self) {
 }
 
 bool menu_event(Shell* self, const char* sender, int wire_id, const char* event) {
-  const int id = tray_menu(self).Resolve(wire_id);
+  const auto menu = tray_menu(self);
+  const int id = menu.Resolve(wire_id);
   if (id < 0) return false;
   const auto now = VoidlineTrayActivation::Clock::now();
   if (id == 0 && strcmp(event, "opened") == 0) self->tray_activation.MenuOpened(sender, now);
@@ -393,13 +394,14 @@ bool menu_event(Shell* self, const char* sender, int wire_id, const char* event)
   auto activation = self->tray_activation.Take(sender, now, VoidlineTrayActivation::Action::Menu);
   if (id == 1 || id == 7) show_window(self, activation);
   if (id == 7) fl_method_channel_invoke_method(self->channel, "openSettings", nullptr, nullptr, nullptr, nullptr);
-  if (id == 2 && boolean(self->tray, "connection_enabled")) tray_command(self, "toggle");
+  if (id == 2 && boolean(self->tray, "connection_enabled"))
+    tray_command(self, menu.connected ? "disconnect" : "connect");
   if (id == 3 && *string(self->tray, "tunnel_label") && boolean(self->tray, "outputs_enabled") &&
-      (boolean(self->tray, "tunnel") || boolean(self->tray, "tunnel_available")))
-    tray_command(self, "toggleTunnel");
+      (menu.tunnel || boolean(self->tray, "tunnel_available")))
+    tray_command(self, menu.tunnel ? "disableTunnel" : "enableTunnel");
   if (id == 4 && *string(self->tray, "system_proxy_label") && boolean(self->tray, "outputs_enabled") &&
-      (boolean(self->tray, "system_proxy") || boolean(self->tray, "system_proxy_available")))
-    tray_command(self, "toggleSystemProxy");
+      (menu.proxy || boolean(self->tray, "system_proxy_available")))
+    tray_command(self, menu.proxy ? "disableSystemProxy" : "enableSystemProxy");
   if (id == 5) tray_command(self, "disconnectAndExit");
   if (id == 6 && *string(self->tray, "stop_tunnel_hosts")) tray_command(self, "stopTunnelHosts");
   return true;

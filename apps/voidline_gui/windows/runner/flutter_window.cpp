@@ -1269,11 +1269,12 @@ void FlutterWindow::ShowTrayMenu() {
     ShowAndActivate();
     engine_channel_->InvokeMethod("openSettings", nullptr);
   } else if (command == kTrayToggle && tray_connection_.CanApply(connection)) {
-    InvokeTrayCommand("toggle", false);
+    InvokeTrayCommand(connection.checked ? "disconnect" : "connect", false);
   } else if (command == kTrayTunnel && tray_tunnel_.CanApply(tunnel)) {
-    InvokeTrayCommand("toggleTunnel", false);
+    InvokeTrayCommand(tunnel.checked ? "disableTunnel" : "enableTunnel", false);
   } else if (command == kTraySystemProxy && tray_system_proxy_.CanApply(proxy)) {
-    InvokeTrayCommand("toggleSystemProxy", false);
+    InvokeTrayCommand(proxy.checked ? "disableSystemProxy" : "enableSystemProxy",
+                      false);
   } else if (command == kTrayStopTunnelHosts) {
     InvokeTrayCommand("stopTunnelHosts", false);
   } else if (command == kTrayDisconnectExit) {
