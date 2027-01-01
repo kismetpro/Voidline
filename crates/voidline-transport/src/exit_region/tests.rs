@@ -69,6 +69,44 @@ fn manual_profile(prepared: &PreparedProfile, port: u16) -> (Profile, MasqueTlsI
 }
 
 #[tokio::test]
+async fn manual_admission_rechecks_the_driver_after_helper_cleanup() {
+    use crate::h3::regression_tests::{ClosedTestChannel, tunnel_with_closed_channel};
+    use tokio::sync::oneshot;
+
+    for rejected in [false, true] {
+        let (finish, finished) = oneshot::channel();
+        let (closed, closing) = oneshot::channel();
+        let target = tunnel_with_closed_channel(ClosedTestChannel::All, finished, closed);
+        closing.await.unwrap();
+        let admitted = Admitted {
+            connection: (MasqueTunnel::Http3(Box::new(target)), AddressFamily::Ipv4),
+            source: "tor",
+            helper: None,
+        };
+        assert!(admitted.is_alive());
+        let result = if rejected {
+            Err(TransportError::Http3ConnectRejected(403))
+        } else {
+            Ok(())
+        };
+        finish.send(result).unwrap();
+        tokio::time::timeout(Duration::from_secs(1), async {
+            while admitted.is_alive() {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .unwrap();
+        let result = finish_manual_attempt(Ok(admitted), false).await;
+        assert!(matches!(
+            (rejected, result),
+            (true, Err(TransportError::Http3ConnectRejected(403)))
+                | (false, Err(TransportError::TunnelClosed))
+        ));
+    }
+}
+
+#[tokio::test]
 async fn cancelling_a_socks_handshake_closes_it_without_another_attempt() {
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
     let prepared = helper(listener.local_addr().unwrap().port());

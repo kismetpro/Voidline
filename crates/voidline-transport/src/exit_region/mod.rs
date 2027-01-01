@@ -372,6 +372,22 @@ fn tor_stream_retry(retry: &mut bool, pin_retry_started: bool) -> bool {
     std::mem::replace(retry, true) || pin_retry_started
 }
 
+// The target can close while the helper and its private WARP are shutting
+// down. Preserve a completed driver's error for the normal retry policy.
+async fn finish_manual_attempt(result: Admission, interrupted: bool) -> Admission {
+    let admitted = result?;
+    if interrupted {
+        admitted.shutdown().await;
+        return Err(TransportError::TunnelClosed);
+    }
+    if !admitted.is_alive() {
+        let (_, _, driver, _) = admitted.connection.0.into_parts();
+        driver.wait().await?;
+        return Err(TransportError::TunnelClosed);
+    }
+    Ok(admitted)
+}
+
 /// Break the recursion through the headless A stack. It has no regional
 /// settings or route, so only the outer dial can start another runtime.
 pub(crate) fn connect<'a>(
@@ -396,6 +412,7 @@ pub(crate) fn connect<'a>(
                 Ok(admitted.connection)
             }
             Err(error) => {
+                telemetry.set_helper_country(None);
                 telemetry.finish_region_round(None);
                 Err(error)
             }
@@ -511,12 +528,8 @@ async fn connect_round(
                 || protector.network_generation() != generation
                 || Instant::now() >= attempt.deadline
                 || telemetry.startup_is_cancelled();
-            match result {
-                Ok(admitted) if !interrupted => return Ok(admitted),
-                Ok(Admitted {
-                    connection: (tunnel, _),
-                    ..
-                }) => tunnel.shutdown().await,
+            match finish_manual_attempt(result, interrupted).await {
+                Ok(admitted) => return Ok(admitted),
                 Err(TransportError::ExitRegion(
                     e @ (RegionError::NoNodes
                     | RegionError::DirectoryUnavailable
@@ -537,6 +550,7 @@ async fn connect_round(
                 Err(error) if race::terminal(&error) => return Err(error),
                 Err(_) => last = RegionError::HelperUnavailable,
             }
+            telemetry.set_helper_country(None);
             if telemetry.startup_is_cancelled() {
                 return Err(TransportError::TunnelClosed);
             }
