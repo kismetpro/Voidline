@@ -836,7 +836,9 @@ class AppController extends ChangeNotifier {
     if (!supportsTunnelHosting ||
         _disposed ||
         _clearing ||
-        (_exitCleanup != null && action == 'start')) {
+        (action == 'start' &&
+            (_exitCleanup != null ||
+                updatePhase == UpdateOperationPhase.installing))) {
       throw const EngineException('TUNNEL_UNAVAILABLE', 'Cloudflare Tunnel');
     }
     if (_verifyingMacosReplacement &&
@@ -3449,6 +3451,11 @@ class AppController extends ChangeNotifier {
         'Voidline could not disconnect safely before installing the update.',
       );
       if (intent != _connectionIntent) throw unsafe;
+      if (supportsTunnelHosting) {
+        await _stopTunnelHostsForExit();
+        if (_disposed || generation != _updateOperationGeneration) return;
+        if (intent != _connectionIntent) throw unsafe;
+      }
       if (!snapshot.cleanlyStopped && !snapshot.awaitingDisconnectCleanup) {
         final revision = _snapshotRevision;
         final reply = await _engine.disconnect();

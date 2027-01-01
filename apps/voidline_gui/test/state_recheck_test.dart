@@ -59,6 +59,23 @@ class Audit3BusyEngine extends EventEngineClient implements TunnelHostClient {
   }) async => {'active': 0};
 }
 
+class _UpdateHostEngine extends EventEngineClient implements TunnelHostClient {
+  final stops = <Completer<Map<String, Object?>>>[];
+
+  @override
+  Future<Map<String, Object?>> tunnelHostCommand(
+    Map<String, Object?> command, {
+    String token = '',
+    String apiToken = '',
+  }) async {
+    if (command['action'] == 'start') return {};
+    expect(command['action'], 'stop_all');
+    final stop = Completer<Map<String, Object?>>();
+    stops.add(stop);
+    return stop.future;
+  }
+}
+
 class Audit3Download extends RecordingUpdateDownloader {
   Audit3Download(super.engine);
   final started = Completer<void>();
@@ -174,6 +191,35 @@ void main() {
     expect(engine.calls, contains('disconnect'));
     expect(engine.calls, isNot(contains('installUpdatePackage')));
   });
+  test('update waits for host shutdown and retries failed stops', () async {
+    SharedPreferences.setMockInitialValues({'update_checks_enabled': false});
+    final engine = _UpdateHostEngine();
+    final app = AppController(engine);
+    addTearDown(app.dispose);
+    await app.initialize();
+    await app.tunnelHostCommand({'action': 'start'});
+    prepareUpdate(app);
+    final first = app.installDownloadedUpdate();
+    await Future<void>.delayed(Duration.zero);
+    expect(engine.stops, hasLength(1));
+    expect(engine.calls, isNot(contains('installUpdatePackage')));
+    await expectLater(
+      app.tunnelHostCommand({'action': 'start'}),
+      throwsA(isA<EngineException>()),
+    );
+    engine.stops.single.complete({'active': 1});
+    await first;
+    expect(app.updatePhase, UpdateOperationPhase.ready);
+    expect(app.downloadedUpdatePath, 'test-only.msi');
+    expect(engine.calls, isNot(contains('installUpdatePackage')));
+    final retry = app.installDownloadedUpdate();
+    await Future<void>.delayed(Duration.zero);
+    expect(engine.stops, hasLength(2));
+    engine.stops.last.complete({});
+    await retry;
+    expect(engine.calls, contains('installUpdatePackage'));
+  });
+
   test('update handoff rejects residual TUN or Kill Switch state', () async {
     SharedPreferences.setMockInitialValues({'update_checks_enabled': false});
     final engine = EventEngineClient();
