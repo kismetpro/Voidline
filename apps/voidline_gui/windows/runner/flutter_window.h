@@ -14,6 +14,7 @@
 #include <string>
 #include <string_view>
 
+#include "../../native/desktop_quit.h"
 #include "engine_ipc.h"
 #include "tray_registration.h"
 #include "win32_window.h"
@@ -49,8 +50,9 @@ class FlutterWindow : public Win32Window {
   void ApplyTrayBadge(const std::string& badge);
   bool ShowTrayNotification(const std::wstring& title, const std::wstring& body,
                             DWORD level);
-  void InvokeTrayCommand(const std::string& command, bool exit_on_success);
+  void InvokeTrayCommand(const std::string& command);
   void RequestDisconnectAndExit();
+  void ApplyQuitResult(voidline::DesktopQuit::Result result);
   void ShowAndActivate();
   void RememberNormalBounds();
   void SaveWindowPlacement();
@@ -83,7 +85,7 @@ class FlutterWindow : public Win32Window {
   bool file_picker_busy_ = false;
   bool close_to_tray_ = true;
   bool force_exit_ = false;
-  bool exit_pending_ = false;
+  voidline::DesktopQuit quit_;
   bool first_frame_ready_ = false;
   voidline::TrayRegistration tray_registration_;
   voidline::TrayToggle tray_connection_;

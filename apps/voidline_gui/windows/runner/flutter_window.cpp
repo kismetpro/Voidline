@@ -221,6 +221,7 @@ constexpr UINT kTraySystemProxy = 41006;
 constexpr UINT kTrayStopTunnelHosts = 41007;
 constexpr UINT kTraySettings = 41008;
 constexpr UINT_PTR kTrayRetryTimer = 41009;
+constexpr UINT_PTR kQuitTimer = 41010;
 constexpr wchar_t kCloseToTrayValue[] = L"CloseToTray";
 std::atomic<uint64_t> g_engine_event_generation = 0;
 const UINT kTaskbarCreated = ::RegisterWindowMessageW(L"TaskbarCreated");
@@ -1013,6 +1014,8 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  if (GetHandle()) ::KillTimer(GetHandle(), kQuitTimer);
+  quit_ = {};
   proton_verification_.reset();
   zero_trust_session_.Cancel();
   ReleaseZeroTrustProtocol();
@@ -1072,7 +1075,7 @@ void FlutterWindow::RefreshTrayIcon() {
         std::make_unique<flutter::EncodableValue>(state));
   }
   if (!tray_registration_.CanStayHidden() && first_frame_ready_ &&
-      !exit_pending_ && !force_exit_ && !::IsWindowVisible(GetHandle())) {
+      !quit_.blocked() && !force_exit_ && !::IsWindowVisible(GetHandle())) {
     ShowAndActivate();
   }
 }
@@ -1269,55 +1272,64 @@ void FlutterWindow::ShowTrayMenu() {
     ShowAndActivate();
     engine_channel_->InvokeMethod("openSettings", nullptr);
   } else if (command == kTrayToggle && tray_connection_.CanApply(connection)) {
-    InvokeTrayCommand(connection.checked ? "disconnect" : "connect", false);
+    InvokeTrayCommand(connection.checked ? "disconnect" : "connect");
   } else if (command == kTrayTunnel && tray_tunnel_.CanApply(tunnel)) {
-    InvokeTrayCommand(tunnel.checked ? "disableTunnel" : "enableTunnel", false);
+    InvokeTrayCommand(tunnel.checked ? "disableTunnel" : "enableTunnel");
   } else if (command == kTraySystemProxy && tray_system_proxy_.CanApply(proxy)) {
-    InvokeTrayCommand(proxy.checked ? "disableSystemProxy" : "enableSystemProxy",
-                      false);
+    InvokeTrayCommand(proxy.checked ? "disableSystemProxy" : "enableSystemProxy");
   } else if (command == kTrayStopTunnelHosts) {
-    InvokeTrayCommand("stopTunnelHosts", false);
+    InvokeTrayCommand("stopTunnelHosts");
   } else if (command == kTrayDisconnectExit) {
     RequestDisconnectAndExit();
   }
   ::PostMessageW(GetHandle(), WM_NULL, 0, 0);
 }
 
-void FlutterWindow::InvokeTrayCommand(const std::string& command,
-                                      bool exit_on_success) {
-  if (!engine_channel_) return;
+void FlutterWindow::InvokeTrayCommand(const std::string& command) {
+  if (!engine_channel_ || force_exit_ || quit_.blocked()) return;
   engine_channel_->InvokeMethod(
-      "trayCommand", std::make_unique<flutter::EncodableValue>(command),
-      std::make_unique<flutter::MethodResultFunctions<flutter::EncodableValue>>(
-          [this, exit_on_success](const flutter::EncodableValue* reply) {
-            if (!exit_on_success) return;
-            const auto* map = reply ? std::get_if<flutter::EncodableMap>(reply) : nullptr;
-            if (map) {
-              const auto it = map->find(flutter::EncodableValue("cleanup_complete"));
-              const bool* complete = it == map->end() ? nullptr : std::get_if<bool>(&it->second);
-              if (complete && *complete) {
-                force_exit_ = true;
-                ::PostMessageW(GetHandle(), WM_CLOSE, 0, 0);
-                return;
-              }
-            }
-            exit_pending_ = false;
-            ShowAndActivate();
-          },
-          [this, exit_on_success](const std::string&, const std::string&,
-                 const flutter::EncodableValue*) {
-            if (exit_on_success) { exit_pending_ = false; ShowAndActivate(); }
-          },
-          [this, exit_on_success]() {
-            if (exit_on_success) { exit_pending_ = false; ShowAndActivate(); }
-          }));
+      "trayCommand", std::make_unique<flutter::EncodableValue>(command));
+}
+
+void FlutterWindow::ApplyQuitResult(voidline::DesktopQuit::Result result) {
+  using Result = voidline::DesktopQuit::Result;
+  if (result == Result::Ignore || !GetHandle()) return;
+  ::KillTimer(GetHandle(), kQuitTimer);
+  if (force_exit_) return;
+  if (result == Result::Exit) {
+    force_exit_ = true;
+    ::PostMessageW(GetHandle(), WM_CLOSE, 0, 0);
+  } else {
+    ShowAndActivate();
+  }
 }
 
 void FlutterWindow::RequestDisconnectAndExit() {
-  if (force_exit_ || exit_pending_) return;
-  exit_pending_ = true;
+  if (force_exit_ || quit_.blocked()) return;
   if (engine_channel_) {
-    InvokeTrayCommand("disconnectAndExit", true);
+    // Include host shutdown, Stop and the asynchronous restoration window.
+    const auto attempt = quit_.Begin(std::chrono::minutes(1));
+    const auto finish = [this, attempt](bool complete) {
+      ApplyQuitResult(quit_.Finish(attempt, complete));
+    };
+    // A missing UI timer must not suppress Stop during WM_ENDSESSION.
+    const bool armed = ::SetTimer(GetHandle(), kQuitTimer, 1000, nullptr) != 0;
+    using Value = flutter::EncodableValue;
+    engine_channel_->InvokeMethod(
+        "trayCommand", std::make_unique<Value>("disconnectAndExit"),
+        std::make_unique<flutter::MethodResultFunctions<Value>>(
+            [finish](const Value* reply) {
+              const auto* map = reply ? std::get_if<flutter::EncodableMap>(reply) : nullptr;
+              if (!map) return finish(false);
+              const auto it = map->find(Value("cleanup_complete"));
+              const bool* complete = it == map->end() ? nullptr : std::get_if<bool>(&it->second);
+              finish(complete && *complete);
+            },
+            [finish](const std::string&, const std::string&, const Value*) {
+              finish(false);
+            },
+            [finish]() { finish(false); }));
+    if (!armed) finish(false);
     return;
   }
 
@@ -1363,6 +1375,10 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   if (message == WM_TIMER && wparam == kTrayRetryTimer) {
     // KillTimer does not discard a message that is already queued.
     if (tray_registration_.pending()) RefreshTrayIcon();
+    return 0;
+  }
+  if (message == WM_TIMER && wparam == kQuitTimer) {
+    ApplyQuitResult(quit_.CheckTimeout());
     return 0;
   }
   if (kTaskbarCreated != 0 && message == kTaskbarCreated) {
@@ -1501,9 +1517,7 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
         ::ShowWindow(hwnd, SW_HIDE);
         return 0;
       }
-      if (!exit_pending_) {
-        RequestDisconnectAndExit();
-      }
+      RequestDisconnectAndExit();
       return 0;
     case WM_FONTCHANGE:
       // Windows can broadcast a font change between WM_NCCREATE and OnCreate.

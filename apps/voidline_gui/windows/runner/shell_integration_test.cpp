@@ -1,3 +1,4 @@
+#include "../../native/desktop_quit.h"
 #include "instance_startup.h"
 #include "shell_integration_internal.h"
 #include "tray_registration.h"
@@ -87,6 +88,28 @@ void ForegroundLaunchWaitsForHiddenWindow() {
   Expect(ready, "foregroundLaunchCanFindWindow");
   Expect(voidline::WaitForRunnerStartup(startup, 0), "nextLaunchCanActivate");
   ::CloseHandle(startup);
+}
+
+void QuitIgnoresLateRepliesAndTimers() {
+  using Quit = voidline::DesktopQuit;
+  Quit quit;
+  const auto now = Quit::Clock::now();
+  const auto limit = std::chrono::minutes(1);
+  const auto first = quit.Begin(limit, now);
+  Expect(quit.Finish(first, true, now + limit) == Quit::Result::Reopen,
+         "expiredSuccessCannotCloseWindowBeforeTimerDispatch");
+  const auto next = quit.Begin(limit, now + limit);
+  Expect(quit.CheckTimeout(now + limit) == Quit::Result::Ignore,
+         "queuedTimerCannotCancelRetry");
+  Expect(quit.Finish(first, true, now + limit) == Quit::Result::Ignore,
+         "oldReplyCannotCloseRetry");
+  Expect(quit.CheckTimeout(now + 2 * limit) == Quit::Result::Reopen,
+         "missingCleanupReplyReopensWindow");
+  Expect(quit.Finish(next, true, now + 2 * limit) == Quit::Result::Ignore,
+         "ignoreLateCleanupAfterTimeout");
+  const auto retry = quit.Begin(limit, now + 2 * limit);
+  Expect(quit.Finish(retry, true, now + 2 * limit) == Quit::Result::Exit,
+         "confirmedRetryCanCloseWindow");
 }
 
 void TrayRejectsStaleToggles() {
@@ -601,6 +624,7 @@ void NativeLinksStayInsideTemporaryDirectory() {
 int RunShellIntegrationTests() {
   failures = 0;
   ForegroundLaunchWaitsForHiddenWindow();
+  QuitIgnoresLateRepliesAndTimers();
   TrayRejectsStaleToggles();
   TrayActivationRestoresHiddenWindow();
   TrayRegistrationHandlesEarlyTaskbarRestart();
