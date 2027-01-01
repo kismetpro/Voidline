@@ -1,5 +1,5 @@
 # Exact published artifacts; use --require-hashes --only-binary=:all:.
-# Runtime and validation dependencies, Python >=3.10.
+# Runtime and validation dependencies, Python >=3.11.
 anyio==4.17.0 \
     --hash=sha256:211f4001d0faeb9c51acbb0555f063aa074a1b19f93ae577af258c1a4b6db765
 bcrypt==5.1.0 \

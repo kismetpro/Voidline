@@ -8,7 +8,8 @@ record](../../docs/PROTON_VPN_POC_VALIDATION.md).
 
 ## Prepare and run
 
-Use Linux Python 3.10+ from the repository root. Only published wheels are
+Use Linux Python 3.11+ from the repository root. The locked AnyIO and
+pycparser releases require Python 3.11 or newer. Only published wheels are
 permitted; a platform without a compatible wheel must stop. This environment
 is independent of Cargo, Flutter and Android SDKs:
 
