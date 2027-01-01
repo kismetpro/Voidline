@@ -1,4 +1,5 @@
 #include "shell_integration_internal.h"
+#include "tray_registration.h"
 
 #include <windows.h>
 #include <shlobj.h>
@@ -71,6 +72,35 @@ class FakePlatform final : public Platform {
     return {enabled ? ItemStatus::kEnabled : ItemStatus::kDisabled, enabled};
   }
 };
+
+void TrayRecoversAtLoginAndAfterExplorerRestarts() {
+  voidline::TrayRegistration tray;
+  int attempts = 0;
+  int scheduled = 0;
+  bool ready = false;
+  const auto attempt = [&](bool restart) {
+    tray.Attempt(restart, [&]() { ++attempts; return ready; },
+                 [&]() { ++scheduled; return true; });
+  };
+  attempt(true);
+  Expect(!tray.available() && !tray.needs_window(), "loginWaitsForExplorer");
+  ready = true;
+  attempt(false);
+  Expect(tray.available() && !tray.needs_window(), "loginTrayRecovered");
+  attempt(false);
+  Expect(attempts == 2 && scheduled == 1, "ignoreStaleTrayTimer");
+  ready = false;
+  attempt(true);
+  Expect(!tray.available() && !tray.needs_window(), "newExplorerRetryBudget");
+  for (int i = 0; i < voidline::TrayRegistration::kRetries; ++i) attempt(false);
+  Expect(tray.needs_window() && scheduled == 1 + voidline::TrayRegistration::kRetries,
+         "missingTrayFallsBackToWindow");
+  tray.Attempt(true, []() { return false; }, []() { return false; });
+  Expect(tray.needs_window(), "timerFailureCannotStrandWindow");
+  ready = true;
+  attempt(true);
+  Expect(tray.available(), "laterExplorerCanRestoreTray");
+}
 
 void ParsesOnlyFixedInternalCommands() {
   Expect(ParseCommand({}).mode == CommandMode::kNone, "emptyStartsNormalApp");
@@ -491,6 +521,7 @@ void NativeLinksStayInsideTemporaryDirectory() {
 
 int RunShellIntegrationTests() {
   failures = 0;
+  TrayRecoversAtLoginAndAfterExplorerRestarts();
   ParsesOnlyFixedInternalCommands();
   PathsAndOwnershipAreStrict();
   CommandsUseCurrentUserBoundaryAndIndependentResults();

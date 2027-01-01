@@ -17,6 +17,7 @@
 #include "engine_ipc.h"
 #include "win32_window.h"
 #include "proton_verification.h"
+#include "tray_registration.h"
 #include "zero_trust_callback.h"
 
 // A window that does nothing but host a Flutter view.
@@ -41,7 +42,8 @@ class FlutterWindow : public Win32Window {
  private:
   void StopEngineEventStream();
   void NotifyWindowVisibility(bool visible);
-  void AddTrayIcon();
+  bool AddTrayIcon();
+  void RegisterTrayIcon(bool restart);
   void RemoveTrayIcon();
   void ShowTrayMenu();
   void UpdateTrayState(const std::string& phase, bool connected);
@@ -83,7 +85,7 @@ class FlutterWindow : public Win32Window {
   bool close_to_tray_ = true;
   bool force_exit_ = false;
   bool exit_pending_ = false;
-  bool tray_icon_added_ = false;
+  voidline::TrayRegistration tray_registration_;
   bool tray_connected_ = false;
   bool tray_connection_enabled_ = false;
   std::wstring tray_status_ = L"Disconnected";

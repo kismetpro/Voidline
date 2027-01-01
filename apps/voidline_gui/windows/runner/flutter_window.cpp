@@ -214,6 +214,7 @@ constexpr UINT kEngineEventAvailable = WM_APP + 18;
 constexpr UINT kTrayCallback = WM_APP + 19;
 constexpr UINT kEngineReadyComplete = WM_APP + 20;
 constexpr UINT_PTR kZeroTrustLoginTimer = 41004;
+constexpr UINT_PTR kTrayRetryTimer = 41009;
 constexpr UINT kZeroTrustLoginTimeoutMs = 10 * 60 * 1000;
 constexpr UINT kZeroTrustCleanupRetryMs = 10 * 1000;
 constexpr UINT kTrayOpen = 41001;
@@ -472,7 +473,7 @@ bool FlutterWindow::OnCreate() {
   // Recover a previous interrupted login or migrate the old persistent toggle.
   ReleaseZeroTrustProtocol();
   close_to_tray_ = ReadCloseToTray();
-  AddTrayIcon();
+  RegisterTrayIcon(true);
   engine_channel_ =
       std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
           flutter_controller_->engine()->messenger(),
@@ -725,9 +726,9 @@ bool FlutterWindow::OnCreate() {
           preferences[flutter::EncodableValue("start_on_boot")] =
               flutter::EncodableValue(voidline::shell::IsStartOnLoginEnabled());
           preferences[flutter::EncodableValue("close_to_tray")] =
-              flutter::EncodableValue(close_to_tray_ && tray_icon_added_);
+              flutter::EncodableValue(close_to_tray_ && tray_registration_.available());
           preferences[flutter::EncodableValue("tray_available")] =
-              flutter::EncodableValue(tray_icon_added_);
+              flutter::EncodableValue(tray_registration_.available());
           result->Success(flutter::EncodableValue(preferences));
           return;
         }
@@ -802,7 +803,8 @@ bool FlutterWindow::OnCreate() {
             return;
           }
           const bool enabled = std::get<bool>(iterator->second);
-          if (enabled && call.method_name() == "setCloseToTray" && !tray_icon_added_) {
+          if (enabled && call.method_name() == "setCloseToTray" &&
+              !tray_registration_.available()) {
             result->Error("TRAY_UNAVAILABLE", "The notification area is unavailable.");
             return;
           }
@@ -992,7 +994,7 @@ bool FlutterWindow::OnCreate() {
 
   RememberNormalBounds();
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
-    if (start_hidden_ && tray_icon_added_) return;
+    if (start_hidden_ && !tray_registration_.needs_window()) return;
     if (pending_maximize_) {
       pending_maximize_ = false;
       ::ShowWindow(GetHandle(), SW_SHOWMAXIMIZED);
@@ -1030,7 +1032,32 @@ void FlutterWindow::OnDestroy() {
   Win32Window::OnDestroy();
 }
 
-void FlutterWindow::AddTrayIcon() {
+void FlutterWindow::RegisterTrayIcon(bool restart) {
+  const HWND window = GetHandle();
+  ::KillTimer(window, kTrayRetryTimer);
+  const bool previous = tray_registration_.available();
+  tray_registration_.Attempt(restart, [this]() { return AddTrayIcon(); }, [window]() {
+    return ::SetTimer(window, kTrayRetryTimer,
+                      voidline::TrayRegistration::kIntervalMs, nullptr) != 0;
+  });
+  if (!engine_channel_) return;  // Initial state comes from platformPreferences.
+  const bool available = tray_registration_.available();
+  if (previous != available) {
+    flutter::EncodableMap availability;
+    availability[flutter::EncodableValue("available")] =
+        flutter::EncodableValue(available);
+    availability[flutter::EncodableValue("close_to_tray")] =
+        flutter::EncodableValue(available && close_to_tray_);
+    engine_channel_->InvokeMethod("trayAvailabilityChanged",
+        std::make_unique<flutter::EncodableValue>(availability));
+  }
+  if (tray_registration_.needs_window() && !::IsWindowVisible(window) &&
+      !exit_pending_ && !force_exit_) {
+    ShowAndActivate();
+  }
+}
+
+bool FlutterWindow::AddTrayIcon() {
   if (tray_base_icon_ == nullptr) {
     tray_base_icon_ = static_cast<HICON>(::LoadImageW(
         ::GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_APP_ICON),
@@ -1048,18 +1075,20 @@ void FlutterWindow::AddTrayIcon() {
       tray_badge_icon_ != nullptr ? tray_badge_icon_ : tray_base_icon_;
   const std::wstring tooltip = L"Voidline - " + tray_status_;
   wcsncpy_s(tray_icon_.szTip, tooltip.c_str(), _TRUNCATE);
-  tray_icon_added_ = ::Shell_NotifyIconW(NIM_ADD, &tray_icon_) == TRUE;
-  if (tray_icon_added_) {
-    tray_icon_.uVersion = NOTIFYICON_VERSION_4;
-    ::Shell_NotifyIconW(NIM_SETVERSION, &tray_icon_);
-  }
+  if (!tray_icon_.hIcon) return false;
+  if (!::Shell_NotifyIconW(NIM_ADD, &tray_icon_) &&
+      !::Shell_NotifyIconW(NIM_MODIFY, &tray_icon_)) return false;
+  tray_icon_.uVersion = NOTIFYICON_VERSION_4;
+  ::Shell_NotifyIconW(NIM_SETVERSION, &tray_icon_);
+  return true;
 }
 
 void FlutterWindow::RemoveTrayIcon() {
-  if (tray_icon_added_) {
+  if (tray_icon_.hWnd) ::KillTimer(tray_icon_.hWnd, kTrayRetryTimer);
+  if (tray_registration_.available()) {
     ::Shell_NotifyIconW(NIM_DELETE, &tray_icon_);
-    tray_icon_added_ = false;
   }
+  tray_registration_ = {};
   tray_icon_.hIcon = nullptr;
   if (tray_badge_icon_ != nullptr) {
     ::DestroyIcon(tray_badge_icon_);
@@ -1076,7 +1105,7 @@ void FlutterWindow::UpdateTrayState(const std::string& phase,
   tray_connected_ = connected;
   tray_status_ = Utf16FromUtf8(phase);
   if (tray_status_.empty()) tray_status_ = L"Disconnected";
-  if (!tray_icon_added_) return;
+  if (!tray_registration_.available()) return;
   const std::wstring tooltip = L"Voidline - " + tray_status_;
   wcsncpy_s(tray_icon_.szTip, tooltip.c_str(), _TRUNCATE);
   tray_icon_.uFlags = NIF_TIP | NIF_SHOWTIP;
@@ -1093,7 +1122,7 @@ void FlutterWindow::ApplyTrayBadge(const std::string& badge) {
                          : nullptr;
   tray_icon_.hIcon =
       tray_badge_icon_ != nullptr ? tray_badge_icon_ : tray_base_icon_;
-  if (tray_icon_added_) {
+  if (tray_registration_.available()) {
     tray_icon_.uFlags = NIF_ICON;
     ::Shell_NotifyIconW(NIM_MODIFY, &tray_icon_);
   }
@@ -1103,7 +1132,7 @@ void FlutterWindow::ApplyTrayBadge(const std::string& badge) {
 bool FlutterWindow::ShowTrayNotification(const std::wstring& title,
                                          const std::wstring& body,
                                          DWORD level) {
-  if (!tray_icon_added_) return false;
+  if (!tray_registration_.available()) return false;
   const HWND window = GetHandle();
   if (::IsWindowVisible(window) && !::IsIconic(window) &&
       ::GetForegroundWindow() == window) {
@@ -1332,6 +1361,10 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   } else if (message == WM_SIZE) {
     NotifyWindowVisibility(wparam != SIZE_MINIMIZED && ::IsWindowVisible(hwnd));
   }
+  if (message == WM_TIMER && wparam == kTrayRetryTimer) {
+    RegisterTrayIcon(false);
+    return 0;
+  }
   if (message == WM_TIMER && wparam == kZeroTrustLoginTimer) {
     zero_trust_session_.Cancel();
     ReleaseZeroTrustProtocol();
@@ -1374,20 +1407,9 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     }
   }
 
-  if (message == kTaskbarCreated) {
+  if (kTaskbarCreated != 0 && message == kTaskbarCreated && engine_channel_) {
     // Explorer restarted and forgot the icon; the cached images stay valid.
-    tray_icon_added_ = false;
-    AddTrayIcon();
-    if (engine_channel_) {
-      flutter::EncodableMap availability;
-      availability[flutter::EncodableValue("available")] =
-          flutter::EncodableValue(tray_icon_added_);
-      availability[flutter::EncodableValue("close_to_tray")] =
-          flutter::EncodableValue(tray_icon_added_ && close_to_tray_);
-      engine_channel_->InvokeMethod("trayAvailabilityChanged",
-          std::make_unique<flutter::EncodableValue>(availability));
-    }
-    if (!tray_icon_added_ && !::IsWindowVisible(hwnd)) ShowAndActivate();
+    RegisterTrayIcon(true);
     return 0;
   }
 
@@ -1472,7 +1494,7 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       if (force_exit_) {
         break;
       }
-      if (close_to_tray_ && tray_icon_added_) {
+      if (close_to_tray_ && tray_registration_.available()) {
         ::ShowWindow(hwnd, SW_HIDE);
         return 0;
       }
