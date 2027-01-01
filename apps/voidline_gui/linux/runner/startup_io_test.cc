@@ -3,6 +3,7 @@
 #include "linux_preferences_store.h"
 #include "tray_activation.h"
 #include "tray_host.h"
+#include "tray_menu.h"
 #include "window_visibility.h"
 #include <gio/gio.h>
 #include <glib/gstdio.h>
@@ -40,6 +41,24 @@ void WindowVisibility() {
   Check(!visibility.Changed(visibility.Visible(false, normal)), "unmap does not suspend twice");
   Check(visibility.Changed(visibility.Visible(true, GDK_WINDOW_STATE_MAXIMIZED)),
         "restored maximized window resumes");
+}
+void TrayMenuSelections() {
+  const VoidlineTrayMenu idle{false, false, false};
+  const VoidlineTrayMenu active{true, true, true};
+  for (int item = 0; item <= 7; ++item) {
+    Check(idle.Resolve(idle.WireId(item)) == item, "idle layout round trip");
+    Check(active.Resolve(active.WireId(item)) == item, "active layout round trip");
+    if (item >= 2 && item <= 4) {
+      Check(active.Resolve(idle.WireId(item)) < 0, "reject cached enable");
+      Check(idle.Resolve(active.WireId(item)) < 0, "reject cached disable");
+    } else {
+      Check(idle.WireId(item) == active.WireId(item), "stable non-toggle item");
+    }
+  }
+  const VoidlineTrayMenu tunnel{false, true, false};
+  Check(tunnel.Resolve(idle.WireId(2)) == 2 && tunnel.Resolve(idle.WireId(4)) == 4,
+        "TUN changes preserve other actions");
+  Check(tunnel.Resolve(-1) < 0 && tunnel.Resolve(11) < 0, "reject unknown menu items");
 }
 void TrayActivation() {
   VoidlineTrayActivation pending;
@@ -276,6 +295,7 @@ void Connections() {
 }
 int main() {
   WindowVisibility();
+  TrayMenuSelections();
   TrayActivation();
   TrayWatcherRetries();
   TrayPreferencesAtLogin();

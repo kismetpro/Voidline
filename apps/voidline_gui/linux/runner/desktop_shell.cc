@@ -8,6 +8,7 @@
 #include "proton_verification.h"
 #include "tray_activation.h"
 #include "tray_host.h"
+#include "tray_menu.h"
 #include "window_visibility.h"
 
 #ifdef GDK_WINDOWING_WAYLAND
@@ -304,6 +305,11 @@ gboolean delete_window(GtkWidget*, GdkEvent*, gpointer data) {
   return TRUE;
 }
 
+VoidlineTrayMenu tray_menu(Shell* self) {
+  return {boolean(self->tray, "connected"), boolean(self->tray, "tunnel"),
+          boolean(self->tray, "system_proxy")};
+}
+
 GVariant* menu_properties(Shell* self, int id) {
   GVariantBuilder properties;
   g_variant_builder_init(&properties, G_VARIANT_TYPE("a{sv}"));
@@ -339,7 +345,8 @@ GVariant* menu_layout(Shell* self, int id, int depth) {
       g_variant_builder_add(&children, "v", menu_layout(self, child, 0));
     }
   }
-  return g_variant_new("(i@a{sv}@av)", id, menu_properties(self, id), g_variant_builder_end(&children));
+  return g_variant_new("(i@a{sv}@av)", tray_menu(self).WireId(id),
+                       menu_properties(self, id), g_variant_builder_end(&children));
 }
 
 GVariant* tray_pixmap(Shell* self) {
@@ -376,8 +383,9 @@ GVariant* tray_pixmap(Shell* self) {
   return g_variant_builder_end(&images);
 }
 
-bool menu_event(Shell* self, const char* sender, int id, const char* event) {
-  if (id < 0 || id > 7) return false;
+bool menu_event(Shell* self, const char* sender, int wire_id, const char* event) {
+  const int id = tray_menu(self).Resolve(wire_id);
+  if (id < 0) return false;
   const auto now = VoidlineTrayActivation::Clock::now();
   if (id == 0 && strcmp(event, "opened") == 0) self->tray_activation.MenuOpened(sender, now);
   if (id == 0 && strcmp(event, "closed") == 0) self->tray_activation.MenuClosed(sender, now);
@@ -386,14 +394,14 @@ bool menu_event(Shell* self, const char* sender, int id, const char* event) {
   if (id == 1 || id == 7) show_window(self, activation);
   if (id == 7) fl_method_channel_invoke_method(self->channel, "openSettings", nullptr, nullptr, nullptr, nullptr);
   if (id == 2 && boolean(self->tray, "connection_enabled")) tray_command(self, "toggle");
-  if (id == 3 && boolean(self->tray, "outputs_enabled") &&
+  if (id == 3 && *string(self->tray, "tunnel_label") && boolean(self->tray, "outputs_enabled") &&
       (boolean(self->tray, "tunnel") || boolean(self->tray, "tunnel_available")))
     tray_command(self, "toggleTunnel");
-  if (id == 4 && boolean(self->tray, "outputs_enabled") &&
+  if (id == 4 && *string(self->tray, "system_proxy_label") && boolean(self->tray, "outputs_enabled") &&
       (boolean(self->tray, "system_proxy") || boolean(self->tray, "system_proxy_available")))
     tray_command(self, "toggleSystemProxy");
   if (id == 5) tray_command(self, "disconnectAndExit");
-  if (id == 6) tray_command(self, "stopTunnelHosts");
+  if (id == 6 && *string(self->tray, "stop_tunnel_hosts")) tray_command(self, "stopTunnelHosts");
   return true;
 }
 
@@ -421,14 +429,31 @@ void dbus_method(GDBusConnection*, const gchar* sender, const gchar*, const gcha
     gint32 parent, depth;
     g_variant_get_child(args, 0, "i", &parent);
     g_variant_get_child(args, 1, "i", &depth);
-    if (parent < 0 || parent > 7) parent = 0;
+    parent = tray_menu(self).Resolve(parent);
+    if (parent < 0) {
+      g_dbus_method_invocation_return_error(invocation, G_DBUS_ERROR,
+          G_DBUS_ERROR_INVALID_ARGS, "Unknown menu item");
+      return;
+    }
     g_dbus_method_invocation_return_value(invocation, g_variant_new("(u@(ia{sv}av))",
         self->revision, menu_layout(self, parent, depth)));
   } else if (strcmp(method, "GetGroupProperties") == 0) {
     GVariantBuilder items;
     g_variant_builder_init(&items, G_VARIANT_TYPE("a(ia{sv})"));
-    for (int id = 0; id <= 7; ++id)
-      g_variant_builder_add(&items, "(i@a{sv})", id, menu_properties(self, id));
+    const auto menu = tray_menu(self);
+    g_autoptr(GVariant) requested = g_variant_get_child_value(args, 0);
+    const gsize count = g_variant_n_children(requested);
+    bool selected[8]{};
+    for (gsize index = 0; index < count; ++index) {
+      gint32 wire_id;
+      g_variant_get_child(requested, index, "i", &wire_id);
+      const int id = menu.Resolve(wire_id);
+      if (id >= 0) selected[id] = true;
+    }
+    for (int id = 0; id <= 7; ++id) {
+      if (count == 0 || selected[id])
+        g_variant_builder_add(&items, "(i@a{sv})", menu.WireId(id), menu_properties(self, id));
+    }
     g_dbus_method_invocation_return_value(invocation, g_variant_new("(@a(ia{sv}))", g_variant_builder_end(&items)));
   } else if (strcmp(method, "AboutToShow") == 0) {
     g_dbus_method_invocation_return_value(invocation, g_variant_new("(b)", FALSE));
@@ -442,6 +467,12 @@ void dbus_method(GDBusConnection*, const gchar* sender, const gchar*, const gcha
     gint32 id;
     const char* name;
     g_variant_get(args, "(i&s)", &id, &name);
+    id = tray_menu(self).Resolve(id);
+    if (id < 0) {
+      g_dbus_method_invocation_return_error(invocation, G_DBUS_ERROR,
+          G_DBUS_ERROR_INVALID_ARGS, "Unknown menu item");
+      return;
+    }
     g_autoptr(GVariant) properties = menu_properties(self, id);
     g_autoptr(GVariant) value = g_variant_lookup_value(properties, name, nullptr);
     if (value != nullptr) g_dbus_method_invocation_return_value(invocation, g_variant_new("(v)", value));
