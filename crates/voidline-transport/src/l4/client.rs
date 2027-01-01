@@ -177,6 +177,9 @@ impl crate::endpoint_race::RaceConnection for Session {
     fn is_alive(&self) -> bool {
         self.tunnel.is_alive()
     }
+    async fn closed_error(self) -> TransportError {
+        self.tunnel.closed_error().await
+    }
 }
 
 impl L4Client {

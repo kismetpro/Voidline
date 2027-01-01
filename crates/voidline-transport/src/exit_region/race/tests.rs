@@ -12,13 +12,6 @@ impl RaceConnection for Peer {
     }
 }
 
-impl Target for Peer {
-    async fn closed_error(self) -> TransportError {
-        self.shutdown().await;
-        TransportError::TunnelClosed
-    }
-}
-
 fn peer(source: usize, closed: &Arc<AtomicUsize>) -> Peer {
     Peer(source, closed.clone(), Arc::new(AtomicBool::new(true)))
 }

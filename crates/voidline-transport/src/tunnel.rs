@@ -114,6 +114,22 @@ impl crate::endpoint_race::RaceConnection for MasqueTunnel {
             Self::Parallel(tunnel) => tunnel.is_alive(),
         }
     }
+
+    async fn closed_error(self) -> TransportError {
+        match self {
+            Self::Http3(tunnel) => tunnel.closed_error().await,
+            Self::Http2(tunnel) => {
+                let (send, _, driver, _) = tunnel.into_parts();
+                let result = driver.wait().await;
+                send.shutdown().await;
+                result.err().unwrap_or(TransportError::TunnelClosed)
+            }
+            Self::Parallel(tunnel) => {
+                tunnel.shutdown().await;
+                TransportError::TunnelClosed
+            }
+        }
+    }
 }
 
 #[async_trait::async_trait]
@@ -123,6 +139,9 @@ impl crate::endpoint_race::RaceConnection for (MasqueTunnel, voidline_core::Addr
     }
     fn is_alive(&self) -> bool {
         crate::endpoint_race::RaceConnection::is_alive(&self.0)
+    }
+    async fn closed_error(self) -> TransportError {
+        crate::endpoint_race::RaceConnection::closed_error(self.0).await
     }
 }
 

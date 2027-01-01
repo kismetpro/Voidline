@@ -11,31 +11,6 @@ use std::{
 type Outcome<S, T> = (Option<S>, Result<T, TransportError>);
 type Pending<'a, S, T> = Pin<Box<dyn Future<Output = Outcome<S, T>> + Send + 'a>>;
 
-pub(super) trait Target: RaceConnection {
-    /// Called only after the driver has stopped, so this never waits for a
-    /// live target or delays another candidate's handshake.
-    fn closed_error(self) -> impl Future<Output = TransportError> + Send;
-}
-
-impl Target for Admitted {
-    async fn closed_error(self) -> TransportError {
-        let (_, _, driver, _) = self.connection.0.into_parts();
-        match driver.wait().await {
-            Ok(()) => TransportError::TunnelClosed,
-            Err(error) => error,
-        }
-    }
-}
-
-pub(super) async fn check_target<T: Target>(
-    result: Result<T, TransportError>,
-) -> Result<T, TransportError> {
-    match result {
-        Ok(target) if !target.is_alive() => Err(target.closed_error().await),
-        result => result,
-    }
-}
-
 fn authentication_rejected(error: &TransportError) -> bool {
     matches!(error, TransportError::Http3ConnectRejected(401 | 403))
         || matches!(error, TransportError::ConnectRejected(status) if matches!(status.as_u16(), 401 | 403))
@@ -72,7 +47,7 @@ fn failure_priority(error: &TransportError) -> u8 {
     }
 }
 
-async fn timed<S, T: Target>(
+async fn timed<S, T: RaceConnection>(
     work: impl Future<Output = Outcome<S, T>>,
     cancel: CancellationToken,
     deadline: Instant,
@@ -97,7 +72,7 @@ async fn timed<S, T: Target>(
         return (next, result);
     }
     // Even a late admission can already contain a completed driver denial.
-    let result = check_target(result).await;
+    let result = check_candidate(result).await;
     if result.as_ref().is_err_and(terminal) {
         return (next, result);
     }
@@ -109,7 +84,7 @@ async fn timed<S, T: Target>(
 
 /// Each lane owns its unused candidates. Returning Some(lane) makes one
 /// replacement possible only after the previous attempt has fully stopped.
-pub(super) async fn run<'a, S: Send + 'a, T: Target>(
+pub(super) async fn run<'a, S: Send + 'a, T: RaceConnection>(
     sources: Vec<S>,
     mut round: Round,
     mut attempt_slice: impl FnMut(&S) -> Option<Duration>,
@@ -177,7 +152,7 @@ pub(super) async fn run<'a, S: Send + 'a, T: Target>(
         for (index, (next, result)) in batch {
             // A helper can outlive its target. Do not cancel other sources
             // for a connection that has already closed during teardown.
-            match check_target(result).await {
+            match check_candidate(result).await {
                 Ok(connection) if !cancel.is_cancelled() => {
                     winner = Some(connection);
                     cancel.cancel();
@@ -219,7 +194,7 @@ pub(super) async fn run<'a, S: Send + 'a, T: Target>(
     }
     if let Some(connection) = winner {
         // The remaining helpers may have taken time to join.
-        return match (fatal, check_target(Ok(connection)).await) {
+        return match (fatal, check_candidate(Ok(connection)).await) {
             (None, result) => result,
             (Some(error), Ok(connection)) => {
                 connection.shutdown().await;

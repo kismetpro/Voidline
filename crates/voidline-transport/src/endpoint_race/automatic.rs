@@ -239,16 +239,16 @@ where
                 let limit = if lane == 0 { Duration::from_secs(8) } else { voidline_core::endpoints::AUTOMATIC_H2_BATCH_TIMEOUT };
                 let result = tokio::select! {
                     biased;
-                    result = &mut operation => result,
+                    result = &mut operation => check_candidate(result).await,
                     _ = token.cancelled() => {
-                        match operation.await {
+                        match check_candidate(operation.await).await {
                             Ok(connection) => { connection.shutdown().await; Err(TransportError::TunnelClosed) },
                             Err(error) => Err(error),
                         }
                     },
                     _ = tokio::time::sleep(limit) => {
                         token.cancel();
-                        match operation.await {
+                        match check_candidate(operation.await).await {
                             Ok(connection) => { connection.shutdown().await; Err(TransportError::ConnectTimeout) },
                             Err(error) if RacePolicy::Automatic.stops(&error) || matches!(error, TransportError::EndpointPinMismatch) => Err(error),
                             Err(_) => Err(TransportError::ConnectTimeout),
@@ -282,19 +282,20 @@ where
                     Some(Ok((id, lane, result))) => {
                         cancellations.0.remove(&id);
                         in_flight[lane] -= 1;
-                        match result {
-                            Ok(connection) => { winner = Some(connection); break; },
-                            Err(error) => {
-                                // Leave time for authenticated refresh within the regional
-                                // deadline. Keep current siblings and at most one more H2 batch.
-                                if region_policy == Some(RacePolicy::Automatic)
-                                    && matches!(error, TransportError::EndpointPinMismatch)
-                                {
-                                    h2.truncate(recovery::H2_CANDIDATE_LIMIT);
-                                }
-                                if let Err(error) = record(error) { terminal = Some(error); break; }
-                            }
+                        // A completed task can sit in the join queue while its driver exits.
+                        let error = match result {
+                            Ok(pair) if pair.0.is_alive() => { winner = Some(pair); break; },
+                            Ok((connection, _slot)) => connection.closed_error().await,
+                            Err(error) => error,
+                        };
+                        // Leave time for authenticated refresh within the regional
+                        // deadline. Keep current siblings and at most one more H2 batch.
+                        if region_policy == Some(RacePolicy::Automatic)
+                            && matches!(error, TransportError::EndpointPinMismatch)
+                        {
+                            h2.truncate(recovery::H2_CANDIDATE_LIMIT);
                         }
+                        if let Err(error) = record(error) { terminal = Some(error); break; }
                     },
                     _ => { terminal = Some(TransportError::Netstack("endpoint candidate task failed".into())); break; },
                 }
@@ -303,29 +304,38 @@ where
     }
     drop(cancellations);
     while let Some(joined) = tasks.join_next().await {
-        match joined {
-            Ok((_, _, Ok((connection, _slot)))) => connection.shutdown().await,
-            Ok((_, _, Err(error))) if !matches!(error, TransportError::TunnelClosed) => {
+        let error = match joined {
+            Ok((_, _, Ok((connection, _slot)))) => match check_candidate(Ok(connection)).await {
+                Ok(connection) => {
+                    connection.shutdown().await;
+                    continue;
+                }
+                Err(error) => error,
+            },
+            Ok((_, _, Err(error))) => error,
+            Err(_) => TransportError::Netstack("endpoint candidate task failed".into()),
+        };
+        if !matches!(error, TransportError::TunnelClosed)
+            && let Err(error) = record(error)
+        {
+            retain_failure(&mut terminal, error);
+        }
+    }
+    if let Some((connection, _slot)) = winner {
+        match check_candidate(Ok(connection)).await {
+            Ok(connection) if terminal.is_none() && !cancellation.is_cancelled() => {
+                return finish_generation(Ok(connection), protector.as_ref(), generation).await;
+            }
+            Ok(connection) => connection.shutdown().await,
+            Err(error) => {
                 if let Err(error) = record(error) {
                     retain_failure(&mut terminal, error);
                 }
             }
-            Err(_) => {
-                terminal = Some(TransportError::Netstack(
-                    "endpoint candidate task failed".into(),
-                ))
-            }
-            _ => {}
         }
     }
     if cancellation.is_cancelled() && (region_policy.is_none() || terminal.is_none()) {
         terminal = Some(TransportError::TunnelClosed);
-    }
-    if let Some((connection, _slot)) = winner {
-        if terminal.is_none() && connection.is_alive() {
-            return finish_generation(Ok(connection), protector.as_ref(), generation).await;
-        }
-        connection.shutdown().await;
     }
     // Joining cancelled siblings can outlive the old physical path.
     let error = terminal.unwrap_or_else(|| failures.exhausted());

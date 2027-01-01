@@ -16,7 +16,7 @@ mod tests;
 use relay::Helper;
 pub(crate) use relay::Relay;
 
-use crate::endpoint_race::{CandidateGrant, RaceConnection};
+use crate::endpoint_race::{CandidateGrant, RaceConnection, check_candidate};
 use crate::geo_direct::GeoDirectPolicy;
 use crate::tunnel::MasqueTunnel;
 use crate::{
@@ -350,6 +350,9 @@ impl crate::endpoint_race::RaceConnection for Admitted {
     fn is_alive(&self) -> bool {
         crate::endpoint_race::RaceConnection::is_alive(&self.connection)
     }
+    async fn closed_error(self) -> TransportError {
+        self.connection.closed_error().await
+    }
 }
 
 type Admission = Result<Admitted, TransportError>;
@@ -375,7 +378,7 @@ fn tor_stream_retry(retry: &mut bool, pin_retry_started: bool) -> bool {
 // The target can close while the helper and its private WARP are shutting
 // down. Preserve a completed driver's error for the normal retry policy.
 async fn finish_manual_attempt(result: Admission, interrupted: bool) -> Admission {
-    let admitted = race::check_target(result).await?;
+    let admitted = check_candidate(result).await?;
     if interrupted {
         admitted.shutdown().await;
         return Err(TransportError::TunnelClosed);

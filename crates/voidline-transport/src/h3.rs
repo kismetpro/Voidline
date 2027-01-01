@@ -143,6 +143,11 @@ impl H3Tunnel {
         self.driver.shutdown().await;
     }
 
+    pub(crate) async fn closed_error(self) -> TransportError {
+        let result = self.driver.wait().await;
+        result.err().unwrap_or(TransportError::TunnelClosed)
+    }
+
     pub(crate) fn is_alive(&self) -> bool {
         self.driver
             .task

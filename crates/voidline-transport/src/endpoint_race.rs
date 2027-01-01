@@ -247,9 +247,26 @@ pub(crate) fn resolved_targets(
 }
 
 #[async_trait]
-pub(crate) trait RaceConnection: Send + 'static {
+pub(crate) trait RaceConnection: Sized + Send + 'static {
     async fn shutdown(self);
     fn is_alive(&self) -> bool;
+
+    /// A completed driver may carry a more specific reason for the closure.
+    async fn closed_error(self) -> TransportError {
+        self.shutdown().await;
+        TransportError::TunnelClosed
+    }
+}
+
+/// Inspect a completed handshake before cancelling other candidates and
+/// again after joining them. Never wait for the driver of a live connection.
+pub(crate) async fn check_candidate<T: RaceConnection>(
+    result: Result<T, TransportError>,
+) -> Result<T, TransportError> {
+    match result {
+        Ok(connection) if !connection.is_alive() => Err(connection.closed_error().await),
+        result => result,
+    }
 }
 
 struct CancelCandidates(Vec<Option<CancellationToken>>);
@@ -437,13 +454,23 @@ where
             } => break,
             joined = tasks.join_next() => joined,
         };
-        match joined {
-            Some(Ok((index, Ok(connection)))) => {
+        let (index, result) = match joined {
+            Some(Ok(outcome)) => outcome,
+            Some(Err(_)) => {
+                failure = Some(TransportError::Netstack(
+                    "endpoint candidate task failed".to_owned(),
+                ));
+                break;
+            }
+            None => break,
+        };
+        match check_candidate(result).await {
+            Ok(connection) => {
                 cancellations.0[index].take();
                 winner = Some(connection);
                 break;
             }
-            Some(Ok((index, Err(error)))) => {
+            Err(error) => {
                 if preferred_indices[index] {
                     preferred_remaining = preferred_remaining.saturating_sub(1);
                     if preferred_remaining == 0 {
@@ -461,71 +488,38 @@ where
                     failure = Some(error);
                 }
             }
-            Some(Err(_)) => {
-                failure = Some(TransportError::Netstack(
-                    "endpoint candidate task failed".to_owned(),
-                ));
-                break;
-            }
-            None => break,
         }
     }
     for token in cancellations.0.iter().flatten() {
         token.cancel();
     }
-    let mut terminal_failure = None;
     while let Some(joined) = tasks.join_next().await {
-        match joined {
-            Ok((_, Ok(connection))) => connection.shutdown().await,
-            Ok((_, Err(error)))
-                if !matches!(error, TransportError::TunnelClosed)
-                    && (policy.stops(&error)
-                        || matches!(error, TransportError::EndpointPinMismatch))
-                    && terminal_failure.as_ref().is_none_or(|previous| {
-                        recovery_priority(previous) < recovery_priority(&error)
-                    }) =>
-            {
-                terminal_failure = Some(error);
-            }
-            Err(_) => {
-                terminal_failure = Some(TransportError::Netstack(
-                    "endpoint candidate task failed".to_owned(),
-                ));
-            }
-            _ => {}
+        let result = match joined {
+            Ok((_, result)) => check_candidate(result).await,
+            Err(_) => Err(TransportError::Netstack(
+                "endpoint candidate task failed".to_owned(),
+            )),
+        };
+        match result {
+            Ok(connection) => connection.shutdown().await,
+            Err(error) if RacePolicy::Strict.stops(&error) => retain_failure(&mut failure, error),
+            Err(_) => {}
         }
-    }
-    if cancellation.is_cancelled() {
-        if let Some(connection) = winner {
-            connection.shutdown().await;
-        }
-        if let Some(error) = terminal_failure {
-            retain_failure(&mut failure, error);
-        }
-        if let Some(error) = failure
-            && policy.stops(&error)
-        {
-            return Err(error);
-        }
-        return Err(TransportError::TunnelClosed);
     }
     if let Some(connection) = winner {
-        if let Some(error) = terminal_failure.filter(|error| policy.stops(error)) {
-            connection.shutdown().await;
-            return Err(error);
+        match check_candidate(Ok(connection)).await {
+            Ok(connection) => {
+                let denied = failure.as_ref().is_some_and(|error| policy.stops(error));
+                if !cancellation.is_cancelled() && !denied {
+                    return Ok(connection);
+                }
+                connection.shutdown().await;
+            }
+            Err(error) => retain_failure(&mut failure, error),
         }
-        if connection.is_alive() {
-            return Ok(connection);
-        }
-        connection.shutdown().await;
-        return Err(TransportError::TunnelClosed);
     }
-    if let Some(error) = terminal_failure
-        && failure
-            .as_ref()
-            .is_none_or(|previous| recovery_priority(previous) < recovery_priority(&error))
-    {
-        return Err(error);
+    if cancellation.is_cancelled() && !failure.as_ref().is_some_and(|e| policy.stops(e)) {
+        return Err(TransportError::TunnelClosed);
     }
     Err(failure.unwrap_or_else(|| {
         TransportError::AllEndpointsFailed("automatic endpoint batch timed out".to_owned())
@@ -710,18 +704,19 @@ mod tests {
         assert_eq!(started.elapsed(), Duration::ZERO);
     }
 
+    struct Driver(CancellationToken);
+    #[async_trait]
+    impl RaceConnection for Driver {
+        async fn shutdown(self) {
+            self.0.cancel();
+        }
+        fn is_alive(&self) -> bool {
+            !self.0.is_cancelled()
+        }
+    }
+
     #[tokio::test]
     async fn a_batch_winner_is_independent_of_its_finished_startup() {
-        struct Driver(CancellationToken);
-        #[async_trait]
-        impl RaceConnection for Driver {
-            async fn shutdown(self) {
-                self.0.cancel();
-            }
-            fn is_alive(&self) -> bool {
-                !self.0.is_cancelled()
-            }
-        }
         let stop = CancellationToken::new();
         let winner = race_batch_cancellable(
             vec![RaceTarget {
@@ -738,6 +733,75 @@ mod tests {
         stop.cancel();
         assert!(winner.is_alive());
         winner.shutdown().await;
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn closed_preferred_drivers_release_the_alternate_family_without_delay() {
+        let connect = |peer: SocketAddr, token: CancellationToken| async move {
+            if peer.is_ipv6() {
+                token.cancel();
+            }
+            Ok(Driver(token))
+        };
+        let started = tokio::time::Instant::now();
+        let batch = [
+            "[2001:db8::1]:443".parse().unwrap(),
+            "192.0.2.1:443".parse().unwrap(),
+        ];
+        let targets = resolved_targets(&batch, &crate::NoopSocketProtector);
+        let winner = race_batch(targets, None, connect).await.unwrap();
+        assert!(winner.is_alive());
+        winner.shutdown().await;
+        let winner = race_automatic(
+            voidline_core::Profile {
+                transport: voidline_core::TransportPolicy::Http3,
+                ip_policy: IpPolicy::PreferIpv6,
+                ..Default::default()
+            },
+            voidline_core::EndpointPool::WarpPlus,
+            crate::socket::noop_socket_protector(),
+            RaceScope {
+                cancellation: CancellationToken::new(),
+                region_policy: Some(RacePolicy::Automatic),
+                slots: Arc::new(tokio::sync::Semaphore::new(4)),
+            },
+            move |_, peer, token| connect(peer, token),
+        )
+        .await
+        .unwrap();
+        assert!(winner.is_alive());
+        assert_eq!(started.elapsed(), Duration::ZERO);
+        winner.shutdown().await;
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_winner_that_dies_during_cleanup_cannot_erase_an_automatic_pin_rejection() {
+        let lifetime = CancellationToken::new();
+        let targets = (1..=2)
+            .map(|port| RaceTarget {
+                endpoint: SocketAddr::from(([127, 0, 0, 1], port)),
+                delay: Duration::ZERO,
+            })
+            .collect();
+        let result = race_batch_with_policy(
+            targets,
+            None,
+            RacePolicy::Automatic,
+            move |peer, cancel| {
+                let lifetime = lifetime.clone();
+                async move {
+                    if peer.port() == 1 {
+                        tokio::time::sleep(Duration::from_millis(1)).await;
+                        return Ok(Driver(lifetime));
+                    }
+                    cancel.cancelled().await;
+                    lifetime.cancel();
+                    Err(TransportError::EndpointPinMismatch)
+                }
+            },
+        )
+        .await;
+        assert!(matches!(result, Err(TransportError::EndpointPinMismatch)));
     }
 
     fn policy() -> AutomaticEndpointPolicy {

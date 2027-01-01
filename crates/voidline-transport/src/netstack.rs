@@ -2381,7 +2381,7 @@ where
     T: crate::endpoint_race::RaceConnection,
     Fut: Future<Output = Result<T, TransportError>>,
 {
-    use crate::endpoint_race::{finish_generation, retain_failure};
+    use crate::endpoint_race::{check_candidate, finish_generation, retain_failure};
 
     let start = |other, cancel: CancellationToken| {
         let scoped = telemetry.clone().with_startup_cancellation(cancel);
@@ -2405,9 +2405,13 @@ where
             result = &mut alternate => (result, true, first_stop, preferred),
         },
     };
-    let first = match first {
+    let first = match check_candidate(first).await {
         Err(first) if RecoveryDecision::may_try_another_candidate(&first) => {
-            return match pending.await {
+            return match check_candidate(pending.await).await {
+                Ok(value) if parent.is_cancelled() => {
+                    value.shutdown().await;
+                    Err(CandidateErrors::Terminal(TransportError::TunnelClosed))
+                }
                 Ok(value) => Ok((value, !other)),
                 Err(error) if !RecoveryDecision::may_try_another_candidate(&error) => {
                     Err(CandidateErrors::Terminal(error))
@@ -2424,7 +2428,7 @@ where
 
     let generation = protector.network_generation();
     stop.cancel();
-    let mut terminal = match pending.await {
+    let mut terminal = match check_candidate(pending.await).await {
         Ok(late) => {
             late.shutdown().await;
             None
@@ -2432,12 +2436,12 @@ where
         Err(error) if !RecoveryDecision::may_try_another_candidate(&error) => Some(error),
         Err(_) => None,
     };
-    let result = match first {
+    let result = match check_candidate(first).await {
         Err(error) => {
             retain_failure(&mut terminal, error);
-            Err(terminal.expect("terminal first candidate"))
+            Err(terminal.expect("first candidate failed"))
         }
-        Ok(value) if terminal.is_some() || parent.is_cancelled() || !value.is_alive() => {
+        Ok(value) if terminal.is_some() || parent.is_cancelled() => {
             value.shutdown().await;
             Err(terminal.unwrap_or(TransportError::TunnelClosed))
         }
@@ -5460,6 +5464,56 @@ mod tests {
         .unwrap();
         assert!(other);
         assert_eq!(started.elapsed(), Duration::ZERO);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn happy_eyeballs_skips_a_closed_first_connection_without_waiting() {
+        let started = Instant::now();
+        let (winner, other) = race_candidates(
+            &ConnectionTelemetry::default(),
+            &crate::NoopSocketProtector,
+            HAPPY_EYEBALLS_DELAY,
+            |other, scoped| async move {
+                let driver = scoped.startup_cancellation();
+                if !other {
+                    driver.cancel();
+                }
+                Ok(Candidate(driver))
+            },
+        )
+        .await
+        .unwrap();
+        assert!(other && !winner.0.is_cancelled());
+        assert_eq!(started.elapsed(), Duration::ZERO);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_fallback_after_a_fast_failure_cannot_outlive_startup_cancellation() {
+        let telemetry = ConnectionTelemetry::default();
+        let parent = telemetry.startup_cancellation();
+        let driver = CancellationToken::new();
+        let result = race_candidates(
+            &telemetry,
+            &crate::NoopSocketProtector,
+            HAPPY_EYEBALLS_DELAY,
+            |other, _| {
+                let parent = parent.clone();
+                let driver = driver.clone();
+                async move {
+                    if !other {
+                        return Err(TransportError::ConnectTimeout);
+                    }
+                    parent.cancel();
+                    Ok(Candidate(driver))
+                }
+            },
+        )
+        .await;
+        assert!(matches!(
+            result,
+            Err(CandidateErrors::Terminal(TransportError::TunnelClosed))
+        ));
+        assert!(driver.is_cancelled());
     }
 
     #[tokio::test(start_paused = true)]
