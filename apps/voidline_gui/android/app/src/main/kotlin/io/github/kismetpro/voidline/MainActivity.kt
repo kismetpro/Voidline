@@ -183,6 +183,7 @@ class MainActivity : FlutterFragmentActivity() {
     private var pendingUpdateToken: Long? = null
     private var pendingLaunchTarget: String? = null
     private var launchTargetReady = false
+    private var connectionShortcutHandled = false
     private val zeroTrustCallbackSession = ZeroTrustCallbackSession()
     private val updateInstaller by lazy { AndroidUpdateInstaller(this) }
     private var eventSink: EventChannel.EventSink? = null
@@ -278,8 +279,13 @@ class MainActivity : FlutterFragmentActivity() {
             }
 
             override fun consumeLaunchTarget(): String? {
+                if (launchTargetReady) return null
                 launchTargetReady = true
-                return pendingLaunchTarget.also { pendingLaunchTarget = null }
+                val target = pendingLaunchTarget.also { pendingLaunchTarget = null }
+                if (!connectionShortcutHandled) return target
+                // A second shortcut may have requested Accounts during startup.
+                if (target == "profiles") engineMethodChannel?.invokeMethod("openAccounts", null)
+                return "connectionShortcutHandled"
             }
 
             override fun beginZeroTrustLogin(team: String): String = zeroTrustCallbackSession.begin(team)
@@ -376,6 +382,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         pendingLaunchTarget = savedInstanceState?.getString("voidline_launch_target")
+        connectionShortcutHandled = savedInstanceState?.getBoolean("voidline_connection_shortcut") == true
         permissionCoordinator.restoreOutstandingDialog(savedInstanceState?.getString("voidline_permission_dialog"))
         val originalFactory = supportFragmentManager.fragmentFactory
         supportFragmentManager.fragmentFactory =
@@ -407,6 +414,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString("voidline_launch_target", pendingLaunchTarget)
+        outState.putBoolean("voidline_connection_shortcut", connectionShortcutHandled)
         outState.putString("voidline_permission_dialog", permissionCoordinator.outstandingDialog())
         super.onSaveInstanceState(outState)
     }
@@ -461,6 +469,8 @@ class MainActivity : FlutterFragmentActivity() {
     private fun handleShortcut(shortcut: ShortcutLaunch) {
         when (shortcut) {
             ShortcutLaunch.CONNECT, ShortcutLaunch.DISCONNECT -> {
+                connectionShortcutHandled = true
+                if (launchTargetReady) engineMethodChannel?.invokeMethod("connectionShortcutHandled", null)
                 ContextCompat.startForegroundService(
                     this,
                     Intent(this, VoidlineVpnService::class.java).setAction(shortcut.serviceAction),

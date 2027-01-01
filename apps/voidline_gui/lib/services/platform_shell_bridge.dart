@@ -57,6 +57,10 @@ class PlatformShellBridge {
   }
 
   Future<Object?> _handleMethod(MethodCall call) async {
+    if (call.method == 'connectionShortcutHandled') {
+      _controller.noteConnectionShortcut();
+      return null;
+    }
     if (call.method == 'openAccounts') {
       _controller.openAccounts();
       return null;

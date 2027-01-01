@@ -1640,6 +1640,8 @@ class AppController extends ChangeNotifier {
       if (_disposed || dataGeneration != _dataGeneration) return;
       if (launchTarget == 'profiles') {
         openAccounts();
+      } else if (launchTarget == 'connectionShortcutHandled') {
+        noteConnectionShortcut();
       }
     } on Object {
       // A launcher shortcut is optional and must not block initialization.
@@ -1776,6 +1778,12 @@ class AppController extends ChangeNotifier {
       );
     }
     if (engineCapabilities == null) await _refreshCapabilities();
+  }
+
+  // Android already sent the explicit shortcut command to the VPN service.
+  // Its first status can still be idle while the service processes the Intent.
+  void noteConnectionShortcut() {
+    _startupAutoConnectChecked = true;
   }
 
   bool _shouldAutoConnectOnStart() {
