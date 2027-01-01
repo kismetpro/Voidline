@@ -2627,14 +2627,9 @@ class AppController extends ChangeNotifier {
   Future<void> retry() =>
       needsDisconnectCleanup ? disconnect() : _startConnection(retry: true);
 
-  Future<void> _startConnection({
-    required bool retry,
-    bool background = false,
-  }) async {
-    if (_disposed || _clearing || _exitCleanup != null) return;
-    if (stoppingLocally || snapshot.awaitingDisconnectCleanup) return;
+  _ConnectionCommand _beginConnection(int intent, {required bool retry}) {
     final start = _ConnectionCommand(
-      ++_connectionIntent,
+      intent,
       _pendingConnection?.latest ?? snapshot,
     );
     _pendingConnection = start;
@@ -2656,6 +2651,16 @@ class AppController extends ChangeNotifier {
       platformLockdown: snapshot.platformLockdown,
       alwaysOn: snapshot.alwaysOn,
     );
+    return start;
+  }
+
+  Future<void> _startConnection({
+    required bool retry,
+    bool background = false,
+  }) async {
+    if (_disposed || _clearing || _exitCleanup != null) return;
+    if (stoppingLocally || snapshot.awaitingDisconnectCleanup) return;
+    final start = _beginConnection(++_connectionIntent, retry: retry);
     final success = await _run(
       () => withControlOperation(() async {
         await _ensureConnectionInputs();
@@ -3016,17 +3021,42 @@ class AppController extends ChangeNotifier {
         }
         if (shouldReconnect()) {
           _requireDataPlaneCapability(activeProfile);
-          final next = await _engine.connect(activeProfile);
-          if (intent == _connectionIntent && profileId == activeProfileId) {
-            snapshot = next;
-          }
-          _notifyListeners();
+          await _reconnectAfterIdentityChange(profileId, intent);
         }
       }
     } finally {
       if (_identityReconnectIntents[profileId] == intent) {
         _identityReconnectIntents.remove(profileId);
       }
+    }
+  }
+
+  // Keep the identity operation's cancellation intent. A connection event
+  // can arrive before the Connect reply, just as on a user-initiated start.
+  Future<void> _reconnectAfterIdentityChange(String profileId, int intent) async {
+    final start = _beginConnection(intent, retry: false);
+    bool current() =>
+        intent == _connectionIntent && profileId == activeProfileId;
+    try {
+      start.dispatch();
+      final reply = _engine.connect(activeProfile);
+      _notifyListeners();
+      final next = await reply;
+      if (current()) await _acceptConnectionReply(start, next);
+    } on Object catch (error) {
+      if (current()) {
+        snapshot = start.latest;
+        if (_ConnectionCommand.replyUnavailable(error)) {
+          unawaited(refreshSnapshot(silent: true));
+        }
+      }
+      rethrow;
+    } finally {
+      if (identical(_pendingConnection, start)) _pendingConnection = null;
+      if (current() && (snapshot.isConnected || snapshot.isTransitional)) {
+        _startPolling();
+      }
+      _notifyListeners();
     }
   }
 

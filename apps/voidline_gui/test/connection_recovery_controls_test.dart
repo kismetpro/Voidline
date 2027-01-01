@@ -1188,6 +1188,79 @@ void main() {
     });
   }
 
+  testWidgets('identity reconnect keeps a newer session over a late reply', (
+    tester,
+  ) async {
+    const connected = EngineSnapshot(
+      phase: ConnectionPhase.connected,
+      transport: 'HTTP/3',
+    );
+    final engine = _RecoveryControlsEngine()
+      ..snapshotReply = connected
+      ..pendingConnect = Completer<EngineSnapshot>();
+    final app = await engine.openController();
+    final save = app.updateLicenseKey(app.activeProfileId, 'test-license');
+    await tester.pump();
+    expect(app.hasPendingConnectionStart, isTrue);
+    expect(app.connectionActionDisconnects, isTrue);
+    engine.emit(connected);
+    await tester.pump();
+    final reads = engine.statusReads;
+    engine.pendingConnect!.complete(
+      const EngineSnapshot(phase: ConnectionPhase.preparing),
+    );
+    await tester.pump();
+    expect(await save, isTrue);
+    expect(app.snapshot, connected);
+    expect(engine.statusReads, reads + 1);
+    expect(engine.calls.where((e) => e == 'connect'), hasLength(1));
+    expect(app.hasPendingConnectionStart, isFalse);
+  });
+
+  testWidgets('Stop supersedes a pending identity reconnect', (tester) async {
+    const connected = EngineSnapshot(phase: ConnectionPhase.connected);
+    final engine = _RecoveryControlsEngine()
+      ..snapshotReply = connected
+      ..pendingConnect = Completer<EngineSnapshot>();
+    final app = await engine.openController();
+    final save = app.updateLicenseKey(app.activeProfileId, 'test-license');
+    await tester.pump();
+    expect(app.connectionActionEnabled, isTrue);
+    await app.connectOrDisconnect();
+    engine.pendingConnect!.complete(connected);
+    await tester.pump();
+    expect(await save, isTrue);
+    expect(engine.licenseWrites, 1);
+    expect(engine.disconnectCalls, 2);
+    expect(engine.calls.where((e) => e == 'connect'), hasLength(1));
+    expect(app.snapshot.phase, ConnectionPhase.disconnected);
+    expect(app.hasPendingConnectionStart, isFalse);
+  });
+
+  testWidgets('identity reconnect resumes polling without events', (
+    tester,
+  ) async {
+    const connected = EngineSnapshot(phase: ConnectionPhase.connected);
+    final engine = FakeEngineClient()
+      ..current = connected
+      ..pendingConnect = Completer<EngineSnapshot>();
+    final app = AppController(engine);
+    addTearDown(app.dispose);
+    await app.initialize();
+    final save = app.updateLicenseKey(app.activeProfileId, 'test-license');
+    await tester.pump();
+    engine.pendingConnect!.complete(
+      const EngineSnapshot(phase: ConnectionPhase.preparing),
+    );
+    await tester.pump();
+    expect(await save, isTrue);
+    expect(app.snapshot.phase, ConnectionPhase.preparing);
+    engine.current = connected;
+    await tester.pump(const Duration(seconds: 1));
+    expect(app.snapshot.isConnected, isTrue);
+    await app.disconnect();
+  });
+
   test('an idle event cannot hide a failed identity Stop receipt', () async {
     final engine = _RecoveryControlsEngine()
       ..snapshotReply = const EngineSnapshot(phase: ConnectionPhase.connected)
