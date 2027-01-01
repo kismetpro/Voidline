@@ -19,10 +19,15 @@ class AndroidToolchainTests(unittest.TestCase):
         ):
             with self.subTest(path=path):
                 workflow = (ROOT / path).read_text()
-                self.assertIn("distribution: temurin", workflow)
-                self.assertEqual(re.findall(r"java-version: '([^']+)'", workflow), ["25.0.5.1+2"])
+                self.assertEqual(workflow.count("uses: actions/setup-java@"), 1)
+                step = workflow.split("uses: actions/setup-java@", 1)[1]
+                java = re.split(r"\n +-[ ]", step, maxsplit=1)[0]
+                self.assertIn("distribution: temurin", java)
+                self.assertEqual(re.findall(r"java-version: '([^']+)'", java), ["25.0.5.1+2"])
                 if not path.endswith("/build.yml"):
-                    self.assertIn("verify-signature: 'true'", workflow)
+                    self.assertIn("verify-signature: 'true'", java)
+                if path.endswith("release.yml"):
+                    self.assertIn("force-download: 'true'", java)
                 if path.endswith(("action.yml", "release.yml")):
                     self.assertIn('config --jdk-dir "$JAVA_HOME"', workflow)
         app = (ANDROID / "app/build.gradle.kts").read_text()

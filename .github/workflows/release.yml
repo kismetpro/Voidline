@@ -625,6 +625,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '25.0.5.1+2'
+          # setup-java only verifies signatures on fresh downloads.
+          force-download: 'true'
           verify-signature: 'true'
 
       - name: Install Flutter from pinned commit
