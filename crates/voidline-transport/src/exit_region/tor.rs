@@ -277,7 +277,10 @@ mod tests {
         assert_eq!(free.get(0), Some("162.159.198.2:8443".parse().unwrap()));
         assert_eq!(free.get(1), Some("162.159.199.2:8443".parse().unwrap()));
         profile.dns_servers.push(free.get(0).unwrap().ip());
-        assert_eq!(Targets::new(&profile, &tls, None).unwrap().get(0), free.get(1));
+        assert_eq!(
+            Targets::new(&profile, &tls, None).unwrap().get(0),
+            free.get(1)
+        );
         for tier in [Some(ConsumerEntitlement::WarpPlus), None] {
             tls.entitlement = tier;
             let plus = Targets::new(&profile, &tls, None).unwrap();
@@ -360,11 +363,15 @@ mod tests {
         let attempt = attempt(&profile, &tls, &telemetry);
         let mut streams = Vec::new();
         let winner = attempt
-            .try_tor_streams(Targets::new(&profile, &tls, None).unwrap(), false, |ip, fresh| {
-                streams.push((ip, fresh));
-                let trusted = streams.len() == 2;
-                handshake(ip, &tls, if trusted { &right } else { &wrong }, trusted)
-            })
+            .try_tor_streams(
+                Targets::new(&profile, &tls, None).unwrap(),
+                false,
+                |ip, fresh| {
+                    streams.push((ip, fresh));
+                    let trusted = streams.len() == 2;
+                    handshake(ip, &tls, if trusted { &right } else { &wrong }, trusted)
+                },
+            )
             .await
             .unwrap();
         assert_eq!(streams.len(), 2);
@@ -456,11 +463,15 @@ mod tests {
         }
         let mut calls = 0;
         let result = attempt
-            .try_tor_streams(Targets::new(&profile, &tls, None).unwrap(), false, |_, _| {
-                calls += 1;
-                attempt.cancel.cancel();
-                ready(Err::<(), _>(TransportError::ConnectTimeout))
-            })
+            .try_tor_streams(
+                Targets::new(&profile, &tls, None).unwrap(),
+                false,
+                |_, _| {
+                    calls += 1;
+                    attempt.cancel.cancel();
+                    ready(Err::<(), _>(TransportError::ConnectTimeout))
+                },
+            )
             .await;
         assert_eq!(calls, 1);
         assert!(matches!(result, Err(TransportError::TunnelClosed)));

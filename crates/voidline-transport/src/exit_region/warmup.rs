@@ -389,7 +389,8 @@ mod tests {
             }));
             profile.apply_region_transport();
             let manual = (!smart).then(|| tor_selection(Some("JP"), None).unwrap());
-            tls.bind_exit_region(&profile, cache.path(), manual).unwrap();
+            tls.bind_exit_region(&profile, cache.path(), manual)
+                .unwrap();
             tls.bind_smart_tor();
             tls.bind_tor_warmup(&warmup);
             let telemetry = ConnectionTelemetry::default();
