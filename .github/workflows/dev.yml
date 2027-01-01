@@ -332,6 +332,18 @@ jobs:
           scope=(--workspace)
           if [[ -n "$PACKAGE" ]]; then scope=(-p "$PACKAGE"); fi
           cargo test "${scope[@]}" --all-targets --locked --no-fail-fast
+      - name: Test Linux DNS calls on a private D-Bus without interactive authorization
+        if: matrix.task == 'test' && (inputs.focus == '' || inputs.focus == 'voidline-agent')
+        run: |
+          if ! pkg-config --exists gio-2.0 || ! command -v dbus-daemon; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends libglib2.0-dev dbus-daemon pkg-config
+          fi
+          read -r -a gio_flags <<< "$(pkg-config --cflags --libs gio-2.0)"
+          export VOIDLINE_NM_DNS_FIXTURE="$RUNNER_TEMP/voidline_nm_dns_fixture"
+          c++ -std=c++17 -Wall -Werror apps/voidline_gui/linux/runner/nm_dns_fixture.cc \
+            -o "$VOIDLINE_NM_DNS_FIXTURE" "${gio_flags[@]}"
+          cargo test --locked -p voidline-agent --lib private_network_manager_bus -- --ignored
       - name: Compile debug workspace and archive Linux helpers
         if: matrix.task == 'build'
         run: |

@@ -303,21 +303,18 @@ fn read_global() -> io::Result<GlobalDns> {
     GlobalDns::from_property(property(PATH, SERVICE, "GlobalDnsConfiguration")?)
 }
 fn write_global(value: &GlobalDns) -> io::Result<()> {
-    value.validate()?;
-    let mut args = [
-        "--system",
-        "--timeout=5",
-        "set-property",
-        SERVICE,
-        PATH,
-        SERVICE,
-        "GlobalDnsConfiguration",
-        "a{sv}",
-    ]
-    .map(str::to_owned)
-    .to_vec();
-    args.extend(value.arguments());
+    let args = global_dns_arguments(value)?;
     command::run(Tool::Busctl, &args, None).map(|_| ())
+}
+
+fn global_dns_arguments(value: &GlobalDns) -> io::Result<Vec<String>> {
+    value.validate()?;
+    // busctl applies its interactive authorization option to the call verb.
+    let properties = "org.freedesktop.DBus.Properties";
+    let mut args = command::busctl_call(SERVICE, PATH, properties, "Set", "ssv");
+    args.extend([SERVICE, "GlobalDnsConfiguration", "a{sv}"].map(str::to_owned));
+    args.extend(value.arguments());
+    Ok(args)
 }
 
 pub fn property(path: &str, interface: &str, name: &str) -> io::Result<Value> {
@@ -357,19 +354,8 @@ fn physical_dns_with(
     name: &str,
     mut read: impl FnMut(&[String]) -> io::Result<Value>,
 ) -> io::Result<Vec<IpAddr>> {
-    let args = [
-        "--system",
-        "--json=short",
-        "--timeout=5",
-        "call",
-        SERVICE,
-        PATH,
-        SERVICE,
-        "GetDeviceByIpIface",
-        "s",
-        name,
-    ]
-    .map(str::to_owned);
+    let mut args = command::busctl_call(SERVICE, PATH, SERVICE, "GetDeviceByIpIface", "s");
+    args.push(name.to_owned());
     let response = read(&args).map_err(|e| snapshot_error(SnapshotOperation::NmDevice, e))?;
     let data = &response["data"];
     let device = data
@@ -582,6 +568,13 @@ mod tests {
                 .unwrap(),
         );
         assert_eq!(first_line(&mut server), "READY");
+        let config = GlobalDns::for_servers(&["192.0.2.53".parse().unwrap()]);
+        for value in [config, GlobalDns::default()] {
+            let mut args = global_dns_arguments(&value).unwrap();
+            assert_eq!(args[0], "--system");
+            args[0] = format!("--address={address}");
+            command::run(Tool::Busctl, &args, None).unwrap();
+        }
         let servers = physical_dns_with("synthetic0", |args| {
             let mut args = args.to_vec();
             assert_eq!(args[0], "--system");
@@ -607,7 +600,8 @@ mod tests {
             calls.push(key.to_owned());
             Ok(match key {
                 "synthetic0" => {
-                    assert_eq!(args[7], "GetDeviceByIpIface");
+                    assert_eq!(args[3], "--allow-interactive-authorization=no");
+                    assert_eq!(args[9], "GetDeviceByIpIface");
                     json!({"type":"o","data":["/device"]})
                 }
                 "Ip4Config" => json!({"type":"o","data":if missing {"/"} else {"/ipv4"}}),

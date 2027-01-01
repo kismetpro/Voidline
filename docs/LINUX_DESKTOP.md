@@ -59,7 +59,9 @@ on Fedora, install the verified `.rpm`. Installing the package once with
 administrator approval enables `voidline-agent.service` at boot. Run `voidline`
 as your desktop user. TUN starts through the authenticated Agent without sudo,
 setcap on the GUI/Engine, or a desktop-wide DNS permission. Installing the
-service does not connect a VPN. A standalone AppImage still requires explicit
+service does not connect a VPN. The Agent requests noninteractive DNS changes
+at login and during cleanup. A refusal is reported as an error and does not
+start a desktop authorization prompt. A standalone AppImage still requires explicit
 approval to install the service. Repair and package changes are privileged.
 
 ### SELinux hosts
