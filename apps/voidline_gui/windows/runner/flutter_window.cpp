@@ -868,11 +868,14 @@ bool FlutterWindow::OnCreate() {
           tray_stop_tunnel_hosts_ = Utf16FromUtf8(read_utf8("stop_tunnel_hosts"));
           tray_system_proxy_label_ =
               Utf16FromUtf8(read_utf8("system_proxy_label"));
-          tray_connection_enabled_ = read_bool("connection_enabled");
-          tray_tunnel_ = read_bool("tunnel");
-          tray_system_proxy_ = read_bool("system_proxy");
-          tray_outputs_enabled_ = read_bool("outputs_enabled");
-          tray_system_proxy_available_ = read_bool("system_proxy_available");
+          tray_connection_.enabled = read_bool("connection_enabled");
+          const bool unlocked = read_bool("outputs_enabled");
+          tray_tunnel_ = voidline::TrayToggle::Output(
+              read_bool("tunnel"), unlocked && !tray_tunnel_label_.empty(),
+              read_bool("tunnel_available"));
+          tray_system_proxy_ = voidline::TrayToggle::Output(
+              read_bool("system_proxy"), unlocked && !tray_system_proxy_label_.empty(),
+              read_bool("system_proxy_available"));
           UpdateTrayState(status, std::get<bool>(connected_it->second));
           ApplyTrayBadge(read_utf8("badge"));
           result->Success();
@@ -1095,7 +1098,7 @@ void FlutterWindow::RemoveTrayIcon() {
 
 void FlutterWindow::UpdateTrayState(const std::string& phase,
                                     bool connected) {
-  tray_connected_ = connected;
+  tray_connection_.checked = connected;
   tray_status_ = Utf16FromUtf8(phase);
   if (tray_status_.empty()) tray_status_ = L"Disconnected";
   if (!tray_registration_.available()) return;
@@ -1218,6 +1221,9 @@ bool FlutterWindow::HandleZeroTrustCopyData(const COPYDATASTRUCT* data) {
 void FlutterWindow::ShowTrayMenu() {
   HMENU menu = ::CreatePopupMenu();
   if (menu == nullptr) return;
+  const auto connection = tray_connection_;
+  const auto tunnel = tray_tunnel_;
+  const auto proxy = tray_system_proxy_;
   ::AppendMenuW(menu, MF_STRING | MF_DISABLED, 0, tray_status_.c_str());
   ::AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
   ::AppendMenuW(menu, MF_STRING, kTrayOpen, tray_open_.c_str());
@@ -1225,28 +1231,23 @@ void FlutterWindow::ShowTrayMenu() {
     ::AppendMenuW(menu, MF_STRING, kTraySettings, tray_settings_.c_str());
   }
   ::AppendMenuW(menu,
-                MF_STRING |
-                    (tray_connection_enabled_ ? MF_ENABLED : MF_GRAYED),
+                MF_STRING | (connection.enabled ? MF_ENABLED : MF_GRAYED),
                 kTrayToggle,
-                tray_connected_ ? tray_disconnect_.c_str()
-                                : tray_connect_.c_str());
+                connection.checked ? tray_disconnect_.c_str()
+                                   : tray_connect_.c_str());
   if (!tray_tunnel_label_.empty() || !tray_system_proxy_label_.empty()) {
     ::AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
   }
   if (!tray_tunnel_label_.empty()) {
     ::AppendMenuW(menu,
-                  MF_STRING | (tray_tunnel_ ? MF_CHECKED : MF_UNCHECKED) |
-                      (tray_outputs_enabled_ ? MF_ENABLED : MF_GRAYED),
+                  MF_STRING | (tunnel.checked ? MF_CHECKED : MF_UNCHECKED) |
+                      (tunnel.enabled ? MF_ENABLED : MF_GRAYED),
                   kTrayTunnel, tray_tunnel_label_.c_str());
   }
   if (!tray_system_proxy_label_.empty()) {
-    // Turning system proxy on needs the HTTP local proxy; turning it off never
-    // does.
-    const bool available = tray_outputs_enabled_ &&
-                           (tray_system_proxy_ || tray_system_proxy_available_);
     ::AppendMenuW(menu,
-                  MF_STRING | (tray_system_proxy_ ? MF_CHECKED : MF_UNCHECKED) |
-                      (available ? MF_ENABLED : MF_GRAYED),
+                  MF_STRING | (proxy.checked ? MF_CHECKED : MF_UNCHECKED) |
+                      (proxy.enabled ? MF_ENABLED : MF_GRAYED),
                   kTraySystemProxy, tray_system_proxy_label_.c_str());
   }
   if (!tray_stop_tunnel_hosts_.empty()) {
@@ -1267,11 +1268,11 @@ void FlutterWindow::ShowTrayMenu() {
   } else if (command == kTraySettings && engine_channel_) {
     ShowAndActivate();
     engine_channel_->InvokeMethod("openSettings", nullptr);
-  } else if (command == kTrayToggle && tray_connection_enabled_) {
+  } else if (command == kTrayToggle && tray_connection_.CanApply(connection)) {
     InvokeTrayCommand("toggle", false);
-  } else if (command == kTrayTunnel) {
+  } else if (command == kTrayTunnel && tray_tunnel_.CanApply(tunnel)) {
     InvokeTrayCommand("toggleTunnel", false);
-  } else if (command == kTraySystemProxy) {
+  } else if (command == kTraySystemProxy && tray_system_proxy_.CanApply(proxy)) {
     InvokeTrayCommand("toggleSystemProxy", false);
   } else if (command == kTrayStopTunnelHosts) {
     InvokeTrayCommand("stopTunnelHosts", false);

@@ -6,6 +6,22 @@
 
 namespace voidline {
 
+// TrackPopupMenu pumps messages. An engine update can change the action
+// behind an item while the user is still looking at its original label.
+struct TrayToggle {
+  bool checked = false;
+  bool enabled = false;
+
+  bool CanApply(const TrayToggle& shown) const {
+    return shown.enabled && enabled && checked == shown.checked;
+  }
+
+  static TrayToggle Output(bool active, bool unlocked, bool supported) {
+    // An existing output can still be switched off if support disappears.
+    return {active, unlocked && (active || supported)};
+  }
+};
+
 inline bool TrayOpensWindow(UINT event) {
   // Enter after mouse selection sends NIN_SELECT. Keyboard-only activation
   // sends NIN_KEYSELECT. Legacy shells can still send the mouse events.

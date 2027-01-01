@@ -89,6 +89,24 @@ void ForegroundLaunchWaitsForHiddenWindow() {
   ::CloseHandle(startup);
 }
 
+void TrayRejectsStaleToggles() {
+  using voidline::TrayToggle;
+  const TrayToggle connect{false, true};
+  const TrayToggle disconnect{true, true};
+  Expect(connect.CanApply(connect), "unchangedConnection");
+  Expect(!disconnect.CanApply(connect), "staleConnectCannotDisconnect");
+  Expect(!connect.CanApply(disconnect), "staleDisconnectCannotConnect");
+  const auto off = TrayToggle::Output(false, true, true);
+  const auto on = TrayToggle::Output(true, true, true);
+  Expect(!TrayToggle::Output(false, true, false).CanApply(off),
+         "cannotEnableUnsupportedOutput");
+  Expect(TrayToggle::Output(true, true, false).CanApply(on),
+         "canDisableUnsupportedOutput");
+  Expect(!TrayToggle::Output(true, false, true).CanApply(on),
+         "outputLockedWhileMenuOpen");
+  Expect(!on.CanApply(off), "outputChangedWhileMenuOpen");
+}
+
 void TrayActivationRestoresHiddenWindow() {
   Expect(voidline::TrayOpensWindow(NIN_SELECT), "enterAfterMouseSelection");
   Expect(voidline::TrayOpensWindow(NIN_KEYSELECT), "keyboardOnlyActivation");
@@ -561,6 +579,7 @@ void NativeLinksStayInsideTemporaryDirectory() {
 int RunShellIntegrationTests() {
   failures = 0;
   ForegroundLaunchWaitsForHiddenWindow();
+  TrayRejectsStaleToggles();
   TrayActivationRestoresHiddenWindow();
   TrayRegistrationHandlesEarlyTaskbarRestart();
   TrayRegistrationRecoversOrShowsWindow();

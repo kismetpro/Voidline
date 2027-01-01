@@ -86,8 +86,7 @@ class FlutterWindow : public Win32Window {
   bool exit_pending_ = false;
   bool first_frame_ready_ = false;
   voidline::TrayRegistration tray_registration_;
-  bool tray_connected_ = false;
-  bool tray_connection_enabled_ = false;
+  voidline::TrayToggle tray_connection_;
   std::wstring tray_status_ = L"Disconnected";
   std::wstring tray_open_ = L"Open Voidline";
   std::wstring tray_settings_;
@@ -98,10 +97,8 @@ class FlutterWindow : public Win32Window {
   std::wstring tray_tunnel_label_;
   std::wstring tray_stop_tunnel_hosts_;
   std::wstring tray_system_proxy_label_;
-  bool tray_tunnel_ = false;
-  bool tray_system_proxy_ = false;
-  bool tray_outputs_enabled_ = false;
-  bool tray_system_proxy_available_ = false;
+  voidline::TrayToggle tray_tunnel_;
+  voidline::TrayToggle tray_system_proxy_;
   std::string tray_badge_ = "idle";
   HICON tray_base_icon_ = nullptr;
   HICON tray_badge_icon_ = nullptr;
