@@ -248,20 +248,21 @@ async fn supervise(
         }
         state.send_replace(State::Starting);
         let lifetime = cancel.child_token().drop_guard();
-        let startup = MasqueRuntime::start_with_geo_policy_and_telemetry(
+        let mut startup = Box::pin(MasqueRuntime::start_with_geo_policy_and_telemetry(
             &profile,
             identity.clone(),
             protector.clone(),
             None,
             Arc::new(GeoDirectPolicy::disabled()),
             ConnectionTelemetry::default().with_startup_cancellation(lifetime.token().clone()),
-        );
+        ));
         let result = tokio::select! {
             biased;
-            _ = cancel.cancelled() => break,
-            result = tokio::time::timeout(Duration::from_secs(30), Box::pin(startup)) => result,
+            _ = cancel.cancelled() => None,
+            _ = tokio::time::sleep(Duration::from_secs(30)) => None,
+            result = &mut startup => Some(result),
         };
-        if let Ok(Ok(mut warp)) = result {
+        if let Some(Ok(mut warp)) = result {
             let network = warp.internal_network();
             let health = network.health();
             let mut monitor = health.clone();
@@ -295,6 +296,14 @@ async fn supervise(
             drop(lifetime);
             warp.shutdown().await;
         } else {
+            if result.is_none() {
+                // Dropping an automatic dial schedules asynchronous cleanup.
+                // Join it before stop returns or a waiter starts its own WARP.
+                lifetime.token().cancel();
+                if let Ok(mut late) = startup.await {
+                    late.shutdown().await;
+                }
+            }
             state.send_replace(State::Backoff);
         }
         let changed = async {
@@ -487,6 +496,70 @@ mod tests {
         assert!(borrow().await.unwrap().is_none());
         assert!(!lifetime.is_cancelled());
         warmup.stop().await;
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn warmup_joins_automatic_socket_requests_before_stopping_or_backing_off() {
+        #[derive(Default)]
+        struct Pending {
+            active: Arc<()>,
+            opened: tokio::sync::Notify,
+        }
+
+        #[async_trait::async_trait]
+        impl SocketProtector for Pending {
+            fn protect(&self, _: crate::SocketHandle) -> Result<(), String> {
+                panic!("expected a scoped request")
+            }
+
+            async fn protect_for_target(
+                &self,
+                _: crate::SocketHandle,
+                _: std::net::SocketAddr,
+                _: crate::DirectProtocol,
+            ) -> Result<crate::DirectEgressLease, String> {
+                let _request = self.active.clone();
+                self.opened.notify_one();
+                std::future::pending().await
+            }
+        }
+
+        for stop in [true, false] {
+            let platform = Arc::<Pending>::default();
+            let cancel = CancellationToken::new();
+            let (tx, mut state) = watch::channel(State::Starting);
+            let profile = Profile {
+                transport: voidline_core::TransportPolicy::Http2,
+                ip_policy: voidline_core::IpPolicy::Ipv4Only,
+                ..Profile::default()
+            };
+            let worker = supervise(
+                private_profile(&profile),
+                identity(),
+                PathBuf::from("unused"),
+                platform.clone(),
+                cancel.clone(),
+                tx,
+            );
+            tokio::pin!(worker);
+            let started = Instant::now();
+            tokio::select! {
+                _ = &mut worker => panic!("worker exited before opening a socket"),
+                _ = platform.opened.notified() => {}
+            }
+            assert!(Arc::strong_count(&platform.active) > 1);
+            if !stop {
+                tokio::select! {
+                    _ = &mut worker => panic!("worker exited before backoff"),
+                    _ = state.wait_for(|s| matches!(s, State::Backoff)) => {}
+                }
+                assert_eq!(started.elapsed(), Duration::from_secs(30));
+                assert_eq!(Arc::strong_count(&platform.active), 1);
+            }
+            cancel.cancel();
+            worker.await;
+            assert_eq!(Arc::strong_count(&platform.active), 1);
+        }
     }
 
     #[tokio::test(start_paused = true)]
