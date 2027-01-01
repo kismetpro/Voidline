@@ -4653,10 +4653,11 @@ fn prepare_ipv4(packet: &mut [u8]) -> Result<(), TransportError> {
 
 fn ipv4_header_checksum(header: &[u8]) -> u16 {
     let mut sum = 0u32;
-    for word in header.chunks_exact(2) {
-        sum += u32::from(u16::from_be_bytes([word[0], word[1]]));
+    let (words, remainder) = header.as_chunks::<2>();
+    for word in words {
+        sum += u32::from(u16::from_be_bytes(*word));
     }
-    if let Some(last) = header.chunks_exact(2).remainder().first() {
+    if let Some(last) = remainder.first() {
         sum += u32::from(*last) << 8;
     }
     while sum > 0xffff {

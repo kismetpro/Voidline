@@ -294,7 +294,7 @@ async fn short_reads_bound_queued_blocks_and_resume_without_new_data() {
         peer.pump();
     }
     assert_eq!(received.len(), 64 * 1024);
-    for (index, chunk) in received.chunks_exact(1024).enumerate() {
+    for (index, chunk) in received.as_chunks::<1024>().0.iter().enumerate() {
         assert_eq!(chunk, &[index as u8; 1024]);
     }
     assert!(flow.lock().read_finished);

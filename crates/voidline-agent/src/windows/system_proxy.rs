@@ -394,8 +394,10 @@ impl UserInternetSettings {
             return Err(SystemProxyError::UnexpectedRegistryType(name.to_owned()));
         }
         let mut units = bytes
-            .chunks_exact(2)
-            .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|pair| u16::from_le_bytes(*pair))
             .collect::<Vec<_>>();
         while units.last() == Some(&0) {
             units.pop();
@@ -614,8 +616,10 @@ fn query_registry_key_path_with(
         return Err(SystemProxyError::RegistryKeyIdentity);
     }
     let name = buffer[4..4 + name_length]
-        .chunks_exact(2)
-        .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|pair| u16::from_le_bytes(*pair))
         .collect::<Vec<_>>();
     String::from_utf16(&name).map_err(|_| SystemProxyError::RegistryKeyIdentity)
 }

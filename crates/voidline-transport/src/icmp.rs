@@ -106,11 +106,11 @@ fn internet_checksum(bytes: &[u8]) -> u16 {
 }
 
 fn add_checksum_bytes(sum: &mut u32, bytes: &[u8]) {
-    let mut chunks = bytes.chunks_exact(2);
-    for word in &mut chunks {
-        *sum += u32::from(u16::from_be_bytes([word[0], word[1]]));
+    let (words, remainder) = bytes.as_chunks::<2>();
+    for word in words {
+        *sum += u32::from(u16::from_be_bytes(*word));
     }
-    if let Some(last) = chunks.remainder().first() {
+    if let Some(last) = remainder.first() {
         *sum += u32::from(*last) << 8;
     }
 }

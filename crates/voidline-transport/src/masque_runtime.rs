@@ -2377,8 +2377,8 @@ mod tests {
         packet[22..24].copy_from_slice(&443_u16.to_be_bytes());
         packet[24..26].copy_from_slice(&8_u16.to_be_bytes());
         let mut sum = 0u32;
-        for word in packet[..20].chunks_exact(2) {
-            sum += u32::from(u16::from_be_bytes([word[0], word[1]]));
+        for word in packet[..20].as_chunks::<2>().0 {
+            sum += u32::from(u16::from_be_bytes(*word));
         }
         while sum > 0xffff {
             sum = (sum & 0xffff) + (sum >> 16);
@@ -2910,8 +2910,10 @@ mod tests {
             }
             packet[10..12].fill(0);
             let mut sum: u32 = packet[..20]
-                .chunks_exact(2)
-                .map(|w| u32::from(u16::from_be_bytes([w[0], w[1]])))
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|w| u32::from(u16::from_be_bytes(*w)))
                 .sum();
             while sum > 0xffff {
                 sum = (sum & 0xffff) + (sum >> 16);
