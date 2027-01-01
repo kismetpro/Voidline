@@ -6,6 +6,7 @@ import unittest
 from datetime import date
 from pathlib import Path
 
+from check_osv_inventory import missing_inventories
 from check_osv_results import (
     classify_vulnerability,
     maintenance_review,
@@ -13,6 +14,38 @@ from check_osv_results import (
     summarize,
     validate_exceptions,
 )
+
+
+class InventoryTests(unittest.TestCase):
+    @staticmethod
+    def source(path):
+        return {
+            "source": {"path": path},
+            "packages": [{"package": {"name": "example", "version": "1.0"}}],
+        }
+
+    def test_supports_cyclonedx_locations_and_explicit_python_extractor(self):
+        sbom = "android.cdx.json"
+        lock = "tool/requirements-ci.txt"
+        inputs = [sbom, "requirements.txt:" + lock]
+        for path in (sbom, Path(sbom).resolve().as_posix()):
+            for suffix in ("", ":classes.jar:lib"):
+                report = {"results": [self.source(path + suffix), self.source(lock)]}
+                self.assertEqual([], missing_inventories(report, inputs))
+
+    def test_partial_scan_cannot_cover_a_missing_input(self):
+        inputs = ["app/windows/pubspec.lock", "Cargo.lock", "android.cdx.json"]
+        report = {
+            "results": [
+                self.source("app/pubspec.lock"),
+                self.source("Cargo.lock:other"),
+                self.source("android.cdx.json.bak:lib"),
+                self.source("android.cdx.json:"),
+                {"source": {"path": inputs[0]}, "packages": []},
+                {"source": {"path": inputs[1]}, "packages": [{"package": {}}]},
+            ]
+        }
+        self.assertEqual(inputs, missing_inventories(report, inputs))
 
 
 class SeverityTests(unittest.TestCase):

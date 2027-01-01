@@ -534,15 +534,7 @@ jobs:
               exit "$status"
             fi
             # A partial scan must not count as a clean result for the other inputs.
-            for lock in "$@"; do
-              lock="${lock#requirements.txt:}"
-              jq -e --arg file "$(realpath "$lock")" --arg input "$lock" '
-                any(.results[]; (.source.path == $file or .source.path == $input)
-                    and (.packages | length > 0))' "$report" >/dev/null || {
-                echo "::error::No package inventory for $lock"
-                exit 1
-              }
-            done
+            python tool/check_osv_inventory.py "$report" "$@"
           }
           scan_locks "$RUNNER_TEMP/osv-shipping.json" \
             Cargo.lock apps/voidline_gui/pubspec.lock apps/voidline_gui/windows/pubspec.lock \
