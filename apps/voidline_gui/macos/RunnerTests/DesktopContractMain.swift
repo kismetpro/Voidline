@@ -197,8 +197,8 @@ enum DesktopContractMain {
       try require(ink > pixels * pixels / 8 && ink < pixels * pixels / 2,
                   "Voidline outline disappeared or acquired a solid background")
       try require(idle.first == 0 && idle[pixels - 1] == 0 && idle.last == 0 &&
-                  idle[pixels * (pixels - 1)] == 0 && idle[pixels * (pixels / 2) + pixels / 2] <= 4,
-                  "idle icon must have clear corners and an open U")
+                  idle[pixels * (pixels - 1)] == 0 && idle[pixels * (pixels - 3 * scale) + 3 * scale] <= 4,
+                  "idle icon must have clear corners and space for the status badge")
       try require(masks["unknown"] == idle, "unknown status should show the plain Voidline mark")
       try require(Set(masks.values).count == 5, "the five menu bar states must differ in shape")
       for (badge, mask) in masks {
