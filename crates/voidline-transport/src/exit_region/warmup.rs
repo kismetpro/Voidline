@@ -48,20 +48,34 @@ impl Owner {
         }
     }
 
-    fn spawn(self, profile: Profile, identity: &MasqueTlsIdentity) -> Worker {
+    fn spawn(
+        self,
+        profile: Profile,
+        identity: &MasqueTlsIdentity,
+        previous: Option<Worker>,
+    ) -> Worker {
         let identity = identity
             .on_route(None)
             .with_fingerprint(profile.tls_fingerprint);
         let cancel = CancellationToken::new();
         let (tx, state) = watch::channel(State::Starting);
-        let task = self.runtime.spawn(supervise(
+        let retiring = previous.map(Worker::retire);
+        let worker = supervise(
             profile.clone(),
             identity.clone(),
             self.cache.clone(),
             self.protector.clone(),
             cancel.clone(),
             tx,
-        ));
+        );
+        let task = self.runtime.spawn(async move {
+            // Pin rotation and profile edits can replace us again while the
+            // old sockets are closing. Keep the join even if already stopped.
+            if let Some(task) = retiring {
+                let _ = task.await;
+            }
+            worker.await;
+        });
         Worker {
             owner: self,
             profile,
@@ -81,6 +95,11 @@ enum State {
 }
 
 impl Worker {
+    fn retire(self) -> tokio::task::JoinHandle<()> {
+        drop(self.cancel);
+        self.task
+    }
+
     fn matches(&self, profile: &Profile, identity: &MasqueTlsIdentity) -> bool {
         self.profile.id == profile.id
             && self.profile.endpoint == profile.endpoint
@@ -117,7 +136,9 @@ impl MasqueTlsIdentity {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some(worker) = slot.as_ref().filter(|w| w.matches(profile, self)) {
-            *slot = Some(worker.owner.clone().spawn(worker.profile.clone(), next));
+            let owner = worker.owner.clone();
+            let private = worker.profile.clone();
+            *slot = Some(owner.spawn(private, next, slot.take()));
         }
     }
 }
@@ -144,7 +165,7 @@ impl TorWarmup {
         }
         let mut private = private_profile(profile);
         private.masque_connections = 1;
-        *worker = Some(Owner::new(cache_dir, protector).spawn(private, &identity));
+        *worker = Some(Owner::new(cache_dir, protector).spawn(private, &identity, worker.take()));
     }
 
     /// Synchronously signal service destruction when the caller cannot join.
@@ -161,9 +182,8 @@ impl TorWarmup {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .take();
-        if let Some(Worker { cancel, task, .. }) = worker {
-            drop(cancel);
-            let _ = task.await;
+        if let Some(worker) = worker {
+            let _ = worker.retire().await;
         }
     }
 
@@ -498,32 +518,79 @@ mod tests {
         warmup.stop().await;
     }
 
+    #[derive(Default)]
+    struct Pending {
+        active: Arc<()>,
+        opened: tokio::sync::Notify,
+    }
+
+    #[async_trait::async_trait]
+    impl SocketProtector for Pending {
+        fn protect(&self, _: crate::SocketHandle) -> Result<(), String> {
+            panic!("expected a scoped request")
+        }
+
+        async fn protect_for_target(
+            &self,
+            _: crate::SocketHandle,
+            _: std::net::SocketAddr,
+            _: crate::DirectProtocol,
+        ) -> Result<crate::DirectEgressLease, String> {
+            let _request = self.active.clone();
+            self.opened.notify_one();
+            std::future::pending().await
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn warmup_replacements_join_the_previous_worker_even_when_stopped_immediately() {
+        for stop in [false, true] {
+            let warmup = TorWarmup::default();
+            let platform = Arc::<Pending>::default();
+            let profile = Profile {
+                transport: voidline_core::TransportPolicy::Http2,
+                ip_policy: voidline_core::IpPolicy::Ipv4Only,
+                ..Profile::default()
+            };
+            let cancel = CancellationToken::new();
+            let release = CancellationToken::new();
+            let cleanup = release.clone().cancelled_owned();
+            let (_tx, state) = watch::channel(State::Starting);
+            *warmup.worker.lock().unwrap() = Some(Worker {
+                owner: owner(),
+                profile: private_profile(&profile),
+                identity: identity(),
+                cancel: cancel.clone().drop_guard(),
+                task: tokio::spawn(cleanup),
+                state,
+            });
+            for _ in 0..2 {
+                warmup.start(&profile, identity(), Path::new("unused"), platform.clone());
+            }
+            assert!(cancel.is_cancelled());
+            let wait = async {
+                if !stop {
+                    platform.opened.notified().await;
+                }
+                warmup.stop().await;
+            };
+            tokio::pin!(wait);
+            assert!(
+                tokio::time::timeout(Duration::from_secs(1), &mut wait)
+                    .await
+                    .is_err()
+            );
+            assert_eq!(Arc::strong_count(&platform.active), 1);
+            release.cancel();
+            tokio::time::timeout(Duration::from_secs(1), wait)
+                .await
+                .unwrap();
+            assert_eq!(Arc::strong_count(&platform.active), 1);
+        }
+    }
+
     #[tokio::test(start_paused = true)]
     async fn warmup_joins_automatic_socket_requests_before_stopping_or_backing_off() {
-        #[derive(Default)]
-        struct Pending {
-            active: Arc<()>,
-            opened: tokio::sync::Notify,
-        }
-
-        #[async_trait::async_trait]
-        impl SocketProtector for Pending {
-            fn protect(&self, _: crate::SocketHandle) -> Result<(), String> {
-                panic!("expected a scoped request")
-            }
-
-            async fn protect_for_target(
-                &self,
-                _: crate::SocketHandle,
-                _: std::net::SocketAddr,
-                _: crate::DirectProtocol,
-            ) -> Result<crate::DirectEgressLease, String> {
-                let _request = self.active.clone();
-                self.opened.notify_one();
-                std::future::pending().await
-            }
-        }
-
         for stop in [true, false] {
             let platform = Arc::<Pending>::default();
             let cancel = CancellationToken::new();
