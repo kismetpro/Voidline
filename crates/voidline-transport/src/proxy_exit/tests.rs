@@ -301,10 +301,12 @@ async fn old_socks_associate_replies_cannot_disable_udp_on_a_replacement_session
             peer.read_exact(&mut command).await.unwrap();
             assert_eq!(command, [5, 3, 0, 1, 0, 0, 0, 0, 0, 0]);
             if replace {
-                fixture.health.send_replace(crate::RuntimeHealth::Connected {
-                    path: fixture.proxy.network.health_snapshot().path(),
-                    reconnect_count: 1,
-                });
+                fixture
+                    .health
+                    .send_replace(crate::RuntimeHealth::Connected {
+                        path: fixture.proxy.network.health_snapshot().path(),
+                        reconnect_count: 1,
+                    });
             }
             let reply = [5, 7, 0, 1, 0, 0, 0, 0, 0, 0];
             peer.write_all(&reply).await.unwrap();
