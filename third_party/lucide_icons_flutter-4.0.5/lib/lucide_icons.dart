@@ -1,4 +1,4 @@
-// Derived from lucide_icons_flutter 3.1.19. See ../PROVENANCE.md and LICENSE.
+// Derived from lucide_icons_flutter 4.0.5. See ../PROVENANCE.md and LICENSE.
 import 'package:flutter/widgets.dart';
 
 @staticIconProvider
@@ -772,6 +772,32 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData appWindowMacMinus = IconData(
+    59526,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData appWindowMacMinusDir = IconData(
+    59526,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData appWindowMacPlus = IconData(
+    59527,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData appWindowMacPlusDir = IconData(
+    59527,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData appWindowMac = IconData(
     58834,
     fontFamily: 'Lucide',
@@ -780,6 +806,32 @@ class LucideIcons {
 
   static const IconData appWindowMacDir = IconData(
     58834,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData appWindowMinus = IconData(
+    59528,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData appWindowMinusDir = IconData(
+    59528,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData appWindowPlus = IconData(
+    59529,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData appWindowPlusDir = IconData(
+    59529,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -806,6 +858,32 @@ class LucideIcons {
 
   static const IconData appleDir = IconData(
     58190,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData archiveArrowDown = IconData(
+    59331,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData archiveArrowDownDir = IconData(
+    59331,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData archiveArrowUp = IconData(
+    58061,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData archiveArrowUpDir = IconData(
+    58061,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -871,6 +949,19 @@ class LucideIcons {
 
   static const IconData armchairDir = IconData(
     58048,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData armenianDram = IconData(
+    59281,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData armenianDramDir = IconData(
+    59281,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -1734,6 +1825,110 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData arrowsFromAxisDashedHorizontal = IconData(
+    58430,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData arrowsFromAxisDashedHorizontalDir = IconData(
+    58430,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData arrowsFromAxisDashedVertical = IconData(
+    58429,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData arrowsFromAxisDashedVerticalDir = IconData(
+    58429,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData arrowsFromAxisHorizontal = IconData(
+    59479,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData arrowsFromAxisHorizontalDir = IconData(
+    59479,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData arrowsFromAxisVertical = IconData(
+    59480,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData arrowsFromAxisVerticalDir = IconData(
+    59480,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData arrowsToAxisDashedHorizontal = IconData(
+    58428,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData arrowsToAxisDashedHorizontalDir = IconData(
+    58428,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData arrowsToAxisDashedVertical = IconData(
+    58427,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData arrowsToAxisDashedVerticalDir = IconData(
+    58427,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData arrowsToAxisHorizontal = IconData(
+    59481,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData arrowsToAxisHorizontalDir = IconData(
+    59481,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData arrowsToAxisVertical = IconData(
+    59482,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData arrowsToAxisVerticalDir = IconData(
+    59482,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData arrowsUpFromLine = IconData(
     58580,
     fontFamily: 'Lucide',
@@ -1768,6 +1963,19 @@ class LucideIcons {
 
   static const IconData asteriskDir = IconData(
     57839,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData asterism = IconData(
+    59470,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData asterismDir = IconData(
+    59470,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -1864,6 +2072,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData avocado = IconData(
+    59314,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData avocadoDir = IconData(
+    59314,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData award = IconData(
     57423,
     fontFamily: 'Lucide',
@@ -1916,6 +2137,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData azerbaijaniManat = IconData(
+    59326,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData azerbaijaniManatDir = IconData(
+    59326,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData baby = IconData(
     58062,
     fontFamily: 'Lucide',
@@ -1937,6 +2171,19 @@ class LucideIcons {
 
   static const IconData backpackDir = IconData(
     58056,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData bacon = IconData(
+    59315,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData baconDir = IconData(
+    59315,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -2002,6 +2249,19 @@ class LucideIcons {
 
   static const IconData badgeEuroDir = IconData(
     58640,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData badgeExclamationPoint = IconData(
+    58485,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData badgeExclamationPointDir = IconData(
+    58485,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -2202,6 +2462,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData ballWave = IconData(
+    59327,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData ballWaveDir = IconData(
+    59327,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData balloon = IconData(
     59055,
     fontFamily: 'Lucide',
@@ -2249,6 +2522,19 @@ class LucideIcons {
 
   static const IconData bandageDir = IconData(
     58909,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData bangladeshiTaka = IconData(
+    59277,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData bangladeshiTakaDir = IconData(
+    59277,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -2475,6 +2761,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData batteryExclamationPoint = IconData(
+    58284,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData batteryExclamationPointDir = IconData(
+    58284,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData batteryFull = IconData(
     57429,
     fontFamily: 'Lucide',
@@ -2678,6 +2977,19 @@ class LucideIcons {
 
   static const IconData beerDir = IconData(
     58063,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData belarusianRuble = IconData(
+    59302,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData belarusianRubleDir = IconData(
+    59302,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -3177,6 +3489,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData bookBookmark = IconData(
+    58353,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData bookBookmarkDir = IconData(
+    58353,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData bookCheck = IconData(
     58694,
     fontFamily: 'Lucide',
@@ -3224,6 +3549,19 @@ class LucideIcons {
 
   static const IconData bookDownDir = IconData(
     58350,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData bookExclamationPoint = IconData(
+    58994,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData bookExclamationPointDir = IconData(
+    58994,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -3580,6 +3918,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData botCheck = IconData(
+    59483,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData botCheckDir = IconData(
+    59483,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData botMessageSquare = IconData(
     58830,
     fontFamily: 'Lucide',
@@ -3593,6 +3944,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData botMinus = IconData(
+    59484,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData botMinusDir = IconData(
+    59484,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData botOff = IconData(
     58848,
     fontFamily: 'Lucide',
@@ -3601,6 +3965,32 @@ class LucideIcons {
 
   static const IconData botOffDir = IconData(
     58848,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData botPlus = IconData(
+    59485,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData botPlusDir = IconData(
+    59485,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData botX = IconData(
+    59486,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData botXDir = IconData(
+    59486,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -3645,6 +4035,32 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData bowlChopsticks = IconData(
+    59543,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData bowlChopsticksDir = IconData(
+    59543,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData boxDashed = IconData(
+    59515,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData boxDashedDir = IconData(
+    59515,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData boxSelect = IconData(
     57803,
     fontFamily: 'Lucide',
@@ -3666,6 +4082,19 @@ class LucideIcons {
 
   static const IconData boxDir = IconData(
     57441,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData boxesLinked = IconData(
+    59332,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData boxesLinkedDir = IconData(
+    59332,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -3731,6 +4160,19 @@ class LucideIcons {
 
   static const IconData brainCogDir = IconData(
     58312,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData brainOff = IconData(
+    59316,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData brainOffDir = IconData(
+    59316,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -3835,6 +4277,19 @@ class LucideIcons {
 
   static const IconData briefcaseMedicalDir = IconData(
     58838,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData briefcasePlus = IconData(
+    59271,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData briefcasePlusDir = IconData(
+    59271,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -3996,6 +4451,32 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData buildingComplexPlus = IconData(
+    59243,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData buildingComplexPlusDir = IconData(
+    59243,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData buildingComplex = IconData(
+    58000,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData buildingComplexDir = IconData(
+    58000,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData building = IconData(
     57804,
     fontFamily: 'Lucide',
@@ -4126,6 +4607,32 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData calendarArrowLeft = IconData(
+    59333,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData calendarArrowLeftDir = IconData(
+    59333,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData calendarArrowRight = IconData(
+    59334,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData calendarArrowRightDir = IconData(
+    59334,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData calendarArrowUp = IconData(
     58879,
     fontFamily: 'Lucide',
@@ -4160,6 +4667,32 @@ class LucideIcons {
 
   static const IconData calendarCheckDir = IconData(
     58039,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData calendarChevronsLeft = IconData(
+    59303,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData calendarChevronsLeftDir = IconData(
+    59303,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData calendarChevronsRight = IconData(
+    59244,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData calendarChevronsRightDir = IconData(
+    59244,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -4516,6 +5049,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData cap = IconData(
+    59476,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData capDir = IconData(
+    59476,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData captionsOff = IconData(
     58817,
     fontFamily: 'Lucide',
@@ -4620,6 +5166,110 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData caretsFromAxisDashedHorizontal = IconData(
+    59487,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData caretsFromAxisDashedHorizontalDir = IconData(
+    59487,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData caretsFromAxisDashedVertical = IconData(
+    59488,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData caretsFromAxisDashedVerticalDir = IconData(
+    59488,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData caretsFromAxisHorizontal = IconData(
+    59489,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData caretsFromAxisHorizontalDir = IconData(
+    59489,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData caretsFromAxisVertical = IconData(
+    59490,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData caretsFromAxisVerticalDir = IconData(
+    59490,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData caretsToAxisDashedHorizontal = IconData(
+    58206,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData caretsToAxisDashedHorizontalDir = IconData(
+    58206,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData caretsToAxisDashedVertical = IconData(
+    58208,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData caretsToAxisDashedVerticalDir = IconData(
+    58208,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData caretsToAxisHorizontal = IconData(
+    59491,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData caretsToAxisHorizontalDir = IconData(
+    59491,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData caretsToAxisVertical = IconData(
+    59492,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData caretsToAxisVerticalDir = IconData(
+    59492,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData carrot = IconData(
     57946,
     fontFamily: 'Lucide',
@@ -4628,6 +5278,32 @@ class LucideIcons {
 
   static const IconData carrotDir = IconData(
     57946,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData cartonOff = IconData(
+    59238,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData cartonOffDir = IconData(
+    59238,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData carton = IconData(
+    59239,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData cartonDir = IconData(
+    59239,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -4750,6 +5426,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData certificate = IconData(
+    59313,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData certificateDir = IconData(
+    59313,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData chartArea = IconData(
     58579,
     fontFamily: 'Lucide',
@@ -4823,6 +5512,19 @@ class LucideIcons {
 
   static const IconData chartBarDir = IconData(
     58018,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData chartBellCurve = IconData(
+    59422,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData chartBellCurveDir = IconData(
+    59422,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -5023,6 +5725,32 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData chartQuadrant = IconData(
+    59335,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData chartQuadrantDir = IconData(
+    59335,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData chartRadar = IconData(
+    59336,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData chartRadarDir = IconData(
+    59336,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData chartScatter = IconData(
     58506,
     fontFamily: 'Lucide',
@@ -5135,6 +5863,19 @@ class LucideIcons {
 
   static const IconData checkDir = IconData(
     57452,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData cheese = IconData(
+    59453,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData cheeseDir = IconData(
+    59453,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -5452,6 +6193,58 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData chevronsFromAxisDashedHorizontal = IconData(
+    59493,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData chevronsFromAxisDashedHorizontalDir = IconData(
+    59493,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData chevronsFromAxisDashedVertical = IconData(
+    59494,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData chevronsFromAxisDashedVerticalDir = IconData(
+    59494,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData chevronsFromAxisHorizontal = IconData(
+    59495,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData chevronsFromAxisHorizontalDir = IconData(
+    59495,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData chevronsFromAxisVertical = IconData(
+    59496,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData chevronsFromAxisVerticalDir = IconData(
+    59496,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData chevronsLeftRightEllipsis = IconData(
     58911,
     fontFamily: 'Lucide',
@@ -5517,6 +6310,58 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData chevronsToAxisDashedHorizontal = IconData(
+    59497,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData chevronsToAxisDashedHorizontalDir = IconData(
+    59497,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData chevronsToAxisDashedVertical = IconData(
+    59498,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData chevronsToAxisDashedVerticalDir = IconData(
+    59498,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData chevronsToAxisHorizontal = IconData(
+    59499,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData chevronsToAxisHorizontalDir = IconData(
+    59499,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData chevronsToAxisVertical = IconData(
+    59500,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData chevronsToAxisVerticalDir = IconData(
+    59500,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData chevronsUpDown = IconData(
     57873,
     fontFamily: 'Lucide',
@@ -5538,6 +6383,19 @@ class LucideIcons {
 
   static const IconData chevronsUpDir = IconData(
     57460,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData chocolateBar = IconData(
+    59516,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData chocolateBarDir = IconData(
+    59516,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -5582,6 +6440,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData cinema = IconData(
+    59501,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData cinemaDir = IconData(
+    59501,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData circleAlert = IconData(
     57463,
     fontFamily: 'Lucide',
@@ -5590,6 +6461,32 @@ class LucideIcons {
 
   static const IconData circleAlertDir = IconData(
     57463,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData circleArrowDownLeftExit = IconData(
+    58359,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData circleArrowDownLeftExitDir = IconData(
+    58359,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData circleArrowDownRightExit = IconData(
+    58360,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData circleArrowDownRightExitDir = IconData(
+    58360,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -5686,6 +6583,32 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData circleArrowUpLeftExit = IconData(
+    58361,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData circleArrowUpLeftExitDir = IconData(
+    58361,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData circleArrowUpRightExit = IconData(
+    58362,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData circleArrowUpRightExitDir = IconData(
+    58362,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData circleArrowUp = IconData(
     57467,
     fontFamily: 'Lucide',
@@ -5694,6 +6617,19 @@ class LucideIcons {
 
   static const IconData circleArrowUpDir = IconData(
     57467,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData circleBounce = IconData(
+    59502,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData circleBounceDir = IconData(
+    59502,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -5772,6 +6708,71 @@ class LucideIcons {
 
   static const IconData circleChevronUpDir = IconData(
     58592,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData circleChevronsDown = IconData(
+    59322,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData circleChevronsDownDir = IconData(
+    59322,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData circleChevronsLeft = IconData(
+    59323,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData circleChevronsLeftDir = IconData(
+    59323,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData circleChevronsRight = IconData(
+    59324,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData circleChevronsRightDir = IconData(
+    59324,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData circleChevronsUp = IconData(
+    59325,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData circleChevronsUpDir = IconData(
+    59325,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData circleDashedCheck = IconData(
+    59230,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData circleDashedCheckDir = IconData(
+    59230,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -5881,6 +6882,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData circleExclamationPoint = IconData(
+    57463,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData circleExclamationPointDir = IconData(
+    57463,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData circleFadingArrowUp = IconData(
     58904,
     fontFamily: 'Lucide',
@@ -5889,6 +6903,32 @@ class LucideIcons {
 
   static const IconData circleFadingArrowUpDir = IconData(
     58904,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData circleFadingCheck = IconData(
+    59444,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData circleFadingCheckDir = IconData(
+    59444,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData circleFadingPlay = IconData(
+    59304,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData circleFadingPlayDir = IconData(
+    59304,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -5928,6 +6968,357 @@ class LucideIcons {
 
   static const IconData circleHelpDir = IconData(
     57474,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData circleLetterA = IconData(
+    59347,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData circleLetterADir = IconData(
+    59347,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData circleLetterB = IconData(
+    59348,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData circleLetterBDir = IconData(
+    59348,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData circleLetterC = IconData(
+    59349,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData circleLetterCDir = IconData(
+    59349,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData circleLetterD = IconData(
+    59350,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData circleLetterDDir = IconData(
+    59350,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData circleLetterE = IconData(
+    59351,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData circleLetterEDir = IconData(
+    59351,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData circleLetterF = IconData(
+    59352,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData circleLetterFDir = IconData(
+    59352,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData circleLetterG = IconData(
+    59353,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData circleLetterGDir = IconData(
+    59353,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData circleLetterH = IconData(
+    59354,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData circleLetterHDir = IconData(
+    59354,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData circleLetterI = IconData(
+    59355,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData circleLetterIDir = IconData(
+    59355,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData circleLetterJ = IconData(
+    59356,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData circleLetterJDir = IconData(
+    59356,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData circleLetterK = IconData(
+    59357,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData circleLetterKDir = IconData(
+    59357,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData circleLetterL = IconData(
+    59358,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData circleLetterLDir = IconData(
+    59358,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData circleLetterM = IconData(
+    59359,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData circleLetterMDir = IconData(
+    59359,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData circleLetterN = IconData(
+    59360,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData circleLetterNDir = IconData(
+    59360,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData circleLetterO = IconData(
+    59361,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData circleLetterODir = IconData(
+    59361,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData circleLetterPOff = IconData(
+    58314,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData circleLetterPOffDir = IconData(
+    58314,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData circleLetterP = IconData(
+    58313,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData circleLetterPDir = IconData(
+    58313,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData circleLetterQ = IconData(
+    59362,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData circleLetterQDir = IconData(
+    59362,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData circleLetterR = IconData(
+    59363,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData circleLetterRDir = IconData(
+    59363,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData circleLetterS = IconData(
+    59364,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData circleLetterSDir = IconData(
+    59364,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData circleLetterT = IconData(
+    59365,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData circleLetterTDir = IconData(
+    59365,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData circleLetterU = IconData(
+    59366,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData circleLetterUDir = IconData(
+    59366,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData circleLetterV = IconData(
+    59367,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData circleLetterVDir = IconData(
+    59367,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData circleLetterW = IconData(
+    59368,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData circleLetterWDir = IconData(
+    59368,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData circleLetterX = IconData(
+    59369,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData circleLetterXDir = IconData(
+    59369,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData circleLetterY = IconData(
+    59370,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData circleLetterYDir = IconData(
+    59370,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData circleLetterZ = IconData(
+    59371,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData circleLetterZDir = IconData(
+    59371,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -6006,6 +7397,19 @@ class LucideIcons {
 
   static const IconData circlePercentDir = IconData(
     58650,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData circlePersonArmsSpread = IconData(
+    59503,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData circlePersonArmsSpreadDir = IconData(
+    59503,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -6141,6 +7545,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData circleSpeedLines = IconData(
+    59522,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData circleSpeedLinesDir = IconData(
+    59522,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData circleStar = IconData(
     59021,
     fontFamily: 'Lucide',
@@ -6253,6 +7670,45 @@ class LucideIcons {
 
   static const IconData clapperboardDir = IconData(
     58011,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData clefAlto = IconData(
+    59257,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData clefAltoDir = IconData(
+    59257,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData clefBass = IconData(
+    59258,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData clefBassDir = IconData(
+    59258,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData clefTreble = IconData(
+    59259,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData clefTrebleDir = IconData(
+    59259,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -6674,6 +8130,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData clockExclamationPoint = IconData(
+    58922,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData clockExclamationPointDir = IconData(
+    58922,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData clockFading = IconData(
     58954,
     fontFamily: 'Lucide',
@@ -6799,6 +8268,19 @@ class LucideIcons {
 
   static const IconData cloudDrizzleDir = IconData(
     57482,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData cloudExclamationPoint = IconData(
+    58931,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData cloudExclamationPointDir = IconData(
+    58931,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -7111,6 +8593,32 @@ class LucideIcons {
 
   static const IconData coinsDir = IconData(
     57495,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData columns2PlusLeft = IconData(
+    59530,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData columns2PlusLeftDir = IconData(
+    59530,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData columns2PlusRight = IconData(
+    59531,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData columns2PlusRightDir = IconData(
+    59531,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -7597,6 +9105,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData cpuAi = IconData(
+    59305,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData cpuAiDir = IconData(
+    59305,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData cpu = IconData(
     57513,
     fontFamily: 'Lucide',
@@ -7792,6 +9313,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData cupcake = IconData(
+    59261,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData cupcakeDir = IconData(
+    59261,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData curlyBraces = IconData(
     58218,
     fontFamily: 'Lucide',
@@ -7891,6 +9425,19 @@ class LucideIcons {
 
   static const IconData databaseCheckDir = IconData(
     59160,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData databaseCog = IconData(
+    59337,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData databaseCogDir = IconData(
+    59337,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -8021,6 +9568,45 @@ class LucideIcons {
 
   static const IconData dessertDir = IconData(
     58555,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData diagramFlowHorizontal = IconData(
+    59439,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData diagramFlowHorizontalDir = IconData(
+    59439,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData diagramFlowVertical = IconData(
+    59440,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData diagramFlowVerticalDir = IconData(
+    59440,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData diagramSankey = IconData(
+    59517,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData diagramSankeyDir = IconData(
+    59517,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -8338,6 +9924,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData doghouse = IconData(
+    59504,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData doghouseDir = IconData(
+    59504,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData dollarSign = IconData(
     57521,
     fontFamily: 'Lucide',
@@ -8346,6 +9945,19 @@ class LucideIcons {
 
   static const IconData dollarSignDir = IconData(
     57521,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData dome = IconData(
+    59231,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData domeDir = IconData(
+    59231,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -8364,6 +9976,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData doorClosedCog = IconData(
+    59282,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData doorClosedCogDir = IconData(
+    59282,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData doorClosedLocked = IconData(
     58980,
     fontFamily: 'Lucide',
@@ -8372,6 +9997,19 @@ class LucideIcons {
 
   static const IconData doorClosedLockedDir = IconData(
     58980,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData doorClosedPackage = IconData(
+    59262,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData doorClosedPackageDir = IconData(
+    59262,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -8624,6 +10262,32 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData earbudsOff = IconData(
+    59338,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData earbudsOffDir = IconData(
+    59338,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData earbuds = IconData(
+    59339,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData earbudsDir = IconData(
+    59339,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData earthLock = IconData(
     58828,
     fontFamily: 'Lucide',
@@ -8741,6 +10405,32 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData eighthNote = IconData(
+    58186,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData eighthNoteDir = IconData(
+    58186,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData eighthNotes = IconData(
+    57634,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData eighthNotesDir = IconData(
+    57634,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData eject = IconData(
     59187,
     fontFamily: 'Lucide',
@@ -8749,6 +10439,19 @@ class LucideIcons {
 
   static const IconData ejectDir = IconData(
     59187,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData elevator = IconData(
+    59544,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData elevatorDir = IconData(
+    59544,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -8793,6 +10496,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData emiratiDirham = IconData(
+    59328,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData emiratiDirhamDir = IconData(
+    59328,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData engine = IconData(
     59224,
     fontFamily: 'Lucide',
@@ -8801,6 +10517,19 @@ class LucideIcons {
 
   static const IconData engineDir = IconData(
     59224,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData equalApproximatelyNot = IconData(
+    59232,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData equalApproximatelyNotDir = IconData(
+    59232,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -8905,6 +10634,19 @@ class LucideIcons {
 
   static const IconData evChargerDir = IconData(
     59031,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData exclamationMark = IconData(
+    59471,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData exclamationMarkDir = IconData(
+    59471,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -9113,6 +10855,19 @@ class LucideIcons {
 
   static const IconData fastForwardDir = IconData(
     57533,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData faucet = IconData(
+    59263,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData faucetDir = IconData(
+    59263,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -9477,6 +11232,19 @@ class LucideIcons {
 
   static const IconData fileCogDir = IconData(
     58134,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData fileDatabase = IconData(
+    59423,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData fileDatabaseDir = IconData(
+    59423,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -10010,6 +11778,19 @@ class LucideIcons {
 
   static const IconData fileTerminalDir = IconData(
     58152,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData fileTextSparkles = IconData(
+    59532,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData fileTextSparklesDir = IconData(
+    59532,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -10886,6 +12667,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData folderNetwork = IconData(
+    59518,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData folderNetworkDir = IconData(
+    59518,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData folderOpenDot = IconData(
     58567,
     fontFamily: 'Lucide',
@@ -10933,6 +12727,19 @@ class LucideIcons {
 
   static const IconData folderPenDir = IconData(
     58168,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData folderPlusCorner = IconData(
+    59519,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData folderPlusCornerDir = IconData(
+    59519,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -11037,6 +12844,32 @@ class LucideIcons {
 
   static const IconData folderUpDir = IconData(
     58173,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData folderUser = IconData(
+    59306,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData folderUserDir = IconData(
+    59306,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData folderUsers = IconData(
+    59307,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData folderUsersDir = IconData(
+    59307,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -11414,6 +13247,32 @@ class LucideIcons {
 
   static const IconData ganttChartDir = IconData(
     58564,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData gapHorizontal = IconData(
+    59233,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData gapHorizontalDir = IconData(
+    59233,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData gapVertical = IconData(
+    59234,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData gapVerticalDir = IconData(
+    59234,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -11809,6 +13668,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData globeBan = IconData(
+    59441,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData globeBanDir = IconData(
+    59441,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData globeCheck = IconData(
     59132,
     fontFamily: 'Lucide',
@@ -11817,6 +13689,32 @@ class LucideIcons {
 
   static const IconData globeCheckDir = IconData(
     59132,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData globeClock = IconData(
+    59545,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData globeClockDir = IconData(
+    59545,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData globeCode = IconData(
+    59245,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData globeCodeDir = IconData(
+    59245,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -11843,6 +13741,19 @@ class LucideIcons {
 
   static const IconData globeOffDir = IconData(
     59061,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData globePlus = IconData(
+    59442,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData globePlusDir = IconData(
+    59442,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -11934,6 +13845,58 @@ class LucideIcons {
 
   static const IconData grapeDir = IconData(
     58194,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData graphHub = IconData(
+    59317,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData graphHubDir = IconData(
+    59317,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData graphPath = IconData(
+    59523,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData graphPathDir = IconData(
+    59523,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData graphRing = IconData(
+    59477,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData graphRingDir = IconData(
+    59477,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData graphStar = IconData(
+    59308,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData graphStarDir = IconData(
+    59308,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -12043,6 +14006,32 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData grid3X2 = IconData(
+    58991,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData grid3X2Dir = IconData(
+    58991,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData grid3X3Off = IconData(
+    59448,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData grid3X3OffDir = IconData(
+    59448,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData grid3X3 = IconData(
     57577,
     fontFamily: 'Lucide',
@@ -12064,6 +14053,19 @@ class LucideIcons {
 
   static const IconData grid3x2Dir = IconData(
     58991,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData grid3x3Off = IconData(
+    59448,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData grid3x3OffDir = IconData(
+    59448,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -12134,6 +14136,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData groceries = IconData(
+    59289,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData groceriesDir = IconData(
+    59289,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData group = IconData(
     58468,
     fontFamily: 'Lucide',
@@ -12147,6 +14162,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData guitarElectric = IconData(
+    59309,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData guitarElectricDir = IconData(
+    59309,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData guitar = IconData(
     58719,
     fontFamily: 'Lucide',
@@ -12155,6 +14183,19 @@ class LucideIcons {
 
   static const IconData guitarDir = IconData(
     58719,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData halfNote = IconData(
+    58187,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData halfNoteDir = IconData(
+    58187,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -12290,6 +14331,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData handTruck = IconData(
+    59505,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData handTruckDir = IconData(
+    59505,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData hand = IconData(
     57815,
     fontFamily: 'Lucide',
@@ -12311,6 +14365,19 @@ class LucideIcons {
 
   static const IconData handbagDir = IconData(
     59017,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData handleBottomRight = IconData(
+    59293,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData handleBottomRightDir = IconData(
+    59293,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -12758,6 +14825,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData hikingStick = IconData(
+    59290,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData hikingStickDir = IconData(
+    59290,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData history = IconData(
     57845,
     fontFamily: 'Lucide',
@@ -12766,6 +14846,32 @@ class LucideIcons {
 
   static const IconData historyDir = IconData(
     57845,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData hockeyStick = IconData(
+    59329,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData hockeyStickDir = IconData(
+    59329,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData hole = IconData(
+    59524,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData holeDir = IconData(
+    59524,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -12823,6 +14929,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData hotAirBalloon = IconData(
+    59330,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData hotAirBalloonDir = IconData(
+    59330,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData hotel = IconData(
     58338,
     fontFamily: 'Lucide',
@@ -12836,6 +14955,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData hourglassCog = IconData(
+    59246,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData hourglassCogDir = IconData(
+    59246,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData hourglass = IconData(
     58006,
     fontFamily: 'Lucide',
@@ -12844,6 +14976,45 @@ class LucideIcons {
 
   static const IconData hourglassDir = IconData(
     58006,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData houseArrowLeft = IconData(
+    59506,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData houseArrowLeftDir = IconData(
+    59506,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData houseArrowRight = IconData(
+    59507,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData houseArrowRightDir = IconData(
+    59507,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData houseCog = IconData(
+    59272,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData houseCogDir = IconData(
+    59272,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -12909,6 +15080,19 @@ class LucideIcons {
 
   static const IconData houseDir = IconData(
     57589,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData houses = IconData(
+    59247,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData housesDir = IconData(
+    59247,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -13052,6 +15236,19 @@ class LucideIcons {
 
   static const IconData imagePlusDir = IconData(
     57847,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData imageSparkles = IconData(
+    59533,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData imageSparklesDir = IconData(
+    59533,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -13278,6 +15475,32 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData ivBag = IconData(
+    59248,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData ivBagDir = IconData(
+    59248,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData jacket = IconData(
+    59513,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData jacketDir = IconData(
+    59513,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData japaneseYen = IconData(
     57596,
     fontFamily: 'Lucide',
@@ -13356,6 +15579,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData kazakhTenge = IconData(
+    59283,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData kazakhTengeDir = IconData(
+    59283,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData keyRound = IconData(
     58531,
     fontFamily: 'Lucide',
@@ -13429,6 +15665,19 @@ class LucideIcons {
 
   static const IconData keyboardDir = IconData(
     57988,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData lambda = IconData(
+    59264,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData lambdaDir = IconData(
+    59264,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -13603,6 +15852,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData laser = IconData(
+    59340,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData laserDir = IconData(
+    59340,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData lassoSelect = IconData(
     57807,
     fontFamily: 'Lucide',
@@ -13759,6 +16021,32 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData layoutArrowDown = IconData(
+    59249,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData layoutArrowDownDir = IconData(
+    59249,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData layoutArrowRight = IconData(
+    59250,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData layoutArrowRightDir = IconData(
+    59250,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData layoutDashboard = IconData(
     57793,
     fontFamily: 'Lucide',
@@ -13780,6 +16068,32 @@ class LucideIcons {
 
   static const IconData layoutFreeformDir = IconData(
     59171,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData layoutGridCircles = IconData(
+    59280,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData layoutGridCirclesDir = IconData(
+    59280,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData layoutGridPlus = IconData(
+    59478,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData layoutGridPlusDir = IconData(
+    59478,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -13928,6 +16242,292 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData lens = IconData(
+    59292,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData lensDir = IconData(
+    59292,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData letterA = IconData(
+    59372,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData letterADir = IconData(
+    59372,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData letterB = IconData(
+    57437,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData letterBDir = IconData(
+    57437,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData letterC = IconData(
+    59373,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData letterCDir = IconData(
+    59373,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData letterD = IconData(
+    59374,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData letterDDir = IconData(
+    59374,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData letterE = IconData(
+    59375,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData letterEDir = IconData(
+    59375,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData letterF = IconData(
+    59376,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData letterFDir = IconData(
+    59376,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData letterG = IconData(
+    59377,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData letterGDir = IconData(
+    59377,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData letterH = IconData(
+    58244,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData letterHDir = IconData(
+    58244,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData letterI = IconData(
+    59378,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData letterIDir = IconData(
+    59378,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData letterJ = IconData(
+    59379,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData letterJDir = IconData(
+    59379,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData letterK = IconData(
+    59380,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData letterKDir = IconData(
+    59380,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData letterL = IconData(
+    59381,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData letterLDir = IconData(
+    59381,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData letterM = IconData(
+    59382,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData letterMDir = IconData(
+    59382,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData letterN = IconData(
+    59383,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData letterNDir = IconData(
+    59383,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData letterO = IconData(
+    59384,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData letterODir = IconData(
+    59384,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData letterP = IconData(
+    59385,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData letterPDir = IconData(
+    59385,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData letterQ = IconData(
+    59386,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData letterQDir = IconData(
+    59386,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData letterR = IconData(
+    59387,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData letterRDir = IconData(
+    59387,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData letterS = IconData(
+    59388,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData letterSDir = IconData(
+    59388,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData letterSpacing = IconData(
+    59318,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData letterSpacingDir = IconData(
+    59318,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData letterT = IconData(
+    59389,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData letterTDir = IconData(
+    59389,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData letterText = IconData(
     58885,
     fontFamily: 'Lucide',
@@ -13936,6 +16536,97 @@ class LucideIcons {
 
   static const IconData letterTextDir = IconData(
     58885,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData letterU = IconData(
+    59390,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData letterUDir = IconData(
+    59390,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData letterV = IconData(
+    59391,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData letterVDir = IconData(
+    59391,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData letterW = IconData(
+    59392,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData letterWDir = IconData(
+    59392,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData letterX = IconData(
+    59393,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData letterXDir = IconData(
+    59393,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData letterY = IconData(
+    59394,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData letterYDir = IconData(
+    59394,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData letterZ = IconData(
+    59395,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData letterZDir = IconData(
+    59395,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData letters = IconData(
+    59278,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData lettersDir = IconData(
+    59278,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -14058,6 +16749,32 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData lineDotBottomVertical = IconData(
+    59273,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData lineDotBottomVerticalDir = IconData(
+    59273,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData lineDotLeftHorizontal = IconData(
+    59274,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData lineDotLeftHorizontalDir = IconData(
+    59274,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData lineDotRightHorizontal = IconData(
     59065,
     fontFamily: 'Lucide',
@@ -14066,6 +16783,32 @@ class LucideIcons {
 
   static const IconData lineDotRightHorizontalDir = IconData(
     59065,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData lineDotTopVertical = IconData(
+    59275,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData lineDotTopVerticalDir = IconData(
+    59275,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData lineHeight = IconData(
+    59319,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData lineHeightDir = IconData(
+    59319,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -14422,6 +17165,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData listXCorner = IconData(
+    59534,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData listXCornerDir = IconData(
+    59534,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData listX = IconData(
     57920,
     fontFamily: 'Lucide',
@@ -14695,6 +17451,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData mailAlert = IconData(
+    58215,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData mailAlertDir = IconData(
+    58215,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData mailBadge = IconData(
     59188,
     fontFamily: 'Lucide',
@@ -14729,6 +17498,32 @@ class LucideIcons {
 
   static const IconData mailClockDir = IconData(
     59198,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData mailDot = IconData(
+    59294,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData mailDotDir = IconData(
+    59294,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData mailExclamationPoint = IconData(
+    58215,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData mailExclamationPointDir = IconData(
+    58215,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -14885,6 +17680,19 @@ class LucideIcons {
 
   static const IconData mailsDir = IconData(
     58217,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData mango = IconData(
+    59443,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData mangoDir = IconData(
+    59443,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -15111,6 +17919,97 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData marginBottom = IconData(
+    59424,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData marginBottomDir = IconData(
+    59424,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData marginHorizontal = IconData(
+    59425,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData marginHorizontalDir = IconData(
+    59425,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData marginLeft = IconData(
+    59426,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData marginLeftDir = IconData(
+    59426,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData marginRight = IconData(
+    59427,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData marginRightDir = IconData(
+    59427,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData marginTop = IconData(
+    59428,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData marginTopDir = IconData(
+    59428,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData marginVertical = IconData(
+    59429,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData marginVerticalDir = IconData(
+    59429,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData margin = IconData(
+    59430,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData marginDir = IconData(
+    59430,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData marsStroke = IconData(
     58946,
     fontFamily: 'Lucide',
@@ -15280,6 +18179,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData messageCircleAlert = IconData(
+    58730,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData messageCircleAlertDir = IconData(
+    58730,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData messageCircleCheck = IconData(
     59066,
     fontFamily: 'Lucide',
@@ -15327,6 +18239,19 @@ class LucideIcons {
 
   static const IconData messageCircleDashedDir = IconData(
     58723,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData messageCircleExclamationPoint = IconData(
+    58730,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData messageCircleExclamationPointDir = IconData(
+    58730,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -15423,6 +18348,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData messageCircleText = IconData(
+    59300,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData messageCircleTextDir = IconData(
+    59300,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData messageCircleWarning = IconData(
     58730,
     fontFamily: 'Lucide',
@@ -15457,6 +18395,19 @@ class LucideIcons {
 
   static const IconData messageCircleDir = IconData(
     57622,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData messageSquareAlert = IconData(
+    58742,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData messageSquareAlertDir = IconData(
+    58742,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -15522,6 +18473,19 @@ class LucideIcons {
 
   static const IconData messageSquareDotDir = IconData(
     58734,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData messageSquareExclamationPoint = IconData(
+    58742,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData messageSquareExclamationPointDir = IconData(
+    58742,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -15678,6 +18642,19 @@ class LucideIcons {
 
   static const IconData messageSquareDir = IconData(
     57623,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData messagesCircle = IconData(
+    59251,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData messagesCircleDir = IconData(
+    59251,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -15969,6 +18946,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData monitorActivity = IconData(
+    59431,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData monitorActivityDir = IconData(
+    59431,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData monitorCheck = IconData(
     58498,
     fontFamily: 'Lucide',
@@ -16055,6 +19045,19 @@ class LucideIcons {
 
   static const IconData monitorPauseDir = IconData(
     58500,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData monitorPc = IconData(
+    59260,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData monitorPcDir = IconData(
+    59260,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -16203,6 +19206,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData moped = IconData(
+    59449,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData mopedDir = IconData(
+    59449,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData moreHorizontal = IconData(
     57526,
     fontFamily: 'Lucide',
@@ -16250,6 +19266,19 @@ class LucideIcons {
 
   static const IconData motorbikeDir = IconData(
     59032,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData moundShovel = IconData(
+    59472,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData moundShovelDir = IconData(
+    59472,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -16406,6 +19435,32 @@ class LucideIcons {
 
   static const IconData mouseDir = IconData(
     57998,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData mouthOff = IconData(
+    59252,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData mouthOffDir = IconData(
+    59252,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData mouth = IconData(
+    59253,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData mouthDir = IconData(
+    59253,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -16710,6 +19765,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData nepaliRupee = IconData(
+    59265,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData nepaliRupeeDir = IconData(
+    59265,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData network = IconData(
     57637,
     fontFamily: 'Lucide',
@@ -16749,6 +19817,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData nigerianNaira = IconData(
+    59508,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData nigerianNairaDir = IconData(
+    59508,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData nonBinary = IconData(
     58947,
     fontFamily: 'Lucide',
@@ -16757,6 +19838,19 @@ class LucideIcons {
 
   static const IconData nonBinaryDir = IconData(
     58947,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData notebookDot = IconData(
+    59254,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData notebookDotDir = IconData(
+    59254,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -16840,6 +19934,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData numbers = IconData(
+    59396,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData numbersDir = IconData(
+    59396,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData nutOff = IconData(
     58268,
     fontFamily: 'Lucide',
@@ -16873,6 +19980,19 @@ class LucideIcons {
   );
 
   static const IconData octagonAlertDir = IconData(
+    57639,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData octagonExclamationPoint = IconData(
+    57639,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData octagonExclamationPointDir = IconData(
     57639,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
@@ -16944,6 +20064,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData opacity = IconData(
+    59445,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData opacityDir = IconData(
+    59445,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData option = IconData(
     57848,
     fontFamily: 'Lucide',
@@ -17009,6 +20142,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData packageArrowBendUpLeft = IconData(
+    59525,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData packageArrowBendUpLeftDir = IconData(
+    59525,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData packageCheck = IconData(
     57958,
     fontFamily: 'Lucide',
@@ -17048,6 +20194,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData packagePen = IconData(
+    59446,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData packagePenDir = IconData(
+    59446,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData packagePlus = IconData(
     57960,
     fontFamily: 'Lucide',
@@ -17056,6 +20215,19 @@ class LucideIcons {
 
   static const IconData packagePlusDir = IconData(
     57960,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData packageQuestionMark = IconData(
+    59447,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData packageQuestionMarkDir = IconData(
+    59447,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -17108,6 +20280,19 @@ class LucideIcons {
 
   static const IconData paintBucketDir = IconData(
     58086,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData paintGun = IconData(
+    59514,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData paintGunDir = IconData(
+    59514,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -17607,6 +20792,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData park = IconData(
+    59255,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData parkDir = IconData(
+    59255,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData parkingCircleOff = IconData(
     58314,
     fontFamily: 'Lucide',
@@ -17958,6 +21156,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData perfumeBottle = IconData(
+    59310,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData perfumeBottleDir = IconData(
+    59310,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData personStanding = IconData(
     57886,
     fontFamily: 'Lucide',
@@ -18031,6 +21242,19 @@ class LucideIcons {
 
   static const IconData phoneIncomingDir = IconData(
     57654,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData phoneLog = IconData(
+    59295,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData phoneLogDir = IconData(
+    59295,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -18335,6 +21559,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData planeOff = IconData(
+    59535,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData planeOffDir = IconData(
+    59535,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData planeTakeoff = IconData(
     58318,
     fontFamily: 'Lucide',
@@ -18356,6 +21593,19 @@ class LucideIcons {
 
   static const IconData planeDir = IconData(
     57822,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData plantPot = IconData(
+    59256,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData plantPotDir = IconData(
+    59256,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -18712,6 +21962,32 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData printer3D = IconData(
+    59279,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData printer3DDir = IconData(
+    59279,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData printer3d = IconData(
+    59279,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData printer3dDir = IconData(
+    59279,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData printerCheck = IconData(
     58869,
     fontFamily: 'Lucide',
@@ -18811,6 +22087,19 @@ class LucideIcons {
 
   static const IconData qrCodeDir = IconData(
     57823,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData questionMark = IconData(
+    59473,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData questionMarkDir = IconData(
+    59473,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -19154,6 +22443,32 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData rectangleHorizontalPlay = IconData(
+    59520,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData rectangleHorizontalPlayDir = IconData(
+    59520,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData rectangleHorizontalPlus = IconData(
+    59536,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData rectangleHorizontalPlusDir = IconData(
+    59536,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData rectangleHorizontal = IconData(
     58230,
     fontFamily: 'Lucide',
@@ -19162,6 +22477,19 @@ class LucideIcons {
 
   static const IconData rectangleHorizontalDir = IconData(
     58230,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData rectangleLandscapePlay = IconData(
+    59520,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData rectangleLandscapePlayDir = IconData(
+    59520,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -19622,6 +22950,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData rotateCwClock = IconData(
+    59266,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData rotateCwClockDir = IconData(
+    59266,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData rotateCwFadingClock = IconData(
     59174,
     fontFamily: 'Lucide',
@@ -19661,6 +23002,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData routeArrowRight = IconData(
+    59474,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData routeArrowRightDir = IconData(
+    59474,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData routeOff = IconData(
     58687,
     fontFamily: 'Lucide',
@@ -19695,6 +23049,32 @@ class LucideIcons {
 
   static const IconData routerDir = IconData(
     58303,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData rows2PlusBottom = IconData(
+    59537,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData rows2PlusBottomDir = IconData(
+    59537,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData rows2PlusTop = IconData(
+    59538,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData rows2PlusTopDir = IconData(
+    59538,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -19760,6 +23140,19 @@ class LucideIcons {
 
   static const IconData rssDir = IconData(
     57674,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData rugbyBall = IconData(
+    59284,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData rugbyBallDir = IconData(
+    59284,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -20259,6 +23652,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData scratchBlocks = IconData(
+    59291,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData scratchBlocksDir = IconData(
+    59291,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData screenShareOff = IconData(
     57680,
     fontFamily: 'Lucide',
@@ -20280,6 +23686,32 @@ class LucideIcons {
 
   static const IconData screenShareDir = IconData(
     57679,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData screw = IconData(
+    59296,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData screwDir = IconData(
+    59296,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData screwdriver = IconData(
+    59539,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData screwdriverDir = IconData(
+    59539,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -20345,6 +23777,19 @@ class LucideIcons {
 
   static const IconData searchCodeDir = IconData(
     58539,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData searchExclamationPoint = IconData(
+    59111,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData searchExclamationPointDir = IconData(
+    59111,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -20501,6 +23946,19 @@ class LucideIcons {
 
   static const IconData serverCrashDir = IconData(
     57833,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData serverNas = IconData(
+    59301,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData serverNasDir = IconData(
+    59301,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -20740,6 +24198,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData shieldExclamationPoint = IconData(
+    57854,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData shieldExclamationPointDir = IconData(
+    57854,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData shieldHalf = IconData(
     58647,
     fontFamily: 'Lucide',
@@ -20748,6 +24219,19 @@ class LucideIcons {
 
   static const IconData shieldHalfDir = IconData(
     58647,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData shieldHouse = IconData(
+    59297,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData shieldHouseDir = IconData(
+    59297,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -21273,6 +24757,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData sirenOff = IconData(
+    59341,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData sirenOffDir = IconData(
+    59341,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData siren = IconData(
     58095,
     fontFamily: 'Lucide',
@@ -21281,6 +24778,19 @@ class LucideIcons {
 
   static const IconData sirenDir = IconData(
     58095,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData sixteenthNotes = IconData(
+    58188,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData sixteenthNotesDir = IconData(
+    58188,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -21424,6 +24934,19 @@ class LucideIcons {
 
   static const IconData smartphoneNfcDir = IconData(
     58308,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData smartphoneUserRound = IconData(
+    59320,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData smartphoneUserRoundDir = IconData(
+    59320,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -21819,6 +25342,58 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData squareArrowDownEnter = IconData(
+    59454,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareArrowDownEnterDir = IconData(
+    59454,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareArrowDownExit = IconData(
+    59455,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareArrowDownExitDir = IconData(
+    59455,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareArrowDownLeftEnter = IconData(
+    59456,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareArrowDownLeftEnterDir = IconData(
+    59456,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareArrowDownLeftExit = IconData(
+    58785,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareArrowDownLeftExitDir = IconData(
+    58785,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData squareArrowDownLeft = IconData(
     58549,
     fontFamily: 'Lucide',
@@ -21827,6 +25402,32 @@ class LucideIcons {
 
   static const IconData squareArrowDownLeftDir = IconData(
     58549,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareArrowDownRightEnter = IconData(
+    59457,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareArrowDownRightEnterDir = IconData(
+    59457,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareArrowDownRightExit = IconData(
+    58786,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareArrowDownRightExitDir = IconData(
+    58786,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -21853,6 +25454,32 @@ class LucideIcons {
 
   static const IconData squareArrowDownDir = IconData(
     58407,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareArrowLeftEnter = IconData(
+    59458,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareArrowLeftEnterDir = IconData(
+    59458,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareArrowLeftExit = IconData(
+    59459,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareArrowLeftExitDir = IconData(
+    59459,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -21962,6 +25589,58 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData squareArrowUpEnter = IconData(
+    59460,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareArrowUpEnterDir = IconData(
+    59460,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareArrowUpExit = IconData(
+    59461,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareArrowUpExitDir = IconData(
+    59461,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareArrowUpLeftEnter = IconData(
+    59462,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareArrowUpLeftEnterDir = IconData(
+    59462,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareArrowUpLeftExit = IconData(
+    58787,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareArrowUpLeftExitDir = IconData(
+    58787,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData squareArrowUpLeft = IconData(
     58551,
     fontFamily: 'Lucide',
@@ -21970,6 +25649,32 @@ class LucideIcons {
 
   static const IconData squareArrowUpLeftDir = IconData(
     58551,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareArrowUpRightEnter = IconData(
+    59463,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareArrowUpRightEnterDir = IconData(
+    59463,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareArrowUpRightExit = IconData(
+    58788,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareArrowUpRightExitDir = IconData(
+    58788,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -22009,6 +25714,71 @@ class LucideIcons {
 
   static const IconData squareAsteriskDir = IconData(
     57704,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareAxisDashedHorizontal = IconData(
+    58207,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareAxisDashedHorizontalDir = IconData(
+    58207,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareAxisDashedVertical = IconData(
+    58205,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareAxisDashedVerticalDir = IconData(
+    58205,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareAxisHorizontal = IconData(
+    59509,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareAxisHorizontalDir = IconData(
+    59509,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareAxisVertical = IconData(
+    59510,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareAxisVerticalDir = IconData(
+    59510,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareBookmark = IconData(
+    57403,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareBookmarkDir = IconData(
+    57403,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -22144,6 +25914,58 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData squareChevronsDown = IconData(
+    59342,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareChevronsDownDir = IconData(
+    59342,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareChevronsLeft = IconData(
+    59343,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareChevronsLeftDir = IconData(
+    59343,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareChevronsRight = IconData(
+    59344,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareChevronsRightDir = IconData(
+    59344,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareChevronsUp = IconData(
+    59345,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareChevronsUpDir = IconData(
+    59345,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData squareCode = IconData(
     57707,
     fontFamily: 'Lucide',
@@ -22209,6 +26031,32 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData squareDashedPlus = IconData(
+    59267,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareDashedPlusDir = IconData(
+    59267,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareDashedSearch = IconData(
+    59450,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareDashedSearchDir = IconData(
+    59450,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData squareDashedText = IconData(
     59114,
     fontFamily: 'Lucide',
@@ -22230,6 +26078,32 @@ class LucideIcons {
 
   static const IconData squareDashedTopSolidDir = IconData(
     58988,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareDashedXCorner = IconData(
+    59268,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareDashedXCornerDir = IconData(
+    59268,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareDashedX = IconData(
+    59269,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareDashedXDir = IconData(
+    59269,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -22339,6 +26213,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData squareKanbanPlus = IconData(
+    59397,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareKanbanPlusDir = IconData(
+    59397,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData squareKanban = IconData(
     57712,
     fontFamily: 'Lucide',
@@ -22347,6 +26234,357 @@ class LucideIcons {
 
   static const IconData squareKanbanDir = IconData(
     57712,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareLetterA = IconData(
+    59398,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareLetterADir = IconData(
+    59398,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareLetterB = IconData(
+    59399,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareLetterBDir = IconData(
+    59399,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareLetterC = IconData(
+    59400,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareLetterCDir = IconData(
+    59400,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareLetterD = IconData(
+    59401,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareLetterDDir = IconData(
+    59401,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareLetterE = IconData(
+    59402,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareLetterEDir = IconData(
+    59402,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareLetterF = IconData(
+    59403,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareLetterFDir = IconData(
+    59403,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareLetterG = IconData(
+    59404,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareLetterGDir = IconData(
+    59404,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareLetterH = IconData(
+    59405,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareLetterHDir = IconData(
+    59405,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareLetterI = IconData(
+    59406,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareLetterIDir = IconData(
+    59406,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareLetterJ = IconData(
+    59407,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareLetterJDir = IconData(
+    59407,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareLetterK = IconData(
+    59408,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareLetterKDir = IconData(
+    59408,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareLetterL = IconData(
+    59409,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareLetterLDir = IconData(
+    59409,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareLetterM = IconData(
+    58627,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareLetterMDir = IconData(
+    58627,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareLetterN = IconData(
+    59410,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareLetterNDir = IconData(
+    59410,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareLetterO = IconData(
+    59411,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareLetterODir = IconData(
+    59411,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareLetterPOff = IconData(
+    58316,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareLetterPOffDir = IconData(
+    58316,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareLetterP = IconData(
+    58315,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareLetterPDir = IconData(
+    58315,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareLetterQ = IconData(
+    59412,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareLetterQDir = IconData(
+    59412,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareLetterR = IconData(
+    59413,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareLetterRDir = IconData(
+    59413,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareLetterS = IconData(
+    59414,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareLetterSDir = IconData(
+    59414,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareLetterT = IconData(
+    59415,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareLetterTDir = IconData(
+    59415,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareLetterU = IconData(
+    59416,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareLetterUDir = IconData(
+    59416,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareLetterV = IconData(
+    59417,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareLetterVDir = IconData(
+    59417,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareLetterW = IconData(
+    59418,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareLetterWDir = IconData(
+    59418,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareLetterX = IconData(
+    59419,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareLetterXDir = IconData(
+    59419,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareLetterY = IconData(
+    59420,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareLetterYDir = IconData(
+    59420,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareLetterZ = IconData(
+    59421,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareLetterZDir = IconData(
+    59421,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -22425,6 +26663,97 @@ class LucideIcons {
 
   static const IconData squareOffDir = IconData(
     59176,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squarePaddingBottom = IconData(
+    59432,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squarePaddingBottomDir = IconData(
+    59432,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squarePaddingHorizontal = IconData(
+    59433,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squarePaddingHorizontalDir = IconData(
+    59433,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squarePaddingLeft = IconData(
+    59434,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squarePaddingLeftDir = IconData(
+    59434,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squarePaddingRight = IconData(
+    59435,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squarePaddingRightDir = IconData(
+    59435,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squarePaddingTop = IconData(
+    59436,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squarePaddingTopDir = IconData(
+    59436,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squarePaddingVertical = IconData(
+    59437,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squarePaddingVerticalDir = IconData(
+    59437,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squarePadding = IconData(
+    59438,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squarePaddingDir = IconData(
+    59438,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -22534,6 +26863,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData squarePlusCorner = IconData(
+    59540,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squarePlusCornerDir = IconData(
+    59540,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData squarePlus = IconData(
     57715,
     fontFamily: 'Lucide',
@@ -22620,6 +26962,19 @@ class LucideIcons {
 
   static const IconData squareSlashDir = IconData(
     57716,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData squareSparkles = IconData(
+    59276,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData squareSparklesDir = IconData(
+    59276,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -22989,6 +27344,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData steeringWheel = IconData(
+    59546,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData steeringWheelDir = IconData(
+    59546,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData stepBack = IconData(
     58345,
     fontFamily: 'Lucide',
@@ -23205,6 +27573,97 @@ class LucideIcons {
 
   static const IconData strikethroughDir = IconData(
     57719,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData strokeLineCapButt = IconData(
+    59464,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData strokeLineCapButtDir = IconData(
+    59464,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData strokeLineCapRound = IconData(
+    59465,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData strokeLineCapRoundDir = IconData(
+    59465,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData strokeLineCapSquare = IconData(
+    59466,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData strokeLineCapSquareDir = IconData(
+    59466,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData strokeLineJoinBevel = IconData(
+    59467,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData strokeLineJoinBevelDir = IconData(
+    59467,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData strokeLineJoinMiter = IconData(
+    59468,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData strokeLineJoinMiterDir = IconData(
+    59468,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData strokeLineJoinRound = IconData(
+    59469,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData strokeLineJoinRoundDir = IconData(
+    59469,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData strokeWidth = IconData(
+    59511,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData strokeWidthDir = IconData(
+    59511,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -23873,6 +28332,45 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData textAlignJustifyCenter = IconData(
+    59285,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData textAlignJustifyCenterDir = IconData(
+    59285,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData textAlignJustifyEnd = IconData(
+    59286,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData textAlignJustifyEndDir = IconData(
+    59286,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData textAlignJustifyStart = IconData(
+    59287,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData textAlignJustifyStartDir = IconData(
+    59287,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData textAlignJustify = IconData(
     57732,
     fontFamily: 'Lucide',
@@ -23933,6 +28431,19 @@ class LucideIcons {
 
   static const IconData textInitialDir = IconData(
     58885,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData textPen = IconData(
+    59475,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData textPenDir = IconData(
+    59475,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -24089,6 +28600,19 @@ class LucideIcons {
 
   static const IconData thumbsUpDir = IconData(
     57738,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData ticTacToe = IconData(
+    59240,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData ticTacToeDir = IconData(
+    59240,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -24302,6 +28826,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData tombstone = IconData(
+    59321,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData tombstoneDir = IconData(
+    59321,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData toolCase = IconData(
     59005,
     fontFamily: 'Lucide',
@@ -24323,6 +28860,32 @@ class LucideIcons {
 
   static const IconData toolboxDir = IconData(
     59056,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData toothbrushSparkles = IconData(
+    59241,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData toothbrushSparklesDir = IconData(
+    59241,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData toothbrush = IconData(
+    59242,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData toothbrushDir = IconData(
+    59242,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -24484,6 +29047,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData trainHighSpeed = IconData(
+    59541,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData trainHighSpeedDir = IconData(
+    59541,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData trainTrack = IconData(
     58632,
     fontFamily: 'Lucide',
@@ -24544,6 +29120,32 @@ class LucideIcons {
 
   static const IconData trash2Dir = IconData(
     57742,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData trashLeaf = IconData(
+    59542,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData trashLeafDir = IconData(
+    59542,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData trashOff = IconData(
+    59235,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData trashOffDir = IconData(
+    59235,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -24679,6 +29281,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData triangleExclamationPoint = IconData(
+    57747,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData triangleExclamationPointDir = IconData(
+    57747,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData triangleRight = IconData(
     58605,
     fontFamily: 'Lucide',
@@ -24700,6 +29315,32 @@ class LucideIcons {
 
   static const IconData triangleDir = IconData(
     57746,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData trianglesCenterlineDashedHorizontal = IconData(
+    58206,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData trianglesCenterlineDashedHorizontalDir = IconData(
+    58206,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData trianglesCenterlineDashedVertical = IconData(
+    58208,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData trianglesCenterlineDashedVerticalDir = IconData(
+    58208,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -24739,6 +29380,19 @@ class LucideIcons {
 
   static const IconData truckDir = IconData(
     57748,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData tubeLotion = IconData(
+    59270,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData tubeLotionDir = IconData(
+    59270,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -25199,6 +29853,32 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData userExclamationPoint = IconData(
+    59451,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData userExclamationPointDir = IconData(
+    59451,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData userGroup = IconData(
+    59236,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData userGroupDir = IconData(
+    59236,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData userKey = IconData(
     59080,
     fontFamily: 'Lucide',
@@ -25316,6 +29996,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData userRoundClock = IconData(
+    59521,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData userRoundClockDir = IconData(
+    59521,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData userRoundCog = IconData(
     58474,
     fontFamily: 'Lucide',
@@ -25324,6 +30017,32 @@ class LucideIcons {
 
   static const IconData userRoundCogDir = IconData(
     58474,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData userRoundExclamationPoint = IconData(
+    59452,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData userRoundExclamationPointDir = IconData(
+    59452,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData userRoundGroup = IconData(
+    59237,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData userRoundGroupDir = IconData(
+    59237,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -25389,6 +30108,32 @@ class LucideIcons {
 
   static const IconData userRoundSearchDir = IconData(
     58744,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData userRoundShield = IconData(
+    59346,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData userRoundShieldDir = IconData(
+    59346,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData userRoundStar = IconData(
+    59298,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData userRoundStarDir = IconData(
+    59298,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -25532,6 +30277,32 @@ class LucideIcons {
 
   static const IconData users2Dir = IconData(
     58478,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData usersCollaboration = IconData(
+    59311,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData usersCollaborationDir = IconData(
+    59311,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData usersRoundCollaboration = IconData(
+    59312,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData usersRoundCollaborationDir = IconData(
+    59312,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -26044,6 +30815,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData warehouseWaves = IconData(
+    59512,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData warehouseWavesDir = IconData(
+    59512,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData warehouse = IconData(
     58342,
     fontFamily: 'Lucide',
@@ -26330,6 +31114,19 @@ class LucideIcons {
     matchTextDirection: true,
   );
 
+  static const IconData wifiLock = IconData(
+    59299,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData wifiLockDir = IconData(
+    59299,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
   static const IconData wifiLow = IconData(
     58872,
     fontFamily: 'Lucide',
@@ -26416,6 +31213,19 @@ class LucideIcons {
 
   static const IconData windArrowDownDir = IconData(
     58929,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+    matchTextDirection: true,
+  );
+
+  static const IconData windArrowUp = IconData(
+    59288,
+    fontFamily: 'Lucide',
+    fontPackage: 'lucide_icons_flutter',
+  );
+
+  static const IconData windArrowUpDir = IconData(
+    59288,
     fontFamily: 'Lucide',
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
@@ -26810,4 +31620,5 @@ class LucideIcons {
     fontPackage: 'lucide_icons_flutter',
     matchTextDirection: true,
   );
+
 }
