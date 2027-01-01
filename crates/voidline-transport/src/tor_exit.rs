@@ -759,7 +759,10 @@ mod tests {
         let data = session.connect("app.test", 443, deadline, &cancel);
         tokio::pin!(data);
         assert!(futures::poll!(&mut data).is_pending());
-        assert_eq!(opened.try_recv().unwrap(), format!("app.test:443 {prefs:?}"));
+        assert_eq!(
+            opened.try_recv().unwrap(),
+            format!("app.test:443 {prefs:?}")
+        );
         let peer = "192.0.2.1:443".parse().unwrap();
         let region = session.connect_region(Some("JP"), false, peer, deadline, &cancel);
         tokio::pin!(region);
