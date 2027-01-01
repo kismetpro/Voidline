@@ -23,6 +23,11 @@ It takes the output lock before replacing the native sources and retains
 it through CMake and binding generation. The file handle releases the lock
 on drop. This replaces fslock and its legacy Windows bindings.
 
+The source copy uses Rust filesystem APIs in place of fs_extra. Each build
+replaces its private tree, skips Git metadata, and rejects links or special
+files in the vendored source directories. External source overrides keep
+their existing behavior.
+
 Voidline changes the Android cross-compilation setup in `build/main.rs`.
 Upstream passes the API-unqualified Rust target (for example
 `aarch64-linux-android`) through `CMAKE_C_COMPILER_TARGET`. That value

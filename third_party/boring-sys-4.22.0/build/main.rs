@@ -141,14 +141,7 @@ fn get_boringssl_source_path(config: &Config) -> &PathBuf {
             .unwrap();
         }
 
-        let _ = fs::remove_dir_all(&src_path);
-        fs_extra::dir::copy(submodule_path, &config.out_dir, &Default::default()).unwrap();
-
-        // NOTE: .git can be both file and dir, depening on whether it was copied from a submodule
-        // or created by the patches code.
-        let src_git_path = src_path.join(".git");
-        let _ = fs::remove_file(&src_git_path);
-        let _ = fs::remove_dir_all(&src_git_path);
+        staging::replace_sources(&submodule_path, &src_path).unwrap();
 
         src_path
     })
