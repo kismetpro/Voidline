@@ -2949,7 +2949,8 @@ async fn regional_dial(
         protector,
         &scoped,
     ));
-    let result = reconnect::while_draining(&mut dial, context.packet_io, context.cancellation).await;
+    let result =
+        reconnect::while_draining(&mut dial, context.packet_io, context.cancellation).await;
     if result.is_none() {
         scoped.cancel_startup();
         if let Ok((tunnel, ..)) = dial.await {
