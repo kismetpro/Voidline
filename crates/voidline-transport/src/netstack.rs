@@ -7,6 +7,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::outbound_packet::OutboundPacket;
 use bytes::{Bytes, BytesMut};
+use futures::FutureExt;
 use tokio::sync::{mpsc, watch};
 use tokio::task::JoinHandle;
 use tokio::time::{Instant, sleep, timeout};
@@ -1493,13 +1494,11 @@ impl DialIdentity {
                     _ = reconnect::wait_for_usable_network(protector.as_ref(), dial_policy(profile), false) => {}
                 }
             }
-            let result = Box::pin(connect_with_policy(
-                profile,
-                &self.current,
-                protector.clone(),
-                telemetry,
-            ))
-            .await;
+            // Erase the dial future here so downstream IPC tasks can prove
+            // Send without traversing every nested carrier and helper.
+            let result = connect_with_policy(profile, &self.current, protector.clone(), telemetry)
+                .boxed()
+                .await;
             match result {
                 Ok((tunnel, family)) => {
                     return Ok((tunnel, family, self.current.clone(), self.refreshed));
