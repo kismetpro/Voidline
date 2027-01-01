@@ -23,7 +23,7 @@ set(GEN_FILES OFF CACHE BOOL "" FORCE)
 set(USE_STATIC_MBEDTLS_LIBRARY ON CACHE BOOL "" FORCE)
 set(USE_SHARED_MBEDTLS_LIBRARY OFF CACHE BOOL "" FORCE)
 set(DISABLE_PACKAGE_CONFIG_AND_INSTALL ON CACHE BOOL "" FORCE)
-add_subdirectory("${VENDOR}/mbedtls-3.6.7" mbedtls)
+add_subdirectory("${VENDOR}/mbedtls-3.6.8" mbedtls)
 
 # Only the protocol client is compiled. All OS TUN and socket implementations
 # are replaced by the external factories in bridge.cpp; no DCO or driver code.
