@@ -57,7 +57,22 @@ void main() {
     });
   });
 
-  test('startup warms once and disconnect leaves the helper running', () async {
+  test('startup keeps Tor warmup disabled by default', () async {
+    final engine = _Engine();
+    final app = AppController(engine);
+    addTearDown(app.dispose);
+    await app.initialize();
+    expect(app.torWarmupEnabled, isFalse);
+    expect(engine.changes, isEmpty);
+    expect(engine.calls, isNot(contains('connect')));
+  });
+
+  test('explicit opt-in warms once and disconnect leaves the helper running', () async {
+    SharedPreferences.setMockInitialValues({
+      'onboarding_complete': true,
+      'tor_warmup_enabled': true,
+      'update_checks_enabled': false,
+    });
     final engine = _Engine();
     final app = AppController(engine);
     addTearDown(app.dispose);
@@ -78,6 +93,25 @@ void main() {
     expect(next.changes, isNot(contains(true)));
     expect(await reopened.setTorWarmup(true), isTrue);
     expect(next.changes.last, isTrue);
+  });
+
+  test('clearing data restores the disabled default', () async {
+    SharedPreferences.setMockInitialValues({
+      'onboarding_complete': true,
+      'tor_warmup_enabled': true,
+      'update_checks_enabled': false,
+    });
+    final app = AppController(_Engine());
+    addTearDown(app.dispose);
+    await app.initialize();
+    expect(app.torWarmupEnabled, isTrue);
+
+    expect(await app.clearAllData(), isTrue);
+    expect(app.torWarmupEnabled, isFalse);
+    expect(
+      (await SharedPreferences.getInstance()).getBool('tor_warmup_enabled'),
+      isNull,
+    );
   });
 
   test('first launch waits for onboarding', () async {
