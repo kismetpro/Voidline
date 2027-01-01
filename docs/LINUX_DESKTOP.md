@@ -132,6 +132,11 @@ compatible session keyring. The installer checks dependencies after signature
 verification and before modifying the service; missing dependencies can be fixed
 and retried. It does not install dependencies automatically.
 
+For [Proton verification](PROTON_VPN.md), install your distribution's
+WebKitGTK 4.1 runtime and keep it updated. The package is
+`libwebkit2gtk-4.1-0` on Debian and Ubuntu, or `webkit2gtk4.1` on Fedora.
+This applies to the AppImage as well. Other features work without WebKitGTK.
+
 Initial AppImage installation runs an installer from the user-selected
 AppImage under a normal administrator prompt. Its self-verifier cannot prove
 its own authenticity before that first execution: complete the independent

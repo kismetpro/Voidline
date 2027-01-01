@@ -605,6 +605,7 @@ class LinuxPackageTests(unittest.TestCase):
             expected = [engine, first, second, "etc/voidline/install.json"]
             self.assertCountEqual(linux_package.payload_inventory(root), expected)
             spec = (temporary / "voidline.spec").read_text(encoding="utf-8")
+            self.assertIn("\nSuggests: webkit2gtk4.1\n", spec)
             entries = spec.split("%defattr(-,root,root,-)\n", 1)[1].splitlines()
             self.assertCountEqual(entries, [f'"/{name}"' for name in expected])
 
@@ -671,6 +672,9 @@ class LinuxPackageTests(unittest.TestCase):
                 self.assertIn(
                     "libgles2", [dependency.strip() for dependency in dependencies.split(",")]
                 )
+                self.assertNotIn("libwebkit", dependencies)
+                suggestions = linux_package.run(["dpkg-deb", "--field", archive, "Suggests"])
+                self.assertIn("libwebkit2gtk-4.1-0", suggestions)
 
     @unittest.skipUnless(shutil.which("dpkg-deb"), "dpkg-deb required for inert archive fixture")
     def test_debian_round_trip_verifies_payload_and_maintainer_scripts(self) -> None:
