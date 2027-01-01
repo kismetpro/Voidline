@@ -269,14 +269,13 @@ the old SDK's `dependencies-windows` patch. Shipping the new engine still
 requires trusted x64 and ARM64 builds and verification of the staged DLLs
 as described in [Windows engine integration](FLUTTER_WINDOWS_TIMER.md#windows-engine-integration).
 
-Changes under `tool/paste-compat/` on batch branches and the dependency
-upgrade task also prepare a separate `dependencies-pastey` candidate. It
-re-exports the macros from [pastey](https://crates.io/crates/pastey/0.2.4),
-an alternative listed in [RUSTSEC-2024-0436](https://rustsec.org/advisories/RUSTSEC-2024-0436.html).
-The job checks both the workspace and standalone netstack, including the
-registry checksum, before offering a combined manifest and lockfile patch.
-The replacement takes effect only after that patch is reviewed and committed.
-Resolve this patch separately from a general Cargo refresh.
+The workspace and standalone netstack use [local compatibility exports](../crates/paste-compat/src/lib.rs)
+for crates that still import `paste`. [Pastey 0.2.4](https://crates.io/crates/pastey/0.2.4)
+provides the macros and is listed in [RUSTSEC-2024-0436](https://rustsec.org/advisories/RUSTSEC-2024-0436.html).
+Changes under `crates/paste-compat/` select both upgrade jobs. The tooling
+tests and upgrade checks reject any registry copy of `paste` and verify
+the pastey checksum in both locks. Remove each patch once that graph no
+longer requires the old imports.
 
 Run `prepare_patch_release=true` on the reviewed dependency baseline. The
 `workspace-version` artifact contains a patch for Cargo.toml and Cargo.lock

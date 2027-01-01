@@ -31,11 +31,9 @@ OPTIONAL_RUST_PACKAGES = {
     ("RUSTSEC-2026-0387", "crypto-bigint@0.5.5"),
 }
 
-# Arti 0.49 uses paste for macro expansion and humantime for configuration.
-# Revisit both at the next Arti update. Keep these maintenance notices visible
-# and check the live RustSec classification before accepting either review.
+# Revisit humantime at the next Arti update. Keep this maintenance notice
+# visible and check the live RustSec classification before accepting the review.
 MAINTENANCE_REVIEWS = {
-    ("RUSTSEC-2024-0436", "paste@1.0.15"): date(2027, 3, 28),
     ("RUSTSEC-2026-0542", "humantime@2.4.0"): date(2027, 3, 28),
 }
 

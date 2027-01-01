@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 import dev_plan
 import prepare_windows_flutter_upgrade as windows_upgrade
-from check_cargo_upgrade import check_json_versions, check_upgrade
+from check_cargo_upgrade import check_json_versions, check_paste_replacement, check_upgrade
 
 ROOT = Path(__file__).resolve().parent.parent
 WORKFLOWS = ROOT / ".github/workflows"
@@ -77,10 +77,11 @@ class CloudTaskTests(unittest.TestCase):
                 values = dict(line.split("=", 1) for line in output.read_text().splitlines())
                 self.assertEqual(json.loads(values.get("android_maintenance", "[]")), expected)
 
-    def test_pastey_candidate_runs_on_its_own_batch_changes(self):
-        for path in ("tool/paste-compat/Cargo.toml", "tool/paste-compat/src/lib.rs"):
-            self.assertTrue(dev_plan.change_plan([path], batch=True)["pastey"])
-        self.assertFalse(dev_plan.change_plan(["Cargo.lock"], batch=True)["pastey"])
+    def test_paste_compat_changes_exercise_both_consumers(self):
+        for path in ("crates/paste-compat/Cargo.toml", "crates/paste-compat/src/lib.rs"):
+            plan = dev_plan.change_plan([path], batch=True)
+            self.assertIn("test", plan["rust"])
+            self.assertEqual(plan["upgrades"], ["cargo", "netstack"])
 
     def test_windows_engine_upgrade_tracks_candidate_inputs_only_on_batch_push(self):
         for path in (
@@ -299,6 +300,22 @@ class CloudTaskTests(unittest.TestCase):
 
 
 class CargoUpgradeTests(unittest.TestCase):
+    def test_paste_uses_the_same_local_exports_and_reviewed_release_in_both_locks(self):
+        for target in ("cargo", "netstack"):
+            root = (ROOT / dev_plan.CARGO_LOCKS[target]).parent
+            config = tomllib.loads((root / "Cargo.toml").read_text())
+            bridge = root / config["patch"]["crates-io"]["paste"]["path"]
+            self.assertEqual(bridge.resolve(), ROOT / "crates/paste-compat")
+            packages = tomllib.loads((root / "Cargo.lock").read_text())["package"]
+            check_paste_replacement(packages)
+            with self.assertRaisesRegex(ValueError, "local paste"):
+                check_paste_replacement([*packages, {"name": "paste", "source": "registry"}])
+            for package in packages:
+                if package["name"] == "pastey":
+                    package["checksum"] = "0" * 64
+            with self.assertRaisesRegex(ValueError, "pastey"):
+                check_paste_replacement(packages)
+
     def test_verify_patches_relative_to_the_selected_manifest_and_reject_duplicates(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -500,7 +517,6 @@ class CloudWorkflowTests(unittest.TestCase):
         self.assertIn("cargo test --locked -p voidline-core --lib", job)
         self.assertIn("if: endsWith(matrix.lockfile, 'pubspec.lock')", job)
         report = workflow.split("\n  batch-report:\n", 1)[1].split("\n  update-goldens:", 1)[0]
-        self.assertIn("pastey-migration", report)
         self.assertIn("upgrade-dependencies", report)
         self.assertIn("working-directory: ${{ runner.temp }}", job)
         self.assertIn("cargo info --verbose --color never", job)

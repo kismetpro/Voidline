@@ -104,13 +104,16 @@ def change_plan(
             for name, lock in CARGO_LOCKS.items()
             if Path(lock).with_suffix(".toml").as_posix() in changed
             or "tool/check_cargo_upgrade.py" in changed
+            or (
+                name in {"cargo", "netstack"}
+                and any(path.startswith("crates/paste-compat/") for path in changed)
+            )
         ]
         return {
             "policy": True,
             "proton": proton,
             "macos_native": macos_native,
             "upgrades": upgrades,
-            "pastey": any(path.startswith("tool/paste-compat/") for path in paths or []),
             "rust": ["clippy", "test", "build"] if rust else [],
             "flutter": ["analyze", *WIDGETS, "linux-golden", "preview"] if flutter else [],
             "windows": windows,

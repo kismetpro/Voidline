@@ -7,6 +7,7 @@ import tomllib
 from pathlib import Path
 
 TRACKED = {"rsa", "boring-sys", "derive-deftly", "generic-array", "paste", "humantime"}
+PASTEY_SHA256 = "7a28d003a040eac4d70a6c40185593e79451f27a6e870dcdfb90b53fa7b2083b"
 
 
 def check_upgrade(manifest: Path, packages: list[dict]) -> None:
@@ -38,6 +39,18 @@ def check_upgrade(manifest: Path, packages: list[dict]) -> None:
             raise ValueError(f"Expected only the local patch for {package_name} {version}")
 
     check_json_versions(lock["package"])
+    if "paste" in config.get("patch", {}).get("crates-io", {}):
+        check_paste_replacement(lock["package"])
+
+
+def check_paste_replacement(locked: list[dict]) -> None:
+    """Reject any registry copy of paste, even at a different version."""
+    bridges = [p for p in locked if p["name"] == "paste"]
+    if len(bridges) != 1 or "source" in bridges[0] or bridges[0].get("dependencies") != ["pastey"]:
+        raise ValueError("Expected only the local paste compatibility exports")
+    implementations = [p for p in locked if p["name"] == "pastey"]
+    if len(implementations) != 1 or implementations[0].get("checksum") != PASTEY_SHA256:
+        raise ValueError("Expected the reviewed pastey 0.2.4 release")
 
 
 def check_json_versions(locked: list[dict]) -> None:

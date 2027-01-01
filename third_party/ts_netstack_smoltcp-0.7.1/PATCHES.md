@@ -42,6 +42,8 @@ Tailscale copyright notice and BSD-3-Clause terms from the previous core vendor.
 
 The runtime and test smoltcp dependencies remain pinned to `=0.14.0`, and
 the standalone manifest selects the same local smoltcp patch as the workspace.
+The standalone lock also uses the workspace's [paste compatibility exports](../../crates/paste-compat/src/lib.rs)
+for netlink-packet-core. The macro implementation comes from pastey 0.2.4.
 Its `std` feature forwards to `smoltcp/std`, and `socket-tcp-cubic` remains
 enabled. This preserves Voidline's existing CUBIC behavior after upstream 0.7.1
 removed that feature from its defaults. No physical device or `tun` feature is

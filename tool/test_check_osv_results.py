@@ -74,9 +74,9 @@ class SeverityTests(unittest.TestCase):
 class ExceptionTests(unittest.TestCase):
     def test_maintenance_reviews_require_exact_advisory_version_and_live_metadata(self):
         expiry = date(2027, 3, 28)
-        for identifier, name, version in (
-            ("RUSTSEC-2024-0436", "paste", "1.0.15"),
-            ("RUSTSEC-2026-0542", "humantime", "2.4.0"),
+        for identifier, name, version, review_until in (
+            ("RUSTSEC-2024-0436", "paste", "1.0.15", None),
+            ("RUSTSEC-2026-0542", "humantime", "2.4.0", expiry),
         ):
             package = f"{name}@{version}"
             affected = {
@@ -84,7 +84,7 @@ class ExceptionTests(unittest.TestCase):
                 "database_specific": {"informational": "unmaintained"},
             }
             advisory = {"id": identifier, "affected": [affected]}
-            self.assertEqual(expiry, maintenance_review(package, advisory, expiry))
+            self.assertEqual(review_until, maintenance_review(package, advisory, expiry))
             self.assertIsNone(maintenance_review(package, advisory, date(2027, 3, 29)))
             self.assertIsNone(maintenance_review(f"{name}@1.0.0", advisory, expiry))
             for change in (
