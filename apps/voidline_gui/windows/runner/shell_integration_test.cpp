@@ -1,3 +1,4 @@
+#include "instance_startup.h"
 #include "shell_integration_internal.h"
 #include "tray_registration.h"
 
@@ -72,6 +73,21 @@ class FakePlatform final : public Platform {
     return {enabled ? ItemStatus::kEnabled : ItemStatus::kDisabled, enabled};
   }
 };
+
+void ForegroundLaunchWaitsForHiddenWindow() {
+  HANDLE startup = ::CreateMutexW(nullptr, TRUE, nullptr);
+  Expect(startup != nullptr, "createStartupMutex");
+  if (!startup) return;
+  bool ready = false;
+  const auto probe = [&] { ready = voidline::WaitForRunnerStartup(startup, 0); };
+  std::thread(probe).join();
+  Expect(!ready, "foregroundWaitTimesOutDuringWindowCreation");
+  Expect(::ReleaseMutex(startup) != FALSE, "windowReady");
+  std::thread(probe).join();
+  Expect(ready, "foregroundLaunchCanFindWindow");
+  Expect(voidline::WaitForRunnerStartup(startup, 0), "nextLaunchCanActivate");
+  ::CloseHandle(startup);
+}
 
 void TrayActivationRestoresHiddenWindow() {
   Expect(voidline::TrayOpensWindow(NIN_SELECT), "enterAfterMouseSelection");
@@ -544,6 +560,7 @@ void NativeLinksStayInsideTemporaryDirectory() {
 
 int RunShellIntegrationTests() {
   failures = 0;
+  ForegroundLaunchWaitsForHiddenWindow();
   TrayActivationRestoresHiddenWindow();
   TrayRegistrationHandlesEarlyTaskbarRestart();
   TrayRegistrationRecoversOrShowsWindow();
