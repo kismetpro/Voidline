@@ -152,6 +152,7 @@ impl L4TunIo {
     }
     pub(crate) async fn receive_packet(&mut self) -> Result<Bytes, TransportError> {
         let packet = tokio::select! {
+            biased;
             _ = self.cancellation.cancelled() => Err(TransportError::TunnelClosed),
             result = self.incoming.recv() => result.map(QueuedPacket::into_bytes).ok_or(TransportError::TunnelClosed),
         }?;
@@ -169,6 +170,9 @@ impl L4TunIo {
             .fetch_add(packet.len() as u64, Ordering::Relaxed);
     }
     pub(crate) fn try_receive_packet(&mut self) -> Result<Option<Bytes>, TransportError> {
+        if self.cancellation.is_cancelled() {
+            return Err(TransportError::TunnelClosed);
+        }
         match self.incoming.try_recv() {
             Ok(v) => {
                 let packet = v.into_bytes();
@@ -196,6 +200,7 @@ async fn send_l4_packet(
     }
     let length = packet.len();
     tokio::select! {
+        biased;
         _ = cancellation.cancelled() => Err(TransportError::TunnelClosed),
         result = outgoing.send(packet) => {
             result.map_err(|_| TransportError::TunnelClosed)?;
@@ -909,5 +914,29 @@ async fn serve_tcp_dns(
         if !more {
             return Ok(());
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn cancellation_takes_priority_over_queued_tun_replies() {
+        let (mut io, _outgoing) = L4TunIo::memory_test_io();
+        let (sender, incoming) = mpsc::channel(1);
+        io.incoming = incoming;
+        let packet = QueuedPacket::new(Bytes::from_static(b"old reply"), None);
+        sender.send(packet).await.unwrap();
+        io.cancellation.cancel();
+        assert!(matches!(
+            io.try_receive_packet(),
+            Err(TransportError::TunnelClosed)
+        ));
+        assert!(matches!(
+            io.receive_packet().await,
+            Err(TransportError::TunnelClosed)
+        ));
+        assert_eq!(io.incoming.len(), 1);
     }
 }

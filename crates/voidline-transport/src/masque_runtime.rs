@@ -46,6 +46,13 @@ pub struct MasqueTunIo {
     quality: NetworkQualityTelemetry,
 }
 
+impl Drop for MasqueTunIo {
+    fn drop(&mut self) {
+        // Owned sends and packets staged in the mux can outlive this handle.
+        self.cancellation.cancel();
+    }
+}
+
 struct TunOutbound {
     packet: OutboundPacket,
     attachment: CancellationToken,
@@ -162,20 +169,26 @@ impl MasqueTunIo {
 
     pub async fn receive_packet(&mut self) -> Result<Bytes, TransportError> {
         loop {
+            if self.cancellation.is_cancelled() {
+                return Err(TransportError::TunnelClosed);
+            }
             if let Some(packet) = self.pending_incoming.pop_front() {
                 return Ok(packet);
             }
-            self.pending_incoming = self
-                .incoming
-                .recv()
-                .await
-                .ok_or(TransportError::TunnelClosed)?;
+            self.pending_incoming = tokio::select! {
+                biased;
+                _ = self.cancellation.cancelled() => return Err(TransportError::TunnelClosed),
+                batch = self.incoming.recv() => batch.ok_or(TransportError::TunnelClosed)?,
+            };
         }
     }
 
     /// Receives an already queued packet without waiting. This lets platform
     /// packet pumps publish a bounded batch under one kernel wakeup.
     pub fn try_receive_packet(&mut self) -> Result<Option<Bytes>, TransportError> {
+        if self.cancellation.is_cancelled() {
+            return Err(TransportError::TunnelClosed);
+        }
         if let Some(packet) = self.pending_incoming.pop_front() {
             return Ok(Some(packet));
         }
@@ -2456,6 +2469,49 @@ mod tests {
         let admitted = outgoing.try_recv().unwrap();
         assert!(admitted.attachment.is_cancelled());
         assert!(outgoing.try_recv().is_err());
+    }
+
+    #[tokio::test]
+    async fn dropping_tun_cancels_staged_packets_and_owned_sends() {
+        let (io, mut outgoing, _incoming) = test_tun_io(1, 1);
+        let mut send = std::pin::pin!(io.start_send_batch(mutable_udp_packets(3000..3003)));
+        assert!(poll_once(send.as_mut()).await.is_pending());
+        drop(io);
+        assert!(matches!(
+            poll_once(send.as_mut()).await,
+            std::task::Poll::Ready(Err(TransportError::TunnelClosed))
+        ));
+        assert!(outgoing.try_recv().unwrap().attachment.is_cancelled());
+        assert!(outgoing.try_recv().is_err());
+    }
+
+    #[tokio::test]
+    async fn cancelled_tun_stops_waiting_and_rejects_buffered_packets() {
+        let (mut io, _outgoing, _incoming) = test_tun_io(1, 1);
+        let cancellation = io.cancellation.clone();
+        let mut waiting = std::pin::pin!(io.receive_packet());
+        assert!(poll_once(waiting.as_mut()).await.is_pending());
+        cancellation.cancel();
+        assert!(matches!(
+            poll_once(waiting.as_mut()).await,
+            std::task::Poll::Ready(Err(TransportError::TunnelClosed))
+        ));
+
+        let (mut io, _outgoing, incoming) = test_tun_io(1, 2);
+        let mut batch = PacketBatch::single(mux_udp_packet(3000));
+        batch.push_back(mux_udp_packet(3001)).unwrap();
+        let bytes = batch.bytes();
+        incoming.try_send(batch, bytes).unwrap();
+        assert_eq!(io.receive_packet().await.unwrap(), mux_udp_packet(3000));
+        io.cancellation.cancel();
+        assert!(matches!(
+            io.try_receive_packet(),
+            Err(TransportError::TunnelClosed)
+        ));
+        assert!(matches!(
+            io.receive_packet().await,
+            Err(TransportError::TunnelClosed)
+        ));
     }
 
     #[tokio::test]
