@@ -31,11 +31,11 @@ add_library(voidline_openvpn STATIC
     bridge.cpp
     "${CORE}/client/ovpncli.cpp"
     "${CORE}/openvpn/crypto/data_epoch.cpp"
-    "${VENDOR}/lz4-1.10.0/lib/lz4.c"
-    "${VENDOR}/xxhash-0.8.3/xxhash.c")
+    "${VENDOR}/lz4-1.12.0/lib/lz4.c"
+    "${VENDOR}/xxhash-0.8.4/xxhash.c")
 target_include_directories(voidline_openvpn PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/compat" "${CORE}" "${VENDOR}/asio-1.30.2/asio/include"
-    "${VENDOR}/lz4-1.10.0/lib" "${VENDOR}/xxhash-0.8.3")
+    "${VENDOR}/lz4-1.12.0/lib" "${VENDOR}/xxhash-0.8.4")
 target_compile_definitions(voidline_openvpn PRIVATE
     ASIO_STANDALONE USE_ASIO USE_MBEDTLS HAVE_LZ4
     OPENVPN_EXTERNAL_TUN_FACTORY OPENVPN_EXTERNAL_TRANSPORT_FACTORY

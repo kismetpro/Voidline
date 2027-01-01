@@ -17,7 +17,7 @@ They generate and decode data using the [LZ4 block format].
 
 #### Level 2 : High Compression variant
 
-For more compression ratio at the cost of compression speed,
+For better compression ratio at the cost of compression speed,
 the High Compression variant called **lz4hc** is available.
 Add files **`lz4hc.c`** and **`lz4hc.h`**.
 This variant also compresses data using the [LZ4 block format],
@@ -73,6 +73,11 @@ The following build macro can be selected to adjust source code behavior at comp
   For example, with `gcc` : `-DLZ4_FAST_DEC_LOOP=1`,
   and with `make` : `CPPFLAGS+=-DLZ4_FAST_DEC_LOOP=1 make lz4`.
 
+- `LZ4_WILDCOPY64` : within the fast decompression loop, copy long literals and matches 64 bytes at a time.
+  It's automatically enabled on `x64` and `aarch64` cpus, and can be enabled or disabled manually, like `LZ4_FAST_DEC_LOOP`.
+  On `wasm`, it depends on the host cpu : `-DLZ4_FAST_DEC_LOOP=1 -DLZ4_WILDCOPY64=1` speeds up decompression on Apple silicon,
+  but slows it down on `x64`.
+
 - `LZ4_DISTANCE_MAX` : control the maximum offset that the compressor will allow.
   Set to 65535 by default, which is the maximum value supported by lz4 format.
   Reducing maximum distance will reduce opportunities for LZ4 to find matches,
@@ -103,9 +108,21 @@ The following build macro can be selected to adjust source code behavior at comp
 - `LZ4_USER_MEMORY_FUNCTIONS` : replace calls to `<stdlib.h>`'s `malloc()`, `calloc()` and `free()`
   by user-defined functions, which must be named `LZ4_malloc()`, `LZ4_calloc()` and `LZ4_free()`.
   User functions must be available at link time.
+  They are employed even with `LZ4_STATIC_LINKING_ONLY_DISABLE_MEMORY_ALLOCATION` or `LZ4_FREESTANDING`.
 
-- `LZ4_STATIC_LINKING_ONLY_DISABLE_MEMORY_ALLOCATION` :
-  Remove support of dynamic memory allocation.
+- `LZ4_STATIC_LINKING_ONLY_DISABLE_DECOMPRESS_FAST` : removes the deprecated `LZ4_decompress_fast*()` functions
+  (and their older names `LZ4_uncompress()`, `LZ4_decompress_fast_withPrefix64k()`) from the library.
+  They don't know the size of their input, and trust it to be valid : on malformed or malicious data, they may read beyond it.
+  With this macro, the library can't decode with them : a program invoking them fails to compile, or to link,
+  instead of decoding untrusted data unsafely.
+  Static linking only : removing exported symbols breaks the v1 ABI,
+  so this macro must not be used to build a distributed shared library.
+
+- `LZ4_STATIC_LINKING_ONLY_DISABLE_MEMORY_ALLOCATION` : lz4 never allocates memory by itself.
+  There is no default allocator : memory only comes from allocators given by the user
+  (`LZ4_USER_MEMORY_FUNCTIONS`, or `LZ4F_CustomMem` for `LZ4F_*` functions).
+  Without them, functions which would allocate fail, as on allocation failure (ex: `LZ4_createStream()` returns `NULL`),
+  and invoking them generates a deprecation warning.
   For more details, see description of this macro in `lib/lz4.c`.
 
 - `LZ4_STATIC_LINKING_ONLY_ENDIANNESS_INDEPENDENT_OUTPUT` : experimental feature aimed at producing the same
@@ -116,9 +133,11 @@ The following build macro can be selected to adjust source code behavior at comp
 
 - `LZ4_FREESTANDING` : by setting this build macro to 1,
   LZ4/HC removes dependencies on the C standard library,
-  including allocation functions and `memmove()`, `memcpy()`, and `memset()`.
+  including allocation functions (it implies `LZ4_STATIC_LINKING_ONLY_DISABLE_MEMORY_ALLOCATION`)
+  and `memmove()`, `memcpy()`, and `memset()`.
   This build macro is designed to help use LZ4/HC in restricted environments
   (embedded, bootloader, etc).
+  `lz4frame.c` can then decode frames (see "Frame decoder without the C standard library").
   For more details, see description of this macro in `lib/lz4.h`.
 
 - `LZ4_HEAPMODE` : Select how stateless compression functions like `LZ4_compress_default()`
@@ -133,12 +152,39 @@ The following build macro can be selected to adjust source code behavior at comp
 - `LZ4F_HEAPMODE` : selects how `LZ4F_compressFrame()` allocates the compression state,
   either on stack (default, value 0) or using heap memory (value 1).
 
+- `LZ4F_MULTITHREAD` : by setting this build macro to 1, `lz4frame.c` can compress with multiple threads,
+  as requested with experimental field `LZ4F_preferences_t.nbWorkers`.
+  It requires `<pthread.h>` on POSIX systems (compile and link with `-pthread`), or Windows threads.
+  Default is 0 : no threading code is compiled, and requests are served serially, producing the same output.
+  Build systems (`make`, `cmake`, `meson`, Visual Studio) enable it for the dynamic library only (see below).
+
 
 #### Makefile variables
 
 The following `Makefile` variables can be selected to alter the profile of produced binaries :
 - `BUILD_SHARED` : generate `liblz4` dynamic library (enabled by default)
 - `BUILD_STATIC` : generate `liblz4` static library (enabled by default)
+- `MULTITHREAD` : by default, the dynamic library is built with multi-threading support (`LZ4F_MULTITHREAD`),
+  when threads are available, while the static library is not, so that programs linking `liblz4.a` don't need `-pthread`.
+  `MULTITHREAD=1` (or target `lib-mt`) enables it for both libraries :
+  on POSIX systems, programs linking `liblz4.a` must then add `-pthread` (`pkg-config --static` provides it).
+  `MULTITHREAD=0` (or target `lib-nomt`) disables it for both libraries.
+  `make install` installs the libraries already built (ex: `make lib-mt && make install`),
+  and only builds them, with current settings, when they are absent.
+  `liblz4.pc` declares `-pthread` (`Libs.private`) when the installed `liblz4.a` requires it.
+
+The same policy applies to other build systems :
+- `cmake` : options `LZ4_SHARED_MULTITHREAD` (default `ON`) and `LZ4_STATIC_MULTITHREAD` (default `OFF`).
+- `meson` : options `shared-multithread` (default `true`) and `static-multithread` (default `false`).
+- Visual Studio : `liblz4-dll` is built with multi-threading support, `liblz4` (static) without.
+
+- `JCC_ERRATUM` : on x86 and x86-64, binaries keep their branches within 32-byte boundaries,
+  when the compiler supports it (clang, or gcc with binutils >= 2.34).
+  This mitigates the JCC erratum of Intel cpus of the Skylake family, on which lz4 is then faster
+  (measured on Coffee Lake : compression up to +12%, decompression up to +31%),
+  while its speed is unchanged on other cpus. `JCC_ERRATUM=0` disables it.
+  `cmake` : option `LZ4_JCC_ERRATUM` (default `ON`). `meson` : option `jcc-erratum` (default `true`).
+  Visual Studio projects (`build/VS2022`) : always, for Win32 and x64 (`Directory.Build.targets`).
 
 
 #### Amalgamation
@@ -150,6 +196,45 @@ cat lz4.c lz4hc.c lz4frame.c > lz4_all.c
 ```
 (`cat` file order is important) then compile `lz4_all.c`.
 All `*.h` files present in `/lib` remain necessary to compile `lz4_all.c`.
+
+
+#### Frame decoder without the C standard library
+
+With `LZ4_FREESTANDING`, `lz4frame.c` can decode frames in a freestanding environment, such as the Linux kernel.
+Compile `lz4.c`, `lz4hc.c` and `lz4frame.c` as a single translation unit, with all their functions `static` :
+the compiler then keeps only the functions invoked, such as the decoder.
+```c
+#define LZ4_FREESTANDING 1
+#define LZ4_memcpy(d, s, n)  __builtin_memcpy((d), (s), (n))   /* or the environment's own */
+#define LZ4_memmove(d, s, n) __builtin_memmove((d), (s), (n))
+#define LZ4_memset(p, v, n)  __builtin_memset((p), (v), (n))
+#define LZ4LIB_VISIBILITY  static __attribute__((unused))
+#define LZ4FLIB_VISIBILITY static __attribute__((unused))
+#define LZ4_PUBLISH_STATIC_FUNCTIONS
+#define LZ4F_PUBLISH_STATIC_FUNCTIONS
+#include "lz4.c"
+#include "lz4hc.c"   /* referenced by lz4frame.c */
+#include "lz4frame.c"
+/* entry points of this translation unit, creating their context with
+ * LZ4F_createDecompressionContext_advanced(), then invoking LZ4F_decompress() */
+```
+The code only employs types and constants of `<limits.h>`, `<stddef.h>` and `<stdint.h>`,
+the headers of any freestanding environment. The environment provides :
+- an allocator, as there is no default one : `LZ4F_CustomMem`,
+  or `LZ4_malloc()`, `LZ4_calloc()` and `LZ4_free()` with `LZ4_USER_MEMORY_FUNCTIONS`
+- `XXH32()`, `XXH32_reset()`, `XXH32_update()` and `XXH32_digest()` : from `xxhash.c`,
+  or from another implementation, behind a replacement `xxhash.h` which also defines `XXH32_state_t`
+- `memcpy()`, `memmove()` and `memset()`, which compilers may invoke anyway
+
+`LZ4F_decompress()` accepts any output size, such as one page at a time.
+At the start of a frame, it allocates 2 buffers, sized from the frame's maximum block size :
+one gathers a block whose input arrives in pieces, the other receives a block which doesn't fit into the output
+(such as a page), preceded by up to 128 KB of history for linked blocks.
+This memory depends on the frame, hence on its producer : about 256 KB for linked blocks of 64 KB
+(default of `lz4frame`), 8 MB for independent blocks of 4 MB (default of the `lz4` command line).
+`LZ4F_getFrameInfo()` reads the header without allocating : the caller can refuse block sizes it doesn't accept,
+before decoding.
+`tests/compat/freestanding_frame.c` checks this build (`make -C tests test-freestanding-frame`).
 
 
 #### Windows : using MinGW+MSYS to create DLL

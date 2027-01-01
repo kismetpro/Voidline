@@ -1056,9 +1056,9 @@ Copyright (c) 2003-2024 Christopher M. Kohlhoff (chris at kohlhoff dot com)
 Distributed under the Boost Software License, Version 1.0. (See accompanying
 file LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
 
-lz4 1.10.0 (BSD-2-Clause)
-Source: https://codeload.github.com/lz4/lz4/tar.gz/v1.10.0
-Archive SHA-256: 537512904744b35e232912055ccf8ec66d768639ff3abe5788d90d792ec5f48b
+lz4 1.12.0 (BSD-2-Clause)
+Source: https://codeload.github.com/lz4/lz4/tar.gz/v1.12.0
+Archive SHA-256: 90da509d3f0e5d4c6457ab1046a32c986a8e0785ab899086df1cffbcc2220954
 
 --- lib/LICENSE ---
 LZ4 Library
@@ -1086,9 +1086,9 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-xxhash 0.8.3 (BSD-2-Clause)
-Source: https://codeload.github.com/Cyan4973/xxHash/tar.gz/v0.8.3
-Archive SHA-256: aae608dfe8213dfd05d909a57718ef82f30722c392344583d3f39050c7f29a80
+xxhash 0.8.4 (BSD-2-Clause)
+Source: https://codeload.github.com/Cyan4973/xxHash/tar.gz/v0.8.4
+Archive SHA-256: 5738270935e7c3d38a79b3adf7c9692566ce7895a25f67de43ad52ab504acd32
 
 --- LICENSE ---
 xxHash Library

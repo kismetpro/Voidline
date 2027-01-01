@@ -62,21 +62,21 @@
   },
   {
     "name": "lz4",
-    "directory": "third_party/lz4-1.10.0",
-    "url": "https://codeload.github.com/lz4/lz4/tar.gz/v1.10.0",
-    "sha256": "537512904744b35e232912055ccf8ec66d768639ff3abe5788d90d792ec5f48b",
-    "files": 22,
-    "version": "1.10.0",
+    "directory": "third_party/lz4-1.12.0",
+    "url": "https://codeload.github.com/lz4/lz4/tar.gz/v1.12.0",
+    "sha256": "90da509d3f0e5d4c6457ab1046a32c986a8e0785ab899086df1cffbcc2220954",
+    "files": 18,
+    "version": "1.12.0",
     "license": "BSD-2-Clause",
     "patches": []
   },
   {
     "name": "xxhash",
-    "directory": "third_party/xxhash-0.8.3",
-    "url": "https://codeload.github.com/Cyan4973/xxHash/tar.gz/v0.8.3",
-    "sha256": "aae608dfe8213dfd05d909a57718ef82f30722c392344583d3f39050c7f29a80",
+    "directory": "third_party/xxhash-0.8.4",
+    "url": "https://codeload.github.com/Cyan4973/xxHash/tar.gz/v0.8.4",
+    "sha256": "5738270935e7c3d38a79b3adf7c9692566ce7895a25f67de43ad52ab504acd32",
     "files": 3,
-    "version": "0.8.3",
+    "version": "0.8.4",
     "license": "BSD-2-Clause",
     "patches": []
   }

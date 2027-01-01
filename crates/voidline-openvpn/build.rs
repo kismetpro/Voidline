@@ -69,8 +69,8 @@ fn main() {
         "openvpn3-3.11.8",
         "mbedtls-3.6.7",
         "asio-1.30.2",
-        "lz4-1.10.0",
-        "xxhash-0.8.3",
+        "lz4-1.12.0",
+        "xxhash-0.8.4",
     ] {
         println!("cargo:rerun-if-changed=../../third_party/{path}");
     }
