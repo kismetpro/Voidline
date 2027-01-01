@@ -11,6 +11,7 @@ use tokio::time::{Instant, timeout_at};
 use ts_netstack_smoltcp::netcore::Channel;
 use voidline_core::ProxyDnsMode;
 
+use crate::final_dns::query_ordered;
 use crate::h2::TransportError;
 use crate::port_allocator::next_udp_port;
 use crate::socket::SocketProtector;
@@ -508,32 +509,31 @@ impl Resolver {
                 checked_dns_wire(query, &response, query_type)
             }
         };
+        let servers = if private.is_some() {
+            private.as_slice()
+        } else {
+            &self.servers
+        };
         let response = if self.stream_dns.is_some() {
-            crate::final_dns::query_tcp(&self.servers, deadline, |server, deadline| {
+            crate::final_dns::query_tcp(servers, deadline, |server, deadline| {
                 let future = query_server(server, crate::final_dns::Transport::Tcp, deadline);
                 async move { future.await.map_err(|error| error.to_string()) }
             })
             .await
             .map_err(TransportError::Dns)
         } else if self.final_exit {
-            crate::final_dns::query_auto(&self.servers, deadline, |server, transport, deadline| {
+            crate::final_dns::query_auto(servers, deadline, |server, transport, deadline| {
                 let future = query_server(server, transport, deadline);
                 async move { future.await.map_err(|error| error.to_string()) }
             })
             .await
             .map_err(TransportError::Dns)
         } else {
-            let servers = private.as_slice();
-            query_servers(
-                if private.is_some() {
-                    servers
-                } else {
-                    &self.servers
-                },
-                deadline,
-                |server| query_server(server, crate::final_dns::Transport::Udp, deadline),
-            )
+            query_ordered(servers, deadline, |server, until| {
+                query_server(server, crate::final_dns::Transport::Udp, until)
+            })
             .await
+            .map_err(TransportError::Dns)
         }?;
         self.decode_routed(&query, &response, query_type)
     }
@@ -546,16 +546,17 @@ impl Resolver {
     ) -> Result<Vec<IpAddr>, TransportError> {
         let transaction_id = NEXT_DNS_ID.fetch_add(1, Ordering::Relaxed);
         let query = encode_query(transaction_id, name, query_type)?;
-        let response = query_servers(&self.servers, deadline, |server| {
+        let response = query_ordered(&self.servers, deadline, |server, until| {
             query_local_server(
                 self.protector.as_ref(),
                 SocketAddr::new(server, DNS_PORT),
                 &query,
                 query_type,
-                deadline,
+                until,
             )
         })
-        .await?;
+        .await
+        .map_err(TransportError::Dns)?;
         self.decode_routed(&query, &response, query_type)
     }
 }
@@ -823,35 +824,6 @@ fn bounded_query(
         values.truncate(MAX_RESULTS);
         Ok(values)
     })
-}
-
-async fn query_servers<T, F, Fut>(
-    servers: &[IpAddr],
-    deadline: Instant,
-    mut query: F,
-) -> Result<T, TransportError>
-where
-    F: FnMut(IpAddr) -> Fut,
-    Fut: Future<Output = Result<T, TransportError>>,
-{
-    let mut errors = Vec::new();
-    for server in servers {
-        if Instant::now() >= deadline {
-            return Err(dns_timeout());
-        }
-        match timeout_at(deadline, query(*server)).await {
-            // Valid NODATA/NXDOMAIN is terminal for this question, not a reason
-            // to repeat it against every configured resolver.
-            Ok(Ok(values)) => return Ok(values),
-            Ok(Err(error)) => errors.push(error.to_string()),
-            Err(_) => return Err(dns_timeout()),
-        }
-    }
-    Err(TransportError::Dns(if errors.is_empty() {
-        "no usable DNS servers".to_owned()
-    } else {
-        errors.join("; ")
-    }))
 }
 
 async fn query_local_server(
@@ -1459,10 +1431,11 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn server_retries_cannot_restart_the_dns_deadline() {
-        let servers = ["192.0.2.1".parse().unwrap(), "192.0.2.2".parse().unwrap()];
+        let servers = ["192.0.2.1", "192.0.2.2"];
         let calls = AtomicUsize::new(0);
         let started = Instant::now();
-        let result: Result<Vec<IpAddr>, _> = query_servers(&servers, started + DNS_TIMEOUT, |_| {
+        let deadline = started + DNS_TIMEOUT;
+        let result: Result<Vec<IpAddr>, _> = query_ordered(&servers, deadline, |_, _| {
             calls.fetch_add(1, Ordering::SeqCst);
             async {
                 tokio::time::sleep(Duration::from_secs(3)).await;
@@ -1509,14 +1482,14 @@ mod tests {
 
     #[tokio::test]
     async fn validated_negative_answers_stop_only_their_server_retry_chain() {
-        let servers = ["192.0.2.1".parse().unwrap(), "192.0.2.2".parse().unwrap()];
+        let servers = ["192.0.2.1", "192.0.2.2"];
         for query_type in [TYPE_A, TYPE_AAAA] {
             for flags in [0x8180u16, 0x8183] {
                 let query = encode_query(0x1234, "example.test", query_type).unwrap();
                 let mut response = query.clone();
                 response[2..4].copy_from_slice(&flags.to_be_bytes());
                 let calls = AtomicUsize::new(0);
-                let result = query_servers(&servers, Instant::now() + DNS_TIMEOUT, |_| {
+                let result = query_ordered(&servers, Instant::now() + DNS_TIMEOUT, |_, _| {
                     calls.fetch_add(1, Ordering::SeqCst);
                     std::future::ready(decode_query_response(&query, &response, query_type))
                 })

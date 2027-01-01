@@ -689,11 +689,11 @@ impl SplitDnsResolver {
                 return Err("Private DNS server family unavailable".to_owned());
             }
             return self
-                .query_tunnel_servers(
+                .query_tunnel_server(
                     query_bytes,
                     query,
                     transport,
-                    &[SocketAddr::new(server, 53)],
+                    SocketAddr::new(server, 53),
                     deadline,
                 )
                 .await;
@@ -718,11 +718,11 @@ impl SplitDnsResolver {
                 deadline,
                 |server, deadline| async move {
                     let response = self
-                        .query_tunnel_servers(
+                        .query_tunnel_server(
                             query_bytes,
                             query,
                             QueryTransport::Tcp,
-                            &[server],
+                            server,
                             deadline,
                         )
                         .await?;
@@ -743,11 +743,11 @@ impl SplitDnsResolver {
                     &self.tunnel_servers,
                     deadline,
                     |server, deadline| async move {
-                        self.query_tunnel_servers(
+                        self.query_tunnel_server(
                             query_bytes,
                             query,
                             QueryTransport::Tcp,
-                            &[server],
+                            server,
                             deadline,
                         )
                         .await
@@ -764,7 +764,7 @@ impl SplitDnsResolver {
                         crate::final_dns::Transport::Tcp => QueryTransport::Tcp,
                     };
                     let response = self
-                        .query_tunnel_servers(query_bytes, query, method, &[server], deadline)
+                        .query_tunnel_server(query_bytes, query, method, server, deadline)
                         .await?;
                     Ok(if response.len() > MAX_UDP_MESSAGE {
                         truncated_response(query_bytes)
@@ -775,76 +775,52 @@ impl SplitDnsResolver {
             )
             .await
         } else {
-            self.query_tunnel_servers(
-                query_bytes,
-                query,
-                transport,
-                &self.tunnel_servers,
-                deadline,
-            )
+            crate::final_dns::query_ordered(&self.tunnel_servers, deadline, |server, until| {
+                self.query_tunnel_server(query_bytes, query, transport, server, until)
+            })
             .await
         }
     }
 
-    async fn query_tunnel_servers(
+    async fn query_tunnel_server(
         &self,
         query_bytes: &[u8],
         query: &ParsedQuery,
         transport: QueryTransport,
-        servers: &[SocketAddr],
+        server: SocketAddr,
         deadline: tokio::time::Instant,
     ) -> Result<Vec<u8>, String> {
-        let mut failures = Vec::new();
-        for server in servers {
-            let response = match transport {
-                QueryTransport::Udp => self.tunnel_udp(*server, query_bytes).await,
-                QueryTransport::Tcp => self.tunnel_tcp(*server, query_bytes, deadline).await,
-            };
-            let mut response = match response {
-                Ok(response) => response,
-                Err(error) => {
-                    failures.push(format!("{server}: {error}"));
-                    continue;
-                }
-            };
-            if let Err(error) = validate_response(query, &response) {
-                failures.push(format!("{server}: {error}"));
-                continue;
-            }
-            if transport == QueryTransport::Udp && response_is_truncated(&response) {
-                let retry = self.tunnel_tcp(*server, query_bytes, deadline).await;
-                response = match retry {
-                    Ok(response) => response,
-                    Err(error) => {
-                        failures.push(format!("{server}: TCP retry failed: {error}"));
-                        continue;
-                    }
-                };
-                if let Err(error) = validate_response(query, &response) {
-                    failures.push(format!("{server}: TCP retry validation failed: {error}"));
-                    continue;
+        let response = match transport {
+            QueryTransport::Udp => {
+                let udp = self.tunnel_udp(server, query_bytes, deadline).await?;
+                validate_response(query, &udp)?;
+                if response_is_truncated(&udp) {
+                    self.tunnel_tcp(server, query_bytes, deadline).await?
+                } else {
+                    udp
                 }
             }
-            if let Err(error) = validate_resolver_response(query_bytes, &response) {
-                failures.push(format!("{server}: {error}"));
-                continue;
-            }
-            if transport == QueryTransport::Udp && response.len() > MAX_UDP_MESSAGE {
-                return Ok(truncated_response(query_bytes));
-            }
-            return Ok(response);
+            QueryTransport::Tcp => self.tunnel_tcp(server, query_bytes, deadline).await?,
+        };
+        if response_is_truncated(&response) {
+            return Err("truncated TCP DNS answer".into());
         }
-        Err(if failures.is_empty() {
-            "no DNS server matches an available address family".to_owned()
-        } else {
-            failures.join("; ")
-        })
+        validate_resolver_response(query_bytes, &response)?;
+        if transport == QueryTransport::Udp && response.len() > MAX_UDP_MESSAGE {
+            return Ok(truncated_response(query_bytes));
+        }
+        Ok(response)
     }
 
-    async fn tunnel_udp(&self, server: SocketAddr, query: &[u8]) -> Result<Vec<u8>, String> {
+    async fn tunnel_udp(
+        &self,
+        server: SocketAddr,
+        query: &[u8],
+        deadline: tokio::time::Instant,
+    ) -> Result<Vec<u8>, String> {
         if let Some(dns) = &self.stream_dns {
             return dns
-                .query(server, query, tokio::time::Instant::now() + DNS_TIMEOUT)
+                .query(server, query, deadline)
                 .await
                 .map_err(|e| e.to_string());
         }
@@ -867,7 +843,7 @@ impl SplitDnsResolver {
             .send_to(server, query)
             .await
             .map_err(|error| error.to_string())?;
-        let (source, response) = timeout(DNS_TIMEOUT, socket.recv_from_bytes())
+        let (source, response) = tokio::time::timeout_at(deadline, socket.recv_from_bytes())
             .await
             .map_err(|_| "timed out".to_owned())?
             .map_err(|error| error.to_string())?;
@@ -2340,6 +2316,58 @@ pub(crate) fn test_cname_response(query: &[u8], targets: &[String]) -> Vec<u8> {
 
 #[cfg(test)]
 pub(crate) mod tests {
+    #[tokio::test]
+    async fn packet_dns_can_reach_a_backup_after_a_silent_primary() {
+        use tokio_util::task::AbortOnDropHandle;
+        use ts_netstack_smoltcp::netcore::{Config, HasChannel, NetstackControl};
+
+        let (client, server) = ts_netstack_smoltcp::piped_pair(Config::default());
+        let channel = client.command_channel();
+        let peer = server.command_channel();
+        let _client = AbortOnDropHandle::new(client.spawn_tokio());
+        let _server = AbortOnDropHandle::new(server.spawn_tokio());
+        let local = Ipv4Addr::new(10, 0, 0, 1);
+        let primary: SocketAddr = "10.0.0.2:53".parse().unwrap();
+        let backup: SocketAddr = "10.0.0.3:53".parse().unwrap();
+        channel.set_ips([IpAddr::V4(local)]).await.unwrap();
+        peer.set_ips([primary.ip(), backup.ip()]).await.unwrap();
+        let silent = peer.udp_bind(primary).await.unwrap();
+        let responder = peer.udp_bind(backup).await.unwrap();
+        let request = query(42, "backup.test");
+        let answer = error_response(&request, 0);
+        let resolver = SplitDnsResolver {
+            tunnel_channel: Some(channel),
+            stream_dns: None,
+            assigned_ipv4: local,
+            assigned_ipv6: Ipv6Addr::UNSPECIFIED,
+            tunnel_servers: vec![primary, backup],
+            final_exit: false,
+            final_doh: None,
+            final_tcp: None,
+            tunnel_families: TunnelFamilies::DUAL_STACK,
+            policy: Arc::new(GeoDirectPolicy::disabled()),
+            protector: Arc::new(crate::socket::NoopSocketProtector),
+            hints: Arc::default(),
+            permits: Arc::new(Semaphore::new(MAX_IN_FLIGHT)),
+            service_tasks: Arc::new(Semaphore::new(MAX_IN_FLIGHT)),
+            quality: NetworkQualityTelemetry::default(),
+            direct_queue: None,
+        };
+        let serve = async {
+            let (_, first) = silent.recv_from_bytes().await.unwrap();
+            assert_eq!(first.as_ref(), request.as_slice());
+            let (source, second) = responder.recv_from_bytes().await.unwrap();
+            assert_eq!(first, second);
+            responder.send_to(source, &answer).await.unwrap();
+        };
+        let parsed = parse_query(&request).unwrap();
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(1);
+        let lookup = resolver.query_tunnel(&request, &parsed, QueryTransport::Udp, deadline);
+        let (result, served) = tokio::join!(lookup, timeout(DNS_TIMEOUT, serve));
+        served.unwrap();
+        assert_eq!(result.unwrap(), answer);
+    }
+
     #[tokio::test]
     async fn private_dns_timeout_never_retries_the_shared_server() {
         use ts_netstack_smoltcp::HasChannel;
