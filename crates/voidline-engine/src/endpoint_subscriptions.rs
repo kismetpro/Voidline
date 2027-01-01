@@ -458,7 +458,12 @@ impl TunDomainProbe<'_> {
             return Outcome::NetworkChanged;
         };
         let failure = |reason: &str| {
-            probe_lease_failure(reason, generation, self.protector.network_generation(), self.cancel)
+            probe_lease_failure(
+                reason,
+                generation,
+                self.protector.network_generation(),
+                self.cancel,
+            )
         };
         if self.protector.network_generation() != Some(generation) {
             return Outcome::NetworkChanged;
@@ -480,7 +485,10 @@ impl TunDomainProbe<'_> {
             PROBE_TARGET_TIMEOUT,
         )
         .await;
-        if let Err(reason) = dns.release_endpoint_probe_lease(self.session, &dns_lease.lease_id).await {
+        if let Err(reason) = dns
+            .release_endpoint_probe_lease(self.session, &dns_lease.lease_id)
+            .await
+        {
             return failure(&reason);
         }
         if self.cancel.is_cancelled() {
@@ -495,11 +503,21 @@ impl TunDomainProbe<'_> {
             Err(result) => return result.into(),
         };
         let protocols = target_protocols(self.profile.transport, self.profile.data_plane);
-        candidates.truncate(DOMAIN_CANDIDATES_PER_LEASE.min(MAX_AGENT_PROBE_LEASE_TARGETS / protocols.len()));
-        let targets: Vec<_> = candidates.iter().copied().flat_map(|addr| {
-            protocols.iter().copied().map(move |protocol| ProbeLeaseTarget { addr, protocol })
-        }).collect();
-        let lease = match self.protector
+        candidates.truncate(
+            DOMAIN_CANDIDATES_PER_LEASE.min(MAX_AGENT_PROBE_LEASE_TARGETS / protocols.len()),
+        );
+        let targets: Vec<_> = candidates
+            .iter()
+            .copied()
+            .flat_map(|addr| {
+                protocols
+                    .iter()
+                    .copied()
+                    .map(move |protocol| ProbeLeaseTarget { addr, protocol })
+            })
+            .collect();
+        let lease = match self
+            .protector
             .acquire_endpoint_probe_lease(self.session, &targets, None, generation)
             .await
         {
@@ -529,7 +547,11 @@ impl TunDomainProbe<'_> {
                 }
             }
         }
-        if let Err(reason) = self.protector.release_endpoint_probe_lease(self.session, &lease.lease_id).await {
+        if let Err(reason) = self
+            .protector
+            .release_endpoint_probe_lease(self.session, &lease.lease_id)
+            .await
+        {
             return failure(&reason);
         }
         if self.cancel.is_cancelled() {
@@ -583,12 +605,14 @@ fn probe_outcome_to_result(
             rtt_ms: None,
             protocol: None,
         },
-        SubscriptionProbeOutcome::Failed | SubscriptionProbeOutcome::Rejected => ProbeEndpointResult {
-            endpoint_id,
-            status: "failed",
-            rtt_ms: None,
-            protocol: None,
-        },
+        SubscriptionProbeOutcome::Failed | SubscriptionProbeOutcome::Rejected => {
+            ProbeEndpointResult {
+                endpoint_id,
+                status: "failed",
+                rtt_ms: None,
+                protocol: None,
+            }
+        }
     }
 }
 
@@ -2299,11 +2323,13 @@ impl ControlService {
                             final_state = "cancelled";
                             break;
                         };
-                        let outcome = probe.run(
-                            host,
-                            ep.effective_port(profile.endpoint.port),
-                            dns_protector.as_ref(),
-                        ).await;
+                        let outcome = probe
+                            .run(
+                                host,
+                                ep.effective_port(profile.endpoint.port),
+                                dns_protector.as_ref(),
+                            )
+                            .await;
                         results.push(probe_outcome_to_result(ep.id, outcome));
                         emit_probe_progress(
                             progress_tx,
@@ -2489,7 +2515,10 @@ mod tests {
                 if step == self.refuse_at {
                     return Err(STALE_GENERATION_REASON.into());
                 }
-                Ok(EndpointProbeLeaseHandle { lease_id: "dns".into(), expires_at_unix_ms: 0 })
+                Ok(EndpointProbeLeaseHandle {
+                    lease_id: "dns".into(),
+                    expires_at_unix_ms: 0,
+                })
             }
             async fn resolve_endpoint_hostname(
                 &self,
@@ -2502,9 +2531,16 @@ mod tests {
                 if self.refuse_at == 1 {
                     return Err(STALE_GENERATION_REASON.into());
                 }
-                Ok(vec!["162.159.36.1:443".parse().unwrap(), "162.159.193.10:443".parse().unwrap()])
+                Ok(vec![
+                    "162.159.36.1:443".parse().unwrap(),
+                    "162.159.193.10:443".parse().unwrap(),
+                ])
             }
-            async fn release_endpoint_probe_lease(&self, _: &str, lease: &str) -> Result<(), String> {
+            async fn release_endpoint_probe_lease(
+                &self,
+                _: &str,
+                lease: &str,
+            ) -> Result<(), String> {
                 assert_eq!(lease, "dns");
                 assert_eq!(self.step.fetch_add(1, Ordering::SeqCst), 2);
                 if self.refuse_at == 2 {
@@ -2519,7 +2555,8 @@ mod tests {
             &key.public_spki_der().unwrap(),
             "172.16.0.2".parse().unwrap(),
             "2001:db8::2".parse().unwrap(),
-        ).unwrap();
+        )
+        .unwrap();
         let profile = Profile {
             transport: TransportPolicy::Http3,
             ip_policy: voidline_core::IpPolicy::Ipv4Only,
@@ -2527,7 +2564,10 @@ mod tests {
             ..Default::default()
         };
         for (refuse_at, steps) in [(0, 1), (1, 3), (2, 3), (3, 4)] {
-            let platform = Arc::new(Platform { step: AtomicUsize::new(0), refuse_at });
+            let platform = Arc::new(Platform {
+                step: AtomicUsize::new(0),
+                refuse_at,
+            });
             let protector: Arc<dyn SocketProtector> = platform.clone();
             let probe = TunDomainProbe {
                 profile: &profile,
@@ -2537,7 +2577,10 @@ mod tests {
                 protector: &protector,
                 cancel: &CancellationToken::new(),
             };
-            assert_eq!(probe.run("edge.example.com", 443, platform.as_ref()).await, SubscriptionProbeOutcome::NetworkChanged);
+            assert_eq!(
+                probe.run("edge.example.com", 443, platform.as_ref()).await,
+                SubscriptionProbeOutcome::NetworkChanged
+            );
             assert_eq!(platform.step.load(Ordering::SeqCst), steps);
         }
     }

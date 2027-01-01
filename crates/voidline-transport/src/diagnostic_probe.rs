@@ -278,9 +278,15 @@ pub async fn h3_probe_endpoints_resolved(
                 )
                 .await?
             }
-            _ => sub_ep.socket_addr(profile.endpoint.port).into_iter().collect(),
+            _ => sub_ep
+                .socket_addr(profile.endpoint.port)
+                .into_iter()
+                .collect(),
         };
-        return Ok(ResolvedH3ProbeEndpoints { endpoints, generation });
+        return Ok(ResolvedH3ProbeEndpoints {
+            endpoints,
+            generation,
+        });
     }
     if profile.endpoint.preset_region.is_none() {
         return Ok(ResolvedH3ProbeEndpoints {
@@ -578,7 +584,15 @@ async fn probe_resolved_subscription_target_at(
             if fenced.network_generation() != generation {
                 return SubscriptionProbeOutcome::NetworkChanged;
             }
-            let outcome = crate::h2::diagnostic::handshake(target, sni, identity, fenced.clone(), cancellation, budget).await;
+            let outcome = crate::h2::diagnostic::handshake(
+                target,
+                sni,
+                identity,
+                fenced.clone(),
+                cancellation,
+                budget,
+            )
+            .await;
             if fenced.network_generation() != generation {
                 return SubscriptionProbeOutcome::NetworkChanged;
             }
@@ -665,7 +679,10 @@ pub async fn probe_subscription_endpoint(
                 Err(outcome) => return outcome.into(),
             }
         }
-        _ => endpoint.socket_addr(profile.endpoint.port).into_iter().collect(),
+        _ => endpoint
+            .socket_addr(profile.endpoint.port)
+            .into_iter()
+            .collect(),
     };
     let outcome = probe_subscription_candidates(
         &candidates,
@@ -1145,7 +1162,10 @@ mod tests {
         }
 
         let endpoint = parse_subscription_body(b"edge.example.com:443")
-            .unwrap().endpoints.pop().unwrap();
+            .unwrap()
+            .endpoints
+            .pop()
+            .unwrap();
         let mut profile = Profile {
             ip_policy: IpPolicy::Ipv4Only,
             dns_servers: vec!["162.159.36.1".parse().unwrap()],
@@ -1154,17 +1174,33 @@ mod tests {
         };
         profile.proxy.dns_mode = voidline_core::ProxyDnsMode::LocalConfigured;
         profile.proxy.dns_servers = vec!["162.159.36.2".parse().unwrap()];
-        for transport in [TransportPolicy::Http2, TransportPolicy::Http3, TransportPolicy::Auto] {
+        for transport in [
+            TransportPolicy::Http2,
+            TransportPolicy::Http3,
+            TransportPolicy::Auto,
+        ] {
             profile.transport = transport;
             for (reason, expected) in [
                 ("denied", SubscriptionProbeOutcome::Rejected),
-                (crate::socket::STALE_GENERATION_REASON, SubscriptionProbeOutcome::NetworkChanged),
+                (
+                    crate::socket::STALE_GENERATION_REASON,
+                    SubscriptionProbeOutcome::NetworkChanged,
+                ),
             ] {
-                let platform = Arc::new(Refusal { reason, calls: AtomicUsize::new(0) });
+                let platform = Arc::new(Refusal {
+                    reason,
+                    calls: AtomicUsize::new(0),
+                });
                 let result = probe_subscription_endpoint(
-                    &endpoint, &profile, "example.invalid", &identity_fixture(),
-                    platform.clone(), CancellationToken::new(), Duration::from_secs(1),
-                ).await;
+                    &endpoint,
+                    &profile,
+                    "example.invalid",
+                    &identity_fixture(),
+                    platform.clone(),
+                    CancellationToken::new(),
+                    Duration::from_secs(1),
+                )
+                .await;
                 assert_eq!(result, expected);
                 assert_eq!(platform.calls.load(Ordering::Relaxed), 1);
             }

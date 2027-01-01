@@ -1492,12 +1492,14 @@ fn probe_outcome_to_result(
             rtt_ms: None,
             protocol: None,
         },
-        SubscriptionProbeOutcome::Failed | SubscriptionProbeOutcome::Rejected => ProbeEndpointResult {
-            endpoint_id,
-            status: "failed",
-            rtt_ms: None,
-            protocol: None,
-        },
+        SubscriptionProbeOutcome::Failed | SubscriptionProbeOutcome::Rejected => {
+            ProbeEndpointResult {
+                endpoint_id,
+                status: "failed",
+                rtt_ms: None,
+                protocol: None,
+            }
+        }
     }
 }
 

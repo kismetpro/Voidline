@@ -1448,7 +1448,9 @@ pub(crate) mod diagnostic {
                 Ok(prepared) => prepared,
                 Err(reason) => {
                     return match SocketPrepareError::from(reason) {
-                        SocketPrepareError::StaleGeneration => SubscriptionProbeOutcome::NetworkChanged,
+                        SocketPrepareError::StaleGeneration => {
+                            SubscriptionProbeOutcome::NetworkChanged
+                        }
                         SocketPrepareError::Protection(_) => SubscriptionProbeOutcome::Rejected,
                         SocketPrepareError::Io(_) => SubscriptionProbeOutcome::Failed,
                     };
