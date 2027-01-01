@@ -986,12 +986,14 @@ class InstalledAppInfo {
 class PlatformPreferences {
   const PlatformPreferences({
     this.startOnBoot = false,
+    this.loginApprovalRequired = false,
     this.closeToTray = true,
     this.trayAvailable = true,
     this.hideFromRecents = false,
   });
 
   final bool startOnBoot;
+  final bool loginApprovalRequired;
   final bool closeToTray;
   final bool trayAvailable;
   final bool hideFromRecents;
@@ -999,6 +1001,7 @@ class PlatformPreferences {
   factory PlatformPreferences.fromMap(Map<Object?, Object?> map) {
     return PlatformPreferences(
       startOnBoot: map['start_on_boot'] as bool? ?? false,
+      loginApprovalRequired: map['login_approval_required'] == true,
       closeToTray: map['close_to_tray'] as bool? ?? true,
       trayAvailable: map['tray_available'] as bool? ?? true,
       hideFromRecents: map['hide_from_recents'] as bool? ?? false,
@@ -3161,6 +3164,15 @@ class EngineSnapshot {
 
   bool get needsDisconnectCleanup =>
       phase == ConnectionPhase.error && isDisconnectCleanupError(errorCode);
+
+  /// A stopped data plane alone does not confirm platform cleanup.
+  bool get cleanlyStopped =>
+      phase == ConnectionPhase.disconnected &&
+      !pendingCleanup &&
+      errorCode == null &&
+      !tunnelInterfacePresent &&
+      killSwitchState != 'active' &&
+      killSwitchState != 'error';
 
   /// Forwarding can stop before the platform finishes restoring its state.
   bool get awaitingDisconnectCleanup =>

@@ -224,8 +224,11 @@ guarantee of cleanup after process death. The success bridge checks origin,
 top frame, the current challenge digest, expiry and one-use state.
 Downloads, new windows, permissions and TLS bypasses are denied. Windows needs
 an already installed compatible WebView2 runtime; Voidline does not install one.
-Linux loads a compatible system WebKitGTK 4.1 or 4.0 library when available;
-otherwise verification is unavailable. Android uses the platform WebView.
+Linux requires the system WebKitGTK 4.1 runtime for this window. If the runtime
+or required symbols are missing, or libsoup 2 is already loaded in the process,
+verification is unavailable. WebKitGTK has
+[dropped support for libsoup 2](https://webkitgtk.org/2025/10/07/webkitgtk-soup2-deprecation.html).
+Android uses the platform WebView.
 Android ignores taps outside the dialog so a puzzle drag cannot cancel setup.
 It accepts the bound CAPTCHA iframe result directly as well as the official
 top-level success message; either path can finish the challenge only once.
@@ -239,7 +242,8 @@ preview cannot open this native verification flow.
 新窗口、权限授权和绕过 TLS。Windows 使用独立 InPrivate 环境及已安装的兼容
 WebView2 runtime，不自动安装浏览器；目前仅支持官方嵌入拼图 iframe 的 CAPTCHA
 结果，服务端未提供 CAPTCHA 时显示不可用。Linux 使用临时 WebKit context，
-按需加载系统 WebKitGTK 4.1／4.0，缺少兼容库即显示不可用。Android 使用应用默认
+按需加载系统 WebKitGTK 4.1。缺少所需接口或进程已加载 libsoup 2 时，验证窗口
+不可用。Android 使用应用默认
 WebView profile，在正常打开／关闭时清理 cookies 和 WebStorage，并非独立临时
 profile，也不保证进程死亡后已清理。Android 不因触碰弹窗外部而取消设置；
 同时接收绑定本次挑战的 CAPTCHA iframe 结果和官方顶层成功消息，只有首次有效

@@ -1,3 +1,5 @@
+#include "../../native/desktop_quit.h"
+#include "instance_startup.h"
 #include "shell_integration_internal.h"
 #include "tray_registration.h"
 
@@ -73,54 +75,121 @@ class FakePlatform final : public Platform {
   }
 };
 
-void ForegroundLaunchWaitsForLoginWindow() {
-  int waits = 0;
-  int lookups = 0;
-  int window = 0;
-  const auto find = [&]() {
-    ++lookups;
-    return waits >= 2 ? &window : nullptr;
-  };
-  const auto wait = [&]() { ++waits; };
-  Expect(!detail::FindPrimaryWindow(true, find, wait) && lookups == 0 && waits == 0,
-         "backgroundLaunchDoesNotActivate");
-  Expect(detail::FindPrimaryWindow(false, find, wait) == &window && waits == 2,
-         "foregroundWaitsForLoginWindow");
-  Expect(detail::FindPrimaryWindow(false, find, wait) == &window && waits == 2,
-         "existingWindowActivatedImmediately");
-  waits = 0;
-  Expect(!detail::FindPrimaryWindow(false, []() -> int* { return nullptr; }, wait) &&
-             waits == detail::kWindowLookupRetries,
-         "missingWindowWaitIsBounded");
+void ForegroundLaunchWaitsForHiddenWindow() {
+  HANDLE startup = ::CreateMutexW(nullptr, TRUE, nullptr);
+  Expect(startup != nullptr, "createStartupMutex");
+  if (!startup) return;
+  bool ready = false;
+  const auto probe = [&] { ready = voidline::WaitForRunnerStartup(startup, 0); };
+  std::thread(probe).join();
+  Expect(!ready, "foregroundWaitTimesOutDuringWindowCreation");
+  Expect(::ReleaseMutex(startup) != FALSE, "windowReady");
+  std::thread(probe).join();
+  Expect(ready, "foregroundLaunchCanFindWindow");
+  Expect(voidline::WaitForRunnerStartup(startup, 0), "nextLaunchCanActivate");
+  ::CloseHandle(startup);
 }
 
-void TrayRecoversAtLoginAndAfterExplorerRestarts() {
+void QuitIgnoresLateRepliesAndTimers() {
+  using Quit = voidline::DesktopQuit;
+  Quit quit;
+  const auto now = Quit::Clock::now();
+  const auto limit = std::chrono::minutes(1);
+  const auto first = quit.Begin(limit, now);
+  Expect(quit.Finish(first, true, now + limit) == Quit::Result::Reopen,
+         "expiredSuccessCannotCloseWindowBeforeTimerDispatch");
+  const auto next = quit.Begin(limit, now + limit);
+  Expect(quit.CheckTimeout(now + limit) == Quit::Result::Ignore,
+         "queuedTimerCannotCancelRetry");
+  Expect(quit.Finish(first, true, now + limit) == Quit::Result::Ignore,
+         "oldReplyCannotCloseRetry");
+  Expect(quit.CheckTimeout(now + 2 * limit) == Quit::Result::Reopen,
+         "missingCleanupReplyReopensWindow");
+  Expect(quit.Finish(next, true, now + 2 * limit) == Quit::Result::Ignore,
+         "ignoreLateCleanupAfterTimeout");
+  const auto retry = quit.Begin(limit, now + 2 * limit);
+  Expect(quit.Finish(retry, true, now + 2 * limit) == Quit::Result::Exit,
+         "confirmedRetryCanCloseWindow");
+}
+
+void TrayRejectsStaleToggles() {
+  using voidline::TrayToggle;
+  const TrayToggle connect{false, true};
+  const TrayToggle disconnect{true, true};
+  Expect(connect.CanApply(connect), "unchangedConnection");
+  Expect(!disconnect.CanApply(connect), "staleConnectCannotDisconnect");
+  Expect(!connect.CanApply(disconnect), "staleDisconnectCannotConnect");
+  const auto off = TrayToggle::Output(false, true, true);
+  const auto on = TrayToggle::Output(true, true, true);
+  Expect(!TrayToggle::Output(false, true, false).CanApply(off),
+         "cannotEnableUnsupportedOutput");
+  Expect(TrayToggle::Output(true, true, false).CanApply(on),
+         "canDisableUnsupportedOutput");
+  Expect(!TrayToggle::Output(true, false, true).CanApply(on),
+         "outputLockedWhileMenuOpen");
+  Expect(!on.CanApply(off), "outputChangedWhileMenuOpen");
+}
+
+void TrayActivationRestoresHiddenWindow() {
+  Expect(voidline::TrayOpensWindow(NIN_SELECT), "enterAfterMouseSelection");
+  Expect(voidline::TrayOpensWindow(NIN_KEYSELECT), "keyboardOnlyActivation");
+  Expect(voidline::TrayOpensWindow(NIN_BALLOONUSERCLICK), "notificationClick");
+  Expect(voidline::TrayOpensWindow(WM_LBUTTONUP), "leftClick");
+  Expect(!voidline::TrayOpensWindow(WM_CONTEXTMENU), "menuDoesNotShowWindow");
+  Expect(!voidline::TrayOpensWindow(NIN_BALLOONTIMEOUT), "timeoutStaysHidden");
+}
+
+void TrayRegistrationHandlesEarlyTaskbarRestart() {
   voidline::TrayRegistration tray;
-  int attempts = 0;
-  int scheduled = 0;
-  bool ready = false;
-  const auto attempt = [&](bool restart) {
-    tray.Attempt(restart, [&]() { ++attempts; return ready; },
-                 [&]() { ++scheduled; return true; });
+  Expect(!tray.QueueTaskbarRefresh(), "noTrayBeforeWindowSetup");
+  tray.Refresh(
+      [&](DWORD) {
+        Expect(tray.QueueTaskbarRefresh(), "restartDuringFirstAdd");
+        Expect(!tray.QueueTaskbarRefresh(), "coalesceRepeatedBroadcast");
+        return true;
+      },
+      [](UINT) { return false; });
+  Expect(tray.TakeTaskbarRefresh(), "refreshEvenAfterSuccessfulFirstAdd");
+  Expect(!tray.TakeTaskbarRefresh(), "onlyOneRefreshPerBroadcastBurst");
+  Expect(tray.QueueTaskbarRefresh(), "subsequentRestartCanRefresh");
+  tray = {};
+  Expect(!tray.TakeTaskbarRefresh() && !tray.QueueTaskbarRefresh(),
+         "shutdownDropsQueuedAndNewBroadcasts");
+}
+
+void TrayRegistrationRecoversOrShowsWindow() {
+  voidline::TrayRegistration tray;
+  unsigned schedules = 0;
+  auto schedule = [&](UINT interval) {
+    Expect(interval == 500, "trayRetryInterval");
+    ++schedules;
+    return true;
   };
-  attempt(true);
-  Expect(!tray.available() && !tray.needs_window(), "loginWaitsForExplorer");
-  ready = true;
-  attempt(false);
-  Expect(tray.available() && !tray.needs_window(), "loginTrayRecovered");
-  attempt(false);
-  Expect(attempts == 2 && scheduled == 1, "ignoreStaleTrayTimer");
-  ready = false;
-  attempt(true);
-  Expect(!tray.available() && !tray.needs_window(), "newExplorerRetryBudget");
-  for (int i = 0; i < voidline::TrayRegistration::kRetries; ++i) attempt(false);
-  Expect(tray.needs_window() && scheduled == 1 + voidline::TrayRegistration::kRetries,
-         "missingTrayFallsBackToWindow");
-  tray.Attempt(true, []() { return false; }, []() { return false; });
-  Expect(tray.needs_window(), "timerFailureCannotStrandWindow");
-  ready = true;
-  attempt(true);
-  Expect(tray.available(), "laterExplorerCanRestoreTray");
+  auto unavailable = [](DWORD) { return false; };
+  tray.Refresh(unavailable, schedule);
+  Expect(!tray.available() && tray.pending() && tray.CanStayHidden(),
+         "loginWaitsForExplorer");
+  tray.Refresh([](DWORD action) { return action == NIM_ADD; }, schedule);
+  Expect(tray.available() && !tray.pending() && schedules == 1,
+         "lateExplorerRestoresTray");
+  tray.Refresh([](DWORD action) { return action == NIM_MODIFY; }, schedule);
+  Expect(tray.available() && !tray.pending() && schedules == 1,
+         "existingTrayIconSurvivesTaskbarBroadcast");
+
+  schedules = 0;
+  for (unsigned i = 0; i < voidline::TrayRegistration::kMaxRetries; ++i) {
+    tray.Refresh(unavailable, schedule);
+    Expect(!tray.available() && tray.pending() && tray.CanStayHidden(),
+           "restartWaitsForExplorer");
+  }
+  tray.Refresh(unavailable, schedule);
+  Expect(!tray.CanStayHidden() && schedules == 5, "lostTrayRevealsWindow");
+  Expect(tray.QueueTaskbarRefresh() && tray.TakeTaskbarRefresh(),
+         "taskbarCanReturnAfterRetryDeadline");
+  tray.Refresh(unavailable, schedule);
+  Expect(tray.pending(), "newTaskbarGetsFreshRetries");
+  tray.Refresh(unavailable, [](UINT) { return false; });
+  Expect(!tray.CanStayHidden(), "timerFailureRevealsWindow");
 }
 
 void ParsesOnlyFixedInternalCommands() {
@@ -180,16 +249,6 @@ void PathsAndOwnershipAreStrict() {
                         L"\\\\SERVER\\share\\voidline\\voidline.exe"), "uncPath");
   Expect(StartupCommandOwned(L"\"" + exe + L"\" --background", exe),
          "exactStartupOwned");
-  const auto normal = detail::LoginCommand(exe);
-  Expect(normal && *normal == L"\"" + exe + L"\" --background",
-         "startupQuotesAndArguments");
-  const std::wstring at_limit = L"C:\\" + std::wstring(229, L'x') + L"\\voidline.exe";
-  const auto longest = detail::LoginCommand(at_limit);
-  Expect(longest && longest->size() == 260, "startupFitsRunLimit");
-  const auto too_long = at_limit + L"x";
-  Expect(!detail::LoginCommand(too_long), "startupCountsQuotesAndArguments");
-  Expect(StartupCommandOwned(L"\"" + too_long + L"\" --background", too_long),
-         "legacyOverlongStartupStillOwnedForRemoval");
   Expect(!StartupCommandOwned(L"\"" + exe + L"\" --background --connect", exe),
          "extraStartupArgumentsRejected");
   Expect(!StartupCommandOwned(L"\"" + exe + L"\"", exe),
@@ -201,6 +260,28 @@ void PathsAndOwnershipAreStrict() {
          "productAndTargetOwned");
   Expect(!ShortcutOwned(exe, L"", L"", exe), "unmarkedLinkNotDeleted");
   Expect(!ShortcutOwned(exe, L"", L"other.product", exe), "otherProductNotDeleted");
+}
+
+void StartupLimitIncludesQuotesAndBackgroundArgument() {
+  const std::wstring base = L"C:\\Voidline\\voidline.exe";
+  const std::wstring command = L"\"" + base + L"\" --background";
+  const auto exact = base.substr(0, 3) + std::wstring(260 - command.size(), L'x') +
+                     base.substr(3);
+  const auto accepted = detail::StartupCommand(exact);
+  Expect(accepted && accepted->size() == 260 &&
+         detail::ClassifyStartup(*accepted, exact) == EntryState::kOwned,
+         "fullLengthStartupAccepted");
+  const auto longer = exact.substr(0, 3) + L"x" + exact.substr(3);
+  Expect(!detail::StartupCommand(longer), "oversizedStartupRejectedBeforeWrite");
+  const auto legacy = L"\"" + longer + L"\" --background";
+  FakePlatform platform;
+  platform.executable = longer;
+  platform.startup = detail::ClassifyStartup(legacy, longer);
+  Expect(platform.startup == EntryState::kOversizedStartup &&
+         ExecuteInstallerOptions({CommandMode::kQuery}, platform).startup.enabled == false,
+         "oversizedOwnedEntryNotAdvertisedAsEnabled");
+  Expect(detail::ClassifyStartup(legacy + L" --connect", longer) == EntryState::kForeign,
+         "oversizedForeignCommandStillProtected");
 }
 
 void CommandsUseCurrentUserBoundaryAndIndependentResults() {
@@ -542,10 +623,15 @@ void NativeLinksStayInsideTemporaryDirectory() {
 
 int RunShellIntegrationTests() {
   failures = 0;
-  ForegroundLaunchWaitsForLoginWindow();
-  TrayRecoversAtLoginAndAfterExplorerRestarts();
+  ForegroundLaunchWaitsForHiddenWindow();
+  QuitIgnoresLateRepliesAndTimers();
+  TrayRejectsStaleToggles();
+  TrayActivationRestoresHiddenWindow();
+  TrayRegistrationHandlesEarlyTaskbarRestart();
+  TrayRegistrationRecoversOrShowsWindow();
   ParsesOnlyFixedInternalCommands();
   PathsAndOwnershipAreStrict();
+  StartupLimitIncludesQuotesAndBackgroundArgument();
   CommandsUseCurrentUserBoundaryAndIndependentResults();
   CleanupKeepsDesktopFailuresNonFatal();
   ComFailureStillRemovesStartup();

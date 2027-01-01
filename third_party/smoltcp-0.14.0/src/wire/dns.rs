@@ -46,9 +46,12 @@ enum_with_unknown! {
     }
 }
 
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone, Copy, Hash)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct Flags(u16);
+
 bitflags! {
-    #[cfg_attr(feature = "defmt", derive(defmt::Format))]
-    pub struct Flags: u16 {
+    impl Flags: u16 {
         const RESPONSE            = 0b1000_0000_0000_0000;
         const AUTHORITATIVE       = 0b0000_0100_0000_0000;
         const TRUNCATED           = 0b0000_0010_0000_0000;
@@ -225,16 +228,16 @@ impl<T: AsRef<[u8]> + AsMut<[u8]>> Packet<T> {
 
     pub fn set_flags(&mut self, val: Flags) {
         let field = &mut self.buffer.as_mut()[field::FLAGS];
-        let mask = Flags::all().bits;
+        let mask = Flags::all().bits();
         let old = NetworkEndian::read_u16(field);
-        NetworkEndian::write_u16(field, (old & !mask) | val.bits());
+        NetworkEndian::write_u16(field, (old & !mask) | (val.bits() & mask));
     }
 
     pub fn set_opcode(&mut self, val: Opcode) {
         let field = &mut self.buffer.as_mut()[field::FLAGS];
-        let mask = 0x3800;
+        let mask = 0x7800;
         let val: u8 = val.into();
-        let val = (val as u16) << 11;
+        let val = ((val as u16) << 11) & mask;
         let old = NetworkEndian::read_u16(field);
         NetworkEndian::write_u16(field, (old & !mask) | val);
     }
@@ -418,6 +421,8 @@ impl<'a> Repr<'a> {
         T: AsRef<[u8]> + AsMut<[u8]> + ?Sized,
     {
         packet.set_transaction_id(self.transaction_id);
+        // A query must not inherit the reserved bit or RCODE from a reused buffer.
+        packet.buffer.as_mut()[field::FLAGS].fill(0);
         packet.set_flags(self.flags);
         packet.set_opcode(self.opcode);
         packet.set_question_count(1);
@@ -763,6 +768,27 @@ mod test {
     }
 
     #[test]
+    fn test_retained_flag_bits_cannot_set_opcode_or_rcode() {
+        let mut packet = Packet::new_unchecked([0; field::HEADER_END]);
+        packet.set_flags(Flags::from_bits_retain(u16::MAX));
+        assert_eq!(&packet.buffer[field::FLAGS], &[0x87, 0xb0]);
+    }
+
+    #[test]
+    fn test_set_opcode_only_changes_the_four_opcode_bits() {
+        let mut packet = Packet::new_unchecked([0xff; field::HEADER_END]);
+        packet.set_opcode(Opcode::Query);
+        assert_eq!(packet.opcode(), Opcode::Query);
+        assert_eq!(&packet.buffer[field::FLAGS], &[0x87, 0xff]);
+
+        packet.set_flags(Flags::empty());
+        packet.set_opcode(Opcode::Unknown(0x1f));
+        assert_eq!(packet.opcode(), Opcode::Unknown(0x0f));
+        assert!(!packet.flags().contains(Flags::RESPONSE));
+        assert_eq!(&packet.buffer[field::FLAGS], &[0x78, 0x4f]);
+    }
+
+    #[test]
     fn test_emit() {
         let name = &[
             0x09, 0x72, 0x75, 0x73, 0x74, 0x2d, 0x6c, 0x61, 0x6e, 0x67, 0x03, 0x6f, 0x72, 0x67,
@@ -779,14 +805,15 @@ mod test {
             },
         };
 
-        let mut buf = vec![0; repr.buffer_len()];
-        repr.emit(&mut Packet::new_unchecked(&mut buf));
-
         let want = &[
             0x12, 0x34, 0x01, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x09, 0x72,
             0x75, 0x73, 0x74, 0x2d, 0x6c, 0x61, 0x6e, 0x67, 0x03, 0x6f, 0x72, 0x67, 0x00, 0x00,
             0x01, 0x00, 0x01,
         ];
-        assert_eq!(&buf, want);
+        for fill in [0, 0xff] {
+            let mut buf = vec![fill; repr.buffer_len()];
+            repr.emit(&mut Packet::new_unchecked(&mut buf));
+            assert_eq!(&buf, want);
+        }
     }
 }

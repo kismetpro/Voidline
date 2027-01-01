@@ -1,4 +1,3 @@
-use fslock::LockFile;
 use std::env;
 use std::ffi::OsString;
 use std::fs;
@@ -11,6 +10,7 @@ use std::sync::OnceLock;
 use crate::config::Config;
 
 mod config;
+mod staging;
 
 fn should_use_cmake_cross_compilation(config: &Config) -> bool {
     if config.host == config.target {
@@ -134,21 +134,14 @@ fn get_boringssl_source_path(config: &Config) -> &PathBuf {
             println!("cargo:warning=fetching boringssl git submodule");
 
             run_command(
-                Command::new("git")
+                git_command()
                     .args(["submodule", "update", "--init", "--recursive"])
                     .arg(&submodule_path),
             )
             .unwrap();
         }
 
-        let _ = fs::remove_dir_all(&src_path);
-        fs_extra::dir::copy(submodule_path, &config.out_dir, &Default::default()).unwrap();
-
-        // NOTE: .git can be both file and dir, depening on whether it was copied from a submodule
-        // or created by the patches code.
-        let src_git_path = src_path.join(".git");
-        let _ = fs::remove_file(&src_git_path);
-        let _ = fs::remove_dir_all(&src_git_path);
+        staging::replace_sources(&submodule_path, &src_path).unwrap();
 
         src_path
     })
@@ -409,8 +402,8 @@ fn verify_fips_clang_version() -> (&'static str, &'static str) {
     unreachable!()
 }
 
-fn pick_best_android_ndk_toolchain(toolchains_dir: &Path) -> std::io::Result<OsString> {
-    let toolchains = std::fs::read_dir(toolchains_dir)?.collect::<Result<Vec<_>, _>>()?;
+fn pick_best_android_ndk_toolchain(toolchains_dir: &Path) -> io::Result<OsString> {
+    let toolchains = fs::read_dir(toolchains_dir)?.collect::<Result<Vec<_>, _>>()?;
     // First look for one of the toolchains that Google has documented.
     // https://developer.android.com/ndk/guides/other_build_systems
     for known_toolchain in ["linux-x86_64", "darwin-x86_64", "windows-x86_64"] {
@@ -430,8 +423,8 @@ fn pick_best_android_ndk_toolchain(toolchains_dir: &Path) -> std::io::Result<OsS
         return Ok(toolchain.file_name());
     }
     // Finally give up.
-    Err(std::io::Error::new(
-        std::io::ErrorKind::NotFound,
+    Err(io::Error::new(
+        io::ErrorKind::NotFound,
         "no subdirectories at given path",
     ))
 }
@@ -456,7 +449,7 @@ fn get_extra_clang_args_for_bindgen(config: &Config) -> Vec<String> {
                 } else {
                     println!("cargo:warning=xcrun failed: killed");
                 }
-                std::io::stderr().write_all(&output.stderr).unwrap();
+                io::stderr().write_all(&output.stderr).unwrap();
                 // Uh... let's try anyway, I guess?
                 return params;
             }
@@ -530,15 +523,12 @@ fn ensure_patches_applied(config: &Config) -> io::Result<()> {
         );
     }
 
-    let mut lock_file = LockFile::open(&config.out_dir.join(".patch_lock"))?;
     let src_path = get_boringssl_source_path(config);
     let has_git = src_path.join(".git").exists();
 
-    lock_file.lock()?;
-
     // NOTE: init git in the copied files, so we can apply patches
     if !has_git {
-        run_command(Command::new("git").arg("init").current_dir(src_path))?;
+        run_command(git_command().arg("init").current_dir(src_path))?;
     }
 
     if config.features.pq_experimental {
@@ -579,13 +569,43 @@ fn apply_patch(config: &Config, patch_name: &str) -> io::Result<()> {
     }
 
     run_command(
-        Command::new("git")
+        git_command()
             .args(&args)
             .arg(cmd_path)
             .current_dir(src_path),
     )?;
 
     Ok(())
+}
+
+/// Repository-local variables, as listed by `git rev-parse --local-env-vars`.
+///
+/// Git sets these when it runs hooks, so a build started from a hook would
+/// otherwise run `git` against the caller's repository instead of the BoringSSL sources.
+const GIT_LOCAL_ENV_VARS: &[&str] = &[
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_CONFIG",
+    "GIT_CONFIG_PARAMETERS",
+    "GIT_CONFIG_COUNT",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_IMPLICIT_WORK_TREE",
+    "GIT_GRAFT_FILE",
+    "GIT_INDEX_FILE",
+    "GIT_NO_REPLACE_OBJECTS",
+    "GIT_REPLACE_REF_BASE",
+    "GIT_PREFIX",
+    "GIT_SHALLOW_FILE",
+    "GIT_COMMON_DIR",
+];
+
+fn git_command() -> Command {
+    let mut command = Command::new("git");
+    for var in GIT_LOCAL_ENV_VARS {
+        command.env_remove(var);
+    }
+    command
 }
 
 fn run_command(command: &mut Command) -> io::Result<Output> {
@@ -712,6 +732,8 @@ fn main() {
         println!("cargo:rerun-if-changed={source}");
     }
     let config = Config::from_env();
+    // Hold the lock from the first source copy through the final header read.
+    let _source_lock = staging::lock_output(&config.out_dir).unwrap();
     ensure_patches_applied(&config).unwrap();
     if !config.env.docs_rs {
         emit_link_directives(&config);
@@ -775,7 +797,7 @@ fn generate_bindings(config: &Config) {
         bindgen::RustTarget::stable(77, 0).expect("bindgen does not recognize target rust version");
 
     let mut builder = bindgen::Builder::default()
-        .rust_target(target_rust_version) // bindgen MSRV is 1.70, so this is enough
+        .rust_target(target_rust_version)
         .derive_copy(true)
         .derive_debug(true)
         .derive_default(true)
@@ -843,7 +865,7 @@ fn generate_bindings(config: &Config) {
     let bindings = builder.generate().expect("Unable to generate bindings");
     let mut source_code = Vec::new();
     bindings
-        .write(Box::new(&mut source_code))
+        .write(&mut source_code)
         .expect("Couldn't serialize bindings!");
     ensure_err_lib_enum_is_named(&mut source_code);
     fs::write(config.out_dir.join("bindings.rs"), source_code).expect("Couldn't write bindings!");

@@ -22,6 +22,17 @@ internal class ServiceForegroundState(
         active = false
     }
 
+    // A bound service can receive locale changes and late cleanup failures
+    // after stopForeground removed its notification.
+    fun refresh(update: () -> Unit) {
+        if (!active) return
+        try {
+            update()
+        } catch (_: RuntimeException) {
+            // An optional status update must not interrupt native stop or TUN cleanup.
+        }
+    }
+
     /**
      * Android crashes the service process with
      * `ForegroundServiceDidNotStartInTimeException` when a command delivered by

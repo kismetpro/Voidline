@@ -5,7 +5,7 @@ from __future__ import annotations
 import getpass
 import sys
 import warnings
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from .challenge import build_payload
 from .srp import SrpClient, SrpError
@@ -332,7 +332,7 @@ def run(transport, *, identity, interaction=None, export_path=None):
         identity=identity,
         network="direct_https" if getattr(transport, "direct", True) else "explicit_proxy",
         app_version=transport.headers["x-pm-appversion"],
-        timestamp=datetime.now(timezone.utc).isoformat(),
+        timestamp=datetime.now(UTC).isoformat(),
     )
     flow = Flow(transport, result, interaction)
     try:

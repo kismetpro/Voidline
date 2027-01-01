@@ -24,7 +24,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: '3.12.14'
+          python-version: '3.15.3'
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: '1.27.5'
@@ -68,16 +68,16 @@ jobs:
       matrix:
         include:
           - arch: arm64
-            runner: ${{ vars.CI_MACOS_ARM64 == 'macos-26' && 'macos-26' || 'macos-15' }}
+            runner: ${{ vars.CI_MACOS_ARM64 == 'macos-15' && 'macos-15' || 'macos-26' }}
           - arch: x86_64
-            runner: macos-15-intel
+            runner: macos-26-intel
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: '3.12.10'
+          python-version: '3.15.3'
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: '1.27.5'

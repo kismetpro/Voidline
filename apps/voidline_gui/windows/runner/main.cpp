@@ -9,7 +9,8 @@
 #include <vector>
 
 #include "flutter_window.h"
-#include "shell_integration_internal.h"
+#include "instance_startup.h"
+#include "shell_integration.h"
 #include "utils.h"
 #include "window_placement.h"
 #include "zero_trust_callback.h"
@@ -62,34 +63,25 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     CreateAndAttachConsole();
   }
 
-  // Initialize COM, so that it is available for use in the library and/or
-  // plugins.
-  ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-
-  flutter::DartProject project(L"data");
-
   const std::wstring sid = CurrentUserSid();
-  if (sid.empty()) {
-    ::CoUninitialize();
-    return EXIT_FAILURE;
-  }
+  if (sid.empty()) return EXIT_FAILURE;
   const std::wstring mutex_name =
       L"Local\\io.github.kismetpro.voidline.ui." + sid;
-  HANDLE instance_mutex = ::CreateMutexW(nullptr, FALSE, mutex_name.c_str());
-  if (instance_mutex == nullptr) {
-    ::CoUninitialize();
-    return EXIT_FAILURE;
-  }
+  HANDLE instance_mutex = ::CreateMutexW(nullptr, TRUE, mutex_name.c_str());
+  if (instance_mutex == nullptr) return EXIT_FAILURE;
   const DWORD mutex_status = ::GetLastError();
   const auto forwarded_callback =
       ExtractZeroTrustCallbackArgument(command_line_arguments);
   const bool start_hidden = !forwarded_callback.has_value() &&
                             HasArgument(command_line_arguments, "--background");
   if (mutex_status == ERROR_ALREADY_EXISTS) {
-    HWND existing = voidline::shell::detail::FindPrimaryWindow(
-        start_hidden,
-        []() { return ::FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW", L"Voidline"); },
-        []() { ::Sleep(50); });
+    // A login launch can own the mutex before its hidden HWND exists.
+    // Wait only for an explicit activation, before entering the COM STA.
+    HWND existing = nullptr;
+    if (!start_hidden && voidline::WaitForRunnerStartup(instance_mutex, 5000)) {
+      existing = ::FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW", L"Voidline");
+    }
+    ::CloseHandle(instance_mutex);
     if (existing != nullptr) {
       // SW_RESTORE would also un-maximize a window hidden in the tray.
       ::ShowWindow(existing, ::IsIconic(existing) ? SW_RESTORE : SW_SHOW);
@@ -98,11 +90,11 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
         ForwardZeroTrustCallback(existing, *forwarded_callback);
       }
     }
-    ::CloseHandle(instance_mutex);
-    ::CoUninitialize();
     return start_hidden || existing != nullptr ? EXIT_SUCCESS : EXIT_FAILURE;
   }
 
+  ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+  flutter::DartProject project(L"data");
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 
   const std::optional<voidline::WindowPlacement> placement =
@@ -110,10 +102,13 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   FlutterWindow window(project, start_hidden,
                        placement.has_value() && placement->maximized);
   if (!window.Create(L"Voidline", placement)) {
+    ::ReleaseMutex(instance_mutex);
     ::CloseHandle(instance_mutex);
+    ::CoUninitialize();
     return EXIT_FAILURE;
   }
   window.SetQuitOnClose(true);
+  ::ReleaseMutex(instance_mutex);
   if (forwarded_callback.has_value()) {
     window.OfferZeroTrustCallback(*forwarded_callback);
   }

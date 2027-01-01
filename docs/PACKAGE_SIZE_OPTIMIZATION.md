@@ -111,7 +111,7 @@ Final versus baseline APK payload: 39,817,791 → 35,830,857 uncompressed bytes.
   filenames and font declarations are absent from the final asset manifests.
   Ordinary codepoints and direction-sensitive constants are preserved. Upstream
   license, archive/file hashes and changes are in the
-  [dependency provenance](../third_party/lucide_icons_flutter-3.1.19/PROVENANCE.md).
+  [dependency provenance](../third_party/lucide_icons_flutter-4.0.5/PROVENANCE.md).
 - Windows MaterialIcons: 1,645,184 → 1,768 bytes; Lucide: 877,160 → 40,272.
   The pinned desktop backend forwarded literal quotes in the icon flag; the
   repository adapter supplies exact `-dTreeShakeIcons=true` through the process

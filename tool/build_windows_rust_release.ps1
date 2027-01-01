@@ -68,9 +68,8 @@ if (-not (Test-Path -LiteralPath $vcvars -PathType Leaf)) {
     throw "$($platform.VcVarsName) was not found: $vcvars"
 }
 
-# Import the complete MSVC environment into this PowerShell process. CMake
-# 3.22 cannot name the Visual Studio 18 generator, so BoringSSL must use Ninja
-# while cl.exe/link.exe come from this initialized developer environment.
+# Use Ninja for BoringSSL and import cl.exe/link.exe from the selected MSVC
+# environment independently of CMake's Visual Studio generator support.
 $environmentLines = & $env:ComSpec /d /s /c "call `"$vcvars`" >nul && set"
 if ($LASTEXITCODE -ne 0) {
     throw "$($platform.VcVarsName) failed with exit code $LASTEXITCODE."
@@ -115,25 +114,20 @@ $localProperties = Join-Path $repositoryRoot "apps\voidline_gui\android\local.pr
 $sdkRoot = $null
 $cmakeExecutable = $null
 $ninjaExecutable = $null
-if (Test-Path -LiteralPath $localProperties -PathType Leaf) {
+if ($Variant -ne "arm64" -and (Test-Path -LiteralPath $localProperties -PathType Leaf)) {
     $sdkLine = Get-Content -LiteralPath $localProperties |
         Where-Object { $_.StartsWith("sdk.dir=") } |
         Select-Object -First 1
     if (-not [string]::IsNullOrWhiteSpace($sdkLine)) {
         $sdkRoot = $sdkLine.Substring("sdk.dir=".Length).Replace('\:', ':').Replace('\\', '\')
-        $cmakeRoot = Join-Path $sdkRoot "cmake"
-        if (Test-Path -LiteralPath $cmakeRoot -PathType Container) {
-            $cmakeDirectory = Get-ChildItem -LiteralPath $cmakeRoot -Directory |
-                Where-Object {
-                    (Test-Path -LiteralPath (Join-Path $_.FullName "bin\cmake.exe")) -and
-                    (Test-Path -LiteralPath (Join-Path $_.FullName "bin\ninja.exe"))
-                } |
-                Sort-Object { [version]$_.Name } -Descending |
-                Select-Object -First 1
-            if ($null -ne $cmakeDirectory) {
-                $cmakeExecutable = Join-Path $cmakeDirectory.FullName "bin\cmake.exe"
-                $ninjaExecutable = Join-Path $cmakeDirectory.FullName "bin\ninja.exe"
-            }
+        # Never choose an unrelated side-by-side preview from the runner image.
+        $sdkCmakeBin = Join-Path $sdkRoot "cmake/4.4.5/bin"
+        $sdkCmake = Join-Path $sdkCmakeBin "cmake.exe"
+        $sdkNinja = Join-Path $sdkCmakeBin "ninja.exe"
+        if ((Test-Path -LiteralPath $sdkCmake -PathType Leaf) -and
+            (Test-Path -LiteralPath $sdkNinja -PathType Leaf)) {
+            $cmakeExecutable = $sdkCmake
+            $ninjaExecutable = $sdkNinja
         }
     }
 }
@@ -156,7 +150,7 @@ $env:PATH = "$(($nativeToolPaths -join ';'));$env:PATH"
 
 # boring-sys runs bindgen even for a native Windows release build. Prefer an
 # explicitly supplied libclang, then Visual Studio's LLVM component, and finally
-# an available Android NDK. This keeps a clean
+# the pinned Android NDK. This keeps a clean
 # shell from succeeding only because a previous build happened to populate the
 # bindgen output cache.
 $libClangDirectory = $null
@@ -186,18 +180,10 @@ if ($null -eq $libClangDirectory) {
     }
 }
 if ($null -eq $libClangDirectory -and $Variant -ne "arm64" -and $null -ne $sdkRoot) {
-    $ndkRoot = Join-Path $sdkRoot "ndk"
-    if (Test-Path -LiteralPath $ndkRoot -PathType Container) {
-        $ndkLibClang = Get-ChildItem -LiteralPath $ndkRoot -Directory |
-            Sort-Object { [version]$_.Name } -Descending |
-            ForEach-Object {
-                Join-Path $_.FullName "toolchains\llvm\prebuilt\windows-x86_64\bin\libclang.dll"
-            } |
-            Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } |
-            Select-Object -First 1
-        if (-not [string]::IsNullOrWhiteSpace($ndkLibClang)) {
-            $libClangDirectory = Split-Path -Parent $ndkLibClang
-        }
+    $ndkRoot = Join-Path $sdkRoot "ndk/30.0.16248370"
+    $ndkLibClang = Join-Path $ndkRoot "toolchains\llvm\prebuilt\windows-x86_64\bin\libclang.dll"
+    if (Test-Path -LiteralPath $ndkLibClang -PathType Leaf) {
+        $libClangDirectory = Split-Path -Parent $ndkLibClang
     }
 }
 if ($null -eq $libClangDirectory) {

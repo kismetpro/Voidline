@@ -108,7 +108,26 @@ void main() {
     expect(engine.changes, [true, false, false]);
   });
 
-  test('first launch waits for onboarding', () async {
+  test('clearing data restores the disabled default', () async {
+    SharedPreferences.setMockInitialValues({
+      'onboarding_complete': true,
+      'tor_warmup_enabled': true,
+      'update_checks_enabled': false,
+    });
+    final app = AppController(_Engine());
+    addTearDown(app.dispose);
+    await app.initialize();
+    expect(app.torWarmupEnabled, isTrue);
+
+    expect(await app.clearAllData(), isTrue);
+    expect(app.torWarmupEnabled, isFalse);
+    expect(
+      (await SharedPreferences.getInstance()).getBool('tor_warmup_enabled'),
+      isNull,
+    );
+  });
+
+  test('first launch does not warm Tor before free account setup', () async {
     SharedPreferences.setMockInitialValues({'update_checks_enabled': false});
     final engine = _Engine();
     final app = AppController(engine);

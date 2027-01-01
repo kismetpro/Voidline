@@ -49,6 +49,9 @@ void main() {
         ...environment,
         'SPLIT_DEBUG_INFO': r'C:\symbols with spaces',
         'CODE_SIZE_DIRECTORY': r'C:\analysis with spaces',
+        'FLAVOR': 'preview',
+        'BUILD_NAME': '0.4.0-beta.2',
+        'BUILD_NUMBER': '314',
         'DART_DEFINES': 'Zm9vPWJhcg==',
         'FLUTTER_TARGET': 'lib/alternate.dart',
         'DART_OBFUSCATION': 'true',
@@ -69,6 +72,9 @@ void main() {
       containsAll([
         r'-dSplitDebugInfo=C:\symbols with spaces',
         r'-dCodeSizeDirectory=C:\analysis with spaces',
+        '-dFlavor=preview',
+        '-dBuildName=0.4.0-beta.2',
+        '-dBuildNumber=314',
         '--DartDefines=Zm9vPWJhcg==',
         '-dTargetFile=lib/alternate.dart',
         '-dDartObfuscation=true',
@@ -83,6 +89,17 @@ void main() {
         '--ExtraFrontEndOptions=--frontend-option',
       ]),
     );
+  });
+
+  test('omits an empty flavor and unset version overrides', () {
+    final result = backend.assembleInvocation(
+      ['windows-x64', 'Release'],
+      {...environment, 'FLAVOR': ''},
+      windows: true,
+    );
+    for (final key in ['Flavor', 'BuildName', 'BuildNumber']) {
+      expect(result.arguments, isNot(contains(startsWith('-d$key='))));
+    }
   });
 
   test('rejects absent configuration and unsupported mode or architecture', () {

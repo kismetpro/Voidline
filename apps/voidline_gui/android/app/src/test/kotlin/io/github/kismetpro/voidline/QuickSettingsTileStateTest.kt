@@ -108,6 +108,35 @@ class QuickSettingsTileStateTest {
     }
 
     @Test
+    fun quickConnectWaitsForBothNativeStopAndTheDisconnectCallback() {
+        val stops = NativeStopTracker()
+        val ticket = stops.begin()
+        fun action(phase: String) =
+            QuickSettingsTileState.toggleAction(phase, false, false, false, stops.pendingCleanup())
+
+        val blocked = QuickSettingsTileState.ToggleAction.WAIT_FOR_CLEANUP
+        assertEquals(blocked, action("disconnecting"))
+        stops.complete(ticket, false)
+        assertEquals(QuickSettingsTileState.ToggleAction.OPEN_APP_CLEANUP, action("error"))
+        assertEquals(blocked, action("disconnected"))
+        stops.complete(stops.begin(), true)
+        assertEquals(blocked, action("disconnecting"))
+        assertEquals(QuickSettingsTileState.ToggleAction.CONNECT, action("disconnected"))
+    }
+
+    @Test
+    fun pendingCleanupDoesNotRemoveCancelOrRetainedProtectionControls() {
+        assertEquals(
+            QuickSettingsTileState.ToggleAction.DISCONNECT,
+            QuickSettingsTileState.toggleAction("preparing", true, true, false, cleanupPending = true),
+        )
+        assertEquals(
+            QuickSettingsTileState.ToggleAction.OPEN_APP_PROTECTION_ACTIVE,
+            QuickSettingsTileState.toggleAction("error", true, true, true, cleanupPending = true),
+        )
+    }
+
+    @Test
     fun `error phase with retained protection stays active and opens app instead of disconnecting`() {
         assertEquals(
             QuickSettingsTileState.Presentation(QuickSettingsTileState.State.ACTIVE, "open_app"),

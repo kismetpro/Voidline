@@ -11,7 +11,7 @@ import os
 import stat
 import tempfile
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from proton_poc.wireguard import (
@@ -26,7 +26,7 @@ from proton_poc.wireguard import (
 )
 
 HAS_CRYPTO = bool(importlib.util.find_spec("cryptography") and importlib.util.find_spec("nacl"))
-NOW = datetime(2026, 10, 19, tzinfo=timezone.utc)
+NOW = datetime(2026, 10, 19, tzinfo=UTC)
 SEED = bytes.fromhex("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60")
 PEER_KEY = base64.b64encode(bytes(range(1, 33))).decode("ascii")
 

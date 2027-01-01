@@ -377,7 +377,7 @@ class EnginePackageTests(unittest.TestCase):
                 )
                 setup = job.index("uses: actions/setup-python@")
                 self.assertIn("id: python", job[:setup])
-                self.assertIn('python-version: "3.12.10"', job)
+                self.assertIn('python-version: "3.15.3"', job)
                 if name != ".github/workflows/release.yml":
                     native = job.index("& ./tool/build_flutter_windows_engine.ps1")
                     self.assertLess(setup, native)

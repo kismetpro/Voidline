@@ -11,7 +11,7 @@ runs:
     - if: steps.binary.outputs.cache-hit != 'true'
       uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
       with:
-        go-version: 1.26.4
+        go-version: 1.27.5
         check-latest: false
         cache: false
     - if: steps.binary.outputs.cache-hit != 'true'

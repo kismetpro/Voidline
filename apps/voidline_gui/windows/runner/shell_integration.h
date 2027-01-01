@@ -17,7 +17,9 @@ struct Command {
   StartupChoice startup = StartupChoice::kKeep;
 };
 
-enum class EntryState { kAbsent, kOwned, kSameTarget, kForeign, kError };
+enum class EntryState {
+  kAbsent, kOwned, kSameTarget, kOversizedStartup, kForeign, kError
+};
 enum class ItemStatus {
   kNotRequested, kCreated, kPresent, kAbsent, kEnabled, kDisabled,
   kUnchanged, kKept, kRemoved, kConflict, kError

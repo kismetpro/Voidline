@@ -5,6 +5,16 @@ use super::tests::{
 };
 use super::*;
 
+#[cfg(windows)]
+#[test]
+fn windows_default_quic_context_can_reopen_the_system_root_store() {
+    // Each default context enumerates local roots without a network connection.
+    for _ in 0..2 {
+        let mut config = quiche::Config::new(quiche::PROTOCOL_VERSION).unwrap();
+        config.verify_peer(true);
+    }
+}
+
 /// Script only the actor boundary while exercising the production tunnel halves.
 pub(crate) struct ScriptedTunnelPeer {
     migration: mpsc::Receiver<migration::H3ControlCommand>,

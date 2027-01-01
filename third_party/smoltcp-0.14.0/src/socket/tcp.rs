@@ -2959,47 +2959,11 @@ mod test {
     const LOCAL_SEQ: TcpSeqNumber = TcpSeqNumber(10000);
     const REMOTE_SEQ: TcpSeqNumber = TcpSeqNumber(-10001);
 
-    cfg_if::cfg_if! {
-        if #[cfg(feature = "proto-ipv4")] {
-            use crate::wire::Ipv4Address as IpvXAddress;
-            use crate::wire::Ipv4Repr as IpvXRepr;
-            use IpRepr::Ipv4 as IpReprIpvX;
+    use crate::tests::socket_ip::*;
 
-            const LOCAL_ADDR: IpvXAddress = IpvXAddress::new(192, 168, 1, 1);
-            const REMOTE_ADDR: IpvXAddress = IpvXAddress::new(192, 168, 1, 2);
-            const OTHER_ADDR: IpvXAddress = IpvXAddress::new(192, 168, 1, 3);
-
-            const BASE_MSS: u16 = 1460;
-
-            const LOCAL_END: IpEndpoint = IpEndpoint {
-                addr: IpAddress::Ipv4(LOCAL_ADDR),
-                port: LOCAL_PORT,
-            };
-            const REMOTE_END: IpEndpoint = IpEndpoint {
-                addr: IpAddress::Ipv4(REMOTE_ADDR),
-                port: REMOTE_PORT,
-            };
-        } else {
-            use crate::wire::Ipv6Address as IpvXAddress;
-            use crate::wire::Ipv6Repr as IpvXRepr;
-            use IpRepr::Ipv6 as IpReprIpvX;
-
-            const LOCAL_ADDR: IpvXAddress = IpvXAddress::new(0xfe80, 0, 0, 0, 0, 0, 0, 1);
-            const REMOTE_ADDR: IpvXAddress = IpvXAddress::new(0xfe80, 0, 0, 0, 0, 0, 0, 2);
-            const OTHER_ADDR: IpvXAddress = IpvXAddress::new(0xfe80, 0, 0, 0, 0, 0, 0, 3);
-
-            const BASE_MSS: u16 = 1440;
-
-            const LOCAL_END: IpEndpoint = IpEndpoint {
-                addr: IpAddress::Ipv6(LOCAL_ADDR),
-                port: LOCAL_PORT,
-            };
-            const REMOTE_END: IpEndpoint = IpEndpoint {
-                addr: IpAddress::Ipv6(REMOTE_ADDR),
-                port: REMOTE_PORT,
-            };
-        }
-    }
+    const LOCAL_END: IpEndpoint = endpoint(LOCAL_ADDR, LOCAL_PORT);
+    const REMOTE_END: IpEndpoint = endpoint(REMOTE_ADDR, REMOTE_PORT);
+    const BASE_MSS: u16 = if cfg!(feature = "proto-ipv4") { 1460 } else { 1440 };
 
     const SEND_IP_TEMPL: IpRepr = IpReprIpvX(IpvXRepr {
         src_addr: LOCAL_ADDR,

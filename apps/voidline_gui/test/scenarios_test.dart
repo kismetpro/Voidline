@@ -25,6 +25,14 @@ import 'ui_workflow_test.dart'
     show WorkflowEngine, fieldWithLabel, pumpWorkflow, workflowHost;
 
 const _shellChannel = MethodChannel('io.github.kismetpro.voidline/engine');
+const _networkCommands = [
+  'connect',
+  'disconnect',
+  'enableTunnel',
+  'disableTunnel',
+  'enableSystemProxy',
+  'disableSystemProxy',
+];
 
 Future<Object?> nativeTrayCommand(WidgetTester tester, String command) {
   final reply = Completer<Object?>();
@@ -548,7 +556,7 @@ void main() {
       expect(published.last['connection_enabled'], false);
       expect(published.last['outputs_enabled'], false);
       final calls = List.of(engine.calls);
-      for (final command in ['toggle', 'toggleTunnel', 'toggleSystemProxy']) {
+      for (final command in _networkCommands) {
         await nativeTrayCommand(tester, command);
       }
       expect(engine.calls, calls);
@@ -608,7 +616,7 @@ void main() {
       expect(app.nativeNetworkActionsAllowed, false);
       expect(published.last['connection_enabled'], false);
       final calls = List.of(engine.calls);
-      for (final command in ['toggle', 'toggleTunnel', 'toggleSystemProxy']) {
+      for (final command in _networkCommands) {
         await nativeTrayCommand(tester, command);
       }
       expect(engine.calls, calls);

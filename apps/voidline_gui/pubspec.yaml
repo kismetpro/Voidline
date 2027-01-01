@@ -12,7 +12,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   lucide_icons_flutter:
-    path: ../../third_party/lucide_icons_flutter-3.1.19
+    path: ../../third_party/lucide_icons_flutter-4.0.5
   flutter_svg: 2.6.0
   dynamic_color: 2.1.0
   shared_preferences: ^2.5.6

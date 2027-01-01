@@ -41,7 +41,7 @@
 
 - 使用已有的 Linux 原生 checkout；需要新 checkout 时放在 WSL Linux 文件系统。
   不在 `/mnt/c/...` 的 Windows checkout 中编译，不调用 Windows SDK 或可执行文件。
-- 优先用独立 Python 3.10+ CLI，避免为控制面实验构建整个 Rust workspace、
+- 优先用独立 Python 3.11+ CLI，避免为控制面实验构建整个 Rust workspace、
   BoringSSL、Flutter 或 Android。Python 不是后续产品必须保留的运行时。
 - 只创建一个专用小型 venv，放在 checkout 外或已有忽略目录中。
   依赖固定版本并记录哈希，优先使用已发布 wheel；不要默认全局安装、升级 SDK、
@@ -249,7 +249,7 @@ Python 工具若加入 `tool/`，按 [Contributing](../CONTRIBUTING.md) 的 Pyth
 范围运行精确检查；在专用 WSL 环境中安装固定 Ruff，认证依赖另行锁定：
 
 ```shell
-pip install ruff==0.16.0
+python -m pip install --require-hashes --only-binary=:all: -r tool/requirements-ci.txt
 ruff check tool
 ruff format --check tool
 python -m unittest discover -s tool -p "test_*.py" -v

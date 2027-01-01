@@ -32,6 +32,20 @@ internal enum class ShortcutLaunch(
 }
 
 internal object AndroidShortcutController {
+    // Restoring a task can deliver its original launch intent again, even
+    // after the user has changed the connection from Quick Settings.
+    fun dispatch(
+        action: String?,
+        flags: Int,
+        restoring: Boolean,
+        openProfiles: () -> Unit,
+        startService: (String) -> Unit,
+    ) {
+        val shortcut = ShortcutLaunch.from(action, restoring, flags) ?: return
+        val serviceAction = shortcut.serviceAction
+        if (serviceAction == null) openProfiles() else startService(serviceAction)
+    }
+
     fun sync(context: Context) {
         val manager = context.getSystemService(ShortcutManager::class.java)
         val icon = Icon.createWithResource(context, R.drawable.ic_stat_voidline)

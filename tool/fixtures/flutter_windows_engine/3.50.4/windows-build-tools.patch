@@ -1,0 +1,22 @@
+--- a/engine/src/build/toolchain/win/setup_toolchain.py
++++ b/engine/src/build/toolchain/win/setup_toolchain.py
+@@ -22,7 +22,7 @@
+ import gn_helpers
+ 
+ SCRIPT_DIR = os.path.dirname(__file__)
+-SDK_VERSION = '10.0.22621.0'
++SDK_VERSION = '10.0.26100.0'
+ 
+ 
+ def _ExtractImportantEnvironment(output_of_set):
+--- a/engine/src/flutter/impeller/entity/geometry/line_geometry.cc
++++ b/engine/src/flutter/impeller/entity/geometry/line_geometry.cc
+@@ -83,7 +83,7 @@ namespace {
+ /// If we round up, it drops down a half.  If we round down it bumps up a half.
+ Scalar RoundToHalf(Scalar x) {
+   Scalar whole;
+-  std::modf(x, &whole);
++  static_cast<void>(std::modf(x, &whole));
+   return whole + 0.5;
+ }
+ }  // namespace

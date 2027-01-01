@@ -7,12 +7,11 @@ import json
 import math
 import os
 import sys
+import tomllib
 from collections.abc import Iterable
 from datetime import date
 from pathlib import Path
 from typing import Any
-
-import tomllib
 
 SEVERITY_ORDER = {"low": 1, "medium": 2, "high": 3, "critical": 4, "unknown": 5}
 LABEL_ALIASES = {
@@ -32,14 +31,6 @@ OPTIONAL_RUST_PACKAGES = {
     ("RUSTSEC-2026-0387", "crypto-bigint@0.5.5"),
 }
 
-# Arti 0.49 uses paste for macro expansion and humantime for configuration.
-# Revisit both at the next Arti update. Keep these maintenance notices visible
-# and check the live RustSec classification before accepting either review.
-MAINTENANCE_REVIEWS = {
-    ("RUSTSEC-2024-0436", "paste@1.0.15"): date(2027, 3, 28),
-    ("RUSTSEC-2026-0542", "humantime@2.4.0"): date(2027, 3, 28),
-}
-
 
 def resolved_rust_packages(path: Path) -> set[str]:
     """Read the flat cargo tree including all targets and workspace features."""
@@ -56,27 +47,6 @@ def resolved_rust_packages(path: Path) -> set[str]:
     if not {"voidline-transport", "crypto-bigint"} <= names:
         raise ValueError("incomplete Cargo dependency resolution")
     return packages
-
-
-def maintenance_review(package: str, advisory: dict[str, Any], today: date) -> date | None:
-    expiry = MAINTENANCE_REVIEWS.get((advisory.get("id"), package))
-    if not expiry or today > expiry or advisory.get("severity") or advisory.get("aliases"):
-        return None
-    affected = advisory.get("affected", [])
-    if len(affected) != 1:
-        return None
-    crate = affected[0].get("package", {})
-    info = affected[0].get("database_specific", {})
-    if (
-        crate.get("ecosystem") != "crates.io"
-        or crate.get("name") != package.split("@")[0]
-        or info.get("informational") != "unmaintained"
-        or info.get("categories")
-        or info.get("cvss")
-        or info.get("severity")
-    ):
-        return None
-    return expiry
 
 
 def _round_up_tenth(value: float) -> float:
@@ -195,8 +165,8 @@ def validate_exceptions(path: Path, today: date | None = None) -> list[str]:
     return errors
 
 
-def _vulnerabilities(data: dict[str, Any]) -> Iterable[tuple[str, str, dict[str, Any]]]:
-    for result in data.get("results", []):
+def _packages(data: dict[str, Any]) -> Iterable[tuple[str, str, dict[str, Any]]]:
+    for result in data["results"]:
         if not isinstance(result, dict):
             continue
         source = result.get("source", {})
@@ -209,9 +179,14 @@ def _vulnerabilities(data: dict[str, Any]) -> Iterable[tuple[str, str, dict[str,
                 name = f"{package.get('name', 'unknown')}@{package.get('version', 'unknown')}"
             else:
                 name = "unknown"
-            for vulnerability in package_entry.get("vulnerabilities", []):
-                if isinstance(vulnerability, dict):
-                    yield str(source_path), name, vulnerability
+            yield str(source_path), name, package_entry
+
+
+def _vulnerabilities(data: dict[str, Any]) -> Iterable[tuple[str, str, dict[str, Any]]]:
+    for source, package, entry in _packages(data):
+        for vulnerability in entry.get("vulnerabilities", []):
+            if isinstance(vulnerability, dict):
+                yield source, package, vulnerability
 
 
 def summarize(
@@ -238,22 +213,31 @@ def summarize(
         has_findings = True
         severity, score = classify_vulnerability(vulnerability)
         display = severity.title() + (f" ({score:.1f})" if score is not None else "")
-        if Path(source).name == "Cargo.lock" and resolved and severity == "unknown":
-            if (identifier, package) in OPTIONAL_RUST_PACKAGES and package not in resolved:
-                display = "Locked only (inactive)"
-                severity = "inactive"
-            elif package in resolved:
-                expiry = maintenance_review(package, vulnerability, date.today())
-                if expiry:
-                    display = f"Unmaintained (review through {expiry})"
-                    severity = "maintenance"
-                    print(f"::warning::{identifier} {package} is unmaintained, review by {expiry}")
+        if (
+            Path(source).name == "Cargo.lock"
+            and resolved
+            and severity == "unknown"
+            and (identifier, package) in OPTIONAL_RUST_PACKAGES
+            and package not in resolved
+        ):
+            display = "Locked only (inactive)"
+            severity = "inactive"
         lines.append(f"| {display} | `{identifier}` | `{package}` | `{source}` |")
         if blocking and severity in {"high", "critical", "unknown"}:
             has_blockers = True
     if not has_findings:
         lines.append("| None | — | — | — |")
     lines.append("")
+    deprecated = {
+        (source, package)
+        for source, package, entry in _packages(data)
+        if entry.get("package", {}).get("deprecated") is True
+    }
+    if deprecated:
+        lines.extend(["### Deprecated or withdrawn versions", ""])
+        for source, package in sorted(deprecated):
+            lines.append(f"- `{package}` in `{source}`")
+        lines.append("")
     if not blocking and has_findings:
         lines.append("The archived Go oracle is non-shipping and informational only.")
         lines.append("")
@@ -272,6 +256,7 @@ def _write_summary(lines: list[str]) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--shipping", type=Path, required=True)
+    parser.add_argument("--tooling", type=Path)
     parser.add_argument("--cargo-tree", type=Path)
     parser.add_argument("--oracle", type=Path)
     parser.add_argument("--config", type=Path, default=Path("osv-scanner.toml"))
@@ -287,6 +272,10 @@ def main() -> int:
     lines, has_blockers = summarize(
         arguments.shipping, "Shipping dependency scan", True, resolved=resolved
     )
+    if arguments.tooling:
+        tooling_lines, tooling_blockers = summarize(arguments.tooling, "Tooling scan", True)
+        lines.extend(tooling_lines)
+        has_blockers |= tooling_blockers
     if arguments.oracle:
         oracle_lines, _ = summarize(arguments.oracle, "Archived Go oracle scan", False)
         lines.extend(oracle_lines)

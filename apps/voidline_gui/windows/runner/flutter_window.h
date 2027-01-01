@@ -14,10 +14,11 @@
 #include <string>
 #include <string_view>
 
+#include "../../native/desktop_quit.h"
 #include "engine_ipc.h"
+#include "tray_registration.h"
 #include "win32_window.h"
 #include "proton_verification.h"
-#include "tray_registration.h"
 #include "zero_trust_callback.h"
 
 // A window that does nothing but host a Flutter view.
@@ -42,16 +43,16 @@ class FlutterWindow : public Win32Window {
  private:
   void StopEngineEventStream();
   void NotifyWindowVisibility(bool visible);
-  bool AddTrayIcon();
-  void RegisterTrayIcon(bool restart);
+  void RefreshTrayIcon();
   void RemoveTrayIcon();
   void ShowTrayMenu();
   void UpdateTrayState(const std::string& phase, bool connected);
   void ApplyTrayBadge(const std::string& badge);
   bool ShowTrayNotification(const std::wstring& title, const std::wstring& body,
                             DWORD level);
-  void InvokeTrayCommand(const std::string& command, bool exit_on_success);
+  void InvokeTrayCommand(const std::string& command);
   void RequestDisconnectAndExit();
+  void ApplyQuitResult(voidline::DesktopQuit::Result result);
   void ShowAndActivate();
   void RememberNormalBounds();
   void SaveWindowPlacement();
@@ -84,10 +85,10 @@ class FlutterWindow : public Win32Window {
   bool file_picker_busy_ = false;
   bool close_to_tray_ = true;
   bool force_exit_ = false;
-  bool exit_pending_ = false;
+  voidline::DesktopQuit quit_;
+  bool first_frame_ready_ = false;
   voidline::TrayRegistration tray_registration_;
-  bool tray_connected_ = false;
-  bool tray_connection_enabled_ = false;
+  voidline::TrayToggle tray_connection_;
   std::wstring tray_status_ = L"Disconnected";
   std::wstring tray_open_ = L"Open Voidline";
   std::wstring tray_settings_;
@@ -98,10 +99,8 @@ class FlutterWindow : public Win32Window {
   std::wstring tray_tunnel_label_;
   std::wstring tray_stop_tunnel_hosts_;
   std::wstring tray_system_proxy_label_;
-  bool tray_tunnel_ = false;
-  bool tray_system_proxy_ = false;
-  bool tray_outputs_enabled_ = false;
-  bool tray_system_proxy_available_ = false;
+  voidline::TrayToggle tray_tunnel_;
+  voidline::TrayToggle tray_system_proxy_;
   std::string tray_badge_ = "idle";
   HICON tray_base_icon_ = nullptr;
   HICON tray_badge_icon_ = nullptr;

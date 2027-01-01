@@ -8,7 +8,8 @@ record](../../docs/PROTON_VPN_POC_VALIDATION.md).
 
 ## Prepare and run
 
-Use Linux Python 3.10+ from the repository root. Only published wheels are
+Use Linux Python 3.11+ from the repository root. The locked AnyIO and
+pycparser releases require Python 3.11 or newer. Only published wheels are
 permitted; a platform without a compatible wheel must stop. This environment
 is independent of Cargo, Flutter and Android SDKs:
 
@@ -150,7 +151,7 @@ Python, pip and Ruff. These checks do not contact Proton or use a real account:
 
 ```shell
 . /tmp/voidline-proton-poc-venv/bin/activate
-pip install ruff==0.16.0
+python -m pip install --require-hashes --only-binary=:all: -r tool/requirements-ci.txt
 ruff check tool
 ruff format --check tool
 python -m unittest discover -s tool -p "test_*.py" -v

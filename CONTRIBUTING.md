@@ -71,10 +71,13 @@ instruction files from published documents.
 
 ## Toolchains
 
-- Rust `1.97.1`, always with `--locked`
+- Rust `1.101.0`, always with `--locked`
 - Dev and CI use Flutter `3.50.4` (commit `fd84ba6db81a704a5cc59ea539c3ecc244c930b3`). Windows release builds keep their separately pinned engine.
-- Android NDK `29.0.14206865` and SDK CMake `3.22.1`
-- Ruff `0.16.0`, PSScriptAnalyzer `1.25.0`, Buf `1.72.0`, actionlint `1.7.12`
+- Android builds use Temurin JDK `25.0.5.1+2` on the host. Java and Kotlin
+  still target JVM 17 bytecode.
+- Android Build Tools `37.0.0`, NDK `30.0.16248370` and SDK CMake `4.4.5`.
+  The Flutter SDK selects the compile and target API levels.
+- Ruff `0.17.8`, PSScriptAnalyzer `1.25.0`, Buf `1.76.0`, actionlint `1.7.12`
 - WiX `5.0.2` via the checked-in .NET tool manifest
 
 Flutter and Android SDK paths come from `apps/voidline_gui/android/local.properties`
@@ -129,7 +132,8 @@ python tool/check_repository_policy.py
 git diff --check
 ```
 
-Use a verified Python 3.10+ executable if `python` is not on PATH. The policy
+Repository tools require Python 3.11+ for the standard library TOML parser.
+Use a verified executable if `python` is not on PATH. The policy
 check covers first-party local link targets, UTF-8, and repository rules; it
 does not validate external URLs, heading anchors, or the truth of documentation.
 Review those separately. Check release-note template edits with the renderer's
@@ -353,6 +357,12 @@ DNS or session proxy to exercise these workstation checks.
 
 ### Android Rust and Kotlin
 
+Install SDK platforms 36 and 37 alongside Build Tools 37.0.0. Flutter plugins
+can still request API 36. The app and per-app probes compile against API 37
+and target API 36. Before raising the target, cover Android 17's
+[local network permission](https://developer.android.com/privacy-and-security/local-network-permission)
+for LAN proxy connections, including permission denial and background reconnects.
+
 First run the Android-target Rust check from the repository root. The helper
 requires the pinned NDK and SDK CMake installation, uses locked dependencies,
 and checks the arm64-v8a library without copying JNI output:
@@ -392,15 +402,16 @@ Kotlin compiler warnings and Android lint warnings are errors. ktlint is pinned 
 ### Python tooling
 
 ```shell
-pip install ruff==0.16.0
+python -m pip install --require-hashes --only-binary=:all: -r tool/requirements-ci.txt
 ruff check tool
 ruff format --check tool
 python -m unittest discover -s tool -p "test_*.py" -v
 ```
 
-CI also installs `tool/macos_dmg_requirements.lock` with
-`--require-hashes --only-binary=:all:` for this suite. Without it, the macOS
-disk-image `.DS_Store` round-trip test is skipped locally; report that skip as not run.
+CI also installs `tool/macos_dmg_requirements.lock` and
+`tool/proton_poc/requirements.lock` with `--require-hashes --only-binary=:all:`
+on Python 3.11 or newer. Report skipped tests separately when optional
+dependencies are unavailable.
 
 Security-rule suppressions such as `S603` or `S607` must be per-line and include a short reason. Do not add a global Ruff or Bandit suppression.
 
@@ -448,8 +459,9 @@ Pin external Actions to a full commit SHA and put the human release in a trailin
 
 Do not run a plain `cargo build --release` in a fresh Windows shell. Use the helper so MSVC, Ninja, CMake, and libclang are set up.
 
-With Visual Studio 18 Build Tools, CMake 3.22 cannot name the Visual Studio 18
-generator, so BoringSSL needs the helper's Ninja environment. When editing
+The x64 Build job installs the pinned SDK copy of CMake and Ninja. Native
+ARM64 and release runners use their host tools. Keep BoringSSL on Ninja
+with the MSVC environment selected by the helper. When editing
 `tool/build_windows_rust_release.ps1`, preserve these invariants:
 
 - call the selected `vcvars*.bat` without `-arch` or `-host_arch`;
@@ -488,7 +500,7 @@ matching host architecture; a cross-architecture test is recorded as `not_run`.
 & ./tool/build_windows_bootstrapper.ps1 -Variant arm64 -OutputDirectory target/bootstrapper-arm64 -Test
 ```
 
-Pass `-PythonPath` when Python 3.10+ is not on PATH. To inspect only simulated
+Pass `-PythonPath` when Python 3.11+ is not on PATH. To inspect only simulated
 pages, add `-Preview` and open the separate `voidline-setup-preview.exe`; it cannot
 enter Burn or execute installation actions, even without command-line flags.
 For the Rust uninstall preview, initialize the native environment through the
@@ -674,7 +686,7 @@ native fixture from the repository root:
 & ./tool/test_flutter_windows_timer.ps1
 ```
 
-Pass `-Python` with a verified Python 3.10+ executable if `python` is not available.
+Pass `-Python` with a verified Python 3.11+ executable if `python` is not available.
 The helper selects the x64 MSVC environment through `vswhere`, verifies the frozen
 upstream sources, applies the retained patch only in a fresh `target/` directory,
 and compiles and runs the bounded timer regressions. It neither accesses a shared
@@ -738,6 +750,11 @@ cd apps/voidline_gui/android
 - Review every new artifact and checksum. CI and release jobs must not generate lock or verification metadata.
 - Dependabot PRs get the same review and checks as any other PR.
 - A temporary vulnerability exception must name the advisory, say why it is not exploitable right now, and include an expiry date.
+
+The CI dependency audit checks Cargo, both Flutter locks, and the Android
+release runtime inventory. It reports Python tooling separately and applies
+the same severity policy. Missing inventories fail the job. Review deprecated
+or withdrawn versions in the summary even when there is no advisory.
 
 ## Change-specific acceptance
 

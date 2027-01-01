@@ -637,8 +637,11 @@ restoration using the previous session, without changing the durable file.
 Android keeps the confirmed recovery profile separate from an in-progress
 settings target and confirms the target after native and platform completion.
 Changing the active region, helper or access path, or revoking Mesh inbound,
-retires the old automatic recovery target. A restarted Android service checks
-the persisted selection again before admitting a saved recovery profile.
+retires the old automatic recovery target. Automatic Android restarts also
+require the saved and current profiles to agree on whether TUN is enabled.
+After process death the service checks the account and target before checking
+VPN permission, then rechecks the target under the account deletion lock.
+Proxy-only recovery skips the VPN permission check.
 The previous owner remains protected from deletion until cleanup completes.
 
 Android startup preferences, recovery records and per-app policy use separate

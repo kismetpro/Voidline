@@ -8,6 +8,35 @@ import re
 from pathlib import Path
 
 WIDGETS = [f"test-{index}" for index in range(4)]
+WINDOWS_RECIPE = Path(__file__).with_name("flutter_windows_engine_manifest.json")
+COMPAT_PATHS = ("crates/humantime-compat/", "crates/paste-compat/")
+CARGO_LOCKS = {
+    "cargo": "Cargo.lock",
+    "quiche": "third_party/quiche-0.30.2/Cargo.lock",
+    "smoltcp": "third_party/smoltcp-0.14.0/Cargo.lock",
+    "netstack": "third_party/ts_netstack_smoltcp-0.7.1/Cargo.lock",
+    "boring-sys": "third_party/boring-sys-4.22.0/Cargo.lock",
+}
+UPGRADE_LOCKS = {
+    **CARGO_LOCKS,
+    "flutter": "apps/voidline_gui/pubspec.lock",
+    "windows": "apps/voidline_gui/windows/pubspec.lock",
+}
+WINDOWS_UPGRADE_INPUTS = {
+    "tool/prepare_windows_flutter_upgrade.py",
+    "tool/fixtures/flutter_windows_engine/timer-unittests.patch",
+    UPGRADE_LOCKS["flutter"],
+}
+WINDOWS_FLUTTER_INPUTS = {
+    ".github/actions/setup-flutter/action.yml",
+    ".github/workflows/dev.yml",
+    "apps/voidline_gui/pubspec.yaml",
+    UPGRADE_LOCKS["flutter"],
+    "tool/flutter_windows_engine_manifest.json",
+    "tool/prepare_windows_plugin_junctions.ps1",
+    "tool/flutter_windows_backend.dart",
+    "apps/voidline_gui/test/flutter_windows_backend_test.dart",
+}
 MANUAL_JOBS = (
     "scan_history",
     "update_goldens",
@@ -23,16 +52,45 @@ ABIS = ("arm64-v8a", "armeabi-v7a", "x86_64")
 def full_plan() -> dict:
     return {
         "policy": True,
+        "proton": True,
         "rust": ["clippy", "test"],
         "flutter": ["analyze", *WIDGETS, "linux-golden", "preview"],
         "windows": True,
     }
 
 
+def vendored_manifests(paths: list[str] | None) -> list[str]:
+    """Select the committed standalone locks separately from upgrade candidates."""
+    roots = {name: Path(lock).parent for name, lock in CARGO_LOCKS.items() if name != "cargo"}
+    shared = {
+        ".github/actions/setup-rust/action.yml",
+        ".github/workflows/dev.yml",
+        "rust-toolchain.toml",
+        "tool/check_cargo_upgrade.py",
+        "tool/dev_plan.py",
+        "tool/test_vendored_rust.sh",
+    }
+    if paths is None or shared.intersection(paths):
+        selected = set(roots)
+    else:
+        selected = {
+            name for name, root in roots.items() if any(Path(p).is_relative_to(root) for p in paths)
+        }
+        # The standalone netstack uses smoltcp and both compatibility crates.
+        if "smoltcp" in selected or any(p.startswith(COMPAT_PATHS) for p in paths):
+            selected.add("netstack")
+    return [(root / "Cargo.toml").as_posix() for name, root in roots.items() if name in selected]
+
+
 def change_plan(
     paths: list[str] | None, *, pull_request: bool = False, batch: bool = False
 ) -> dict:
     rust = flutter = android = paths is None
+    proton = paths is None or any(
+        path.startswith(("tool/proton_poc/", "tool/test_proton_"))
+        or path in {".github/workflows/dev.yml", "tool/requirements-ci.txt"}
+        for path in paths
+    )
     for path in paths or []:
         if path.startswith(("apps/voidline_gui/android/", "tool/build_android_")):
             android = True
@@ -51,16 +109,60 @@ def change_plan(
     if pull_request:
         return {**full_plan(), "android": "host" if android else "none"}
     if batch:
+        changed = set(paths or [])
+        macos_native = paths is None or any(
+            path.startswith(
+                (
+                    "apps/voidline_gui/macos/",
+                    "tool/macos-maintenance/",
+                    "tool/test_macos_desktop_contracts.",
+                    "tool/test_macos_native_contracts.",
+                    "tool/test_macos_maintenance.",
+                    ".github/actions/test-macos-swift/",
+                )
+            )
+            for path in changed
+        )
+        windows = paths is None or any(
+            path.startswith(
+                (
+                    "apps/voidline_gui/windows/",
+                    "apps/voidline_gui/native/",
+                    "third_party/material_",
+                    "third_party/lucide_",
+                )
+            )
+            or path in WINDOWS_FLUTTER_INPUTS
+            for path in changed
+        )
+        windows_upgrade = paths is None or any(
+            path in WINDOWS_UPGRADE_INPUTS
+            or path.startswith("tool/fixtures/flutter_windows_engine/3.50.4/")
+            for path in changed
+        )
+        compat_changed = any(path.startswith(COMPAT_PATHS) for path in changed)
+        upgrades = [
+            name
+            for name, lock in CARGO_LOCKS.items()
+            if Path(lock).with_suffix(".toml").as_posix() in changed
+            or "tool/check_cargo_upgrade.py" in changed
+            or (compat_changed and name in {"cargo", "netstack"})
+        ]
         return {
             "policy": True,
+            "proton": proton,
+            "macos_native": macos_native,
+            "upgrades": upgrades,
+            "vendored": vendored_manifests(paths),
             "rust": ["clippy", "test", "build"] if rust else [],
             "flutter": ["analyze", *WIDGETS, "linux-golden", "preview"] if flutter else [],
-            "windows": flutter
-            and any(path.startswith("apps/voidline_gui/windows/") for path in paths or []),
+            "windows": windows,
+            "windows_upgrade": windows_upgrade,
             "android": "arm64-v8a" if android else "none",
         }
     return {
         "policy": True,
+        "proton": proton,
         "rust": ["clippy"] if rust else [],
         "flutter": ["analyze", "preview"] if flutter else [],
         "android": "arm64-v8a" if android else "none",
@@ -109,6 +211,13 @@ def main() -> None:
     inputs = json.loads(os.environ.get("DEV_INPUTS") or "{}") or {}
     if event == "workflow_dispatch":
         plan = manual_plan(inputs)
+        android_maintenance = ["current"] if inputs.get("update_android_lock") else []
+        if inputs.get("upgrade_dependencies"):
+            plan["upgrades"] = list(UPGRADE_LOCKS)
+            plan["windows_upgrade"] = True
+            android_maintenance.extend(["gradle", "gradle-agp"])
+        if android_maintenance:
+            plan["android_maintenance"] = android_maintenance
     else:
         changes = Path(os.environ["RUNNER_TEMP"]) / "changed-paths"
         paths = (
@@ -118,12 +227,18 @@ def main() -> None:
         )
         plan = change_plan(paths, pull_request=event == "pull_request", batch=batch)
     plan.update({key: True for key in MANUAL_JOBS if inputs.get(key)})
+    if plan.get("windows_upgrade"):
+        current = json.loads(WINDOWS_RECIPE.read_text(encoding="utf-8"))
+        plan["windows_upgrade"] = current["flutter_version"] == "3.44.7"
     android = plan.get("android", "none")
     tasks = [] if android == "none" else [android]
     if batch and tasks:
         tasks.append("host")
     with Path(os.environ["GITHUB_OUTPUT"]).open("a") as output:
         print(f"android_tasks={json.dumps(tasks)}", file=output)
+        if targets := plan.get("upgrades"):
+            matrix = [{"target": key, "lockfile": UPGRADE_LOCKS[key]} for key in targets]
+            print(f"dependency_matrix={json.dumps(matrix)}", file=output)
         for name, value in plan.items():
             print(f"{name}={value if isinstance(value, str) else json.dumps(value)}", file=output)
     with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a") as summary:

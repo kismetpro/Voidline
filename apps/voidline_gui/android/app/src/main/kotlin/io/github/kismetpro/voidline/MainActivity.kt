@@ -48,6 +48,7 @@ class MainActivity : FlutterFragmentActivity() {
         const val ACTION_SHORTCUT_CONNECT = "io.github.kismetpro.voidline.SHORTCUT_CONNECT"
         const val ACTION_SHORTCUT_DISCONNECT = "io.github.kismetpro.voidline.SHORTCUT_DISCONNECT"
         const val ACTION_SHORTCUT_PROFILES = "io.github.kismetpro.voidline.SHORTCUT_PROFILES"
+        private const val PENDING_LAUNCH_TARGET = "voidline_pending_launch_target"
     }
 
     private val identityExecutor = Executors.newSingleThreadExecutor()
@@ -381,9 +382,9 @@ class MainActivity : FlutterFragmentActivity() {
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        pendingLaunchTarget = savedInstanceState?.getString("voidline_launch_target")
         connectionShortcutHandled = savedInstanceState?.getBoolean("voidline_connection_shortcut") == true
         permissionCoordinator.restoreOutstandingDialog(savedInstanceState?.getString("voidline_permission_dialog"))
+        pendingLaunchTarget = savedInstanceState?.getString(PENDING_LAUNCH_TARGET)
         val originalFactory = supportFragmentManager.fragmentFactory
         supportFragmentManager.fragmentFactory =
             object : FragmentFactory() {
@@ -413,9 +414,9 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
-        outState.putString("voidline_launch_target", pendingLaunchTarget)
         outState.putBoolean("voidline_connection_shortcut", connectionShortcutHandled)
         outState.putString("voidline_permission_dialog", permissionCoordinator.outstandingDialog())
+        outState.putString(PENDING_LAUNCH_TARGET, pendingLaunchTarget)
         super.onSaveInstanceState(outState)
     }
 
@@ -442,20 +443,41 @@ class MainActivity : FlutterFragmentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         restoreRecentsVisibility()
-        handleIncomingIntent(intent)
+        handleIncomingIntent(intent, restoring = false)
     }
 
     private fun handleIncomingIntent(
         intent: Intent?,
-        restoring: Boolean = false,
+        restoring: Boolean,
     ) {
-        handleZeroTrustCallbackIntent(intent)
         if (intent == null) return
-        val shortcut = ShortcutLaunch.from(intent.action, restoring, intent.flags) ?: return
-        // Android can retain the original task Intent outside this instance.
-        // Clear our copy and also ignore a restored task's original action.
-        intent.action = null
-        handleShortcut(shortcut)
+        handleZeroTrustCallbackIntent(intent)
+        AndroidShortcutController.dispatch(
+            intent.action,
+            intent.flags,
+            restoring,
+            openProfiles = {
+                intent.action = null
+                if (launchTargetReady) {
+                    engineMethodChannel?.invokeMethod("openAccounts", null)
+                } else {
+                    pendingLaunchTarget = "profiles"
+                }
+            },
+        ) { action ->
+            intent.action = null
+            connectionShortcutHandled = true
+            if (launchTargetReady) engineMethodChannel?.invokeMethod("connectionShortcutHandled", null)
+            // Leave the UI open for manual control if the system denies a start.
+            try {
+                ContextCompat.startForegroundService(
+                    this,
+                    Intent(this, VoidlineVpnService::class.java).setAction(action),
+                )
+            } catch (_: RuntimeException) {
+                // The explicit action must still suppress startup auto-connect.
+            }
+        }
     }
 
     private fun handleZeroTrustCallbackIntent(intent: Intent?) {
@@ -464,29 +486,6 @@ class MainActivity : FlutterFragmentActivity() {
         // Never retain the Access assertion on the Activity's launch Intent.
         intent.data = null
         zeroTrustCallbackSession.accept(callback.toString())
-    }
-
-    private fun handleShortcut(shortcut: ShortcutLaunch) {
-        when (shortcut) {
-            ShortcutLaunch.CONNECT, ShortcutLaunch.DISCONNECT -> {
-                connectionShortcutHandled = true
-                if (launchTargetReady) engineMethodChannel?.invokeMethod("connectionShortcutHandled", null)
-                ContextCompat.startForegroundService(
-                    this,
-                    Intent(this, VoidlineVpnService::class.java).setAction(shortcut.serviceAction),
-                )
-            }
-
-            ShortcutLaunch.PROFILES -> {
-                // Flutter pulls the initial target once. Later singleTop
-                // deliveries must reach the already mounted shell directly.
-                if (launchTargetReady) {
-                    engineMethodChannel?.invokeMethod("openAccounts", null)
-                } else {
-                    pendingLaunchTarget = "profiles"
-                }
-            }
-        }
     }
 
     private fun ensureEngineComponents() {
@@ -615,10 +614,7 @@ class MainActivity : FlutterFragmentActivity() {
         }
         AndroidShortcutController.sync(this)
         controlClient.updateLocale(catalogId)
-        android.service.quicksettings.TileService.requestListeningState(
-            this,
-            ComponentName(this, VoidlineTileService::class.java),
-        )
+        VoidlineTileService.requestRefresh(this)
         result.success(null)
     }
 

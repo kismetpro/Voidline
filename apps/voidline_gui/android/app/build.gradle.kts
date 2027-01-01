@@ -9,8 +9,9 @@ plugins {
 
 android {
     namespace = "io.github.kismetpro.voidline"
-    compileSdk = flutter.compileSdkVersion
-    ndkVersion = "29.0.14206865"
+    compileSdk = 37
+    buildToolsVersion = "37.0.0"
+    ndkVersion = "30.0.16248370"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -34,10 +35,9 @@ android {
         }
         applicationId =
             requestedApplicationId.ifEmpty { releaseApplicationId }
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = 26
-        targetSdk = flutter.targetSdkVersion
+        // Target 37 requires an explicit local network permission flow for LAN proxies.
+        targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
@@ -225,6 +225,9 @@ fun registerRustAndroidBuild(
         rootProject.file("../../../Cargo.toml"),
         rootProject.file("../../../Cargo.lock"),
         rootProject.file("../../../rust-toolchain.toml"),
+        rootProject.fileTree("../../../proto") {
+            include("**/*.proto")
+        },
         rootProject.fileTree("../../../crates") {
             include(
                 "**/*.rs",
@@ -235,6 +238,7 @@ fun registerRustAndroidBuild(
                 "**/*.cpp",
                 "**/*.h",
                 "**/*.hpp",
+                "**/*.ipp",
             )
         },
         rootProject.fileTree("../../../third_party/boring-sys-4.22.0"),
@@ -242,7 +246,10 @@ fun registerRustAndroidBuild(
         rootProject.fileTree("../../../third_party/smoltcp-0.14.0"),
         rootProject.fileTree("../../../third_party/quiche-0.30.2"),
         rootProject.fileTree("../../../third_party/x25519-dalek-2.0.1"),
-        rootProject.fileTree("../../../third_party/openvpn3-3.11.8"),
+        // Gradle decides whether to invoke Cargo before build.rs can see these files.
+        rootProject.fileTree("../../../third_party") {
+            include("openvpn3-*/**", "mbedtls-*/**", "asio-*/**", "lz4-*/**", "xxhash-*/**")
+        },
         rootProject.file("../../../tool/openvpn_sources.json"),
     )
     outputs.dir(file("src/main/jniLibs"))

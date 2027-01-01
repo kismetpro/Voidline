@@ -1,9 +1,32 @@
 # Voidline patch notes
 
-This directory contains the crates.io `boring-sys` 4.22.0 source published
-from upstream commit `467cb51c987fbb0041b2f31bd56b697a956e5cea`.
+The Rust bindings and build script track [boring-sys 4.23.0](https://github.com/cloudflare/boring/tree/4863197008dd44afeab561ed50e5bbfadb2a09dd/boring-sys).
+The directory retains the name of the original 4.22.0 import at
+`467cb51c987fbb0041b2f31bd56b697a956e5cea`. The [upstream changes](https://github.com/cloudflare/boring/compare/v4.22.0...v4.23.0)
+in this crate affect only `build/main.rs` and `src/lib.rs`. Both native
+source trees are unchanged upstream. The Android build inputs and local
+adapters below continue to use those trees.
+
+Keep the transport and quiche pins together. The standalone quiche tests
+use the published 4.23.0 crate with SHA-256
+`d1d221ab78f85a23cc863178400b346d6c8f63d7f0398923eb32fdd1d54554c7`.
 
 ## Build portability
+
+The workspace uses [bindgen 0.73.2](https://github.com/rust-lang/rust-bindgen/blob/v0.73.2/CHANGELOG.md#0732-2026-09-08)
+with runtime libclang loading. The build script writes directly into the
+bindings buffer and keeps Rust 1.77 as the generated code target. The
+standalone quiche tests follow the published boring-sys build dependencies.
+
+The local build script requires Rust 1.89 for [File::lock](https://doc.rust-lang.org/std/fs/struct.File.html#method.lock).
+It takes the output lock before replacing the native sources and retains
+it through CMake and binding generation. The file handle releases the lock
+on drop. This replaces fslock and its legacy Windows bindings.
+
+The source copy uses Rust filesystem APIs in place of fs_extra. Each build
+replaces its private tree, skips Git metadata, and rejects links or special
+files in the vendored source directories. External source overrides keep
+their existing behavior.
 
 Voidline changes the Android cross-compilation setup in `build/main.rs`.
 Upstream passes the API-unqualified Rust target (for example

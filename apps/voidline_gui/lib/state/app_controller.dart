@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:ui' show Locale;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/app_strings.dart';
@@ -579,6 +580,10 @@ class AppController extends ChangeNotifier {
       _exitCleanup != null ||
       busy ||
       snapshot.isTransitional ||
+      // The data plane can be down while the platform still owns routes,
+      // DNS or proxy settings. Keep the separate cleanup retry available.
+      snapshot.awaitingDisconnectCleanup ||
+      needsDisconnectCleanup ||
       snapshot.errorCode == 'WINDOWS_RECOVERY_BLOCKED' ||
       !networkSettings.supported ||
       networkSettings.unconfirmed ||
@@ -735,14 +740,6 @@ class AppController extends ChangeNotifier {
   bool get stoppingLocally => _localStopIntent == _connectionIntent;
   bool get restartQueued => stoppingLocally && _restartAfterStop;
 
-  bool get _cleanlyStopped =>
-      snapshot.phase == ConnectionPhase.disconnected &&
-      !snapshot.pendingCleanup &&
-      snapshot.errorCode == null &&
-      !snapshot.tunnelInterfacePresent &&
-      snapshot.killSwitchState != 'active' &&
-      snapshot.killSwitchState != 'error';
-
   // A tap during teardown changes the requested state immediately. Do not
   // submit a concurrent Start or hide failed DNS/route/descriptor cleanup.
   void _settleLocalStop() {
@@ -765,7 +762,7 @@ class AppController extends ChangeNotifier {
           !_disposed &&
           !_clearing &&
           _exitCleanup == null &&
-          _cleanlyStopped) {
+          snapshot.cleanlyStopped) {
         unawaited(_startConnection(retry: false));
       }
     });
@@ -783,7 +780,7 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void>? _exitCleanup;
-  final Set<Completer<void>> _pendingOperations = {};
+  final _pendingOperations = <Completer<void>, _ConnectionCommand?>{};
 
   /// Keep writes closed while Quit or an idle service repair drains work.
   bool get profileWritesAllowed =>
@@ -833,24 +830,30 @@ class AppController extends ChangeNotifier {
   bool startOnBoot = false;
   bool startOnBootBusy = false;
   Future<void>? _startOnBootWork;
-  int _loginStartupRevision = 0;
+  bool loginApprovalRequired = false;
+  int _loginRevision = 0;
   bool closeToTray = true;
   bool closeToTrayBusy = false;
   int _trayRevision = 0;
   bool trayAvailable = true;
   int activeTunnelHosts = 0;
   int _tunnelObservation = 0;
-  int? _lastTunnelStart;
+  int _lastTunnelStart = 0;
   bool get supportsTunnelHosting => _engine is TunnelHostClient;
   Future<Map<String, Object?>> tunnelHostCommand(
     Map<String, Object?> command, {
     String token = '',
     String apiToken = '',
   }) async {
-    if (!supportsTunnelHosting || _disposed || _clearing) {
+    final action = command['action'];
+    if (!supportsTunnelHosting ||
+        _disposed ||
+        _clearing ||
+        (action == 'start' &&
+            (_exitCleanup != null ||
+                updatePhase == UpdateOperationPhase.installing))) {
       throw const EngineException('TUNNEL_UNAVAILABLE', 'Cloudflare Tunnel');
     }
-    final action = command['action'];
     if (!const {'list', 'stop', 'stop_all'}.contains(action)) {
       if (_exitCleanup != null) {
         throw const EngineException('TUNNEL_BUSY', 'Disconnecting.');
@@ -861,8 +864,8 @@ class AppController extends ChangeNotifier {
     }
     final generation = _dataGeneration;
     final observation = ++_tunnelObservation;
-    // Start can be waiting on the vault or have lost its reply before the
-    // first active-count event. Only a later Stop All retires its approval.
+    // Start can reach the Engine before the count event or even lose its
+    // reply. Only a later successful Stop All retires this request.
     if (action == 'start') _lastTunnelStart = observation;
     final response = await (_engine as TunnelHostClient).tunnelHostCommand(
       command,
@@ -881,13 +884,30 @@ class AppController extends ChangeNotifier {
         'Cloudflare Tunnel',
       );
     }
-    if (action == 'stop_all' && (_lastTunnelStart ?? 0) < observation) {
-      _lastTunnelStart = null;
+    if (action == 'stop_all') {
+      if (response.containsKey('active') && response['active'] != 0) {
+        throw const EngineException('TUNNEL_BUSY', 'Cloudflare Tunnel');
+      }
+      if (_lastTunnelStart < observation) _lastTunnelStart = 0;
     }
     if (observation == _tunnelObservation) {
-      if (response['active'] case final int count) _onTunnelCount(count);
+      if (response['active'] case final int count) {
+        _onTunnelCount(count);
+      } else if (action == 'stop_all') {
+        _onTunnelCount(0);
+      }
     }
     return response;
+  }
+
+  Future<void> _stopTunnelHostsForExit() async {
+    if (!supportsTunnelHosting ||
+        (activeTunnelHosts == 0 && _lastTunnelStart == 0)) {
+      return;
+    }
+    // The Engine cancels pending starts and joins running brokers before
+    // replying. An idle VPN snapshot says nothing about those brokers.
+    await tunnelHostCommand({'action': 'stop_all'});
   }
 
   void _onTunnelCount(int count) {
@@ -1648,9 +1668,13 @@ class AppController extends ChangeNotifier {
     }
     try {
       final revision = _trayRevision;
+      final loginRevision = _loginRevision;
       final platformPreferences = await _engine.platformPreferences();
       if (_disposed || dataGeneration != _dataGeneration) return;
-      startOnBoot = platformPreferences.startOnBoot;
+      if (loginRevision == _loginRevision && !startOnBootBusy) {
+        startOnBoot = platformPreferences.startOnBoot;
+        loginApprovalRequired = platformPreferences.loginApprovalRequired;
+      }
       if (revision == _trayRevision) {
         trayAvailable = platformPreferences.trayAvailable;
         closeToTray = trayAvailable && platformPreferences.closeToTray;
@@ -2878,33 +2902,53 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> _disconnectForExit() async {
-    _connectionIntent++;
-    await _preferenceWrites;
-    await LinuxPreferencesStore.flushPending();
-    // Some accepted account writes (for example identity changes) run outside
-    // the settings queue. New operations are fenced while these settle.
-    await Future.wait(_pendingOperations.map((operation) => operation.future));
-    // Account and network edits share a queue above the Engine's RPC queue.
-    // Drain already queued edits before the final stop can overtake them.
-    await flushProfileWrites();
-    if (supportsTunnelHosting &&
-        (activeTunnelHosts > 0 || _lastTunnelStart != null)) {
-      await tunnelHostCommand({'action': 'stop_all'});
-    }
     final mac = defaultTargetPlatform == TargetPlatform.macOS;
     final asyncCleanup =
         defaultTargetPlatform == TargetPlatform.windows ||
         defaultTargetPlatform == TargetPlatform.linux;
-    // macOS may have a durable proxy rollback even with an idle snapshot.
-    // Do not launch a new sidecar just to close an idle Windows/Linux window.
-    if (!mac &&
-        snapshot.phase == ConnectionPhase.disconnected &&
-        !snapshot.pendingCleanup &&
-        _pendingConnection == null) {
-      return;
+    final joiningStop = asyncCleanup && stoppingLocally;
+    if (joiningStop) {
+      // Keep the pending Stop's intent valid so its receipt (including a
+      // cleanup failure) survives the drain. Quit supersedes a queued restart.
+      _restartAfterStop = false;
+    } else {
+      _connectionIntent++;
     }
+    // A dispatched Connect or Retry can be waiting for the very Stop that
+    // Quit needs to send. Keep draining identity and settings writes first.
+    final starts = <Future<void>>[];
+    final otherOperations = <Future<void>>[];
+    _pendingOperations.forEach((operation, command) {
+      if ((mac || asyncCleanup) &&
+          command != null &&
+          !command.stopping &&
+          command.dispatched &&
+          !command.acknowledged) {
+        starts.add(operation.future);
+      } else {
+        otherOperations.add(operation.future);
+      }
+    });
+    await _preferenceWrites;
+    await LinuxPreferencesStore.flushPending();
+    await Future.wait(otherOperations);
+    // Account and network edits share a queue above the Engine's RPC queue.
+    // Drain already queued edits before the final stop can overtake them.
+    await flushProfileWrites();
     try {
-      var reply = await _engine.disconnect();
+      await _stopTunnelHostsForExit();
+      // macOS may have a durable proxy rollback even with an idle snapshot.
+      // Do not launch a new sidecar just to close an idle Windows/Linux window.
+      if (!mac &&
+          starts.isEmpty &&
+          snapshot.cleanlyStopped &&
+          _pendingConnection == null) {
+        return;
+      }
+      var revision = _snapshotRevision;
+      final observeOnly =
+          joiningStop || (asyncCleanup && snapshot.awaitingDisconnectCleanup);
+      var reply = observeOnly ? snapshot : await _engine.disconnect();
       // On Windows/Linux the ordinary Stop receipt can mean the data plane
       // has stopped while restoration is still running. Only Quit waits for
       // that work, and it never replays the mutating Disconnect request.
@@ -2912,10 +2956,24 @@ class AppController extends ChangeNotifier {
         const limit = Duration(seconds: 15);
         const interval = Duration(milliseconds: 150);
         final deadline = Stopwatch()..start();
-        while (reply.awaitingDisconnectCleanup) {
-          snapshot = reply;
-          _notifyListeners();
+        while (reply.awaitingDisconnectCleanup ||
+            (reply.cleanlyStopped &&
+                revision != _snapshotRevision &&
+                !snapshot.cleanlyStopped)) {
+          // An event and the Stop receipt can arrive in either order. Never
+          // overwrite a cleanup failure with a pending or stale idle reply.
+          if (revision == _snapshotRevision) {
+            snapshot = reply;
+            _notifyListeners();
+          } else if (snapshot.phase == ConnectionPhase.error) {
+            reply = snapshot;
+            break;
+          }
           await Future<void>.delayed(interval);
+          if (snapshot.phase == ConnectionPhase.error) {
+            reply = snapshot;
+            break;
+          }
           final remaining = limit - deadline.elapsed;
           if (remaining <= Duration.zero) {
             throw const EngineException(
@@ -2923,15 +2981,28 @@ class AppController extends ChangeNotifier {
               'Cleanup timed out.',
             );
           }
+          revision = _snapshotRevision;
           reply = await _engine.snapshot().timeout(remaining);
+        }
+      }
+      if (starts.isNotEmpty && reply.cleanlyStopped) {
+        // A Stop receipt can race a Start on another IPC connection. Confirm
+        // with a fresh read after all superseded requests have settled.
+        await Future.wait(starts).timeout(const Duration(seconds: 10));
+        if (revision != _snapshotRevision &&
+            snapshot.phase == ConnectionPhase.error) {
+          reply = snapshot;
+        } else {
+          revision = _snapshotRevision;
+          reply = await _engine.snapshot().timeout(const Duration(seconds: 5));
+          if (revision != _snapshotRevision && !snapshot.cleanlyStopped) {
+            reply = snapshot;
+          }
         }
       }
       snapshot = reply;
       _notifyListeners();
-      if ((mac || asyncCleanup) &&
-          (reply.phase != ConnectionPhase.disconnected ||
-              reply.pendingCleanup ||
-              reply.errorCode != null)) {
+      if ((mac || asyncCleanup) && !reply.cleanlyStopped) {
         throw const EngineException(
           'DISCONNECT_CLEANUP_FAILED',
           'Disconnection cleanup has not completed. Retry Disconnect before quitting.',
@@ -3120,7 +3191,7 @@ class AppController extends ChangeNotifier {
       if (profileId == activeProfileId &&
           (snapshot.awaitingDisconnectCleanup ||
               needsDisconnectCleanup ||
-              (reconnect && !_cleanlyStopped))) {
+              (reconnect && !snapshot.cleanlyStopped))) {
         throw const EngineException(
           'DISCONNECT_CLEANUP_FAILED',
           'The previous connection has not stopped safely.',
@@ -3138,7 +3209,7 @@ class AppController extends ChangeNotifier {
             !_disposed &&
             intent == _connectionIntent &&
             profileId == activeProfileId &&
-            _cleanlyStopped;
+            snapshot.cleanlyStopped;
         if (shouldReconnect() && engineCapabilities == null) {
           await _refreshCapabilities();
         }
@@ -3197,7 +3268,7 @@ class AppController extends ChangeNotifier {
     if (_ConnectionCommand.sameState(previous, snapshot) ||
         (snapshot.phase != ConnectionPhase.error &&
             receipt.phase == ConnectionPhase.error) ||
-        (_cleanlyStopped && receipt.awaitingDisconnectCleanup)) {
+        (snapshot.cleanlyStopped && receipt.awaitingDisconnectCleanup)) {
       snapshot = receipt;
       _notifyListeners();
     }
@@ -3522,15 +3593,20 @@ class AppController extends ChangeNotifier {
         'Voidline could not disconnect safely before installing the update.',
       );
       if (intent != _connectionIntent) throw unsafe;
-      bool stopped(EngineSnapshot value) =>
-          value.phase == ConnectionPhase.disconnected && !value.pendingCleanup;
-      if (!stopped(snapshot) && !snapshot.awaitingDisconnectCleanup) {
+      if (supportsTunnelHosting) {
+        await _stopTunnelHostsForExit();
+        if (_disposed || generation != _updateOperationGeneration) return;
+        if (intent != _connectionIntent) throw unsafe;
+      }
+      if (!snapshot.cleanlyStopped && !snapshot.awaitingDisconnectCleanup) {
         final revision = _snapshotRevision;
         final reply = await _engine.disconnect();
         if (_disposed || generation != _updateOperationGeneration) return;
         if (intent != _connectionIntent) throw unsafe;
-        if (!reply.awaitingDisconnectCleanup && !stopped(reply)) throw unsafe;
-        if (_snapshotRevision == revision || !stopped(snapshot)) {
+        if (!reply.awaitingDisconnectCleanup && !reply.cleanlyStopped) {
+          throw unsafe;
+        }
+        if (_snapshotRevision == revision) {
           snapshot = reply;
           _notifyListeners();
         }
@@ -3545,7 +3621,7 @@ class AppController extends ChangeNotifier {
           await refreshSnapshot(silent: true).timeout(limit - wait.elapsed);
         }
       }
-      if (!stopped(snapshot) ||
+      if (!snapshot.cleanlyStopped ||
           wait.elapsed >= limit ||
           intent != _connectionIntent) {
         throw unsafe;
@@ -3560,7 +3636,9 @@ class AppController extends ChangeNotifier {
         _notifyListeners();
       }
       if (_disposed || generation != _updateOperationGeneration) return;
-      if (!stopped(live) || !stopped(snapshot) || intent != _connectionIntent) {
+      if (!live.cleanlyStopped ||
+          !snapshot.cleanlyStopped ||
+          intent != _connectionIntent) {
         throw unsafe;
       }
       handedOff = true;
@@ -3906,7 +3984,7 @@ class AppController extends ChangeNotifier {
           await _engine.clearAllData(confirmed: true);
           if (android) startOnBoot = false;
           activeTunnelHosts = 0;
-          _lastTunnelStart = null;
+          _lastTunnelStart = 0;
           final preferences =
               _preferences ?? await SharedPreferences.getInstance();
           if (!await preferences.clear()) {
@@ -4179,7 +4257,7 @@ class AppController extends ChangeNotifier {
   }) async {
     if (_exitCleanup != null || (_clearing && !allowDuringClear)) return false;
     final completion = Completer<void>();
-    _pendingOperations.add(completion);
+    _pendingOperations[completion] = connectionCommand;
     final generation = _dataGeneration;
     _activeOperations += 1;
     busy = true;
@@ -4613,37 +4691,38 @@ class AppController extends ChangeNotifier {
   Future<Uint8List?> getAppIcon(String packageName) =>
       _engine.getAppIcon(packageName);
 
-  // Desktop login items can change outside the app, including when the user
-  // approves an item in System Settings. Tray state has its own event stream.
-  Future<void> refreshLoginStartup() async {
-    if (!initialized || !profileWritesAllowed || startOnBootBusy) return;
+  /// System settings can change login registration while Voidline is inactive.
+  /// A late read must never undo a newer toggle or a later foreground read.
+  Future<void> refreshDesktopLoginItem() async {
+    if (!initialized || _disposed || _clearing || startOnBootBusy) return;
+    final revision = ++_loginRevision;
     final generation = _dataGeneration;
-    final revision = ++_loginStartupRevision;
-    final PlatformPreferences preferences;
     try {
-      preferences = await _engine.platformPreferences();
+      final prefs = await _engine.platformPreferences();
+      if (_disposed ||
+          generation != _dataGeneration ||
+          revision != _loginRevision) {
+        return;
+      }
+      if (startOnBoot == prefs.startOnBoot &&
+          loginApprovalRequired == prefs.loginApprovalRequired) {
+        return;
+      }
+      startOnBoot = prefs.startOnBoot;
+      loginApprovalRequired = prefs.loginApprovalRequired;
+      _notifyListeners();
     } on Object {
-      // Keep the last confirmed setting if the native host is unavailable.
-      return;
+      // Preserve the last confirmed state on a transient shell read failure.
     }
-    if (_disposed ||
-        generation != _dataGeneration ||
-        revision != _loginStartupRevision ||
-        preferences.startOnBoot == startOnBoot) {
-      return;
-    }
-    startOnBoot = preferences.startOnBoot;
-    if (startOnBoot && lastError == strings.get('macos_login_approval')) {
-      lastError = null;
-    }
-    _notifyListeners();
   }
 
   Future<void> setStartOnBoot(bool value) {
-    if (_disposed || _clearing || startOnBootBusy || value == startOnBoot) {
+    // A pending macOS item is registered even though it cannot launch yet.
+    if (_disposed || _clearing || startOnBootBusy ||
+        (value == startOnBoot && !loginApprovalRequired)) {
       return Future<void>.value();
     }
-    _loginStartupRevision++;
+    _loginRevision++;
     return _startOnBootWork = _saveStartOnBoot(value);
   }
 
@@ -4653,8 +4732,19 @@ class AppController extends ChangeNotifier {
     try {
       await _engine.setStartOnBoot(value);
       startOnBoot = value;
+      loginApprovalRequired = false;
     } on Object catch (error) {
-      lastError = userFacingError(strings, error);
+      final code = switch (error) {
+        PlatformException() => error.code,
+        EngineException() => error.code,
+        _ => null,
+      };
+      if (code == 'MACOS_LOGIN_APPROVAL_REQUIRED') {
+        startOnBoot = false;
+        loginApprovalRequired = true;
+      } else {
+        lastError = userFacingError(strings, error);
+      }
     } finally {
       startOnBootBusy = false;
       if (!_disposed) _notifyListeners();

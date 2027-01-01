@@ -50,12 +50,23 @@ struct Api {
   template<class T> bool Symbol(T& target,const char* name) {
     target = reinterpret_cast<T>(dlsym(library,name)); return target != nullptr;
   }
-  bool Load() {
+  bool Load(void* (*open_library)(const char*, int) = dlopen) {
     if (library) return true;
-    for (const char* name : {"libwebkit2gtk-4.1.so.0","libwebkit2gtk-4.0.so.37"}) {
-      library=dlopen(name,RTLD_NOW|RTLD_LOCAL);
-      if (!library) continue;
-      if (Symbol(context_new,"webkit_web_context_new_ephemeral") &&
+    // GTK 3's WebKitGTK 4.1 needs libsoup 3. Mixing it with an already
+    // loaded libsoup 2 can abort the process, so probe without loading it.
+    if (void* legacy = open_library("libsoup-2.4.so.1", RTLD_NOLOAD | RTLD_LAZY | RTLD_LOCAL)) {
+      dlclose(legacy);
+      return false;
+    }
+    library = open_library("libwebkit2gtk-4.1.so.0", RTLD_NOW | RTLD_LOCAL);
+    if (!library) return false;
+    if (Bind()) return true;
+    dlclose(library);
+    *this = Api{};
+    return false;
+  }
+  bool Bind() {
+    return Symbol(context_new,"webkit_web_context_new_ephemeral") &&
           Symbol(manager_new,"webkit_user_content_manager_new") &&
           Symbol(network_error,"webkit_network_error_quark") && Symbol(policy_error,"webkit_policy_error_quark") &&
           Symbol(script_new,"webkit_user_script_new") &&
@@ -71,10 +82,7 @@ struct Api {
           Symbol(main_resource,"webkit_response_policy_decision_is_main_frame_main_resource") &&
           Symbol(deny,"webkit_permission_request_deny") && Symbol(download_cancel,"webkit_download_cancel") &&
           Symbol(js_value,"webkit_javascript_result_get_js_value") &&
-          Symbol(is_string,"jsc_value_is_string") && Symbol(to_string,"jsc_value_to_string")) return true;
-      dlclose(library); library=nullptr;
-    }
-    return false;
+          Symbol(is_string,"jsc_value_is_string") && Symbol(to_string,"jsc_value_to_string");
   }
 };
 Api api;
@@ -159,10 +167,7 @@ bool ResourceTransportError(const GError* error) {
     // WebKitNetworkError transport / failed, plus WebCore's request timeout.
     return error->code==300 || error->code==399 || error->code==-1001;
   }
-  // WebKitGTK 4.0 can use libsoup 2 transport status codes. HTTP statuses,
-  // cancellation, malformed HTTP, redirect errors and unknown domains stay out.
-  return error->domain==g_quark_from_static_string("soup-http-error-quark") &&
-    error->code>=2 && error->code<=7;
+  return false;
 }
 void ResourceFailed(void*,GError* error,gpointer data) {
   auto* s=static_cast<Session*>(data);

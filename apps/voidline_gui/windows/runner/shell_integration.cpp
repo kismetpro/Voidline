@@ -19,6 +19,8 @@ constexpr wchar_t kAppId[] = L"io.github.kismetpro.voidline";
 constexpr wchar_t kRunKey[] =
     L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 constexpr wchar_t kRunValue[] = L"Voidline";
+// The Run key limit applies to the entire command, including quotes and flags.
+constexpr size_t kMaxRunCommand = 260;
 constexpr DWORD kMaxLinkBytes = 64 * 1024;
 
 class FileHandle {
@@ -48,6 +50,7 @@ ItemResult FromState(EntryState state, bool startup, bool keep = false) {
       return {keep ? ItemStatus::kKept
                    : startup ? ItemStatus::kEnabled : ItemStatus::kPresent,
               true};
+    case EntryState::kOversizedStartup:
     case EntryState::kAbsent:
       return {keep ? ItemStatus::kKept
                    : startup ? ItemStatus::kDisabled : ItemStatus::kAbsent,
@@ -134,7 +137,7 @@ bool OriginalUserContext() {
          !::IsWellKnownSid(user->User.Sid, WinNetworkServiceSid);
 }
 
-EntryState ReadStartup(const std::wstring& executable, bool removing = false) {
+EntryState ReadStartup(const std::wstring& executable) {
   wchar_t command[32768]{};
   DWORD size = sizeof(command);
   const LSTATUS result = ::RegGetValueW(
@@ -153,19 +156,11 @@ EntryState ReadStartup(const std::wstring& executable, bool removing = false) {
       std::find(command, command + count - 1, L'\0') != command + count - 1) {
     return EntryState::kForeign;
   }
-  if (!StartupCommandOwned(std::wstring(command, count - 1), executable)) {
-    return EntryState::kForeign;
-  }
-  // A previous version could save an unusably long command. It is still
-  // ours for cleanup, but it cannot confirm a working login preference.
-  if (!removing && count - 1 > detail::kMaxRunCommandLength) {
-    return EntryState::kAbsent;
-  }
-  return EntryState::kOwned;
+  return detail::ClassifyStartup(std::wstring(command, count - 1), executable);
 }
 
 ItemResult WriteStartup(const std::wstring& executable, bool enabled) {
-  const EntryState state = ReadStartup(executable, !enabled);
+  const EntryState state = ReadStartup(executable);
   if (state == EntryState::kError) return {ItemStatus::kError, std::nullopt};
   if (state == EntryState::kForeign) {
     return {enabled ? ItemStatus::kConflict : ItemStatus::kKept, std::nullopt};
@@ -176,7 +171,7 @@ ItemResult WriteStartup(const std::wstring& executable, bool enabled) {
   if (!enabled && state == EntryState::kAbsent) {
     return {ItemStatus::kUnchanged, false};
   }
-  const auto command = enabled ? detail::LoginCommand(executable) : std::nullopt;
+  const auto command = enabled ? detail::StartupCommand(executable) : std::nullopt;
   if (enabled && !command) return {ItemStatus::kError, std::nullopt};
   HKEY key = nullptr;
   LSTATUS result = enabled
@@ -187,7 +182,7 @@ ItemResult WriteStartup(const std::wstring& executable, bool enabled) {
     return {ItemStatus::kUnchanged, false};
   }
   if (result != ERROR_SUCCESS) return {ItemStatus::kError, std::nullopt};
-  if (command) {
+  if (enabled) {
     result = ::RegSetValueExW(
         key, kRunValue, 0, REG_SZ,
         reinterpret_cast<const BYTE*>(command->c_str()),
@@ -410,6 +405,21 @@ bool SameExecutable(const std::wstring& left, const std::wstring& right) {
                              long_right->c_str(), -1, TRUE) == CSTR_EQUAL;
 }
 
+std::optional<std::wstring> detail::StartupCommand(const std::wstring& executable) {
+  if (!NormalizeAbsolutePath(executable)) return std::nullopt;
+  std::wstring command = L"\"" + executable + L"\" --background";
+  if (command.size() > kMaxRunCommand) return std::nullopt;
+  return command;
+}
+
+EntryState detail::ClassifyStartup(const std::wstring& command,
+                                   const std::wstring& executable) {
+  if (!StartupCommandOwned(command, executable)) return EntryState::kForeign;
+  // Keep ownership so disabling or uninstalling can remove a legacy entry.
+  return command.size() > kMaxRunCommand ? EntryState::kOversizedStartup
+                                         : EntryState::kOwned;
+}
+
 bool StartupCommandOwned(const std::wstring& command,
                          const std::wstring& executable) {
   if (command.empty() || command.front() != L'"') return false;
@@ -503,12 +513,6 @@ CommandResult ExecuteCommand(const Command& command, Platform& platform) {
 }
 
 namespace detail {
-
-std::optional<std::wstring> LoginCommand(const std::wstring& executable) {
-  const std::wstring command = L"\"" + executable + L"\" --background";
-  if (command.size() > kMaxRunCommandLength) return std::nullopt;
-  return command;
-}
 
 CommandResult ExecuteCommandWithComState(const Command& command, Platform& platform,
                                         bool com_available) {

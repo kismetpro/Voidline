@@ -529,7 +529,7 @@ def spdx_inventory(manifest: dict) -> dict:
         "documentNamespace": f"https://spdx.org/spdxdocs/voidline-development-{seed}",
         "creationInfo": {
             "creators": ["Tool: voidline-macos-package"],
-            "created": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "created": datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         },
         "documentComment": "Development file inventory. Dependency/license review is incomplete.",
         "files": [

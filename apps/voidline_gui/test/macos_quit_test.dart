@@ -29,6 +29,29 @@ class _CleanupEngine extends FakeEngineClient {
   }
 }
 
+class _HostingEngine extends _CleanupEngine implements TunnelHostClient {
+  final start = Completer<Map<String, Object?>>();
+  final stops = <Completer<Map<String, Object?>>>[];
+
+  @override
+  Future<Map<String, Object?>> tunnelHostCommand(
+    Map<String, Object?> command, {
+    String token = '',
+    String apiToken = '',
+  }) {
+    switch (command['action']) {
+      case 'start':
+        return start.future;
+      case 'stop_all':
+        final stop = Completer<Map<String, Object?>>();
+        stops.add(stop);
+        return stop.future;
+      default:
+        throw StateError('Unexpected host command');
+    }
+  }
+}
+
 class _QueuedWritesEngine extends _CleanupEngine {
   final renames = <Completer<void>>[];
   final operations = <String>[];
@@ -65,27 +88,6 @@ class _IdentityWriteEngine extends _CleanupEngine {
   @override
   Future<void> updateLicenseKey(String profileId, String licenseKey) =>
       saved.future;
-}
-
-class _HostingEngine extends FakeEngineClient implements TunnelHostClient {
-  final started = Completer<Map<String, Object?>>();
-  final stopped = Completer<Map<String, Object?>>();
-  final actions = <String>[];
-
-  @override
-  Future<Map<String, Object?>> tunnelHostCommand(
-    Map<String, Object?> command, {
-    String token = '',
-    String apiToken = '',
-  }) {
-    final action = command['action']! as String;
-    actions.add(action);
-    return switch (action) {
-      'start' => started.future,
-      'stop_all' => stopped.future,
-      _ => throw StateError(action),
-    };
-  }
 }
 
 class _QuitSceneEngine extends SceneEngine {
@@ -480,7 +482,7 @@ void main() {
   });
 
   testWidgets(
-    'Quit stops a pending host before its count arrives and blocks late starts',
+    'Quit stops an unreported host start before acknowledging idle VPN',
     (tester) async {
       final engine = _HostingEngine();
       final app = AppController(engine);
@@ -490,31 +492,242 @@ void main() {
       addTearDown(bridge.dispose);
       final starting = app.tunnelHostCommand({'action': 'start'});
       expect(app.activeTunnelHosts, 0);
-      var acknowledged = false;
-      final quit = _requestQuit(tester).then((reply) {
-        acknowledged = true;
-        return reply;
-      });
+      final quit = _requestQuit(tester);
       await tester.pump();
-      expect(engine.actions, ['start', 'stop_all']);
+      expect(engine.stops, hasLength(1));
       expect(app.nativeNetworkActionsAllowed, isFalse);
       await expectLater(
         app.tunnelHostCommand({'action': 'start'}),
         throwsA(isA<EngineException>()),
       );
-      expect(engine.actions, ['start', 'stop_all']);
-      engine.started.complete({});
-      await starting;
-      expect(acknowledged, isFalse);
-      engine.stopped.complete({});
-      await tester.pump();
+      engine.stops.single.complete({});
       expect(await quit, {'cleanup_complete': true});
+      engine.start.complete({'active': 1});
+      await starting;
+      expect(app.activeTunnelHosts, 0);
+      await app.disconnectForExit();
+      expect(engine.stops, hasLength(1));
+      expect(engine.attempts, isEmpty);
     },
-    variant: const TargetPlatformVariant({
-      TargetPlatform.linux,
-      TargetPlatform.windows,
-      TargetPlatform.macOS,
-    }),
+    variant: asyncCleanupPlatforms,
+  );
+
+  testWidgets(
+    'a failed Stop All keeps Quit retryable after a lost host Start reply',
+    (tester) async {
+      final engine = _HostingEngine();
+      final app = AppController(engine);
+      addTearDown(app.dispose);
+      await app.initialize();
+      final start = expectLater(
+        app.tunnelHostCommand({'action': 'start'}),
+        throwsA(isA<EngineException>()),
+      );
+      engine.start.completeError(const EngineException('TIMEOUT', 'lost'));
+      await start;
+      final denied = expectLater(
+        app.disconnectForExit(),
+        throwsA(isA<EngineException>()),
+      );
+      await tester.pump();
+      engine.stops.single.complete({'error': 'TUNNEL_BUSY'});
+      await denied;
+      expect(app.nativeNetworkActionsAllowed, isTrue);
+      final retry = app.disconnectForExit();
+      await tester.pump();
+      expect(engine.stops, hasLength(2));
+      engine.stops.last.complete({});
+      await retry;
+    },
+    variant: asyncCleanupPlatforms,
+  );
+
+  const desktopPlatforms = TargetPlatformVariant({
+    TargetPlatform.windows,
+    TargetPlatform.linux,
+    TargetPlatform.macOS,
+  });
+
+  for (final retry in [false, true]) {
+    final action = retry ? 'retry' : 'connect';
+    testWidgets(
+      'Quit sends Stop before waiting for a pending $action',
+      (tester) async {
+        final pending = Completer<EngineSnapshot>();
+        final engine = _CleanupEngine()..pendingConnect = pending;
+        final app = AppController(engine);
+        addTearDown(app.dispose);
+        await app.initialize();
+        final starting = retry ? app.retry() : app.connectOrDisconnect();
+        await tester.pump();
+        expect(engine.calls, contains(action));
+        final quit = app.disconnectForExit();
+        await tester.pump();
+        expect(engine.attempts, hasLength(1));
+        engine.attempts.single.complete(const EngineSnapshot());
+        await tester.pump();
+        expect(app.nativeNetworkActionsAllowed, isFalse);
+        const connected = EngineSnapshot(phase: ConnectionPhase.connected);
+        pending.complete(connected);
+        await starting;
+        await quit;
+        expect(app.snapshot.cleanlyStopped, isTrue);
+        expect(engine.attempts, hasLength(1));
+      },
+      variant: desktopPlatforms,
+    );
+  }
+
+  testWidgets(
+    'Quit rejects a live connection observed after Stop overtook Start',
+    (tester) async {
+      final pending = Completer<EngineSnapshot>();
+      final engine = _CleanupEngine()..pendingConnect = pending;
+      final app = AppController(engine);
+      addTearDown(app.dispose);
+      await app.initialize();
+      final starting = app.connectOrDisconnect();
+      await tester.pump();
+      final denied = expectLater(
+        app.disconnectForExit(),
+        throwsA(isA<EngineException>()),
+      );
+      await tester.pump();
+      engine.attempts.single.complete(const EngineSnapshot());
+      await tester.pump();
+      engine.current = const EngineSnapshot(phase: ConnectionPhase.connected);
+      pending.complete(engine.current);
+      await starting;
+      await denied;
+      expect(app.snapshot.isConnected, isTrue);
+      expect(engine.attempts, hasLength(1));
+    },
+    variant: desktopPlatforms,
+  );
+
+  testWidgets(
+    'Quit joins an in-flight Stop and cancels its queued restart',
+    (tester) async {
+      final engine = _CleanupEngine()
+        ..current = const EngineSnapshot(phase: ConnectionPhase.connected);
+      final app = AppController(engine);
+      addTearDown(app.dispose);
+      await app.initialize();
+      final stop = app.disconnect();
+      await app.connectOrDisconnect();
+      expect(app.restartQueued, isTrue);
+      final quit = app.disconnectForExit();
+      expect(app.restartQueued, isFalse);
+      engine.attempts.single.complete(
+        const EngineSnapshot(pendingCleanup: true),
+      );
+      await stop;
+      await tester.pump();
+      expect(engine.attempts, hasLength(1));
+      expect(app.snapshot.pendingCleanup, isTrue);
+      engine.current = const EngineSnapshot();
+      await tester.pump(const Duration(milliseconds: 150));
+      await quit;
+      expect(app.snapshot.cleanlyStopped, isTrue);
+      expect(engine.calls, isNot(contains('connect')));
+    },
+    variant: asyncCleanupPlatforms,
+  );
+
+  testWidgets(
+    'Quit preserves a failed Stop until the user explicitly retries',
+    (tester) async {
+      final engine = _CleanupEngine()
+        ..current = const EngineSnapshot(phase: ConnectionPhase.connected);
+      final app = AppController(engine);
+      addTearDown(app.dispose);
+      await app.initialize();
+      final stop = app.disconnect();
+      final denied = expectLater(
+        app.disconnectForExit(),
+        throwsA(isA<EngineException>()),
+      );
+      engine.attempts.single.complete(
+        const EngineSnapshot(
+          phase: ConnectionPhase.error,
+          errorCode: 'DISCONNECT_CLEANUP_FAILED',
+        ),
+      );
+      await stop;
+      await tester.pump();
+      expect(engine.attempts, hasLength(1));
+      await denied;
+      expect(app.needsDisconnectCleanup, isTrue);
+      final retry = app.disconnectForExit();
+      await tester.pump();
+      expect(engine.attempts, hasLength(2));
+      engine.attempts.last.complete(const EngineSnapshot());
+      await retry;
+    },
+    variant: asyncCleanupPlatforms,
+  );
+
+  testWidgets(
+    'Quit retries idle receipts that still report TUN or protection',
+    (tester) async {
+      final engine = _CleanupEngine()
+        ..current = const EngineSnapshot(tunnelInterfacePresent: true);
+      final app = AppController(engine);
+      addTearDown(app.dispose);
+      await app.initialize();
+      for (final retained in const [
+        EngineSnapshot(tunnelInterfacePresent: true),
+        EngineSnapshot(killSwitchState: 'active'),
+        EngineSnapshot(killSwitchState: 'error'),
+        EngineSnapshot(errorCode: 'DISCONNECT_CLEANUP_FAILED'),
+      ]) {
+        final denied = expectLater(
+          app.disconnectForExit(),
+          throwsA(isA<EngineException>()),
+        );
+        await tester.pump();
+        engine.attempts.last.complete(retained);
+        await denied;
+        expect(app.snapshot, retained);
+      }
+      final retry = app.disconnectForExit();
+      await tester.pump();
+      expect(engine.attempts, hasLength(5));
+      engine.attempts.last.complete(
+        const EngineSnapshot(killSwitchState: 'inactive'),
+      );
+      await retry;
+      await app.disconnectForExit();
+      expect(engine.attempts, hasLength(5));
+    },
+    variant: asyncCleanupPlatforms,
+  );
+
+  testWidgets(
+    'a delayed idle Stop reply cannot erase a newer cleanup failure',
+    (tester) async {
+      final engine = _CleanupEngine()
+        ..current = const EngineSnapshot(phase: ConnectionPhase.connected);
+      final app = AppController(engine);
+      addTearDown(app.dispose);
+      await app.initialize();
+      final denied = expectLater(
+        app.disconnectForExit(),
+        throwsA(isA<EngineException>()),
+      );
+      await tester.pump();
+      app.snapshot = const EngineSnapshot(
+        phase: ConnectionPhase.error,
+        errorCode: 'DISCONNECT_CLEANUP_FAILED',
+        killSwitchState: 'active',
+      );
+      engine.attempts.single.complete(const EngineSnapshot());
+      await denied;
+      expect(app.needsDisconnectCleanup, isTrue);
+      expect(app.snapshot.killSwitchState, 'active');
+      expect(engine.attempts, hasLength(1));
+    },
+    variant: asyncCleanupPlatforms,
   );
 
   testWidgets(

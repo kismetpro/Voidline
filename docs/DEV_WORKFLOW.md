@@ -44,8 +44,10 @@ git push --set-upstream origin HEAD
 | --- | --- |
 | 每次批次推送 | Dev 按推送差异选择任务。检查仓库策略、工作流、脚本及改动文件。不同推送独立运行，保留各次结果。 |
 | Rust | 格式、Clippy、工作区测试、Linux 调试程序与编译耗时报告。 |
-| Flutter | 分析、四组组件测试、Linux 截图对比、预览截图与调试包。Windows 原生目录变动时增加 Windows 截图对比。 |
+| Rust 独立测试 | 修改 quiche、smoltcp 或 netstack 的源码、清单或锁文件时，Dev 另用已提交的锁执行对应测试。smoltcp、paste 或 humantime 兼容层变动也会触发 netstack 测试。 |
+| Flutter | 分析、四组组件测试、Linux 截图对比、预览截图与调试包。Windows 原生代码或共享依赖变动时，分别用主锁对比 Windows 截图、用 Windows 专用锁编译调试版并运行桌面集成测试。 |
 | Android | 宿主单元测试和静态检查与 ARM64 调试 APK 并行运行。Rust JNI 改动也会触发 Rust 任务。 |
+| macOS | 修改原生客户端、维护工具或 Swift 测试时，在 macOS 26 的 ARM64 和 Intel 主机上验证托盘、窗口恢复、网络状态转换和更新回滚。测试只用临时文件和内存数据。 |
 | 同仓库正式批次 PR | Dev、PR Check、CodeQL 和 [Batch regression](../.github/workflows/batch.yml)。后者复用 CI（含 Linux 打包和 macOS DMG 验证）及 Windows、Android Build，汇总到 `Batch / gate`。 |
 
 按每次 push 的最终 SHA 记录运行。一次推送包含多个提交时，中间提交可能没有单独的运行。
@@ -216,17 +218,117 @@ bash tool/cloud.sh dev update_goldens=true
 ```
 
 Use `upgrade_dependencies=true` to refresh compatible versions under the current
-manifest constraints. Dev verifies local Cargo patches and resolves the primary
-and Windows Flutter locks in separate jobs using their pinned SDKs. The Cargo
-log lists newer versions outside the resolved set and the manifest requirements
-of packages that depend on RSA, boring-sys, derive-deftly or generic-array.
+manifest constraints. Dev resolves five Cargo locks and both Flutter locks
+independently. Batch pushes that change a Cargo root manifest also prepare
+its own candidate. Changes to `tool/check_cargo_upgrade.py` exercise all five
+Cargo upgrades. The PR checks always use the committed locks.
+
+On batch pushes, `Test committed lock` checks each affected standalone
+manifest with `cargo metadata --locked` and runs the same suite as CI.
+It runs independently of candidate generation so a newer resolution cannot
+hide a stale or incompatible checked-in lock.
+
+Dev checks the path patches in each graph, including the netstack's local
+smoltcp dependency. The workspace candidate must compile and pass the core
+library tests. Each standalone candidate runs the same suite as CI, including
+quiche's optional qlog tests. The local boring-sys suite builds with
+`pq-experimental` and creates a TLS context without network access.
+The application SBOM uses the workspace lock. The OSV tooling scan requires
+a package inventory for each standalone lock and evaluates those packages
+independently of the application's Cargo feature selection.
+
+The Cargo log lists newer versions outside the resolved set and the manifest requirements
+of packages that depend on RSA, boring-sys, derive-deftly, generic-array,
+paste or humantime.
 It queries published transport crates from the runner's temporary directory
 so Cargo can report current releases independently of the workspace lock.
-Each Flutter job runs
+Each Flutter job uses its pinned SDK and runs
 `pub outdated` with its own SDK and lockfile to distinguish resolvable versions
 from the latest published releases. Each changed
-lockfile produces a reviewable patch in `dependencies-cargo`, `dependencies-flutter`
-or `dependencies-windows`. Check the run's source SHA before applying each patch.
+lockfile produces a reviewable patch in `dependencies-cargo`, `dependencies-quiche`,
+`dependencies-smoltcp`, `dependencies-netstack`, `dependencies-boring-sys`, `dependencies-flutter` or
+`dependencies-windows`. Check the run's source SHA before applying each patch.
+
+#### Arti and the outstanding RSA advisory
+
+The workspace still locks `rsa 0.9.10`, which is affected by
+[RUSTSEC-2023-0071](https://rustsec.org/advisories/RUSTSEC-2023-0071.html).
+The advisory covers a timing side channel in private-key operations. The
+lock alone cannot establish whether those operations are reachable.
+Turning off Tor warmup leaves the dependency in the application.
+
+[tor-llcrypto 0.49.0](https://docs.rs/crate/tor-llcrypto/0.49.0/source/Cargo.toml)
+and [tor-key-forge 0.49.0](https://docs.rs/crate/tor-key-forge/0.49.0/source/Cargo.toml)
+require `rsa ^0.9.10`. The optional RSA dependency of
+[ssh-key-fork-arti 0.6.7](https://docs.rs/crate/ssh-key-fork-arti/0.6.7/source/Cargo.toml)
+requires `^0.9`. None accepts the first patched stable release, `0.10.0`.
+The Cargo checks report the remaining consumers and reject new uses of the
+affected release. The OSV scan still includes the advisory.
+
+When the upstream requirements change, update the Arti pins together in
+the [transport manifest](../crates/voidline-transport/Cargo.toml) and review
+the resolved lock. Check for remaining older copies even if a patched
+version appears. Remove the legacy consumer list once the last copy is gone.
+
+#### Android toolchain candidates
+
+The manual Dev task `upgrade_dependencies=true` also evaluates two Android
+upgrades in separate checkouts. Both generate the wrapper with the verified
+[Gradle 9.9.4 distribution](https://gradle.org/release-checksums/#9.9.4)
+and check the wrapper JAR against its own published digest.
+`dependencies-android-gradle` keeps the current Android Gradle plugin.
+`dependencies-android-gradle-agp` also tries AGP 9.5.3. These versions exceed
+the [fully supported range for Kotlin 2.5.0](https://kotlinlang.org/docs/gradle-configure-project.html#gradle).
+Choose at most one patch. Each includes its generated locks and verification
+metadata alongside the wrapper and plugin changes. Check the new checksums
+against the publishers before committing. Existing checksums and the
+verification policy must remain intact. Strict host checks and an all-ABI
+debug build precede each candidate upload. Run the full Android regression
+before accepting a toolchain change.
+
+`update_android_lock=true` refreshes only the checked-in toolchain and
+retains the separate lock and metadata artifacts for diagnosis. Selecting
+both maintenance inputs keeps these outputs separate from the two upgrades.
+Push and PR builds use the checked-in Gradle files.
+
+#### Windows Flutter candidates
+
+The Dev Windows matrix uses the primary SDK and Pub lock for reviewed images.
+The second job selects the Windows recipe's framework and lock, checks the
+framework's engine revision, then builds a debug GUI and runs the offline
+shell and Proton policy fixtures. It uses the stock SDK. The full Windows build separately
+checks the patched DLL and both target architectures.
+
+While the Windows engine uses Flutter 3.44.7, Dev also prepares a separate
+`dependencies-windows-flutter` patch for 3.50.4. A batch push that changes
+the preparation script, candidate patches, shared timer test patch or primary
+Pub lock selects this job. It checks the new engine sources against the
+reviewed timer fixture, applies the proposed diff in the runner checkout and
+compiles the Windows GUI with the stock SDK. Review the engine recipe, Windows
+Pub lock and all three Windows workflow pins together. The patch supersedes
+the old SDK's `dependencies-windows` patch. Shipping the new engine still
+requires trusted x64 and ARM64 builds and verification of the staged DLLs
+as described in [Windows engine integration](FLUTTER_WINDOWS_TIMER.md#windows-engine-integration).
+
+#### Rust compatibility dependencies
+
+The workspace and standalone netstack use [local compatibility exports](../crates/paste-compat/src/lib.rs)
+for crates that still import `paste`. [Pastey 0.2.4](https://crates.io/crates/pastey/0.2.4)
+provides the macros and is listed in [RUSTSEC-2024-0436](https://rustsec.org/advisories/RUSTSEC-2024-0436.html).
+Changes under `crates/paste-compat/` select both upgrade jobs. The tooling
+tests and upgrade checks reject any registry copy of `paste` and verify
+the pastey checksum in both locks. Remove each patch once that graph no
+longer requires the old imports.
+
+The [Jiff adapter](../crates/humantime-compat/src/lib.rs) supplies only the
+time APIs used by Arti 0.49, humantime-serde and console-subscriber. It
+replaces the [unmaintained humantime release](https://rustsec.org/advisories/RUSTSEC-2026-0542.html).
+It reads legacy fixed-length months, years and UTC dates. Durations can
+serialize as hours even when the original value used days. The Arti
+configuration round-trip test requires no client or network. Recheck these
+APIs when updating the consumers and remove the patch once they migrate.
+
+#### Release preparation and retained artifacts
 
 Run `prepare_patch_release=true` on the reviewed dependency baseline. The
 `workspace-version` artifact contains a patch for Cargo.toml and Cargo.lock
@@ -239,7 +341,10 @@ run produces no patch. Dev keeps debug artifacts for three days and maintenance
 artifacts for seven days. Signed releases use a separate workflow and do not
 consume development build caches.
 
+macOS jobs use `macos-26` and `macos-26-intel` by default. The deployment
+target remains macOS 13. CI records the native architecture, Xcode, SDK
+and Swift versions before exercising the Swift fixtures on each host.
 If GitHub cancels the ARM64 DMG fixture and connector jobs before assigning a
-runner, a maintainer can set the repository Actions variable `CI_MACOS_ARM64` to
-`macos-26` for a subsequent run. Remove it to return to `macos-15`. This changes
-the hosted image and leaves the runner quota, signing and golden baselines intact.
+runner, a maintainer can set the repository Actions variable `CI_MACOS_ARM64`
+to `macos-15` for those two jobs. Remove it to restore the default. Release
+jobs always use the specified macOS 26 images.

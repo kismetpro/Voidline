@@ -20,16 +20,35 @@ public example/test fixtures are retained. See [COPYING](COPYING) (BSD-2-Clause)
   patch also changes the shared path/recovery outcome and adds
   `src/path_pto_tests.rs`; the upstream BBRv2, Reno and CUBIC algorithm files
   remain unchanged relative to 0.30.2.
-- The root `[patch.crates-io]` selects this directory. Both lockfiles retain
-  Boring 4.22.0. The independent test lock updates `qlog` to 0.18.3.
+- The root `[patch.crates-io]` selects this directory. The normalized manifest
+  pins `boring` and `boring-sys` to 4.23.0 so refreshing the independent test
+  lock cannot switch to a different TLS API. Upgrade both pins with the
+  transport and the workspace's Android build patch. The standalone tests
+  use the registry build of this version and `qlog` 0.18.3. The optional
+  `serde_json` dependency shares the workspace minimum of 1.0.158. The
+  standalone lock includes `foldhash` for qlog's ordered JSON maps.
   The vendored crate is excluded from workspace formatting and membership to
   preserve upstream source formatting.
-- The normalized manifest requires `libc >=0.2.191,<0.3`, retaining the existing
-  workspace resolution and patched `rustix` 1.1.6. Upstream's temporary
+- The standalone tests use [rstest 0.29.1](https://crates.io/crates/rstest/0.29.1)
+  with synchronous cases and the standard crate name. The normalized manifest
+  disables async timeouts and crate lookup to avoid pulling in futures and
+  proc-macro-crate for those tests.
+- The standalone tests use the same `url` 2.5.9 and `idna` 1.1.0 as the workspace.
+  The normalized manifest requires `libc >=0.2.192,<0.3`, retaining the existing
+  workspace resolution and patched `rustix` 1.1.7. Upstream's temporary
   `<0.2.190` cap works around an iOS `backtrace` dependency absent from Voidline;
   retaining that cap would downgrade the workspace's rustix security fix.
   See [the upstream cap](https://github.com/cloudflare/quiche/commit/472f96a979ac30f0d2231beade581c75a4e9c735)
   and [RUSTSEC-2026-0486](https://rustsec.org/advisories/RUSTSEC-2026-0486.html).
+- The normalized manifest uses the workspace's `windows-sys` 0.101.0 for
+  [WinSock](https://docs.rs/windows-sys/0.101.0/windows_sys/Win32/Networking/WinSock/)
+  and [certificate APIs](https://docs.rs/windows-sys/0.101.0/windows_sys/Win32/Security/Cryptography/).
+  On Windows the default TLS context checks its store before opening the
+  system root store. The decoder uses the writable pointer cursor declared in
+  [BoringSSL's header](../boring-sys-4.22.0/deps/boringssl/src/include/openssl/x509.h).
+  [Certificate enumeration](https://learn.microsoft.com/en-us/windows/win32/api/wincrypt/nf-wincrypt-certenumcertificatesinstore)
+  releases each previous context. The root selection and verification policy
+  are unchanged.
 
 ## Changes
 

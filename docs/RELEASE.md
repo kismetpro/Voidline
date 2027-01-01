@@ -455,7 +455,7 @@ the job. The official Wintun DLL retains its original signature. The signed APK
 step creates a private temporary keystore after dependency resolution and
 removes it on exit, including failed builds.
 
-Android builds verify the Gradle 9.5.1 distribution against its published SHA-256, use the checked-in `app/gradle.lockfile`, and check resolved artifacts against `gradle/verification-metadata.xml`. Updating an Android dependency means reviewing and regenerating both files by hand. CI and release jobs must not use `--write-locks` or `--write-verification-metadata`.
+Android builds verify the Gradle 9.6.1 distribution against its published SHA-256, use the checked-in `app/gradle.lockfile`, and check resolved artifacts against `gradle/verification-metadata.xml`. Updating an Android dependency means reviewing and regenerating both files by hand. CI and release jobs must not use `--write-locks` or `--write-verification-metadata`.
 
 The Windows bundle and MSI do not install the publisher certificate into the
 machine Root or TrustedPublisher stores. At runtime the Agent accepts Windows'
@@ -618,7 +618,14 @@ the original v0.2.4 tag; they must not be presented as properties already
 verified in that older package. User-facing applicability is recorded in
 [Installation and removal](INSTALLATION.md#version-scope).
 
-WiX is locked through `.config/dotnet-tools.json`. Windows Installer has no SemVer prerelease field, so `tool/build_windows_msi.ps1` maps a release as:
+The Windows authoring and release jobs install the SDK from `global.json` in an
+isolated directory so WiX uses the runtime bundled with that SDK. WiX is
+locked through `.config/dotnet-tools.json`. Its extensions must match the tool
+version. Review the Open Source Maintenance Fee terms before changing WiX
+major versions.
+
+Windows Installer has no SemVer prerelease field. The following rules describe
+the mapping in `tool/build_windows_msi.ps1`.
 
 ```text
 MSI build = SemVer patch * 100 + beta ordinal

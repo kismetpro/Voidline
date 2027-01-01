@@ -48,7 +48,7 @@ on:
         type: boolean
         default: false
       upgrade_dependencies:
-        description: Upgrade compatible Cargo and Flutter dependencies and upload lockfile patches
+        description: Prepare Cargo, Flutter and Android upgrade patches for review
         type: boolean
         default: false
       prepare_patch_release:
@@ -95,11 +95,17 @@ jobs:
       pull-requests: read
     outputs:
       policy: ${{ steps.tasks.outputs.policy }}
+      proton: ${{ steps.tasks.outputs.proton }}
+      dependency_matrix: ${{ steps.tasks.outputs.dependency_matrix }}
+      vendored: ${{ steps.tasks.outputs.vendored }}
       rust: ${{ steps.tasks.outputs.rust }}
       flutter: ${{ steps.tasks.outputs.flutter }}
       windows: ${{ steps.tasks.outputs.windows }}
+      windows_upgrade: ${{ steps.tasks.outputs.windows_upgrade }}
+      macos_native: ${{ steps.tasks.outputs.macos_native }}
       android: ${{ steps.tasks.outputs.android }}
       android_tasks: ${{ steps.tasks.outputs.android_tasks }}
+      android_maintenance: ${{ steps.tasks.outputs.android_maintenance }}
     steps:
       - name: Prefer the full PR suite over duplicate push checks
         id: pr
@@ -141,8 +147,10 @@ jobs:
       - name: Validate committed Python, JSON and YAML changes
         if: steps.pr.outputs.active != 'true' && (github.event_name != 'workflow_dispatch' || inputs.tooling)
         run: |
-          python3 -m pip install --only-binary=:all: "PyYAML==6.0.3"
-          python3 tool/dev_changes.py "$RUNNER_TEMP/changed-paths"
+          python3 -m venv "$RUNNER_TEMP/dev-syntax"
+          source "$RUNNER_TEMP/dev-syntax/bin/activate"
+          python -m pip install --require-hashes --only-binary=:all: -r tool/requirements-ci.txt
+          python tool/dev_changes.py "$RUNNER_TEMP/changed-paths"
       - name: Select jobs
         id: tasks
         if: steps.pr.outputs.active != 'true'
@@ -184,12 +192,12 @@ jobs:
       - name: Install Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12"
+          python-version: "3.15.3"
 
-      - name: Install and verify Ruff 0.16.0
+      - name: Install and verify Ruff 0.17.8
         run: |
-          python -m pip install "ruff==0.16.0" "PyYAML==6.0.3"
-          test "$(ruff --version)" = "ruff 0.16.0"
+          python -m pip install --require-hashes --only-binary=:all: -r tool/requirements-ci.txt
+          test "$(ruff --version)" = "ruff 0.17.8"
 
       - name: Ruff lint and format check
         run: |
@@ -205,21 +213,56 @@ jobs:
       - name: Check embedded sources
         run: python tool/check_openvpn_sources.py
       - name: Lint cloud development scripts
-        run: shellcheck tool/cloud.sh tool/ci_preview.sh
+        run: shellcheck tool/cloud.sh tool/ci_preview.sh tool/install_syft.sh tool/test_vendored_rust.sh tool/prepare_android_upgrade.sh
 
       - name: Fast tooling unit tests
         run: |
           python -m unittest discover -s tool -p "test_dev*.py" -v
+          python -m unittest discover -s tool -p "test_android_toolchain.py" -v
           python -m unittest discover -s tool -p "test_linux_dev.py" -v
           python -m unittest discover -s tool -p "test_check_repository_policy.py" -v
+          python -m unittest discover -s tool -p "test_check_osv_results.py" -v
           python -m unittest discover -s tool -p "test_check_openvpn_sources.py" -v
           python -m unittest discover -s tool -p "test_release_contract.py" -k ReleaseWorkflowPolicyTests -v
+
+      - name: Test locked Proton transport offline
+        if: needs.plan.outputs.proton == 'true' || inputs.tooling
+        run: |
+          python -m venv "$RUNNER_TEMP/proton"
+          source "$RUNNER_TEMP/proton/bin/activate"
+          python -m pip install --require-hashes --only-binary=:all: -r tool/proton_poc/requirements.lock
+          python -m pip check
+          python -c "import httpx, python_socks"
+          python -m unittest discover -s tool -p "test_proton_transport_security.py" -v
+          python -m unittest discover -s tool -p "test_proton_end_to_end.py" -v
+
+  macos-native:
+    name: Native macOS fixtures · ${{ matrix.arch }}
+    needs: plan
+    if: needs.plan.outputs.macos_native == 'true'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-26
+          - arch: x86_64
+            runner: macos-26-intel
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/test-macos-swift
+        with:
+          arch: ${{ matrix.arch }}
 
   macos-engine:
     name: Rust · macOS Engine fixtures
     needs: plan
     if: github.event_name == 'workflow_dispatch' && inputs.rust == 'test' && inputs.focus == 'voidline-engine'
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -289,6 +332,18 @@ jobs:
           scope=(--workspace)
           if [[ -n "$PACKAGE" ]]; then scope=(-p "$PACKAGE"); fi
           cargo test "${scope[@]}" --all-targets --locked --no-fail-fast
+      - name: Test Linux DNS calls on a private D-Bus without interactive authorization
+        if: matrix.task == 'test' && (inputs.focus == '' || inputs.focus == 'voidline-agent')
+        run: |
+          if ! pkg-config --exists gio-2.0 || ! command -v dbus-daemon; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends libglib2.0-dev dbus-daemon pkg-config
+          fi
+          read -r -a gio_flags <<< "$(pkg-config --cflags --libs gio-2.0)"
+          export VOIDLINE_NM_DNS_FIXTURE="$RUNNER_TEMP/voidline_nm_dns_fixture"
+          c++ -std=c++17 -Wall -Werror apps/voidline_gui/linux/runner/nm_dns_fixture.cc \
+            -o "$VOIDLINE_NM_DNS_FIXTURE" "${gio_flags[@]}"
+          cargo test --locked -p voidline-agent --lib private_network_manager_bus -- --ignored
       - name: Compile debug workspace and archive Linux helpers
         if: matrix.task == 'build'
         run: |
@@ -306,6 +361,33 @@ jobs:
           compression-level: 0
           if-no-files-found: error
           retention-days: 3
+
+  vendored:
+    name: Test committed lock · ${{ matrix.manifest }}
+    needs: plan
+    if: needs.plan.outputs.vendored != '' && needs.plan.outputs.vendored != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        manifest: ${{ fromJSON(needs.plan.outputs.vendored) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-rust
+        with:
+          scope: vendored
+          cache: 'false'
+      - name: Verify the checked-in resolution and run the standalone suite
+        env:
+          MANIFEST: ${{ matrix.manifest }}
+        run: |
+          set -euo pipefail
+          cargo metadata --manifest-path "$MANIFEST" --locked --format-version 1 > "$RUNNER_TEMP/metadata.json"
+          python3 tool/check_cargo_upgrade.py "$MANIFEST" "$RUNNER_TEMP/metadata.json"
+          bash tool/test_vendored_rust.sh "$MANIFEST"
 
   flutter:
     name: Flutter · ${{ matrix.task }}
@@ -369,8 +451,20 @@ jobs:
         working-directory: apps/voidline_gui
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends clang cmake ninja-build pkg-config libgtk-3-dev xvfb xauth xdotool imagemagick dbus-x11 libgl1-mesa-dri
+          sudo apt-get install -y --no-install-recommends clang cmake ninja-build pkg-config libgtk-3-dev libwebkit2gtk-4.1-0 xvfb xauth xdotool imagemagick dbus-x11 libgl1-mesa-dri
           flutter --suppress-analytics build linux --debug --no-pub -t lib/main_preview.dart
+      - name: Test Linux startup, tray activation and preferences offline
+        if: matrix.task == 'preview'
+        working-directory: apps/voidline_gui
+        run: |
+          cmake --build build/linux/x64/debug --target voidline_linux_startup_io_test
+          build/linux/x64/debug/runner/voidline_linux_startup_io_test
+      - name: Check Linux verification library selection and WebKitGTK 4.1 symbols offline
+        if: matrix.task == 'preview'
+        working-directory: apps/voidline_gui
+        run: |
+          cmake --build build/linux/x64/debug --target voidline_proton_resource_test
+          build/linux/x64/debug/runner/voidline_proton_resource_test --check-webkit
       - name: Smoke test the preview on a virtual display
         if: matrix.task == 'preview'
         timeout-minutes: 3
@@ -389,24 +483,46 @@ jobs:
           retention-days: 3
 
   windows-goldens:
-    name: Flutter golden images (Windows)
+    name: Windows Flutter · ${{ matrix.task }}
     needs: plan
     if: needs.plan.outputs.windows == 'true'
     runs-on: windows-2025
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [goldens, windows-lock]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-flutter
+        with:
+          windows-lock: ${{ matrix.task == 'windows-lock' }}
       - name: Resolve locked packages
         working-directory: apps/voidline_gui
         run: flutter --suppress-analytics pub get --enforce-lockfile
+      - name: Check Flutter backend process arguments on Windows
+        working-directory: apps/voidline_gui
+        run: flutter --suppress-analytics test --no-pub test/flutter_windows_backend_test.dart
       - name: Compare reviewed golden images
+        if: matrix.task == 'goldens'
         working-directory: apps/voidline_gui
         run: flutter --suppress-analytics test --no-pub --tags golden
+      - name: Compile the GUI and test the Windows runner with the packaged dependency versions
+        if: matrix.task == 'windows-lock'
+        working-directory: apps/voidline_gui
+        shell: pwsh
+        run: |
+          & ../../tool/prepare_windows_plugin_junctions.ps1 -FlutterProject .
+          flutter --suppress-analytics build windows --debug --no-pub
+          if ($LASTEXITCODE -ne 0) { throw "Windows GUI compilation failed." }
+          & ./build/windows/x64/tests/Debug/voidline_zero_trust_test.exe
+          if ($LASTEXITCODE -ne 0) { throw "Windows runner tests failed." }
+          & ./build/windows/x64/tests/Debug/voidline_proton_verification_test.exe
+          if ($LASTEXITCODE -ne 0) { throw "Proton policy tests failed." }
       - name: Preserve Windows golden differences
-        if: failure()
+        if: failure() && matrix.task == 'goldens'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-golden-differences
@@ -462,9 +578,12 @@ jobs:
           apk=build/app/outputs/flutter-apk/app-debug.apk
           unzip -Z1 "$apk" | grep -Fx "lib/$VOIDLINE_ANDROID_ABI/libvoidline_android.so"
           sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?}}"
-          "$sdk/build-tools/36.0.0/apksigner" verify "$apk"
-          "$sdk/build-tools/36.0.0/aapt2" dump badging "$apk" > "$RUNNER_TEMP/apk-info"
+          "$sdk/build-tools/37.0.0/apksigner" verify "$apk"
+          "$sdk/build-tools/37.0.0/aapt2" dump badging "$apk" > "$RUNNER_TEMP/apk-info"
           grep -F "package: name='$VOIDLINE_ANDROID_APPLICATION_ID'" "$RUNNER_TEMP/apk-info"
+          grep -F "compileSdkVersion='37'" "$RUNNER_TEMP/apk-info"
+          grep -Fx "sdkVersion:'26'" "$RUNNER_TEMP/apk-info"
+          grep -Fx "targetSdkVersion:'36'" "$RUNNER_TEMP/apk-info"
       - name: Upload debug APK
         if: env.ANDROID_TASK != 'host'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -512,14 +631,14 @@ jobs:
           esac
 
   batch-report:
-    needs: [plan, policy, rust, macos-engine, flutter, windows-goldens, android, gate]
+    needs: [plan, policy, rust, vendored, macos-native, macos-engine, flutter, windows-goldens, android, gate, upgrade-dependencies, windows-flutter-upgrade, update-android-lock]
     if: >-
       always() && !cancelled() && !github.event.deleted &&
       ((github.event_name == 'push' && startsWith(github.ref, 'refs/heads/batch/') &&
         (needs.plan.result != 'success' || needs.plan.outputs.policy == 'true')) ||
        (github.event_name == 'pull_request' && !github.event.pull_request.draft &&
         github.event.pull_request.head.repo.full_name == github.repository) ||
-       (github.event_name == 'workflow_dispatch' && inputs.tooling))
+       (github.event_name == 'workflow_dispatch' && (inputs.tooling || inputs.upgrade_dependencies)))
     permissions:
       actions: read
       contents: read
@@ -536,7 +655,7 @@ jobs:
       matrix:
         include:
           - { platform: linux, runner: ubuntu-24.04, tag: linux-golden, directory: linux/ }
-          - { platform: macos-arm64, runner: macos-15, tag: macos-golden, directory: macos/arm64/ }
+          - { platform: macos-arm64, runner: macos-26, tag: macos-golden, directory: macos/arm64/ }
           - { platform: windows, runner: windows-2025, tag: golden, directory: '' }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
@@ -561,11 +680,15 @@ jobs:
           retention-days: 7
 
   update-android-lock:
-    name: Regenerate Android Gradle lockfile and verify Android tests
+    name: Android maintenance · ${{ matrix.mode }}
     needs: plan
-    if: inputs.update_android_lock
+    if: github.event_name == 'workflow_dispatch' && needs.plan.outputs.android_maintenance != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: ${{ fromJSON(needs.plan.outputs.android_maintenance) }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -573,6 +696,15 @@ jobs:
           persist-credentials: false
 
       - uses: ./.github/actions/setup-android
+        with:
+          profile: maintenance
+
+      - name: Generate and verify the candidate Gradle wrapper before using it
+        if: matrix.mode != 'current'
+        working-directory: apps/voidline_gui/android
+        env:
+          MODE: ${{ matrix.mode }}
+        run: bash ../../../tool/prepare_android_upgrade.sh "$MODE"
 
       - name: Resolve locked Flutter packages
         working-directory: apps/voidline_gui
@@ -586,6 +718,7 @@ jobs:
         working-directory: apps/voidline_gui/android
         run: |
           chmod +x gradlew
+          git show HEAD:apps/voidline_gui/android/gradle/verification-metadata.xml > "$RUNNER_TEMP/original-verification.xml"
           ./gradlew --no-daemon --write-verification-metadata sha256 :app:dependencies --write-locks
 
       # Lint resolves Flutter plugins' own unit-test classpaths outside :app.
@@ -595,8 +728,11 @@ jobs:
         working-directory: apps/voidline_gui/android
         run: ./gradlew --no-daemon --write-verification-metadata sha256 generateDebugUnitTestLintModel
 
+      - name: Check existing checksums and list new artifacts for review
+        run: python3 tool/check_gradle_upgrade.py "$RUNNER_TEMP/original-verification.xml" apps/voidline_gui/android/gradle/verification-metadata.xml
+
       - name: Upload Gradle lockfile
-        if: always()
+        if: always() && matrix.mode == 'current'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gradle-lockfile
@@ -605,7 +741,7 @@ jobs:
           retention-days: 7
 
       - name: Upload Gradle verification metadata
-        if: always()
+        if: always() && matrix.mode == 'current'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gradle-verification-metadata
@@ -618,6 +754,79 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon --dependency-verification strict :app:ktlintCheck :app:testDebugUnitTest :app:lintDebug
+
+      - name: Check all debug ABIs with strict verification and prepare a single review patch
+        if: matrix.mode != 'current'
+        working-directory: apps/voidline_gui/android
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon --dependency-verification strict :app:assembleDebug
+          git diff --binary -- settings.gradle.kts gradlew gradlew.bat gradle/wrapper/gradle-wrapper.jar \
+            gradle/wrapper/gradle-wrapper.properties app/gradle.lockfile gradle/verification-metadata.xml \
+            > "$RUNNER_TEMP/android-upgrade.patch"
+          test -s "$RUNNER_TEMP/android-upgrade.patch"
+          git -C "$GITHUB_WORKSPACE" apply --cached --check "$RUNNER_TEMP/android-upgrade.patch"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.mode != 'current'
+        with:
+          name: dependencies-android-${{ matrix.mode }}
+          path: ${{ runner.temp }}/android-upgrade.patch
+          if-no-files-found: error
+          retention-days: 7
+
+  windows-flutter-upgrade:
+    name: Check Flutter 3.50.4 Windows sources and prepare a migration diff
+    needs: plan
+    if: needs.plan.outputs.windows_upgrade == 'true'
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.15.3'
+      - uses: ./.github/actions/setup-flutter
+        with:
+          cache: 'false'
+      - name: Apply patches to a separate checkout of the framework's engine revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="$RUNNER_TEMP/flutter"
+          revision=$(tr -d '\r\n' < "$sdk/bin/internal/engine.version")
+          [[ "$revision" == 9cd60c2018612c4602571f959abc20236181c996 ]]
+          git -C "$sdk" fetch --depth 1 origin "$revision"
+          git -C "$sdk" -c core.autocrlf=false worktree add --detach "$RUNNER_TEMP/engine-source" "$revision"
+          python tool/prepare_windows_flutter_upgrade.py
+          git apply --check "$RUNNER_TEMP/windows-flutter.patch"
+          git apply "$RUNNER_TEMP/windows-flutter.patch"
+          python tool/flutter_windows_engine.py verify-framework "$sdk"
+          python tool/flutter_windows_engine.py verify-source "$RUNNER_TEMP/engine-source"
+      - name: Run the matching timer fixture and engine tooling tests
+        shell: pwsh
+        run: |
+          python -m unittest discover -s tool -p "test_flutter_windows*.py" -v
+          if ($LASTEXITCODE -ne 0) { throw "Engine tooling tests failed." }
+          & ./tool/test_flutter_windows_timer.ps1
+      - name: Compile the GUI against the stock SDK with the candidate Windows lock
+        working-directory: apps/voidline_gui
+        shell: pwsh
+        run: |
+          Copy-Item windows/pubspec.lock pubspec.lock -Force
+          flutter --suppress-analytics pub get --enforce-lockfile
+          if ($LASTEXITCODE -ne 0) { throw "Windows package resolution failed." }
+          & ../../tool/prepare_windows_plugin_junctions.ps1 -FlutterProject .
+          flutter --suppress-analytics build windows --debug --no-pub
+          if ($LASTEXITCODE -ne 0) { throw "Windows GUI compilation failed." }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dependencies-windows-flutter
+          path: ${{ runner.temp }}/windows-flutter.patch
+          if-no-files-found: error
+          retention-days: 7
 
   prepare-patch-release:
     name: Prepare a workspace patch version
@@ -666,49 +875,42 @@ jobs:
   upgrade-dependencies:
     name: Resolve dependency upgrades · ${{ matrix.target }}
     needs: plan
-    if: github.event_name == 'workflow_dispatch' && inputs.upgrade_dependencies
+    if: >-
+      needs.plan.outputs.dependency_matrix != '' &&
+      ((github.event_name == 'push' && startsWith(github.ref, 'refs/heads/batch/')) ||
+       (github.event_name == 'workflow_dispatch' && inputs.upgrade_dependencies))
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { target: cargo, lockfile: Cargo.lock }
-          - { target: flutter, lockfile: apps/voidline_gui/pubspec.lock }
-          - { target: windows, lockfile: apps/voidline_gui/windows/pubspec.lock }
+        include: ${{ fromJSON(needs.plan.outputs.dependency_matrix) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - uses: ./.github/actions/setup-rust
-        if: matrix.target == 'cargo'
+        if: endsWith(matrix.lockfile, 'Cargo.lock')
         with:
           scope: dependency-upgrade
           cache: 'false'
-      - name: Upgrade Cargo and verify the workspace still uses its local patches
-        if: matrix.target == 'cargo'
+      - name: Upgrade only the selected Cargo graph and verify local patches
+        if: endsWith(matrix.lockfile, 'Cargo.lock')
+        env:
+          LOCKFILE: ${{ matrix.lockfile }}
         run: |
-          cargo update --verbose
-          cargo metadata --locked --format-version 1 > "$RUNNER_TEMP/metadata.json"
-          python3 - "$RUNNER_TEMP/metadata.json" <<'PY'
-          import json
-          import sys
-          import tomllib
-          from pathlib import Path
-
-          packages = json.loads(Path(sys.argv[1]).read_text())["packages"]
-          manifests = {Path(p["manifest_path"]).resolve() for p in packages}
-          patches = tomllib.loads(Path("Cargo.toml").read_text())["patch"]["crates-io"]
-          for name, patch in patches.items():
-              if "path" in patch and Path(patch["path"], "Cargo.toml").resolve() not in manifests:
-                  sys.exit(f"Cargo dropped the local patch for {name}")
-          tracked = {"rsa", "boring-sys", "derive-deftly", "generic-array"}
-          for package in packages:
-              for dep in package["dependencies"]:
-                  if dep["name"] in tracked and dep["kind"] != "dev":
-                      print(f'{package["name"]} {package["version"]} requires {dep["name"]} {dep["req"]}')
-          PY
+          set -euo pipefail
+          manifest="${LOCKFILE%.lock}.toml"
+          cargo update --verbose --manifest-path "$manifest"
+          cargo metadata --locked --manifest-path "$manifest" --format-version 1 > "$RUNNER_TEMP/metadata.json"
+          python3 tool/check_cargo_upgrade.py "$manifest" "$RUNNER_TEMP/metadata.json"
+          if [[ "$manifest" == Cargo.toml ]]; then
+            cargo check --locked --workspace --all-targets
+            cargo test --locked -p voidline-core --lib
+          else
+            bash tool/test_vendored_rust.sh "$manifest"
+          fi
 
       - name: Compare published transport dependencies outside the locked workspace
         if: matrix.target == 'cargo'
@@ -721,22 +923,13 @@ jobs:
             echo "::endgroup::"
           done
 
-      - name: Select the Flutter SDK pinned for the Windows engine
-        if: matrix.target == 'windows'
-        run: |
-          recipe=tool/flutter_windows_engine_manifest.json
-          version=$(jq -er '.flutter_version' "$recipe")
-          commit=$(jq -er '.framework_commit' "$recipe")
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$commit" =~ ^[0-9a-f]{40}$ ]]
-          echo "FLUTTER_VERSION=$version" >> "$GITHUB_ENV"
-          echo "FLUTTER_COMMIT=$commit" >> "$GITHUB_ENV"
-          cp apps/voidline_gui/windows/pubspec.lock apps/voidline_gui/pubspec.lock
       - uses: ./.github/actions/setup-flutter
-        if: matrix.target != 'cargo'
+        if: endsWith(matrix.lockfile, 'pubspec.lock')
         with:
           cache: 'false'
+          windows-lock: ${{ matrix.target == 'windows' }}
       - name: Upgrade and verify locked Flutter packages
-        if: matrix.target != 'cargo'
+        if: endsWith(matrix.lockfile, 'pubspec.lock')
         working-directory: apps/voidline_gui
         env:
           TARGET: ${{ matrix.target }}

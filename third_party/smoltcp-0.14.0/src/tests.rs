@@ -5,6 +5,47 @@ use crate::phy::{self, Device, DeviceCapabilities, Medium};
 use crate::time::Instant;
 use crate::wire::*;
 
+// Socket fixtures prefer IPv4 on dual-stack builds.
+#[cfg(any(
+    feature = "socket-udp",
+    all(feature = "socket-tcp", feature = "medium-ip")
+))]
+pub(crate) mod socket_ip {
+    use crate::wire::IpEndpoint;
+    #[cfg(feature = "proto-ipv4")]
+    pub(crate) use crate::wire::{
+        IpAddress::Ipv4 as Address, IpRepr::Ipv4 as IpReprIpvX, Ipv4Address as IpvXAddress,
+        Ipv4Repr as IpvXRepr,
+    };
+    #[cfg(not(feature = "proto-ipv4"))]
+    pub(crate) use crate::wire::{
+        IpAddress::Ipv6 as Address, IpRepr::Ipv6 as IpReprIpvX, Ipv6Address as IpvXAddress,
+        Ipv6Repr as IpvXRepr,
+    };
+
+    const fn address(host: u8) -> IpvXAddress {
+        #[cfg(feature = "proto-ipv4")]
+        {
+            IpvXAddress::new(192, 168, 1, host)
+        }
+        #[cfg(not(feature = "proto-ipv4"))]
+        {
+            IpvXAddress::new(0xfe80, 0, 0, 0, 0, 0, 0, host as u16)
+        }
+    }
+
+    pub(crate) const LOCAL_ADDR: IpvXAddress = address(1);
+    pub(crate) const REMOTE_ADDR: IpvXAddress = address(2);
+    pub(crate) const OTHER_ADDR: IpvXAddress = address(3);
+
+    pub(crate) const fn endpoint(addr: IpvXAddress, port: u16) -> IpEndpoint {
+        IpEndpoint {
+            addr: Address(addr),
+            port,
+        }
+    }
+}
+
 pub(crate) fn setup<'a>(medium: Medium) -> (Interface, SocketSet<'a>, TestingDevice) {
     let mut device = TestingDevice::new(medium);
     let iface = setup_with_device(medium, &mut device);

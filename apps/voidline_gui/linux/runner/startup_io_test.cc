@@ -1,7 +1,10 @@
+#include "../../native/desktop_quit.h"
 #include "async_engine_connection.h"
+#include "linux_autostart.h"
 #include "linux_preferences_store.h"
-#include "login_startup.h"
 #include "tray_activation.h"
+#include "tray_host.h"
+#include "tray_menu.h"
 #include "window_visibility.h"
 #include <gio/gio.h>
 #include <glib/gstdio.h>
@@ -26,15 +29,54 @@ template<typename Predicate> void Until(Predicate done) {
     g_usleep(1000);
   }
 }
+void QuitAfterCleanup() {
+  using Quit = voidline::DesktopQuit;
+  Quit quit;
+  const auto now = Quit::Clock::now();
+  const auto limit = std::chrono::minutes(7);
+  const auto first = quit.Begin(limit, now);
+  Check(first && !quit.Begin(limit, now), "quit coalesces repeated clicks");
+  Check(quit.CheckTimeout(now) == Quit::Result::Ignore, "allow cleanup to run");
+  Check(quit.CheckTimeout(now + limit) == Quit::Result::Reopen, "missing reply restores window");
+  Check(!quit.blocked(), "timeout permits retry");
+  const auto second = quit.Begin(limit, now + limit);
+  Check(quit.Finish(first, true, now + limit) == Quit::Result::Ignore, "ignore old success");
+  Check(quit.Finish(second, false, now + limit) == Quit::Result::Reopen, "reject incomplete cleanup");
+  const auto third = quit.Begin(limit, now + limit);
+  Check(quit.Finish(third, true, now + limit) == Quit::Result::Exit, "confirmed exit");
+  Check(quit.blocked() && !quit.Begin(limit, now + limit), "stay closed during preference flush");
+}
 void WindowVisibility() {
-  using voidline::WindowVisibleToUser;
-  const auto minimized = static_cast<GdkWindowState>(
-      GDK_WINDOW_STATE_MAXIMIZED | GDK_WINDOW_STATE_ICONIFIED);
-  Check(!WindowVisibleToUser(true, minimized), "mapped minimized window pauses UI");
-  Check(WindowVisibleToUser(true, GDK_WINDOW_STATE_MAXIMIZED), "restored window resumes UI");
-  Check(!WindowVisibleToUser(false, GDK_WINDOW_STATE_MAXIMIZED), "tray stays hidden on restore");
-  Check(!WindowVisibleToUser(true, GDK_WINDOW_STATE_WITHDRAWN), "withdrawn window stays hidden");
-  Check(WindowVisibleToUser(true, static_cast<GdkWindowState>(0)), "focus is not required");
+  VoidlineWindowVisibility visibility;
+  const auto normal = static_cast<GdkWindowState>(0);
+  Check(!visibility.Visible(false, normal), "unmapped login window is hidden");
+  Check(!visibility.Visible(true, GDK_WINDOW_STATE_WITHDRAWN), "withdrawn window is hidden");
+  Check(visibility.Changed(visibility.Visible(true, normal)), "first map");
+  Check(!visibility.Changed(visibility.Visible(true, GDK_WINDOW_STATE_MAXIMIZED)),
+        "maximize does not resume twice");
+  Check(visibility.Changed(visibility.Visible(true, GDK_WINDOW_STATE_ICONIFIED)),
+        "minimize suspends a still-mapped window");
+  Check(!visibility.Changed(visibility.Visible(false, normal)), "unmap does not suspend twice");
+  Check(visibility.Changed(visibility.Visible(true, GDK_WINDOW_STATE_MAXIMIZED)),
+        "restored maximized window resumes");
+}
+void TrayMenuSelections() {
+  const VoidlineTrayMenu idle{false, false, false};
+  const VoidlineTrayMenu active{true, true, true};
+  for (int item = 0; item <= 7; ++item) {
+    Check(idle.Resolve(idle.WireId(item)) == item, "idle layout round trip");
+    Check(active.Resolve(active.WireId(item)) == item, "active layout round trip");
+    if (item >= 2 && item <= 4) {
+      Check(active.Resolve(idle.WireId(item)) < 0, "reject cached enable");
+      Check(idle.Resolve(active.WireId(item)) < 0, "reject cached disable");
+    } else {
+      Check(idle.WireId(item) == active.WireId(item), "stable non-toggle item");
+    }
+  }
+  const VoidlineTrayMenu tunnel{false, true, false};
+  Check(tunnel.Resolve(idle.WireId(2)) == 2 && tunnel.Resolve(idle.WireId(4)) == 4,
+        "TUN changes preserve other actions");
+  Check(tunnel.Resolve(-1) < 0 && tunnel.Resolve(11) < 0, "reject unknown menu items");
 }
 void TrayActivation() {
   VoidlineTrayActivation pending;
@@ -67,28 +109,132 @@ void TrayActivation() {
   pending.Clear();
   Check(pending.Take(":1.2", now).empty(), "lost tray host clears activation");
 }
+void TrayWatcherRetries() {
+  int attempts = 0;
+  VoidlineTrayRetry retry([&] { ++attempts; }, 0);
+  retry.Schedule();
+  retry.Reset();
+  while (g_main_context_iteration(nullptr, FALSE)) {}
+  Check(attempts == 0, "watcher loss cancels queued registration");
+  for (int i = 0; i < 8; ++i) {
+    retry.Schedule();
+    retry.Schedule();
+    while (g_main_context_iteration(nullptr, FALSE)) {}
+  }
+  Check(attempts == 5, "watcher retries are coalesced and bounded");
+  retry.Reset();
+  retry.Schedule();
+  Until([&] { return attempts == 6; });
+  retry.Schedule();
+  retry.Reset();
+  while (g_main_context_iteration(nullptr, FALSE)) {}
+  Check(attempts == 6, "successful host query cancels further retries");
+}
+void TrayPreferencesAtLogin() {
+  int reports = 0;
+  bool available = false;
+  bool enabled = false;
+  const auto publish = [&](bool present, bool close) {
+    ++reports;
+    available = present;
+    enabled = close;
+  };
+  VoidlineTrayHost host([] {}, publish);
+  host.SetAvailable(true);
+  Check(host.CanStayHidden() && reports == 0, "no placeholder before desktop.ini");
+  host.SetCloseToTray(true);
+  Check(reports == 1 && available && enabled, "late preference reaches the UI");
+  host.SetAvailable(false);
+  Check(!available && !enabled && host.close_to_tray(), "host loss suspends preference");
+  host.SetAvailable(true);
+  Check(available && enabled, "saved preference survives a restart");
+
+  VoidlineTrayHost late([] {}, publish);
+  late.SetCloseToTray(false);
+  Check(!available && !enabled, "preferences can arrive before the watcher");
+  late.SetAvailable(true);
+  Check(available && !enabled, "late watcher respects explicit opt-out");
+}
+void TrayHostRecovery() {
+  int reveals = 0;
+  VoidlineTrayHost host([&] { ++reveals; }, [](bool, bool) {}, 0);
+  host.SetAvailable(false);
+  Check(!host.CanStayHidden(), "absent host does not hide a foreground launch");
+  host.WaitForHost();
+  Check(!host.available() && host.CanStayHidden(), "wait for login host");
+  host.SetAvailable(true);
+  host.SetAvailable(false);
+  Check(!host.available() && host.CanStayHidden(), "keep a hidden window during restart");
+  host.SetAvailable(true);
+  while (g_main_context_iteration(nullptr, FALSE)) {}
+  Check(host.available() && reveals == 0, "recovery cancels both fallback timers");
+  host.SetAvailable(false);
+  host.SetAvailable(false);
+  Until([&] { return reveals == 1; });
+  Check(!host.CanStayHidden(), "permanent host loss reveals the window");
+  host.SetAvailable(false);
+  Check(!host.CanStayHidden(), "repeated absence cannot renew grace period");
+  host.SetAvailable(true);
+  Check(host.CanStayHidden(), "later host restores close-to-tray");
+}
 void LoginStartup() {
-  using namespace voidline::login;
-  const std::string path = "/home/test/100% $apps/Voidline.AppImage";
-  const auto quoted = QuotedExecutable(path);
-  Check(quoted == "\"/home/test/100%% \\$apps/Voidline.AppImage\"", "escaped desktop path");
-  Check(QuotedExecutable("relative").empty(), "no relative login command");
-  g_autoptr(GKeyFile) file = g_key_file_new();
-  constexpr auto group = G_KEY_FILE_DESKTOP_GROUP;
-  g_key_file_set_string(file, group, "Type", "Application");
-  g_key_file_set_string(file, group, "Exec", quoted.c_str());
-  Check(Enabled(file, path), "legacy foreground entry");
-  g_key_file_set_string(file, group, "Exec", (quoted + " --background").c_str());
-  Check(Enabled(file, path), "current background entry");
-  Check(!Enabled(file, "/opt/Voidline.AppImage"), "stale path after AppImage move");
-  g_key_file_set_boolean(file, group, "Hidden", TRUE);
-  Check(!Enabled(file, path), "hidden entry");
-  g_key_file_set_boolean(file, group, "Hidden", FALSE);
-  g_key_file_set_boolean(file, group, "X-GNOME-Autostart-enabled", FALSE);
-  Check(!Enabled(file, path), "disabled GNOME entry");
-  g_key_file_set_boolean(file, group, "X-GNOME-Autostart-enabled", TRUE);
-  g_key_file_set_string(file, group, "Exec", "");
-  Check(!Enabled(file, path), "empty command");
+  g_autofree gchar* directory = g_dir_make_tmp("voidline-login-XXXXXX", nullptr);
+  Check(directory != nullptr, "temporary login directory");
+  const std::string root(directory);
+  const auto installed = root + "/voidline";
+  const auto image = root + "/Voidline 100% $\"\\测试.AppImage";
+  const auto apprun = root + "/AppRun";
+  const auto payload = root + "/usr/lib/voidline/voidline";
+  const auto entry = root + "/autostart/fixture.desktop";
+  for (const auto& target : {installed, image, apprun}) {
+    Check(g_file_set_contents(target.c_str(), "", 0, nullptr) &&
+          g_chmod(target.c_str(), 0700) == 0, "executable fixture");
+  }
+  Check(voidline::LoginLauncher(installed.c_str(), directory, image.c_str()) == installed,
+        "installed binary ignores inherited AppImage variables");
+  Check(voidline::LoginLauncher(payload.c_str(), directory, image.c_str()) == image,
+        "mounted bundle uses persistent image");
+  Check(voidline::LoginLauncher(payload.c_str(), directory, nullptr) == apprun,
+        "extracted bundle restores AppRun environment");
+  Check(voidline::LoginLauncher(payload.c_str(), directory, "relative").empty(),
+        "invalid image cannot fall back to transient payload");
+  Check(voidline::SetLoginEnabled(entry, image, true), "enable image login");
+  Check(voidline::LoginEnabled(entry, image, nullptr), "special characters round trip");
+  Check(!voidline::LoginEnabled(entry, installed, nullptr), "stale launch target");
+  g_autofree gchar* contents = nullptr;
+  Check(g_file_get_contents(entry.c_str(), &contents, nullptr, nullptr) &&
+        g_strstr_len(contents, -1, "100%%") && g_strstr_len(contents, -1, "\" --background\n"),
+        "escaped image and background argument");
+  Check(g_chmod(image.c_str(), 0600) == 0 &&
+        !voidline::LoginEnabled(entry, image, nullptr) &&
+        !voidline::SetLoginEnabled(entry, image, true), "non-executable image");
+  Check(g_unlink(image.c_str()) == 0 &&
+        voidline::LoginLauncher(payload.c_str(), directory, image.c_str()).empty(),
+        "missing image has no persistent target");
+
+  const auto check_entry = [&](const std::string& extra, bool expected) {
+    const auto value = "[Desktop Entry]\nType=Application\nName=Voidline\nExec=\"" +
+                       installed + "\"" + extra + "\n";
+    Check(g_file_set_contents(entry.c_str(), value.c_str(), -1, nullptr), "write login fixture");
+    Check(voidline::LoginEnabled(entry, installed, "ubuntu:GNOME") == expected, extra.c_str());
+  };
+  check_entry("", true);
+  check_entry(" --background\nOnlyShowIn=GNOME;KDE;", true);
+  check_entry(" --background\nOnlyShowIn=KDE;", false);
+  check_entry(" --background\nNotShowIn=GNOME;", false);
+  check_entry(" --background\nHidden=true", false);
+  check_entry(" --background\nX-GNOME-Autostart-enabled=false", false);
+  check_entry(" --background\nTryExec=" + root + "/missing", false);
+  check_entry(" --background extra", false);
+  Check(voidline::SetLoginEnabled(entry, apprun, true) &&
+        voidline::LoginEnabled(entry, apprun, "KDE"), "repair old entry");
+  Check(voidline::SetLoginEnabled(entry, "", false) &&
+        voidline::SetLoginEnabled(entry, "", false) &&
+        !g_file_test(entry.c_str(), G_FILE_TEST_EXISTS), "idempotent disable");
+  g_unlink(installed.c_str());
+  g_unlink(apprun.c_str());
+  g_rmdir((root + "/autostart").c_str());
+  g_rmdir(directory);
 }
 void Preferences() {
   g_autofree gchar* directory = g_dir_make_tmp("voidline-startup-io-XXXXXX", nullptr);
@@ -166,8 +312,13 @@ void Connections() {
 }
 }
 int main() {
+  QuitAfterCleanup();
   WindowVisibility();
+  TrayMenuSelections();
   TrayActivation();
+  TrayWatcherRetries();
+  TrayPreferencesAtLogin();
+  TrayHostRecovery();
   LoginStartup();
   Preferences();
   Connections();

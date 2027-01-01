@@ -1,0 +1,10 @@
+[package]
+name = "paste"
+version = "1.0.15+voidline.1"
+description = "Voidline compatibility exports for dependencies that still import paste 1.x"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+pastey = "=0.2.4"

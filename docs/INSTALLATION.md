@@ -202,6 +202,11 @@ by another application is not overwritten. You can always open Voidline from the
 Start Menu. Installation itself does not start a
 VPN or change your saved automatic-connection preference.
 
+Windows limits [Run commands](https://learn.microsoft.com/en-us/windows/win32/setupapi/run-and-runonce-registry-keys)
+to 260 characters, including quotes and the `--background` argument. If the
+installation path makes the command longer, Voidline leaves login startup
+off. Choose a shorter installation path to use this option.
+
 If installation requires a restart, desktop and login-startup choices remain
 available. Opening Voidline is disabled until Windows restarts. Save your work
 before choosing **Restart now**, or choose **Restart later**.
@@ -358,7 +363,13 @@ without opening the app. While the tile shows a checking or working state you
 can tap it again, for example after the service restarted. The tile reflects
 the service's actual state, which can differ from what you tapped. If it cannot
 reach the service, it opens the app to handle permissions or errors. The tile
-does not replace Always-on VPN and system blocking.
+and launcher shortcut use the last connected account only while it is still
+selected and VPN output is enabled. Neither starts a new VPN while cleanup
+is pending. The launcher Connect shortcut leaves a running session or retained
+VPN protection in place. After switching accounts, connect once from Home
+before using the tile. Restoring the app from Recents does not
+repeat an earlier Connect or Disconnect shortcut. The tile does not replace
+Always-on VPN and system blocking.
 
 ### Keep apps blocked when the VPN ends
 

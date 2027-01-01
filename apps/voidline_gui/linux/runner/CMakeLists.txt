@@ -13,6 +13,7 @@ add_executable(${BINARY_NAME}
   "async_engine_connection.cc"
   "unix_engine_socket.cc"
   "desktop_shell.cc"
+  "linux_autostart.cc"
   "preferences_writer.cc"
   "linux_preferences_store.cc"
   "startup_observation.cc"
@@ -91,7 +92,7 @@ target_link_libraries(voidline_linux_preferences_test PRIVATE PkgConfig::GTK)
 
 add_executable(voidline_linux_startup_io_test EXCLUDE_FROM_ALL
   "startup_io_test.cc" "async_engine_connection.cc" "unix_engine_socket.cc"
-  "linux_preferences_store.cc" "preferences_writer.cc")
+  "linux_autostart.cc" "linux_preferences_store.cc" "preferences_writer.cc")
 apply_standard_settings(voidline_linux_startup_io_test)
 target_compile_features(voidline_linux_startup_io_test PRIVATE cxx_std_17)
 target_link_libraries(voidline_linux_startup_io_test PRIVATE PkgConfig::GTK)
