@@ -183,8 +183,8 @@ jobs:
       - name: Build locked Rust binaries
         shell: pwsh
         run: |
-          rustup toolchain install 1.97.1 --profile minimal
-          rustup default 1.97.1
+          rustup toolchain install 1.101.0 --profile minimal
+          rustup default 1.101.0
           rustup target add "${{ matrix.rust_target }}"
           & ./tool/build_windows_rust_release.ps1 -Variant "${{ matrix.variant }}"
 
@@ -637,8 +637,8 @@ jobs:
       - name: Install pinned Rust and Android toolchains
         run: |
           set -euo pipefail
-          rustup toolchain install 1.97.1 --profile minimal
-          rustup default 1.97.1
+          rustup toolchain install 1.101.0 --profile minimal
+          rustup default 1.101.0
           rustup target add \
             aarch64-linux-android \
             armv7-linux-androideabi \

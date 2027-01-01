@@ -71,7 +71,7 @@ instruction files from published documents.
 
 ## Toolchains
 
-- Rust `1.97.1`, always with `--locked`
+- Rust `1.101.0`, always with `--locked`
 - Dev and CI use Flutter `3.50.4` (commit `fd84ba6db81a704a5cc59ea539c3ecc244c930b3`). Windows release builds keep their separately pinned engine.
 - Android NDK `29.0.14206865` and SDK CMake `3.22.1`
 - Ruff `0.16.0`, PSScriptAnalyzer `1.25.0`, Buf `1.72.0`, actionlint `1.7.12`
