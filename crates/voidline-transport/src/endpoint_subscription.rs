@@ -248,7 +248,10 @@ where
         let candidates = match resolution {
             Ok(candidates) => candidates,
             Err(TransportError::UnderlyingNetworkChanged)
-                if protector.network_generation() != expected => continue,
+                if protector.network_generation() != expected =>
+            {
+                continue;
+            }
             Err(error) => return Err(error),
         };
         let result = async {
@@ -714,7 +717,9 @@ mod tests {
     async fn agent_retirement_never_repeats_resolution_or_dials_on_the_same_generation() {
         for stale_lookup in [true, false] {
             let platform = Arc::new(MockHostProtector {
-                lookup_failure: Mutex::new(stale_lookup.then_some(crate::socket::STALE_GENERATION_REASON)),
+                lookup_failure: Mutex::new(
+                    stale_lookup.then_some(crate::socket::STALE_GENERATION_REASON),
+                ),
                 ..host_fixture()
             });
             let protector: Arc<dyn SocketProtector> = platform.clone();
@@ -731,7 +736,10 @@ mod tests {
                 },
             )
             .await;
-            assert!(matches!(result, Err(TransportError::UnderlyingNetworkChanged)));
+            assert!(matches!(
+                result,
+                Err(TransportError::UnderlyingNetworkChanged)
+            ));
             assert_eq!(calls, usize::from(!stale_lookup));
             let grants = platform.authorizations.lock().unwrap();
             assert_eq!(grants.len(), if stale_lookup { 1 } else { 3 });

@@ -3464,26 +3464,21 @@ async fn refresh_and_retry_connection(
         Arc::clone(&protector),
         context.telemetry,
     );
-    let refreshed = match reconnect::while_draining(
-        refresh,
-        context.packet_io,
-        context.cancellation,
-    )
-    .await?
-    {
-        Ok(refreshed) => refreshed,
-        Err(TransportError::UnderlyingNetworkChanged)
-            if reconnect::while_draining(
-                handover_observed(&protector, generation),
-                context.packet_io,
-                context.cancellation,
-            )
-            .await? =>
-        {
-            return Some(Ok(PinRecovery::Interrupted));
-        }
-        Err(error) => return Some(Err(error)),
-    };
+    let refreshed =
+        match reconnect::while_draining(refresh, context.packet_io, context.cancellation).await? {
+            Ok(refreshed) => refreshed,
+            Err(TransportError::UnderlyingNetworkChanged)
+                if reconnect::while_draining(
+                    handover_observed(&protector, generation),
+                    context.packet_io,
+                    context.cancellation,
+                )
+                .await? =>
+            {
+                return Some(Ok(PinRecovery::Interrupted));
+            }
+            Err(error) => return Some(Err(error)),
+        };
     let refreshed = match checked_refresh(profile, current, refreshed) {
         Ok(identity) => Arc::new(identity),
         Err(error) => return Some(Err(error)),

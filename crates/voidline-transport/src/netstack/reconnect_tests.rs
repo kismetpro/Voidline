@@ -700,14 +700,30 @@ async fn regional_and_plain_refresh_allow_a_late_handover_without_repeating_refr
             regional,
         )
         .await;
-        assert!(timeout(Duration::from_millis(150), &mut task).await.is_err());
+        assert!(
+            timeout(Duration::from_millis(150), &mut task)
+                .await
+                .is_err()
+        );
         assert_eq!(refresh.0.load(Ordering::Relaxed), 1);
-        state.send_replace(snapshot(2, Availability::Online { ipv4: true, ipv6: false }));
-        timeout(Duration::from_secs(1), task).await.unwrap().unwrap();
+        state.send_replace(snapshot(
+            2,
+            Availability::Online {
+                ipv4: true,
+                ipv6: false,
+            },
+        ));
+        timeout(Duration::from_secs(1), task)
+            .await
+            .unwrap()
+            .unwrap();
         assert_eq!(refresh.0.load(Ordering::Relaxed), 1);
         // Only the new generation can reach the missing helper or socket denial.
         let state = health.borrow();
-        let RuntimeHealth::Failed { message, failure, .. } = &*state else {
+        let RuntimeHealth::Failed {
+            message, failure, ..
+        } = &*state
+        else {
             panic!("the replacement must reach its own admission checks");
         };
         if regional {
@@ -720,9 +736,10 @@ async fn regional_and_plain_refresh_allow_a_late_handover_without_repeating_refr
 
 #[tokio::test(start_paused = true)]
 async fn stale_refusal_wait_is_bounded_and_stop_interrupts_it() {
-    let network: Arc<dyn SocketProtector> = Arc::new(Network(
-        watch::Sender::new(snapshot(7, Availability::Unknown)),
-    ));
+    let network: Arc<dyn SocketProtector> = Arc::new(Network(watch::Sender::new(snapshot(
+        7,
+        Availability::Unknown,
+    ))));
     let started = Instant::now();
     assert!(!handover_observed(&network, Some(7)).await);
     assert_eq!(started.elapsed(), voidline_core::recovery::RETRY_INTERVAL);

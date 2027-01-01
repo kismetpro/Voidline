@@ -398,10 +398,20 @@ async fn finite_l4_start_waits_for_an_agent_handover_before_retrying() {
     let network = Arc::new(Network(AtomicU64::new(1), Mutex::default()));
     let cancel = CancellationToken::new();
     let client = L4Client::start(
-        profile, identity, network.clone(), None, Default::default(), Arc::default(), &cancel,
+        profile,
+        identity,
+        network.clone(),
+        None,
+        Default::default(),
+        Arc::default(),
+        &cancel,
     );
     tokio::pin!(client);
-    assert!(timeout(Duration::from_millis(150), &mut client).await.is_err());
+    assert!(
+        timeout(Duration::from_millis(150), &mut client)
+            .await
+            .is_err()
+    );
     assert_eq!(*network.1.lock().unwrap(), [1]);
     network.0.store(2, Ordering::Relaxed);
     let result = timeout(Duration::from_secs(1), client).await.unwrap();
