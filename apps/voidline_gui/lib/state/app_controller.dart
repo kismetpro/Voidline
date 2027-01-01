@@ -2033,6 +2033,17 @@ class AppController extends ChangeNotifier {
 
   bool _freeAccountSetup = false;
   bool get showAccountSetup => _freeAccountSetup && !onboardingComplete;
+  bool _freeAccountSetupDeferred = false;
+  bool get freeAccountSetupDeferred =>
+      _freeAccountSetupDeferred && showAccountSetup && !_clearing;
+
+  // Only a visibility change can postpone automatic setup. A failed request
+  // still needs an explicit retry, even after the user reopens the window.
+  bool _deferSetupWhileHidden() {
+    if (_uiVisible && _observationVisible) return false;
+    _freeAccountSetupDeferred = true;
+    return true;
+  }
 
   /// A first visible launch provisions only the default free account. Keep
   /// manual enrollment and its saved consent separate from this startup path.
@@ -2042,6 +2053,7 @@ class AppController extends ChangeNotifier {
     }
     final generation = _dataGeneration;
     _freeAccountSetup = true;
+    _freeAccountSetupDeferred = false;
     if (!_profilesLoaded) await _loadProfiles();
     if (_disposed ||
         _clearing ||
@@ -2050,7 +2062,7 @@ class AppController extends ChangeNotifier {
         _onboardingSubmitting) {
       return false;
     }
-    if (!_profilesLoaded || (!retry && (!_uiVisible || !_observationVisible))) {
+    if (!_profilesLoaded || (!retry && _deferSetupWhileHidden())) {
       _notifyListeners();
       return false;
     }
@@ -2154,11 +2166,10 @@ class AppController extends ChangeNotifier {
               // automatically. An interrupted request may have succeeded.
               if (automatic &&
                   (onboardingPhase != OnboardingPhase.idle ||
-                      !_uiVisible ||
-                      !_observationVisible ||
                       _onboardingProfileId != activeProfileId ||
                       identityState(activeProfileId) !=
-                          ProfileIdentityState.missing)) {
+                          ProfileIdentityState.missing ||
+                      _deferSetupWhileHidden())) {
                 return;
               }
               // An unusable file fails here, before any setup state changes.
@@ -2183,6 +2194,7 @@ class AppController extends ChangeNotifier {
                 );
               }
               _onboardingProfileId = profileId;
+              if (automatic && _deferSetupWhileHidden()) return;
               _onboardingOperationId = newOperationUuid();
               onboardingPhase = OnboardingPhase.submitting;
               _notifyListeners();
@@ -4012,6 +4024,7 @@ class AppController extends ChangeNotifier {
           }
           onboardingComplete = false;
           _freeAccountSetup = true;
+          _freeAccountSetupDeferred = false;
           onboardingTermsAccepted = false;
           onboardingStep = 0;
           onboardingPhase = OnboardingPhase.idle;

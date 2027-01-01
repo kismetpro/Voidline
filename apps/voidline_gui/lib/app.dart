@@ -67,7 +67,7 @@ class _VoidlineBootstrapState extends State<VoidlineBootstrap>
         WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
       return;
     }
-    if (!_shown) {
+    if (!_shown || controller.freeAccountSetupDeferred) {
       _shown = true;
       if (!controller.onboardingComplete) {
         _checkNotifications = true;
@@ -179,7 +179,9 @@ class _VoidlineBootstrapState extends State<VoidlineBootstrap>
           if (view.uiVisible) _waitingForFirstShow = false;
           if (view.initialized &&
               view.uiVisible &&
-              (!_shown || (_checkNotifications && view.onboardingComplete))) {
+              (!_shown ||
+                  controller.freeAccountSetupDeferred ||
+                  (_checkNotifications && view.onboardingComplete))) {
             WidgetsBinding.instance.addPostFrameCallback((_) => _afterShow());
           }
           final themeMode = switch (view.theme) {

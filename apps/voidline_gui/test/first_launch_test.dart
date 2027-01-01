@@ -155,6 +155,34 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('setup completed while paused is confirmed on resume', (
+    tester,
+  ) async {
+    final engine = _FreshEngine()
+      ..permissionState = const OnboardingPermissionState(
+        notification: OnboardingNotificationPermission.notRequested,
+      )
+      ..initialSetupState = InitialIdentityState(
+        profileId: VoidlineProfile.defaultProfileId,
+        phase: InitialIdentityPhase.pending,
+      );
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpWidget(VoidlineBootstrap(engine: engine));
+    await tester.pumpAndSettle();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    engine
+      ..initialSetupState = null
+      ..provisioned = true;
+    await tester.pump(const Duration(seconds: 3));
+    expect(engine.prompts, 0);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(engine.calls, isNot(contains('provision')));
+    expect(engine.prompts, 1);
+    expect(find.byKey(const ValueKey('home-setup-retry')), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
   testWidgets('offline failure keeps Home available for explicit retry', (
     tester,
   ) async {
@@ -163,6 +191,9 @@ void main() {
     await tester.pumpWidget(VoidlineBootstrap(engine: engine));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('home-settings')), findsOneWidget);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
     expect(engine.calls.where((c) => c == 'provision'), hasLength(1));
     engine.failProfileIdentityCreation = false;
     final retry = find.byKey(const ValueKey('home-setup-retry'));
