@@ -386,6 +386,23 @@ async fn coalesced_packet_reconnect_rechecks_the_exit_before_opening_new_streams
         assert_eq!(runtime.client.session_generation(), None);
         assert_eq!(runtime.client.pool_generation(), Some(1));
         echo(&runtime, b"verified replacement").await;
+        assert!(status.borrow().tcp_connect_verified);
+        underlay.health.send_replace(RuntimeHealth::Reconnecting {
+            last_path: underlay.network.health_snapshot().path(),
+            reconnect_count: 1,
+            attempt: 1,
+            reason: "test".into(),
+            failure: TransportError::TunnelClosed.failure(None, None),
+        });
+        let offline = timeout(
+            Duration::from_secs(2),
+            status.wait_for(|s| s.stage == GateStage::Reconnecting),
+        )
+        .await
+        .unwrap()
+        .unwrap()
+        .clone();
+        assert!(!offline.tcp_connect_verified);
         runtime.shutdown().await;
     }
 }

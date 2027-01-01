@@ -960,9 +960,11 @@ async fn start_stream_exit(
             let state = health.borrow_and_update().clone();
             match &state {
                 RuntimeHealth::Failed { .. } => {
-                    final_exit
-                        .status_sender()
-                        .send_modify(|s| s.warp_stage = Some("error".into()));
+                    final_exit.invalidate();
+                    final_exit.status_sender().send_modify(|s| {
+                        s.tcp_connect_verified = false;
+                        s.warp_stage = Some("error".into());
+                    });
                     final_health.send_replace(state);
                     final_exit.fail(GateFailure::Transport);
                     break;
@@ -1029,6 +1031,7 @@ async fn start_stream_exit(
                     retries.interrupted();
                     final_exit.invalidate();
                     final_exit.status_sender().send_modify(|s| {
+                        s.tcp_connect_verified = false;
                         crate::vpngate::node_progress(s, &state, GateStage::Reconnecting);
                     });
                     final_health.send_replace(state);

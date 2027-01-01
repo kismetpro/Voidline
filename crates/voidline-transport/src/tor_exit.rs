@@ -286,6 +286,12 @@ impl TorSession {
         cancellation: &CancellationToken,
         deadline: Instant,
     ) -> Result<Arc<Self>, TorError> {
+        if cancellation.is_cancelled() {
+            return Err(TorError::Cancelled);
+        }
+        if Instant::now() >= deadline {
+            return Err(TorError::Timeout);
+        }
         let _ = crate::rustls_provider::ring_provider().install_default();
         let prefs = tor_prefs(country).map_err(|_| TorError::Configuration)?;
         let (state, cache) = prepare_directories(cache_dir)?;
@@ -322,15 +328,20 @@ impl TorSession {
             cancellation: session.token().clone(),
         };
         let runtime = base.with_tcp_provider(provider);
-        let client = TorClient::with_runtime(runtime)
+        let builder = TorClient::with_runtime(runtime)
             .config(config)
-            .bootstrap_behavior(BootstrapBehavior::Manual)
-            .create_unbootstrapped_async()
-            .await
-            .map_err(|error| {
+            .bootstrap_behavior(BootstrapBehavior::Manual);
+        // A previous client may still be releasing Arti's directory locks.
+        // The caller owns the same cancellation and deadline during this wait.
+        let client = tokio::select! {
+            biased;
+            _ = cancellation.cancelled() => return Err(TorError::Cancelled),
+            _ = tokio::time::sleep_until(deadline) => return Err(TorError::Timeout),
+            result = builder.create_unbootstrapped_async() => result.map_err(|error| {
                 tracing::warn!(kind = ?error.kind(), "Tor client creation failed");
                 TorError::Configuration
-            })?;
+            })?,
+        };
         let bootstrap_deadline = deadline.min(Instant::now() + TOR_BOOTSTRAP_TIMEOUT);
         tokio::select! {
             biased;
@@ -395,8 +406,19 @@ impl TorSession {
         deadline: Instant,
         cancel: &CancellationToken,
     ) -> Result<arti_client::DataStream, DialError> {
-        self.connect_with_prefs(host, port, &self.prefs, deadline, cancel)
+        let mut prefs = self.prefs.clone();
+        prefs.optimistic();
+        self.connect_with_prefs(host, port, &prefs, deadline, cancel)
             .await
+    }
+
+    /// An optimistic stream only confirms that a circuit was selected. A
+    /// readiness probe has no application exchange to detect a refused TCP
+    /// connection, so wait for the exit's CONNECTED cell here.
+    async fn probe(&self, deadline: Instant, cancel: &CancellationToken) -> Result<(), DialError> {
+        self.connect_with_prefs("1.1.1.1", 443, &self.prefs, deadline, cancel)
+            .await
+            .map(drop)
     }
 
     /// Each region request carries its own country. Arti can reuse a suitable
@@ -410,6 +432,7 @@ impl TorSession {
         cancel: &CancellationToken,
     ) -> Result<arti_client::DataStream, DialError> {
         let mut prefs = tor_prefs(country)?;
+        prefs.optimistic();
         if endpoint.is_ipv6() {
             prefs.ipv6_only();
         }
@@ -437,7 +460,6 @@ impl Drop for TorSession {
 fn tor_prefs(country: Option<&str>) -> Result<StreamPrefs, DialError> {
     let mut prefs = StreamPrefs::new();
     prefs.ipv4_preferred();
-    prefs.optimistic();
     if let Some(country) = country {
         let code =
             arti_client::CountryCode::from_str(country).map_err(|_| DialError::InvalidTarget)?;
@@ -535,6 +557,7 @@ impl TorExitDialer {
     pub(crate) async fn verify(&self, deadline: Instant) -> Result<(), DialError> {
         let generation = self.network.control_generation().ok_or(DialError::Closed)?;
         self.status.send_modify(|s| {
+            s.tcp_connect_verified = false;
             let stage = if s.stage == GateStage::Reconnecting {
                 GateStage::Reconnecting
             } else {
@@ -543,11 +566,10 @@ impl TorExitDialer {
             crate::vpngate::node_progress(s, &self.network.health_snapshot(), stage);
         });
         let deadline = deadline.min(Instant::now() + std::time::Duration::from_secs(15));
-        let stream = self
-            .session
-            .connect("1.1.1.1", 443, deadline, &self.cancellation)
-            .await?;
-        drop(stream);
+        self.session.probe(deadline, &self.cancellation).await?;
+        if self.cancellation.is_cancelled() {
+            return Err(DialError::Cancelled);
+        }
         if self.network.control_generation() != Some(generation) {
             return Err(DialError::Closed);
         }
@@ -636,20 +658,14 @@ impl TcpDialer for TorExitDialer {
         if self.network.control_generation() != Some(generation) {
             return Err(DialError::Closed);
         }
-        match result {
-            Ok(stream) => {
-                self.status.send_modify(|s| s.tcp_connect_verified = true);
-                Ok(Box::new(TorStream {
-                    stream: FuturesAsyncReadCompatExt::compat(stream),
-                    _permit: permit,
-                    _lease: lease,
-                    cancelled: Box::pin(self.cancellation.clone().cancelled_owned()),
-                    counters: self.counters.clone(),
-                    generation: session,
-                }))
-            }
-            Err(error) => Err(error),
-        }
+        Ok(Box::new(TorStream {
+            stream: FuturesAsyncReadCompatExt::compat(result?),
+            _permit: permit,
+            _lease: lease,
+            cancelled: Box::pin(self.cancellation.clone().cancelled_owned()),
+            counters: self.counters.clone(),
+            generation: session,
+        }))
     }
 }
 
@@ -721,9 +737,53 @@ mod tests {
     #[test]
     fn country_preferences_validate_iso_codes() {
         let prefs = tor_prefs(Some("JP")).unwrap();
-        assert!(prefs.is_optimistic());
+        assert!(!prefs.is_optimistic());
         assert!(tor_prefs(Some("jp")).is_err());
-        assert!(tor_prefs(None).unwrap().is_optimistic());
+        assert!(!tor_prefs(None).unwrap().is_optimistic());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn only_the_readiness_probe_waits_for_exit_confirmation() {
+        let (streams, mut opened) = tokio::sync::mpsc::unbounded_channel();
+        let mut session = TorSession::recording(CancellationToken::new(), streams);
+        let mut prefs = tor_prefs(Some("JP")).unwrap();
+        Arc::get_mut(&mut session).unwrap().prefs = prefs.clone();
+        let cancel = CancellationToken::new();
+        let deadline = Instant::now() + TOR_CONNECT_TIMEOUT;
+        let probe = session.probe(deadline, &cancel);
+        tokio::pin!(probe);
+        assert!(futures::poll!(&mut probe).is_pending());
+        assert_eq!(opened.try_recv().unwrap(), format!("1.1.1.1:443 {prefs:?}"));
+
+        prefs.optimistic();
+        let data = session.connect("app.test", 443, deadline, &cancel);
+        tokio::pin!(data);
+        assert!(futures::poll!(&mut data).is_pending());
+        assert_eq!(opened.try_recv().unwrap(), format!("app.test:443 {prefs:?}"));
+        let peer = "192.0.2.1:443".parse().unwrap();
+        let region = session.connect_region(Some("JP"), false, peer, deadline, &cancel);
+        tokio::pin!(region);
+        assert!(futures::poll!(&mut region).is_pending());
+        assert_eq!(opened.try_recv().unwrap(), format!("{peer} {prefs:?}"));
+        assert!(matches!(probe.await, Err(DialError::Timeout)));
+    }
+
+    #[tokio::test]
+    async fn stopped_or_expired_bootstrap_does_not_touch_the_cache() {
+        let root = tempfile::tempdir().unwrap();
+        let cache = root.path().join("unused");
+        for stopped in [false, true] {
+            let cancel = CancellationToken::new();
+            if stopped {
+                cancel.cancel();
+            }
+            let result = TorSession::start(&cache, None, None, &cancel, Instant::now()).await;
+            assert!(matches!(
+                (stopped, result),
+                (true, Err(TorError::Cancelled)) | (false, Err(TorError::Timeout))
+            ));
+            assert!(!cache.exists());
+        }
     }
 
     #[tokio::test(start_paused = true)]
