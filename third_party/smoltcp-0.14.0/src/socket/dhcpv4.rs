@@ -1077,7 +1077,7 @@ mod test {
 
     use crate::phy::Medium;
     use crate::tests::setup;
-    use rstest::*;
+    use rstest::rstest;
 
     fn socket(medium: Medium) -> TestSocket {
         let (iface, _, _) = setup(medium);

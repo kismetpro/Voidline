@@ -607,7 +607,7 @@ mod test {
 
     use crate::phy::Medium;
     use crate::tests::setup;
-    use rstest::*;
+    use rstest::rstest;
 
     fn buffer(packets: usize) -> PacketBuffer<'static> {
         PacketBuffer::new(
