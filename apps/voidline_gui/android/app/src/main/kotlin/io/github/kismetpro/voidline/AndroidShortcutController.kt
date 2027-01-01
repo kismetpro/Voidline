@@ -7,6 +7,23 @@ import android.content.pm.ShortcutManager
 import android.graphics.drawable.Icon
 
 internal object AndroidShortcutController {
+    // Restoring a task can deliver its original launch intent again, even
+    // after the user has changed the connection from Quick Settings.
+    fun dispatch(
+        action: String?,
+        flags: Int,
+        restoring: Boolean,
+        openProfiles: () -> Unit,
+        startService: (String) -> Unit,
+    ) {
+        if (restoring || flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        when (action) {
+            MainActivity.ACTION_SHORTCUT_CONNECT -> startService(VoidlineVpnService.ACTION_CONNECT_LAST)
+            MainActivity.ACTION_SHORTCUT_DISCONNECT -> startService(VoidlineVpnService.ACTION_DISCONNECT)
+            MainActivity.ACTION_SHORTCUT_PROFILES -> openProfiles()
+        }
+    }
+
     fun sync(context: Context) {
         val manager = context.getSystemService(ShortcutManager::class.java)
         val icon = Icon.createWithResource(context, R.drawable.ic_stat_voidline)
