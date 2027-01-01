@@ -769,7 +769,7 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void>? _exitCleanup;
-  final Set<Completer<void>> _pendingOperations = {};
+  final _pendingOperations = <Completer<void>, _ConnectionCommand?>{};
 
   /// Keep writes closed while Quit or an idle service repair drains work.
   bool get profileWritesAllowed =>
@@ -2812,11 +2812,24 @@ class AppController extends ChangeNotifier {
     } else {
       _connectionIntent++;
     }
+    // A dispatched Connect or Retry can be waiting for the very Stop that
+    // Quit needs to send. Keep draining identity and settings writes first.
+    final starts = <Future<void>>[];
+    final otherOperations = <Future<void>>[];
+    _pendingOperations.forEach((operation, command) {
+      if ((mac || asyncCleanup) &&
+          command != null &&
+          !command.stopping &&
+          command.dispatched &&
+          !command.acknowledged) {
+        starts.add(operation.future);
+      } else {
+        otherOperations.add(operation.future);
+      }
+    });
     await _preferenceWrites;
     await LinuxPreferencesStore.flushPending();
-    // Some accepted account writes (for example identity changes) run outside
-    // the settings queue. New operations are fenced while these settle.
-    await Future.wait(_pendingOperations.map((operation) => operation.future));
+    await Future.wait(otherOperations);
     // Account and network edits share a queue above the Engine's RPC queue.
     // Drain already queued edits before the final stop can overtake them.
     await flushProfileWrites();
@@ -2824,7 +2837,10 @@ class AppController extends ChangeNotifier {
       await _stopTunnelHostsForExit();
       // macOS may have a durable proxy rollback even with an idle snapshot.
       // Do not launch a new sidecar just to close an idle Windows/Linux window.
-      if (!mac && snapshot.cleanlyStopped && _pendingConnection == null) {
+      if (!mac &&
+          starts.isEmpty &&
+          snapshot.cleanlyStopped &&
+          _pendingConnection == null) {
         return;
       }
       var revision = _snapshotRevision;
@@ -2865,6 +2881,21 @@ class AppController extends ChangeNotifier {
           }
           revision = _snapshotRevision;
           reply = await _engine.snapshot().timeout(remaining);
+        }
+      }
+      if (starts.isNotEmpty && reply.cleanlyStopped) {
+        // A Stop receipt can race a Start on another IPC connection. Confirm
+        // with a fresh read after all superseded requests have settled.
+        await Future.wait(starts).timeout(const Duration(seconds: 10));
+        if (revision != _snapshotRevision &&
+            snapshot.phase == ConnectionPhase.error) {
+          reply = snapshot;
+        } else {
+          revision = _snapshotRevision;
+          reply = await _engine.snapshot().timeout(const Duration(seconds: 5));
+          if (revision != _snapshotRevision && !snapshot.cleanlyStopped) {
+            reply = snapshot;
+          }
         }
       }
       snapshot = reply;
@@ -4116,7 +4147,7 @@ class AppController extends ChangeNotifier {
   }) async {
     if (_exitCleanup != null || (_clearing && !allowDuringClear)) return false;
     final completion = Completer<void>();
-    _pendingOperations.add(completion);
+    _pendingOperations[completion] = connectionCommand;
     final generation = _dataGeneration;
     _activeOperations += 1;
     busy = true;

@@ -542,6 +542,69 @@ void main() {
     variant: asyncCleanupPlatforms,
   );
 
+  const desktopPlatforms = TargetPlatformVariant({
+    TargetPlatform.windows,
+    TargetPlatform.linux,
+    TargetPlatform.macOS,
+  });
+
+  for (final retry in [false, true]) {
+    final action = retry ? 'retry' : 'connect';
+    testWidgets(
+      'Quit sends Stop before waiting for a pending $action',
+      (tester) async {
+        final pending = Completer<EngineSnapshot>();
+        final engine = _CleanupEngine()..pendingConnect = pending;
+        final app = AppController(engine);
+        addTearDown(app.dispose);
+        await app.initialize();
+        final starting = retry ? app.retry() : app.connectOrDisconnect();
+        await tester.pump();
+        expect(engine.calls, contains(action));
+        final quit = app.disconnectForExit();
+        await tester.pump();
+        expect(engine.attempts, hasLength(1));
+        engine.attempts.single.complete(const EngineSnapshot());
+        await tester.pump();
+        expect(app.nativeNetworkActionsAllowed, isFalse);
+        const connected = EngineSnapshot(phase: ConnectionPhase.connected);
+        pending.complete(connected);
+        await starting;
+        await quit;
+        expect(app.snapshot.cleanlyStopped, isTrue);
+        expect(engine.attempts, hasLength(1));
+      },
+      variant: desktopPlatforms,
+    );
+  }
+
+  testWidgets(
+    'Quit rejects a live connection observed after Stop overtook Start',
+    (tester) async {
+      final pending = Completer<EngineSnapshot>();
+      final engine = _CleanupEngine()..pendingConnect = pending;
+      final app = AppController(engine);
+      addTearDown(app.dispose);
+      await app.initialize();
+      final starting = app.connectOrDisconnect();
+      await tester.pump();
+      final denied = expectLater(
+        app.disconnectForExit(),
+        throwsA(isA<EngineException>()),
+      );
+      await tester.pump();
+      engine.attempts.single.complete(const EngineSnapshot());
+      await tester.pump();
+      engine.current = const EngineSnapshot(phase: ConnectionPhase.connected);
+      pending.complete(engine.current);
+      await starting;
+      await denied;
+      expect(app.snapshot.isConnected, isTrue);
+      expect(engine.attempts, hasLength(1));
+    },
+    variant: desktopPlatforms,
+  );
+
   testWidgets(
     'Quit joins an in-flight Stop and cancels its queued restart',
     (tester) async {
