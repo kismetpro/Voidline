@@ -927,10 +927,10 @@ class MainActivity : FlutterFragmentActivity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode != CREATE_DIAGNOSTICS_REQUEST) return
         val result = pendingDiagnosticsResult ?: return
-        val payload = pendingDiagnosticsPayload
-        pendingDiagnosticsResult = null
+        val payload = pendingDiagnosticsPayload ?: return
         pendingDiagnosticsPayload = null
-        if (payload == null || !methodHandler.matchesExportCapture(payload)) {
+        if (!methodHandler.matchesExportCapture(payload)) {
+            pendingDiagnosticsResult = null
             result.error(
                 "DIAGNOSTICS_SESSION_MISMATCH",
                 "The diagnostic data selected for export is no longer available.",
@@ -939,11 +939,13 @@ class MainActivity : FlutterFragmentActivity() {
             return
         }
         if (resultCode != Activity.RESULT_OK) {
+            pendingDiagnosticsResult = null
             result.success(null)
             return
         }
         val destination = data?.data
         if (destination == null) {
+            pendingDiagnosticsResult = null
             result.error(
                 "DIAGNOSTICS_DESTINATION_FAILED",
                 "The Android document provider returned no destination.",
@@ -951,8 +953,9 @@ class MainActivity : FlutterFragmentActivity() {
             )
             return
         }
-        val mainHandler = android.os.Handler(mainLooper)
+        // Keep ownership through the write so onDestroy can cancel the reply.
         identityExecutor.execute {
+            var failure: String? = null
             try {
                 check(methodHandler.matchesExportCapture(payload)) { "The diagnostic capture was invalidated." }
                 AndroidMaintenance.writeDiagnostics(
@@ -963,13 +966,19 @@ class MainActivity : FlutterFragmentActivity() {
                     payload.connectionTimeline,
                     payload.logSnapshot,
                 )
-                runOnUiThread { result.success(destination.toString()) }
             } catch (error: Exception) {
-                runOnUiThread {
+                failure = error.javaClass.simpleName
+            }
+            runOnUiThread {
+                if (pendingDiagnosticsResult !== result) return@runOnUiThread
+                pendingDiagnosticsResult = null
+                if (failure == null) {
+                    result.success(destination.toString())
+                } else {
                     result.error(
                         "DIAGNOSTICS_EXPORT_FAILED",
                         "Android could not write the diagnostic bundle.",
-                        error.javaClass.simpleName,
+                        failure,
                     )
                 }
             }
@@ -983,7 +992,7 @@ class MainActivity : FlutterFragmentActivity() {
         if (pendingDiagnosticsResult != null) {
             result.error(
                 "DIAGNOSTICS_IN_PROGRESS",
-                "Another diagnostic export is already waiting for a destination.",
+                "Another diagnostic export is in progress.",
                 null,
             )
             return
@@ -1016,7 +1025,7 @@ class MainActivity : FlutterFragmentActivity() {
         if (pendingWarpSecretResult != null) {
             result.error(
                 "SENSITIVE_OUTPUT_IN_PROGRESS",
-                "Another WARP Secret export is already waiting for a destination.",
+                "Another WARP Secret export is in progress.",
                 null,
             )
             return
@@ -1039,20 +1048,16 @@ class MainActivity : FlutterFragmentActivity() {
 
     private fun finishWarpSecretExport(destination: android.net.Uri?) {
         val result = pendingWarpSecretResult ?: return
-        val profileId = pendingWarpSecretProfileId
-        pendingWarpSecretResult = null
+        val profileId = pendingWarpSecretProfileId ?: return
         pendingWarpSecretProfileId = null
         if (destination == null) {
+            pendingWarpSecretResult = null
             result.success(null)
             return
         }
-        if (profileId == null) {
-            result.error("SENSITIVE_OUTPUT_FAILED", "The Profile identity is unavailable.", null)
-            return
-        }
-        val mainHandler = android.os.Handler(mainLooper)
         identityExecutor.execute {
             var document: ByteArray? = null
+            var failure: String? = null
             try {
                 // The upstream voidline config.json of the account: converted from its
                 // decrypted identity only now, so no secret waits in memory while
@@ -1064,17 +1069,23 @@ class MainActivity : FlutterFragmentActivity() {
                     output.write(document)
                     output.flush()
                 }
-                runOnUiThread { result.success(destination.toString()) }
             } catch (error: Exception) {
-                runOnUiThread {
+                failure = error.javaClass.simpleName
+            } finally {
+                document?.fill(0)
+            }
+            runOnUiThread {
+                if (pendingWarpSecretResult !== result) return@runOnUiThread
+                pendingWarpSecretResult = null
+                if (failure == null) {
+                    result.success(destination.toString())
+                } else {
                     result.error(
                         "SENSITIVE_OUTPUT_FAILED",
                         "Android could not save the config.json file.",
-                        error.javaClass.simpleName,
+                        failure,
                     )
                 }
-            } finally {
-                document?.fill(0)
             }
         }
     }
