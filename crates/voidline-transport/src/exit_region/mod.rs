@@ -368,6 +368,10 @@ fn manual_source(settings: &ExitRegionSettings) -> &'static str {
     }
 }
 
+fn tor_stream_retry(retry: &mut bool, pin_retry_started: bool) -> bool {
+    std::mem::replace(retry, true) || pin_retry_started
+}
+
 /// Break the recursion through the headless A stack. It has no regional
 /// settings or route, so only the outer dial can start another runtime.
 pub(crate) fn connect<'a>(
@@ -587,8 +591,10 @@ impl Attempt<'_> {
                 // the previous stream connected but its H3 migration failed.
                 // Refresh starts a new selection, even when the account returns
                 // the same pin and the warm session still matches.
-                let retry = std::mem::replace(&mut selection.tor_retry, true)
-                    || self.telemetry.pin_retry_started();
+                let retry = tor_stream_retry(
+                    &mut selection.tor_retry,
+                    self.telemetry.pin_retry_started(),
+                );
                 return Box::pin(self.dial_via_tor(
                     tor.country.as_deref(),
                     retry,
@@ -676,9 +682,17 @@ impl Attempt<'_> {
             )
             .await
             .map_err(|_| RegionError::HelperUnavailable)?;
+            // A non-warmup attempt creates a new Arti client for each helper
+            // round, but Arti may still reuse the previous circuit unless the
+            // stream gets a fresh isolation group. Keep the same retry rule as
+            // the warmup path so a failed Tor exit is not selected again.
+            let retry = tor_stream_retry(
+                &mut selection.tor_retry,
+                self.telemetry.pin_retry_started(),
+            );
             return Box::pin(self.dial_via_tor(
                 tor.country.as_deref(),
-                false,
+                retry,
                 &prepared,
                 private,
                 session,

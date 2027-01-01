@@ -306,6 +306,16 @@ mod tests {
         assert_eq!(fixed.get(0), Some(profile.endpoint.ipv4_socket()));
     }
 
+    #[test]
+    fn helper_retries_isolate_the_next_tor_stream() {
+        let mut retry = false;
+        assert!(!super::super::tor_stream_retry(&mut retry, false));
+        assert!(super::super::tor_stream_retry(&mut retry, false));
+
+        let mut retry = false;
+        assert!(super::super::tor_stream_retry(&mut retry, true));
+    }
+
     // Only the Tor byte stream is simulated. Use the production pin callback
     // and CONNECT-IP client against two distinct TLS peers.
     async fn handshake(
