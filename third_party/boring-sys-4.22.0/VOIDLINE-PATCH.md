@@ -18,6 +18,11 @@ with runtime libclang loading. The build script writes directly into the
 bindings buffer and keeps Rust 1.77 as the generated code target. The
 standalone quiche tests follow the published boring-sys build dependencies.
 
+The local build script requires Rust 1.89 for [File::lock](https://doc.rust-lang.org/std/fs/struct.File.html#method.lock).
+It takes the output lock before replacing the native sources and retains
+it through CMake and binding generation. The file handle releases the lock
+on drop. This replaces fslock and its legacy Windows bindings.
+
 Voidline changes the Android cross-compilation setup in `build/main.rs`.
 Upstream passes the API-unqualified Rust target (for example
 `aarch64-linux-android`) through `CMAKE_C_COMPILER_TARGET`. That value

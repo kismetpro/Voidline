@@ -1,4 +1,3 @@
-use fslock::LockFile;
 use std::env;
 use std::ffi::OsString;
 use std::fs;
@@ -11,6 +10,7 @@ use std::sync::OnceLock;
 use crate::config::Config;
 
 mod config;
+mod staging;
 
 fn should_use_cmake_cross_compilation(config: &Config) -> bool {
     if config.host == config.target {
@@ -530,11 +530,8 @@ fn ensure_patches_applied(config: &Config) -> io::Result<()> {
         );
     }
 
-    let mut lock_file = LockFile::open(&config.out_dir.join(".patch_lock"))?;
     let src_path = get_boringssl_source_path(config);
     let has_git = src_path.join(".git").exists();
-
-    lock_file.lock()?;
 
     // NOTE: init git in the copied files, so we can apply patches
     if !has_git {
@@ -742,6 +739,8 @@ fn main() {
         println!("cargo:rerun-if-changed={source}");
     }
     let config = Config::from_env();
+    // Hold the lock from the first source copy through the final header read.
+    let _source_lock = staging::lock_output(&config.out_dir).unwrap();
     ensure_patches_applied(&config).unwrap();
     if !config.env.docs_rs {
         emit_link_directives(&config);
