@@ -375,6 +375,7 @@ class MainActivity : FlutterFragmentActivity() {
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        pendingLaunchTarget = savedInstanceState?.getString("voidline_launch_target")
         permissionCoordinator.restoreOutstandingDialog(savedInstanceState?.getString("voidline_permission_dialog"))
         val originalFactory = supportFragmentManager.fragmentFactory
         supportFragmentManager.fragmentFactory =
@@ -401,10 +402,11 @@ class MainActivity : FlutterFragmentActivity() {
         AndroidShortcutController.sync(this)
         AndroidMaintenance.cleanupLegacyUpdateState(this)
         updateInstaller.prepareCache(recoverAbandonedOperation = true)
-        handleIncomingIntent(intent)
+        handleIncomingIntent(intent, restoring = savedInstanceState != null)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString("voidline_launch_target", pendingLaunchTarget)
         outState.putString("voidline_permission_dialog", permissionCoordinator.outstandingDialog())
         super.onSaveInstanceState(outState)
     }
@@ -435,9 +437,17 @@ class MainActivity : FlutterFragmentActivity() {
         handleIncomingIntent(intent)
     }
 
-    private fun handleIncomingIntent(intent: Intent?) {
+    private fun handleIncomingIntent(
+        intent: Intent?,
+        restoring: Boolean = false,
+    ) {
         handleZeroTrustCallbackIntent(intent)
-        handleShortcutIntent(intent)
+        if (intent == null) return
+        val shortcut = ShortcutLaunch.from(intent.action, restoring, intent.flags) ?: return
+        // Android can retain the original task Intent outside this instance.
+        // Clear our copy and also ignore a restored task's original action.
+        intent.action = null
+        handleShortcut(shortcut)
     }
 
     private fun handleZeroTrustCallbackIntent(intent: Intent?) {
@@ -448,25 +458,16 @@ class MainActivity : FlutterFragmentActivity() {
         zeroTrustCallbackSession.accept(callback.toString())
     }
 
-    private fun handleShortcutIntent(intent: Intent?) {
-        when (intent?.action) {
-            ACTION_SHORTCUT_CONNECT -> {
+    private fun handleShortcut(shortcut: ShortcutLaunch) {
+        when (shortcut) {
+            ShortcutLaunch.CONNECT, ShortcutLaunch.DISCONNECT -> {
                 ContextCompat.startForegroundService(
                     this,
-                    Intent(this, VoidlineVpnService::class.java)
-                        .setAction(VoidlineVpnService.ACTION_CONNECT_LAST),
+                    Intent(this, VoidlineVpnService::class.java).setAction(shortcut.serviceAction),
                 )
             }
 
-            ACTION_SHORTCUT_DISCONNECT -> {
-                ContextCompat.startForegroundService(
-                    this,
-                    Intent(this, VoidlineVpnService::class.java)
-                        .setAction(VoidlineVpnService.ACTION_DISCONNECT),
-                )
-            }
-
-            ACTION_SHORTCUT_PROFILES -> {
+            ShortcutLaunch.PROFILES -> {
                 // Flutter pulls the initial target once. Later singleTop
                 // deliveries must reach the already mounted shell directly.
                 if (launchTargetReady) {
