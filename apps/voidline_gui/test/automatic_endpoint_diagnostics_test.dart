@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:voidline/core/app_strings.dart';
 import 'package:voidline/core/diagnostics_strings.dart';
+import 'package:voidline/core/user_facing_errors.dart';
 import 'package:voidline/models/app_models.dart';
 import 'package:voidline/models/diagnostics_models.dart';
 import 'package:voidline/services/control_codec.dart';
@@ -65,6 +66,58 @@ void main() {
       expect(legacy.enrollmentRound, isNull);
     },
   );
+
+  test('pin failures display only a matching, localized cause', () {
+    const privateText = 'private 192.0.2.1';
+    for (final locale in [
+      LocalePreference.english,
+      LocalePreference.simplifiedChinese,
+    ]) {
+      final strings = AppStrings(locale);
+      for (final code in [
+        'ENDPOINT_PIN_REFRESH_FAILED',
+        'ENDPOINT_PIN_RETRY_FAILED',
+      ]) {
+        EngineSnapshot failed(String? cause, {String? outer}) {
+          return EngineSnapshot(
+            phase: ConnectionPhase.error,
+            errorCode: code,
+            warning: privateText,
+            failure: TransportFailureInfo(
+              code: outer ?? code,
+              stage: 'socket_connect',
+              causeCode: cause,
+              causeStage: privateText,
+            ),
+          );
+        }
+
+        const tcp = 'H2_TCP_CONNECT_FAILED';
+        final snapshot = failed(tcp);
+        final message = userFacingConnectionFailure(strings, snapshot);
+        expect(message, contains(diagnosticFailureTitle(strings, code)));
+        expect(message, contains(diagnosticFailureTitle(strings, tcp)));
+        expect(message, isNot(contains(privateText)));
+        expect(message, isNot(contains(tcp)));
+        expect(
+          snapshot.connectionErrorKey,
+          isNot(failed('H3_HANDSHAKE_TIMEOUT').connectionErrorKey),
+        );
+        for (final other in [
+          failed(null),
+          failed(code),
+          failed(privateText),
+          failed(tcp, outer: 'H3_HANDSHAKE_TIMEOUT'),
+        ]) {
+          expect(
+            userFacingConnectionFailure(strings, other),
+            userFacingFailure(strings, code: code),
+          );
+          expect(other.connectionErrorKey, failed(null).connectionErrorKey);
+        }
+      }
+    }
+  });
 
   test('new failure and event labels exist in all supported languages', () {
     for (final locale in LocalePreference.values) {

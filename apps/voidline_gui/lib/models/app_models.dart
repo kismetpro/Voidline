@@ -3155,7 +3155,8 @@ class EngineSnapshot {
         chainError == null) {
       return null;
     }
-    return '${errorCode ?? ''}\u0000${message ?? ''}\u0000${failure?.sanitizedDetail ?? ''}\u0000${chainError ?? ''}';
+    final cause = failure?.code == errorCode ? failure?.pinFailureCause : null;
+    return '${errorCode ?? ''}\u0000${message ?? ''}\u0000${failure?.sanitizedDetail ?? ''}\u0000${chainError ?? ''}\u0000${cause ?? ''}';
   }
 
   bool get needsDisconnectCleanup =>
