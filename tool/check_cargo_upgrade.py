@@ -12,20 +12,32 @@ TRACKED = {"rsa", "boring-sys", "derive-deftly", "generic-array", "paste", "huma
 def check_upgrade(manifest: Path, packages: list[dict]) -> None:
     root = manifest.parent
     config = tomllib.loads(manifest.read_text(encoding="utf-8"))
+    lock = tomllib.loads((root / "Cargo.lock").read_text(encoding="utf-8"))
     for name, patch in config.get("patch", {}).get("crates-io", {}).items():
         if "path" not in patch:
             continue
         expected = (root / patch["path"] / "Cargo.toml").resolve()
-        actual = {
-            Path(p["manifest_path"]).resolve()
-            for p in packages
-            if p["name"] == patch.get("package", name)
-        }
-        if actual != {expected}:
-            raise ValueError(f"Expected only the local patch for {name} at {expected}")
+        package_name = patch.get("package", name)
+        candidates = [p for p in packages if p["name"] == package_name]
+        local = [
+            p
+            for p in candidates
+            if p["source"] is None and Path(p["manifest_path"]).resolve() == expected
+        ]
+        if len(local) != 1:
+            raise ValueError(f"Expected one local patch for {package_name} at {expected}")
+
+        # Other releases can legitimately coexist with the patched version.
+        # Check the lock too, since metadata may omit optional dependencies.
+        version = local[0]["version"]
+        resolved = [p for p in candidates if p["version"] == version]
+        locked = [
+            p for p in lock["package"] if p["name"] == package_name and p["version"] == version
+        ]
+        if len(resolved) != 1 or len(locked) != 1 or "source" in locked[0]:
+            raise ValueError(f"Expected only the local patch for {package_name} {version}")
 
     # Check the lock as well as the active graph. The qlog feature is optional.
-    lock = tomllib.loads((root / "Cargo.lock").read_text(encoding="utf-8"))
     for package in lock["package"]:
         if package["name"] == "serde_json":
             version = package["version"]

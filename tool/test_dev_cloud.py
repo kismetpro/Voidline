@@ -305,14 +305,49 @@ class CargoUpgradeTests(unittest.TestCase):
             stack = root / "stack"
             stack.mkdir()
             manifest = stack / "Cargo.toml"
-            manifest.write_text('[patch.crates-io]\nsmoltcp = { path = "../smoltcp" }\n')
-            (stack / "Cargo.lock").write_text('[[package]]\nname = "smoltcp"\n')
-            local = {"name": "smoltcp", "manifest_path": str(root / "smoltcp/Cargo.toml")}
-            registry = {"name": "smoltcp", "manifest_path": str(root / "registry/Cargo.toml")}
+            manifest.write_text(
+                '[patch.crates-io]\nstack-v2 = { package = "stack", path = "../local" }\n'
+            )
+            lock = stack / "Cargo.lock"
+            patched = '[[package]]\nname = "stack"\nversion = "2.0.1"\n'
+            upstream = patched + 'source = "registry+https://example.org/index"\n'
+            newer = upstream.replace("2.0.1", "3.0.0")
+            lock.write_text(patched + newer)
+            local = {
+                "name": "stack",
+                "version": "2.0.1",
+                "source": None,
+                "manifest_path": str(root / "local/Cargo.toml"),
+            }
+            registry = {
+                **local,
+                "source": "registry+https://example.org/index",
+                "manifest_path": str(root / "registry/Cargo.toml"),
+            }
+            other_major = {**registry, "version": "3.0.0"}
             check_upgrade(manifest, [local])
-            for packages in ([], [registry], [local, registry]):
-                with self.assertRaisesRegex(ValueError, "local patch"):
+            check_upgrade(manifest, [other_major, local])
+            for packages in (
+                [],
+                [registry],
+                [other_major],
+                [local, registry],
+                [local, local],
+                [local, {**registry, "source": None}],
+                [{**local, "source": registry["source"]}],
+            ):
+                with (
+                    self.subTest(packages=packages),
+                    self.assertRaisesRegex(ValueError, "local patch"),
+                ):
                     check_upgrade(manifest, packages)
+            for entries in (newer, upstream, patched + upstream, patched + patched):
+                lock.write_text(entries)
+                with (
+                    self.subTest(entries=entries),
+                    self.assertRaisesRegex(ValueError, "local patch"),
+                ):
+                    check_upgrade(manifest, [local])
 
     def test_optional_json_dependency_must_also_be_refreshed(self):
         with tempfile.TemporaryDirectory() as directory:
