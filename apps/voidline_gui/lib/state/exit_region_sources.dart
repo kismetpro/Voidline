@@ -46,7 +46,8 @@ class ExitRegionSources extends ChangeNotifier {
   Map<String, int> get gateCountries => _gate;
   Map<String, int> get protonCountries => _proton;
   Map<String, int> get torCountries => {
-    if (_torEnabled) for (final code in kTorExitCountries) code: 1,
+    if (_torEnabled)
+      for (final code in kTorExitCountries) code: 1,
   };
 
   bool get _torEnabled => app.engineCapabilities?.chainTor == true;

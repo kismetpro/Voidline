@@ -743,7 +743,8 @@ class _ExitPickerState extends State<_ExitPicker> {
         : !source.isManaged && items.isEmpty && _library != null;
     final automatic =
         tor ||
-        !_isWarp && (gate && counts.isNotEmpty || proton && items.any(_eligible));
+        !_isWarp &&
+            (gate && counts.isNotEmpty || proton && items.any(_eligible));
     final canChoose = !_locked && (!proton || !loading);
     VoidCallback? rotate;
     if (!_isWarp && selected != null && !_locked && !loading) {

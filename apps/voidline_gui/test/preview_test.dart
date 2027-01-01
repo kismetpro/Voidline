@@ -63,6 +63,33 @@ void main() {
     await tester.pump();
   });
 
+  testWidgets('Tor can open a simulated WARP region without a target', (
+    tester,
+  ) async {
+    final engine = PreviewEngine();
+    addTearDown(engine.dispose);
+    expect((await engine.getCapabilities())?.chainTor, isTrue);
+    final profile = VoidlineProfile.defaultProfile().copyWith(
+      exitRegion: ExitRegionSettings.torAutomatic,
+    );
+    await engine.saveNetworkSettings('tor', profile.id, profile, const [
+      'exit_region',
+    ]);
+    final pending = engine.connect(profile);
+    final searching = (await engine.snapshot()).region!;
+    expect(searching.sources, ['tor']);
+    expect(searching.targetCountry, isEmpty);
+    await tester.pump(const Duration(milliseconds: 1500));
+    await tester.pump(const Duration(milliseconds: 1500));
+    final connected = await pending;
+    expect(connected.region?.source, 'tor');
+    expect(connected.region?.targetCountry, isEmpty);
+    expect(connected.region?.countryFor(profile.exitRegion), 'JP');
+    await engine.disconnect();
+    engine.dispose();
+    await tester.pump();
+  });
+
   testWidgets('disposal stops traffic and prevents late reconnection', (
     tester,
   ) async {

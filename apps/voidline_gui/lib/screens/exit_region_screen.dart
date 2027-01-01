@@ -823,7 +823,9 @@ class _CountryPickerState extends State<_CountryPicker> {
         leading: code == null
             ? const Icon(LucideIcons.sparkles)
             : CountryFlag(countryCode: code),
-        title: Text(code == null ? s.get('region_tor_auto') : s.countryName(code)),
+        title: Text(
+          code == null ? s.get('region_tor_auto') : s.countryName(code),
+        ),
         subtitle: widget.tor || code == null
             ? null
             : Text(sources.describe(s, code, totals)),
@@ -851,24 +853,25 @@ class _CountryPickerState extends State<_CountryPicker> {
               decoration: InputDecoration(
                 labelText: s.get('geo_search'),
                 prefixIcon: const Icon(LucideIcons.search),
-                suffixIcon: widget.tor ? null : IconButton(
-                  key: const ValueKey('region-refresh'),
-                  tooltip:
-                      "VPN Gate · ${s.get(sources.gateDownloaded ? 'gate_refresh' : 'region_get_gate')}",
-                  icon: const Icon(LucideIcons.refreshCw),
-                  onPressed: sources.refreshing
-                      ? null
-                      : () => sources.readGate(refresh: true),
-                ),
+                suffixIcon: widget.tor
+                    ? null
+                    : IconButton(
+                        key: const ValueKey('region-refresh'),
+                        tooltip:
+                            "VPN Gate · ${s.get(sources.gateDownloaded ? 'gate_refresh' : 'region_get_gate')}",
+                        icon: const Icon(LucideIcons.refreshCw),
+                        onPressed: sources.refreshing
+                            ? null
+                            : () => sources.readGate(refresh: true),
+                      ),
               ),
             ),
           ),
         ),
         if (widget.tor && _search.text.trim().isEmpty)
-          SliverToBoxAdapter(
-            child: row(null, keyPrefix: 'region-country'),
-          ),
-        if (refreshing) const SliverToBoxAdapter(child: LinearProgressIndicator()),
+          SliverToBoxAdapter(child: row(null, keyPrefix: 'region-country')),
+        if (refreshing)
+          const SliverToBoxAdapter(child: LinearProgressIndicator()),
         if (gateFailed || !refreshing && countries.isEmpty)
           SliverToBoxAdapter(
             child: Padding(
