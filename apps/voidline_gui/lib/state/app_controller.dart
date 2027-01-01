@@ -1112,12 +1112,10 @@ class AppController extends ChangeNotifier {
       _unexpectedDisconnect = true;
     }
     _lostObservationIntent = null;
+    final wasStopped = _cleanlyStopped;
     _snapshot = value;
     _settleLocalStop();
-    if (previous.phase != ConnectionPhase.disconnected ||
-        previous.pendingCleanup) {
-      _recheckIdleTunnelSupport();
-    }
+    if (!wasStopped && _cleanlyStopped) _recheckIdleTunnelSupport();
     if (!previous.isConnected || previous.region != value.region) {
       _observeRegion(value);
     }
@@ -1910,26 +1908,35 @@ class AppController extends ChangeNotifier {
   // An event stream reopened during recovery starts with VPN unavailable.
   // It does not publish a second capability set when cleanup finishes.
   bool _checkingIdleTunnel = false;
+  bool _idleTunnelCheckQueued = false;
   bool get _idleForTunnelCheck =>
       !_disposed &&
       !_clearing &&
       !_macosServiceBusy &&
       _exitCleanup == null &&
-      snapshot.phase == ConnectionPhase.disconnected &&
-      !snapshot.pendingCleanup;
+      _cleanlyStopped;
 
   void _recheckIdleTunnelSupport() {
-    if (_checkingIdleTunnel ||
-        !_idleForTunnelCheck ||
+    if (!_idleForTunnelCheck ||
         engineCapabilities?.vpn != false ||
         (defaultTargetPlatform != TargetPlatform.macOS &&
             defaultTargetPlatform != TargetPlatform.linux)) {
+      return;
+    }
+    // A second cleanup can finish while the first Agent read is pending.
+    // Retire that read and coalesce new requests into one fresh check.
+    if (_checkingIdleTunnel) {
+      _idleTunnelCheckQueued = true;
       return;
     }
     _checkingIdleTunnel = true;
     unawaited(
       _refreshCapabilities(idleOnly: true).whenComplete(() {
         _checkingIdleTunnel = false;
+        if (_idleTunnelCheckQueued) {
+          _idleTunnelCheckQueued = false;
+          _recheckIdleTunnelSupport();
+        }
       }),
     );
   }
@@ -1947,7 +1954,9 @@ class AppController extends ChangeNotifier {
     if (_disposed || generation != _dataGeneration || _clearing) return;
     if (read < _lastCapabilityUpdate) return;
     if (idleOnly &&
-        (!_idleForTunnelCheck || !identical(observed, engineCapabilities))) {
+        (_idleTunnelCheckQueued ||
+            !_idleForTunnelCheck ||
+            !identical(observed, engineCapabilities))) {
       return;
     }
     if (value != null) {
@@ -5158,6 +5167,9 @@ class AppController extends ChangeNotifier {
       _observationGeneration++;
       _snapshotRevision++;
       unawaited(refreshSnapshot(silent: true));
+      // The Agent may have recovered while the window was in the tray.
+      // An idle event stream only advertises capabilities on subscription.
+      if (_initialStatusLoaded) _recheckIdleTunnelSupport();
     }
     _notifyListeners();
   }
