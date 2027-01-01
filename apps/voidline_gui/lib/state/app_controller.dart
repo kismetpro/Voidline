@@ -4516,7 +4516,10 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> setStartOnBoot(bool value) async {
-    if (startOnBootBusy || value == startOnBoot) return;
+    // A pending macOS item is registered even though it cannot launch yet.
+    if (startOnBootBusy || (value == startOnBoot && !loginApprovalRequired)) {
+      return;
+    }
     _loginRevision++;
     startOnBootBusy = true;
     _notifyListeners();

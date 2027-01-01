@@ -404,18 +404,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ],
         ContentSection(
           padding: RowInsets.tile,
-          child: SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            secondary: const RowLeadingIcon(LucideIcons.power),
-            title: Text(strings.get('start_on_boot')),
-            subtitle: controller.loginApprovalRequired
-                ? Text(strings.get('macos_login_approval'))
-                : null,
-            value: controller.startOnBoot,
-            onChanged: controller.startOnBootBusy
-                ? null
-                : controller.setStartOnBoot,
-          ),
+          children: [
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              secondary: const RowLeadingIcon(LucideIcons.power),
+              title: Text(strings.get('start_on_boot')),
+              subtitle: controller.loginApprovalRequired
+                  ? Text(strings.get('macos_login_approval'))
+                  : null,
+              value: controller.startOnBoot,
+              onChanged: controller.startOnBootBusy
+                  ? null
+                  : controller.setStartOnBoot,
+            ),
+            if (controller.loginApprovalRequired)
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: TextButton(
+                  key: const ValueKey('settings-cancel-login-item'),
+                  onPressed: controller.startOnBootBusy
+                      ? null
+                      : () => controller.setStartOnBoot(false),
+                  child: Text(strings.get('cancel')),
+                ),
+              ),
+          ],
         ),
       ),
       if (android)

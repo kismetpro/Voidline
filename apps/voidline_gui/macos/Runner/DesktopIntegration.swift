@@ -232,12 +232,15 @@ final class DesktopIntegration: NSObject, NSWindowDelegate, UNUserNotificationCe
         }
       }
       do {
-        let status = SMAppService.mainApp.status
-        if enabled && status != .enabled && status != .requiresApproval { try SMAppService.mainApp.register() }
-        else if !enabled && status != .notRegistered { try SMAppService.mainApp.unregister() }
-        if enabled && SMAppService.mainApp.status == .requiresApproval {
+        let service = SMAppService.mainApp
+        let status = service.status
+        if enabled && status != .enabled && status != .requiresApproval { try service.register() }
+        else if !enabled && (status == .enabled || status == .requiresApproval) { try service.unregister() }
+        let updated = service.status
+        let removed = updated == .notRegistered || updated == .notFound
+        if enabled && updated == .requiresApproval {
           result(FlutterError(code: "MACOS_LOGIN_APPROVAL_REQUIRED", message: text("Approve Voidline in Login Items, then retry."), details: nil))
-        } else if (SMAppService.mainApp.status == .enabled) != enabled {
+        } else if (enabled && updated != .enabled) || (!enabled && !removed) {
           throw CocoaError(.fileWriteUnknown)
         } else { result(nil) }
       } catch {

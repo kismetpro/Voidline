@@ -313,6 +313,7 @@ void main() {
         app.strings.get('start_on_boot'),
       );
       final approval = find.text(app.strings.get('macos_login_approval'));
+      final cancel = find.byKey(const ValueKey('settings-cancel-login-item'));
       await tester.ensureVisible(startup);
       await tester.pumpAndSettle();
       expect(tester.widget<SwitchListTile>(startup).value, isFalse);
@@ -322,6 +323,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.widget<SwitchListTile>(startup).value, isTrue);
       expect(approval, findsNothing);
+      expect(cancel, findsNothing);
       engine.loginPreferences = const PlatformPreferences();
       await app.refreshDesktopLoginItem();
       await tester.pumpAndSettle();
@@ -336,6 +338,26 @@ void main() {
       expect(engine.startupChanges, [true]);
       expect(tester.widget<SwitchListTile>(startup).value, isFalse);
       expect(approval, findsOneWidget);
+      engine.startupFailure = const EngineException(
+        'MACOS_LOGIN_ITEM_FAILED',
+        'Synthetic unregister failure.',
+      );
+      await tester.ensureVisible(cancel);
+      await tester.pumpAndSettle();
+      await tester.tap(cancel);
+      await tester.pumpAndSettle();
+      expect(approval, findsOneWidget);
+      expect(engine.startupChanges, [true, false]);
+      app.clearError();
+      engine.startupFailure = null;
+      await tester.ensureVisible(cancel);
+      await tester.pumpAndSettle();
+      await tester.tap(cancel);
+      await tester.pumpAndSettle();
+      expect(engine.startupChanges, [true, false, false]);
+      expect(approval, findsNothing);
+      expect(cancel, findsNothing);
+      expect(tester.widget<SwitchListTile>(startup).value, isFalse);
       expect(engine.calls, isNot(contains('connect')));
     },
     variant: TargetPlatformVariant.only(TargetPlatform.macOS),
