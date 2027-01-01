@@ -2,6 +2,7 @@
 #include "linux_preferences_store.h"
 #include "login_startup.h"
 #include "tray_activation.h"
+#include "window_visibility.h"
 #include <gio/gio.h>
 #include <glib/gstdio.h>
 #include <fcntl.h>
@@ -24,6 +25,16 @@ template<typename Predicate> void Until(Predicate done) {
     while (g_main_context_iteration(nullptr, FALSE)) {}
     g_usleep(1000);
   }
+}
+void WindowVisibility() {
+  using voidline::WindowVisibleToUser;
+  const auto minimized = static_cast<GdkWindowState>(
+      GDK_WINDOW_STATE_MAXIMIZED | GDK_WINDOW_STATE_ICONIFIED);
+  Check(!WindowVisibleToUser(true, minimized), "mapped minimized window pauses UI");
+  Check(WindowVisibleToUser(true, GDK_WINDOW_STATE_MAXIMIZED), "restored window resumes UI");
+  Check(!WindowVisibleToUser(false, GDK_WINDOW_STATE_MAXIMIZED), "tray stays hidden on restore");
+  Check(!WindowVisibleToUser(true, GDK_WINDOW_STATE_WITHDRAWN), "withdrawn window stays hidden");
+  Check(WindowVisibleToUser(true, static_cast<GdkWindowState>(0)), "focus is not required");
 }
 void TrayActivation() {
   VoidlineTrayActivation pending;
@@ -154,4 +165,11 @@ void Connections() {
   Check(!old, "latest connection wins");
 }
 }
-int main() { TrayActivation(); LoginStartup(); Preferences(); Connections(); puts("startup I/O fixtures passed"); }
+int main() {
+  WindowVisibility();
+  TrayActivation();
+  LoginStartup();
+  Preferences();
+  Connections();
+  puts("startup I/O fixtures passed");
+}

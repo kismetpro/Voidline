@@ -7,6 +7,7 @@
 #include "startup_observation.h"
 #include "proton_verification.h"
 #include "tray_activation.h"
+#include "window_visibility.h"
 
 #ifdef GDK_WINDOWING_WAYLAND
 #include <gdk/gdkwayland.h>
@@ -224,6 +225,18 @@ bool compatible_record(FlValue* record) {
          trusted_file("/usr/lib/voidline/voidline-engine", true);
 }
 
+bool window_visible(GtkWidget* widget) {
+  GdkWindow* window = gtk_widget_get_window(widget);
+  return window && voidline::WindowVisibleToUser(
+      gtk_widget_get_mapped(widget), gdk_window_get_state(window));
+}
+
+void publish_visibility(Shell* self, bool visible) {
+  g_autoptr(FlValue) value = fl_value_new_bool(visible);
+  fl_method_channel_invoke_method(self->channel, "windowVisibilityChanged", value,
+                                  nullptr, nullptr, nullptr);
+}
+
 void show_window(Shell* self, const std::string& activation = {});
 
 void quit_finished(GObject* source, GAsyncResult* result, gpointer data) {
@@ -248,6 +261,9 @@ void tray_command(Shell* self, const char* command) {
 }
 void show_window(Shell* self, const std::string& activation) {
   gtk_widget_show(GTK_WIDGET(self->window));
+  GdkWindow* window = gtk_widget_get_window(GTK_WIDGET(self->window));
+  if (window && (gdk_window_get_state(window) & GDK_WINDOW_STATE_ICONIFIED))
+    gtk_window_deiconify(self->window);
 #ifdef VOIDLINE_XDG_ACTIVATION
   if (!activation.empty() && self->wayland_activation.Activate(self->window, activation)) return;
 #endif
@@ -780,7 +796,7 @@ void method_call(FlMethodChannel*, FlMethodCall* call, gpointer data) {
         ? fl_value_new_string("/usr/lib/voidline/voidline-engine") : fl_value_new_null();
     });
   } else if (strcmp(method, "getWindowVisibility") == 0) {
-    g_autoptr(FlValue) visible = fl_value_new_bool(gtk_widget_get_mapped(GTK_WIDGET(self->window)));
+    g_autoptr(FlValue) visible = fl_value_new_bool(window_visible(GTK_WIDGET(self->window)));
     success(call, visible);
   } else if (strcmp(method, "platformPreferences") == 0) {
     after_files(self, call, [self, call] { read_async(call, [] {
@@ -1062,12 +1078,17 @@ void voidline_register_desktop_shell(GtkApplication* application, GtkWindow* win
   voidline_register_engine_events(messenger);
   for (const char* signal : {"map", "unmap"}) {
     g_signal_connect_after(window, signal, G_CALLBACK(+[](GtkWidget* widget, gpointer data) {
-      auto* self = static_cast<Shell*>(data);
-      g_autoptr(FlValue) visible = fl_value_new_bool(gtk_widget_get_mapped(widget));
-      fl_method_channel_invoke_method(self->channel, "windowVisibilityChanged", visible,
-                                      nullptr, nullptr, nullptr);
+      publish_visibility(static_cast<Shell*>(data), window_visible(widget));
     }), shell);
   }
+  g_signal_connect(window, "window-state-event", G_CALLBACK(+[](
+      GtkWidget* widget, GdkEventWindowState* event, gpointer data) -> gboolean {
+    if (event->changed_mask & voidline::kHiddenWindowStates) {
+      publish_visibility(static_cast<Shell*>(data), voidline::WindowVisibleToUser(
+          gtk_widget_get_mapped(widget), event->new_window_state));
+    }
+    return FALSE;
+  }), shell);
   g_autoptr(GSimpleAction) show = g_simple_action_new("show-window", nullptr);
   g_signal_connect(show, "activate", G_CALLBACK(+[](GSimpleAction*, GVariant*, gpointer data) {
     show_window(static_cast<Shell*>(data));
