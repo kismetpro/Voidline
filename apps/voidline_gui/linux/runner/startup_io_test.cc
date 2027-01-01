@@ -3,6 +3,7 @@
 #include "linux_preferences_store.h"
 #include "tray_activation.h"
 #include "tray_host.h"
+#include "window_visibility.h"
 #include <gio/gio.h>
 #include <glib/gstdio.h>
 #include <fcntl.h>
@@ -25,6 +26,20 @@ template<typename Predicate> void Until(Predicate done) {
     while (g_main_context_iteration(nullptr, FALSE)) {}
     g_usleep(1000);
   }
+}
+void WindowVisibility() {
+  VoidlineWindowVisibility visibility;
+  const auto normal = static_cast<GdkWindowState>(0);
+  Check(!visibility.Visible(false, normal), "unmapped login window is hidden");
+  Check(!visibility.Visible(true, GDK_WINDOW_STATE_WITHDRAWN), "withdrawn window is hidden");
+  Check(visibility.Changed(visibility.Visible(true, normal)), "first map");
+  Check(!visibility.Changed(visibility.Visible(true, GDK_WINDOW_STATE_MAXIMIZED)),
+        "maximize does not resume twice");
+  Check(visibility.Changed(visibility.Visible(true, GDK_WINDOW_STATE_ICONIFIED)),
+        "minimize suspends a still-mapped window");
+  Check(!visibility.Changed(visibility.Visible(false, normal)), "unmap does not suspend twice");
+  Check(visibility.Changed(visibility.Visible(true, GDK_WINDOW_STATE_MAXIMIZED)),
+        "restored maximized window resumes");
 }
 void TrayActivation() {
   VoidlineTrayActivation pending;
@@ -260,6 +275,7 @@ void Connections() {
 }
 }
 int main() {
+  WindowVisibility();
   TrayActivation();
   TrayWatcherRetries();
   TrayPreferencesAtLogin();

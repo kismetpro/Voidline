@@ -8,6 +8,7 @@
 #include "proton_verification.h"
 #include "tray_activation.h"
 #include "tray_host.h"
+#include "window_visibility.h"
 
 #ifdef GDK_WINDOWING_WAYLAND
 #include <gdk/gdkwayland.h>
@@ -48,6 +49,7 @@ struct Shell {
   bool files_ready = false;
   bool preferences_valid = false;
   bool window_touched = false;
+  VoidlineWindowVisibility visibility;
   bool restore_size_on_unmaximize = false;
   std::vector<std::function<void()>> ready_callbacks;
   std::string callback;
@@ -270,6 +272,19 @@ void tray_command(Shell* self, const char* command) {
   g_autoptr(FlValue) argument = fl_value_new_string(command);
   fl_method_channel_invoke_method(self->channel, "trayCommand", argument, nullptr,
       self->quit_pending ? quit_finished : nullptr, self);
+}
+bool window_visible(Shell* self) {
+  GtkWidget* widget = GTK_WIDGET(self->window);
+  GdkWindow* window = gtk_widget_get_window(widget);
+  return window && VoidlineWindowVisibility::Visible(
+      gtk_widget_get_mapped(widget), gdk_window_get_state(window));
+}
+void publish_visibility(Shell* self) {
+  const bool visible = window_visible(self);
+  if (!self->visibility.Changed(visible)) return;
+  g_autoptr(FlValue) value = fl_value_new_bool(visible);
+  fl_method_channel_invoke_method(self->channel, "windowVisibilityChanged", value,
+                                  nullptr, nullptr, nullptr);
 }
 void show_window(Shell* self, const std::string& activation) {
   gtk_widget_show(GTK_WIDGET(self->window));
@@ -828,7 +843,7 @@ void method_call(FlMethodChannel*, FlMethodCall* call, gpointer data) {
         ? fl_value_new_string("/usr/lib/voidline/voidline-engine") : fl_value_new_null();
     });
   } else if (strcmp(method, "getWindowVisibility") == 0) {
-    g_autoptr(FlValue) visible = fl_value_new_bool(gtk_widget_get_mapped(GTK_WIDGET(self->window)));
+    g_autoptr(FlValue) visible = fl_value_new_bool(window_visible(self));
     success(call, visible);
   } else if (strcmp(method, "platformPreferences") == 0) {
     after_files(self, call, [self, call] { read_async(call, [] {
@@ -942,6 +957,7 @@ void restore_window_size(Shell* self) {
 
 gboolean window_state(GtkWidget* widget, GdkEvent* event, gpointer data) {
   auto* self = static_cast<Shell*>(data);
+  if (event && event->type == GDK_WINDOW_STATE) publish_visibility(self);
   if (!self->files_ready) {
     int width, height; gtk_window_get_size(self->window, &width, &height);
     self->window_touched |= width != kVoidlineDefaultWindowWidth ||
@@ -1080,11 +1096,8 @@ void voidline_register_desktop_shell(GtkApplication* application, GtkWindow* win
   fl_method_channel_set_method_call_handler(shell->channel, method_call, shell, nullptr);
   voidline_register_engine_events(messenger);
   for (const char* signal : {"map", "unmap"}) {
-    g_signal_connect_after(window, signal, G_CALLBACK(+[](GtkWidget* widget, gpointer data) {
-      auto* self = static_cast<Shell*>(data);
-      g_autoptr(FlValue) visible = fl_value_new_bool(gtk_widget_get_mapped(widget));
-      fl_method_channel_invoke_method(self->channel, "windowVisibilityChanged", visible,
-                                      nullptr, nullptr, nullptr);
+    g_signal_connect_after(window, signal, G_CALLBACK(+[](GtkWidget*, gpointer data) {
+      publish_visibility(static_cast<Shell*>(data));
     }), shell);
   }
   g_autoptr(GSimpleAction) show = g_simple_action_new("show-window", nullptr);
