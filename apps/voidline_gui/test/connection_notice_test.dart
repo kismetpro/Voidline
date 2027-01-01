@@ -273,5 +273,33 @@ void main() {
       expect(await toggleTunnelShortcut(app), isFalse);
       expect(engine.edits, isEmpty);
     });
+
+    test('output shortcuts wait for confirmed platform cleanup', () async {
+      final (app, engine) = await controller(http: true);
+      for (final pending in const [
+        EngineSnapshot(pendingCleanup: true),
+        EngineSnapshot(
+          phase: ConnectionPhase.error,
+          errorCode: 'DISCONNECT_CLEANUP_FAILED',
+        ),
+        EngineSnapshot(
+          phase: ConnectionPhase.error,
+          errorCode: 'MACOS_AGENT_RECOVERY_UNCONFIRMED',
+        ),
+      ]) {
+        app.snapshot = pending;
+        expect(app.networkShortcutsLocked, isTrue);
+        expect(await toggleTunnelShortcut(app), isFalse);
+        expect(await toggleSystemProxyShortcut(app), isFalse);
+        expect(engine.edits, isEmpty);
+        if (pending.needsDisconnectCleanup) {
+          expect(app.connectionActionEnabled, isTrue);
+          expect(app.connectionActionDisconnects, isTrue);
+        }
+      }
+      app.snapshot = const EngineSnapshot();
+      expect(await toggleTunnelShortcut(app), isTrue);
+      expect(engine.edits.single, ['frontends.tunnel']);
+    });
   });
 }

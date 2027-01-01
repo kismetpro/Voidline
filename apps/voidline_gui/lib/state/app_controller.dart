@@ -569,6 +569,10 @@ class AppController extends ChangeNotifier {
       _exitCleanup != null ||
       busy ||
       snapshot.isTransitional ||
+      // The data plane can be down while the platform still owns routes,
+      // DNS or proxy settings. Keep the separate cleanup retry available.
+      snapshot.awaitingDisconnectCleanup ||
+      needsDisconnectCleanup ||
       snapshot.errorCode == 'WINDOWS_RECOVERY_BLOCKED' ||
       !networkSettings.supported ||
       networkSettings.unconfirmed ||
