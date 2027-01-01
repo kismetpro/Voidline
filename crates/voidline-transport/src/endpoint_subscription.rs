@@ -143,6 +143,20 @@ pub async fn resolve_system_endpoint_hostname(
         .map_err(|_| "endpoint subscription resolver failed".to_owned())?
 }
 
+/// Apply the same exclusions before bounding both connection and probe
+/// batches. A single tunnel DNS address would invalidate an entire Agent lease.
+pub fn subscription_endpoint_candidates(
+    profile: &Profile,
+    mut resolved: Vec<SocketAddr>,
+    port: u16,
+    protector: &dyn SocketProtector,
+) -> Vec<SocketAddr> {
+    resolved.retain(|addr| !crate::endpoint_race::excludes_dns_server(profile, *addr));
+    let mut candidates = canonical_subscription_candidates(resolved, port, profile.ip_policy);
+    candidates.retain(|addr| protector.endpoint_family_available(*addr) != Some(false));
+    candidates
+}
+
 pub(crate) async fn resolve_domain(
     profile: &Profile,
     host: &str,
@@ -168,18 +182,17 @@ pub(crate) async fn resolve_domain(
         protector.resolve_endpoint_hostname(&canonical, port, profile.ip_policy, generation),
     )
     .await;
-    let mut resolved = finish_resolution(
+    let resolved = finish_resolution(
         resolved,
         protector.as_ref(),
         expected,
         "endpoint subscription DNS lookup timed out",
     )?;
 
-    // Agents reject a batch that names a tunnel DNS server; such an address
-    // can never be a MASQUE endpoint for this session anyway.
-    resolved.retain(|addr| !crate::endpoint_race::excludes_dns_server(profile, *addr));
-    let mut candidates = canonical_subscription_candidates(resolved, port, profile.ip_policy);
-    candidates.retain(|addr| protector.endpoint_family_available(*addr) != Some(false));
+    let candidates = subscription_endpoint_candidates(profile, resolved, port, protector.as_ref());
+    if protector.network_generation() != expected {
+        return Err(TransportError::UnderlyingNetworkChanged);
+    }
     if candidates.is_empty() {
         return Err(TransportError::Dns(
             "endpoint subscription DNS returned no usable public endpoint".to_owned(),

@@ -2049,7 +2049,7 @@ async fn timeout_at_preset<T>(
 
 struct PresetDnsSocket<T> {
     socket: T,
-    _lease: crate::socket::DirectEgressLease,
+    lease: crate::socket::DirectEgressLease,
 }
 
 async fn preset_dns_udp<S: SocketProtector + ?Sized>(
@@ -2066,17 +2066,19 @@ async fn preset_dns_udp<S: SocketProtector + ?Sized>(
         )
         .await
         .map_err(endpoint_dns_prepare_error)?;
-    let protected = PresetDnsSocket {
-        socket,
-        _lease: lease,
-    };
+    let protected = PresetDnsSocket { socket, lease };
+    if protected.lease.generation() != Some(generation)
+        || protector.network_generation().unwrap_or_default() != generation
+    {
+        return Err(crate::socket::STALE_GENERATION_REASON.into());
+    }
     protected
         .socket
         .set_nonblocking(true)
         .map_err(|error| error.to_string())?;
     let socket = PresetDnsSocket {
         socket: UdpSocket::from_std(protected.socket).map_err(|error| error.to_string())?,
-        _lease: protected._lease,
+        lease: protected.lease,
     };
     if let Ok(peer) = socket.socket.peer_addr() {
         if !crate::socket::connected_peer_matches(peer, server) {
@@ -2125,11 +2127,10 @@ async fn preset_dns_tcp<S: SocketProtector + ?Sized>(
         )
         .await
         .map_err(endpoint_dns_prepare_error)?;
-    let socket = PresetDnsSocket {
-        socket,
-        _lease: lease,
-    };
-    if protector.network_generation().unwrap_or_default() != generation {
+    let socket = PresetDnsSocket { socket, lease };
+    if socket.lease.generation() != Some(generation)
+        || protector.network_generation().unwrap_or_default() != generation
+    {
         return Err(crate::socket::STALE_GENERATION_REASON.into());
     }
     let stream = socket
@@ -2140,7 +2141,7 @@ async fn preset_dns_tcp<S: SocketProtector + ?Sized>(
     if protector.network_generation().unwrap_or_default() != generation {
         return Err(crate::socket::STALE_GENERATION_REASON.into());
     }
-    exchange_tcp(crate::socket::LeasedIo::new(stream, socket._lease), wire).await
+    exchange_tcp(crate::socket::LeasedIo::new(stream, socket.lease), wire).await
 }
 
 fn build_host_query(host: &str, query_type: u16, id: u16) -> Result<Vec<u8>, String> {
@@ -4289,6 +4290,33 @@ pub(crate) mod tests {
             preset.unwrap_err(),
             "endpoint preset physical DNS lookup failed"
         );
+    }
+
+    #[tokio::test]
+    async fn endpoint_dns_never_uses_a_lease_for_another_generation() {
+        struct WrongLease;
+        #[async_trait::async_trait]
+        impl SocketProtector for WrongLease {
+            fn protect(&self, _: crate::SocketHandle) -> Result<(), String> {
+                panic!("unexpected unscoped socket")
+            }
+            async fn protect_endpoint_preset_dns_generation(
+                &self,
+                _: crate::SocketHandle,
+                _: SocketAddr,
+                _: DirectProtocol,
+                generation: u64,
+            ) -> Result<crate::socket::DirectEgressLease, String> {
+                Ok(crate::socket::DirectEgressLease::for_generation(generation + 1))
+            }
+        }
+        let server = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        let addr = server.local_addr().unwrap();
+        let expected = crate::socket::STALE_GENERATION_REASON;
+        let udp = timeout(Duration::from_secs(1), preset_dns_udp(&WrongLease, addr, &[1], 0));
+        assert_eq!(udp.await.unwrap().unwrap_err(), expected);
+        assert_eq!(preset_dns_tcp(&WrongLease, addr, &[1], 0).await.unwrap_err(), expected);
+        assert!(server.try_recv(&mut [0u8; 1]).is_err());
     }
 
     #[tokio::test]

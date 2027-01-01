@@ -118,6 +118,7 @@ pub use encrypted_dns::{DirectDnsError, DirectDnsQueryContext, DirectDnsResolver
 pub use endpoint_race::excludes_dns_server as excludes_automatic_endpoint_dns_server;
 pub use endpoint_subscription::{
     resolve_physical_endpoint_hostname, resolve_system_endpoint_hostname,
+    subscription_endpoint_candidates,
 };
 pub use feature_flags::{
     ENCRYPTED_DIRECT_DNS_ENABLED, NetworkFeatureFlags, PRODUCTION_NETWORK_FEATURES,

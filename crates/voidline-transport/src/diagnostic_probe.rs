@@ -242,25 +242,26 @@ pub async fn h3_probe_endpoints_resolved(
                         protector.resolve_endpoint_hostname(host, port, profile.ip_policy, expected),
                     ) => match res {
                         Ok(Ok(addrs)) => addrs,
-                        Ok(Err(_)) => {
-                            return Err(if protector.network_generation() != generation {
+                        Ok(Err(reason)) => {
+                            return Err(if reason == crate::socket::STALE_GENERATION_REASON
+                                || protector.network_generation() != generation {
                                 NetworkProbeResult::NetworkChanged
                             } else {
                                 NetworkProbeResult::Failed
                             });
                         }
+                        Err(_) if protector.network_generation() != generation => return Err(NetworkProbeResult::NetworkChanged),
                         Err(_) => return Err(NetworkProbeResult::TimedOut),
                     }
                 };
+                let endpoints = crate::subscription_endpoint_candidates(
+                    profile, resolved, port, protector.as_ref(),
+                );
                 if protector.network_generation() != generation {
                     return Err(NetworkProbeResult::NetworkChanged);
                 }
                 return Ok(ResolvedH3ProbeEndpoints {
-                    endpoints: crate::endpoint_subscription::canonical_subscription_candidates(
-                        resolved,
-                        port,
-                        profile.ip_policy,
-                    ),
+                    endpoints,
                     generation,
                 });
             }
@@ -642,13 +643,15 @@ pub async fn probe_subscription_endpoint(
                     ),
                 ) => match res {
                     Ok(Ok(addrs)) => addrs,
-                    Ok(Err(_)) => {
-                        return if protector.network_generation() != generation {
+                    Ok(Err(reason)) => {
+                        return if reason == crate::socket::STALE_GENERATION_REASON
+                            || protector.network_generation() != generation {
                             SubscriptionProbeOutcome::NetworkChanged
                         } else {
                             SubscriptionProbeOutcome::Failed
                         };
                     }
+                    Err(_) if protector.network_generation() != generation => return SubscriptionProbeOutcome::NetworkChanged,
                     Err(_) => return SubscriptionProbeOutcome::TimedOut,
                 }
             };
@@ -660,18 +663,12 @@ pub async fn probe_subscription_endpoint(
             )
         }
     };
-    let mut candidates = candidates
+    let candidates = candidates
         .into_iter()
         .filter(|addr| protector.endpoint_family_available(*addr) != Some(false))
         .collect::<Vec<_>>();
-    if let Some(first) = candidates.first().copied()
-        && let Some(other_family) = candidates
-            .iter()
-            .position(|addr| addr.is_ipv4() != first.is_ipv4())
-    {
-        // Give the alternate family a turn before exhausting the budget on
-        // a sequence of unresponsive addresses of the preferred family.
-        candidates[1..=other_family].rotate_right(1);
+    if protector.network_generation() != generation {
+        return SubscriptionProbeOutcome::NetworkChanged;
     }
     probe_subscription_candidates(
         &candidates,
@@ -1041,6 +1038,62 @@ mod tests {
             NetworkProbeResult::Cancelled
         );
         assert_eq!(cancelled_calls.load(Ordering::Relaxed), 1);
+    }
+
+    #[tokio::test]
+    async fn domain_discovery_filters_dns_before_probe_limits_and_recognizes_stale_lookups() {
+        use voidline_core::endpoint_subscriptions::parse_subscription_body;
+        struct Lookup(bool);
+        #[async_trait::async_trait]
+        impl SocketProtector for Lookup {
+            fn protect(&self, _: crate::SocketHandle) -> Result<(), String> {
+                panic!("discovery must not dial candidates")
+            }
+            async fn resolve_endpoint_hostname(
+                &self,
+                _: &str,
+                _: u16,
+                _: IpPolicy,
+                _: u64,
+            ) -> Result<Vec<SocketAddr>, String> {
+                if self.0 {
+                    return Err(crate::socket::STALE_GENERATION_REASON.into());
+                }
+                Ok(vec![
+                    "162.159.36.1:443".parse().unwrap(),
+                    "162.159.193.10:443".parse().unwrap(),
+                    "[2606:4700:103::9]:443".parse().unwrap(),
+                ])
+            }
+        }
+
+        let mut profile = Profile {
+            ip_policy: IpPolicy::PreferIpv4,
+            dns_servers: vec!["162.159.36.1".parse().unwrap()],
+            subscription_endpoint: parse_subscription_body(b"edge.example.com:443")
+                .unwrap()
+                .endpoints
+                .pop(),
+            ..Profile::default()
+        };
+        profile.endpoint.subscription_id = Some(uuid::Uuid::new_v4());
+        let identity = identity_fixture();
+        let resolve = |stale| {
+            h3_probe_endpoints_resolved(
+                &profile,
+                &identity,
+                Arc::new(Lookup(stale)),
+                CancellationToken::new(),
+            )
+        };
+        assert_eq!(
+            resolve(false).await.unwrap().endpoints,
+            [
+                "162.159.193.10:443".parse::<SocketAddr>().unwrap(),
+                "[2606:4700:103::9]:443".parse().unwrap(),
+            ]
+        );
+        assert!(matches!(resolve(true).await, Err(NetworkProbeResult::NetworkChanged)));
     }
 
     #[tokio::test]

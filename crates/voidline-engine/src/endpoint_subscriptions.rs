@@ -2,7 +2,6 @@
 //! auto-refresh scheduling, tier-isolated activation, and MASQUE endpoint probing.
 
 use std::collections::{HashMap, HashSet};
-use std::net::SocketAddr;
 use std::path::Path;
 use std::sync::{
     Arc, Weak,
@@ -2209,9 +2208,18 @@ impl ControlService {
                             .release_endpoint_probe_lease(&session_id_str, &dns_lease.lease_id)
                             .await;
                         let Ok(candidates) = resolved else {
+                            let outcome = if cancel.is_cancelled() {
+                                SubscriptionProbeOutcome::Cancelled
+                            } else if resolved.as_ref().is_err_and(|reason| {
+                                reason == voidline_transport::STALE_GENERATION_REASON
+                            }) || initial_protector.network_generation() != Some(generation) {
+                                SubscriptionProbeOutcome::NetworkChanged
+                            } else {
+                                SubscriptionProbeOutcome::Failed
+                            };
                             results.push(probe_outcome_to_result(
                                 ep.id,
-                                SubscriptionProbeOutcome::Failed,
+                                outcome,
                             ));
                             emit_probe_progress(
                                 progress_tx,
@@ -2230,14 +2238,22 @@ impl ControlService {
                             final_state = "cancelled";
                             break;
                         }
-                        let probe_candidates: Vec<SocketAddr> = candidates
-                            .into_iter()
-                            .take(chunk_cap.min(DOMAIN_CANDIDATES_PER_LEASE))
-                            .collect();
-                        if probe_candidates.is_empty() {
+                        let mut probe_candidates = voidline_transport::subscription_endpoint_candidates(
+                            &profile,
+                            candidates,
+                            port,
+                            initial_protector.as_ref(),
+                        );
+                        probe_candidates.truncate(chunk_cap.min(DOMAIN_CANDIDATES_PER_LEASE));
+                        let stale = initial_protector.network_generation() != Some(generation);
+                        if stale || probe_candidates.is_empty() {
                             results.push(probe_outcome_to_result(
                                 ep.id,
-                                SubscriptionProbeOutcome::Failed,
+                                if stale {
+                                    SubscriptionProbeOutcome::NetworkChanged
+                                } else {
+                                    SubscriptionProbeOutcome::Failed
+                                },
                             ));
                             emit_probe_progress(
                                 progress_tx,
