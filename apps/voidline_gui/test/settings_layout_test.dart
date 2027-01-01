@@ -138,6 +138,74 @@ void main() {
     }),
   );
 
+  testWidgets(
+    'Settings tracks network locks and failures without a profile change',
+    (tester) async {
+      final app = await pumpWorkflow(
+        tester,
+        WorkflowEngine(),
+        section: AppSection.settings,
+      );
+      app.initialized = true;
+      app.networkSettings.supported = true;
+      final automatic = find.byKey(const ValueKey('settings-auto-connect'));
+      final kill = find.byKey(const ValueKey('settings-kill-switch-row'));
+      Future<void> apply(int seq, NetworkSettingsApplyStatus status) async {
+        app.networkSettings.accept(
+          NetworkSettingsState(
+            sourceEpoch: 'engine',
+            sequence: seq,
+            operationId: 'save',
+            persisted: true,
+            status: status,
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await apply(1, NetworkSettingsApplyStatus.applied);
+      expect(tester.widget<SwitchListTile>(automatic).onChanged, isNotNull);
+      await apply(2, NetworkSettingsApplyStatus.applying);
+      expect(tester.widget<SwitchListTile>(automatic).onChanged, isNull);
+      expect(tester.widget<SwitchListTile>(kill).onChanged, isNull);
+      await apply(3, NetworkSettingsApplyStatus.failed);
+      expect(tester.widget<SwitchListTile>(kill).onChanged, isNotNull);
+      final retry = find.text(app.strings.get('settings_reconnect'));
+      expect(retry, findsOneWidget);
+      await apply(4, NetworkSettingsApplyStatus.applied);
+      expect(retry, findsNothing);
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.windows,
+      TargetPlatform.linux,
+      TargetPlatform.macOS,
+    }),
+  );
+
+  testWidgets(
+    'Android Settings reflects saved app selections without changing tabs',
+    (tester) async {
+      final app = await pumpWorkflow(
+        tester,
+        WorkflowEngine(),
+        section: AppSection.settings,
+      );
+      expect(find.text(app.strings.get('per_app_proxy_off')), findsOneWidget);
+      final result = await app.setPerAppProxy(
+        const PerAppProxySettings(
+          mode: PerAppMode.include,
+          packageNames: ['com.example.browser', 'com.example.mail'],
+        ),
+      );
+      expect(result.saved, isTrue);
+      await tester.pumpAndSettle();
+      final label = app.strings.get('per_app_proxy_on');
+      expect(find.text(label.replaceAll('{count}', '2')), findsOneWidget);
+      expect(find.text(app.strings.get('per_app_proxy_off')), findsNothing);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
+
   testWidgets('Settings hosts profile and proxy configuration rows', (
     tester,
   ) async {
