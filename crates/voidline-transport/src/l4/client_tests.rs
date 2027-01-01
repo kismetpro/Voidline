@@ -362,11 +362,11 @@ async fn l4_handover_during_refresh_restarts_on_the_new_network_and_honors_denia
 
 #[tokio::test]
 async fn l4_persisted_pin_retry_survives_an_offline_network_gap() {
+    use crate::RuntimeHealth;
     use crate::socket::{
         PhysicalNetworkAvailability as Availability, PhysicalNetworkSnapshot, SocketHandle,
         SocketProtector,
     };
-    use crate::RuntimeHealth;
     use tokio::sync::watch;
     use voidline_core::TransportFailureCode;
 
@@ -451,10 +451,13 @@ async fn l4_persisted_pin_retry_survives_an_offline_network_gap() {
     .await
     .unwrap();
     let mut state = network.state.subscribe();
-    timeout(Duration::from_secs(5), state.wait_for(|s| s.generation == 2))
-        .await
-        .unwrap()
-        .unwrap();
+    timeout(
+        Duration::from_secs(5),
+        state.wait_for(|s| s.generation == 2),
+    )
+    .await
+    .unwrap()
+    .unwrap();
     let mut health = client.health.clone();
     let failed = |h: &RuntimeHealth| matches!(h, RuntimeHealth::Failed { .. });
     telemetry.request_recovery();

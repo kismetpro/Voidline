@@ -160,6 +160,9 @@ impl Attempt<'_> {
             return Err(RegionError::HelperUnavailable.into());
         }
         let mut private = self.private_profile();
+        // The Agent grants this temporary preset UDP only. A delayed H2
+        // fallback would fail protection and cancel every other Smart helper.
+        private.transport = TransportPolicy::Http3;
         private.ip_policy = IpPolicy::Ipv6Only;
         private.endpoint.selection = EndpointSelection::Custom;
         private.endpoint.preset_region = Some(region);
