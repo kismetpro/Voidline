@@ -7,6 +7,28 @@ import org.junit.Test
 
 class ControlServiceStartTest {
     @Test
+    fun delayedTileStartAfterDisconnectAcknowledgesForegroundAndRetiresOnlyAnIdleOwner() {
+        val calls = mutableListOf<String>()
+        val foreground = ServiceForegroundState(enter = { calls += it }, leave = { calls += "leave" })
+        var starts = 0
+        assertTrue(ControlServiceStart.requestOwnership(false) { starts++ })
+        foreground.promote("preparing")
+        foreground.demote()
+        foreground.acknowledgeStart { "idle" }
+        assertEquals(listOf("preparing", "leave", "idle", "leave"), calls)
+        assertEquals(
+            ControlServiceStart.Decision.STOP_IDLE,
+            ControlServiceStart.decide(1, 2, false, false, false, false, false, false),
+        )
+        assertEquals(
+            ControlServiceStart.Decision.RETAIN_REPLACEMENT,
+            ControlServiceStart.decide(1, 3, true, false, false, false, false, false),
+        )
+        assertTrue(ControlServiceStart.requestOwnership(true) { starts++ })
+        assertEquals(1, starts)
+    }
+
+    @Test
     fun generationNRetainCannotStopGenerationNPlusOneConnection() {
         assertEquals(
             ControlServiceStart.Decision.RETAIN_REPLACEMENT,

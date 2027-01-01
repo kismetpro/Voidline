@@ -625,7 +625,10 @@ class VoidlineVpnService : VpnService() {
             }
             return START_NOT_STICKY
         }
-        if (intent?.action == ACTION_RETAIN_TILE_CONNECTION && intent.hasExtra("control_owner_generation")) {
+        if (intent?.action == ACTION_RETAIN_TILE_CONNECTION) {
+            // The request can arrive after a disconnect demoted the service.
+            // Even an obsolete foreground start needs an acknowledgement.
+            acknowledgeForegroundStart()
             val expected = intent.getLongExtra("control_owner_generation", -1)
             val decision =
                 startDecision(
@@ -669,7 +672,7 @@ class VoidlineVpnService : VpnService() {
             }
 
             ACTION_CONNECT_LAST -> {
-                connectLastProfile()
+                connectLastProfile(startId = startId)
             }
 
             ACTION_TOGGLE -> {
@@ -678,7 +681,7 @@ class VoidlineVpnService : VpnService() {
                     acknowledgeForegroundStart()
                     disconnect(stopService = true)
                 } else {
-                    connectLastProfile()
+                    connectLastProfile(startId = startId)
                 }
             }
 
@@ -707,7 +710,7 @@ class VoidlineVpnService : VpnService() {
                 }
             }
         }
-        return if (recoveryCleanupPending.get()) START_NOT_STICKY else START_STICKY
+        return if (!startedConnectionOwner || recoveryCleanupPending.get()) START_NOT_STICKY else START_STICKY
     }
 
     private fun bootEnabled(): Boolean = AndroidPolicyStore.startup(this).getBoolean(START_ON_BOOT, false)
@@ -783,7 +786,9 @@ class VoidlineVpnService : VpnService() {
                         .putExtra("control_owner_generation", connectionGeneration.get() + 1),
                 )
             }
-        if (!accepted) {
+        if (!accepted && request.what == MSG_TILE_TOGGLE) {
+            replyControlError(request, "TILE_START_FAILED", "Android could not start the VPN from Quick Settings.")
+        } else if (!accepted) {
             replyControlError(request, "ANDROID_RUNTIME_FAILED", "Android could not retain the requested connection.")
         }
         return accepted
@@ -1557,7 +1562,10 @@ class VoidlineVpnService : VpnService() {
 
     private fun lastProfile(): String? = runCatching { recoveryPreferences.getString(LAST_PROFILE, null) }.getOrNull()
 
-    private fun connectLastProfile(request: Message? = null) {
+    private fun connectLastProfile(
+        request: Message? = null,
+        startId: Int? = null,
+    ) {
         val profileJson = lastProfile()
         if (
             profileJson == null ||
@@ -1570,7 +1578,7 @@ class VoidlineVpnService : VpnService() {
                     AndroidLocaleController.getString(this, R.string.tile_profile_required),
                 )
             }
-            rejectLastProfile(request)
+            rejectLastProfile(startId)
             return
         }
 
@@ -1587,7 +1595,7 @@ class VoidlineVpnService : VpnService() {
                     "The last active profile does not have the Android VPN frontend enabled.",
                 )
             }
-            rejectLastProfile(request)
+            rejectLastProfile(startId)
             return
         }
 
@@ -1609,7 +1617,7 @@ class VoidlineVpnService : VpnService() {
                     AndroidLocaleController.getString(this, R.string.tile_identity_required),
                 )
             }
-            rejectLastProfile(request)
+            rejectLastProfile(startId)
             return
         }
 
@@ -1627,45 +1635,25 @@ class VoidlineVpnService : VpnService() {
                     startActivity(launch)
                 }
             }
-            rejectLastProfile(request)
+            rejectLastProfile(startId)
             return
         }
-        val retained =
-            runCatching {
-                ContextCompat.startForegroundService(
-                    this,
-                    Intent(this, VoidlineVpnService::class.java)
-                        .setAction(ACTION_RETAIN_TILE_CONNECTION),
-                )
-            }.isSuccess
-        if (!retained) {
-            request?.let {
-                replyControlError(
-                    it,
-                    "TILE_START_FAILED",
-                    "Android did not allow the VPN service to start from Quick Settings.",
-                )
-            }
-            rejectLastProfile(request)
-            return
-        }
+        // Shortcuts already arrived as started commands. A bound tile uses
+        // the same generation-checked handoff as other Binder connections.
+        if (request != null && !retainControlConnection(request)) return
         beginConnection(profileJson)
         request?.let(::replyWithSnapshot)
     }
 
-    /**
-     * A bound tile request has already received its error reply. A started
-     * request came through startForegroundService(): it must meet that
-     * contract, and it must not retire a session this service still owns,
-     * such as a running proxy-only connection.
-     */
-    private fun rejectLastProfile(request: Message?) {
-        if (request == null) {
-            acknowledgeForegroundStart()
-            val decision = startDecision(connectionGeneration.get(), connectionWanted = activeProfileJson.get() != null)
-            if (decision != ControlServiceStart.Decision.STOP_IDLE) return
+    private fun rejectLastProfile(startId: Int?) {
+        // A binding owns no start ID. Unbinding after the error reply will
+        // release it without stopping another command or a newer connection.
+        if (startId == null) return
+        acknowledgeForegroundStart()
+        val decision = startDecision(connectionGeneration.get(), connectionWanted = activeProfileJson.get() != null)
+        if (decision == ControlServiceStart.Decision.STOP_IDLE && stopSelfResult(startId)) {
+            startedConnectionOwner = false
         }
-        stopStartedSelf()
     }
 
     private fun isVpnProtectionRetained(): Boolean = tunnel.get()?.fileDescriptor?.valid() == true
