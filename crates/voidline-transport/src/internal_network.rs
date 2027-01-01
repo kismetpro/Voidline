@@ -289,7 +289,11 @@ impl InternalNetwork {
                     voidline_core::ProxyDnsMode::Remote,
                     stack.protector.clone(),
                 )
-                .with_final_exit(profile.chain_enabled(), stack.cancellation.clone())
+                .with_final_exit(
+                    profile.chain_enabled(),
+                    stack.subscribe_health(),
+                    stack.cancellation.clone(),
+                )
                 .with_warp_dns(stack.warp_dns.clone())
                 .with_warp_ipv4_only(profile.uses_ipv4_only_warp_exit()),
             )),

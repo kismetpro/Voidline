@@ -2480,6 +2480,7 @@ async fn ordinary_warp_encrypted_dns_uses_synthetic_gateway_without_direct_rules
         let channel = client.command_channel();
         let task = AbortOnDropHandle::new(client.spawn_tokio());
         channel.set_ips([IpAddr::V4(client_ip)]).await.unwrap();
+        let health = crate::dns_stream::test_stack_health();
         let (mut gateway, mut incoming) =
             crate::direct_gateway::DirectGatewayRouter::start_with_quality(
                 &profile,
@@ -2487,6 +2488,7 @@ async fn ordinary_warp_encrypted_dns_uses_synthetic_gateway_without_direct_rules
                 Arc::new(crate::socket::NoopSocketProtector),
                 Arc::default(),
                 Some((channel.clone(), (client_ip, Ipv6Addr::UNSPECIFIED))),
+                health.subscribe(),
                 Some(harness.resolver.clone()),
                 &harness.cancel,
                 harness.quality.clone(),

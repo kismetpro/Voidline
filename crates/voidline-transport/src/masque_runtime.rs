@@ -632,6 +632,7 @@ impl MasqueRuntime {
             gateway_protector,
             Arc::clone(&stack.counters),
             Some((stack.channel.clone(), (assigned_ipv4, assigned_ipv6))),
+            stack.subscribe_health(),
             stack.warp_dns.clone(),
             &cancellation,
             quality.clone(),

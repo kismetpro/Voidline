@@ -424,12 +424,16 @@ impl DirectGatewayRouter {
         tunnel_dns: Option<(Channel, (Ipv4Addr, Ipv6Addr))>,
         parent_cancellation: &CancellationToken,
     ) -> Result<(Self, mpsc::Receiver<Bytes>), TransportError> {
+        let health = crate::dns_stream::test_stack_health();
+        let updates = health.subscribe();
+        tokio::spawn(async move { health.closed().await });
         Self::start_with_quality(
             profile,
             policy,
             protector,
             counters,
             tunnel_dns,
+            updates,
             None,
             parent_cancellation,
             NetworkQualityTelemetry::default(),
@@ -447,6 +451,7 @@ impl DirectGatewayRouter {
         protector: Arc<dyn SocketProtector>,
         counters: Arc<TrafficCounters>,
         tunnel_dns: Option<(Channel, (Ipv4Addr, Ipv6Addr))>,
+        health: tokio::sync::watch::Receiver<crate::RuntimeHealth>,
         warp_dns: Option<Arc<crate::encrypted_dns::FinalDohResolver>>,
         parent_cancellation: &CancellationToken,
         quality: NetworkQualityTelemetry,
@@ -543,7 +548,7 @@ impl DirectGatewayRouter {
                     quality.clone(),
                 )
                 .with_warp_ipv4_only(profile.uses_ipv4_only_warp_exit())
-                .with_final_exit(profile.chain_enabled())
+                .with_final_exit(profile.chain_enabled().then_some(health))
                 .with_doh(warp_dns),
                 &cancellation,
             )

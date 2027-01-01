@@ -222,7 +222,18 @@ where
                         break;
                     }
                 },
-                result = &mut work => return result,
+                result = &mut work => {
+                    // The final poll of DNS or CONNECT can race a reconnect
+                    // after select has already polled the health watch.
+                    if cancellation.is_cancelled() {
+                        return Err(failure(DialError::Cancelled));
+                    }
+                    if matches!(*health.borrow(), RuntimeHealth::Connected { reconnect_count, .. } if reconnect_count == epoch) {
+                        return result;
+                    }
+                    remaining = remaining.saturating_sub(started.elapsed());
+                    break;
+                },
                 _ = tokio::time::sleep_until(deadline) => return Err(failure(DialError::Timeout)),
             }
         }
@@ -257,7 +268,7 @@ pub(crate) struct StackDialer {
     pub(crate) ipv6: Ipv6Addr,
 }
 
-/// Encrypted DNS pools follow the packet runtime's reconnect epoch. Numeric
+/// DNS pools follow the packet runtime's reconnect epoch. Numeric
 /// bootstrap connections still use the private stack without direct rules.
 pub(crate) struct RuntimeStackDialer {
     pub(crate) inner: StackDialer,
@@ -472,7 +483,11 @@ impl ProxyServices {
                 profile.proxy.dns_mode,
                 Arc::clone(&stack.protector),
             )
-            .with_final_exit(profile.chain_enabled(), stack.cancellation.clone())
+            .with_final_exit(
+                profile.chain_enabled(),
+                stack.subscribe_health(),
+                stack.cancellation.clone(),
+            )
             .with_warp_dns(stack.warp_dns.clone())
             .with_warp_ipv4_only(profile.uses_ipv4_only_warp_exit()),
             protector: Arc::clone(&stack.protector),

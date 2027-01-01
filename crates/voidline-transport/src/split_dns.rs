@@ -928,7 +928,7 @@ pub(crate) struct SplitDnsConfig {
     assigned_addresses: (Ipv4Addr, Ipv6Addr),
     tunnel_dns_servers: Vec<IpAddr>,
     tunnel_families: TunnelFamilies,
-    final_exit: bool,
+    final_exit: Option<tokio::sync::watch::Receiver<crate::RuntimeHealth>>,
     final_doh: Option<Arc<crate::encrypted_dns::FinalDohResolver>>,
     policy: Arc<GeoDirectPolicy>,
     protector: Arc<dyn SocketProtector>,
@@ -947,8 +947,11 @@ impl SplitDnsConfig {
         self.final_doh = resolver;
         self
     }
-    pub(crate) fn with_final_exit(mut self, enabled: bool) -> Self {
-        self.final_exit = enabled;
+    pub(crate) fn with_final_exit(
+        mut self,
+        health: Option<tokio::sync::watch::Receiver<crate::RuntimeHealth>>,
+    ) -> Self {
+        self.final_exit = health;
         self
     }
     pub(crate) fn new(
@@ -964,7 +967,7 @@ impl SplitDnsConfig {
             assigned_addresses,
             tunnel_dns_servers: tunnel_dns_servers.to_vec(),
             tunnel_families: TunnelFamilies::DUAL_STACK,
-            final_exit: false,
+            final_exit: None,
             final_doh: None,
             policy,
             protector,
@@ -1025,16 +1028,17 @@ impl SplitDnsRuntime {
             stream_dns: None,
             assigned_ipv4: config.assigned_addresses.0,
             assigned_ipv6: config.assigned_addresses.1,
-            final_tcp: config.final_exit.then(|| {
+            final_exit: config.final_exit.is_some(),
+            final_tcp: config.final_exit.map(|health| {
                 Arc::new(crate::dns_stream::StreamDns::over_stack(
                     config.tunnel_channel.clone(),
                     config.assigned_addresses.0,
                     config.assigned_addresses.1,
                     config.protector.clone(),
+                    health,
                     cancellation.child_token(),
                 ))
             }),
-            final_exit: config.final_exit,
             final_doh: config.final_doh,
             tunnel_families: config.tunnel_families,
             tunnel_servers: config
@@ -2454,6 +2458,7 @@ pub(crate) mod tests {
             }
         }));
         let protector = Arc::new(crate::socket::NoopSocketProtector);
+        let health = crate::dns_stream::test_stack_health();
         let resolver = SplitDnsResolver {
             tunnel_channel: Some(client_channel.clone()),
             stream_dns: None,
@@ -2468,6 +2473,7 @@ pub(crate) mod tests {
                 client_ip,
                 Ipv6Addr::UNSPECIFIED,
                 protector.clone(),
+                health.subscribe(),
                 CancellationToken::new(),
             ))),
             policy: Arc::new(GeoDirectPolicy::disabled()),
@@ -2491,8 +2497,19 @@ pub(crate) mod tests {
             1,
             "sequential hedges reuse their TCP connection"
         );
+        // Keep the old TCP peer alive across a complete packet reconnect.
+        let path = health.borrow().path();
+        health.send_replace(crate::RuntimeHealth::Connected {
+            path,
+            reconnect_count: 1,
+        });
+        let request = query(3, "memory.example");
+        let response = resolver.handle(&request, QueryTransport::Tcp).await;
+        validate_response_bytes(&request, &response).unwrap();
+        assert_eq!(read_u16(&response, 2).unwrap() & 15, 0);
+        assert_eq!(connections.load(Ordering::SeqCst), 2);
         let rejected = resolver
-            .handle(&query(3, "truncated.example"), QueryTransport::Udp)
+            .handle(&query(4, "truncated.example"), QueryTransport::Udp)
             .await;
         assert_eq!(read_u16(&rejected, 2).unwrap() & 15, RCODE_SERVFAIL);
         // The SOCKS/HTTP resolver uses the same policy, independently of the
@@ -2505,11 +2522,11 @@ pub(crate) mod tests {
             voidline_core::ProxyDnsMode::Remote,
             protector,
         )
-        .with_final_exit(true, CancellationToken::new());
+        .with_final_exit(true, health.subscribe(), CancellationToken::new());
         let started = tokio::time::Instant::now();
         assert!(resolver.resolve("memory.example").await.is_err()); // NODATA for A and AAAA
         assert!(started.elapsed() < Duration::from_secs(1));
-        assert_eq!(connections.load(Ordering::SeqCst), 3); // Two simultaneous questions, bounded pool.
+        assert_eq!(connections.load(Ordering::SeqCst), 4); // Two simultaneous questions, bounded pool.
     }
 
     #[tokio::test]

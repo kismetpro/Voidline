@@ -158,6 +158,7 @@ impl Resolver {
     pub(crate) fn with_final_exit(
         mut self,
         enabled: bool,
+        health: tokio::sync::watch::Receiver<crate::RuntimeHealth>,
         cancellation: tokio_util::sync::CancellationToken,
     ) -> Self {
         self.final_exit = enabled;
@@ -167,7 +168,8 @@ impl Resolver {
                 self.assigned_ipv4,
                 self.assigned_ipv6,
                 self.protector.clone(),
-                cancellation.clone(),
+                health,
+                cancellation,
             ))
         });
         self
@@ -1152,6 +1154,7 @@ mod tests {
         use ts_netstack_smoltcp::CreateSocket;
         use ts_netstack_smoltcp::netcore::{Config, HasChannel, NetstackControl};
         for final_exit in [false, true] {
+            let health = crate::dns_stream::test_stack_health();
             for case in 0..3 {
                 let (client, server) = ts_netstack_smoltcp::piped_pair(Config::default());
                 let channel = client.command_channel();
@@ -1221,7 +1224,11 @@ mod tests {
                     ProxyDnsMode::Remote,
                     Arc::new(NoopSocketProtector),
                 )
-                .with_final_exit(final_exit, tokio_util::sync::CancellationToken::new())
+                .with_final_exit(
+                    final_exit,
+                    health.subscribe(),
+                    tokio_util::sync::CancellationToken::new(),
+                )
                 .with_routing(policy);
                 let deadline = Instant::now() + DNS_TIMEOUT;
                 let result = bounded_query(

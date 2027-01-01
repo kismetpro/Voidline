@@ -94,6 +94,54 @@ async fn stop_wins_over_a_simultaneously_ready_connection() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn reconnect_in_the_last_setup_poll_discards_both_success_and_failure() {
+    for stale in [Ok(1), Err(DialError::Refused)] {
+        let (sender, health) = tokio::sync::watch::channel(connected(0));
+        let mut calls = 0;
+        let result = with_ready_budget(
+            &health,
+            &CancellationToken::new(),
+            Duration::from_secs(10),
+            |_| {
+                calls += 1;
+                let first = calls == 1;
+                let sender = sender.clone();
+                async move {
+                    if first {
+                        sender.send_replace(connected(1));
+                        stale
+                    } else {
+                        Ok(2)
+                    }
+                }
+            },
+            |error| error,
+        )
+        .await;
+        assert_eq!(result, Ok(2));
+        assert_eq!(calls, 2);
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn cancellation_in_the_last_setup_poll_discards_the_connection() {
+    let (_sender, health) = tokio::sync::watch::channel(connected(0));
+    let cancellation = CancellationToken::new();
+    let result = with_ready_budget(
+        &health,
+        &cancellation,
+        Duration::from_secs(10),
+        |_| async {
+            cancellation.cancel();
+            Ok::<(), DialError>(())
+        },
+        |error| error,
+    )
+    .await;
+    assert_eq!(result, Err(DialError::Cancelled));
+}
+
+#[tokio::test(start_paused = true)]
 async fn many_waiters_release_counts_on_client_cancellation() {
     let (_sender, health) = tokio::sync::watch::channel(recovering());
     let telemetry = crate::ConnectionTelemetry::default();

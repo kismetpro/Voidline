@@ -15,6 +15,20 @@ use crate::tcp::{DialError, FlowClass, TcpDialer, TcpStream, TcpTarget};
 const DNS_TIMEOUT: Duration = Duration::from_secs(4);
 const IDLE_TIMEOUT: Duration = Duration::from_secs(30);
 
+#[cfg(test)]
+pub(crate) fn test_stack_health() -> tokio::sync::watch::Sender<crate::RuntimeHealth> {
+    tokio::sync::watch::channel(crate::RuntimeHealth::Connected {
+        path: crate::RuntimePath {
+            transport: voidline_core::Transport::Http3,
+            endpoint_family: voidline_core::AddressFamily::Ipv4,
+            ipv4_available: true,
+            ipv6_available: false,
+        },
+        reconnect_count: 0,
+    })
+    .0
+}
+
 struct Entry {
     pool_generation: Option<u64>,
     server: TcpTarget,
@@ -75,13 +89,18 @@ impl StreamDns {
         ipv4: std::net::Ipv4Addr,
         ipv6: std::net::Ipv6Addr,
         protector: Arc<dyn crate::SocketProtector>,
+        health: tokio::sync::watch::Receiver<crate::RuntimeHealth>,
         cancellation: CancellationToken,
     ) -> Self {
         Self::new(
-            Arc::new(crate::tcp::StackDialer {
-                channel,
-                ipv4,
-                ipv6,
+            Arc::new(crate::tcp::RuntimeStackDialer {
+                inner: crate::tcp::StackDialer {
+                    channel,
+                    ipv4,
+                    ipv6,
+                },
+                health,
+                cancellation: cancellation.clone(),
             }),
             protector,
             cancellation,
