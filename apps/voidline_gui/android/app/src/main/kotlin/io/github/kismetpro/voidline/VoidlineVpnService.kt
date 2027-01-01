@@ -700,14 +700,18 @@ class VoidlineVpnService : VpnService() {
             null -> {
                 val recoveryProfile =
                     if (recoveryCleanupPending.get()) null else recoveryPreferences.recoveryProfile(RECOVERY_PROFILE)
-                val recoveryNeedsVpn =
-                    recoveryProfile != null &&
-                        runCatching { VpnReconfigure.tunnelFrontendEnabled(recoveryProfile) }
-                            .getOrDefault(false)
                 if (
                     recoveryProfile != null &&
-                    (!recoveryNeedsVpn || VpnService.prepare(this) == null) &&
-                    recoveryProfile.toByteArray(Charsets.UTF_8).size <= MAX_PROFILE_BYTES
+                    recoveryProfile.toByteArray(Charsets.UTF_8).size <= MAX_PROFILE_BYTES &&
+                    RecoveryProfilePolicy.canResume(
+                        recoveryProfile,
+                        catalog = {
+                            val profiles =
+                                NativeEngine.applyProfileCommand(settingsPath, """{"command":"list_profiles"}""")
+                            JSONObject(requireNotNull(profiles))
+                        },
+                        prepareVpn = { VpnService.prepare(this) == null },
+                    )
                 ) {
                     beginConnection(recoveryProfile, newSession = false, serviceRestart = true)
                 } else {
