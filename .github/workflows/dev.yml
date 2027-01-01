@@ -202,7 +202,7 @@ jobs:
       - name: Ruff lint and format check
         run: |
           ruff check tool
-          ruff format --check tool
+          ruff format --diff tool
 
       - name: Workflow lint
         if: github.event_name != 'pull_request'
