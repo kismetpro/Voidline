@@ -1,6 +1,7 @@
 #include "desktop_shell.h"
 
 #include "engine_bridge.h"
+#include "linux_autostart.h"
 #include "preferences_writer.h"
 #include "linux_preferences_store.h"
 #include "startup_observation.h"
@@ -181,13 +182,26 @@ std::string autostart_path() {
   return std::string(g_get_user_config_dir()) + "/autostart/" APPLICATION_ID ".desktop";
 }
 
-bool start_on_boot() {
-  g_autoptr(GKeyFile) file = g_key_file_new();
-  return g_key_file_load_from_file(file, autostart_path().c_str(), G_KEY_FILE_NONE, nullptr) &&
-         g_key_file_has_key(file, "Desktop Entry", "Exec", nullptr) &&
-         !g_key_file_get_boolean(file, "Desktop Entry", "Hidden", nullptr) &&
-         (!g_key_file_has_key(file, "Desktop Entry", "X-GNOME-Autostart-enabled", nullptr) ||
-          g_key_file_get_boolean(file, "Desktop Entry", "X-GNOME-Autostart-enabled", nullptr));
+std::string login_launcher() {
+  g_autofree gchar* executable = g_file_read_link("/proc/self/exe", nullptr);
+  return voidline::LoginLauncher(executable, g_getenv("APPDIR"), g_getenv("APPIMAGE"));
+}
+
+void set_start_on_boot(FlMethodCall* call, bool enabled) {
+  // Keep file checks and the atomic write off the GTK thread. GTask retains
+  // the method call until the reply is delivered on the main context.
+  g_autoptr(GTask) task = g_task_new(call, nullptr,
+      [](GObject* source, GAsyncResult* result, gpointer) {
+        auto* call = FL_METHOD_CALL(source);
+        if (g_task_propagate_boolean(G_TASK(result), nullptr)) success(call);
+        else fail(call, "PREFERENCE_SAVE_FAILED", "The login startup entry could not be updated.");
+      }, nullptr);
+  g_task_set_task_data(task, GINT_TO_POINTER(enabled), nullptr);
+  g_task_run_in_thread(task, [](GTask* task, gpointer, gpointer data, GCancellable*) {
+    const bool enable = GPOINTER_TO_INT(data) != 0;
+    g_task_return_boolean(task, voidline::SetLoginEnabled(
+        autostart_path(), enable ? login_launcher() : "", enable));
+  });
 }
 
 bool trusted_file(const char* path, bool executable = false) {
@@ -787,7 +801,8 @@ void method_call(FlMethodChannel*, FlMethodCall* call, gpointer data) {
   } else if (strcmp(method, "platformPreferences") == 0) {
     after_files(self, call, [self, call] { read_async(call, [] {
     FlValue* prefs = fl_value_new_map();
-    put(prefs, "start_on_boot", fl_value_new_bool(start_on_boot()));
+    put(prefs, "start_on_boot", fl_value_new_bool(voidline::LoginEnabled(
+        autostart_path(), login_launcher(), g_getenv("XDG_CURRENT_DESKTOP"))));
     return prefs;
     }, [self](FlValue* prefs) {
     put(prefs, "close_to_tray", fl_value_new_bool(self->close_to_tray && self->tray_available));
@@ -815,39 +830,7 @@ void method_call(FlMethodChannel*, FlMethodCall* call, gpointer data) {
     });
     });
   } else if (strcmp(method, "setStartOnBoot") == 0) {
-    const auto path = autostart_path();
-    if (!boolean(args, "enabled")) {
-      if (g_unlink(path.c_str()) == 0 || errno == ENOENT) success(call);
-      else fail(call, "PREFERENCE_SAVE_FAILED", "The login startup entry could not be removed.");
-      return;
-    }
-    g_autofree gchar* executable = g_file_read_link("/proc/self/exe", nullptr);
-    // AppImage extraction paths are transient. Persist its original file path.
-    const char* appimage = g_getenv("APPIMAGE");
-    const char* launch = appimage != nullptr && appimage[0] == '/' ? appimage : executable;
-    if (launch == nullptr || launch[0] != '/' || strchr(launch, '\n') != nullptr) {
-      fail(call, "PREFERENCE_SAVE_FAILED", "The application launch path is unavailable.");
-      return;
-    }
-    std::string quoted = "\"";
-    for (const char* p = launch; *p != '\0'; ++p) {
-      if (*p == '\\' || *p == '"' || *p == '$' || *p == '`') quoted += '\\';
-      if (*p == '%') quoted += '%';
-      quoted += *p;
-    }
-    quoted += "\" --background";
-    g_autoptr(GKeyFile) file = g_key_file_new();
-    g_key_file_set_string(file, "Desktop Entry", "Type", "Application");
-    g_key_file_set_string(file, "Desktop Entry", "Name", "Voidline");
-    g_key_file_set_string(file, "Desktop Entry", "Exec", quoted.c_str());
-    g_key_file_set_boolean(file, "Desktop Entry", "Terminal", FALSE);
-    g_autofree gchar* parent = g_path_get_dirname(path.c_str());
-    gsize length;
-    g_autofree gchar* content = g_key_file_to_data(file, &length, nullptr);
-    if (g_mkdir_with_parents(parent, 0700) != 0 || !g_file_set_contents_full(path.c_str(), content, length,
-        G_FILE_SET_CONTENTS_CONSISTENT, 0600, nullptr)) {
-      fail(call, "PREFERENCE_SAVE_FAILED", "The login startup entry could not be saved.");
-    } else success(call);
+    set_start_on_boot(call, boolean(args, "enabled"));
   } else if (strcmp(method, "updateTrayState") == 0) {
     g_clear_pointer(&self->tray, fl_value_unref);
     self->tray = fl_value_ref(args);

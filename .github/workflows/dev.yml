@@ -441,6 +441,12 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends clang cmake ninja-build pkg-config libgtk-3-dev libwebkit2gtk-4.1-0 xvfb xauth xdotool imagemagick dbus-x11 libgl1-mesa-dri
           flutter --suppress-analytics build linux --debug --no-pub -t lib/main_preview.dart
+      - name: Test Linux startup, tray activation and preferences offline
+        if: matrix.task == 'preview'
+        working-directory: apps/voidline_gui
+        run: |
+          cmake --build build/linux/x64/debug --target voidline_linux_startup_io_test
+          build/linux/x64/debug/runner/voidline_linux_startup_io_test
       - name: Check Linux verification library selection and WebKitGTK 4.1 symbols offline
         if: matrix.task == 'preview'
         working-directory: apps/voidline_gui

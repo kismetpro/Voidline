@@ -184,7 +184,11 @@ control channel. **Settings → Application** has three independent preferences:
 
 - Login startup creates a current-user desktop entry with `--background`.
   If the tray host is not ready soon after launch, the window opens instead.
-  Re-enable an older login entry to add the background flag.
+  A mounted AppImage starts from its original file. An extracted bundle
+  starts through `AppRun` to restore its library and GTK environment.
+  After moving either one, enable login startup from the new location.
+  The switch checks the current launcher and desktop restrictions. Toggle
+  an older foreground entry off and on to add the background flag.
 - Auto-connect is opt-in for the current account. Changing it does not start
   a connection. At startup it waits for credentials and the Engine snapshot;
   an existing session or pending cleanup is never toggled off.

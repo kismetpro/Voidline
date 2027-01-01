@@ -1,4 +1,5 @@
 #include "async_engine_connection.h"
+#include "linux_autostart.h"
 #include "linux_preferences_store.h"
 #include "tray_activation.h"
 #include <gio/gio.h>
@@ -54,6 +55,65 @@ void TrayActivation() {
   pending.Offer(":1.2", "item", now);
   pending.Clear();
   Check(pending.Take(":1.2", now).empty(), "lost tray host clears activation");
+}
+void LoginStartup() {
+  g_autofree gchar* directory = g_dir_make_tmp("voidline-login-XXXXXX", nullptr);
+  Check(directory != nullptr, "temporary login directory");
+  const std::string root(directory);
+  const auto installed = root + "/voidline";
+  const auto image = root + "/Voidline 100% $\"\\测试.AppImage";
+  const auto apprun = root + "/AppRun";
+  const auto payload = root + "/usr/lib/voidline/voidline";
+  const auto entry = root + "/autostart/fixture.desktop";
+  for (const auto& target : {installed, image, apprun}) {
+    Check(g_file_set_contents(target.c_str(), "", 0, nullptr) &&
+          g_chmod(target.c_str(), 0700) == 0, "executable fixture");
+  }
+  Check(voidline::LoginLauncher(installed.c_str(), directory, image.c_str()) == installed,
+        "installed binary ignores inherited AppImage variables");
+  Check(voidline::LoginLauncher(payload.c_str(), directory, image.c_str()) == image,
+        "mounted bundle uses persistent image");
+  Check(voidline::LoginLauncher(payload.c_str(), directory, nullptr) == apprun,
+        "extracted bundle restores AppRun environment");
+  Check(voidline::LoginLauncher(payload.c_str(), directory, "relative").empty(),
+        "invalid image cannot fall back to transient payload");
+  Check(voidline::SetLoginEnabled(entry, image, true), "enable image login");
+  Check(voidline::LoginEnabled(entry, image, nullptr), "special characters round trip");
+  Check(!voidline::LoginEnabled(entry, installed, nullptr), "stale launch target");
+  g_autofree gchar* contents = nullptr;
+  Check(g_file_get_contents(entry.c_str(), &contents, nullptr, nullptr) &&
+        g_strstr_len(contents, -1, "100%%") && g_strstr_len(contents, -1, "\" --background\n"),
+        "escaped image and background argument");
+  Check(g_chmod(image.c_str(), 0600) == 0 &&
+        !voidline::LoginEnabled(entry, image, nullptr) &&
+        !voidline::SetLoginEnabled(entry, image, true), "non-executable image");
+  Check(g_unlink(image.c_str()) == 0 &&
+        voidline::LoginLauncher(payload.c_str(), directory, image.c_str()).empty(),
+        "missing image has no persistent target");
+
+  const auto check_entry = [&](const std::string& extra, bool expected) {
+    const auto value = "[Desktop Entry]\nType=Application\nName=Voidline\nExec=\"" +
+                       installed + "\"" + extra + "\n";
+    Check(g_file_set_contents(entry.c_str(), value.c_str(), -1, nullptr), "write login fixture");
+    Check(voidline::LoginEnabled(entry, installed, "ubuntu:GNOME") == expected, extra.c_str());
+  };
+  check_entry("", true);
+  check_entry(" --background\nOnlyShowIn=GNOME;KDE;", true);
+  check_entry(" --background\nOnlyShowIn=KDE;", false);
+  check_entry(" --background\nNotShowIn=GNOME;", false);
+  check_entry(" --background\nHidden=true", false);
+  check_entry(" --background\nX-GNOME-Autostart-enabled=false", false);
+  check_entry(" --background\nTryExec=" + root + "/missing", false);
+  check_entry(" --background extra", false);
+  Check(voidline::SetLoginEnabled(entry, apprun, true) &&
+        voidline::LoginEnabled(entry, apprun, "KDE"), "repair old entry");
+  Check(voidline::SetLoginEnabled(entry, "", false) &&
+        voidline::SetLoginEnabled(entry, "", false) &&
+        !g_file_test(entry.c_str(), G_FILE_TEST_EXISTS), "idempotent disable");
+  g_unlink(installed.c_str());
+  g_unlink(apprun.c_str());
+  g_rmdir((root + "/autostart").c_str());
+  g_rmdir(directory);
 }
 void Preferences() {
   g_autofree gchar* directory = g_dir_make_tmp("voidline-startup-io-XXXXXX", nullptr);
@@ -130,4 +190,10 @@ void Connections() {
   Check(!old, "latest connection wins");
 }
 }
-int main() { TrayActivation(); Preferences(); Connections(); puts("startup I/O fixtures passed"); }
+int main() {
+  TrayActivation();
+  LoginStartup();
+  Preferences();
+  Connections();
+  puts("startup I/O fixtures passed");
+}
