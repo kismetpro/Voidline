@@ -65,6 +65,10 @@ and idna 1.1.0. The unused direct pin to idna 1.0.1 kept Cargo on url
 [RUSTSEC-2024-0421](https://rustsec.org/advisories/RUSTSEC-2024-0421).
 The standalone suite compiles the example without running its TUN client.
 
+The DNS opcode setter updates all four opcode bits and preserves the QR bit.
+Query emission initializes the shared flags word so reused buffers cannot
+carry over an old reply code or reserved bit. Wire tests cover both paths.
+
 `src/iface/socket_set.rs` also adds a checked typed lookup by slot index.
 Empty, out-of-range and differently typed slots return `None`. Callers still
 retain ownership tokens to prevent stale commands from using recycled slots.
