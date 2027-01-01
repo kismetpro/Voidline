@@ -2,7 +2,6 @@
 //! auto-refresh scheduling, tier-isolated activation, and MASQUE endpoint probing.
 
 use std::collections::{HashMap, HashSet};
-use std::net::SocketAddr;
 use std::path::Path;
 use std::sync::{
     Arc, Weak,
@@ -36,8 +35,9 @@ use voidline_core::{
 use voidline_ipc::v1;
 use voidline_transport::{
     MasqueTlsIdentity, NoopSocketProtector, ProbeLeaseTarget, ProbeTransportProtocol,
-    SocketProtector, SubscriptionProbeOutcome, probe_resolved_subscription_target,
-    probe_subscription_endpoint,
+    SUBSCRIPTION_PROBE_TIMEOUT, SocketProtector, SubscriptionProbeOutcome,
+    probe_resolved_subscription_target, probe_subscription_endpoint,
+    resolve_subscription_probe_domain,
 };
 
 use crate::{ControlService, ControlServiceError, ControlServiceState};
@@ -45,7 +45,6 @@ use crate::{ControlService, ControlServiceError, ControlServiceState};
 const FETCH_TOTAL_TIMEOUT: Duration = Duration::from_secs(15);
 const MAX_FETCH_REDIRECTS: usize = 3;
 const PROBE_CONCURRENCY: usize = 4;
-const PROBE_TARGET_TIMEOUT: Duration = Duration::from_millis(3500);
 const MAX_AGENT_PROBE_LEASE_TARGETS: usize = 8;
 const AUTO_REFRESH_POLL_INTERVAL: Duration = Duration::from_secs(60);
 const PROBE_REPLACEMENT_WAIT: Duration = Duration::from_secs(5);
@@ -62,21 +61,13 @@ struct ActiveProbeSession {
     probe_id: Uuid,
     subscription_id: Uuid,
     cancel: CancellationToken,
-    /// Becomes true (or closes) after the task released every Agent lease.
-    finished: tokio::sync::watch::Receiver<bool>,
 }
 
-/// Bounded wait for a replaced probe to release its Agent leases. Agents admit
-/// one probe lease at a time, so a replacement must never overlap the old one.
-async fn await_probe_finished(mut finished: tokio::sync::watch::Receiver<bool>) {
-    let _ = tokio::time::timeout(PROBE_REPLACEMENT_WAIT, async {
-        while !*finished.borrow_and_update() {
-            if finished.changed().await.is_err() {
-                break;
-            }
-        }
-    })
-    .await;
+/// Held until all handshake tasks finish and the Agent lease is released.
+/// Replacing the visible probe must not replace this exclusion.
+struct ProbePermit<'a> {
+    _batch: tokio::sync::MutexGuard<'a, ()>,
+    _physical: Option<tokio::sync::RwLockReadGuard<'a, ()>>,
 }
 
 pub(crate) enum SubscriptionFetchRoute {
@@ -222,8 +213,9 @@ pub(crate) struct EndpointSubscriptionRuntime {
     store: EndpointSubscriptionStore,
     store_epoch: StoreEpoch,
     refresh_cancels: Mutex<RefreshRegistry>,
-    physical_downloads: Arc<RwLock<()>>,
+    physical_activity: Arc<RwLock<()>>,
     active_probe: Mutex<Option<ActiveProbeSession>>,
+    probe_execution: Mutex<()>,
     probe_progress_tx: broadcast::Sender<v1::EndpointSubscriptionProbeProgress>,
     auto_refresh_started: AtomicBool,
     auto_refresh_task: Mutex<Option<AbortOnDropHandle<()>>>,
@@ -238,8 +230,9 @@ impl EndpointSubscriptionRuntime {
             store: EndpointSubscriptionStore::in_directory(profile_dir),
             store_epoch: StoreEpoch::default(),
             refresh_cancels: Mutex::new(RefreshRegistry::default()),
-            physical_downloads: Arc::new(RwLock::new(())),
+            physical_activity: Arc::new(RwLock::new(())),
             active_probe: Mutex::new(None),
+            probe_execution: Mutex::new(()),
             probe_progress_tx,
             auto_refresh_started: AtomicBool::new(false),
             auto_refresh_task: Mutex::new(None),
@@ -251,9 +244,42 @@ impl EndpointSubscriptionRuntime {
     }
 
     /// Startup has already retired the disconnected token. Join its direct
-    /// HTTP clients before creating any connected-session resources.
-    pub(crate) async fn drain_physical_downloads(&self) {
-        drop(self.physical_downloads.write().await);
+    /// downloads and probes before creating any connected-session resources.
+    pub(crate) async fn drain_physical_activity(&self) {
+        drop(self.physical_activity.write().await);
+    }
+
+    async fn probe_permit(
+        &self,
+        disconnected: bool,
+        cancel: &CancellationToken,
+        runtime_cancel: &CancellationToken,
+    ) -> Result<ProbePermit<'_>, SubscriptionError> {
+        let batch = tokio::select! {
+            biased;
+            _ = cancel.cancelled() => return Err(SubscriptionError::Cancelled),
+            _ = runtime_cancel.cancelled() => return Err(SubscriptionError::Cancelled),
+            result = tokio::time::timeout(PROBE_REPLACEMENT_WAIT, self.probe_execution.lock()) =>
+                result.map_err(|_| SubscriptionError::ProtectedPathUnavailable)?,
+        };
+        let physical = if disconnected {
+            Some(
+                self.physical_activity
+                    .try_read()
+                    .map_err(|_| SubscriptionError::ProtectedPathUnavailable)?,
+            )
+        } else {
+            None
+        };
+        // Startup may have retired the disconnected token and finished
+        // draining while this probe waited behind its predecessor.
+        if cancel.is_cancelled() || runtime_cancel.is_cancelled() {
+            return Err(SubscriptionError::Cancelled);
+        }
+        Ok(ProbePermit {
+            _batch: batch,
+            _physical: physical,
+        })
     }
 
     async fn register_download(
@@ -418,6 +444,157 @@ fn encode_catalog_response(
     encode_page(&response)
 }
 
+fn probe_lease_failure(
+    reason: &str,
+    expected: u64,
+    current: Option<u64>,
+    cancel: &CancellationToken,
+) -> SubscriptionProbeOutcome {
+    if cancel.is_cancelled() {
+        SubscriptionProbeOutcome::Cancelled
+    } else if reason == voidline_transport::STALE_GENERATION_REASON || current != Some(expected) {
+        SubscriptionProbeOutcome::NetworkChanged
+    } else {
+        SubscriptionProbeOutcome::Failed
+    }
+}
+
+/// Keep the entry's status while stopping the entire batch if the Agent
+/// could not confirm release of an exclusive lease.
+#[derive(Debug)]
+struct ProbeReleaseFailure(SubscriptionProbeOutcome);
+
+/// DNS and handshake leases are exclusive. Release each one even when
+/// cancellation or a network change interrupts the work it authorized.
+struct TunDomainProbe<'a> {
+    profile: &'a Profile,
+    identity: &'a MasqueTlsIdentity,
+    sni: &'a str,
+    session: &'a str,
+    protector: &'a Arc<dyn SocketProtector>,
+    cancel: &'a CancellationToken,
+}
+
+impl TunDomainProbe<'_> {
+    async fn run(
+        &self,
+        host: &str,
+        port: u16,
+        dns: &dyn SocketProtector,
+    ) -> Result<SubscriptionProbeOutcome, ProbeReleaseFailure> {
+        use SubscriptionProbeOutcome as Outcome;
+        if self.cancel.is_cancelled() {
+            return Ok(Outcome::Cancelled);
+        }
+        let Some(generation) = dns.network_generation() else {
+            return Ok(Outcome::NetworkChanged);
+        };
+        let failure = |reason: &str| {
+            probe_lease_failure(
+                reason,
+                generation,
+                self.protector.network_generation(),
+                self.cancel,
+            )
+        };
+        if self.protector.network_generation() != Some(generation) {
+            return Ok(Outcome::NetworkChanged);
+        }
+        let dns_lease = match dns
+            .acquire_endpoint_probe_lease(self.session, &[], Some(host), generation)
+            .await
+        {
+            Ok(lease) => lease,
+            Err(reason) => return Ok(failure(&reason)),
+        };
+        let resolved = resolve_subscription_probe_domain(
+            self.profile,
+            (host, port),
+            dns,
+            self.cancel,
+            Some(generation),
+            SUBSCRIPTION_PROBE_TIMEOUT,
+        )
+        .await;
+        if let Err(reason) = dns
+            .release_endpoint_probe_lease(self.session, &dns_lease.lease_id)
+            .await
+        {
+            return Err(ProbeReleaseFailure(failure(&reason)));
+        }
+        if self.cancel.is_cancelled() {
+            return Ok(Outcome::Cancelled);
+        }
+        if self.protector.network_generation() != Some(generation) {
+            return Ok(Outcome::NetworkChanged);
+        }
+        let mut candidates = match resolved {
+            Ok(candidates) if candidates.is_empty() => return Ok(Outcome::Failed),
+            Ok(candidates) => candidates,
+            Err(result) => return Ok(result.into()),
+        };
+        let protocols = target_protocols(self.profile.transport, self.profile.data_plane);
+        candidates.truncate(
+            DOMAIN_CANDIDATES_PER_LEASE.min(MAX_AGENT_PROBE_LEASE_TARGETS / protocols.len()),
+        );
+        let targets: Vec<_> = candidates
+            .iter()
+            .copied()
+            .flat_map(|addr| {
+                protocols
+                    .iter()
+                    .copied()
+                    .map(move |protocol| ProbeLeaseTarget { addr, protocol })
+            })
+            .collect();
+        let lease = match self
+            .protector
+            .acquire_endpoint_probe_lease(self.session, &targets, None, generation)
+            .await
+        {
+            Ok(lease) => lease,
+            Err(reason) => return Ok(failure(&reason)),
+        };
+        let mut outcome = Outcome::Failed;
+        for candidate in candidates {
+            let result = probe_resolved_subscription_target(
+                candidate,
+                self.sni,
+                self.profile.transport,
+                self.profile.data_plane,
+                self.identity,
+                Arc::clone(self.protector),
+                self.cancel.clone(),
+                generation,
+                SUBSCRIPTION_PROBE_TIMEOUT,
+            )
+            .await;
+            match result {
+                Outcome::Failed => {}
+                Outcome::TimedOut => outcome = result,
+                _ => {
+                    outcome = result;
+                    break;
+                }
+            }
+        }
+        if let Err(reason) = self
+            .protector
+            .release_endpoint_probe_lease(self.session, &lease.lease_id)
+            .await
+        {
+            return Err(ProbeReleaseFailure(failure(&reason)));
+        }
+        Ok(if self.cancel.is_cancelled() {
+            Outcome::Cancelled
+        } else if self.protector.network_generation() != Some(generation) {
+            Outcome::NetworkChanged
+        } else {
+            outcome
+        })
+    }
+}
+
 fn probe_outcome_to_result(
     endpoint_id: String,
     outcome: SubscriptionProbeOutcome,
@@ -459,12 +636,14 @@ fn probe_outcome_to_result(
             rtt_ms: None,
             protocol: None,
         },
-        SubscriptionProbeOutcome::Failed => ProbeEndpointResult {
-            endpoint_id,
-            status: "failed",
-            rtt_ms: None,
-            protocol: None,
-        },
+        SubscriptionProbeOutcome::Failed | SubscriptionProbeOutcome::Rejected => {
+            ProbeEndpointResult {
+                endpoint_id,
+                status: "failed",
+                rtt_ms: None,
+                protocol: None,
+            }
+        }
     }
 }
 
@@ -648,7 +827,7 @@ impl ControlService {
         let phase = state.snapshot().phase;
         let direct = state.disconnected_activity().map(|disconnected| {
             (
-                Arc::clone(&self.endpoint_subscriptions.physical_downloads).try_read_owned(),
+                Arc::clone(&self.endpoint_subscriptions.physical_activity).try_read_owned(),
                 disconnected,
             )
         });
@@ -1180,15 +1359,7 @@ impl ControlService {
                     sub.name = name;
                     sub.url = url;
                     sub.account_tier = account_tier;
-                    sub.auto_refresh = auto_refresh;
-                    if let Some(parsed) = parsed {
-                        sub.reconcile_endpoints(parsed, now_ms);
-                    } else {
-                        sub.next_refresh_at_unix_ms = auto_refresh
-                            .interval_ms()
-                            .map(|interval| now_ms.saturating_add(interval));
-                        sub.revision = Uuid::new_v4();
-                    }
+                    sub.apply_refresh_settings(auto_refresh, parsed, now_ms);
                     Ok(sub.clone())
                 },
             )
@@ -1800,7 +1971,7 @@ impl ControlService {
         session: ActiveProbeSession,
         account_id: Uuid,
         tier: EndpointPresetTier,
-    ) -> Result<Option<tokio::sync::watch::Receiver<bool>>, ControlServiceError> {
+    ) -> Result<(), ControlServiceError> {
         // Identity and platform reads can outlive a delete or reset. Serialize
         // only the final admission with settings writes, not those slow reads.
         let _submission = self.settings_submission.lock().await;
@@ -1822,10 +1993,10 @@ impl ControlService {
             return Err(SubscriptionError::TierMismatch.into());
         }
         let mut active = self.endpoint_subscriptions.active_probe.lock().await;
-        Ok(active.replace(session).map(|previous| {
+        if let Some(previous) = active.replace(session) {
             previous.cancel.cancel();
-            previous.finished
-        }))
+        }
+        Ok(())
     }
 
     async fn start_probe(
@@ -1945,28 +2116,24 @@ impl ControlService {
         }
 
         let cancel = CancellationToken::new();
-        let (finished_tx, finished_rx) = tokio::sync::watch::channel(false);
-        let previous_finished = self
-            .register_probe(
-                ActiveProbeSession {
-                    probe_id,
-                    subscription_id,
-                    cancel: cancel.clone(),
-                    finished: finished_rx,
-                },
-                active_id,
-                tier,
-            )
-            .await?;
+        self.register_probe(
+            ActiveProbeSession {
+                probe_id,
+                subscription_id,
+                cancel: cancel.clone(),
+            },
+            active_id,
+            tier,
+        )
+        .await?;
 
         let total = targets.len();
         let service = self.clone();
         tokio::spawn(async move {
-            // Dropping the sender also reports completion after a panic.
-            let finished_tx = finished_tx;
-            if let Some(previous) = previous_finished {
-                await_probe_finished(previous).await;
-            }
+            let permit = service
+                .endpoint_subscriptions
+                .probe_permit(session_generation.is_none(), &cancel, &runtime_cancel)
+                .await;
             // One token for user cancellation and runtime teardown, so DNS
             // and per-target probes observe both.
             let cancel = cancel.child_token();
@@ -1983,9 +2150,13 @@ impl ControlService {
             let progress_tx = &service.endpoint_subscriptions.probe_progress_tx;
             let mut results: Vec<ProbeEndpointResult> = Vec::with_capacity(total);
             let mut final_state = "completed";
-            let error_code: Option<&'static str> = None;
-
-            if connected_tun {
+            if let Err(error) = &permit {
+                final_state = if matches!(error, SubscriptionError::Cancelled) {
+                    "cancelled"
+                } else {
+                    "failed"
+                };
+            } else if connected_tun {
                 let mut numeric = Vec::new();
                 let mut domains = Vec::new();
                 for ep in targets {
@@ -2046,18 +2217,21 @@ impl ControlService {
                     };
                     let lease = match lease {
                         Ok(lease) => lease,
-                        Err(_) if chunk.len() > 1 => {
-                            for (index, ep) in chunk.into_iter().enumerate() {
-                                queue.insert(index, vec![ep]);
+                        Err(reason) => {
+                            let outcome = probe_lease_failure(
+                                &reason,
+                                generation,
+                                initial_protector.network_generation(),
+                                &cancel,
+                            );
+                            if outcome == SubscriptionProbeOutcome::Failed && chunk.len() > 1 {
+                                for (index, ep) in chunk.into_iter().enumerate() {
+                                    queue.insert(index, vec![ep]);
+                                }
+                                continue;
                             }
-                            continue;
-                        }
-                        Err(_) => {
                             for ep in chunk {
-                                results.push(probe_outcome_to_result(
-                                    ep.id,
-                                    SubscriptionProbeOutcome::Failed,
-                                ));
+                                results.push(probe_outcome_to_result(ep.id, outcome));
                             }
                             emit_probe_progress(
                                 progress_tx,
@@ -2116,7 +2290,7 @@ impl ControlService {
                                         protector,
                                         child_cancel.clone(),
                                         generation,
-                                        PROBE_TARGET_TIMEOUT,
+                                        SUBSCRIPTION_PROBE_TIMEOUT,
                                     ) => out,
                                 };
                                 probe_outcome_to_result(ep.id, outcome)
@@ -2143,15 +2317,27 @@ impl ControlService {
                             }
                         }
                     }
-                    let _ = initial_protector
+                    if initial_protector
                         .release_endpoint_probe_lease(&session_id_str, &lease.lease_id)
-                        .await;
+                        .await
+                        .is_err()
+                    {
+                        final_state = "failed";
+                    }
                     if final_state != "completed" {
                         break 'tun_numeric;
                     }
                 }
 
                 if final_state == "completed" {
+                    let probe = TunDomainProbe {
+                        profile: &profile,
+                        identity: &identity,
+                        sni: &sni,
+                        session: &session_id_str,
+                        protector: &initial_protector,
+                        cancel: &cancel,
+                    };
                     for ep in domains {
                         if cancel.is_cancelled() {
                             final_state = "cancelled";
@@ -2172,171 +2358,21 @@ impl ControlService {
                             final_state = "cancelled";
                             break;
                         };
-                        let generation = dns_protector.network_generation().unwrap_or_default();
-                        let Ok(dns_lease) = dns_protector
-                            .acquire_endpoint_probe_lease(
-                                &session_id_str,
-                                &[],
-                                Some(host.as_str()),
-                                generation,
+                        let outcome = match probe
+                            .run(
+                                host,
+                                ep.effective_port(profile.endpoint.port),
+                                dns_protector.as_ref(),
                             )
                             .await
-                        else {
-                            results.push(probe_outcome_to_result(
-                                ep.id,
-                                SubscriptionProbeOutcome::Failed,
-                            ));
-                            emit_probe_progress(
-                                progress_tx,
-                                probe_id,
-                                subscription_id,
-                                ProbeProgressUpdate {
-                                    state: "running",
-                                    total,
-                                    error_code: None,
-                                    results: &results,
-                                },
-                            );
-                            continue;
-                        };
-                        let port = ep.effective_port(profile.endpoint.port);
-                        let resolved = tokio::select! {
-                            biased;
-                            _ = cancel.cancelled() => Err(String::new()),
-                            result = tokio::time::timeout(
-                                PROBE_TARGET_TIMEOUT,
-                                dns_protector.resolve_endpoint_hostname(
-                                    host,
-                                    port,
-                                    profile.ip_policy,
-                                    generation,
-                                ),
-                            ) => result.unwrap_or_else(|_| Err(String::new())),
-                        };
-                        let _ = dns_protector
-                            .release_endpoint_probe_lease(&session_id_str, &dns_lease.lease_id)
-                            .await;
-                        let Ok(candidates) = resolved else {
-                            results.push(probe_outcome_to_result(
-                                ep.id,
-                                SubscriptionProbeOutcome::Failed,
-                            ));
-                            emit_probe_progress(
-                                progress_tx,
-                                probe_id,
-                                subscription_id,
-                                ProbeProgressUpdate {
-                                    state: "running",
-                                    total,
-                                    error_code: None,
-                                    results: &results,
-                                },
-                            );
-                            continue;
-                        };
-                        if cancel.is_cancelled() {
-                            final_state = "cancelled";
-                            break;
-                        }
-                        let probe_candidates: Vec<SocketAddr> = candidates
-                            .into_iter()
-                            .take(chunk_cap.min(DOMAIN_CANDIDATES_PER_LEASE))
-                            .collect();
-                        if probe_candidates.is_empty() {
-                            results.push(probe_outcome_to_result(
-                                ep.id,
-                                SubscriptionProbeOutcome::Failed,
-                            ));
-                            emit_probe_progress(
-                                progress_tx,
-                                probe_id,
-                                subscription_id,
-                                ProbeProgressUpdate {
-                                    state: "running",
-                                    total,
-                                    error_code: None,
-                                    results: &results,
-                                },
-                            );
-                            continue;
-                        }
-                        let lease_targets: Vec<ProbeLeaseTarget> = probe_candidates
-                            .iter()
-                            .copied()
-                            .flat_map(|addr| {
-                                protos
-                                    .iter()
-                                    .copied()
-                                    .map(move |protocol| ProbeLeaseTarget { addr, protocol })
-                            })
-                            .collect();
-                        // The permitted targets must come from a lookup on
-                        // this same physical network, even if releasing the
-                        // DNS lease observed a newer one.
-                        let Ok(target_lease) = initial_protector
-                            .acquire_endpoint_probe_lease(
-                                &session_id_str,
-                                &lease_targets,
-                                None,
-                                generation,
-                            )
-                            .await
-                        else {
-                            results.push(probe_outcome_to_result(
-                                ep.id,
-                                if initial_protector.network_generation() != Some(generation) {
-                                    SubscriptionProbeOutcome::NetworkChanged
-                                } else {
-                                    SubscriptionProbeOutcome::Failed
-                                },
-                            ));
-                            emit_probe_progress(
-                                progress_tx,
-                                probe_id,
-                                subscription_id,
-                                ProbeProgressUpdate {
-                                    state: "running",
-                                    total,
-                                    error_code: None,
-                                    results: &results,
-                                },
-                            );
-                            continue;
-                        };
-                        let mut outcome = SubscriptionProbeOutcome::Failed;
                         {
-                            for candidate in probe_candidates {
-                                if cancel.is_cancelled() {
-                                    outcome = SubscriptionProbeOutcome::Cancelled;
-                                    break;
-                                }
-                                let out = probe_resolved_subscription_target(
-                                    candidate,
-                                    &sni,
-                                    profile.transport,
-                                    profile.data_plane,
-                                    &identity,
-                                    Arc::clone(&initial_protector),
-                                    cancel.clone(),
-                                    generation,
-                                    PROBE_TARGET_TIMEOUT,
-                                )
-                                .await;
-                                outcome = out;
-                                if matches!(
-                                    out,
-                                    SubscriptionProbeOutcome::Passed { .. }
-                                        | SubscriptionProbeOutcome::PinMismatch
-                                        | SubscriptionProbeOutcome::Cancelled
-                                        | SubscriptionProbeOutcome::NetworkChanged
-                                ) {
-                                    break;
-                                }
+                            Ok(outcome) => outcome,
+                            Err(ProbeReleaseFailure(outcome)) => {
+                                results.push(probe_outcome_to_result(ep.id, outcome));
+                                final_state = "failed";
+                                break;
                             }
-                        }
-                        let _ = initial_protector
-                            .release_endpoint_probe_lease(&session_id_str, &target_lease.lease_id)
-                            .await;
+                        };
                         results.push(probe_outcome_to_result(ep.id, outcome));
                         emit_probe_progress(
                             progress_tx,
@@ -2358,6 +2394,7 @@ impl ControlService {
             } else {
                 let mut join_set = JoinSet::new();
                 let sem = Arc::new(Semaphore::new(PROBE_CONCURRENCY));
+                let profile = Arc::new(profile);
                 for ep in targets {
                     let sem = Arc::clone(&sem);
                     let sni = sni.clone();
@@ -2365,10 +2402,7 @@ impl ControlService {
                     let protector = Arc::clone(&initial_protector);
                     let cancel = cancel.clone();
                     let runtime_cancel = runtime_cancel.clone();
-                    let transport = profile.transport;
-                    let data_plane = profile.data_plane;
-                    let ip_policy = profile.ip_policy;
-                    let port = ep.effective_port(profile.endpoint.port);
+                    let profile = Arc::clone(&profile);
                     join_set.spawn(async move {
                         let _permit = sem.acquire_owned().await.ok();
                         if cancel.is_cancelled() || runtime_cancel.is_cancelled() {
@@ -2389,16 +2423,12 @@ impl ControlService {
                                 SubscriptionProbeOutcome::Cancelled
                             }
                             out = probe_subscription_endpoint(
-                                &ep.host,
-                                port,
+                                &ep,
+                                &profile,
                                 &sni,
-                                transport,
-                                data_plane,
-                                ip_policy,
                                 &identity,
                                 protector,
                                 child_cancel.clone(),
-                                PROBE_TARGET_TIMEOUT,
                             ) => out,
                         };
                         probe_outcome_to_result(ep.id, outcome)
@@ -2425,9 +2455,14 @@ impl ControlService {
                 }
             }
 
-            if cancel.is_cancelled() {
+            drop(permit);
+            if cancel.is_cancelled() || runtime_cancel.is_cancelled() {
                 final_state = "cancelled";
+            } else if final_state == "completed" && results.len() != total {
+                final_state = "failed";
             }
+            let error_code = (final_state == "failed")
+                .then_some(SubscriptionError::ProtectedPathUnavailable.code());
             emit_probe_progress(
                 progress_tx,
                 probe_id,
@@ -2447,7 +2482,6 @@ impl ControlService {
             // Ends the runtime-cancellation link task; the parent token and
             // the reported final state are unaffected.
             cancel.cancel();
-            let _ = finished_tx.send(true);
         });
 
         let mut payload = self.build_list(None).await?;
@@ -2489,6 +2523,188 @@ mod tests {
     use voidline_core::endpoint_subscriptions::SubscriptionEndpointHost;
     use voidline_core::storage::ConfigStore;
     use voidline_core::{ConsumerEntitlement, IdentityProvider, ManagedEndpointIps};
+
+    #[tokio::test(start_paused = true)]
+    async fn a_cancelled_or_timed_out_replacement_cannot_admit_a_third_probe() {
+        let (_dir, service) = service_fixture();
+        let runtime = &service.endpoint_subscriptions;
+        let lifetime = CancellationToken::new();
+        let first = CancellationToken::new();
+        let running = runtime
+            .probe_permit(false, &first, &lifetime)
+            .await
+            .unwrap();
+        first.cancel();
+        let second = CancellationToken::new();
+        let replacement = runtime.probe_permit(false, &second, &lifetime);
+        tokio::pin!(replacement);
+        tokio::select! {
+            biased;
+            _ = &mut replacement => panic!("the first probe is still releasing its lease"),
+            _ = std::future::ready(()) => {}
+        }
+        second.cancel();
+        assert!(matches!(
+            replacement.await,
+            Err(SubscriptionError::Cancelled)
+        ));
+        let third = CancellationToken::new();
+        assert!(matches!(
+            runtime.probe_permit(false, &third, &lifetime).await,
+            Err(SubscriptionError::ProtectedPathUnavailable)
+        ));
+        assert!(runtime.physical_activity.try_write().is_ok());
+        drop(running);
+        assert!(runtime.probe_permit(false, &third, &lifetime).await.is_ok());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn startup_waits_for_physical_probes_and_retires_waiting_replacements() {
+        let (_dir, service) = service_fixture();
+        let runtime = &service.endpoint_subscriptions;
+        let disconnected = service.state.lock().await.disconnected_activity().unwrap();
+        let cancel = CancellationToken::new();
+        let running = runtime
+            .probe_permit(true, &cancel, &disconnected)
+            .await
+            .unwrap();
+        let queued = runtime.probe_permit(true, &cancel, &disconnected);
+        tokio::pin!(queued);
+        tokio::select! {
+            biased;
+            _ = &mut queued => panic!("a probe is still running"),
+            _ = std::future::ready(()) => {}
+        }
+        service
+            .state
+            .lock()
+            .await
+            .transition(ConnectionPhase::Preparing)
+            .unwrap();
+        assert!(matches!(queued.await, Err(SubscriptionError::Cancelled)));
+        let drain = runtime.drain_physical_activity();
+        tokio::pin!(drain);
+        tokio::select! {
+            biased;
+            _ = &mut drain => panic!("the physical sockets have not drained"),
+            _ = std::future::ready(()) => {}
+        }
+        drop(running);
+        drain.await;
+        assert!(matches!(
+            runtime.probe_permit(true, &cancel, &disconnected).await,
+            Err(SubscriptionError::Cancelled)
+        ));
+    }
+
+    #[tokio::test]
+    async fn tun_probe_closes_dns_before_requesting_targets_and_stops_on_early_retirement() {
+        use std::sync::atomic::AtomicUsize;
+        use voidline_transport::{EndpointProbeLeaseHandle, STALE_GENERATION_REASON, SocketHandle};
+
+        struct Platform {
+            step: AtomicUsize,
+            refuse_at: usize,
+        }
+        #[async_trait::async_trait]
+        impl SocketProtector for Platform {
+            fn protect(&self, _: SocketHandle) -> Result<(), String> {
+                panic!("a retired probe cannot open a socket")
+            }
+            fn network_generation(&self) -> Option<u64> {
+                Some(7)
+            }
+            async fn acquire_endpoint_probe_lease(
+                &self,
+                _: &str,
+                targets: &[ProbeLeaseTarget],
+                hostname: Option<&str>,
+                expected: u64,
+            ) -> Result<EndpointProbeLeaseHandle, String> {
+                assert_eq!(expected, 7);
+                let step = self.step.fetch_add(1, Ordering::SeqCst);
+                if hostname.is_some() {
+                    assert_eq!(step, 0);
+                    assert!(targets.is_empty());
+                } else {
+                    assert_eq!(step, 3);
+                    assert_eq!(targets.len(), 1);
+                    assert_eq!(targets[0].addr, "162.159.193.10:443".parse().unwrap());
+                }
+                if step == self.refuse_at {
+                    return Err(STALE_GENERATION_REASON.into());
+                }
+                Ok(EndpointProbeLeaseHandle {
+                    lease_id: "dns".into(),
+                    expires_at_unix_ms: 0,
+                })
+            }
+            async fn resolve_endpoint_hostname(
+                &self,
+                _: &str,
+                _: u16,
+                _: voidline_core::IpPolicy,
+                _: u64,
+            ) -> Result<Vec<std::net::SocketAddr>, String> {
+                assert_eq!(self.step.fetch_add(1, Ordering::SeqCst), 1);
+                if self.refuse_at == 1 {
+                    return Err(STALE_GENERATION_REASON.into());
+                }
+                Ok(vec![
+                    "162.159.36.1:443".parse().unwrap(),
+                    "162.159.193.10:443".parse().unwrap(),
+                ])
+            }
+            async fn release_endpoint_probe_lease(
+                &self,
+                _: &str,
+                lease: &str,
+            ) -> Result<(), String> {
+                assert_eq!(lease, "dns");
+                assert_eq!(self.step.fetch_add(1, Ordering::SeqCst), 2);
+                if self.refuse_at == 2 {
+                    return Err(STALE_GENERATION_REASON.into());
+                }
+                Ok(())
+            }
+        }
+        let key = voidline_core::MasqueKeyPair::generate();
+        let identity = MasqueTlsIdentity::new(
+            key.private_sec1_der().unwrap(),
+            &key.public_spki_der().unwrap(),
+            "172.16.0.2".parse().unwrap(),
+            "2001:db8::2".parse().unwrap(),
+        )
+        .unwrap();
+        let profile = Profile {
+            transport: TransportPolicy::Http3,
+            ip_policy: voidline_core::IpPolicy::Ipv4Only,
+            dns_servers: vec!["162.159.36.1".parse().unwrap()],
+            ..Default::default()
+        };
+        for (refuse_at, steps) in [(0, 1), (1, 3), (2, 3), (3, 4)] {
+            let platform = Arc::new(Platform {
+                step: AtomicUsize::new(0),
+                refuse_at,
+            });
+            let protector: Arc<dyn SocketProtector> = platform.clone();
+            let probe = TunDomainProbe {
+                profile: &profile,
+                identity: &identity,
+                session: "test",
+                sni: "example.invalid",
+                protector: &protector,
+                cancel: &CancellationToken::new(),
+            };
+            let result = probe.run("edge.example.com", 443, platform.as_ref()).await;
+            assert_eq!(result.is_err(), refuse_at == 2);
+            assert_eq!(
+                result.unwrap_or_else(|failure| failure.0),
+                SubscriptionProbeOutcome::NetworkChanged
+            );
+            assert_eq!(platform.step.load(Ordering::SeqCst), steps);
+        }
+    }
 
     fn service_fixture() -> (tempfile::TempDir, ControlService) {
         let dir = tempfile::tempdir().unwrap();
@@ -2825,7 +3041,7 @@ mod tests {
         assert!(
             service
                 .endpoint_subscriptions
-                .physical_downloads
+                .physical_activity
                 .try_write()
                 .is_err()
         );
@@ -2836,7 +3052,7 @@ mod tests {
         drop(route);
         service
             .endpoint_subscriptions
-            .drain_physical_downloads()
+            .drain_physical_activity()
             .await;
         {
             let mut state = service.state.lock().await;
@@ -3216,12 +3432,10 @@ mod tests {
             .unwrap();
         let tier = EndpointPresetTier::Free;
         let sub = seed_subscription(dir.path(), tier, "https://example.com/sub.txt");
-        let (_finished, receiver) = tokio::sync::watch::channel(false);
         let probe = || ActiveProbeSession {
             probe_id: Uuid::new_v4(),
             subscription_id: sub.id,
             cancel: CancellationToken::new(),
-            finished: receiver.clone(),
         };
 
         // A probe is finishing its admission while delete waits to edit.

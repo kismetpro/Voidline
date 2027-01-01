@@ -16,7 +16,9 @@ enum Source {
         std::vec::IntoIter<crate::proton_vpn::regions::Candidate>,
     ),
     Gate(Option<std::vec::IntoIter<ServerSummary>>),
-    Tor(String),
+    Tor {
+        retry: bool,
+    },
 }
 
 impl Source {
@@ -27,14 +29,14 @@ impl Source {
             #[cfg(feature = "wireguard")]
             Self::Proton(..) => "proton",
             Self::Gate(_) => "vpngate",
-            Self::Tor(_) => "tor",
+            Self::Tor { .. } => "tor",
         }
     }
 
     /// A Tor bootstrap and strict-country circuit need the whole round budget
     /// rather than the short per-attempt slice used by direct helpers.
     fn attempt_slice(&self) -> Option<Duration> {
-        matches!(self, Self::Tor(_)).then_some(ROUND_LIMIT)
+        matches!(self, Self::Tor { .. }).then_some(ROUND_LIMIT)
     }
 }
 
@@ -44,6 +46,7 @@ pub(super) async fn connect(
     protector: Arc<dyn SocketProtector>,
     telemetry: &ConnectionTelemetry,
     intent: &RegionSelection,
+    grant: &mut CandidateGrant,
 ) -> Admission {
     let RegionSelection {
         settings,
@@ -110,7 +113,12 @@ pub(super) async fn connect(
         sources.insert(0, Source::Preset(region));
     }
     if allow_tor && *tor && !wrong.contains("tor") && !settings.country.is_empty() {
-        sources.push(Source::Tor(settings.country.clone()));
+        sources.push(Source::Tor { retry: false });
+    }
+    // Discovery can span a handover. An empty list from a disappearing
+    // IPv6 path must not end the user's search on the replacement network.
+    if protector.network_generation() != generation {
+        return Err(TransportError::UnderlyingNetworkChanged);
     }
     telemetry.region_sources(sources.iter().map(Source::kind).collect());
     if sources.is_empty() {
@@ -134,16 +142,20 @@ pub(super) async fn connect(
     // batches on update, so independent lookups could withdraw a sibling's
     // authorization while it was opening its socket.
     let mut scoped = telemetry.clone();
-    scoped.region_race = true;
+    scoped.region_race = Some(crate::endpoint_race::RacePolicy::Strict);
     scoped.region_endpoints = tokio::select! {
         biased;
         error = &mut interrupt => return Err(error),
         _ = tokio::time::sleep_until(round.expires) => return Err(RegionError::Timeout.into()),
-        endpoints = resolve(profile, identity, &protector) => endpoints?,
+        endpoints = resolve(profile, identity, &protector, grant) => endpoints?,
     };
     if protector.network_generation() != generation {
         return Err(TransportError::UnderlyingNetworkChanged);
     }
+    // An independently verified automatic endpoint can win inside this
+    // helper. Exhaustion still vetoes the whole Smart round.
+    let mut tor_telemetry = scoped.clone();
+    tor_telemetry.region_race = Some(crate::endpoint_race::RacePolicy::Automatic);
     let winner = race::run(
         sources,
         round,
@@ -154,7 +166,11 @@ pub(super) async fn connect(
                 profile,
                 identity,
                 protector: protector.clone(),
-                telemetry: &scoped,
+                telemetry: if matches!(source, Source::Tor { .. }) {
+                    &tor_telemetry
+                } else {
+                    &scoped
+                },
                 generation,
                 cancel,
                 deadline,
@@ -185,6 +201,7 @@ async fn dial(
         store,
         manual: None,
         candidates: None,
+        tor_retry: false,
         wrong: wrong.clone(),
     };
     let opened_by = |result: Admission, helper: Option<String>| {
@@ -203,19 +220,20 @@ async fn dial(
             let next = (nodes.len() > 0).then_some(Source::Gate(Some(nodes)));
             (next, opened_by(result, node))
         }
-        Source::Tor(country) => {
+        Source::Tor { retry } => {
+            selection.tor_retry = retry;
             let Ok((_, prepared)) = voidline_core::chain_exit::tor_selection(
-                Some(&country),
+                Some(&settings.country),
                 Some(cache_dir.to_path_buf()),
             ) else {
                 return (None, Err(RegionError::HelperUnavailable.into()));
             };
             selection.manual = Some(&prepared);
             let result = Box::pin(attempt.run(&mut selection)).await;
-            // A fast transient Tor failure may leave time and slots in the same
-            // round; retry with the remaining budget instead of ending at once.
-            let retry = result.is_err().then_some(Source::Tor(country));
-            (retry, opened_by(result, Some("tor".into())))
+            // The scheduler only uses this slot after a retryable failure,
+            // including a target that closed while its helper was stopping.
+            let next = Some(Source::Tor { retry: true });
+            (next, opened_by(result, Some("tor".into())))
         }
         #[cfg(feature = "wireguard")]
         Source::Proton(accounts, mut nodes) => {
@@ -245,33 +263,37 @@ pub(crate) struct Endpoints {
     pub fallback: Option<SocketAddr>,
 }
 
-async fn resolve(
+pub(super) async fn resolve(
     profile: &Profile,
     identity: &MasqueTlsIdentity,
     protector: &Arc<dyn SocketProtector>,
+    grant: &mut CandidateGrant,
 ) -> Result<Option<Arc<Endpoints>>, TransportError> {
     if profile.endpoint.subscription_id.is_some() {
         if let Some(sub) = &profile.subscription_endpoint
             && let voidline_core::endpoint_subscriptions::SubscriptionEndpointHost::Domain(host) =
                 &sub.host
         {
-            let resolved = crate::endpoint_subscription::resolve_domain(
+            let generation = protector.network_generation();
+            let candidates = crate::endpoint_subscription::resolve_domain(
                 profile,
                 host,
                 sub.effective_port(profile.endpoint.port),
                 protector,
+                generation,
+                grant,
             )
             .await?;
             return Ok(Some(Arc::new(Endpoints {
-                generation: resolved.generation,
-                candidates: resolved.candidates,
+                generation: generation.unwrap_or_default(),
+                candidates,
                 fallback: None,
             })));
         }
     } else if profile.endpoint.preset_region.is_some() {
         let generation = protector.network_generation().unwrap_or_default();
         let (candidates, fallback) =
-            match crate::endpoint_preset::resolve(profile, identity, protector).await {
+            match crate::endpoint_preset::resolve(profile, identity, protector, grant).await {
                 Ok(resolved) => (
                     resolved.candidates,
                     (profile.ip_policy == IpPolicy::PreferIpv6)

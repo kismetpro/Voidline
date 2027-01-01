@@ -200,6 +200,7 @@ VPN/TUN(Windows, Linux, Android 및 백그라운드 서비스가 설치된 macOS
 ### 체인 프록시
 
 - **체인 프록시** 페이지에서 **OpenVPN**, **WireGuard**, [**WireGuard를 통한 WARP**](docs/WARP_WIREGUARD.md), [**Proton VPN**](docs/PROTON_VPN.md), **VPN Gate**, **Tor**, **HTTP**, **SOCKS5**를 WARP 뒤의 출구로 선택할 수 있습니다. VPN 구성을 가져오거나 프록시 서버를 추가한 뒤 하나를 선택하면 라이브 화면에서 즉시 저장 및 적용됩니다. 기본값은 꺼짐입니다. [체인 프록시 가이드](docs/CHAIN_PROXY.md)를 참고하세요.
+- [**VPN Gate**](docs/VPN_GATE.md)에서 국가를 선택하면 자동으로 연결됩니다. 연결에 실패하면 같은 국가의 다른 IP 주소로 다시 시도합니다. 미러에서 목록을 가져올 수 없으면 공식 API를 사용합니다.
 - VPN, SOCKS5, HTTP는 같은 최종 출구를 사용하며, 명시적인 직접 연결 규칙은 계속 적용됩니다.
 - 네이티브 Proton VPN은 WireGuard UDP 출구를 지원합니다(Windows, Linux, Android에서는 계정 로그인, TOTP 2단계 인증 및 사람 인증 퍼즐을 포함한 게스트 등록을 지원하며, macOS에서는 일반 계정 로그인만 지원합니다). 자세한 내용은 [Proton VPN 가이드](docs/PROTON_VPN.md)를 참고하세요.
 

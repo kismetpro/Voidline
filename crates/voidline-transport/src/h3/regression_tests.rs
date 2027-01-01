@@ -102,9 +102,18 @@ pub(crate) fn tunnel_with_closed_channel(
     finish: oneshot::Receiver<Result<(), TransportError>>,
     closed: oneshot::Sender<()>,
 ) -> H3Tunnel {
+    closing_tunnel(channel, finish, closed, PeerNetworkState::default())
+}
+
+pub(crate) fn closing_tunnel(
+    channel: ClosedTestChannel,
+    finish: oneshot::Receiver<Result<(), TransportError>>,
+    closed: oneshot::Sender<()>,
+    initial: PeerNetworkState,
+) -> H3Tunnel {
     let (outgoing_tx, outgoing_rx) = mpsc::channel(1);
     let (incoming_tx, incoming_rx) = mpsc::channel(1);
-    let (control_tx, control_rx) = watch::channel(PeerNetworkState::default());
+    let (control_tx, control_rx) = watch::channel(initial);
     let (migration_tx, migration_rx) = mpsc::channel(1);
     let task = tokio::spawn(async move {
         let mut outgoing = Some(outgoing_rx);

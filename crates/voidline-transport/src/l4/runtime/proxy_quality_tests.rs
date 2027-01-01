@@ -9,7 +9,7 @@ use std::pin::Pin;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::task::{Context, Poll};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, DuplexStream, ReadBuf};
-use tokio::sync::watch;
+use tokio::sync::{mpsc, oneshot, watch};
 use tokio::time::{Duration, Instant, advance, timeout};
 use voidline_core::chain_exit::{
     ChainSource, ImportSecrets, ProxyAuthMode, ProxyExitConfiguration,
@@ -19,7 +19,7 @@ use voidline_core::{AddressFamily, DataPlaneMode, Transport};
 struct MemoryStream {
     stream: DuplexStream,
     wire: Arc<TrafficCounters>,
-    generation: u64,
+    generation: Option<u64>,
 }
 
 impl TcpIo for MemoryStream {
@@ -27,7 +27,7 @@ impl TcpIo for MemoryStream {
         Ok("192.0.2.1:41000".parse().unwrap())
     }
     fn session_generation(&self) -> Option<u64> {
-        Some(self.generation)
+        self.generation
     }
 }
 
@@ -70,12 +70,15 @@ struct ProxyPeer {
     source: ChainSource,
     wire: Arc<TrafficCounters>,
     generation: Arc<AtomicU64>,
+    tags_streams: bool,
+    dials: Option<mpsc::UnboundedSender<oneshot::Sender<()>>>,
 }
 
 #[async_trait]
 impl TcpDialer for ProxyPeer {
     fn session_generation(&self) -> Option<u64> {
-        Some(self.generation.load(Ordering::Acquire))
+        self.tags_streams
+            .then(|| self.generation.load(Ordering::Acquire))
     }
     async fn connect(
         &self,
@@ -88,6 +91,11 @@ impl TcpDialer for ProxyPeer {
         if self.generation.load(Ordering::Acquire) == 0 {
             return Err(DialError::Timeout);
         }
+        if let Some(dials) = &self.dials {
+            let (resume, wait) = oneshot::channel();
+            dials.send(resume).unwrap();
+            wait.await.unwrap();
+        }
         let (client, peer) = tokio::io::duplex(4096);
         let source = self.source;
         tokio::spawn(async move {
@@ -98,7 +106,7 @@ impl TcpDialer for ProxyPeer {
         Ok(Box::new(MemoryStream {
             stream: client,
             wire: self.wire.clone(),
-            generation: self.generation.load(Ordering::Acquire),
+            generation: self.session_generation(),
         }))
     }
 }
@@ -145,6 +153,15 @@ struct Underlay {
 
 impl Underlay {
     fn new(source: ChainSource, transport: Transport, data_plane: DataPlaneMode) -> Self {
+        Self::with_dials(source, transport, data_plane, None)
+    }
+
+    fn with_dials(
+        source: ChainSource,
+        transport: Transport,
+        data_plane: DataPlaneMode,
+        dials: Option<mpsc::UnboundedSender<oneshot::Sender<()>>>,
+    ) -> Self {
         let quality = NetworkQualityTelemetry::default();
         if data_plane == DataPlaneMode::L4Proxy {
             quality.use_stream_data_plane();
@@ -176,6 +193,8 @@ impl Underlay {
                 source,
                 wire: wire.clone(),
                 generation: generation.clone(),
+                tags_streams: data_plane == DataPlaneMode::L4Proxy,
+                dials,
             }),
             health,
             cancellation.clone(),
@@ -313,6 +332,140 @@ async fn continuous_proxy_waits_for_warp_and_reports_node_retries_separately() {
         .unwrap()
         .clone();
         assert_eq!(failed.failure_source, Some(GateFailureSource::Warp));
+        runtime.shutdown().await;
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn pending_exit_verification_only_restarts_when_the_warp_session_changes() {
+    let source = ChainSource::Socks5Proxy;
+    for plane in [DataPlaneMode::ConnectIp, DataPlaneMode::L4Proxy] {
+        for replaced in [false, true] {
+            let (dials, mut attempts) = mpsc::unbounded_channel();
+            let underlay = Underlay::with_dials(source, Transport::Http3, plane, Some(dials));
+            let mut runtime = underlay.start_mode(source, plane, Some(false)).await;
+            let mut health = runtime.client.health.clone();
+            let limit = Duration::from_secs(1);
+            let first = timeout(limit, attempts.recv()).await.unwrap().unwrap();
+            let mut path = underlay.network.health_snapshot().path();
+            path.ipv6_available = false;
+            // A new L4 pool member increments the count without changing the
+            // epoch. A packet underlay uses the count itself as its epoch.
+            let reconnect_count = u32::from(replaced || plane == DataPlaneMode::L4Proxy);
+            if replaced {
+                underlay.generation.store(2, Ordering::Release);
+            }
+            underlay.health.send_replace(RuntimeHealth::Connected {
+                path,
+                reconnect_count,
+            });
+            if replaced {
+                let next = timeout(limit, attempts.recv()).await.unwrap().unwrap();
+                assert!(first.is_closed());
+                next.send(()).unwrap();
+            } else {
+                first.send(()).unwrap();
+            }
+            let ready = timeout(
+                limit,
+                health.wait_for(|h| matches!(h, RuntimeHealth::Connected { .. })),
+            )
+            .await
+            .unwrap()
+            .unwrap()
+            .clone();
+            assert_eq!(ready.path(), path);
+            assert_eq!(ready.reconnect_count(), reconnect_count);
+            assert!(runtime.client.is_ready());
+            assert!(attempts.try_recv().is_err());
+            runtime.shutdown().await;
+        }
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn coalesced_packet_reconnect_rechecks_the_exit_before_opening_new_streams() {
+    use voidline_core::vpngate::GateStage;
+
+    for source in [ChainSource::HttpProxy, ChainSource::Socks5Proxy] {
+        let plane = DataPlaneMode::ConnectIp;
+        let underlay = Underlay::new(source, Transport::Http3, plane);
+        let mut runtime = underlay.start(source, plane).await;
+        let proxy = runtime.client.proxy.as_ref().unwrap();
+        let mut status = proxy.status.subscribe();
+        assert!(runtime.client.is_ready());
+        assert_eq!(underlay.network.session_generation(), None);
+        assert_eq!(runtime.client.session_generation(), None);
+        assert_eq!(runtime.client.pool_generation(), Some(0));
+
+        // The observer sees only the replacement session. Its proxy is down.
+        underlay.generation.store(0, Ordering::Release);
+        underlay.health.send_replace(RuntimeHealth::Connected {
+            path: underlay.network.health_snapshot().path(),
+            reconnect_count: 1,
+        });
+        // No yield yet. The watcher still holds the previous Connected state.
+        assert!(!runtime.client.is_ready());
+        assert_eq!(runtime.client.pool_generation(), None);
+        assert!(matches!(
+            runtime
+                .client
+                .connect(
+                    TcpTarget::address("203.0.113.20:443".parse().unwrap()),
+                    Instant::now() + Duration::from_secs(2),
+                    &runtime.cancellation,
+                    FlowClass::Business,
+                )
+                .await,
+            Err(DialError::Closed)
+        ));
+        timeout(
+            Duration::from_secs(2),
+            status.wait_for(|s| s.stage == GateStage::Reconnecting),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        assert!(!runtime.client.is_ready());
+        underlay.generation.store(2, Ordering::Release);
+        let stream = runtime
+            .client
+            .connect(
+                TcpTarget::address("203.0.113.20:443".parse().unwrap()),
+                Instant::now() + Duration::from_secs(2),
+                &runtime.cancellation,
+                FlowClass::Business,
+            )
+            .await;
+        assert!(matches!(stream, Err(DialError::Closed)));
+        timeout(
+            Duration::from_secs(3),
+            status.wait_for(|s| s.stage == GateStage::Connected),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        assert!(runtime.client.is_ready());
+        assert_eq!(runtime.client.session_generation(), None);
+        assert_eq!(runtime.client.pool_generation(), Some(1));
+        echo(&runtime, b"verified replacement").await;
+        assert!(status.borrow().tcp_connect_verified);
+        underlay.health.send_replace(RuntimeHealth::Reconnecting {
+            last_path: underlay.network.health_snapshot().path(),
+            reconnect_count: 1,
+            attempt: 1,
+            reason: "test".into(),
+            failure: TransportError::TunnelClosed.failure(None, None),
+        });
+        let offline = timeout(
+            Duration::from_secs(2),
+            status.wait_for(|s| s.stage == GateStage::Reconnecting),
+        )
+        .await
+        .unwrap()
+        .unwrap()
+        .clone();
+        assert!(!offline.tcp_connect_verified);
         runtime.shutdown().await;
     }
 }
@@ -603,6 +756,7 @@ async fn replaced_underlay_keeps_frontend_and_live_streams_while_verifying_exit(
             .unwrap();
         assert_eq!(stream.session_generation(), Some(1));
         underlay.generation.store(2, Ordering::Release);
+        assert!(!original.client.is_ready());
         advance(Duration::from_secs(1)).await;
         for _ in 0..20 {
             tokio::task::yield_now().await;

@@ -11,7 +11,7 @@ class _CountryEngine extends GateEngine {
   List<VpnGateCountry> countries = const [
     VpnGateCountry(code: 'KR', count: 20, verifiedCount: 11),
     VpnGateCountry(code: 'JP', count: 40, verifiedCount: 21),
-    // Never offered: nothing there passed a recent test.
+    // Never offered: no eligible candidates.
     VpnGateCountry(code: 'DE', count: 3),
   ];
 
@@ -44,6 +44,7 @@ class _CountryEngine extends GateEngine {
           code: country.code,
           count: country.count,
           verifiedCount: favoritesOnly ? 0 : country.verifiedCount,
+          candidateCount: favoritesOnly ? 0 : country.candidateCount,
         ),
     ],
     total: 1,
@@ -62,6 +63,34 @@ Future<void> _tap(WidgetTester tester, String key) async {
 }
 
 void main() {
+  testWidgets('countries remain selectable when all tests expire', (
+    tester,
+  ) async {
+    final engine = _CountryEngine()
+      ..countries = const [
+        VpnGateCountry(code: 'JP', count: 40, candidateCount: 17),
+        VpnGateCountry(code: 'DE', count: 3, candidateCount: 0),
+      ];
+    final app = await host(tester, engine);
+    expect(_key('vpn-gate-country-DE'), findsNothing);
+    await _tap(tester, 'vpn-gate-country-JP');
+    expect(app.activeProfile.vpnGate.country, 'JP');
+    expect(app.activeProfile.vpnGate.hasSelection, isFalse);
+    expect(engine.nodeRequests, isEmpty);
+    expect(engine.lastConnectedProfile?.vpnGate.country, 'JP');
+    expect(engine.calls.where((call) => call == 'connect'), hasLength(1));
+    expect(engine.calls, isNot(contains('disconnect')));
+  });
+
+  testWidgets('a rejected country save never starts a connection', (
+    tester,
+  ) async {
+    final engine = _CountryEngine()..failSave = true;
+    await host(tester, engine);
+    await _tap(tester, 'vpn-gate-country-JP');
+    expect(engine.calls, isNot(contains('connect')));
+  });
+
   testWidgets('a country is saved without preparing a node', (tester) async {
     for (final (size, scale) in const [
       (Size(980, 1000), 1.0),

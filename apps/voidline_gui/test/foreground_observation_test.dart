@@ -289,6 +289,110 @@ void main() {
   );
 
   testWidgets(
+    'a failed first subscription resumes polling when Connect starts',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'onboarding_complete': true,
+        'update_checks_enabled': false,
+      });
+      final engine = _ObservationEngine();
+      final controller = AppController(engine);
+      await controller.initialize();
+      engine.eventControllers.single.addError(StateError('not ready'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(controller.snapshotStreamDegraded, isFalse);
+      expect(engine.eventControllers, hasLength(2));
+      // The first idle status poll finished before the user pressed Connect.
+      final idle = engine.snapshotReads;
+      await tester.pump(const Duration(seconds: 2));
+      expect(engine.snapshotReads, idle);
+      engine.pendingConnect = Completer<EngineSnapshot>()
+        ..complete(const EngineSnapshot(phase: ConnectionPhase.preparing));
+      await controller.connectOrDisconnect();
+      expect(controller.snapshot.phase, ConnectionPhase.preparing);
+      engine.current = const EngineSnapshot(phase: ConnectionPhase.connected);
+      await tester.pump(const Duration(seconds: 1));
+      expect(controller.snapshot.isConnected, isTrue);
+      expect(engine.snapshotReads, idle + 1);
+      engine.emitSnapshot(engine.current);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 3));
+      expect(engine.snapshotReads, idle + 1);
+      controller.dispose();
+      await tester.pump();
+    },
+  );
+
+  testWidgets(
+    'heartbeats and quality cannot replace the status read after a gap',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'onboarding_complete': true,
+        'update_checks_enabled': false,
+      });
+      const live = EngineSnapshot(phase: ConnectionPhase.connected);
+      final engine = _ObservationEngine()..current = live;
+      final controller = AppController(engine);
+      await controller.initialize();
+      engine.emitSnapshot(live);
+      await tester.pump();
+      final beforeGap = Completer<EngineSnapshot>();
+      engine.pendingSnapshot = beforeGap;
+      final oldRead = controller.refreshSnapshot();
+      engine.eventControllers.single.addError(StateError('lost'));
+      engine.emitHeartbeat();
+      await tester.pump();
+      expect(controller.snapshotStreamDegraded, isFalse);
+      beforeGap.complete(live);
+      await oldRead;
+      final afterGap = Completer<EngineSnapshot>();
+      engine.pendingSnapshot = afterGap;
+      final reads = engine.snapshotReads;
+      await tester.pump(const Duration(seconds: 1));
+      expect(engine.snapshotReads, reads + 1);
+      engine.emitNetworkQuality(qualityFixture(DateTime.now()));
+      await tester.pump();
+      afterGap.complete(const EngineSnapshot());
+      await tester.pump();
+      expect(controller.snapshot.phase, ConnectionPhase.disconnected);
+      expect(controller.unexpectedDisconnect, isTrue);
+      await tester.pump(const Duration(seconds: 3));
+      expect(engine.snapshotReads, reads + 1);
+      controller.dispose();
+      await tester.pump();
+    },
+  );
+
+  testWidgets(
+    'a confirmed live session closes the gap even after an early heartbeat',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'onboarding_complete': true,
+        'update_checks_enabled': false,
+      });
+      const live = EngineSnapshot(phase: ConnectionPhase.connected);
+      final engine = _ObservationEngine()..current = live;
+      final controller = AppController(engine);
+      await controller.initialize();
+      engine.emitSnapshot(live);
+      await tester.pump();
+      engine.eventControllers.single.addError(StateError('lost'));
+      engine.emitHeartbeat();
+      engine.emitSnapshot(live);
+      await tester.pump();
+      final reads = engine.snapshotReads;
+      await tester.pump(const Duration(seconds: 3));
+      expect(engine.snapshotReads, reads);
+      engine.emitSnapshot(const EngineSnapshot());
+      await tester.pump();
+      expect(controller.unexpectedDisconnect, isFalse);
+      controller.dispose();
+      await tester.pump();
+    },
+  );
+
+  testWidgets(
     'hidden degraded snapshot fallback and reconnect recover on resume',
     (tester) async {
       SharedPreferences.setMockInitialValues({

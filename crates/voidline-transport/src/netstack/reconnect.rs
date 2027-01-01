@@ -4,46 +4,97 @@ use crate::socket::PhysicalNetworkSnapshot;
 
 use voidline_core::recovery::{NETWORK_SETTLE, RETRY_INTERVAL};
 
-/// A region round consumes a limited set of helpers. A known gap between
-/// physical networks must not spend those attempts. Keep draining the TUN
-/// without forwarding any application traffic while the path is unverified.
-pub(super) async fn wait_for_region_network(
+/// Reserve finite helper and refreshed-pin attempts for a usable network.
+/// Ordinary continuous recovery keeps its independent periodic retry timer.
+pub(super) async fn wait_for_usable_network(
+    protector: &dyn SocketProtector,
+    policy: IpPolicy,
+    mut settle: bool,
+) {
+    let Some(mut network) = protector.subscribe_physical_network() else {
+        return;
+    };
+    loop {
+        let current = *network.borrow_and_update();
+        let usable = current.usable_for(policy);
+        // Platforms without an availability signal still perform the
+        // normal generation, address-family and socket protection checks.
+        if usable.is_none() || (usable == Some(true) && !settle) {
+            return;
+        }
+        tokio::select! {
+            biased;
+            changed = network.wait_for(|next| *next != current) => {
+                if changed.is_err() { return; }
+                settle = true;
+            }
+            _ = tokio::time::sleep(NETWORK_SETTLE), if usable == Some(true) => return,
+        }
+    }
+}
+
+pub(super) async fn wait_for_dial_network(
     protector: &dyn SocketProtector,
     policy: IpPolicy,
     packet_io: &mut PacketIo,
     cancellation: &CancellationToken,
-    mut settle: bool,
+    settle: bool,
 ) -> bool {
-    let Some(mut network) = protector.subscribe_physical_network() else {
-        return !cancellation.is_cancelled();
-    };
-    let ready = async {
-        loop {
-            let usable = network.borrow_and_update().usable_for(policy);
-            // Platforms without an availability signal still perform the
-            // normal generation, address-family and socket protection checks.
-            if usable.is_none() || (usable == Some(true) && !settle) {
-                return;
-            }
-            tokio::select! {
-                biased;
-                changed = network.changed() => {
-                    if changed.is_err() { return; }
-                    settle = true;
-                }
-                _ = tokio::time::sleep(NETWORK_SETTLE), if usable == Some(true) => return,
-            }
-        }
-    };
-    tokio::pin!(ready);
+    while_draining(
+        wait_for_usable_network(protector, policy, settle),
+        packet_io,
+        cancellation,
+    )
+    .await
+    .is_some()
+}
+
+/// Keep draining the TUN without forwarding traffic while the path is unverified.
+pub(super) async fn while_draining<T>(
+    operation: impl Future<Output = T>,
+    packet_io: &mut PacketIo,
+    cancellation: &CancellationToken,
+) -> Option<T> {
+    tokio::pin!(operation);
     loop {
         tokio::select! {
             biased;
-            _ = cancellation.cancelled() => return false,
-            _ = &mut ready => return true,
-            batch = packet_io.receive_outgoing_batch() => if batch.is_none() { return false; },
+            _ = cancellation.cancelled() => return None,
+            result = &mut operation => return Some(result),
+            batch = packet_io.receive_outgoing_batch() => { batch?; },
         }
     }
+}
+
+/// Keep the dial owned until its candidate tasks and platform grants have
+/// been released. An interrupted caller must also close any late success.
+pub(super) async fn drive_dial<T>(
+    dial: impl Future<Output = Result<T, TransportError>>,
+    scoped: &ConnectionTelemetry,
+    packet_io: &mut PacketIo,
+    cancellation: &CancellationToken,
+    network_changed: impl Future<Output = ()>,
+    into_tunnel: impl FnOnce(T) -> MasqueTunnel,
+) -> Option<Result<T, TransportError>> {
+    tokio::pin!(dial);
+    let mut interrupted = tokio::select! {
+        biased;
+        _ = cancellation.cancelled() => None,
+        _ = network_changed => Some(TransportError::UnderlyingNetworkChanged),
+        result = while_draining(&mut dial, packet_io, cancellation) => match result {
+            Some(result) => return Some(result),
+            None => None,
+        },
+    };
+    scoped.cancel_startup();
+    match crate::endpoint_race::check_candidate(dial.await.map(into_tunnel)).await {
+        Ok(late) => crate::endpoint_race::RaceConnection::shutdown(late).await,
+        Err(error) if interrupted.is_some() => {
+            crate::endpoint_race::retain_failure(&mut interrupted, error);
+        }
+        Err(_) => {}
+    }
+    interrupted.map(Err)
 }
 
 pub(super) struct ReconnectSchedule {
@@ -124,29 +175,11 @@ impl ReconnectSchedule {
         }
     }
 
-    /// Cancel an obsolete handshake even if its success is ready in the same
-    /// poll. A duplicate or stale notification cannot cancel a current attempt.
-    pub(super) async fn connect<F, T>(
-        &mut self,
-        connect: F,
-        cancellation: &CancellationToken,
-    ) -> Option<Result<T, TransportError>>
-    where
-        F: Future<Output = Option<Result<T, TransportError>>>,
-    {
+    /// A duplicate or stale notification cannot cancel a current attempt.
+    pub(super) async fn changed_during_dial(&mut self) {
         let baseline = self.observed;
-        tokio::pin!(connect);
-        loop {
-            tokio::select! {
-                biased;
-                _ = cancellation.cancelled() => return None,
-                _ = self.changed() => {
-                    if self.observed != baseline {
-                        return Some(Err(TransportError::UnderlyingNetworkChanged));
-                    }
-                },
-                result = &mut connect => return result,
-            }
+        while self.observed == baseline {
+            self.changed().await;
         }
     }
 }

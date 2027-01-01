@@ -487,6 +487,10 @@ abstract interface class AdsRulesClient {
   Future<List<GeoRulesUpdateResult>> updateAdsRules();
 }
 
+abstract interface class TorWarmupClient {
+  Future<void> setTorWarmup(bool enabled);
+}
+
 abstract interface class VpnGateClient {
   Future<VpnGateDirectory> listVpnGate({
     String? countryCode,
@@ -620,6 +624,7 @@ class MethodChannelEngineClient
     implements
         EngineClient,
         VpnGateClient,
+        TorWarmupClient,
         ChainProfileClient,
         WarpWireguardClient,
         ProtonVpnClient,
@@ -905,6 +910,11 @@ class MethodChannelEngineClient
   @override
   Future<void> refreshVpnGate({bool cancel = false}) async {
     await _invoke<Object?>('refreshVpnGate', {'cancel': cancel});
+  }
+
+  @override
+  Future<void> setTorWarmup(bool enabled) async {
+    await _invoke<Object?>('setTorWarmup', {'enabled': enabled});
   }
 
   @override
@@ -1513,10 +1523,10 @@ List<GeoRulesUpdateResult> _geoRulesUpdateFromMap(Map<Object?, Object?> map) {
           .map(
             (result) => GeoRulesUpdateResult(
               countryCode: result['country_code'] as String? ?? '',
-              status: switch (result['status'] as String? ?? '') {
+              status: switch (result['status']) {
                 'up_to_date' => GeoRulesUpdateStatus.upToDate,
-                'failed' => GeoRulesUpdateStatus.failed,
-                _ => GeoRulesUpdateStatus.updated,
+                'updated' => GeoRulesUpdateStatus.updated,
+                _ => GeoRulesUpdateStatus.failed,
               },
               reason: result['reason'] as String? ?? '',
               artifactKind: result['artifact_kind'] as String? ?? '',

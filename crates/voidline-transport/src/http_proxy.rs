@@ -103,20 +103,20 @@ impl HttpProxyRuntime {
         let bound = HttpProxyFrontend::prebind(profile)?;
         let assigned_ipv4 = identity.assigned_ipv4;
         let assigned_ipv6 = identity.assigned_ipv6;
-        let mut stack =
+        let stack =
             PacketStack::start_with_refresh(profile, Arc::new(identity), protector, pin_refresher)
                 .await?;
         let frontend =
             HttpProxyFrontend::activate(profile, assigned_ipv4, assigned_ipv6, &stack, bound)?;
+        let mut runtime = Self { stack, frontend };
 
         tokio::task::yield_now().await;
-        let startup_failure = stack.failure.borrow().clone();
-        if let Some(message) = startup_failure {
-            stack.shutdown().await;
+        if let Some(message) = runtime.failure() {
+            runtime.shutdown().await;
             return Err(TransportError::HttpProxy(message));
         }
 
-        Ok(Self { stack, frontend })
+        Ok(runtime)
     }
 
     pub fn path(&self) -> RuntimePath {
@@ -628,13 +628,41 @@ struct SessionPool {
     permits: Arc<Semaphore>,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct TunnelEpoch {
+    reconnect_count: u32,
+    pool_generation: Option<u64>,
+}
+
+impl HttpContext {
+    fn tunnel_epoch(&self) -> Option<TunnelEpoch> {
+        let RuntimeHealth::Connected {
+            reconnect_count, ..
+        } = *self.health.borrow()
+        else {
+            return None;
+        };
+        // The final exit can lose verification before its health relay runs.
+        self.dialer.is_ready().then(|| TunnelEpoch {
+            reconnect_count,
+            pool_generation: self.dialer.pool_generation(),
+        })
+    }
+}
+
 struct PoolEntry {
     authority: String,
     routing_revision: u64,
-    tunnel_epoch: Option<u32>,
+    tunnel_epoch: Option<TunnelEpoch>,
     last_used: Instant,
     sender: SendRequest<ProxyBody>,
     _permit: OwnedSemaphorePermit,
+}
+
+impl PoolEntry {
+    fn current(&self, context: &HttpContext) -> bool {
+        self.tunnel_epoch.is_none() || self.tunnel_epoch == context.tunnel_epoch()
+    }
 }
 
 impl SessionPool {
@@ -665,22 +693,29 @@ impl SessionPool {
         force_new: bool,
         policy: &GeoDirectPolicy,
     ) -> Result<Response<Incoming>, PoolError> {
-        let (mut entry, reused) = self
-            .acquire_with_policy(authority, force_new, policy)
-            .await?;
-        if entry.sender.ready().await.is_err() {
+        let mut fresh = force_new;
+        let (mut entry, reused) = loop {
+            let (mut entry, reused) = self.acquire_with_policy(authority, fresh, policy).await?;
+            let ready = entry.sender.ready().await.is_ok();
+            let current = entry.current(&self.context);
+            if ready && current {
+                break (entry, reused);
+            }
             if reused {
                 self.context
                     .performance
                     .stale_retries
                     .fetch_add(1, Ordering::Relaxed);
             }
-            return Err(if reused {
-                PoolError::StaleReused
-            } else {
-                PoolError::Upstream("new upstream connection closed before use".to_owned())
-            });
-        }
+            if fresh || (!reused && current) {
+                return Err(PoolError::Upstream(
+                    "new upstream connection closed before use".to_owned(),
+                ));
+            }
+            // The request still belongs to us. Reacquire once before handing
+            // any bytes to Hyper, including for methods that cannot be replayed.
+            fresh = true;
+        };
         let response = match entry.sender.send_request(request).await {
             Ok(response) => response,
             Err(error) => {
@@ -727,12 +762,12 @@ impl SessionPool {
         }
         {
             let mut idle = self.idle.lock().await;
-            prune_idle(&mut idle, &self.context.geo_policy);
-            idle.retain(|entry| entry.tunnel_epoch.is_none_or(|epoch| matches!(*self.context.health.borrow(), RuntimeHealth::Connected { reconnect_count, .. } if reconnect_count == epoch)));
+            prune_idle(&mut idle, &self.context);
             if let Some(index) = idle.iter().rposition(|entry| {
-                !force_new && entry.routing_revision == routing_revision
-                    && entry.authority.eq_ignore_ascii_case(authority) && entry.sender.is_ready()
-                    && entry.tunnel_epoch.is_none_or(|epoch| matches!(*self.context.health.borrow(), RuntimeHealth::Connected { reconnect_count, .. } if reconnect_count == epoch))
+                !force_new
+                    && entry.routing_revision == routing_revision
+                    && entry.authority.eq_ignore_ascii_case(authority)
+                    && entry.sender.is_ready()
             }) {
                 self.context
                     .performance
@@ -754,7 +789,7 @@ impl SessionPool {
                 .fetch_add(1, Ordering::Relaxed);
             PoolError::Busy
         })?;
-        let remote =
+        let (remote, tunnel_epoch) =
             connect_remote_with_policy(&self.context, policy, &destination.host, destination.port)
                 .await
                 .map_err(|error| match error {
@@ -762,8 +797,6 @@ impl SessionPool {
                     RemoteConnectError::BudgetExhausted => PoolError::Busy,
                     RemoteConnectError::Failed(message) => PoolError::Upstream(message),
                 })?;
-        let tunnel_epoch = matches!(&remote, RoutedTcpStream::Tunnel(_))
-            .then(|| self.context.health.borrow().reconnect_count());
         let (sender, connection) = hyper::client::conn::http1::Builder::new()
             .max_buf_size(HTTP_IO_BUFFER_SIZE)
             .handshake::<_, ProxyBody>(TokioIo::new(remote))
@@ -804,7 +837,10 @@ impl SessionPool {
         }
         entry.last_used = Instant::now();
         let mut idle = self.idle.lock().await;
-        prune_idle(&mut idle, &self.context.geo_policy);
+        prune_idle(&mut idle, &self.context);
+        if !entry.current(&self.context) {
+            return;
+        }
         let same_authority = idle
             .iter()
             .filter(|candidate| candidate.authority.eq_ignore_ascii_case(&entry.authority))
@@ -820,9 +856,12 @@ impl SessionPool {
     }
 }
 
-fn prune_idle(idle: &mut Vec<PoolEntry>, policy: &GeoDirectPolicy) {
+fn prune_idle(idle: &mut Vec<PoolEntry>, context: &HttpContext) {
     idle.retain(|entry| {
-        policy.routing_is_current(entry.routing_revision)
+        context
+            .geo_policy
+            .routing_is_current(entry.routing_revision)
+            && entry.current(context)
             && !entry.sender.is_closed()
             && entry.last_used.elapsed() < UPSTREAM_IDLE_TIMEOUT
     });
@@ -994,7 +1033,9 @@ async fn connect_remote(
     port: u16,
 ) -> Result<RoutedTcpStream, RemoteConnectError> {
     let policy = context.geo_policy.freeze_routing();
-    connect_remote_with_policy(context, &policy, host, port).await
+    connect_remote_with_policy(context, &policy, host, port)
+        .await
+        .map(|(stream, _)| stream)
 }
 
 async fn connect_remote_with_policy(
@@ -1002,7 +1043,7 @@ async fn connect_remote_with_policy(
     policy: &GeoDirectPolicy,
     host: &str,
     port: u16,
-) -> Result<RoutedTcpStream, RemoteConnectError> {
+) -> Result<(RoutedTcpStream, Option<TunnelEpoch>), RemoteConnectError> {
     // DNS response filtering must use the same immutable routing revision as
     // route selection and the pool entry, even if resolution waits for recovery.
     let resolver = context
@@ -1010,7 +1051,9 @@ async fn connect_remote_with_policy(
         .clone()
         .with_routing(Arc::new(policy.clone()));
     let resolver = &resolver;
-    connect_routed(
+    let mut tunnel_epoch = None;
+    let attempt_epoch = &mut tunnel_epoch;
+    let remote = connect_routed(
         policy,
         context.protector.as_ref(),
         Arc::clone(&context.counters),
@@ -1026,6 +1069,9 @@ async fn connect_remote_with_policy(
                 REMOTE_CONNECT_TIMEOUT,
                 Some(&context.telemetry),
                 |deadline| {
+                    // Recovery may restart setup after a long wait. Bind the
+                    // stream to the actual attempt, before DNS or TCP can yield.
+                    *attempt_epoch = context.tunnel_epoch();
                     let resolved = resolved.clone();
                     async move {
                         if resolved.is_none() && context.edge_resolved {
@@ -1057,7 +1103,15 @@ async fn connect_remote_with_policy(
             .await
         },
     )
-    .await
+    .await?;
+    if let RoutedTcpStream::Tunnel(stream) = &remote
+        && (tunnel_epoch.is_none()
+            || tunnel_epoch != context.tunnel_epoch()
+            || stream.session_generation() != context.dialer.session_generation())
+    {
+        return Err(remote_connect_error(crate::tcp::DialError::Closed));
+    }
+    Ok((remote, tunnel_epoch))
 }
 
 async fn connect_tunnel_remote(
@@ -1737,6 +1791,51 @@ mod tests {
             .map_err(|_| PoolError::Upstream("test upstream response body timed out".into()))?
             .map(|body| body.to_bytes())
             .map_err(|error| PoolError::Upstream(error.to_string()))
+    }
+
+    #[tokio::test]
+    async fn http_pool_follows_the_packet_session_before_frontend_health_catches_up() {
+        struct PacketDialer {
+            inner: Arc<dyn crate::tcp::TcpDialer>,
+            generation: AtomicU64,
+        }
+        #[async_trait::async_trait]
+        impl crate::tcp::TcpDialer for PacketDialer {
+            fn pool_generation(&self) -> Option<u64> {
+                Some(self.generation.load(Ordering::Acquire))
+            }
+            async fn connect(
+                &self,
+                target: crate::tcp::TcpTarget,
+                deadline: tokio::time::Instant,
+                cancel: &CancellationToken,
+                class: crate::tcp::FlowClass,
+            ) -> Result<crate::tcp::TcpStream, crate::tcp::DialError> {
+                self.inner.connect(target, deadline, cancel, class).await
+            }
+        }
+
+        let mut fixture = StackedProxy::new().await;
+        let dialer = Arc::new(PacketDialer {
+            inner: fixture.context.dialer.clone(),
+            generation: AtomicU64::new(1),
+        });
+        Arc::get_mut(&mut fixture.context).unwrap().dialer = dialer.clone();
+        let _cancel = fixture.context.cancellation.clone().drop_guard();
+        let (_origin, accepts) = pool_origin(fixture.origin);
+        let pool = SessionPool::new(fixture.context.clone());
+        for generation in [1, 1, 2, 2] {
+            dialer.generation.store(generation, Ordering::Release);
+            assert_eq!(pool_get(&pool).await.unwrap(), "ok");
+            assert_eq!(accepts.load(Ordering::SeqCst) as u64, generation);
+        }
+        assert_eq!(fixture.health.borrow().reconnect_count(), 0);
+        let (entry, reused) = pool.acquire("10.0.0.2:8080", false).await.unwrap();
+        assert!(reused);
+        dialer.generation.store(3, Ordering::Release);
+        pool.release(entry).await;
+        assert!(pool.idle.lock().await.is_empty());
+        assert_eq!(pool.permits.available_permits(), MAX_SESSION_CONNECTIONS);
     }
 
     #[tokio::test]

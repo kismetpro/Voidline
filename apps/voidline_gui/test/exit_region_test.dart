@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -882,7 +884,12 @@ void main() {
       final android = VpnGateDirectory.fromMap({
         'region_ipv6_available': true,
         'countries': [
-          {'country_code': 'US', 'server_count': 179, 'verified_count': 26},
+          {
+            'country_code': 'US',
+            'server_count': 179,
+            'verified_count': 26,
+            'candidate_count': 130,
+          },
           {'country_code': 'DE', 'server_count': 18},
         ],
       });
@@ -890,7 +897,8 @@ void main() {
       final country = ControlPayloadWriter()
         ..string(1, 'US')
         ..unsigned(3, 179)
-        ..unsigned(4, 26);
+        ..unsigned(4, 26)
+        ..unsigned(5, 130);
       final old = ControlPayloadWriter()
         ..string(1, 'DE')
         ..unsigned(3, 18);
@@ -908,6 +916,7 @@ void main() {
         expect(page.regionIpv6Available, isTrue);
         expect(page.countries.map((c) => c.count), [179, 18]);
         expect(page.countries.map((c) => c.verifiedCount), [26, 0]);
+        expect(page.countries.map((c) => c.automaticCount), [130, 0]);
       }
     },
   );
@@ -1754,6 +1763,36 @@ void main() {
       variant: TargetPlatformVariant.only(TargetPlatform.macOS),
     );
 
+    testWidgets('queued Smart exits keep the last five verified countries', (
+      tester,
+    ) async {
+      final app = await home(tester, _Engine());
+      var sequence = 0;
+      for (final code in ['JP', 'DE', 'US', 'CA', 'GB', 'US', 'FR']) {
+        app.networkSettings.accept(
+          NetworkSettingsState(
+            sourceEpoch: 'regions',
+            sequence: ++sequence,
+            appliedProfile: app.activeProfile.copyWith(
+              exitRegion: ExitRegionSettings(country: code),
+            ),
+          ),
+        );
+        app.snapshot = EngineSnapshot(
+          phase: ConnectionPhase.connected,
+          region: RegionStatus(
+            targetCountry: code,
+            verifiedCountry: code,
+            source: 'tor',
+            attempts: 1,
+            maxAttempts: 5,
+          ),
+        );
+      }
+      await tester.pumpAndSettle();
+      expect(app.recentRegions, ['FR', 'US', 'GB', 'CA', 'DE']);
+    });
+
     testWidgets(
       'verified Smart exits become recent choices and Ctrl+L opens the picker',
       (tester) async {
@@ -1804,6 +1843,44 @@ void main() {
       },
       variant: TargetPlatformVariant.only(TargetPlatform.windows),
     );
+
+    for (final stop in [false, true]) {
+      testWidgets(
+        'saving the default exit respects a newer ${stop ? 'Stop' : 'connection'}',
+        (tester) async {
+          final engine = _Engine();
+          final app = await home(tester, engine, region: _auto);
+          app.lastError = app.strings.get('region_wrong_country');
+          await show(
+            tester,
+            app,
+            const EngineSnapshot(
+              phase: ConnectionPhase.error,
+              failure: TransportFailureInfo(
+                code: 'CONFIGURATION_INVALID',
+                stage: 'connect',
+                sanitizedDetail: 'exit_region_wrong_country',
+              ),
+            ),
+          );
+          engine.pendingWrite = Completer<void>();
+          final button = _key('home-error-region-default');
+          await tester.ensureVisible(button);
+          await tester.tap(button);
+          await tester.pump();
+          expect(engine.saved, hasLength(1));
+          app.snapshot = engine.current = const EngineSnapshot(
+            phase: ConnectionPhase.connected,
+          );
+          if (stop) await app.disconnect();
+          engine.pendingWrite!.complete();
+          await tester.pumpAndSettle();
+          expect(app.activeProfile.regionEnabled, isFalse);
+          expect(engine.calls, isNot(contains('retry')));
+          expect(app.snapshot.isConnected, !stop);
+        },
+      );
+    }
 
     testWidgets('a failed region offers another region or the default exit', (
       tester,
@@ -1871,6 +1948,7 @@ void main() {
           {...valid, 'attempts': 6},
           {...valid, 'max_attempts': 0},
           {...valid, 'deadline_unix_ms': -1},
+          {...valid, 'deadline_unix_ms': 8640000000000001},
           {...valid, 'searching': 'yes'},
           {
             ...valid,

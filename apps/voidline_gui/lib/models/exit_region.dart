@@ -223,6 +223,7 @@ class RegionStatus {
         attempts > max ||
         deadline is! int ||
         deadline < 0 ||
+        deadline > 8640000000000000 ||
         source is! String ||
         source.isNotEmpty && !kinds.contains(source) ||
         sources is! List ||

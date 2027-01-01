@@ -10,6 +10,7 @@ struct Platform {
     normal: Mutex<Vec<SocketAddr>>,
     temporary: Mutex<Vec<SocketAddr>>,
     sockets: AtomicUsize,
+    unreachable: AtomicBool,
     deny_cleanup: AtomicBool,
 }
 
@@ -81,14 +82,14 @@ impl SocketProtector for Platform {
         assert_eq!(remote, address());
         assert_eq!(*self.temporary.lock().unwrap(), [remote]);
         self.sockets.fetch_add(1, SeqCst);
+        if self.unreachable.load(SeqCst) {
+            return Err(crate::socket::ENDPOINT_UNREACHABLE_REASON.into());
+        }
         Err("test protection denial".into())
     }
 }
 
-#[tokio::test]
-async fn only_a_confirmed_physical_ipv6_route_can_start_a_temporary_preset() {
-    let platform = Arc::<Platform>::default();
-    let directory = tempfile::tempdir().unwrap();
+fn selection(directory: &Path) -> (Profile, MasqueTlsIdentity) {
     let mut identity = super::super::tests::fixture_identity(
         &voidline_core::MasqueKeyPair::generate(),
         &voidline_core::MasqueKeyPair::generate(),
@@ -111,8 +112,16 @@ async fn only_a_confirmed_physical_ipv6_route_can_start_a_temporary_preset() {
     profile.endpoint.selection = EndpointSelection::Custom;
     profile.apply_region_transport();
     identity
-        .bind_exit_region(&profile, directory.path(), None)
+        .bind_exit_region(&profile, directory, None)
         .unwrap();
+    (profile, identity)
+}
+
+#[tokio::test]
+async fn only_a_confirmed_physical_ipv6_route_can_start_a_temporary_preset() {
+    let platform = Arc::<Platform>::default();
+    let directory = tempfile::tempdir().unwrap();
+    let (profile, identity) = selection(directory.path());
     let telemetry = ConnectionTelemetry::default();
     let run = || connect(&profile, &identity, platform.clone(), &telemetry);
     assert!(matches!(
@@ -134,6 +143,32 @@ async fn only_a_confirmed_physical_ipv6_route_can_start_a_temporary_preset() {
     assert!(directory.path().read_dir().unwrap().next().is_none());
     assert!(profile.endpoint.preset_region.is_none());
     assert_eq!(profile.ip_policy, IpPolicy::Ipv4Only);
+}
+
+#[tokio::test]
+async fn an_unreachable_ipv6_helper_cannot_turn_h2_fallback_into_a_global_denial() {
+    let directory = tempfile::tempdir().unwrap();
+    let (mut profile, identity) = selection(directory.path());
+    for transport in [TransportPolicy::Auto, TransportPolicy::Http2] {
+        profile.transport = transport;
+        let platform = Arc::<Platform>::default();
+        platform.online.store(true, SeqCst);
+        platform.unreachable.store(true, SeqCst);
+        let result = connect(
+            &profile,
+            &identity,
+            platform.clone(),
+            &ConnectionTelemetry::default(),
+        )
+        .await;
+        assert!(matches!(
+            result,
+            Err(TransportError::ExitRegion(RegionError::HelperUnavailable))
+        ));
+        assert_eq!(platform.sockets.load(SeqCst), 1);
+        assert!(platform.temporary.lock().unwrap().is_empty());
+        assert_eq!(profile.transport, transport);
+    }
 }
 
 #[tokio::test]

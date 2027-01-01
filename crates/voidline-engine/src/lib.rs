@@ -177,6 +177,7 @@ impl ResetReceipts {
 #[doc(hidden)]
 pub struct ControlServiceState {
     tunnels: tunnel_host::Manager,
+    tor_warmup: Arc<voidline_transport::TorWarmup>,
     #[cfg(test)]
     uncertain_after_writes: std::sync::atomic::AtomicUsize,
     store: ConfigStore,
@@ -774,6 +775,7 @@ impl ControlService {
         Ok(Self {
             inner: Arc::new(ControlServiceState {
                 tunnels: tunnel_host::Manager::default(),
+                tor_warmup: Arc::default(),
                 #[cfg(test)]
                 uncertain_after_writes: Default::default(),
                 maintenance: maintenance::Maintenance::new(store.auxiliary_config_path()),
@@ -1277,6 +1279,7 @@ impl ControlService {
         #[cfg(windows)]
         self.clear_windows_connection_intent().await;
         let _mutation = self.mutation_lock.lock().await;
+        self.tor_warmup.stop().await;
         #[cfg(target_os = "macos")]
         let reserved = self.stop_reserved_macos().await;
         let retry_cleanup = self.data_plane.lock().await.is_none();
@@ -1547,6 +1550,10 @@ impl ControlService {
             }
             control_request::Payload::VpnGateNode(request) => {
                 self.vpn_gate_node(request).await?;
+                Ok(control_response::Payload::Empty(v1::Empty {}))
+            }
+            control_request::Payload::SetTorWarmup(request) => {
+                Box::pin(self.set_tor_warmup(request.enabled)).await?;
                 Ok(control_response::Payload::Empty(v1::Empty {}))
             }
             control_request::Payload::ListVpnGate(request) => {
@@ -2555,7 +2562,7 @@ impl ControlService {
                 return Err(error.into());
             }
         };
-        self.endpoint_subscriptions.drain_physical_downloads().await;
+        self.endpoint_subscriptions.drain_physical_activity().await;
         self.windows_recovery_notify.notify_waiters();
         Ok(snapshot)
     }
@@ -3123,7 +3130,7 @@ impl ControlService {
                 state.transition(ConnectionPhase::Preparing)?;
             }
         }
-        self.endpoint_subscriptions.drain_physical_downloads().await;
+        self.endpoint_subscriptions.drain_physical_activity().await;
         let warp_identity = match self.load_warp_identity(profile_id).await {
             Ok(identity) => identity,
             Err(error) => {
@@ -4264,6 +4271,7 @@ impl ControlService {
         self.clear_windows_connection_intent().await;
         let _submission = self.settings_submission.lock().await;
         let _mutation = self.mutation_lock.lock().await;
+        self.tor_warmup.stop().await;
         self.clear_session_selection().await;
         self.disconnect_locked().await?;
         self.await_disconnect_cleanup().await?;
@@ -12297,6 +12305,69 @@ mod tests {
             assert!(profile_from_proto(legacy.clone()).is_err());
         }
         assert_eq!(current_capabilities().tls_fingerprints, [1, 3, 4, 5]);
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    #[tokio::test]
+    async fn tor_warmup_control_keeps_private_warp_open_across_disconnect() {
+        use tokio::io::AsyncReadExt;
+        use tokio::time::{Duration, timeout};
+        let directory = tempfile::tempdir().unwrap();
+        let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))
+            .await
+            .unwrap();
+        let store = ConfigStore::new(directory.path().join("config.json"));
+        let mut config = AppConfig::default();
+        let id = config.active_profile_id.unwrap();
+        config.network.endpoint.selection = voidline_core::EndpointSelection::Custom;
+        config.network.endpoint.ipv4 = std::net::Ipv4Addr::LOCALHOST;
+        config.network.endpoint.port = listener.local_addr().unwrap().port();
+        config.network.ip_policy = voidline_core::IpPolicy::Ipv4Only;
+        config.network.transport = voidline_core::TransportPolicy::Http2;
+        store.save(&config).unwrap();
+        let service =
+            ControlService::open_with_vault(store, Arc::new(MemoryVault::default())).unwrap();
+        let warmup = |enabled| {
+            request(
+                "warmup",
+                control_request::Payload::SetTorWarmup(v1::SetTorWarmupRequest { enabled }),
+            )
+        };
+        assert!(service.handle(warmup(true)).await.error.is_some());
+        service
+            .persist_identity(id, &test_identity(IdentityProvider::Consumer, None), None)
+            .await
+            .unwrap();
+        assert!(service.handle(warmup(true)).await.error.is_none());
+        let (mut socket, _) = timeout(Duration::from_secs(3), listener.accept())
+            .await
+            .unwrap()
+            .unwrap();
+        timeout(Duration::from_secs(3), socket.read_u8())
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(service.data_plane.lock().await.is_none());
+        let stop = request(
+            "disconnect",
+            control_request::Payload::Disconnect(v1::DisconnectRequest {}),
+        );
+        assert!(service.handle(stop).await.error.is_none());
+        // Hold the TLS handshake open. Only disabling warmup should close it.
+        let mut received = Vec::new();
+        assert!(
+            timeout(
+                Duration::from_millis(100),
+                socket.read_to_end(&mut received)
+            )
+            .await
+            .is_err()
+        );
+        assert!(service.handle(warmup(false)).await.error.is_none());
+        timeout(Duration::from_secs(3), socket.read_to_end(&mut received))
+            .await
+            .unwrap()
+            .unwrap();
     }
 
     #[tokio::test]

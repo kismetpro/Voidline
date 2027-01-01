@@ -42,7 +42,7 @@ class ExitRegionSources extends ChangeNotifier {
   /// Proton accounts, also under the IDs of their legacy duplicates.
   Map<String, ProtonAccount> protonAccounts = const {};
 
-  /// Recently tested VPN Gate nodes per country.
+  /// Automatic VPN Gate candidates per country.
   Map<String, int> get gateCountries => _gate;
   Map<String, int> get protonCountries => _proton;
 
@@ -209,17 +209,17 @@ class ExitRegionSources extends ChangeNotifier {
     _ipv6 = directory.regionIpv6Available;
     gateDownloaded = directory.fetchedAt != null;
     savedServer = directory.savedServer;
-    _gate = verifiedGateCountries(directory);
+    _gate = automaticGateCountries(directory);
   }
 
-  /// VPN Gate nodes per country that passed a recent test.
-  static Map<String, int> verifiedGateCountries(VpnGateDirectory directory) => {
-    for (final c in directory.countries)
-      if (_countries.contains(c.code) &&
-          c.verifiedCount > 0 &&
-          c.verifiedCount <= c.count)
-        c.code!: c.verifiedCount,
-  };
+  static Map<String, int> automaticGateCountries(VpnGateDirectory directory) =>
+      {
+        for (final c in directory.countries)
+          if (_countries.contains(c.code) &&
+              c.automaticCount > 0 &&
+              c.automaticCount <= c.count)
+            c.code!: c.automaticCount,
+      };
 
   /// Keep the native status ordering, with one configuration per exit IP.
   /// Paginate until we have the successor and a fallback, or wrap at the end.
@@ -231,6 +231,7 @@ class ExitRegionSources extends ChangeNotifier {
     final seen = <String>{};
     final before = <VpnGateServer>[];
     final after = <VpnGateServer>[];
+    final fallback = <String, VpnGateServer>{};
     var found = false;
     var offset = 0;
     final now = DateTime.now();
@@ -251,25 +252,35 @@ class ExitRegionSources extends ChangeNotifier {
         final checked = pool?.checkedAt;
         if (pool == null ||
             !pool.inPool ||
-            pool.vpnStatus != VpnGateProbeStatus.verified ||
-            checked == null ||
-            checked.isAfter(now) ||
-            now.difference(checked) > const Duration(hours: 24) ||
+            pool.vpnStatus == VpnGateProbeStatus.failed ||
             node.unsupportedReason != null ||
             node.id.isEmpty ||
-            node.configSha256.isEmpty ||
-            !seen.add(node.ip)) {
+            node.configSha256.isEmpty) {
           continue;
         }
+        if (pool.vpnStatus != VpnGateProbeStatus.verified ||
+            checked == null ||
+            checked.isAfter(now) ||
+            now.difference(checked) > const Duration(hours: 24)) {
+          if (!seen.contains(node.ip)) {
+            fallback.putIfAbsent(node.ip, () => node);
+          }
+          continue;
+        }
+        if (!seen.add(node.ip)) continue;
+        fallback.remove(node.ip);
         (found ? after : before).add(node);
         if (after.length == 2) return after;
         if (current == null && before.length == 3) return before.sublist(1);
       }
       offset += page.servers.length;
       if (page.servers.isEmpty || offset >= page.total) break;
+      // The native status order puts recent passes first. Avoid scanning
+      // thousands of untested nodes once enough alternatives are available.
+      if (fallback.length >= 3) break;
     }
-    if (current == null) return before.skip(1).toList();
-    return [...after, ...before];
+    final ordered = [...after, ...before, ...fallback.values];
+    return current == null ? ordered.skip(1).toList() : ordered;
   }
 
   Future<void> readGate({bool refresh = false}) async {

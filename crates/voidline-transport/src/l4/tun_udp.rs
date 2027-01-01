@@ -4,6 +4,7 @@ use super::tun::TunnelFamilies;
 use super::tun_reject::UdpRejector;
 use crate::direct_gateway::NatPacket;
 use crate::geo_direct::{GeoRoute, bind_direct_udp};
+use crate::proxy_udp::UdpAssociation;
 use crate::split_dns::DnsRouteCache;
 use crate::tcp::{DialError, ProxyServices, TcpTarget};
 use bytes::Bytes;
@@ -109,8 +110,47 @@ impl UdpFlows {
 }
 
 enum UdpEvent {
-    Datagram(SocketAddr, Bytes, GeoRoute),
-    AssociationClosed(DialError),
+    Direct(SocketAddr, Bytes),
+    Tunnel(Option<u64>, Result<(TcpTarget, Bytes), DialError>),
+}
+
+struct TunnelAssociation {
+    generation: Option<u64>,
+    upstream: Arc<dyn UdpAssociation>,
+    reader: AbortOnDropHandle<()>,
+}
+
+impl TunnelAssociation {
+    fn start(
+        generation: Option<u64>,
+        upstream: Arc<dyn UdpAssociation>,
+        tx: mpsc::Sender<UdpEvent>,
+        cancel: CancellationToken,
+    ) -> Self {
+        let read = upstream.clone();
+        let reader = AbortOnDropHandle::new(tokio::spawn(async move {
+            let work = async {
+                loop {
+                    let result = read.recv().await;
+                    let closed = result.is_err();
+                    if tx.send(UdpEvent::Tunnel(generation, result)).await.is_err() || closed {
+                        break;
+                    }
+                }
+            };
+            tokio::select! { _ = cancel.cancelled() => {}, _ = work => {} }
+        }));
+        Self {
+            generation,
+            upstream,
+            reader,
+        }
+    }
+
+    async fn retire(self) {
+        self.reader.abort();
+        let _ = self.reader.await;
+    }
 }
 
 #[expect(
@@ -129,8 +169,7 @@ async fn worker(
     idle: Duration,
     mtu: usize,
 ) {
-    let mut association: Option<Arc<dyn crate::proxy_udp::UdpAssociation>> = None;
-    let mut association_reader = None;
+    let mut association: Option<TunnelAssociation> = None;
     let mut targets: HashMap<SocketAddr, (NatPacket, Instant, GeoRoute)> = HashMap::new();
     // Only one outstanding quote per bounded target. Charge retained bytes to
     // the same runtime budget and discard them after a reply or idle expiry.
@@ -146,6 +185,12 @@ async fn worker(
             _ = cancel.cancelled() => break,
             _ = tick.tick() => {
                 if last.elapsed() >= idle || generation != services.protector.network_generation() { break; }
+                if let Some(old) = association.take_if(|a| {
+                    a.generation != services.udp.as_ref().and_then(|f| f.generation())
+                }) {
+                    old.retire().await;
+                    pending_quotes.clear();
+                }
                 targets.retain(|_, (_, time, _)| time.elapsed() < idle);
                 direct.retain(|a, _| targets.contains_key(a));
                 pending_quotes.retain(|a, _| targets.contains_key(a));
@@ -192,7 +237,7 @@ async fn worker(
                                     let result = tokio::select! { _ = cancel.cancelled() => break, r = read.recv_from(&mut buffer) => r };
                                     let Ok((n, source)) = result else { break; };
                                     if crate::socket::connected_peer_matches(source, remote) {
-                                        tokio::select! { _ = cancel.cancelled() => break, r = tx.send(UdpEvent::Datagram(remote, Bytes::copy_from_slice(&buffer[..n]), GeoRoute::Direct)) => if r.is_err() { break; } }
+                                        tokio::select! { _ = cancel.cancelled() => break, r = tx.send(UdpEvent::Direct(remote, Bytes::copy_from_slice(&buffer[..n]))) => if r.is_err() { break; } }
                                     }
                                 }
                             }));
@@ -225,11 +270,24 @@ async fn worker(
                 let Some(quote) = budget.copy_admission(super::tun_wire::udp_quote(&packet, &meta)) else {
                     rejector.reject(&packet, &meta); continue;
                 };
+                let Some(factory) = &services.udp else {
+                    rejector.reject(&packet, &meta); continue;
+                };
+                // WARP can reconnect while the physical network and DIRECT
+                // sockets stay unchanged. Never reuse the old SOCKS relay.
+                let session = factory.generation();
+                if let Some(old) = association.take_if(|a| a.generation != session) {
+                    old.retire().await;
+                    pending_quotes.clear();
+                }
                 if association.is_none() {
-                    let Some(factory) = &services.udp else {
-                        rejector.reject(&packet, &meta); continue;
-                    };
-                    let opened = match factory.open(cancel, Instant::now() + Duration::from_secs(10)).await {
+                    let result = factory.open(cancel, Instant::now() + Duration::from_secs(10)).await;
+                    if cancel.is_cancelled() || generation != services.protector.network_generation() { break; }
+                    if factory.generation() != session {
+                        rejector.reject(&packet, &meta);
+                        continue;
+                    }
+                    let opened = match result {
                         Ok(opened) => opened,
                         Err(error) => {
                             if error != DialError::Cancelled && !cancel.is_cancelled() {
@@ -238,26 +296,12 @@ async fn worker(
                             break;
                         }
                     };
-                    let read = opened.clone(); let tx = tx.clone(); let cancel = cancel.clone();
-                    association_reader = Some(AbortOnDropHandle::new(tokio::spawn(async move {
-                        let work = async { loop {
-                            match read.recv().await {
-                                Ok((source, payload)) => {
-                                    if let Some(source) = source.socket_address()
-                                        && tx.send(UdpEvent::Datagram(source, payload, GeoRoute::Tunnel)).await.is_err() { break; }
-                                }
-                                Err(error) => {
-                                    let _ = tx.send(UdpEvent::AssociationClosed(error)).await;
-                                    break;
-                                }
-                            }
-                        }};
-                        tokio::select! { _ = cancel.cancelled() => {}, _ = work => {} }
-                    })));
-                    association = Some(opened);
+                    association = Some(TunnelAssociation::start(session, opened, tx.clone(), cancel.clone()));
                 }
                 if let Some(association) = &association {
-                    match tokio::time::timeout(Duration::from_secs(10), association.send(&TcpTarget::address(remote), payload)).await {
+                    let sent = tokio::time::timeout(Duration::from_secs(10), association.upstream.send(&TcpTarget::address(remote), payload)).await;
+                    if factory.generation() != session { continue; }
+                    match sent {
                         Ok(Ok(())) => {
                             targets.insert(remote, (meta, Instant::now(), GeoRoute::Tunnel));
                             last = Instant::now();
@@ -276,10 +320,23 @@ async fn worker(
             }
             response = rx.recv() => {
                 let (source, payload, route) = match response {
-                    Some(UdpEvent::Datagram(source, payload, route)) => (source, payload, route),
-                    Some(UdpEvent::AssociationClosed(error)) => {
-                        failed = error != DialError::Cancelled;
-                        break;
+                    Some(UdpEvent::Direct(source, payload)) => (source, payload, GeoRoute::Direct),
+                    Some(UdpEvent::Tunnel(session, result)) => {
+                        // Even after the old reader stops, its replies or EOF
+                        // can still be queued ahead of the replacement's data.
+                        if services.udp.as_ref().and_then(|f| f.generation()) != session {
+                            continue;
+                        }
+                        match result {
+                            Ok((target, payload)) => {
+                                let Some(source) = target.socket_address() else { continue; };
+                                (source, payload, GeoRoute::Tunnel)
+                            }
+                            Err(error) => {
+                                failed = error != DialError::Cancelled;
+                                break;
+                            }
+                        }
                     }
                     None => break,
                 };
@@ -295,7 +352,7 @@ async fn worker(
             }
         }
     }
-    drop(association_reader);
+    drop(association);
     if failed && !cancel.is_cancelled() {
         for packet in pending_quotes.into_values() {
             if let Some(meta) = NatPacket::parse(&packet) {

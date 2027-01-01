@@ -9,14 +9,28 @@ use tokio::sync::Semaphore;
 use tokio::time::{Instant, sleep_until};
 use tokio_util::sync::CancellationToken;
 
+use crate::l4::DNS_OPERATIONS;
 use crate::tcp::{DialError, FlowClass, TcpDialer, TcpStream, TcpTarget};
 
 const DNS_TIMEOUT: Duration = Duration::from_secs(4);
 const IDLE_TIMEOUT: Duration = Duration::from_secs(30);
-const MAX_IDLE: usize = 16;
+
+#[cfg(test)]
+pub(crate) fn test_stack_health() -> tokio::sync::watch::Sender<crate::RuntimeHealth> {
+    tokio::sync::watch::channel(crate::RuntimeHealth::Connected {
+        path: crate::RuntimePath {
+            transport: voidline_core::Transport::Http3,
+            endpoint_family: voidline_core::AddressFamily::Ipv4,
+            ipv4_available: true,
+            ipv6_available: false,
+        },
+        reconnect_count: 0,
+    })
+    .0
+}
 
 struct Entry {
-    session_generation: Option<u64>,
+    pool_generation: Option<u64>,
     server: TcpTarget,
     stream: TcpStream,
     used: Instant,
@@ -75,13 +89,18 @@ impl StreamDns {
         ipv4: std::net::Ipv4Addr,
         ipv6: std::net::Ipv6Addr,
         protector: Arc<dyn crate::SocketProtector>,
+        health: tokio::sync::watch::Receiver<crate::RuntimeHealth>,
         cancellation: CancellationToken,
     ) -> Self {
         Self::new(
-            Arc::new(crate::tcp::StackDialer {
-                channel,
-                ipv4,
-                ipv6,
+            Arc::new(crate::tcp::RuntimeStackDialer {
+                inner: crate::tcp::StackDialer {
+                    channel,
+                    ipv4,
+                    ipv6,
+                },
+                health,
+                cancellation: cancellation.clone(),
             }),
             protector,
             cancellation,
@@ -99,7 +118,7 @@ impl StreamDns {
             protector,
             cancellation,
             admitted: Arc::new(Semaphore::new(80)),
-            operations: Arc::new(Semaphore::new(16)),
+            operations: Arc::new(Semaphore::new(DNS_OPERATIONS)),
             resolvers: Mutex::new(HashMap::new()),
             idle: Mutex::new(Vec::new()),
             metrics,
@@ -164,33 +183,35 @@ impl StreamDns {
                 .map_err(|_| DialError::Closed)?;
             let reused = {
                 let mut idle = self.idle.lock().unwrap_or_else(|e| e.into_inner());
-                idle.retain(|e| {
-                    e.used.elapsed() < IDLE_TIMEOUT
-                        && e.generation == generation
-                        && e.session_generation == self.dialer.session_generation()
-                });
+                if self.protector.network_generation() != generation {
+                    return Err(DialError::Closed);
+                }
+                self.retain_current(&mut idle, generation);
                 let result = idle
                     .iter()
                     .position(|e| e.server == server)
-                    .map(|i| idle.swap_remove(i));
-                // Don't let idle streams consume all 16 DNS slots when a new
-                // resolver is requested. Only idle, exclusively-owned I/O is evicted.
-                if result.is_none() {
-                    idle.clear();
+                    .map(|i| idle.remove(i));
+                // Idle streams retain their dialer's DNS permits. Reserve room
+                // for active operations (including this miss) before dialing.
+                // Successful exchanges return to the back in last-use order.
+                if result.is_none() && idle.len() > self.operations.available_permits() {
+                    idle.remove(0);
                 }
                 result
             };
             let was_reused = reused.is_some();
-            let mut stream = match reused {
-                Some(entry) => entry.stream,
-                None => self.dial(server.clone(), deadline).await?,
+            let mut entry = match reused {
+                Some(entry) => entry,
+                None => self.dial(server.clone(), generation, deadline).await?,
             };
-            let response = match exchange(&mut stream, query).await {
+            self.ensure_current(&entry)?;
+            let response = match exchange(&mut entry.stream, query).await {
                 Ok(response) => response,
                 Err(_) if was_reused => {
-                    drop(stream);
-                    stream = self.dial(server.clone(), deadline).await?;
-                    exchange(&mut stream, query).await?
+                    drop(entry);
+                    entry = self.dial(server, generation, deadline).await?;
+                    self.ensure_current(&entry)?;
+                    exchange(&mut entry.stream, query).await?
                 }
                 Err(error) => return Err(error),
             };
@@ -201,22 +222,12 @@ impl StreamDns {
             if response[2] & 0x02 != 0 {
                 return Err(DialError::Protocol);
             }
-            if self.protector.network_generation() != generation {
-                return Err(DialError::Closed);
-            }
-            let session_generation = stream.session_generation();
-            if session_generation != self.dialer.session_generation() {
-                return Err(DialError::Closed);
-            }
+            self.ensure_current(&entry)?;
             let mut idle = self.idle.lock().unwrap_or_else(|e| e.into_inner());
-            if idle.len() < MAX_IDLE && idle.iter().filter(|e| e.server == server).count() < 2 {
-                idle.push(Entry {
-                    session_generation,
-                    server,
-                    stream,
-                    used: Instant::now(),
-                    generation,
-                });
+            let for_server = idle.iter().filter(|e| e.server == entry.server).count();
+            if idle.len() < DNS_OPERATIONS && for_server < 2 {
+                entry.used = Instant::now();
+                idle.push(entry);
             }
             Ok(response)
         };
@@ -232,22 +243,56 @@ impl StreamDns {
         result
     }
 
-    async fn dial(&self, server: TcpTarget, deadline: Instant) -> Result<TcpStream, DialError> {
-        self.dialer
-            .connect(server, deadline, &self.cancellation, FlowClass::Dns)
-            .await
+    async fn dial(
+        &self,
+        server: TcpTarget,
+        generation: Option<u64>,
+        deadline: Instant,
+    ) -> Result<Entry, DialError> {
+        let before = self.dialer.pool_generation();
+        let stream = self
+            .dialer
+            .connect(server.clone(), deadline, &self.cancellation, FlowClass::Dns)
+            .await?;
+        // L4 can retry an undelivered CONNECT on a new session and tag the
+        // resulting stream. An untagged packet stream needs the pre-dial epoch.
+        let pool_generation = if stream.session_generation().is_some() {
+            self.dialer.pool_generation()
+        } else {
+            before
+        };
+        Ok(Entry {
+            pool_generation,
+            server,
+            stream,
+            used: Instant::now(),
+            generation,
+        })
+    }
+
+    fn ensure_current(&self, entry: &Entry) -> Result<(), DialError> {
+        if !self.dialer.is_ready()
+            || self.protector.network_generation() != entry.generation
+            || entry.stream.session_generation() != self.dialer.session_generation()
+            || entry.pool_generation != self.dialer.pool_generation()
+        {
+            return Err(DialError::Closed);
+        }
+        Ok(())
+    }
+
+    fn retain_current(&self, idle: &mut Vec<Entry>, generation: Option<u64>) {
+        let pool_generation = self.dialer.pool_generation();
+        idle.retain(|e| {
+            e.used.elapsed() < IDLE_TIMEOUT
+                && e.generation == generation
+                && e.pool_generation == pool_generation
+        });
     }
 
     pub(crate) fn prune(&self) {
-        let generation = self.protector.network_generation();
-        self.idle
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .retain(|e| {
-                e.used.elapsed() < IDLE_TIMEOUT
-                    && e.generation == generation
-                    && e.session_generation == self.dialer.session_generation()
-            });
+        let mut idle = self.idle.lock().unwrap_or_else(|e| e.into_inner());
+        self.retain_current(&mut idle, self.protector.network_generation());
     }
 
     pub(crate) fn clear(&self) {
@@ -350,6 +395,7 @@ mod tests {
             class: FlowClass,
         ) -> Result<TcpStream, DialError> {
             assert_eq!(class, FlowClass::Dns);
+            assert!(self.live.load(Ordering::SeqCst) < DNS_OPERATIONS);
             self.targets.lock().unwrap().push(target);
             tokio::select! {
                 _ = cancel.cancelled() => return Err(DialError::Cancelled),
@@ -452,6 +498,57 @@ mod tests {
         assert_eq!(dns.admitted.available_permits(), 80);
         assert_eq!(dns.operations.available_permits(), 16);
         cancel.cancel();
+    }
+
+    #[tokio::test]
+    async fn a_new_dns_server_does_not_evict_other_idle_streams() {
+        let dialer = Arc::new(MemoryDialer::default());
+        let cancel = CancellationToken::new();
+        let dns = pool(dialer.clone(), cancel.clone());
+        let first = "192.0.2.53:53".parse().unwrap();
+        let second = "192.0.2.54:53".parse().unwrap();
+
+        dns.query(first, &query(), Instant::now() + DNS_TIMEOUT)
+            .await
+            .unwrap();
+        dns.query(second, &query(), Instant::now() + DNS_TIMEOUT)
+            .await
+            .unwrap();
+        dns.query(first, &query(), Instant::now() + DNS_TIMEOUT)
+            .await
+            .unwrap();
+
+        assert_eq!(dialer.targets.lock().unwrap().len(), 2);
+        assert_eq!(dialer.live.load(Ordering::SeqCst), 2);
+        dns.clear();
+        assert_eq!(dialer.live.load(Ordering::SeqCst), 0);
+        cancel.cancel();
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn concurrent_misses_only_retire_the_oldest_idle_streams_when_full() {
+        let dialer = Arc::new(MemoryDialer::default());
+        let dns = pool(dialer.clone(), CancellationToken::new());
+        let request = query();
+        let deadline = Instant::now() + DNS_TIMEOUT;
+        let ask = |id: u8| dns.query(([192, 0, 2, id], 53).into(), &request, deadline);
+        for id in 1..=16 {
+            ask(id).await.unwrap();
+        }
+        ask(1).await.unwrap();
+        let (a, b) = tokio::join!(ask(17), ask(18));
+        a.unwrap();
+        b.unwrap();
+        assert_eq!(dialer.live.load(Ordering::SeqCst), DNS_OPERATIONS);
+        for id in [1, 4, 17, 18] {
+            ask(id).await.unwrap();
+        }
+        assert_eq!(dialer.targets.lock().unwrap().len(), 18);
+        ask(2).await.unwrap();
+        ask(3).await.unwrap();
+        assert_eq!(dialer.targets.lock().unwrap().len(), 20);
+        dns.clear();
+        assert_eq!(dialer.live.load(Ordering::SeqCst), 0);
     }
 
     #[tokio::test(start_paused = true)]
@@ -576,7 +673,7 @@ mod tests {
             *dialer.targets.lock().unwrap(),
             vec![first, second, TcpTarget::address(address)]
         );
-        assert_eq!(dialer.live.load(Ordering::SeqCst), 1);
+        assert_eq!(dialer.live.load(Ordering::SeqCst), 3);
         dns.clear();
         assert_eq!(dialer.live.load(Ordering::SeqCst), 0);
         cancel.cancel();

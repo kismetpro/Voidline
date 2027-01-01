@@ -11,19 +11,40 @@ use std::{
 type Outcome<S, T> = (Option<S>, Result<T, TransportError>);
 type Pending<'a, S, T> = Pin<Box<dyn Future<Output = Outcome<S, T>> + Send + 'a>>;
 
+fn authentication_rejected(error: &TransportError) -> bool {
+    matches!(error, TransportError::Http3ConnectRejected(401 | 403))
+        || matches!(error, TransportError::ConnectRejected(status) if matches!(status.as_u16(), 401 | 403))
+}
+
 pub(crate) fn terminal(error: &TransportError) -> bool {
-    matches!(
-        error,
+    failure_priority(error) != 0
+}
+
+pub(super) fn on_network_change(error: TransportError) -> TransportError {
+    if failure_priority(&error) > failure_priority(&TransportError::UnderlyingNetworkChanged) {
+        error
+    } else {
+        TransportError::UnderlyingNetworkChanged
+    }
+}
+
+// A late sibling may report a rejected pin while a different helper is
+// shutting down. Never start a refresh over a failed cleanup or a denial.
+fn failure_priority(error: &TransportError) -> u8 {
+    match error {
+        TransportError::ExitRegion(RegionError::Cleanup)
+        | TransportError::VpnGate(GateFailure::Cleanup) => 4,
         TransportError::InvalidIdentity
-            | TransportError::InvalidPrivateKey
-            | TransportError::InvalidEndpointPin
-            | TransportError::EndpointPinMismatch
-            | TransportError::Http3ConnectRejected(401 | 403)
-            | TransportError::SocketProtection(_)
-            | TransportError::UnderlyingNetworkChanged
-            | TransportError::ExitRegion(RegionError::Cleanup)
-            | TransportError::VpnGate(GateFailure::Cleanup)
-    )
+        | TransportError::InvalidPrivateKey
+        | TransportError::InvalidEndpointPin
+        | TransportError::SocketProtection(_) => 3,
+        error if authentication_rejected(error) => 3,
+        // A scoped socket refusal may be the first indication that every
+        // helper in the round is on a retired network.
+        TransportError::UnderlyingNetworkChanged => 2,
+        TransportError::EndpointPinMismatch => 1,
+        _ => 0,
+    }
 }
 
 async fn timed<S, T: RaceConnection>(
@@ -47,7 +68,12 @@ async fn timed<S, T: RaceConnection>(
             work.await
         }
     };
-    if !cancel.is_cancelled() && Instant::now() < deadline || result.as_ref().is_err_and(terminal) {
+    if !cancel.is_cancelled() && Instant::now() < deadline {
+        return (next, result);
+    }
+    // Even a late admission can already contain a completed driver denial.
+    let result = check_candidate(result).await;
+    if result.as_ref().is_err_and(terminal) {
         return (next, result);
     }
     if let Ok(late) = result {
@@ -124,14 +150,21 @@ pub(super) async fn run<'a, S: Send + 'a, T: RaceConnection>(
             }) => completed,
         };
         for (index, (next, result)) in batch {
-            match result {
+            // A helper can outlive its target. Do not cancel other sources
+            // for a connection that has already closed during teardown.
+            match check_candidate(result).await {
                 Ok(connection) if !cancel.is_cancelled() => {
                     winner = Some(connection);
                     cancel.cancel();
                 }
                 Ok(late) => late.shutdown().await,
                 Err(error) if terminal(&error) => {
-                    fatal = Some(error);
+                    if fatal
+                        .as_ref()
+                        .is_none_or(|prior| failure_priority(&error) > failure_priority(prior))
+                    {
+                        fatal = Some(error);
+                    }
                     cancel.cancel();
                 }
                 Err(error) if !cancel.is_cancelled() => {
@@ -160,11 +193,18 @@ pub(super) async fn run<'a, S: Send + 'a, T: RaceConnection>(
         fatal = Some(RegionError::Timeout.into());
     }
     if let Some(connection) = winner {
-        if fatal.is_none() && connection.is_alive() {
-            return Ok(connection);
-        }
-        connection.shutdown().await;
-        return Err(fatal.unwrap_or(TransportError::TunnelClosed));
+        // The remaining helpers may have taken time to join.
+        return match (fatal, check_candidate(Ok(connection)).await) {
+            (None, result) => result,
+            (Some(error), Ok(connection)) => {
+                connection.shutdown().await;
+                Err(error)
+            }
+            (Some(prior), Err(error)) if failure_priority(&error) > failure_priority(&prior) => {
+                Err(error)
+            }
+            (Some(prior), Err(_)) => Err(prior),
+        };
     }
     Err(fatal.unwrap_or_else(|| last.into()))
 }

@@ -210,6 +210,18 @@ class TransportFailureInfo {
   final String? causeCode;
   final String? causeStage;
 
+  /// Only known, distinct causes can add detail to a pin failure.
+  String? get pinFailureCause {
+    if (code != 'ENDPOINT_PIN_REFRESH_FAILED' &&
+        code != 'ENDPOINT_PIN_RETRY_FAILED') {
+      return null;
+    }
+    final cause = causeCode;
+    return cause != code && DiagnosticsContract.failureCodes.contains(cause)
+        ? cause
+        : null;
+  }
+
   factory TransportFailureInfo.fromMap(Map<Object?, Object?> map) {
     return TransportFailureInfo(
       code: map['code'] as String? ?? 'INTERNAL',

@@ -8,8 +8,8 @@ use voidline_core::vpngate::*;
 mod epoch_tests;
 use voidline_ipc::v1;
 use voidline_transport::{
-    CountrySelection, DataPlaneRuntime, GateSelection, GeoDirectPolicy, InternalNetwork,
-    MasqueTlsIdentity, NoopSocketProtector, RuntimeHealth,
+    CountrySelection, DataPlaneRuntime, DirectGateHttp, GateSelection, GeoDirectPolicy,
+    InternalNetwork, MasqueTlsIdentity, NoopSocketProtector, RuntimeHealth,
 };
 
 pub(crate) struct FetchTask {
@@ -694,6 +694,7 @@ impl ControlService {
                     country_name: country.country_name.clone().unwrap_or_default(),
                     server_count: country.server_count as u32,
                     verified_count: country.verified_count as u32,
+                    candidate_count: country.candidate_count as u32,
                 })
                 .collect(),
             total: list.total as u32,
@@ -900,6 +901,7 @@ impl ControlService {
             .bind_exit_region(profile, &self.cache_dir, manual)
             .map_err(|e| ControlServiceError::Transport(e.into()))?;
         identity.bind_smart_tor();
+        identity.bind_tor_warmup(&self.tor_warmup);
         #[cfg(all(
             feature = "wireguard",
             any(windows, target_os = "macos", target_os = "linux")
@@ -1026,7 +1028,7 @@ impl CatalogueRoute {
             Self::Session {
                 exit: Some(exit), ..
             } => Ok(exit.clone()),
-            Self::DirectThenWarp => Ok(Arc::new(DirectCatalogueHttp::new().map_err(error)?)),
+            Self::DirectThenWarp => Ok(Arc::new(DirectGateHttp::new().map_err(error)?)),
             Self::Session { exit: None, .. } | Self::LocalOnly => Ok(Arc::new(UnavailableHttp)),
         }
     }

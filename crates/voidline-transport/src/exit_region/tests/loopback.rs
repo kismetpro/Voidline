@@ -86,6 +86,7 @@ async fn socks(
 
 #[cfg(feature = "wireguard")]
 mod concurrent;
+mod handover;
 
 struct Trace {
     tls: rustls::ServerConfig,
@@ -172,6 +173,7 @@ async fn peer(
 }
 
 enum Service {
+    TorBootstrap(Arc<tokio::sync::Notify>),
     Socks(UdpSocket),
     Tunnel(UdpSocket, SocketAddr),
     #[cfg(feature = "wireguard")]
@@ -236,7 +238,7 @@ async fn serve_masque(
             .unwrap(),
             Some(*peer),
         ),
-        Service::Socks(_) => ("192.0.2.42:1080".parse().unwrap(), None),
+        Service::Socks(_) | Service::TorBootstrap(_) => ("192.0.2.42:1080".parse().unwrap(), None),
         Service::Tunnel(_, target) => (*target, None),
         #[cfg(feature = "wireguard")]
         Service::WireGuard(_) => (wireguard::endpoint(), None),
@@ -246,7 +248,12 @@ async fn serve_masque(
     let (send_peer, peer) = tokio::sync::oneshot::channel();
     let mut send_peer = Some(send_peer);
     // Bind first. A UDP handshake must not race a newly spawned listener.
+    let mut tor_bootstrap = None;
     let task = match service {
+        Service::TorBootstrap(seen) => {
+            tor_bootstrap = Some(seen);
+            tokio::spawn(std::future::pending::<()>())
+        }
         Service::Tunnel(udp, target) => {
             assert!(target.ip().is_loopback());
             send_peer = None;
@@ -357,6 +364,15 @@ async fn serve_masque(
                 while let Ok(n) = conn.dgram_recv(&mut wire) {
                     assert_ne!(Some(from), relay, "probe leaked to the helper");
                     assert_eq!(&wire[..2], &[0, 0]);
+                    if let Some(seen) = &tor_bootstrap {
+                        // Observe the embedded client's first SYN inside the
+                        // pinned carrier. Never forward it to a public relay.
+                        let protocol = if wire[2] >> 4 == 4 { wire[11] } else { wire[8] };
+                        if protocol == 6 {
+                            seen.notify_one();
+                        }
+                        continue;
+                    }
                     let (tcp, client) = match addr.ip() {
                         std::net::IpAddr::V4(ip) => {
                             assert_eq!(&wire[18..22], &ip.octets());
@@ -666,4 +682,39 @@ async fn ipv4_only_wireguard_skips_ipv6_and_probes_capacity_after_rebinding() {
         false,
     ))
     .await;
+}
+
+#[tokio::test]
+async fn warmup_bootstraps_arti_inside_private_warp_and_stops_during_bootstrap() {
+    let socket = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+    let mut profile = Profile {
+        transport: TransportPolicy::Http3,
+        ip_policy: voidline_core::IpPolicy::Ipv4Only,
+        ..Default::default()
+    };
+    profile.endpoint.selection = voidline_core::EndpointSelection::Custom;
+    profile.endpoint.ipv4 = Ipv4Addr::LOCALHOST;
+    profile.endpoint.port = socket.local_addr().unwrap().port();
+    let client = voidline_core::MasqueKeyPair::generate();
+    let server = voidline_core::MasqueKeyPair::generate();
+    let seen = Arc::new(tokio::sync::Notify::new());
+    let _peer = tokio_util::task::AbortOnDropHandle::new(tokio::spawn(single_peer(
+        socket,
+        fixture_identity(&server, &client),
+        Service::TorBootstrap(seen.clone()),
+    )));
+    let cache = tempfile::tempdir().unwrap();
+    let warmup = TorWarmup::default();
+    warmup.start(
+        &profile,
+        fixture_identity(&client, &server),
+        cache.path(),
+        crate::socket::noop_socket_protector(),
+    );
+    tokio::time::timeout(Duration::from_secs(15), seen.notified())
+        .await
+        .expect("Arti must reach the private WARP without a VPN session");
+    tokio::time::timeout(Duration::from_secs(3), warmup.stop())
+        .await
+        .expect("stop must cancel bootstrap and join the underlay");
 }

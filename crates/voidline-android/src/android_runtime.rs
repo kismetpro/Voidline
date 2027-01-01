@@ -209,6 +209,7 @@ fn spawn_runtime(
             return START_INVALID_PROFILE;
         }
         tls_identity.bind_smart_tor();
+        tls_identity.bind_tor_warmup(&super::tor_warmup::WARMUP);
         #[cfg(feature = "wireguard")]
         if let Ok(cipher) = super::chain_exit::profile_cipher() {
             tls_identity.bind_smart_proton(&geo_cache_dir, cipher);

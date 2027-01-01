@@ -973,6 +973,7 @@ Map<String, Object?> _decodeVpnGate(_ProtoReader reader, String kind) {
       2: ('country_name', 's'),
       3: ('server_count', 'u'),
       4: ('verified_count', 'u'),
+      5: ('candidate_count', 'u'),
     },
     'network': {
       1: ('ipv4', 's'),
@@ -1637,7 +1638,7 @@ List<GeoRulesUpdateResult> _decodeGeoRulesUpdate(_ProtoReader reader) {
     }
     final item = reader.message(field);
     var countryCode = '';
-    var status = GeoRulesUpdateStatus.updated;
+    var status = GeoRulesUpdateStatus.failed;
     var reason = '';
     var artifactKind = '';
     var artifactScope = '';
@@ -1649,8 +1650,8 @@ List<GeoRulesUpdateResult> _decodeGeoRulesUpdate(_ProtoReader reader) {
         case 2:
           status = switch (item.varint(itemField)) {
             1 => GeoRulesUpdateStatus.upToDate,
-            3 => GeoRulesUpdateStatus.failed,
-            _ => GeoRulesUpdateStatus.updated,
+            2 => GeoRulesUpdateStatus.updated,
+            _ => GeoRulesUpdateStatus.failed,
           };
         case 3:
           reason = item.string(itemField);

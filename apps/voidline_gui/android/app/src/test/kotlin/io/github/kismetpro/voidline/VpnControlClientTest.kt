@@ -980,6 +980,45 @@ class VpnControlClientTest {
     }
 
     @Test
+    fun torWarmupRetainsServiceAcrossDisconnectAndReplaysAfterRebinding() {
+        client.setTorWarmup(true)
+        assertTrue(client.creatingBindingForTest())
+        val endpoint = RecordingEndpoint()
+        client.attachEndpointForTest(endpoint)
+        assertEquals(VoidlineVpnService.MSG_TOR_WARMUP, endpoint.messages.single().what)
+        assertEquals(
+            true,
+            endpoint.messages
+                .single()
+                .extras
+                ?.get("enabled"),
+        )
+        client.requestDisconnect(RecordingResult())
+        client.deliverSnapshotReply(endpoint.messages.last().requestId, null, null, mapOf("phase" to "disconnected"))
+        client.setUiVisible(false)
+        assertTrue(client.creatingBindingForTest())
+        client.detachEndpointForTest()
+        val replacement = RecordingEndpoint()
+        client.attachEndpointForTest(replacement)
+        assertEquals(
+            true,
+            replacement.messages
+                .single()
+                .extras
+                ?.get("enabled"),
+        )
+        client.setTorWarmup(false)
+        assertEquals(
+            false,
+            replacement.messages
+                .last()
+                .extras
+                ?.get("enabled"),
+        )
+        assertFalse(client.creatingBindingForTest())
+    }
+
+    @Test
     fun localeUpdateIsRetainedUntilTheVpnProcessIsReachable() {
         client.updateLocale("ja")
         val endpoint = RecordingEndpoint()
@@ -1878,12 +1917,84 @@ class VpnControlClientTest {
     }
 
     @Test
-    fun unavailableEndpointReturnsDisconnectedSnapshot() {
+    fun confirmedInactiveServiceReturnsDisconnectedSnapshotWithoutWaitingOrStartingIt() {
+        val passive =
+            VpnControlClient(
+                scheduler,
+                binder::bind,
+                binder::unbind,
+                { _, _ -> error("No live service") },
+                controlServiceProcessAbsent = { true },
+            )
         val result = RecordingResult()
-        client.requestSnapshot(result)
+        passive.requestSnapshot(result)
         val value = result.successValue as Map<*, *>
         assertEquals("disconnected", value["phase"])
+        assertEquals(false, value["platform_state_observed"])
         assertTrue(binder.bindCount >= 1)
+        assertTrue(binder.creatingFlags.none { it })
+        assertEquals(0, scheduler.pendingTimeoutCount())
+    }
+
+    @Test
+    fun passiveSnapshotWaitsForAnExistingVpnWithoutReplayingTheRead() {
+        val result = RecordingResult()
+        client.requestSnapshot(result)
+        assertEquals(0, result.completionCount)
+        assertTrue(binder.creatingFlags.none { it })
+        scheduler.advanceBy(1_500)
+        val endpoint = RecordingEndpoint()
+        client.attachEndpointForTest(endpoint)
+        client.attachEndpointForTest(endpoint)
+        val read = endpoint.messages.single()
+        assertEquals(VoidlineVpnService.MSG_SNAPSHOT, read.what)
+        val connected = mapOf("phase" to "connected")
+        client.deliverSnapshotReply(read.requestId, null, null, connected)
+        assertSame(connected, result.successValue)
+        assertEquals(0, scheduler.pendingTimeoutCount())
+        assertEquals(1, result.completionCount)
+    }
+
+    @Test
+    fun passiveSnapshotSharesItsDeadlineAcrossBindingAndReply() {
+        val result = RecordingResult()
+        client.requestSnapshot(result)
+        scheduler.advanceBy(1_500)
+        val endpoint = RecordingEndpoint()
+        client.attachEndpointForTest(endpoint)
+        scheduler.advanceBy(500)
+        assertEquals("ENGINE_IPC_TIMEOUT", result.errorCode)
+        client.deliverSnapshotReply(endpoint.messages.single().requestId, null, null, mapOf("phase" to "connected"))
+        assertEquals(1, result.completionCount)
+    }
+
+    @Test
+    fun missingBindCallbackCannotConfirmDisconnectionOrSendAfterTimeout() {
+        val result = RecordingResult()
+        client.requestSnapshot(result)
+        scheduler.advanceBy(2_000)
+        assertEquals("ENGINE_IPC_TIMEOUT", result.errorCode)
+        assertNull(result.successValue)
+        val endpoint = RecordingEndpoint()
+        client.attachEndpointForTest(endpoint)
+        assertTrue(endpoint.messages.isEmpty())
+        assertEquals(1, result.completionCount)
+        assertFalse(client.isBound)
+    }
+
+    @Test
+    fun resetAndDestroyCancelUnsentSnapshotReadsExactlyOnce() {
+        val reset = RecordingResult()
+        client.requestSnapshot(reset)
+        client.resetAfterClear()
+        assertEquals("ENGINE_REQUEST_CANCELLED", reset.errorCode)
+        val closed = RecordingResult()
+        client.requestSnapshot(closed)
+        client.destroy()
+        assertEquals("ENGINE_IPC_CLOSED", closed.errorCode)
+        assertEquals(0, scheduler.pendingTimeoutCount())
+        assertEquals(1, reset.completionCount)
+        assertEquals(1, closed.completionCount)
     }
 
     private class RecordingServiceBinder {

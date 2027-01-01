@@ -215,6 +215,7 @@ Regional selection uses HTTP/3. Voidline checks the resulting country and retrie
 ### Chain proxy
 
 - Open the **Chain proxy** destination to leave WARP through **OpenVPN**, **WireGuard**, [**WARP via WireGuard**](docs/WARP_WIREGUARD.md), [**Proton VPN**](docs/PROTON_VPN.md), **VPN Gate**, **Tor**, **HTTP** or **SOCKS5**. Import a VPN configuration or add a proxy server, then select one; live selections save and apply immediately. Off by default; see the [chain proxy guide](docs/CHAIN_PROXY.md).
+- Choose a country in [**VPN Gate**](docs/VPN_GATE.md) to connect automatically. If a server fails, Voidline tries another IP in the same country. The official API backs up the mirror directory.
 - VPN, SOCKS5 and HTTP share the exit; explicit direct rules still apply.
 - Native Proton VPN supports WireGuard UDP exits (account sign-in, TOTP 2FA, and guest setup with human verification on Windows, Linux and Android; macOS supports account sign-in without guest setup or the embedded verification browser). See the [Proton VPN guide](docs/PROTON_VPN.md).
 

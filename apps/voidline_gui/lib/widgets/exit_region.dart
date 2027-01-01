@@ -46,6 +46,34 @@ String regionSourceLabel(String kind) => switch (kind) {
   _ => kind,
 };
 
+/// A live VPN Gate country choice also starts an idle, provisioned client.
+/// Connected sessions already apply the change through the engine.
+Future<bool> saveGateCountry(AppController app, ExitChange change) async {
+  final intent = app.connectionIntent;
+  bool canStart() =>
+      (app.snapshot.phase == ConnectionPhase.disconnected ||
+          app.snapshot.phase == ConnectionPhase.error) &&
+      !app.connectionActionDisconnects &&
+      !app.snapshot.pendingCleanup &&
+      !app.needsDisconnectCleanup &&
+      !app.stoppingLocally &&
+      app.connectionActionEnabled &&
+      app.identityState(change.profile.id).canConnect;
+  final start = canStart();
+  final saved =
+      change.fields.isEmpty ||
+      await app.saveNetwork(change.profile, changedFields: change.fields);
+  if (saved &&
+      start &&
+      intent == app.connectionIntent &&
+      sameExitInputs(app.activeProfile, change.profile) &&
+      !app.networkShortcutsLocked &&
+      canStart()) {
+    await app.connectOrDisconnect();
+  }
+  return saved;
+}
+
 Future<bool> applyExitChoice(
   BuildContext context,
   AppController app,
@@ -62,12 +90,15 @@ Future<bool> applyExitChoice(
   }
   final base = app.activeProfile;
   final change = exitChange(base, next);
-  if (change.fields.isEmpty) return false;
+  final country =
+      next is ChainExit &&
+      next.gate?.enabled == true &&
+      next.gate!.country.isNotEmpty;
+  if (change.fields.isEmpty && !country) return false;
   final previousError = app.lastError;
-  final saved = await app.saveNetwork(
-    change.profile,
-    changedFields: change.fields,
-  );
+  final saved = country
+      ? await saveGateCountry(app, change)
+      : await app.saveNetwork(change.profile, changedFields: change.fields);
   // Home shows a new general error itself. A rejected save has no other
   // place on phones, where the old exit would just stay selected.
   if (!saved &&

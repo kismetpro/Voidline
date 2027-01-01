@@ -9,8 +9,8 @@ use voidline_ipc::{
     v1::{self, EventEnvelope, event_envelope},
 };
 
+use crate::ControlService;
 use crate::diagnostics::{self, DiagnosticEvent};
-use crate::{ControlService, runtime_capabilities};
 
 const SNAPSHOT_INTERVAL: Duration = Duration::from_secs(1);
 
@@ -24,13 +24,23 @@ pub(crate) async fn handle_event_stream<Stream>(
 where
     Stream: AsyncWrite + Unpin,
 {
+    // Capability discovery and the first write can both block. Subscribe
+    // before either so a terminal update cannot fall into the gap.
+    let mut geo_progress = service.subscribe_geo_progress();
+    let mut subscription_probe_progress = service.subscribe_endpoint_subscription_probe_progress();
+    let mut settings_updates = service.settings_tx.subscribe();
+    // The UI's control read can also precede the event socket reconnecting.
+    // Replay published settings once, coalescing any newer changes below.
+    if *settings_updates.borrow() != 0 {
+        settings_updates.mark_changed();
+    }
     write_event(
         &mut stream,
         EventEnvelope {
             sequence: service.next_event_sequence(),
             payload: Some(event_envelope::Payload::CapabilitiesChanged(
                 v1::CapabilitiesChanged {
-                    capabilities: Some(runtime_capabilities().await),
+                    capabilities: Some(service.service_capabilities().await),
                 },
             )),
         },
@@ -39,12 +49,9 @@ where
 
     let mut ticker = interval(SNAPSHOT_INTERVAL);
     ticker.set_missed_tick_behavior(MissedTickBehavior::Skip);
-    let mut geo_progress = service.subscribe_geo_progress();
-    let mut subscription_probe_progress = service.subscribe_endpoint_subscription_probe_progress();
     let mut diagnostics = service.subscribe_diagnostics();
     let mut quality_updates = service.subscribe_network_quality();
     let mut disconnect_updates = service.disconnect_updates.subscribe();
-    let mut settings_updates = service.settings_tx.subscribe();
     let mut tunnel_updates = service.tunnels.active.subscribe();
     // A resubscribing client may have missed the last host stopping.
     tunnel_updates.mark_changed();
@@ -382,6 +389,82 @@ mod tests {
         let directory = tempfile::tempdir().expect("tempdir");
         let path = directory.keep().join("config.json");
         Arc::new(ControlService::open(ConfigStore::new(path)).expect("service"))
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn blocked_capabilities_frame_does_not_lose_settings_or_progress() {
+        let service = service();
+        let (mut client, server) = duplex(4);
+        let task = tokio::spawn(handle_event_stream(server, service.clone()));
+        // Only the header fits. Publish both updates while the first frame
+        // is still being written, then resume reading the original frame.
+        let mut header = [0; 4];
+        client.read_exact(&mut header).await.unwrap();
+        service.publish_settings_runtime(None, None).await;
+        let expected = service.network_settings_state().await;
+        service.emit_geo_progress(voidline_core::geo_rules::GeoProgress {
+            current_file: "rules".into(),
+            completed: 1,
+            total: 1,
+        });
+        let mut stream = header.as_slice().chain(client);
+        let first = read_event(&mut stream).await.unwrap();
+        assert!(matches!(
+            first.payload,
+            Some(event_envelope::Payload::CapabilitiesChanged(_))
+        ));
+        timeout(SNAPSHOT_INTERVAL, async {
+            let mut settings = false;
+            let mut progress = false;
+            while !settings || !progress {
+                match read_event(&mut stream).await.unwrap().payload {
+                    Some(event_envelope::Payload::NetworkSettingsChanged(state)) => {
+                        assert_eq!(*state, expected);
+                        settings = true;
+                    }
+                    Some(event_envelope::Payload::GeoRulesProgress(update)) => {
+                        assert_eq!((update.completed, update.total), (1, 1));
+                        progress = true;
+                    }
+                    _ => {}
+                }
+            }
+        })
+        .await
+        .expect("both updates must arrive without another publication");
+        task.abort();
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn resubscribe_recovers_the_active_vpn_capabilities_and_latest_settings() {
+        let service = service();
+        let profile = service.config_snapshot().await.active_profile().unwrap();
+        service
+            .install_test_session(profile, true, 0)
+            .await
+            .unwrap();
+        let capabilities = service.service_capabilities().await;
+        let expected = service.network_settings_state().await;
+        let (mut client, server) = duplex(128 * 1024);
+        let task = tokio::spawn(handle_event_stream(server, service.clone()));
+        let first = read_event(&mut client).await.unwrap();
+        let Some(event_envelope::Payload::CapabilitiesChanged(event)) = first.payload else {
+            panic!("expected capabilities first");
+        };
+        assert_eq!(event.capabilities.unwrap(), capabilities);
+        let latest = timeout(SNAPSHOT_INTERVAL, async {
+            loop {
+                if let Some(event_envelope::Payload::NetworkSettingsChanged(state)) =
+                    read_event(&mut client).await.unwrap().payload
+                {
+                    break state;
+                }
+            }
+        })
+        .await
+        .expect("reconnect must not need another settings change");
+        assert_eq!(*latest, expected);
+        task.abort();
     }
 
     #[tokio::test]

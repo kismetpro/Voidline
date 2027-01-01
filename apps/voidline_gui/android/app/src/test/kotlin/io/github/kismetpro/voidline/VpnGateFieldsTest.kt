@@ -16,6 +16,7 @@ class VpnGateFieldsTest {
                 .put("country_code", "US")
                 .put("server_count", 179)
                 .put("verified_count", 26)
+                .put("candidate_count", 130)
                 .put("private_key", "hidden")
         val wire =
             VpnGateFields.directory(
@@ -29,6 +30,7 @@ class VpnGateFieldsTest {
         assertEquals("US", summary["country_code"])
         assertEquals(179, summary["server_count"])
         assertEquals(26, summary["verified_count"])
+        assertEquals(130, summary["candidate_count"])
         assertEquals(true, wire["region_ipv6_available"])
         assertFalse(wire.toString().contains("hidden"))
     }

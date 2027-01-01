@@ -43,7 +43,6 @@ pub struct InternalNetwork {
     pub(crate) proton_selector: Arc<crate::proton_vpn::selection::Selector>,
     #[cfg(feature = "wireguard")]
     probe_protector: Option<Arc<dyn crate::socket::SocketProtector>>,
-    #[cfg(feature = "wireguard")]
     probe_path: Option<crate::netstack::ActiveNetworkPath>,
     dialer: Arc<dyn TcpDialer>,
     resolver: Option<Arc<Resolver>>,
@@ -189,15 +188,19 @@ impl InternalNetwork {
             result = probe => result.map_err(|_| DirectoryError::Request),
         }
     }
-    /// Reports the exit once it is known, and again after every reconnect,
-    /// which can lead somewhere else. Returns when the session ends.
+    /// A promoted H3 path can change the exit without a reconnect. Follow
+    /// both signals and withdraw any lookup still running on a retired path.
     pub async fn follow_exit<Reported: Future<Output = ()>>(
         &self,
         report: impl Fn(voidline_core::ExitInfo) -> Reported,
     ) {
         let mut health = self.health.clone();
+        let mut paths = self.probe_path.as_ref().map(|path| path.subscribe());
         while self.wait_until_ready().await.is_ok() {
             let connection = health.borrow_and_update().reconnect_count();
+            let active = paths
+                .as_mut()
+                .is_none_or(|path| path.borrow_and_update().permits_exit_probe());
             let probe = async {
                 if let Ok(exit) = self.probe_exit().await {
                     report(exit).await;
@@ -207,9 +210,17 @@ impl InternalNetwork {
             tokio::select! {
                 biased;
                 _ = self.cancellation.cancelled() => return,
-                replaced = health.wait_for(|health| health.reconnect_count() != connection) =>
+                replaced = health.wait_for(|health| {
+                    !matches!(health, RuntimeHealth::Connected { .. })
+                        || health.reconnect_count() != connection
+                }) =>
                     if replaced.is_err() { return },
-                () = probe => {}
+                _ = async {
+                    if let Some(path) = &mut paths {
+                        let _ = path.changed().await;
+                    }
+                }, if paths.is_some() => {}
+                () = probe, if active => {}
             }
         }
     }
@@ -263,7 +274,6 @@ impl InternalNetwork {
             proton_selector: Arc::default(),
             #[cfg(feature = "wireguard")]
             probe_protector: Some(stack.protector.clone()),
-            #[cfg(feature = "wireguard")]
             probe_path: Some(stack.network_path.clone()),
             dialer: Arc::new(StackDialer {
                 channel: stack.channel.clone(),
@@ -279,7 +289,11 @@ impl InternalNetwork {
                     voidline_core::ProxyDnsMode::Remote,
                     stack.protector.clone(),
                 )
-                .with_final_exit(profile.chain_enabled(), stack.cancellation.clone())
+                .with_final_exit(
+                    profile.chain_enabled(),
+                    stack.subscribe_health(),
+                    stack.cancellation.clone(),
+                )
                 .with_warp_dns(stack.warp_dns.clone())
                 .with_warp_ipv4_only(profile.uses_ipv4_only_warp_exit()),
             )),
@@ -300,7 +314,6 @@ impl InternalNetwork {
             proton_selector: Arc::default(),
             #[cfg(feature = "wireguard")]
             probe_protector: None,
-            #[cfg(feature = "wireguard")]
             probe_path: None,
             dialer,
             resolver: None,
@@ -353,6 +366,22 @@ impl InternalNetwork {
             .session_generation()
             .or(Some(u64::from(reconnect_count)))
     }
+
+    // Peer settings and additional L4 pool members can update health without
+    // replacing the session that owns a pending lookup or exit handshake.
+    pub(crate) async fn session_changed(
+        &self,
+        health: &mut watch::Receiver<RuntimeHealth>,
+        generation: Option<u64>,
+    ) -> Result<(), watch::error::RecvError> {
+        loop {
+            health.changed().await?;
+            if generation.is_none() || self.control_generation() != generation {
+                return Ok(());
+            }
+        }
+    }
+
     #[cfg(test)]
     pub(crate) fn with_test_packets(
         mut self,
@@ -363,6 +392,11 @@ impl InternalNetwork {
         self.packet_channel = Some((channel, ipv4, ipv6));
         self
     }
+    #[cfg(test)]
+    pub(crate) fn with_test_path(mut self, path: crate::netstack::ActiveNetworkPath) -> Self {
+        self.probe_path = Some(path);
+        self
+    }
     #[cfg(all(test, feature = "wireguard"))]
     pub(crate) fn with_test_probe_path(
         mut self,
@@ -370,8 +404,7 @@ impl InternalNetwork {
         path: crate::netstack::ActiveNetworkPath,
     ) -> Self {
         self.probe_protector = Some(protector);
-        self.probe_path = Some(path);
-        self
+        self.with_test_path(path)
     }
     pub(crate) fn with_resolver(mut self, resolver: Resolver) -> Self {
         self.resolver = Some(Arc::new(resolver));
@@ -457,13 +490,7 @@ impl InternalNetwork {
             biased;
             _ = cancel.cancelled() => Err(DialError::Cancelled),
             _ = self.cancellation.cancelled() => Err(DialError::Closed),
-            // A new L4 pool member can change reconnect_count without
-            // replacing the session that owns a pending DNS answer.
-            _ = async {
-                while health.changed().await.is_ok() {
-                    if self.control_generation() != Some(generation) { break; }
-                }
-            }, if literal.is_none() => Err(DialError::Closed),
+            _ = self.session_changed(&mut health, Some(generation)), if literal.is_none() => Err(DialError::Closed),
             result = crate::tcp_candidates::race_candidates(
                 Arc::new(InternalEndpointDialer(self.clone())), resolution, endpoint.port,
                 deadline, cancel, crate::tcp_candidates::DialPlan::ProxyEndpoint(class),
@@ -1353,6 +1380,16 @@ impl CatalogueHttp for InternalNetwork {
         if !approved_url(url) {
             return Err(DirectoryError::Request);
         }
+        if url == voidline_core::vpngate::OFFICIAL_URL {
+            let request = crate::gate_catalogue::official(cancellation, |host, deadline| {
+                self.connect_host((host, 443), cancellation, deadline, None, true)
+            });
+            return tokio::select! {
+                biased;
+                _ = self.cancellation.cancelled() => Err(DirectoryError::Cancelled),
+                result = request => result,
+            };
+        }
         self.get_https_for(
             url,
             voidline_core::vpngate::response_limit(url),
@@ -1823,12 +1860,15 @@ mod catalogue_tests {
                 health,
                 CancellationToken::new(),
             );
-            assert_eq!(
-                network
-                    .get(voidline_core::vpngate::RAW_URL, &CancellationToken::new())
-                    .await,
-                Err(expected)
-            );
+            for url in [
+                voidline_core::vpngate::RAW_URL,
+                voidline_core::vpngate::OFFICIAL_URL,
+            ] {
+                assert_eq!(
+                    network.get(url, &CancellationToken::new()).await,
+                    Err(expected.clone())
+                );
+            }
         }
     }
 

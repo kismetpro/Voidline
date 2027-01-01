@@ -278,6 +278,58 @@ void main() {
     expect(frames[2].sublist(frames[2].length - 2), [8, 1]);
   });
 
+  test('a new event stream updates continuous Connect and Retry', () async {
+    final events = StreamController<Uint8List>(sync: true);
+    final frames = <Uint8List>[];
+    final sent = Completer<void>();
+    final reply = Completer<Uint8List>();
+    final client = DesktopEngineClient.forTest(
+      transport: DesktopEngineTransport.forTest(
+        requestIdFactory: () => 'r',
+        rawEventFrames: events.stream,
+        exchange: (frame) async {
+          frames.add(frame);
+          if (frames.length == 1) {
+            sent.complete();
+            return reply.future;
+          }
+          return _statusResponse('r');
+        },
+      ),
+    );
+    final subscription = client.snapshotEvents.listen((_) {});
+    addTearDown(() async {
+      await subscription.cancel();
+      await events.close();
+      client.dispose();
+    });
+
+    void signal(bool enabled) {
+      final caps = ControlPayloadWriter()..boolean(51, enabled);
+      final changed = ControlPayloadWriter()..message(1, caps.takeBytes());
+      events.add(
+        const ControlCodec().frame(
+          (ControlPayloadWriter()..message(14, changed.takeBytes()))
+              .takeBytes(),
+        ),
+      );
+    }
+
+    final query = client.getCapabilities();
+    await sent.future;
+    signal(true);
+    reply.complete(_framed([10, 1, 114, 122, 0]));
+    await query;
+    await client.connect(_goldenProfile);
+    await client.retry();
+    expect(frames[1].sublist(frames[1].length - 2), [16, 1]);
+    expect(frames[2].sublist(frames[2].length - 2), [8, 1]);
+
+    signal(false);
+    await client.retry();
+    expect(frames.last.sublist(7), [0x72, 0]);
+  });
+
   test(
     'lost continuous acknowledgement queries status without resubmission',
     () async {
@@ -316,6 +368,183 @@ void main() {
       expect(frames.last.sublist(frames.last.length - 2), [0x52, 0]);
     },
   );
+
+  for (final retry in [false, true]) {
+    test(
+      'Disconnect retires a late ${retry ? 'Retry' : 'Connect'} receipt',
+      () async {
+        final sent = Completer<void>();
+        final reply = Completer<Uint8List>();
+        var exchanges = 0;
+        final client = DesktopEngineClient.forTest(
+          transport: DesktopEngineTransport.forTest(
+            requestIdFactory: () => 'r',
+            exchange: (_) async {
+              if (++exchanges == 1) {
+                sent.complete();
+                return reply.future;
+              }
+              return _statusResponse('r');
+            },
+          ),
+        );
+        addTearDown(client.dispose);
+        final cancelled = expectLater(
+          retry ? client.retry() : client.connect(_goldenProfile),
+          throwsA(
+            isA<EngineException>().having(
+              (e) => e.code,
+              'code',
+              'ENGINE_REQUEST_CANCELLED',
+            ),
+          ),
+        );
+        await sent.future;
+        expect((await client.disconnect()).phase, ConnectionPhase.disconnected);
+        reply.complete(_framed([10, 1, 114, 90, 2, 8, 5]));
+        await cancelled;
+        expect(exchanges, 2);
+      },
+    );
+
+    for (final lost in ['empty', 'truncated', 'closed', 'timeout']) {
+      test(
+        '${retry ? 'Retry' : 'Connect'} recovers a $lost reply with GetStatus',
+        () async {
+          final frames = <Uint8List>[];
+          final client = DesktopEngineClient.forTest(
+            transport: DesktopEngineTransport.forTest(
+              requestIdFactory: () => 'r',
+              exchange: (frame) async {
+                frames.add(frame);
+                if (frames.length == 1) {
+                  return switch (lost) {
+                    'closed' => throw const SocketException('Pipe closed'),
+                    'timeout' => throw TimeoutException('No response'),
+                    'truncated' => Uint8List(2),
+                    _ => _framed([10, 1, 114, 82, 0]),
+                  };
+                }
+                return _framed([10, 1, 114, 90, 2, 8, 5]);
+              },
+            ),
+          );
+          addTearDown(client.dispose);
+          final result = retry
+              ? await client.retry()
+              : await client.connect(_goldenProfile);
+          expect(result.phase, ConnectionPhase.connected);
+          expect(frames, hasLength(2));
+          expect(frames.first[7], retry ? 0x72 : 0x62);
+          expect(frames.last.sublist(7), [0x52, 0]);
+        },
+      );
+    }
+  }
+
+  test('a late status cannot erase the error observed by Disconnect', () async {
+    final sent = Completer<void>();
+    final read = Completer<Uint8List>();
+    final error = ControlPayloadWriter()
+      ..string(1, 'DISCONNECT_CLEANUP_FAILED')
+      ..string(2, 'Cleanup failed');
+    final status = ControlPayloadWriter()
+      ..enumeration(1, 10)
+      ..message(8, error.takeBytes());
+    final failure = const ControlCodec().frame(
+      (ControlPayloadWriter()
+            ..string(1, 'r')
+            ..message(11, status.takeBytes()))
+          .takeBytes(),
+    );
+    var exchanges = 0;
+    final client = DesktopEngineClient.forTest(
+      transport: DesktopEngineTransport.forTest(
+        requestIdFactory: () => 'r',
+        exchange: (_) async {
+          if (++exchanges == 1) {
+            sent.complete();
+            return read.future;
+          }
+          if (exchanges == 3) throw TimeoutException('lost receipt');
+          return failure;
+        },
+      ),
+    );
+    addTearDown(client.dispose);
+    final old = client.snapshot();
+    await sent.future;
+    expect((await client.disconnect()).needsDisconnectCleanup, isTrue);
+    read.complete(_statusResponse('r'));
+    await old;
+    await expectLater(
+      client.retry(),
+      throwsA(
+        isA<EngineException>().having(
+          (e) => e.code,
+          'code',
+          'ENGINE_REQUEST_TIMEOUT',
+        ),
+      ),
+    );
+    expect(exchanges, 4);
+  });
+
+  test('an empty Connect reply cannot confirm disconnection', () async {
+    var exchanges = 0;
+    final client = DesktopEngineClient.forTest(
+      transport: DesktopEngineTransport.forTest(
+        requestIdFactory: () => 'r',
+        exchange: (_) async {
+          if (++exchanges == 1) return _framed([10, 1, 114, 82, 0]);
+          return _statusResponse('r');
+        },
+      ),
+    );
+    addTearDown(client.dispose);
+    await expectLater(
+      client.connect(_goldenProfile),
+      throwsA(
+        isA<EngineException>().having(
+          (e) => e.code,
+          'code',
+          'ENGINE_IPC_INVALID_RESPONSE',
+        ),
+      ),
+    );
+    expect(exchanges, 2);
+  });
+
+  test('an explicit connection rejection does not trigger recovery', () async {
+    var exchanges = 0;
+    final client = DesktopEngineClient.forTest(
+      transport: DesktopEngineTransport.forTest(
+        requestIdFactory: () => 'r',
+        exchange: (_) async {
+          exchanges++;
+          final error = ControlPayloadWriter()
+            ..string(1, 'AUTHENTICATION_FAILED')
+            ..string(2, 'Rejected');
+          final response = ControlPayloadWriter()
+            ..string(1, 'r')
+            ..message(2, error.takeBytes());
+          return const ControlCodec().frame(response.takeBytes());
+        },
+      ),
+    );
+    addTearDown(client.dispose);
+    await expectLater(
+      client.retry(),
+      throwsA(
+        isA<EngineException>().having(
+          (e) => e.code,
+          'code',
+          'AUTHENTICATION_FAILED',
+        ),
+      ),
+    );
+    expect(exchanges, 1);
+  });
 
   test('LAN bypass defaults on but preserves saved settings', () {
     const profile = VoidlineProfile(
@@ -1176,15 +1405,20 @@ void main() {
         );
       },
     );
-    test(
-      'clear timeout sends only an unconfirmed query for the same operation',
-      () async {
+    for (final lost in ['timeout', 'truncated', 'mismatched']) {
+      test('clear queries its own receipt after a $lost reply', () async {
         final frames = <Uint8List>[];
         final transport = DesktopEngineTransport.forTest(
           exchange: (frame) async {
             frames.add(Uint8List.fromList(frame));
-            if (frames.length == 1) throw TimeoutException('reply lost');
-            return Uint8List.fromList([0, 0, 0, 6, 10, 2, 114, 49, 82, 0]);
+            if (frames.length == 1) {
+              return switch (lost) {
+                'truncated' => Uint8List(2),
+                'mismatched' => _framed([10, 2, 114, 50, 82, 0]),
+                _ => throw TimeoutException('reply lost'),
+              };
+            }
+            return _framed([10, 2, 114, 49, 82, 0]);
           },
           requestIdFactory: () => 'r1',
         );
@@ -1198,8 +1432,27 @@ void main() {
         expect(id, hasLength(36));
         expect(frames.first.sublist(8, 15), [178, 1, 40, 8, 1, 18, 36]);
         expect(frames.last.sublist(8), [178, 1, 40, 18, 36, ...id, 24, 1]);
-      },
-    );
+      });
+    }
+
+    test('an unconfirmed reset cannot query a lost receipt', () async {
+      var exchanges = 0;
+      final client = DesktopEngineClient.forTest(
+        transport: DesktopEngineTransport.forTest(
+          requestIdFactory: () => 'r1',
+          exchange: (_) async {
+            exchanges++;
+            return Uint8List(2);
+          },
+        ),
+      );
+      addTearDown(client.dispose);
+      await expectLater(
+        client.clearAllData(confirmed: false),
+        throwsA(isA<EngineException>()),
+      );
+      expect(exchanges, 1);
+    });
 
     test(
       'hanging exchange maps to ENGINE_REQUEST_TIMEOUT without retry',

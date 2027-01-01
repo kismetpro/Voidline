@@ -6,12 +6,15 @@ pub const MAX_INDEX_BYTES: usize = 64 * 1024;
 pub const MAX_CONFIG_JSON_BYTES: usize = 256 * 1024;
 pub(super) const SERVERS_PATH: &str = "pool/servers.json";
 pub(super) const COUNTRIES_PATH: &str = "pool/countries.json";
-const SOURCE: &str = "https://www.vpngate.net/api/iphone/";
 
 /// Pool observations attached to a node summary. Stored with favorites and
 /// selections, so every field added after the first release has a default.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct PoolMetadata {
+    /// Only the active CSV overlay can supply an inline profile. Neither
+    /// cached favorites nor a mirror JSON field can assert this property.
+    #[serde(skip)]
+    pub(super) inline: bool,
     pub first_seen_at: String,
     pub last_seen_at: String,
     pub present_in_latest_source: bool,
@@ -100,7 +103,7 @@ impl PoolIndex {
             return Err(DirectoryError::UnsupportedVersion);
         }
         if self.kind != "vpngate-pool"
-            || self.source_url != SOURCE
+            || self.source_url != OFFICIAL_URL
             || !valid_commit(&self.data_commit)
             || self.server_count > MAX_SERVERS
         {
@@ -201,6 +204,7 @@ impl PoolServer {
         let mut summary = server_summary(&self.wire, ip, unsupported);
         summary.protocol = protocol;
         summary.pool = Some(PoolMetadata {
+            inline: false,
             first_seen_at: self.first_seen_at.clone(),
             last_seen_at: self.last_seen_at.clone(),
             present_in_latest_source: self.present_in_latest_source,
@@ -380,6 +384,21 @@ struct PoolCache {
     skip_raw: bool,
 }
 impl ServerSummary {
+    pub(super) fn has_inline_profile(&self) -> bool {
+        self.pool.as_ref().is_some_and(|m| m.inline)
+    }
+
+    /// Remote checks can stop independently of directory publication.
+    /// The profile is still validated before every automatic connection.
+    pub(super) fn country_candidate(&self, country: &str) -> bool {
+        self.country_code.as_deref() == Some(country)
+            && self.unsupported_reason.is_none()
+            && self
+                .pool
+                .as_ref()
+                .is_some_and(|m| m.in_pool && m.vpn_status != VpnProbeStatus::Failed)
+    }
+
     pub(super) fn verified_for_region(&self, country: &str, now_ms: i64) -> bool {
         const DAY_MS: i64 = 86_400_000;
         self.country_code.as_deref() == Some(country)
@@ -409,12 +428,11 @@ pub(super) fn select_region_nodes(
     let mut servers = Vec::new();
     for entry in entries {
         let summary = entry?;
-        if summary.verified_for_region(country, now_ms) && !excluded.contains(&summary.id) {
-            servers.push(summary);
+        if summary.country_candidate(country) && !excluded.contains(&summary.id) {
+            servers.push((summary.verified_for_region(country, now_ms), summary));
         }
     }
-    // Prefer currently advertised nodes, then fill remaining slots from
-    // the same verified pool. Never use favorite or legacy-only entries.
+    // Keep recent passes ahead of any fallback, then prefer advertised nodes.
     let advertised =
         |s: &ServerSummary| s.pool.as_ref().is_some_and(|m| m.present_in_latest_source);
     // Treat small probe differences as noise. Within the same 50 ms
@@ -431,17 +449,22 @@ pub(super) fn select_region_nodes(
             .zip(s.num_vpn_sessions)
             .map(|(bps, sessions)| bps / sessions.saturating_add(1))
     };
-    servers.sort_by(|a, b| {
-        advertised(b)
-            .cmp(&advertised(a))
+    servers.sort_by(|(fresh_a, a), (fresh_b, b)| {
+        b.has_inline_profile()
+            .cmp(&a.has_inline_profile())
+            .then_with(|| fresh_b.cmp(fresh_a))
+            .then_with(|| advertised(b).cmp(&advertised(a)))
             .then_with(|| latency_band(a).cmp(&latency_band(b)))
             .then_with(|| capacity(b).cmp(&capacity(a)))
             .then_with(|| ListSort::Latency.compare(a, b))
     });
     let mut seen = HashSet::new();
-    servers.retain(|s| seen.insert(s.ip.to_canonical()));
-    servers.truncate(crate::exit_region::MAX_NODES);
-    Ok(servers)
+    Ok(servers
+        .into_iter()
+        .map(|(_, s)| s)
+        .filter(|s| seen.insert(s.ip.to_canonical()))
+        .take(crate::exit_region::MAX_NODES)
+        .collect())
 }
 
 impl CatalogueStore {
@@ -465,11 +488,11 @@ impl CatalogueStore {
         country: &str,
         excluded: &HashSet<String>,
     ) -> Result<Option<Vec<ServerSummary>>, DirectoryError> {
-        let Some((pool, ..)) = self.load_pool()? else {
+        let Some(pool) = self.load_active()? else {
             return Ok(None);
         };
         select_region_nodes(
-            pool.nodes.into_iter().map(|node| node.summary()),
+            pool.servers.into_iter().map(Ok),
             country,
             excluded,
             crate::UtcTimestamp::now().timestamp_millis(),

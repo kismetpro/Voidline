@@ -473,6 +473,81 @@ void main() {
   );
 
   test(
+    'stale or malformed progress cannot replace current measurements',
+    () async {
+      final controller = EndpointSubscriptionsController((_) async => {});
+      addTearDown(controller.dispose);
+      controller.setCapabilities(
+        const EngineCapabilities(
+          endpointSubscriptions: true,
+          endpointSubscriptionProbe: true,
+        ),
+      );
+      await controller.startProbe('sub-a');
+      final progress = <String, Object?>{
+        'probe_id': controller.runningProbeId,
+        'subscription_id': 'sub-a',
+        'state': 'running',
+        'completed': 1,
+        'total': 2,
+        'results': [
+          {'endpoint_id': 'ep-1', 'status': 'reachable', 'rtt_ms': 23},
+        ],
+      };
+      controller.acceptProbeProgress(progress);
+      final current = controller.activeProbeProgress;
+      expect(current?.completed, 1);
+      for (final change in <Map<String, Object?>>[
+        {'completed': 0},
+        {'completed': 3},
+        {'total': 'invalid'},
+        {'results': false},
+        {
+          'results': [
+            {'endpoint_id': 'ep-1', 'rtt_ms': 'invalid'},
+          ],
+        },
+        {'subscription_id': 'sub-b', 'state': 'completed'},
+      ]) {
+        controller.acceptProbeProgress({...progress, ...change});
+        expect(controller.activeProbeProgress, same(current));
+      }
+      expect(controller.probeResultsFor('sub-b'), isEmpty);
+      expect(controller.probeResultsFor('sub-a')['ep-1']?.rttMs, 23);
+      controller.acceptProbeProgress({...progress, 'state': 'cancelled'});
+      expect(controller.probeRunning, isFalse);
+    },
+  );
+
+  test('a delayed cancellation cannot block a replacement probe', () async {
+    final pending = Completer<Map<String, Object?>>();
+    var cancels = 0;
+    final controller = EndpointSubscriptionsController((request) async {
+      if (request['action'] == 'cancel_probe') {
+        cancels++;
+        return pending.future;
+      }
+      return {};
+    });
+    addTearDown(controller.dispose);
+    controller.setCapabilities(
+      const EngineCapabilities(
+        endpointSubscriptions: true,
+        endpointSubscriptionProbe: true,
+      ),
+    );
+    await controller.startProbe('sub-a');
+    final cancel = controller.cancelProbe();
+    expect(controller.probeRunning, isFalse);
+    await controller.cancelProbe();
+    expect(cancels, 1);
+    await controller.startProbe('sub-b');
+    pending.complete({});
+    await cancel;
+    expect(controller.runningProbeSubscriptionId, 'sub-b');
+  });
+
+  test(
     'a late terminal event cannot restore results from the previous path',
     () async {
       final controller = EndpointSubscriptionsController((_) async => {});
@@ -662,6 +737,77 @@ void main() {
     // A full probe still covers every endpoint.
     await controller.startProbe('sub-a');
     expect(controller.isProbingEndpoint('sub-a', 'ep-1'), isTrue);
+  });
+
+  test(
+    'confirmed catalog edits release the queue before scene readback',
+    () async {
+      final engine = SubscriptionTestEngine();
+      addTearDown(engine.closeEvents);
+      final controller = EndpointSubscriptionsController((request) async {
+        return {
+          ...engine.catalogPayload(),
+          if (request['action'] == 'add')
+            'subscription': engine.subscriptions.first,
+        };
+      });
+      addTearDown(controller.dispose);
+      controller.setCapabilities(await engine.getCapabilities());
+      await controller.refresh();
+      const limit = Duration(seconds: 2);
+      final reads = <Future<void>>[];
+      controller.onCatalogChanged = () {
+        final read = controller.refresh(force: true);
+        reads.add(read);
+        return read;
+      };
+      final added = await controller
+          .addSubscription(
+            name: 'Free List A',
+            url: 'https://example.com/free-a.txt',
+            accountTier: EndpointSubscriptionTier.free,
+          )
+          .timeout(limit);
+      expect(added.subscription?.id, 'sub-free-a');
+      final updated = await controller
+          .updateSubscription(
+            id: 'sub-free-a',
+            name: 'Renamed',
+            url: 'https://example.com/free-a.txt',
+            accountTier: EndpointSubscriptionTier.free,
+            autoRefresh: SubscriptionRefreshInterval.off,
+            expectedRevision: 'rev-1',
+          )
+          .timeout(limit);
+      expect(updated.ok, isTrue);
+      final deleted = await controller
+          .deleteSubscription(id: 'sub-free-a', expectedRevision: 'rev-2')
+          .timeout(limit);
+      expect(deleted.ok, isTrue);
+      expect(controller.busy, isFalse);
+      expect(reads, hasLength(3));
+      await Future.wait(reads).timeout(limit);
+    },
+  );
+
+  test('failed follow-ups cannot invalidate a confirmed delete', () async {
+    final controller = EndpointSubscriptionsController(
+      (_) async => {'revision': 'r2', 'subscriptions': <Object>[]},
+    );
+    addTearDown(controller.dispose);
+    controller.setCapabilities(
+      const EngineCapabilities(endpointSubscriptions: true),
+    );
+    controller.onCatalogChanged = () => throw StateError('scene read failed');
+    controller.onMutationApplied = () async => throw StateError('offline');
+    final result = await controller.deleteSubscription(
+      id: 'sub-free-a',
+      expectedRevision: 'rev-1',
+    );
+    expect(result.ok, isTrue);
+    expect(controller.catalog?.revision, 'r2');
+    expect(controller.errorCode, isNull);
+    expect(controller.busy, isFalse);
   });
 
   test(

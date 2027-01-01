@@ -200,6 +200,7 @@ VPN/TUN (Windows, Linux, Android ve arka plan servisi kurulduktan sonra macOS'ta
 ### Zincir proxy
 
 - WARP çıkışını **OpenVPN**, **WireGuard**, [**WireGuard üzerinden WARP**](docs/WARP_WIREGUARD.md), [**Proton VPN**](docs/PROTON_VPN.md), **VPN Gate**, **Tor**, **HTTP** veya **SOCKS5** üzerinden yapmak için **Zincir proxy** sayfasını açın. Bir VPN yapılandırması içe aktarın veya bir proxy sunucusu ekleyin, ardından birini seçin; canlı sayfada seçim hemen kaydedilir ve uygulanır. Varsayılan olarak kapalıdır; bkz. [zincir proxy kılavuzu](docs/CHAIN_PROXY.md).
+- [**VPN Gate**](docs/VPN_GATE.md) üzerinden bir ülke seçtiğinizde Voidline otomatik olarak bağlanır. Bağlantı başarısız olursa aynı ülkede başka bir IP adresi dener. Listeye aynalardan ulaşılamazsa resmî API’yi kullanır.
 - VPN, SOCKS5 ve HTTP çıkışı paylaşır; açık doğrudan kurallar yine uygulanır.
 - Yerel Proton VPN desteği WireGuard UDP çıkışlarıyla çalışır (Windows, Linux ve Android'de hesapla oturum açma, TOTP 2FA ve insan doğrulama bulmacalı misafir kurulumu; macOS'ta misafir kaydı ve gömülü doğrulama tarayıcısı olmadan hesapla oturum açma). Bkz. [Proton VPN kılavuzu](docs/PROTON_VPN.md).
 

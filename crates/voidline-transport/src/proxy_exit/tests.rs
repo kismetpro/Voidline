@@ -152,7 +152,7 @@ impl AdmissionFixture {
             cancellation,
             status: watch::channel(GateStatus::default()).0,
             admitted: AtomicBool::new(true),
-            verified: AtomicBool::new(true),
+            verified: Default::default(),
             active: Arc::new(Semaphore::new(1)),
             pending: Arc::new(Semaphore::new(1)),
             dns_active: Arc::new(Semaphore::new(1)),
@@ -164,6 +164,7 @@ impl AdmissionFixture {
             )),
             counters: Arc::default(),
         });
+        proxy.verified.set(Some(0));
         let dns = crate::dns_stream::StreamDns::new(
             proxy.clone(),
             crate::socket::noop_socket_protector(),
@@ -187,18 +188,26 @@ impl AdmissionFixture {
             )
             .await
     }
-    async fn query(&self) {
+    async fn try_query(&self) -> Result<Vec<u8>, DialError> {
         let query = [0, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, b'a', 0, 0, 1, 0, 1];
-        let response = self
-            .dns
+        self.dns
             .query(
                 "203.0.113.53:53".parse().unwrap(),
                 &query,
                 Instant::now() + std::time::Duration::from_secs(2),
             )
             .await
-            .unwrap();
+    }
+    async fn query(&self) {
+        let response = self.try_query().await.unwrap();
         assert_eq!(&response[2..4], &[0x81, 0x80]);
+    }
+    fn replace_session(&self) {
+        self.health.send_replace(crate::RuntimeHealth::Connected {
+            path: self.proxy.network.health_snapshot().path(),
+            reconnect_count: 1,
+        });
+        self.proxy.verified.set(Some(1));
     }
     fn released(&self) {
         self.dns.clear();
@@ -224,6 +233,54 @@ impl Drop for AdmissionFixture {
     fn drop(&mut self) {
         self.proxy.cancellation.cancel();
     }
+}
+
+#[tokio::test]
+async fn untagged_proxy_dns_reuses_only_the_verified_packet_session() {
+    let fixture = AdmissionFixture::new();
+    assert_eq!(fixture.proxy.session_generation(), None);
+    fixture.query().await;
+    fixture.query().await;
+    assert_eq!(fixture.peer.classes.lock().unwrap().len(), 1);
+
+    // No maintenance tick or intermediate Reconnecting update.
+    fixture.replace_session();
+    fixture.query().await;
+    fixture.query().await;
+    assert_eq!(fixture.peer.classes.lock().unwrap().len(), 2);
+    fixture.proxy.verified.set(None);
+    assert_eq!(fixture.try_query().await, Err(DialError::Closed));
+    assert_eq!(fixture.proxy.dns_active.available_permits(), 1);
+    fixture.released();
+    fixture.shutdown().await;
+}
+
+#[tokio::test]
+async fn untagged_proxy_dns_discards_a_reply_after_packet_reconnect() {
+    let fixture = AdmissionFixture::new();
+    let (sender, receiver) = tokio::sync::oneshot::channel();
+    *fixture.peer.next_peer.lock().unwrap() = Some(sender);
+    let respond = async {
+        let mut peer = receiver.await.unwrap();
+        assert!(read_header(&mut peer).await.starts_with(b"CONNECT "));
+        peer.write_all(b"HTTP/1.1 200 Established\r\n\r\n")
+            .await
+            .unwrap();
+        let length = peer.read_u16().await.unwrap();
+        let mut query = vec![0; usize::from(length)];
+        peer.read_exact(&mut query).await.unwrap();
+        fixture.replace_session();
+        query[2..4].copy_from_slice(&[0x81, 0x80]);
+        peer.write_u16(length).await.unwrap();
+        peer.write_all(&query).await.unwrap();
+    };
+    let (result, ()) = tokio::join!(fixture.try_query(), respond);
+    assert_eq!(result, Err(DialError::Closed));
+    assert_eq!(fixture.proxy.dns_active.available_permits(), 1);
+    fixture.query().await;
+    assert_eq!(fixture.peer.classes.lock().unwrap().len(), 2);
+    fixture.released();
+    fixture.shutdown().await;
 }
 
 #[tokio::test]
@@ -256,6 +313,9 @@ async fn old_proxy_handshakes_cannot_verify_or_cancel_a_replacement_session() {
                     path: fixture.proxy.network.health_snapshot().path(),
                     reconnect_count: 1,
                 });
+                assert!(!fixture.proxy.is_ready());
+                // The replacement finishes verification before the old reply.
+                fixture.proxy.verified.set(Some(1));
             }
             peer.write_all(reply).await.unwrap();
         };
@@ -276,6 +336,60 @@ async fn old_proxy_handshakes_cannot_verify_or_cancel_a_replacement_session() {
         fixture.released();
         fixture.shutdown().await;
     }
+}
+
+#[tokio::test]
+async fn old_socks_associate_replies_cannot_disable_udp_on_a_replacement_session() {
+    use crate::proxy_udp::{SocksFactory, UdpFactory};
+
+    let fixture = AdmissionFixture::with_protocol(ChainProtocol::Socks5);
+    let factory = SocksFactory(fixture.proxy.clone());
+    fixture
+        .proxy
+        .status
+        .send_modify(|s| s.proxy_udp = Some("unknown".into()));
+    for replace in [true, false] {
+        let (sender, receiver) = tokio::sync::oneshot::channel();
+        *fixture.peer.next_peer.lock().unwrap() = Some(sender);
+        let respond = async {
+            let mut peer = receiver.await.unwrap();
+            let mut greeting = [0; 3];
+            peer.read_exact(&mut greeting).await.unwrap();
+            assert_eq!(greeting, [5, 1, 0]);
+            peer.write_all(&[5, 0]).await.unwrap();
+            let mut command = [0; 10];
+            peer.read_exact(&mut command).await.unwrap();
+            assert_eq!(command, [5, 3, 0, 1, 0, 0, 0, 0, 0, 0]);
+            if replace {
+                fixture
+                    .health
+                    .send_replace(crate::RuntimeHealth::Connected {
+                        path: fixture.proxy.network.health_snapshot().path(),
+                        reconnect_count: 1,
+                    });
+                assert_eq!(factory.generation(), None);
+                fixture.proxy.verified.set(Some(1));
+            }
+            let reply = [5, 7, 0, 1, 0, 0, 0, 0, 0, 0];
+            peer.write_all(&reply).await.unwrap();
+        };
+        let deadline = Instant::now() + std::time::Duration::from_secs(2);
+        let open = factory.open(&fixture.proxy.cancellation, deadline);
+        let (result, ()) = tokio::join!(open, respond);
+        let expected = if replace {
+            assert!(matches!(result, Err(DialError::Closed)));
+            "unknown"
+        } else {
+            assert!(matches!(result, Err(DialError::Rejected(7))));
+            "unavailable"
+        };
+        assert_eq!(
+            fixture.proxy.status.borrow().proxy_udp.as_deref(),
+            Some(expected)
+        );
+        fixture.released();
+    }
+    fixture.shutdown().await;
 }
 
 #[tokio::test]
@@ -494,7 +608,7 @@ async fn proxy_tcp_and_udp_use_underlay_and_release_cancelled_associations() {
             }
         }
     }));
-    let (_, health) = watch::channel(crate::netstack::RuntimeHealth::Connected {
+    let (health_tx, health) = watch::channel(crate::netstack::RuntimeHealth::Connected {
         path: crate::netstack::RuntimePath {
             transport: voidline_core::Transport::Http3,
             endpoint_family: voidline_core::AddressFamily::Ipv4,
@@ -611,6 +725,23 @@ async fn proxy_tcp_and_udp_use_underlay_and_release_cancelled_associations() {
     );
     drop(udp);
     assert_eq!(proxy.active.available_permits(), before - 1);
+    // A previous ASSOCIATE refusal must not disable UDP after WARP reconnects.
+    proxy
+        .status
+        .send_modify(|s| s.proxy_udp = Some("unavailable".into()));
+    health_tx.send_replace(crate::RuntimeHealth::Connected {
+        path: proxy.network.health_snapshot().path(),
+        reconnect_count: 1,
+    });
+    assert!(!proxy.is_ready());
+    assert!(matches!(
+        factory.open(&cancel, deadline).await,
+        Err(DialError::Closed)
+    ));
+    proxy.verify(deadline).await.unwrap();
+    assert!(proxy.is_ready());
+    assert!(!proxy.status.borrow().tcp_connect_verified);
+    assert_eq!(proxy.status.borrow().proxy_udp.as_deref(), Some("unknown"));
     echo_udp.store(true, Ordering::SeqCst);
     let replacement_caller = cancel.child_token();
     let udp = factory.open(&replacement_caller, deadline).await.unwrap();
@@ -637,7 +768,8 @@ async fn proxy_tcp_and_udp_use_underlay_and_release_cancelled_associations() {
             FlowClass::Business,   // Initial verification.
             FlowClass::Business,   // Regular CONNECT.
             FlowClass::UdpControl, // UDP ASSOCIATE.
-            FlowClass::UdpControl, // Replacement after cancellation.
+            FlowClass::Business,   // Verify the replacement WARP session.
+            FlowClass::UdpControl, // Replacement after reconnect.
         ]
     );
     assert!(

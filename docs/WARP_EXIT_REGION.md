@@ -12,7 +12,7 @@ country it exits in. It is not a chain proxy:
    Tor has no direct option: its guard connections stay inside WARP.
 2. The same WARP connection then moves back to your network and talks to
    Cloudflare's official endpoint directly.
-3. The temporary server is disconnected and WARP starts carrying traffic. Voidline
+3. The setup stream closes and WARP starts carrying traffic. Voidline
    then checks the exit country, and reconnects through another server if it is
    not the one you chose.
 
@@ -52,6 +52,23 @@ not where traffic goes.
    active selection rebuilds WARP. Otherwise, choose **Connect** when ready.
 4. To restore saved transport settings, choose **Default**. You can
    then enable a long-lived [chain proxy](CHAIN_PROXY.md).
+
+### Keep Tor ready for WARP regions
+
+**Settings → Keep Tor ready for WARP regions** is on by default. Once setup
+is complete and the selected account is ready, opening Voidline starts Tor
+through a dedicated WARP connection in the background. This connection has
+no VPN interface or local proxy listeners. Disconnecting the VPN leaves it
+running while the app is alive. It continues to use data and battery.
+
+Smart and manual Tor helpers share this client. If startup is still in progress,
+a request waits for it. When you change countries, Voidline sets the exit
+country on a new Tor stream and can reuse a suitable circuit. Retries request
+a separate circuit. A new country can still take time to reach, and the final
+WARP handshake and migration run for each connection.
+
+Turn the switch off to stop the background connection. Tor remains available
+on demand through WARP. Android may reclaim the app process in the background.
 
 ### Home
 
@@ -104,12 +121,14 @@ page or connection budget. Each source counts its own distinct servers.
 | --- | --- |
 | Built-in IPv6 | One per supported region when the physical network has IPv6 and the WARP account has a matching preset. Available for the US, Germany, Finland, the Netherlands, the UK and Malaysia. |
 | Proton VPN | Each logical server once across all ready accounts. Voidline checks the selected account's permissions again when connecting. |
-| VPN Gate | Each public IP once for supported configurations verified within 24 hours and still in the public pool. A server can qualify even if it is absent from the latest upstream list. |
+| VPN Gate | Each eligible public IP once. Recent passes get priority in the mirror pool. Expired or missing tests still count. Unsupported configurations and confirmed failures are excluded. |
 | Tor | One per country where the embedded Tor network is expected to have an exit relay; the actual relay is chosen while connecting. Requires no account or download. |
 
 The first VPN Gate download is manual. Once a list exists, opening the editor
 refreshes it if it is over an hour old. During setup of a connection, a missing
 eligible server in the target region can also trigger a refresh via WARP.
+If the mirrors cannot supply a usable directory, Voidline also tries the
+[official VPN Gate CSV](VPN_GATE.md#directory-and-saved-configuration).
 
 Smart starts available sources together. Multiple services, including volunteer
 servers, may be contacted even when another source wins. Home and the editor show
@@ -122,15 +141,21 @@ budget (up to 120 seconds) to bootstrap and build a strict-country circuit.
 Ties and simultaneous requests for remaining slots favor IPv6, then Proton VPN,
 then VPN Gate, then Tor. Each IPv6 preset is used only
 for a temporary WARP session. The configured long-term endpoint stays unchanged.
-A Tor helper bootstraps its own Tor circuit over the temporary WARP session,
-opens a private WARP HTTP/2 CONNECT-IP carrier through the Tor country exit,
-and uses that carrier only for the target H3 handshake. The target connection
-then migrates back to your network before Tor and the private carrier are torn
-down, so Tor never relays the later traffic.
+The Tor helper opens a private WARP HTTP/2 CONNECT-IP connection through
+the Tor country exit for the target H3 handshake. After migration, this
+temporary connection closes. The background Tor client can stay ready for
+the next request. Application traffic goes directly through WARP.
+
+With Automatic WARP endpoints, the temporary H2 connection tries up to three
+distinct IPv4 endpoints from the account's H2 pool. Each retry requests a fresh
+Tor circuit, including after a pin refresh. A rejected endpoint closes immediately.
+Another candidate can win only after its own pin and authentication checks pass.
+Fixed endpoints keep their configured target. Authentication or socket protection
+failures stop the current search.
 
 The first session that completes its migration wins. Completed means that
 Cloudflare has acknowledged a full-sized packet sent directly from your network.
-Voidline stops that helper, cancels the other attempts, waits for their cleanup and
+Voidline closes the setup stream, cancels the other attempts, waits for their cleanup and
 then forwards WARP traffic at once.
 
 The country is checked over the running session. Selecting Japan, for example,
@@ -165,9 +190,11 @@ for **Server region at setup**.
 | Proton VPN | Choose one account and a server, or select **Automatic** across all countries available to that account. The temporary MASQUE connection keeps the long-lived chain's server preference intact. |
 | OpenVPN or WireGuard | Use an imported profile that can carry UDP to the WARP endpoint. WireGuard's allowed IPs must include that endpoint. |
 | SOCKS5 | Requires UDP ASSOCIATE and a working TCP control channel. If the proxy rejects TCP CONNECT for the lookup, its region can remain unknown. Username and password authentication sends credentials in cleartext on the SOCKS link. |
-| Tor | Choose **Automatic** or a Tor exit country. The Tor helper always connects through temporary WARP; direct connection is not offered. |
+| Tor | Choose **Automatic** or a Tor exit country. The Tor helper always connects through WARP; direct connection is not offered. |
 
 Within 120 seconds Voidline retries only the selected helper, at most once.
+Tor can use the time left in the round to bootstrap and build a circuit.
+If it fails early, the retry shares the same deadline.
 If it has been removed or changed, check the profile and choose it again.
 
 Custom servers use MASQUE by default. **Connect directly to this server** exposes
@@ -197,10 +224,11 @@ application bypass to fix a loop. A failed MASQUE attempt never switches to dire
   the Smart winner are ephemeral. Applying a scene keeps the global entry switches.
 - On a network change, forwarding pauses. If Wi-Fi disconnects before mobile
   data is ready, Voidline waits for a usable network without consuming helper
-  attempts. It then moves the current H3 session, resumes traffic and looks up
-  the exit again. Smart starts a new round if it is now in another country.
-  Manual keeps the original helper observation and updates the WARP exit country.
-  A lookup without a country clears the old exit observation. A failed migration,
+  attempts. After moving the current H3 session, Voidline clears the previous
+  country verification, resumes traffic and checks the new exit. Smart starts
+  a new round if the exit is in another country. Manual keeps the original
+  helper observation. If the lookup cannot identify the country, it stays
+  unknown. A failed migration,
   or loss of the session, starts a new round. Manual then measures the same helper
   again. **Disconnect** cancels
   recovery. After exhaustion choose **Connect** to retry.
@@ -212,7 +240,7 @@ WARP 出口地区仍然连接 Cloudflare WARP，只改变出口所在的国家�
 1. 先借助辅助节点（内置 IPv6、Proton VPN、VPN Gate 或 Tor 国家出口）建立 WARP 连接，使 Cloudflare 分配该国家的出口。
    除非开启**直连此节点**，Proton VPN、VPN Gate 和 Tor 辅助节点都经一条私有 WARP（MASQUE）连接访问。Tor 不提供直连选项，其守卫连接始终位于 WARP 内。
 2. 随后同一条 WARP 连接迁回你的网络，直连 Cloudflare 官方端点。
-3. 辅助节点断开，WARP 开始承载流量。随后核验出口国家，不是所选国家时自动切换到其他辅助节点并重新连接。
+3. 关闭本次建连使用的辅助通道，WARP 开始承载流量。随后核验出口国家，不是所选国家时自动切换到其他辅助节点并重新连接。
 
 | | WARP 出口地区 | [链式代理](CHAIN_PROXY.md) |
 | --- | --- | --- |
@@ -237,6 +265,17 @@ WARP 出口地区仍然连接 Cloudflare WARP，只改变出口所在的国家�
    升级后，可能会再次看到这条说明。确认后只换国家不再询问。
    取消会保留原设置和连接。已连接时，更改生效中的选项会重建会话。未连接时，按需点击**连接**。
 4. 选择**默认**即可恢复已保存的传输偏好。需要长期使用其他出口时，可另行启用[链式代理](CHAIN_PROXY.md)。
+
+### 后台运行 Tor，加快 WARP 选区
+
+**设置 → 后台运行 Tor，加快 WARP 选区**默认开启。完成首次设置且当前账号可用后，打开应用就会通过独立的 WARP 连接在后台启动 Tor。
+这条连接不创建 VPN 接口，也不开放本地代理端口。断开 VPN 后，只要应用仍在运行，Tor 就会继续待命，并额外消耗流量和电量。
+
+Smart 和手动指定的 Tor 辅助节点共用同一个客户端。如果 Tor 仍在启动，选区请求会等待它完成。
+切换国家时，Voidline 为新建的 Tor 数据流指定出口国家，可复用符合条件的电路。失败重试时会请求另一条电路。
+新国家的电路可能仍需时间建立，每次连接也仍需完成 WARP 握手和迁移。
+
+关闭开关会停止后台连接。之后选用 Tor 辅助节点时，仍会按需通过 WARP 启动 Tor。Android 可能在后台回收应用进程。
 
 ### 首页
 
@@ -275,10 +314,10 @@ Voidline 不会自行改用其他国家。
 | --- | --- |
 | 内置 IPv6 | 本地物理网络有 IPv6 且账号支持时，美国、德国、芬兰、荷兰、英国和马来西亚各计 1 个。 |
 | Proton VPN | 合并所有就绪账号，按逻辑服务器 ID 去重。建连时重新检查所用账号的权限。 |
-| VPN Gate | 仍在公开池中、配置受支持且过去 24 小时内验证通过的节点，按公网 IP 去重。最新一批上游列表缺少某个节点，不影响其在公开池中的有效验证。 |
+| VPN Gate | 按公网 IP 去重，排除配置不受支持或已确认失败的节点。镜像池优先使用过去 24 小时内验证通过的节点，测试过期或暂无结果的节点仍计入候选。 |
 | Tor | 内置 Tor 网络通常有出口中继的每个国家计 1 个；实际中继在连接时选择。无需账号或下载。 |
 
-VPN Gate 列表首次由用户手动下载。已有目录后，打开地区页时若缓存超过 1 小时就会自动刷新。连接时若目标地区没有合格节点，也会尝试通过 WARP 刷新已有目录。
+在地区页首次使用 VPN Gate 时，需手动下载列表。已有目录后，打开地区页时若缓存超过 1 小时就会自动刷新。连接时若目标地区没有合格节点，也会尝试通过 WARP 刷新已有目录。镜像无法提供有效目录时，会尝试读取 [VPN Gate 官方 CSV](VPN_GATE.md#directory-and-saved-configuration)。
 
 Smart 同时启动所有可用来源。即使最后由其他来源胜出，也可能已联系 Proton VPN 和 VPN Gate 志愿者节点。
 首页和设置页会显示本轮进度，建连后显示胜出来源的类型，例如**经 Proton VPN 建立**。对外只提供来源类型和国家代码，不包含节点地址、名称、标识或账号。
@@ -286,11 +325,16 @@ Smart 同时启动所有可用来源。即使最后由其他来源胜出，也�
 Tor 辅助节点可使用本轮剩余时间（最长 120 秒）完成引导与指定国家电路。
 同一时刻通过或争用剩余名额时，按内置 IPv6、Proton VPN、VPN Gate、Tor 的顺序处理。
 内置 IPv6 仅供 Smart 建立临时 WARP 会话，原有长期端点设置保持不变。
-Tor 辅助节点会先在临时 WARP 会话上引导 Tor 网络，再通过 Tor 国家出口建立一条私有 WARP H2 CONNECT-IP 载波，
-仅用于目标 H3 握手；目标连接随后迁回本机网络，Tor 与临时载波随即断开，因此之后流量不再经过 Tor。
+Tor 辅助节点通过所选国家的 Tor 出口建立临时 WARP H2 CONNECT-IP 连接，用于目标 H3 握手。
+目标连接迁回本机网络后，临时连接随即关闭。后台 Tor 客户端可以继续待命，应用流量直接通过 WARP 传输。
+
+WARP 端点设为自动时，每次建立临时 H2 连接最多尝试 3 个符合账号类型的不同 IPv4 端点。
+每次重试都会请求新的 Tor 电路，包括刷新公钥后的重试。公钥不匹配的连接立即关闭，
+其他候选必须独立通过公钥校验和身份认证才能使用。固定端点仍使用原配置地址。
+身份认证或套接字保护失败会终止当前搜索。
 
 最先完成迁移的会话胜出。完成迁移是指 Cloudflare 已确认收到从你的网络直接发出的完整大小数据包。
-Voidline 断开该辅助节点，取消其余尝试并等待清理完成，随后立即放行 WARP 流量。
+Voidline 关闭本次建连使用的辅助通道，取消其余尝试并等待清理完成，随后立即放行 WARP 流量。
 
 国家在会话运行期间核验。以日本为例，Cloudflare 的 trace 接口需返回 WARP 已启用且 `loc=JP`。
 查询地址为 `1.1.1.1`，WARP 没有 IPv4 时改用 `2606:4700:4700::1111`。查询失败时，几秒内再重复两次。结果分三种：
@@ -314,9 +358,10 @@ Voidline 断开该辅助节点，取消其余尝试并等待清理完成，随�
 | Proton VPN | 选择一个账号并指定服务器，或选“自动”在该账号可用的所有国家中选服。仅通过临时 MASQUE 连接，保留长期链式代理的选服偏好。 |
 | OpenVPN 或 WireGuard | 选择已导入的配置。隧道要能承载到 WARP 端点的 UDP 流量。WireGuard 的允许地址范围需要覆盖该端点。 |
 | SOCKS5 | 要求支持 UDP ASSOCIATE，且 TCP 控制连接可用。如果代理拒绝地区查询所需的 TCP CONNECT，可能显示地区未知。SOCKS5 用户名和密码认证会在 SOCKS 链路上明文发送凭据。 |
-| Tor | 可选择**自动**或某个 Tor 出口国家。Tor 辅助节点始终通过临时 WARP 连接，不提供直连选项。 |
+| Tor | 可选择**自动**或某个 Tor 出口国家。Tor 辅助节点始终通过 WARP 连接，不提供直连选项。 |
 
-120 秒内最多对原选择重试一次。节点已删除、配置已变化或无法连接时，请检查并重新选择。
+120 秒内最多对原选择重试一次。Tor 可使用本轮剩余时间完成引导和电路建立。
+如果提前失败，重试仍共用本轮的截止时间。节点已删除、配置已变化或无法连接时，请检查并重新选择。
 
 自定义节点默认通过 MASQUE 连接。选择 **直连此节点** 后，对方能看到本机网络的来源地址。
 局域网设备请填写具体 IP。本机其他程序提供的 SOCKS5 请填写 `localhost` 和监听端口，并开启直连。
@@ -335,6 +380,6 @@ Voidline 断开该辅助节点，取消其余尝试并等待清理完成，随�
 - 在**配置**中编辑[场景](SCENARIOS.md)，可保存 Smart 的目标地区，或手动辅助节点引用和适用的直连选项。
   场景不保存实测地区或 Smart 自动选中的节点，应用场景保留全局入口开关。
 - 换网时暂停 WARP 转发。如果 Wi-Fi 已断开而蜂窝网络尚未就绪，Voidline 会等待网络恢复，期间不消耗辅助节点尝试次数。
-  网络就绪后优先迁移原 H3 会话，恢复流量后重新查询出口。Smart 发现出口已在其他国家时开始新一轮。
-  手动模式保留建连时的辅助节点位置，并更新 WARP 出口国家。查询结果不含国家时，清除旧的出口观测值。
+  网络就绪后优先迁移原 H3 会话。迁移成功后，清除上一次出口国家的核验结果，恢复流量并重新查询出口。
+  Smart 发现出口已在其他国家时开始新一轮。手动模式保留建连时的辅助节点位置。查询未能确定出口国家时，出口国家保持未知。
   迁移失败、原会话丢失时重新执行完整流程，手动模式重新测量同一辅助节点。主动断开会取消恢复。本轮耗尽后需手动重新连接。

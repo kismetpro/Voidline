@@ -119,7 +119,6 @@ impl Setup {
                 }
                 Helper::Socks(proxy) => {
                     let (mut control, server) = proxy.control_server(deadline, cancel).await?;
-                    proxy.authenticate(&mut control, deadline, cancel).await?;
                     let request = TcpTarget::address(SocketAddr::from(([0; 4], 0)));
                     let (host, port) =
                         crate::proxy_exit::socks_command(&mut control, 3, &request).await?;

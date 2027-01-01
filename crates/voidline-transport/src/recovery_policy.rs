@@ -29,6 +29,11 @@ impl RecoveryDecision {
     }
 
     pub(crate) fn may_try_another_candidate(error: &crate::TransportError) -> bool {
+        // Recovery on the new path is allowed, but another candidate in the
+        // same family or transport race still belongs to the old network.
+        if matches!(error, crate::TransportError::UnderlyingNetworkChanged) {
+            return false;
+        }
         matches!(error, crate::TransportError::Ipv6MinimumMtuUnavailable(_))
             || Self::for_failure(&error.failure(None, None)) == Self::Retry
     }
@@ -92,6 +97,16 @@ mod tests {
                 RecoveryDecision::Stop
             );
         }
+    }
+
+    #[test]
+    fn handover_restarts_discovery_instead_of_trying_another_old_candidate() {
+        let error = crate::TransportError::UnderlyingNetworkChanged;
+        assert!(!RecoveryDecision::may_try_another_candidate(&error));
+        assert_eq!(
+            RecoveryDecision::for_failure(&error.failure(None, None)),
+            RecoveryDecision::Retry
+        );
     }
 
     #[test]

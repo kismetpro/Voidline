@@ -407,6 +407,22 @@ class _ErrorSlot extends StatelessWidget {
     );
   }
 
+  Future<void> _retryDefaultExit(BuildContext context) async {
+    const choice = DefaultExit();
+    final intent = controller.connectionIntent;
+    final target = exitChange(controller.activeProfile, choice).profile;
+    if (!await applyExitChoice(context, controller, choice) ||
+        !context.mounted ||
+        intent != controller.connectionIntent ||
+        !sameExitInputs(controller.activeProfile, target) ||
+        !controller.connectionActionEnabled ||
+        controller.connectionActionDisconnects ||
+        controller.networkShortcutsLocked) {
+      return;
+    }
+    await controller.retry();
+  }
+
   @override
   Widget build(BuildContext context) {
     return ControllerSelector<
@@ -444,16 +460,7 @@ class _ErrorSlot extends StatelessWidget {
                   if (view.exit.region)
                     TextButton.icon(
                       key: const ValueKey('home-error-region-default'),
-                      onPressed: () async {
-                        if (await applyExitChoice(
-                              context,
-                              controller,
-                              const DefaultExit(),
-                            ) &&
-                            context.mounted) {
-                          await controller.retry();
-                        }
-                      },
+                      onPressed: () => _retryDefaultExit(context),
                       icon: const Icon(LucideIcons.globe),
                       label: Text(strings.get('region_clear_retry')),
                     ),

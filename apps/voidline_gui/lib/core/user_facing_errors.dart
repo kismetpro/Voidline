@@ -7,6 +7,7 @@ import '../models/app_models.dart';
 import '../services/engine_client.dart';
 import 'app_strings.dart';
 import 'chain_strings.dart';
+import 'diagnostics_strings.dart';
 import 'proton_strings.dart';
 
 /// Translate structured failure codes, never backend messages or exception text.
@@ -78,11 +79,18 @@ String userFacingConnectionFailure(
       return strings.chain('unknown_chain_error');
     }
   }
+  final failure = snapshot.failure;
+  if (failure != null &&
+      failure.code == code &&
+      failure.pinFailureCause != null) {
+    final summary = diagnosticFailureSummary(strings, failure);
+    return '$summary\n${strings.get('diag_fix_default')}';
+  }
   return userFacingFailure(
     strings,
     code: code,
     details: snapshot.warning,
-    sanitizedDetail: snapshot.failure?.sanitizedDetail,
+    sanitizedDetail: failure?.sanitizedDetail,
   );
 }
 

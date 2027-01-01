@@ -189,12 +189,15 @@ void main() {
           controller.setTheme(ThemePreference.dark),
           controller.setLocale(LocalePreference.simplifiedChinese),
           controller.setUpdateChecks(true),
+          controller.setDynamicColorEnabled(false),
         ]),
         everyElement(isFalse),
       );
       expect(controller.themePreference, ThemePreference.system);
       expect(controller.localePreference, LocalePreference.english);
       expect(controller.updateChecksEnabled, isFalse);
+      expect(controller.dynamicColorEnabled, isTrue);
+      expect(preferences.getBool('dynamic_color_enabled'), isNull);
       expect(preferences.getString('theme'), isNull);
       expect(preferences.getString('locale'), 'english');
       expect(preferences.getBool('update_checks_enabled'), isFalse);
@@ -206,7 +209,10 @@ void main() {
         isTrue,
       );
       expect(await controller.setUpdateChecks(true), isTrue);
+      expect(await controller.setDynamicColorEnabled(false), isTrue);
       await preferences.reload();
+      expect(preferences.getBool('dynamic_color_enabled'), isFalse);
+      expect(controller.dynamicColorEnabled, isFalse);
       expect(preferences.getString('theme'), 'dark');
       expect(preferences.getString('locale'), 'simplifiedChinese');
       expect(preferences.getBool('update_checks_enabled'), isTrue);
@@ -215,6 +221,22 @@ void main() {
       expect(controller.updateChecksEnabled, isTrue);
     },
   );
+
+  test('failed backup preserves the original profile on disk', () async {
+    SharedPreferences.resetStatic();
+    final store = _RetryablePreferences()..fail = false;
+    SharedPreferencesStorePlatform.instance = store;
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString('profiles_v1', 'broken');
+    store.rejectWrites = true;
+    final controller = AppController(FakeEngineClient());
+    addTearDown(controller.dispose);
+    await controller.initialize();
+    expect(controller.initialized, isTrue);
+    expect(preferences.containsKey('profiles_v1_corrupt_backup'), isFalse);
+    await preferences.reload();
+    expect(preferences.getString('profiles_v1'), 'broken');
+  });
 
   testWidgets('preference failure leaves a retryable loading window', (
     tester,

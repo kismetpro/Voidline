@@ -13,7 +13,7 @@ use voidline_core::{AddressFamily, IpPolicy, Profile, Transport};
 
 use super::stream::{Flow, FlowState};
 use super::{BufferBudget, L4Actor, L4Metrics, Limits, OpenRequest, SessionHandle};
-use crate::endpoint_race::RaceConnection;
+use crate::endpoint_race::{RaceConnection, terminal_after_handover};
 use crate::h2::{MasqueTlsIdentity, TransportError};
 use crate::h3::{H3ConnectSettings, H3MigrationResult, H3Tunnel};
 use crate::netstack::{RuntimeHealth, TrafficCounters, warp_path};
@@ -177,6 +177,9 @@ impl crate::endpoint_race::RaceConnection for Session {
     fn is_alive(&self) -> bool {
         self.tunnel.is_alive()
     }
+    async fn closed_error(self) -> TransportError {
+        self.tunnel.closed_error().await
+    }
 }
 
 impl L4Client {
@@ -244,7 +247,8 @@ impl L4Client {
         ));
         let (requests, rx) = mpsc::channel(limits.pending + 80);
         let pool = super::pool::ReceivePool::shared(&budget);
-        let path = warp_path(&profile, Transport::Http3, AddressFamily::Ipv4);
+        let family = crate::endpoint_subscription::requested_family(&profile);
+        let path = warp_path(&profile, Transport::Http3, family);
         let (health_tx, health) = watch::channel(RuntimeHealth::Connecting {
             requested: path,
             attempt: 0,
@@ -373,6 +377,7 @@ impl Supervisor {
         let mut migration: Option<tokio_util::task::AbortOnDropHandle<H3MigrationResult>> = None;
         let mut generation = self.protector.network_generation();
         let mut network = self.protector.subscribe_physical_network();
+        let policy = crate::endpoint_subscription::dial_policy(&self.profile);
         let mut tick = interval(Duration::from_millis(100));
         tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         let mut next_connect = Instant::now();
@@ -412,8 +417,15 @@ impl Supervisor {
                 migration.take();
                 if let Some(task) = connecting.take() {
                     connecting_cancel.cancel();
-                    if let Ok(Ok(session)) = task.await {
-                        crate::endpoint_race::RaceConnection::shutdown(session).await;
+                    // A platform denial can arrive during cleanup. Apply the
+                    // same failure policy as a dial that won the select.
+                    match task.await {
+                        Ok(Ok(session)) => session.shutdown().await,
+                        Ok(Err(error)) if terminal_after_handover(&error) => {
+                            self.fail(error, reconnects);
+                            break;
+                        }
+                        _ => {}
                     }
                 }
                 if let Some(index) = sessions
@@ -562,9 +574,17 @@ impl Supervisor {
                     }
                 }
             }
+            // The only retry with a persisted pin must not be spent between
+            // physical networks. Keep servicing existing sessions and Stop.
+            let retry_offline = pin_retry_pending
+                && (ready || self.telemetry.continuous_connection())
+                && network
+                    .as_ref()
+                    .is_some_and(|state| state.borrow().usable_for(policy) == Some(false));
             // One setup at a time shares the existing eight-candidate startup
             // budget. Live and draining sessions share requested + 1 slots.
             if active_count < requested
+                && !retry_offline
                 && connecting.is_none()
                 && sessions.len() < requested + 1
                 && Instant::now() >= next_connect
@@ -584,8 +604,10 @@ impl Supervisor {
                     slots: self.slots.clone(),
                     startup_slots: self.startup_slots.clone(),
                 };
+                let finite =
+                    pin_retry_pending || (!ready && !self.telemetry.continuous_connection());
                 connecting = Some(tokio_util::task::AbortOnDropHandle::new(tokio::spawn(
-                    setup.connect(),
+                    setup.connect_on_generation(generation, finite),
                 )));
             }
             tokio::select! {
@@ -596,6 +618,9 @@ impl Supervisor {
                 request = self.requests.recv() => match request { Some(request) => queue.push_back(request), None => break },
                 result = wait_connect(&mut connecting), if connecting.is_some() => {
                     connecting.take();
+                    // Fixed endpoints can finish before the generation watch
+                    // wakes. Discard stale pin failures as well as successes.
+                    let result = crate::endpoint_race::finish_generation(result, self.protector.as_ref(), generation).await;
                     match result {
                         Ok(session) if session.generation != self.protector.network_generation() => {
                             session.shutdown().await;
@@ -620,10 +645,9 @@ impl Supervisor {
                             }
                         }
                         Err(TransportError::EndpointPinMismatch) if !pin_refreshed && self.pin_refresher.is_some() => {
-                            pin_refreshed = true;
                             let result = tokio::select! {
                                 _ = self.cancellation.cancelled() => break,
-                                result = crate::netstack::refresh_pin(&self.profile, self.pin_refresher.as_ref().expect("checked refresher"), self.protector.clone(), &self.telemetry) => result,
+                                result = self.refresh_pin(generation) => result,
                             };
                             match result {
                                 Ok(identity) if identity.provider == self.identity.provider && identity.assigned_ipv4 == self.identity.assigned_ipv4 && identity.assigned_ipv6 == self.identity.assigned_ipv6 => {
@@ -634,14 +658,19 @@ impl Supervisor {
                                         self.fail(TransportError::EndpointAssignmentChanged, reconnects); break;
                                     }
                                     self.identity = Arc::new(identity.with_fingerprint(self.profile.tls_fingerprint));
+                                    pin_refreshed = true;
                                     pin_retry_pending = true;
                                     self.telemetry.begin_pin_retry();
                                     next_connect = Instant::now();
                                 }
                                 Ok(_) => { self.fail(TransportError::InvalidIdentity, reconnects); break; }
+                                Err(TransportError::UnderlyingNetworkChanged) if self.protector.network_generation() != generation => continue,
                                 Err(error) => { self.fail(error, reconnects); break; }
                             }
                         }
+                        // Let the generation handler retire the old sessions
+                        // and resume with any already persisted refresh.
+                        Err(TransportError::UnderlyingNetworkChanged) if self.protector.network_generation() != generation => continue,
                         Err(error) if pin_retry_pending => {
                             self.fail(error.pin_retry_failed(&self.telemetry, Some(Transport::Http3)), reconnects);
                             break;
@@ -700,6 +729,23 @@ impl Supervisor {
         });
     }
 
+    async fn refresh_pin(
+        &self,
+        generation: Option<u64>,
+    ) -> Result<MasqueTlsIdentity, TransportError> {
+        let result = crate::netstack::refresh_pin(
+            &self.profile,
+            self.pin_refresher.as_ref().expect("checked refresher"),
+            self.protector.clone(),
+            &self.telemetry,
+        )
+        .await;
+        if matches!(result, Err(TransportError::UnderlyingNetworkChanged)) {
+            crate::netstack::handover_observed(&self.protector, generation).await;
+        }
+        result
+    }
+
     fn fail(&mut self, error: TransportError, reconnects: u32) {
         let failure = super::failure(&error);
         let last_path = self.health.borrow().path();
@@ -731,6 +777,25 @@ struct Setup {
 }
 
 impl Setup {
+    async fn connect_on_generation(
+        self,
+        generation: Option<u64>,
+        finite: bool,
+    ) -> Result<Session, TransportError> {
+        let protector = self.protector.clone();
+        let cancel = self.cancellation.clone();
+        let result = self.connect().await;
+        // Continuous reconnects already have a retry timer. For finite dials,
+        // keep the supervisor responsive while the network monitor catches up.
+        if finite && matches!(result, Err(TransportError::UnderlyingNetworkChanged)) {
+            tokio::select! {
+                _ = cancel.cancelled() => {},
+                _ = crate::netstack::handover_observed(&protector, generation) => {},
+            }
+        }
+        result
+    }
+
     async fn connect(self) -> Result<Session, TransportError> {
         let slot = Arc::new(tokio::select! {
             biased;
@@ -941,23 +1006,17 @@ impl Setup {
         candidates: &[SocketAddr],
         slot: Arc<tokio::sync::OwnedSemaphorePermit>,
     ) -> Result<Session, TransportError> {
-        let generation = self.protector.network_generation().unwrap_or_default();
+        let generation = self.protector.network_generation();
         let mut last =
             TransportError::AllEndpointsFailed("L4 endpoint preset cycle exhausted".into());
         for batch in candidates.chunks(crate::endpoint_preset::BATCH_SIZE) {
+            if self.cancellation.is_cancelled() || self.protector.network_generation() != generation
+            {
+                return Err(TransportError::UnderlyingNetworkChanged);
+            }
             let setup = self.clone();
             let slot = slot.clone();
-            let targets = batch
-                .iter()
-                .copied()
-                .filter(|endpoint| {
-                    self.protector.endpoint_family_available(*endpoint) != Some(false)
-                })
-                .map(|endpoint| crate::endpoint_race::RaceTarget {
-                    endpoint,
-                    delay: Duration::ZERO,
-                })
-                .collect();
+            let targets = crate::endpoint_race::resolved_targets(batch, self.protector.as_ref());
             let result =
                 crate::endpoint_race::race_batch(targets, None, move |endpoint, cancellation| {
                     let setup = setup.clone();
@@ -969,14 +1028,17 @@ impl Setup {
                     }
                 })
                 .await;
-            if self.protector.network_generation().unwrap_or_default() != generation {
-                if let Ok(session) = result {
-                    crate::endpoint_race::RaceConnection::shutdown(session).await;
-                }
-                return Err(TransportError::UnderlyingNetworkChanged);
-            }
+            let result = crate::endpoint_race::finish_generation(
+                result,
+                self.protector.as_ref(),
+                generation,
+            )
+            .await;
             match result {
                 Ok(session) => return Ok(session),
+                Err(TransportError::UnderlyingNetworkChanged) => {
+                    return Err(TransportError::UnderlyingNetworkChanged);
+                }
                 Err(error)
                     if crate::recovery_policy::RecoveryDecision::for_failure(
                         &error.failure(Some(Transport::Http3), None),
@@ -1068,19 +1130,23 @@ impl Setup {
             cancellation.clone(),
         );
         tokio::pin!(connecting);
-        let tunnel = tokio::select! {
+        let result = tokio::select! {
             biased;
-            _ = self.cancellation.cancelled() => {
+            _ = self.cancellation.cancelled() => Err(TransportError::UnderlyingNetworkChanged),
+            _ = self.telemetry.startup_cancelled() => Err(TransportError::TunnelClosed),
+            result = &mut connecting => Ok(result),
+        };
+        let tunnel = match result {
+            Ok(result) => result,
+            Err(interruption) => {
                 cancellation.cancel();
-                if let Ok(tunnel) = connecting.await { tunnel.shutdown().await; }
-                return Err(TransportError::UnderlyingNetworkChanged);
+                match connecting.await {
+                    Ok(tunnel) => tunnel.shutdown().await,
+                    Err(error) if terminal_after_handover(&error) => return Err(error),
+                    Err(_) => {}
+                }
+                return Err(interruption);
             }
-            _ = self.telemetry.startup_cancelled() => {
-                cancellation.cancel();
-                if let Ok(tunnel) = connecting.await { tunnel.shutdown().await; }
-                return Err(TransportError::TunnelClosed);
-            }
-            result = &mut connecting => result,
         }
         .map_err(|error| {
             if !(cancellation.is_cancelled() && matches!(error, TransportError::TunnelClosed)) {

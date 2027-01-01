@@ -77,6 +77,7 @@ class _TransitionEngine extends ChainEngine {
     final invalidDns =
         values.proxy.dnsMode == ProxyDnsMode.edgeResolved &&
         values.dataPlane != DataPlaneMode.l4Proxy &&
+        !values.regionEnabled &&
         !(values.chainExit?.enabled == true && values.chainSource.isStreamExit);
     if (rejectSave || invalidDns) {
       throw const EngineException('CONFIGURATION_INVALID', 'Invalid settings');
@@ -293,6 +294,36 @@ void main() {
       expect(sent.$1.proxy.dnsMode, ProxyDnsMode.edgeResolved);
     },
   );
+
+  for (final entering in [true, false]) {
+    test('queued mode edit follows region entry=$entering', () async {
+      const region = ExitRegionSettings(country: 'DE', helperSource: 'tor');
+      final base = _initial(mode: DataPlaneMode.l4Proxy);
+      final initial = base.copyWith(
+        clearChainExit: true,
+        exitRegion: entering ? null : region,
+      );
+      final engine = _TransitionEngine();
+      final controller = _controller(engine, initial);
+      final first = controller.save(
+        initial.copyWith(exitRegion: region, clearExitRegion: !entering),
+        ['exit_region'],
+      );
+      final second = controller.save(
+        initial.copyWith(dataPlane: DataPlaneMode.connectIp),
+        ['data_plane'],
+      );
+      expect(await first, isTrue);
+      expect(await second, isTrue);
+      final sent = engine.edits.last;
+      expect(sent.$1.exitRegion, entering ? region : null);
+      expect(
+        sent.$1.proxy.dnsMode,
+        entering ? ProxyDnsMode.edgeResolved : ProxyDnsMode.remote,
+      );
+      expect(sent.$2, ['data_plane', if (!entering) 'proxy.dns_mode']);
+    });
+  }
 
   for (final firstChangesMode in [false, true]) {
     test(

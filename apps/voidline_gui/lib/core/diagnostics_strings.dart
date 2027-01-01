@@ -53,6 +53,18 @@ String diagnosticFailureTitle(AppStrings strings, String code) {
   );
 }
 
+String diagnosticFailureSummary(
+  AppStrings strings,
+  TransportFailureInfo failure,
+) {
+  final title = diagnosticFailureTitle(strings, failure.code);
+  final code = failure.pinFailureCause;
+  if (code == null) return title;
+  final cause = diagnosticFailureTitle(strings, code);
+  if (cause == title || cause == strings.get('operation_failed')) return title;
+  return '$title · $cause';
+}
+
 String diagnosticRemediation(AppStrings strings, String key) {
   if (key == 'review_proton_account') {
     return strings.proton('connection_review');

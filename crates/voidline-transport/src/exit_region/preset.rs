@@ -160,6 +160,9 @@ impl Attempt<'_> {
             return Err(RegionError::HelperUnavailable.into());
         }
         let mut private = self.private_profile();
+        // The Agent grants this temporary preset UDP only. A delayed H2
+        // fallback would fail protection and cancel every other Smart helper.
+        private.transport = TransportPolicy::Http3;
         private.ip_policy = IpPolicy::Ipv6Only;
         private.endpoint.selection = EndpointSelection::Custom;
         private.endpoint.preset_region = Some(region);
@@ -187,7 +190,7 @@ impl Attempt<'_> {
         private: &Profile,
         scope: Arc<dyn SocketProtector>,
     ) -> DialResult {
-        let mut telemetry = self.telemetry.for_region_underlay(self.cancel.clone());
+        let mut telemetry = self.telemetry.for_auxiliary_dial(self.cancel.clone());
         // This one session must resolve the helper's AAAA records. B keeps
         // the user's original endpoint set and physical socket.
         telemetry.region_endpoints = None;

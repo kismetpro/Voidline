@@ -93,6 +93,31 @@ class _QueryFailureEngine extends SceneEngine {
 }
 
 void main() {
+  testWidgets('a late live reply is refreshed after a session switch', (
+    tester,
+  ) async {
+    final first = Completer<Map<String, Object?>>();
+    var reads = 0;
+    final controller = ScenariosController((_) async {
+      if (++reads == 1) return first.future;
+      return confirmedCatalog(session: 'session-b');
+    })..setSupported(true);
+    addTearDown(controller.dispose);
+    controller.observeRuntime(runtime());
+    controller.setVisible(true);
+    controller.observeRuntime(runtime(session: 'session-b'));
+    controller.invalidate();
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(reads, 1);
+    first.complete(confirmedCatalog());
+    await tester.pump();
+    expect(controller.runtimeConfirmed, false);
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(reads, 2);
+    expect(controller.catalog?.sessionId, 'session-b');
+    expect(controller.runtimeConfirmed, true);
+  });
+
   testWidgets(
     'a saved scene read survives a stored settings observation without a second read',
     (tester) async {

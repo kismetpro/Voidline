@@ -288,6 +288,341 @@ async fn new_network_cancels_inflight_startup_and_dials_after_settling() {
     client.shutdown().await;
 }
 
+#[tokio::test]
+async fn l4_network_change_cannot_hide_a_failed_subscription_revocation() {
+    use crate::socket::{PhysicalNetworkSnapshot, SocketHandle, SocketProtector};
+    use tokio::sync::watch;
+
+    struct Network(watch::Sender<PhysicalNetworkSnapshot>);
+    #[async_trait::async_trait]
+    impl SocketProtector for Network {
+        fn network_generation(&self) -> Option<u64> {
+            Some(self.0.borrow().generation)
+        }
+        fn subscribe_physical_network(&self) -> Option<watch::Receiver<PhysicalNetworkSnapshot>> {
+            Some(self.0.subscribe())
+        }
+        fn protect(&self, _: SocketHandle) -> Result<(), String> {
+            panic!("the batch never finished publishing")
+        }
+        async fn resolve_endpoint_hostname(
+            &self,
+            _: &str,
+            port: u16,
+            _: IpPolicy,
+            _: u64,
+        ) -> Result<Vec<SocketAddr>, String> {
+            Ok(vec![([162, 159, 193, 10], port).into()])
+        }
+        async fn authorize_endpoint_hostname_candidates(
+            &self,
+            _: &str,
+            candidates: &[SocketAddr],
+            generation: u64,
+        ) -> Result<(), String> {
+            assert_eq!(generation, 1, "must stop before another lookup");
+            if !candidates.is_empty() {
+                self.0.send_modify(|state| state.generation = 2);
+                std::future::pending::<()>().await;
+            }
+            if self.network_generation() == Some(2) {
+                return Err("revocation denied".into());
+            }
+            Ok(())
+        }
+    }
+
+    let (mut identity, _) = identities();
+    identity.provider = Some(IdentityProvider::Consumer);
+    let mut profile = Profile {
+        data_plane: DataPlaneMode::L4Proxy,
+        transport: TransportPolicy::Http3,
+        ..Profile::default()
+    };
+    profile.endpoint.selection = voidline_core::EndpointSelection::Custom;
+    profile.endpoint.subscription_id = Some(uuid::Uuid::new_v4());
+    profile.subscription_endpoint =
+        voidline_core::endpoint_subscriptions::parse_subscription_body(b"edge.example.com:2408")
+            .unwrap()
+            .endpoints
+            .pop();
+    let network = Network(watch::Sender::new(PhysicalNetworkSnapshot {
+        generation: 1,
+        ..Default::default()
+    }));
+    let cancel = CancellationToken::new();
+    let dial = L4Client::start(
+        profile,
+        identity,
+        Arc::new(network),
+        None,
+        Default::default(),
+        Arc::default(),
+        &cancel,
+    );
+    let result = timeout(Duration::from_secs(2), dial).await.unwrap();
+    assert!(matches!(result, Err(TransportError::SocketProtection(_))));
+}
+
+#[tokio::test]
+async fn l4_handover_during_refresh_restarts_on_the_new_network_and_honors_denial() {
+    use crate::socket::{SocketHandle, SocketProtector};
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    struct Network(Arc<AtomicU64>);
+    impl SocketProtector for Network {
+        fn network_generation(&self) -> Option<u64> {
+            Some(self.0.load(Ordering::Relaxed))
+        }
+        fn protect(&self, _: SocketHandle) -> Result<(), String> {
+            if self.network_generation() == Some(1) {
+                Ok(())
+            } else {
+                Err("fixture denied".into())
+            }
+        }
+    }
+
+    #[async_trait::async_trait]
+    impl crate::pin_refresh::EndpointPinRefresher for Network {
+        async fn refresh(
+            &self,
+            _: Arc<dyn SocketProtector>,
+        ) -> Result<MasqueTlsIdentity, TransportError> {
+            assert_eq!(self.network_generation(), Some(1));
+            let generation = self.0.clone();
+            tokio::spawn(async move {
+                tokio::time::sleep(Duration::from_millis(50)).await;
+                generation.store(2, Ordering::Relaxed);
+            });
+            Err(TransportError::UnderlyingNetworkChanged)
+        }
+    }
+
+    let (mut identity, _) = identities();
+    identity.provider = Some(IdentityProvider::Consumer);
+    let (_, wrong_peer) = identities();
+    let socket = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    let mut profile = Profile {
+        data_plane: DataPlaneMode::L4Proxy,
+        transport: TransportPolicy::Http3,
+        ip_policy: IpPolicy::Ipv4Only,
+        masque_connections: 1,
+        ..Profile::default()
+    };
+    profile.endpoint.selection = voidline_core::EndpointSelection::Custom;
+    profile.endpoint.ipv4 = std::net::Ipv4Addr::LOCALHOST;
+    profile.endpoint.port = socket.local_addr().unwrap().port();
+    let targets = Arc::<Mutex<Vec<String>>>::default();
+    let _peer = AbortOnDropHandle::new(tokio::spawn(server(
+        socket,
+        wrong_peer,
+        voidline_core::CONSUMER_L4_SNI,
+        targets.clone(),
+        None,
+    )));
+    let network = Arc::new(Network(Arc::new(AtomicU64::new(1))));
+    let result = timeout(
+        Duration::from_secs(5),
+        L4Client::start(
+            profile,
+            identity,
+            network.clone(),
+            Some(network.clone()),
+            crate::ConnectionTelemetry::default(),
+            Arc::default(),
+            &CancellationToken::new(),
+        ),
+    )
+    .await
+    .unwrap();
+    assert_eq!(network.network_generation(), Some(2));
+    assert!(matches!(result, Err(TransportError::SocketProtection(_))));
+    assert!(targets.lock().unwrap().is_empty());
+}
+
+#[tokio::test(start_paused = true)]
+async fn finite_l4_start_waits_for_an_agent_handover_before_retrying() {
+    use crate::socket::{SocketHandle, SocketProtector};
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    struct Network(AtomicU64, Mutex<Vec<u64>>);
+    impl SocketProtector for Network {
+        fn network_generation(&self) -> Option<u64> {
+            Some(self.0.load(Ordering::Relaxed))
+        }
+        fn protect(&self, _: SocketHandle) -> Result<(), String> {
+            let generation = self.network_generation().unwrap();
+            self.1.lock().unwrap().push(generation);
+            if generation == 1 {
+                Err(crate::socket::STALE_GENERATION_REASON.into())
+            } else {
+                Err("fixture denied".into())
+            }
+        }
+    }
+    let (mut identity, _) = identities();
+    identity.provider = Some(IdentityProvider::Consumer);
+    let mut profile = Profile {
+        data_plane: DataPlaneMode::L4Proxy,
+        transport: TransportPolicy::Http3,
+        ip_policy: IpPolicy::Ipv4Only,
+        ..Profile::default()
+    };
+    profile.endpoint.selection = voidline_core::EndpointSelection::Custom;
+    profile.endpoint.ipv4 = std::net::Ipv4Addr::LOCALHOST;
+    let network = Arc::new(Network(AtomicU64::new(1), Mutex::default()));
+    let cancel = CancellationToken::new();
+    let client = L4Client::start(
+        profile,
+        identity,
+        network.clone(),
+        None,
+        Default::default(),
+        Arc::default(),
+        &cancel,
+    );
+    tokio::pin!(client);
+    assert!(
+        timeout(Duration::from_millis(150), &mut client)
+            .await
+            .is_err()
+    );
+    assert_eq!(*network.1.lock().unwrap(), [1]);
+    network.0.store(2, Ordering::Relaxed);
+    let result = timeout(Duration::from_secs(1), client).await.unwrap();
+    assert!(matches!(result, Err(TransportError::SocketProtection(_))));
+    assert_eq!(*network.1.lock().unwrap(), [1, 2]);
+}
+
+#[tokio::test]
+async fn l4_persisted_pin_retry_survives_an_offline_network_gap() {
+    use crate::RuntimeHealth;
+    use crate::socket::{
+        PhysicalNetworkAvailability as Availability, PhysicalNetworkSnapshot, SocketHandle,
+        SocketProtector,
+    };
+    use tokio::sync::watch;
+    use voidline_core::TransportFailureCode;
+
+    struct Network {
+        state: watch::Sender<PhysicalNetworkSnapshot>,
+        refreshed: MasqueTlsIdentity,
+        attempts: Mutex<Vec<u64>>,
+    }
+    impl SocketProtector for Network {
+        fn network_generation(&self) -> Option<u64> {
+            Some(self.state.borrow().generation)
+        }
+        fn subscribe_physical_network(&self) -> Option<watch::Receiver<PhysicalNetworkSnapshot>> {
+            Some(self.state.subscribe())
+        }
+        fn protect(&self, _: SocketHandle) -> Result<(), String> {
+            let generation = self.state.borrow().generation;
+            self.attempts.lock().unwrap().push(generation);
+            if generation == 1 {
+                Ok(())
+            } else {
+                Err("fixture denied".into())
+            }
+        }
+    }
+    #[async_trait::async_trait]
+    impl crate::pin_refresh::EndpointPinRefresher for Network {
+        async fn refresh(
+            &self,
+            _: Arc<dyn SocketProtector>,
+        ) -> Result<MasqueTlsIdentity, TransportError> {
+            assert_eq!(self.network_generation(), Some(1));
+            self.state.send_replace(PhysicalNetworkSnapshot {
+                generation: 2,
+                availability: Availability::Offline,
+            });
+            Ok(self.refreshed.clone())
+        }
+    }
+
+    let (mut identity, _) = identities();
+    identity.provider = Some(IdentityProvider::Consumer);
+    let (mut refreshed, peer) = identities();
+    refreshed.provider = Some(IdentityProvider::Consumer);
+    let socket = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    let mut profile = Profile {
+        data_plane: DataPlaneMode::L4Proxy,
+        transport: TransportPolicy::Http3,
+        ip_policy: IpPolicy::Ipv4Only,
+        masque_connections: 1,
+        ..Profile::default()
+    };
+    profile.endpoint.selection = voidline_core::EndpointSelection::Custom;
+    profile.endpoint.ipv4 = std::net::Ipv4Addr::LOCALHOST;
+    profile.endpoint.port = socket.local_addr().unwrap().port();
+    let _peer = AbortOnDropHandle::new(tokio::spawn(server(
+        socket,
+        peer,
+        voidline_core::CONSUMER_L4_SNI,
+        Arc::default(),
+        None,
+    )));
+    let network = Arc::new(Network {
+        state: watch::Sender::new(PhysicalNetworkSnapshot {
+            generation: 1,
+            ..Default::default()
+        }),
+        refreshed,
+        attempts: Mutex::default(),
+    });
+    let telemetry = crate::ConnectionTelemetry::default();
+    telemetry.enable_continuous_connection();
+    let client = L4Client::start(
+        profile,
+        identity,
+        network.clone(),
+        Some(network.clone()),
+        telemetry.clone(),
+        Arc::default(),
+        &CancellationToken::new(),
+    )
+    .await
+    .unwrap();
+    let mut state = network.state.subscribe();
+    timeout(
+        Duration::from_secs(5),
+        state.wait_for(|s| s.generation == 2),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    let mut health = client.health.clone();
+    let failed = |h: &RuntimeHealth| matches!(h, RuntimeHealth::Failed { .. });
+    telemetry.request_recovery();
+    assert!(
+        timeout(Duration::from_millis(300), health.wait_for(failed))
+            .await
+            .is_err()
+    );
+    assert_eq!(*network.attempts.lock().unwrap(), [1]);
+    network.state.send_replace(PhysicalNetworkSnapshot {
+        generation: 3,
+        availability: Availability::Online {
+            ipv4: true,
+            ipv6: false,
+        },
+    });
+    let result = timeout(Duration::from_secs(2), health.wait_for(failed))
+        .await
+        .unwrap()
+        .unwrap()
+        .clone();
+    assert!(matches!(
+        result,
+        RuntimeHealth::Failed { failure, .. }
+            if failure.code == TransportFailureCode::SocketProtectionFailed
+    ));
+    assert_eq!(*network.attempts.lock().unwrap(), [1, 3]);
+    client.shutdown().await;
+}
+
 async fn server(
     socket: UdpSocket,
     identity: MasqueTlsIdentity,

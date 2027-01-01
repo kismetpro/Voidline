@@ -14,8 +14,89 @@ use crate::recovery_policy::RecoveryDecision;
 
 pub(crate) const FAMILY_DELAY: Duration = Duration::from_millis(250);
 
+/// The dial owns this marker across cancellation of the publication future.
+/// A shared regional batch lives until every helper in that round has exited.
+#[derive(Default)]
+pub(crate) enum CandidateGrant {
+    #[default]
+    None,
+    Hostname(String, Option<u64>),
+    Preset(&'static str, Option<u64>),
+}
+
+impl CandidateGrant {
+    async fn update(
+        &self,
+        protector: &dyn crate::SocketProtector,
+        candidates: &[SocketAddr],
+    ) -> Result<(), TransportError> {
+        match self {
+            Self::None => Ok(()),
+            Self::Hostname(host, generation) => {
+                let generation = generation.unwrap_or_default();
+                protector
+                    .authorize_endpoint_hostname_candidates(host, candidates, generation)
+                    .await
+            }
+            Self::Preset(host, generation) => {
+                let generation = generation.unwrap_or_default();
+                protector
+                    .authorize_endpoint_preset_candidates(host, candidates, generation)
+                    .await
+            }
+        }
+        .map_err(crate::endpoint_preset::protection_error)
+    }
+
+    pub(crate) async fn publish(
+        &mut self,
+        protector: &dyn crate::SocketProtector,
+        candidates: &[SocketAddr],
+    ) -> Result<(), TransportError> {
+        let result = self.update(protector, candidates).await;
+        if matches!(result, Err(TransportError::UnderlyingNetworkChanged)) || candidates.is_empty()
+        {
+            *self = Self::None;
+        }
+        result
+    }
+
+    pub(crate) async fn revoke(
+        self,
+        protector: &dyn crate::SocketProtector,
+    ) -> Result<(), TransportError> {
+        let expected = match self {
+            Self::None => return Ok(()),
+            Self::Hostname(_, generation) | Self::Preset(_, generation) => generation,
+        };
+        // Always retire the original batch. A successful platform reply may
+        // arrive after handover, when its pin rejection is no longer current.
+        self.update(protector, &[]).await?;
+        if protector.network_generation() != expected {
+            return Err(TransportError::UnderlyingNetworkChanged);
+        }
+        Ok(())
+    }
+
+    pub(crate) async fn finish_failure(
+        self,
+        protector: &dyn crate::SocketProtector,
+        error: TransportError,
+    ) -> TransportError {
+        match self.revoke(protector).await {
+            Err(TransportError::UnderlyingNetworkChanged)
+                if matches!(error, TransportError::TunnelClosed) =>
+            {
+                error
+            }
+            Err(cleanup) if recovery_priority(&cleanup) > recovery_priority(&error) => cleanup,
+            _ => error,
+        }
+    }
+}
+
 mod automatic;
-pub(crate) use automatic::race_automatic;
+pub(crate) use automatic::{RaceScope, race_automatic};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum RacePolicy {
@@ -28,7 +109,7 @@ impl RacePolicy {
         if matches!(error, TransportError::Ipv6MinimumMtuUnavailable(_)) {
             return false;
         }
-        if self == Self::Automatic && matches!(error, TransportError::UnderlyingNetworkChanged) {
+        if matches!(error, TransportError::UnderlyingNetworkChanged) {
             return true;
         }
         match RecoveryDecision::for_failure(&error.failure(None, None)) {
@@ -122,24 +203,27 @@ mod mtu_rejection_tests {
     }
 }
 
+pub(crate) fn terminal_after_handover(error: &TransportError) -> bool {
+    !matches!(error, TransportError::Ipv6MinimumMtuUnavailable(_))
+        && RecoveryDecision::for_failure(&error.failure(None, None)) == RecoveryDecision::Stop
+}
+
 pub(crate) async fn finish_generation<T: RaceConnection>(
     result: Result<T, TransportError>,
     protector: &dyn crate::socket::SocketProtector,
     expected: Option<u64>,
 ) -> Result<T, TransportError> {
-    if let Err(error) = &result
-        && !matches!(error, TransportError::Ipv6MinimumMtuUnavailable(_))
-        && RecoveryDecision::for_failure(&error.failure(None, None)) == RecoveryDecision::Stop
-    {
+    let result = check_candidate(result).await;
+    if protector.network_generation() == expected {
         return result;
     }
-    if protector.network_generation() != expected {
-        if let Ok(connection) = result {
-            connection.shutdown().await;
-        }
-        return Err(TransportError::UnderlyingNetworkChanged);
+    if result.as_ref().is_err_and(terminal_after_handover) {
+        return result;
     }
-    result
+    if let Ok(connection) = result {
+        connection.shutdown().await;
+    }
+    Err(TransportError::UnderlyingNetworkChanged)
 }
 
 /// Whether an automatic ingress would overlap a configured DNS destination.
@@ -155,10 +239,52 @@ pub(crate) struct RaceTarget {
     pub(crate) delay: Duration,
 }
 
+/// The batch is already ordered by preference. Give its first usable
+/// family the usual head start, even if the other family has more records.
+pub(crate) fn resolved_targets(
+    batch: &[SocketAddr],
+    protector: &dyn crate::SocketProtector,
+) -> Vec<RaceTarget> {
+    let mut first_is_v4 = None;
+    batch
+        .iter()
+        .copied()
+        .filter(|endpoint| protector.endpoint_family_available(*endpoint) != Some(false))
+        .map(|endpoint| {
+            let preferred = *first_is_v4.get_or_insert(endpoint.is_ipv4());
+            RaceTarget {
+                endpoint,
+                delay: if endpoint.is_ipv4() == preferred {
+                    Duration::ZERO
+                } else {
+                    FAMILY_DELAY
+                },
+            }
+        })
+        .collect()
+}
+
 #[async_trait]
-pub(crate) trait RaceConnection: Send + 'static {
+pub(crate) trait RaceConnection: Sized + Send + 'static {
     async fn shutdown(self);
     fn is_alive(&self) -> bool;
+
+    /// A completed driver may carry a more specific reason for the closure.
+    async fn closed_error(self) -> TransportError {
+        self.shutdown().await;
+        TransportError::TunnelClosed
+    }
+}
+
+/// Inspect a completed handshake before cancelling other candidates and
+/// again after joining them. Never wait for the driver of a live connection.
+pub(crate) async fn check_candidate<T: RaceConnection>(
+    result: Result<T, TransportError>,
+) -> Result<T, TransportError> {
+    match result {
+        Ok(connection) if !connection.is_alive() => Err(connection.closed_error().await),
+        result => result,
+    }
 }
 
 struct CancelCandidates(Vec<Option<CancellationToken>>);
@@ -174,6 +300,15 @@ fn recovery_priority(error: &TransportError) -> u8 {
         RecoveryDecision::Stop => 3,
         RecoveryDecision::RefreshPin => 1,
         RecoveryDecision::Retry => 0,
+    }
+}
+
+pub(crate) fn retain_failure(failure: &mut Option<TransportError>, error: TransportError) {
+    if failure
+        .as_ref()
+        .is_none_or(|prior| recovery_priority(&error) > recovery_priority(prior))
+    {
+        *failure = Some(error);
     }
 }
 
@@ -235,7 +370,24 @@ where
     F: Fn(SocketAddr, CancellationToken) -> Fut + Clone + Send + 'static,
     Fut: Future<Output = Result<T, TransportError>> + Send + 'static,
 {
-    let cancellation = CancellationToken::new();
+    race_batch_cancellable(targets, deadline, policy, CancellationToken::new(), connect).await
+}
+
+pub(crate) async fn race_batch_cancellable<T, F, Fut>(
+    targets: Vec<RaceTarget>,
+    deadline: Option<Duration>,
+    policy: RacePolicy,
+    cancellation: CancellationToken,
+    connect: F,
+) -> Result<T, TransportError>
+where
+    T: RaceConnection,
+    F: Fn(SocketAddr, CancellationToken) -> Fut + Clone + Send + 'static,
+    Fut: Future<Output = Result<T, TransportError>> + Send + 'static,
+{
+    if cancellation.is_cancelled() {
+        return Err(TransportError::TunnelClosed);
+    }
     let mut owner = RaceOwner {
         task: Some(tokio::spawn(race_batch_inner(
             targets,
@@ -283,7 +435,10 @@ where
         alternate_start.cancel();
     }
     for (index, target) in targets.into_iter().enumerate() {
-        let cancellation = cancellation.child_token();
+        let batch_stop = cancellation.clone();
+        // The winning H3 driver outlives its regional startup scope. The
+        // batch owner cancels every remaining token explicitly before joining.
+        let cancellation = CancellationToken::new();
         cancellations.0.push(Some(cancellation.clone()));
         let connect = connect.clone();
         let alternate_start = alternate_start.clone();
@@ -295,6 +450,9 @@ where
                     _ = alternate_start.cancelled() => {},
                     _ = tokio::time::sleep(target.delay) => {}
                 }
+            }
+            if batch_stop.is_cancelled() || cancellation.is_cancelled() {
+                return (index, Err(TransportError::TunnelClosed));
             }
             (index, connect(target.endpoint, cancellation).await)
         });
@@ -314,13 +472,23 @@ where
             } => break,
             joined = tasks.join_next() => joined,
         };
-        match joined {
-            Some(Ok((index, Ok(connection)))) => {
+        let (index, result) = match joined {
+            Some(Ok(outcome)) => outcome,
+            Some(Err(_)) => {
+                failure = Some(TransportError::Netstack(
+                    "endpoint candidate task failed".to_owned(),
+                ));
+                break;
+            }
+            None => break,
+        };
+        match check_candidate(result).await {
+            Ok(connection) => {
                 cancellations.0[index].take();
                 winner = Some(connection);
                 break;
             }
-            Some(Ok((index, Err(error)))) => {
+            Err(error) => {
                 if preferred_indices[index] {
                     preferred_remaining = preferred_remaining.saturating_sub(1);
                     if preferred_remaining == 0 {
@@ -338,63 +506,38 @@ where
                     failure = Some(error);
                 }
             }
-            Some(Err(_)) => {
-                failure = Some(TransportError::Netstack(
-                    "endpoint candidate task failed".to_owned(),
-                ));
-                break;
-            }
-            None => break,
         }
     }
     for token in cancellations.0.iter().flatten() {
         token.cancel();
     }
-    let mut terminal_failure = None;
     while let Some(joined) = tasks.join_next().await {
-        match joined {
-            Ok((_, Ok(connection))) => connection.shutdown().await,
-            Ok((_, Err(error)))
-                if !matches!(error, TransportError::TunnelClosed)
-                    && (policy.stops(&error)
-                        || matches!(error, TransportError::EndpointPinMismatch))
-                    && terminal_failure.as_ref().is_none_or(|previous| {
-                        recovery_priority(previous) < recovery_priority(&error)
-                    }) =>
-            {
-                terminal_failure = Some(error);
-            }
-            Err(_) => {
-                terminal_failure = Some(TransportError::Netstack(
-                    "endpoint candidate task failed".to_owned(),
-                ));
-            }
-            _ => {}
+        let result = match joined {
+            Ok((_, result)) => check_candidate(result).await,
+            Err(_) => Err(TransportError::Netstack(
+                "endpoint candidate task failed".to_owned(),
+            )),
+        };
+        match result {
+            Ok(connection) => connection.shutdown().await,
+            Err(error) if RacePolicy::Strict.stops(&error) => retain_failure(&mut failure, error),
+            Err(_) => {}
         }
-    }
-    if cancellation.is_cancelled() {
-        if let Some(connection) = winner {
-            connection.shutdown().await;
-        }
-        return Err(TransportError::TunnelClosed);
     }
     if let Some(connection) = winner {
-        if let Some(error) = terminal_failure.filter(|error| policy.stops(error)) {
-            connection.shutdown().await;
-            return Err(error);
+        match check_candidate(Ok(connection)).await {
+            Ok(connection) => {
+                let denied = failure.as_ref().is_some_and(|error| policy.stops(error));
+                if !cancellation.is_cancelled() && !denied {
+                    return Ok(connection);
+                }
+                connection.shutdown().await;
+            }
+            Err(error) => retain_failure(&mut failure, error),
         }
-        if connection.is_alive() {
-            return Ok(connection);
-        }
-        connection.shutdown().await;
-        return Err(TransportError::TunnelClosed);
     }
-    if let Some(error) = terminal_failure
-        && failure
-            .as_ref()
-            .is_none_or(|previous| recovery_priority(previous) < recovery_priority(&error))
-    {
-        return Err(error);
+    if cancellation.is_cancelled() && !failure.as_ref().is_some_and(|e| policy.stops(e)) {
+        return Err(TransportError::TunnelClosed);
     }
     Err(failure.unwrap_or_else(|| {
         TransportError::AllEndpointsFailed("automatic endpoint batch timed out".to_owned())
@@ -539,6 +682,140 @@ mod tests {
         fn is_alive(&self) -> bool {
             true
         }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn carrier_cancellation_joins_started_candidates_and_skips_delayed_sockets() {
+        let stop = CancellationToken::new();
+        let trigger = stop.clone();
+        let closed = Arc::new(AtomicUsize::new(0));
+        let retired = closed.clone();
+        let started = tokio::time::Instant::now();
+        let result = race_batch_cancellable(
+            vec![
+                RaceTarget {
+                    endpoint: "192.0.2.1:443".parse().unwrap(),
+                    delay: Duration::ZERO,
+                },
+                RaceTarget {
+                    endpoint: "[2001:db8::2]:443".parse().unwrap(),
+                    delay: FAMILY_DELAY,
+                },
+            ],
+            None,
+            RacePolicy::Strict,
+            stop,
+            move |peer, token| {
+                assert!(peer.is_ipv4());
+                trigger.cancel();
+                let retired = retired.clone();
+                async move {
+                    token.cancelled().await;
+                    tokio::task::yield_now().await;
+                    Ok(FakeConnection(retired))
+                }
+            },
+        )
+        .await;
+        assert!(matches!(result, Err(TransportError::TunnelClosed)));
+        assert_eq!(closed.load(Ordering::SeqCst), 1);
+        assert_eq!(started.elapsed(), Duration::ZERO);
+    }
+
+    struct Driver(CancellationToken);
+    #[async_trait]
+    impl RaceConnection for Driver {
+        async fn shutdown(self) {
+            self.0.cancel();
+        }
+        fn is_alive(&self) -> bool {
+            !self.0.is_cancelled()
+        }
+    }
+
+    #[tokio::test]
+    async fn a_batch_winner_is_independent_of_its_finished_startup() {
+        let stop = CancellationToken::new();
+        let winner = race_batch_cancellable(
+            vec![RaceTarget {
+                endpoint: "192.0.2.1:443".parse().unwrap(),
+                delay: Duration::ZERO,
+            }],
+            None,
+            RacePolicy::Strict,
+            stop.child_token(),
+            |_, token| async move { Ok(Driver(token)) },
+        )
+        .await
+        .unwrap();
+        stop.cancel();
+        assert!(winner.is_alive());
+        winner.shutdown().await;
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn closed_preferred_drivers_release_the_alternate_family_without_delay() {
+        let connect = |peer: SocketAddr, token: CancellationToken| async move {
+            if peer.is_ipv6() {
+                token.cancel();
+            }
+            Ok(Driver(token))
+        };
+        let started = tokio::time::Instant::now();
+        let batch = [
+            "[2001:db8::1]:443".parse().unwrap(),
+            "192.0.2.1:443".parse().unwrap(),
+        ];
+        let targets = resolved_targets(&batch, &crate::NoopSocketProtector);
+        let winner = race_batch(targets, None, connect).await.unwrap();
+        assert!(winner.is_alive());
+        winner.shutdown().await;
+        let winner = race_automatic(
+            voidline_core::Profile {
+                transport: voidline_core::TransportPolicy::Http3,
+                ip_policy: IpPolicy::PreferIpv6,
+                ..Default::default()
+            },
+            voidline_core::EndpointPool::WarpPlus,
+            crate::socket::noop_socket_protector(),
+            RaceScope {
+                cancellation: CancellationToken::new(),
+                region_policy: Some(RacePolicy::Automatic),
+                slots: Arc::new(tokio::sync::Semaphore::new(4)),
+            },
+            move |_, peer, token| connect(peer, token),
+        )
+        .await
+        .unwrap();
+        assert!(winner.is_alive());
+        assert_eq!(started.elapsed(), Duration::ZERO);
+        winner.shutdown().await;
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_winner_that_dies_during_cleanup_cannot_erase_an_automatic_pin_rejection() {
+        let lifetime = CancellationToken::new();
+        let targets = (1..=2)
+            .map(|port| RaceTarget {
+                endpoint: SocketAddr::from(([127, 0, 0, 1], port)),
+                delay: Duration::ZERO,
+            })
+            .collect();
+        let result =
+            race_batch_with_policy(targets, None, RacePolicy::Automatic, move |peer, cancel| {
+                let lifetime = lifetime.clone();
+                async move {
+                    if peer.port() == 1 {
+                        tokio::time::sleep(Duration::from_millis(1)).await;
+                        return Ok(Driver(lifetime));
+                    }
+                    cancel.cancelled().await;
+                    lifetime.cancel();
+                    Err(TransportError::EndpointPinMismatch)
+                }
+            })
+            .await;
+        assert!(matches!(result, Err(TransportError::EndpointPinMismatch)));
     }
 
     fn policy() -> AutomaticEndpointPolicy {
@@ -814,6 +1091,42 @@ mod tests {
         assert_eq!(stopped.load(Ordering::SeqCst), 10);
     }
 
+    #[test]
+    fn resolved_batches_delay_only_the_alternate_available_family() {
+        struct Families(Option<bool>);
+        impl crate::SocketProtector for Families {
+            fn protect(&self, _: crate::SocketHandle) -> Result<(), String> {
+                Ok(())
+            }
+            fn endpoint_family_available(&self, endpoint: SocketAddr) -> Option<bool> {
+                self.0.map(|ipv4| ipv4 == endpoint.is_ipv4())
+            }
+        }
+        let v4: SocketAddr = "162.159.193.1:443".parse().unwrap();
+        let v6: SocketAddr = "[2606:4700:103::1]:443".parse().unwrap();
+        let other: SocketAddr = "[2606:4700:103::2]:443".parse().unwrap();
+        let schedule = |batch: &[SocketAddr], family| {
+            resolved_targets(batch, &Families(family))
+                .into_iter()
+                .map(|target| (target.endpoint, target.delay))
+                .collect::<Vec<_>>()
+        };
+        let now = Duration::ZERO;
+        let later = Duration::from_millis(250);
+        assert_eq!(
+            schedule(&[v4, v6, other], None),
+            [(v4, now), (v6, later), (other, later)]
+        );
+        assert_eq!(
+            schedule(&[v6, v4, other], None),
+            [(v6, now), (v4, later), (other, now)]
+        );
+        assert_eq!(schedule(&[v6, v4], Some(true)), [(v4, now)]);
+        assert_eq!(schedule(&[v4, v6], Some(false)), [(v6, now)]);
+        assert_eq!(schedule(&[v6, other], None), [(v6, now), (other, now)]);
+        assert!(schedule(&[v6, other], Some(true)).is_empty());
+    }
+
     #[tokio::test(start_paused = true)]
     async fn failed_preferred_family_starts_alternate_immediately() {
         let closed = Arc::new(AtomicUsize::new(0));
@@ -880,6 +1193,35 @@ mod tests {
         tokio::time::timeout(Duration::from_secs(1), stopped.notified())
             .await
             .unwrap();
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn stale_generation_cancels_a_strict_batch_and_outranks_a_late_pin_mismatch() {
+        let started = tokio::time::Instant::now();
+        let targets = (1..=2)
+            .map(|last| RaceTarget {
+                endpoint: format!("162.159.199.{last}:443").parse().unwrap(),
+                delay: Duration::ZERO,
+            })
+            .collect();
+        let result = race_batch(
+            targets,
+            Some(Duration::from_secs(1)),
+            |endpoint, cancel| async move {
+                if endpoint.ip().to_string().ends_with(".1") {
+                    Err::<FakeConnection, _>(TransportError::UnderlyingNetworkChanged)
+                } else {
+                    cancel.cancelled().await;
+                    Err(TransportError::EndpointPinMismatch)
+                }
+            },
+        )
+        .await;
+        assert!(matches!(
+            result,
+            Err(TransportError::UnderlyingNetworkChanged)
+        ));
+        assert_eq!(started.elapsed(), Duration::ZERO);
     }
 
     #[tokio::test]

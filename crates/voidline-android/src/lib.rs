@@ -81,6 +81,7 @@ mod exit_probe_task;
 mod proton_vpn;
 #[cfg(any(test, target_os = "android"))]
 mod runtime_routing;
+mod tor_warmup;
 #[cfg(feature = "wireguard")]
 mod warp_wireguard;
 
@@ -3205,6 +3206,7 @@ struct AndroidSocketProtector {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum AndroidSocketRoutePolicy {
     Vpn,
+    TorWarmup,
     Proxy,
 }
 
@@ -3298,7 +3300,11 @@ impl AndroidSocketProtector {
                 environment
                     .call_method(
                         &self.service,
-                        jni_str!("bindSocketToUnderlyingGeneration"),
+                        if self.policy == AndroidSocketRoutePolicy::TorWarmup {
+                            jni_str!("bindTorSocketToUnderlyingGeneration")
+                        } else {
+                            jni_str!("bindSocketToUnderlyingGeneration")
+                        },
                         jni_sig!("(IJZ)I"),
                         &[
                             JValue::Int(descriptor),
@@ -3618,7 +3624,12 @@ impl SocketProtector for AndroidSocketProtector {
     }
 
     fn resolve(&self, host: &str, port: u16) -> Result<Vec<SocketAddr>, String> {
-        resolve_underlying_host(&self.java_vm, &self.service, host, port)
+        // Only subscription DNS needs the larger, family-aware answer set.
+        let mut addresses = resolve_underlying_host(&self.java_vm, &self.service, host, port)?;
+        addresses.truncate(16);
+        addresses.sort();
+        addresses.dedup();
+        Ok(addresses)
     }
 }
 
@@ -3665,9 +3676,6 @@ fn resolve_underlying_host(
             addresses.push(SocketAddr::new(ip, port));
         }
     }
-    addresses.sort();
-    addresses.dedup();
-    addresses.truncate(16);
     if addresses.is_empty() {
         Err("Android underlying network returned no usable address".to_owned())
     } else {
@@ -4459,11 +4467,11 @@ fn stop_engine_confirmed() -> bool {
     // together so a cancelled download and a catalogue/provider job do not
     // add their cleanup waits linearly. Their commits remain epoch-checked.
     let auxiliary_stopped = std::thread::scope(|scope| {
-        let downloads = scope.spawn(endpoint_subscriptions::join_in_flight_downloads);
+        let subscriptions = scope.spawn(endpoint_subscriptions::join_in_flight_activity);
         let catalogue = scope.spawn(vpngate::cancel_refresh);
-        let downloads_stopped = downloads.join().is_ok();
+        let subscriptions_stopped = subscriptions.join().is_ok();
         let catalogue_stopped = catalogue.join().unwrap_or(false);
-        downloads_stopped && catalogue_stopped
+        subscriptions_stopped && catalogue_stopped
     });
     auxiliary_stopped && stopped
 }
@@ -4476,6 +4484,7 @@ fn cancel_engine() {
 }
 
 fn notify_network_changed(generation: u64) {
+    tor_warmup::network_changed(generation);
     endpoint_subscriptions::signal_cancel();
     vpngate::signal_cancel();
     #[cfg(target_os = "android")]

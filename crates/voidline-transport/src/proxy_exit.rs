@@ -33,7 +33,7 @@ pub(crate) struct ProxyDialer {
     pub(crate) cancellation: CancellationToken,
     pub(crate) status: watch::Sender<GateStatus>,
     pub(crate) admitted: AtomicBool,
-    pub(crate) verified: AtomicBool,
+    pub(crate) verified: crate::stream_client::ExitVerification,
     pub(crate) active: Arc<Semaphore>,
     pub(crate) pending: Arc<Semaphore>,
     dns_active: Arc<Semaphore>,
@@ -103,7 +103,7 @@ impl ProxyDialer {
             cancellation,
             status,
             admitted: AtomicBool::new(false),
-            verified: AtomicBool::new(false),
+            verified: Default::default(),
             active: Arc::new(Semaphore::new(limits.active)),
             pending: Arc::new(Semaphore::new(limits.pending)),
             dns_active: Arc::new(Semaphore::new(crate::l4::DNS_OPERATIONS)),
@@ -115,8 +115,13 @@ impl ProxyDialer {
     }
 
     pub(crate) async fn verify(&self, deadline: Instant) -> Result<(), DialError> {
-        let generation = self.network.control_generation();
+        let generation = self.network.control_generation().ok_or(DialError::Closed)?;
         self.status.send_modify(|s| {
+            // The replacement session has not attempted CONNECT or ASSOCIATE.
+            s.tcp_connect_verified = false;
+            if self.config.protocol == ChainProtocol::Socks5 && self.network.supports_udp() {
+                s.proxy_udp = Some("unknown".into());
+            }
             let stage = if s.stage == GateStage::Reconnecting {
                 GateStage::Reconnecting
             } else {
@@ -136,12 +141,12 @@ impl ProxyDialer {
                     GateStage::Negotiating,
                 );
             });
-            self.authenticate(&mut stream, deadline, &self.cancellation)
+            self.authenticate(&mut stream, generation, deadline, &self.cancellation)
                 .await?;
         }
         drop(stream);
         self.check_generation(generation)?;
-        self.verified.store(true, Ordering::Release);
+        self.verified.set(Some(generation));
         self.status.send_modify(|s| {
             s.stage = if self.admitted.load(Ordering::Acquire) {
                 GateStage::Connected
@@ -173,12 +178,19 @@ impl ProxyDialer {
 
     // Only unfinished handshakes follow the underlay generation. Established
     // streams can keep draining after a replacement session takes over.
-    fn check_generation(&self, generation: Option<u64>) -> Result<(), DialError> {
-        if generation.is_some() && generation == self.network.control_generation() {
+    fn check_generation(&self, generation: u64) -> Result<(), DialError> {
+        if Some(generation) == self.network.control_generation() {
             Ok(())
         } else {
             Err(DialError::Closed)
         }
+    }
+
+    pub(crate) fn ready_generation(&self) -> Option<u64> {
+        if !self.admitted.load(Ordering::Acquire) || self.cancellation.is_cancelled() {
+            return None;
+        }
+        self.verified.current(&self.network)
     }
 
     pub(crate) async fn server(
@@ -192,7 +204,7 @@ impl ProxyDialer {
             _ = cancel.cancelled() => Err(DialError::Cancelled),
             _ = self.cancellation.cancelled() => Err(DialError::Closed),
             result = timeout_at(deadline, async {
-                let generation = self.network.control_generation();
+                let generation = self.network.control_generation().ok_or(DialError::Closed)?;
                 let (stream, address) = self.network.connect_endpoint(&self.config.endpoint, cancel, deadline, class).await?;
                 self.check_generation(generation)?;
                 self.status.send_modify(|s| s.active_endpoint = Some(address));
@@ -205,15 +217,20 @@ impl ProxyDialer {
         deadline: Instant,
         cancel: &CancellationToken,
     ) -> Result<(TcpStream, SocketAddr), DialError> {
-        self.server(deadline, cancel, FlowClass::UdpControl).await
+        let generation = self.network.control_generation().ok_or(DialError::Closed)?;
+        let (mut stream, address) = self.server(deadline, cancel, FlowClass::UdpControl).await?;
+        self.authenticate(&mut stream, generation, deadline, cancel)
+            .await?;
+        Ok((stream, address))
     }
-    pub(crate) async fn authenticate(
+    async fn authenticate(
         &self,
         stream: &mut TcpStream,
+        generation: u64,
         deadline: Instant,
         cancel: &CancellationToken,
     ) -> Result<(), DialError> {
-        let generation = self.network.control_generation();
+        self.check_generation(generation)?;
         let result = tokio::select! {
             biased;
             _ = cancel.cancelled() => return Err(DialError::Cancelled),
@@ -233,10 +250,11 @@ impl TcpDialer for ProxyDialer {
     fn session_generation(&self) -> Option<u64> {
         self.network.session_generation()
     }
+    fn pool_generation(&self) -> Option<u64> {
+        self.ready_generation()
+    }
     fn is_ready(&self) -> bool {
-        self.admitted.load(Ordering::Acquire)
-            && self.verified.load(Ordering::Acquire)
-            && !self.cancellation.is_cancelled()
+        self.ready_generation().is_some()
     }
     async fn connect(
         &self,
@@ -245,9 +263,7 @@ impl TcpDialer for ProxyDialer {
         cancel: &CancellationToken,
         class: FlowClass,
     ) -> Result<TcpStream, DialError> {
-        if !self.admitted.load(Ordering::Acquire) {
-            return Err(DialError::Closed);
-        }
+        let generation = self.ready_generation().ok_or(DialError::Closed)?;
         let (pending, active) = match class {
             FlowClass::Dns => (&self.dns_pending, &self.dns_active),
             FlowClass::Business | FlowClass::UdpControl | FlowClass::TunnelCarrier => {
@@ -266,7 +282,6 @@ impl TcpDialer for ProxyDialer {
             .budget
             .reserve_admission(crate::l4::Limits::platform().relay * 2)
             .ok_or(DialError::Budget)?;
-        let generation = self.network.control_generation();
         let result = tokio::select! {
             biased;
             _ = cancel.cancelled() => return Err(DialError::Cancelled),

@@ -109,8 +109,9 @@ void main() {
 
         final details = find.widgetWithText(
           ExpansionTile,
-          app.strings.get('gate_fetch_error'),
+          app.strings.get('gate_error_details'),
         );
+        expect(find.text(app.strings.get('gate_fetch_error')), findsNothing);
         await tester.ensureVisible(details);
         await tester.pumpAndSettle();
         expect(tester.getSize(details).height, lessThan(160));

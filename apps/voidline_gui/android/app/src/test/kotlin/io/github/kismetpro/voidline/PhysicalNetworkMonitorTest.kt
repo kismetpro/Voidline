@@ -12,6 +12,17 @@ import java.util.concurrent.atomic.AtomicReference
 
 class PhysicalNetworkMonitorTest {
     @Test
+    fun longUnderlyingAnswersKeepBothFamiliesAndDeduplicateBeforeCounting() {
+        val ipv4 = (1..40).map { InetAddress.getByName("162.159.193.$it") }
+        val ipv6 = (1..40).map { InetAddress.getByName("2606:4700:103::$it") }
+        for ((first, second) in listOf(ipv4 to ipv6, ipv6 to ipv4)) {
+            val answers = first + first + second + second
+            val expected = (first.take(32) + second.take(32)).map { it.hostAddress }
+            assertEquals(expected, underlyingHostAddresses(answers.toTypedArray()).toList())
+        }
+    }
+
+    @Test
     fun regionalPresetRequiresBothAnIpv6DefaultRouteAndAnAddress() {
         val addresses = listOf(InetAddress.getByName("2001:db8::1"))
         assertFalse(usableRegionIpv6(FAMILY_IPV4 or FAMILY_IPV6, null))

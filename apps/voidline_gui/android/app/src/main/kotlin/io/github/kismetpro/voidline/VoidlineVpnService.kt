@@ -74,6 +74,7 @@ class VoidlineVpnService : VpnService() {
         private val settingsRequestMessages =
             setOf(MSG_SCENARIOS, MSG_ENDPOINT_SUBSCRIPTIONS, MSG_SAVE_SETTINGS, MSG_GET_SETTINGS)
         const val MSG_ENDPOINT_SUBSCRIPTION_EVENT = 25
+        const val MSG_TOR_WARMUP = 26
 
         private const val NATIVE_STATUS_INTERVAL_MILLIS = 1_000L
         private const val PHYSICAL_NETWORK_WAIT_MILLIS = 8_000L
@@ -159,6 +160,13 @@ class VoidlineVpnService : VpnService() {
     private val subscriptionExecutor =
         Executors.newCachedThreadPool { task ->
             Thread(task, "voidline-android-sub").apply { isDaemon = true }
+        }
+
+    // A cancellation must follow the start that loads the account secret.
+    // The native worker runs handshakes independently of this command queue.
+    private val probeCommands =
+        Executors.newSingleThreadExecutor { task ->
+            Thread(task, "voidline-probe-commands").apply { isDaemon = true }
         }
     private val handoffDirectory: File by lazy { LargeIpcPayload.directory(this) }
     private val settingsApplication = NetworkSettingsApplicationTracker()
@@ -384,6 +392,14 @@ class VoidlineVpnService : VpnService() {
                         true
                     }
 
+                    MSG_TOR_WARMUP -> {
+                        if (!destroyed && !snapshotState.clearing) {
+                            val enabled = message.data.getBoolean("enabled")
+                            settingsExecutor.execute { updateTorWarmup(enabled) }
+                        }
+                        true
+                    }
+
                     MSG_UPDATE_LOCALE -> {
                         updateLocale(message.data.getString("catalog_id"))
                         true
@@ -450,6 +466,35 @@ class VoidlineVpnService : VpnService() {
         id: String,
         profileJson: String,
     ): ByteArray = loadWarpSecret(id, profileJson, readOnly = true) ?: ByteArray(0)
+
+    private val torLock = Any()
+
+    private fun updateTorWarmup(enabled: Boolean) {
+        if (!enabled) {
+            NativeEngine.stopTorWarmup()
+            return
+        }
+        val started =
+            runCatching {
+                val profile =
+                    CurrentAccountProfile.read(
+                        requireNotNull(
+                            NativeEngine.applyProfileCommand(settingsPath, """{"command":"list_profiles"}"""),
+                        ),
+                    ) ?: return@runCatching false
+                val secret =
+                    loadWarpSecret(JSONObject(profile).getString("id"), profile, readOnly = true)
+                        ?: return@runCatching false
+                try {
+                    synchronized(torLock) {
+                        !destroyed && !snapshotState.clearing && NativeEngine.startTorWarmup(profile, secret, this)
+                    }
+                } finally {
+                    secret.fill(0)
+                }
+            }.getOrDefault(false)
+        if (!started && !destroyed) NativeEngine.stopTorWarmup()
+    }
 
     private fun vpnGateCommand(request: Message) {
         settingsExecutor.execute {
@@ -717,6 +762,7 @@ class VoidlineVpnService : VpnService() {
             recordLog(AndroidLogStore.Event.SERVICE_DESTROYED, phase = snapshotState.phase)
         }
         destroyed = true
+        synchronized(torLock) { NativeEngine.stopTorWarmup(wait = false) }
         subscriptionRefreshTask?.cancel(false)
         accountHandoff.disconnect()
         networkMonitor.cancelScheduledSelection()
@@ -738,6 +784,7 @@ class VoidlineVpnService : VpnService() {
         // NativeEngine.cancel() above already cancelled in-flight downloads
         // and probes; no new subscription work may start on this service.
         subscriptionExecutor.shutdownNow()
+        probeCommands.shutdownNow()
         statusExecutor.shutdownNow()
         networkMonitor.unregister(getSystemService(ConnectivityManager::class.java))
         super.onDestroy()
@@ -2320,6 +2367,7 @@ class VoidlineVpnService : VpnService() {
                     settingsExecutor.execute {
                         val reset =
                             runCatching {
+                                NativeEngine.stopTorWarmup()
                                 requireNotNull(NativeEngine.networkSettings(settingsPath, "{\"command\":\"reset\"}"))
                             }
                         mainHandler.post resetDone@{
@@ -2993,7 +3041,12 @@ class VoidlineVpnService : VpnService() {
             return
         }
         val token = if (mutatingEndpoint && available) settingsApplication.begin(generation) else null
-        val executor = if (mutatingEndpoint) settingsExecutor else subscriptionExecutor
+        val executor =
+            when {
+                mutatingEndpoint -> settingsExecutor
+                action == "start_probe" || action == "cancel_probe" -> probeCommands
+                else -> subscriptionExecutor
+            }
         executor.execute {
             var secret = ByteArray(0)
             val outcome =
@@ -3031,6 +3084,8 @@ class VoidlineVpnService : VpnService() {
                         }
                         secret = loadWarpSecret(activeId, activeProfile.toString(), readOnly = true)
                             ?: error("WARP_IDENTITY_REQUIRED")
+                        if (!isCurrent(generation) || snapshotState.clearing) error("SUBSCRIPTION_CANCELLED")
+                        envelope.put("probe_account_id", activeId)
                     }
                     JSONObject(
                         requireNotNull(
@@ -3578,6 +3633,20 @@ class VoidlineVpnService : VpnService() {
     @Keep
     fun getUnderlyingRecoverySnapshot(): LongArray = networkMonitor.recoverySnapshot()
 
+    // This worker can outlive a VPN generation. Check protection on every
+    // socket, including reconnects after a physical network change.
+    @Keep
+    fun bindTorSocketToUnderlyingGeneration(
+        descriptor: Int,
+        expectedGeneration: Long,
+        @Suppress("UNUSED_PARAMETER") unused: Boolean,
+    ): Int {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && isLockdownEnabled) {
+            return UnderlyingSocketBindingResult.REJECTED
+        }
+        return bindSocketToUnderlyingGeneration(descriptor, expectedGeneration, tunnel.get() != null)
+    }
+
     @Keep
     fun bindSocketToUnderlyingGeneration(
         descriptor: Int,
@@ -3610,12 +3679,7 @@ class VoidlineVpnService : VpnService() {
     @Keep
     fun resolveUnderlyingHost(host: String): Array<String> {
         val network = networkMonitor.underlyingNetwork() ?: return emptyArray()
-        return network
-            .getAllByName(host)
-            .mapNotNull { address -> address.hostAddress?.substringBefore('%') }
-            .distinct()
-            .take(16)
-            .toTypedArray()
+        return underlyingHostAddresses(network.getAllByName(host))
     }
 
     @Keep

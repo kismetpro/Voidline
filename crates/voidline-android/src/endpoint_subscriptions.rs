@@ -9,7 +9,6 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use tokio::sync::Semaphore;
 use tokio::task::JoinSet;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
@@ -33,10 +32,8 @@ use voidline_transport::{
 const FETCH_TOTAL_TIMEOUT: Duration = Duration::from_secs(15);
 const MAX_FETCH_REDIRECTS: usize = 3;
 const PROBE_CONCURRENCY: usize = 4;
-const PROBE_TARGET_TIMEOUT: Duration = Duration::from_millis(3500);
 pub(crate) const MAX_REQUEST_BYTES: usize = 256 * 1024;
 
-#[derive(Clone)]
 struct ActiveProbeSession {
     probe_id: Uuid,
     subscription_id: Uuid,
@@ -53,28 +50,31 @@ struct ProbeEndpointResult {
     protocol: Option<&'static str>,
 }
 
-/// In-flight downloads keyed by subscription. Each registration carries a
-/// ticket so a finishing download retires only its own token.
+/// Downloads and probes must register under the same generation that the
+/// service checked before reading the network route and runtime handles.
 #[derive(Default)]
-struct RefreshRegistry {
+struct ActivityRegistry {
     next_ticket: u64,
     generation: u64,
     entries: HashMap<Uuid, (u64, CancellationToken)>,
+    probe: Option<Arc<ActiveProbeSession>>,
 }
 
-static REFRESH_CANCELS: OnceLock<Mutex<RefreshRegistry>> = OnceLock::new();
-static ACTIVE_PROBE: OnceLock<Mutex<Option<ActiveProbeSession>>> = OnceLock::new();
+static ACTIVITY: OnceLock<Mutex<ActivityRegistry>> = OnceLock::new();
+// Only a dedicated worker thread waits here. Stop and network callbacks
+// can always cancel the current batch without waiting for its sockets.
+static PROBE_EXECUTION: Mutex<()> = Mutex::new(());
 static AUTO_REFRESH_RUNNING: AtomicBool = AtomicBool::new(false);
 /// Clear All Data advances this epoch while holding it; downloads commit only
 /// under the same lock for their starting epoch and never recreate the file.
 static STORE_EPOCH: Mutex<u64> = Mutex::new(0);
 
-fn refresh_cancels() -> &'static Mutex<RefreshRegistry> {
-    REFRESH_CANCELS.get_or_init(|| Mutex::new(RefreshRegistry::default()))
+fn activity() -> &'static Mutex<ActivityRegistry> {
+    ACTIVITY.get_or_init(|| Mutex::new(ActivityRegistry::default()))
 }
 
 pub(crate) fn download_generation() -> u64 {
-    refresh_cancels()
+    activity()
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
         .generation
@@ -82,7 +82,7 @@ pub(crate) fn download_generation() -> u64 {
 
 fn register_refresh(id: Uuid, generation: u64) -> (u64, CancellationToken) {
     let token = CancellationToken::new();
-    let Ok(mut registry) = refresh_cancels().lock() else {
+    let Ok(mut registry) = activity().lock() else {
         // An unusable registry cannot be cancelled; refuse to start.
         token.cancel();
         return (0, token);
@@ -100,7 +100,7 @@ fn register_refresh(id: Uuid, generation: u64) -> (u64, CancellationToken) {
 }
 
 fn finish_refresh(id: Uuid, ticket: u64) {
-    if let Ok(mut registry) = refresh_cancels().lock()
+    if let Ok(mut registry) = activity().lock()
         && registry
             .entries
             .get(&id)
@@ -111,7 +111,7 @@ fn finish_refresh(id: Uuid, ticket: u64) {
 }
 
 fn cancel_refresh(id: Uuid) {
-    if let Ok(mut registry) = refresh_cancels().lock()
+    if let Ok(mut registry) = activity().lock()
         && let Some((_, token)) = registry.entries.remove(&id)
     {
         token.cancel();
@@ -140,8 +140,59 @@ fn commit_for_epoch<T>(
     result
 }
 
-fn active_probe_slot() -> &'static Mutex<Option<ActiveProbeSession>> {
-    ACTIVE_PROBE.get_or_init(|| Mutex::new(None))
+struct ProbeRegistration {
+    session: Arc<ActiveProbeSession>,
+    _in_flight: InFlightActivity,
+}
+
+impl ProbeRegistration {
+    fn register(
+        generation: u64,
+        probe_id: Uuid,
+        subscription_id: Uuid,
+    ) -> Result<Self, SubscriptionError> {
+        let mut registry = activity()
+            .lock()
+            .map_err(|_| SubscriptionError::ProtectedPathUnavailable)?;
+        if registry.generation != generation {
+            return Err(SubscriptionError::Cancelled);
+        }
+        let session = Arc::new(ActiveProbeSession {
+            probe_id,
+            subscription_id,
+            cancel: CancellationToken::new(),
+        });
+        if let Some(previous) = registry.probe.replace(session.clone()) {
+            previous.cancel.cancel();
+        }
+        // Count the batch before unlocking, even if its thread hasn't started.
+        Ok(Self {
+            session,
+            _in_flight: InFlightActivity::begin(),
+        })
+    }
+}
+
+impl Drop for ProbeRegistration {
+    fn drop(&mut self) {
+        if let Ok(mut registry) = activity().lock()
+            && registry
+                .probe
+                .as_ref()
+                .is_some_and(|current| Arc::ptr_eq(current, &self.session))
+        {
+            registry.probe = None;
+        }
+    }
+}
+
+fn cancel_probe(matches: impl FnOnce(&ActiveProbeSession) -> bool) {
+    if let Ok(registry) = activity().lock()
+        && let Some(session) = registry.probe.as_ref()
+        && matches(session)
+    {
+        session.cancel.cancel();
+    }
 }
 
 fn unix_ms_now() -> u64 {
@@ -176,23 +227,25 @@ fn hold_download_globals() -> std::sync::RwLockWriteGuard<'static, ()> {
 pub(crate) fn signal_cancel() {
     #[cfg(test)]
     let _shared = share_download_globals();
-    if let Ok(mut registry) = refresh_cancels().lock() {
+    cancel_activity();
+}
+
+fn cancel_activity() {
+    if let Ok(mut registry) = activity().lock() {
         registry.generation = registry.generation.wrapping_add(1);
         for (_, token) in registry.entries.values() {
             token.cancel();
         }
-    }
-    if let Ok(slot) = active_probe_slot().lock()
-        && let Some(probe) = slot.as_ref()
-    {
-        probe.cancel.cancel();
+        if let Some(probe) = registry.probe.as_ref() {
+            probe.cancel.cancel();
+        }
     }
 }
 
 pub(crate) fn cancel_all_and_clear(dir: &Path) -> Result<(), String> {
     signal_cancel();
-    // Join cancelled downloads first; their commits are also epoch-checked.
-    join_in_flight_downloads();
+    // Join cancelled probes and downloads before removing their catalogue.
+    join_in_flight_activity();
     #[cfg(test)]
     let _shared = share_download_globals();
     let mut epoch = STORE_EPOCH
@@ -278,6 +331,8 @@ pub(crate) fn validate_scenario_subscription_at(
 #[serde(deny_unknown_fields)]
 struct Envelope {
     request: Value,
+    #[serde(default)]
+    probe_account_id: Option<Uuid>,
     #[serde(default)]
     phase: String,
     #[serde(default)]
@@ -368,16 +423,20 @@ fn build_list(
     let catalog = EndpointSubscriptionStore::in_directory(dir)
         .load_or_default()
         .map_err(|_| SubscriptionError::StorageUnavailable.code().to_owned())?;
-    let refreshing_ids = refresh_cancels()
+    let (refreshing_ids, active_probe) = activity()
         .lock()
-        .map(|registry| registry.entries.keys().copied().collect())
-        .unwrap_or_default();
-    let active_probe = active_probe_slot().lock().ok().and_then(|slot| {
-        slot.as_ref().map(|p| ActiveProbeInfo {
-            probe_id: p.probe_id,
-            subscription_id: p.subscription_id,
+        .map(|registry| {
+            let probe = registry
+                .probe
+                .as_ref()
+                .filter(|p| !p.cancel.is_cancelled())
+                .map(|p| ActiveProbeInfo {
+                    probe_id: p.probe_id,
+                    subscription_id: p.subscription_id,
+                });
+            (registry.entries.keys().copied().collect(), probe)
         })
-    });
+        .unwrap_or_default();
     let response = catalog
         .into_list(
             selection,
@@ -397,16 +456,15 @@ fn build_list(
     })
 }
 
-/// Downloads in flight. Clear All Data cancels them and waits here before
-/// removing the catalogue (the store epoch also rejects any late commit).
-static IN_FLIGHT_DOWNLOADS: (Mutex<usize>, std::sync::Condvar) =
+/// Includes retiring probes even after another batch owns the visible slot.
+static IN_FLIGHT_ACTIVITY: (Mutex<usize>, std::sync::Condvar) =
     (Mutex::new(0), std::sync::Condvar::new());
 
-struct InFlightDownload;
+struct InFlightActivity;
 
-impl InFlightDownload {
+impl InFlightActivity {
     fn begin() -> Self {
-        *IN_FLIGHT_DOWNLOADS
+        *IN_FLIGHT_ACTIVITY
             .0
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner) += 1;
@@ -414,28 +472,26 @@ impl InFlightDownload {
     }
 }
 
-impl Drop for InFlightDownload {
+impl Drop for InFlightActivity {
     fn drop(&mut self) {
-        let mut count = IN_FLIGHT_DOWNLOADS
+        let mut count = IN_FLIGHT_ACTIVITY
             .0
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         *count = count.saturating_sub(1);
-        IN_FLIGHT_DOWNLOADS.1.notify_all();
+        IN_FLIGHT_ACTIVITY.1.notify_all();
     }
 }
 
-/// Join barrier: waits until every in-flight download has returned. Each
-/// download ends within `FETCH_TOTAL_TIMEOUT` and sooner once cancelled, and
-/// [`block_on_download`] never waits for an abandoned DNS lookup, so the wait
-/// always completes.
-pub(crate) fn join_in_flight_downloads() {
-    let guard = IN_FLIGHT_DOWNLOADS
+/// Stop and Clear All Data wait for the socket owners, including batches
+/// still waiting to run. Abandoned blocking DNS lookups cannot hold the join.
+pub(crate) fn join_in_flight_activity() {
+    let guard = IN_FLIGHT_ACTIVITY
         .0
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     drop(
-        IN_FLIGHT_DOWNLOADS
+        IN_FLIGHT_ACTIVITY
             .1
             .wait_while(guard, |count| *count > 0)
             .unwrap_or_else(std::sync::PoisonError::into_inner),
@@ -443,8 +499,8 @@ pub(crate) fn join_in_flight_downloads() {
 }
 
 #[cfg(test)]
-fn in_flight_downloads() -> usize {
-    *IN_FLIGHT_DOWNLOADS
+fn in_flight_activity() -> usize {
+    *IN_FLIGHT_ACTIVITY
         .0
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -480,16 +536,49 @@ fn subscription_download_route<'a>(
     }
 }
 
+fn check_probe_route(
+    envelope: &Envelope,
+    context: &AndroidFetchContext,
+    active_id: Uuid,
+) -> Result<(), SubscriptionError> {
+    if envelope.probe_account_id != Some(active_id) {
+        return Err(SubscriptionError::VerifyAccount);
+    }
+    if envelope.phase != context.download_phase {
+        return Err(SubscriptionError::ProtectedPathUnavailable);
+    }
+    match envelope.phase.as_str() {
+        "disconnected"
+            if envelope.allow_physical
+                && context.allow_physical
+                && context.warp.is_none()
+                && context.runtime_cancel.is_none() =>
+        {
+            Ok(())
+        }
+        "connected" | "degraded"
+            if envelope.available
+                && context
+                    .runtime_cancel
+                    .as_ref()
+                    .is_some_and(|c| !c.is_cancelled()) =>
+        {
+            Ok(())
+        }
+        _ => Err(SubscriptionError::ProtectedPathUnavailable),
+    }
+}
+
 fn fetch_and_parse_sync(
     url: &str,
     cancel: &CancellationToken,
     warp: Option<&InternalNetwork>,
 ) -> Result<ParsedSubscription, SubscriptionError> {
-    let _in_flight = InFlightDownload::begin();
+    let _in_flight = InFlightActivity::begin();
     if cancel.is_cancelled() {
         return Err(SubscriptionError::Cancelled);
     }
-    let bytes = block_on_download(async {
+    let bytes = block_on_subscription(async {
         if let Some(warp) = warp {
             warp.get_https_bounded(
                 url,
@@ -519,13 +608,15 @@ fn fetch_and_parse_sync(
     Ok(parsed)
 }
 
-/// Runs one download on its own current-thread runtime and shuts that runtime
-/// down without waiting for its blocking pool. A direct download resolves its
+/// Runs a download or probe batch on its own current-thread runtime and shuts
+/// it down without waiting for its blocking pool. A direct download resolves its
 /// host with `tokio::net::lookup_host`, whose `getaddrinfo` keeps running on
 /// the blocking pool after the lookup times out or is cancelled. Dropping the
 /// runtime would wait for the OS resolver to give up while the download still
 /// counts as in flight, holding Stop and Clear All Data in the join barrier.
-fn block_on_download<F: std::future::Future>(download: F) -> Result<F::Output, SubscriptionError> {
+fn block_on_subscription<F: std::future::Future>(
+    download: F,
+) -> Result<F::Output, SubscriptionError> {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -823,15 +914,7 @@ pub(crate) fn command(
                             sub.name = name;
                             sub.url = url;
                             sub.account_tier = account_tier;
-                            sub.auto_refresh = auto_refresh;
-                            if let Some(parsed) = parsed {
-                                sub.reconcile_endpoints(parsed, now_ms);
-                            } else {
-                                sub.next_refresh_at_unix_ms = auto_refresh
-                                    .interval_ms()
-                                    .map(|interval| now_ms.saturating_add(interval));
-                                sub.revision = Uuid::new_v4();
-                            }
+                            sub.apply_refresh_settings(auto_refresh, parsed, now_ms);
                             Ok(sub.clone())
                         },
                     )
@@ -848,12 +931,6 @@ pub(crate) fn command(
             expected_revision,
         } => {
             cancel_refresh(id);
-            if let Ok(slot) = active_probe_slot().lock()
-                && let Some(session) = slot.as_ref()
-                && session.subscription_id == id
-            {
-                session.cancel.cancel();
-            }
             let epoch = store_epoch();
             let (config, (), cleared_active) = commit_for_epoch(epoch, || {
                 sub_store
@@ -876,6 +953,9 @@ pub(crate) fn command(
                     )
                     .map_err(|err| err.to_string())
             })?;
+            // A probe admitted while we waited for the config lock is now
+            // visible. A failed deletion should leave its probe running.
+            cancel_probe(|session| session.subscription_id == id);
             let mutation = record_subscription_unbind(&config, &envelope, id, cleared_active)?;
             let mut list = build_list(dir, &config, None)?;
             attach_mutation(&mut list, mutation);
@@ -1181,6 +1261,8 @@ pub(crate) fn command(
             let active_id = config
                 .active_profile_id
                 .ok_or_else(|| SubscriptionError::VerifyAccount.code().to_owned())?;
+            check_probe_route(&envelope, &context, active_id)
+                .map_err(|error| error.code().to_owned())?;
             let tier = config
                 .account_tier(active_id)
                 .ok_or_else(|| SubscriptionError::VerifyAccount.code().to_owned())?;
@@ -1233,173 +1315,72 @@ pub(crate) fn command(
             if targets.is_empty() {
                 return Err(SubscriptionError::EndpointNotFound.code().to_owned());
             }
-            if context.runtime_cancel.is_none()
-                && !(envelope.allow_physical && context.allow_physical)
-            {
-                return Err("SUBSCRIPTION_PROBE_UNAVAILABLE".to_owned());
-            }
-
-            let cancel = CancellationToken::new();
-            if let Ok(mut slot) = active_probe_slot().lock()
-                && let Some(prev) = slot.replace(ActiveProbeSession {
-                    probe_id,
-                    subscription_id,
-                    cancel: cancel.clone(),
-                })
-            {
-                prev.cancel.cancel();
-            }
-
+            let registration =
+                ProbeRegistration::register(context.download_generation, probe_id, subscription_id)
+                    .map_err(|error| error.code().to_owned())?;
             let total = targets.len();
             let protector = context.protector;
             let runtime_cancel = context.runtime_cancel.unwrap_or_default();
             let emitter = context.on_probe_progress;
-            let transport = profile.transport;
-            let data_plane = profile.data_plane;
-            let ip_policy = profile.ip_policy;
-            let default_port = profile.endpoint.port;
+            let profile = Arc::new(profile);
 
-            let spawned = std::thread::Builder::new()
+            std::thread::Builder::new()
                 .name("voidline-android-sub-probe".to_owned())
                 .spawn(move || {
-                    let Ok(runtime) = tokio::runtime::Builder::new_multi_thread()
-                        .worker_threads(2)
-                        .enable_all()
-                        .build()
-                    else {
+                    let _execution = PROBE_EXECUTION
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner);
+                    let cancel = &registration.session.cancel;
+                    let publish = |state, results: &[ProbeEndpointResult]| {
                         if let Some(emit) = emitter.as_ref() {
                             emit_probe_progress(
                                 emit.as_ref(),
                                 probe_id,
                                 subscription_id,
                                 ProbeProgressUpdate {
-                                    state: "failed",
+                                    state,
                                     total,
-                                    error_code: Some("SUBSCRIPTION_PROBE_UNAVAILABLE"),
-                                    results: &[],
+                                    error_code: (state == "failed")
+                                        .then_some("SUBSCRIPTION_PROBE_UNAVAILABLE"),
+                                    results,
                                 },
                             );
                         }
-                        if let Ok(mut slot) = active_probe_slot().lock()
-                            && slot.as_ref().is_some_and(|s| s.probe_id == probe_id)
-                        {
-                            *slot = None;
-                        }
-                        return;
                     };
-                    runtime.block_on(async move {
-                        let mut join_set = JoinSet::new();
-                        let sem = Arc::new(Semaphore::new(PROBE_CONCURRENCY));
-                        let mut results = Vec::with_capacity(total);
-                        let mut final_state = "completed";
-                        for ep in targets {
-                            let sem = Arc::clone(&sem);
-                            let sni = sni.clone();
-                            let identity = identity.clone();
-                            let protector = Arc::clone(&protector);
-                            let cancel = cancel.clone();
-                            let runtime_cancel = runtime_cancel.clone();
-                            let port = ep.effective_port(default_port);
-                            join_set.spawn(async move {
-                                let _permit = sem.acquire_owned().await.ok();
-                                if cancel.is_cancelled() || runtime_cancel.is_cancelled() {
-                                    return probe_outcome_to_result(
-                                        ep.id,
-                                        SubscriptionProbeOutcome::Cancelled,
-                                    );
-                                }
-                                let child_cancel = CancellationToken::new();
-                                let outcome = tokio::select! {
-                                    biased;
-                                    _ = cancel.cancelled() => {
-                                        child_cancel.cancel();
-                                        SubscriptionProbeOutcome::Cancelled
-                                    }
-                                    _ = runtime_cancel.cancelled() => {
-                                        child_cancel.cancel();
-                                        SubscriptionProbeOutcome::Cancelled
-                                    }
-                                    out = probe_subscription_endpoint(
-                                        &ep.host,
-                                        port,
-                                        &sni,
-                                        transport,
-                                        data_plane,
-                                        ip_policy,
-                                        &identity,
-                                        protector,
-                                        child_cancel.clone(),
-                                        PROBE_TARGET_TIMEOUT,
-                                    ) => out,
-                                };
-                                probe_outcome_to_result(ep.id, outcome)
-                            });
-                        }
-                        while let Some(joined) = join_set.join_next().await {
-                            if let Ok(item) = joined {
-                                if item.status == "cancelled" {
-                                    final_state = "cancelled";
-                                }
-                                results.push(item);
-                                if let Some(emit) = emitter.as_ref() {
-                                    emit_probe_progress(
-                                        emit.as_ref(),
-                                        probe_id,
-                                        subscription_id,
-                                        ProbeProgressUpdate {
-                                            state: "running",
-                                            total,
-                                            error_code: None,
-                                            results: &results,
-                                        },
-                                    );
-                                }
-                            }
-                        }
-                        if cancel.is_cancelled() || runtime_cancel.is_cancelled() {
-                            final_state = "cancelled";
-                        }
-                        if let Some(emit) = emitter.as_ref() {
-                            emit_probe_progress(
-                                emit.as_ref(),
-                                probe_id,
-                                subscription_id,
-                                ProbeProgressUpdate {
-                                    state: final_state,
-                                    total,
-                                    error_code: None,
-                                    results: &results,
-                                },
-                            );
-                        }
-                        if let Ok(mut slot) = active_probe_slot().lock()
-                            && slot.as_ref().is_some_and(|s| s.probe_id == probe_id)
-                        {
-                            *slot = None;
+                    let probes = targets.into_iter().map(|ep| {
+                        let profile = profile.clone();
+                        let sni = sni.clone();
+                        let identity = identity.clone();
+                        let protector = protector.clone();
+                        let child = cancel.child_token();
+                        async move {
+                            let outcome = probe_subscription_endpoint(
+                                &ep, &profile, &sni, &identity, protector, child,
+                            )
+                            .await;
+                            probe_outcome_to_result(ep.id, outcome)
                         }
                     });
-                });
-            if spawned.is_err() {
-                // No task owns this session; never leave it reported as running.
-                if let Ok(mut slot) = active_probe_slot().lock()
-                    && slot.as_ref().is_some_and(|s| s.probe_id == probe_id)
-                {
-                    *slot = None;
-                }
-                return Err("SUBSCRIPTION_PROBE_UNAVAILABLE".to_owned());
-            }
+                    let mut results = Vec::with_capacity(total);
+                    let state = block_on_subscription(collect_probe_results(
+                        probes,
+                        cancel,
+                        &runtime_cancel,
+                        &mut results,
+                        |items| publish("running", items),
+                    ))
+                    .unwrap_or("failed");
+                    publish(state, &results);
+                    drop(registration);
+                })
+                .map_err(|_| "SUBSCRIPTION_PROBE_UNAVAILABLE".to_owned())?;
 
             let mut list = build_list(dir, &config, None)?;
             list.probe_id = Some(probe_id);
             list
         }
         EndpointSubscriptionCommand::CancelProbe { probe_id } => {
-            if let Ok(slot) = active_probe_slot().lock()
-                && let Some(session) = slot.as_ref()
-                && session.probe_id == probe_id
-            {
-                session.cancel.cancel();
-            }
+            cancel_probe(|session| session.probe_id == probe_id);
             let _lock = config_store
                 .lock_exclusive()
                 .map_err(|_| SubscriptionError::StorageUnavailable.code().to_owned())?;
@@ -1465,6 +1446,48 @@ fn record_subscription_unbind(
     Ok(Some((target, settings_json)))
 }
 
+// Keep only the running handshakes in the task set. On cancellation, close
+// these sockets once instead of publishing a growing result for every
+// unstarted endpoint while the next connection is waiting for cleanup.
+async fn collect_probe_results(
+    mut probes: impl Iterator<Item = impl Future<Output = ProbeEndpointResult> + Send + 'static>,
+    cancel: &CancellationToken,
+    runtime_cancel: &CancellationToken,
+    results: &mut Vec<ProbeEndpointResult>,
+    mut progress: impl FnMut(&[ProbeEndpointResult]),
+) -> &'static str {
+    let mut running = JoinSet::new();
+    loop {
+        if cancel.is_cancelled() || runtime_cancel.is_cancelled() {
+            break;
+        }
+        while running.len() < PROBE_CONCURRENCY {
+            let Some(probe) = probes.next() else { break };
+            running.spawn(probe);
+        }
+        let joined = tokio::select! {
+            biased;
+            _ = cancel.cancelled() => break,
+            _ = runtime_cancel.cancelled() => break,
+            result = running.join_next() => result,
+        };
+        match joined {
+            Some(Ok(item)) if item.status != "cancelled" => {
+                results.push(item);
+                progress(results);
+            }
+            Some(Err(_)) => {
+                running.shutdown().await;
+                return "failed";
+            }
+            None => return "completed",
+            Some(Ok(_)) => break,
+        }
+    }
+    running.shutdown().await;
+    "cancelled"
+}
+
 fn probe_outcome_to_result(
     endpoint_id: String,
     outcome: SubscriptionProbeOutcome,
@@ -1506,12 +1529,14 @@ fn probe_outcome_to_result(
             rtt_ms: None,
             protocol: None,
         },
-        SubscriptionProbeOutcome::Failed => ProbeEndpointResult {
-            endpoint_id,
-            status: "failed",
-            rtt_ms: None,
-            protocol: None,
-        },
+        SubscriptionProbeOutcome::Failed | SubscriptionProbeOutcome::Rejected => {
+            ProbeEndpointResult {
+                endpoint_id,
+                status: "failed",
+                rtt_ms: None,
+                protocol: None,
+            }
+        }
     }
 }
 
@@ -1586,6 +1611,129 @@ mod tests {
     use voidline_core::endpoint_subscriptions::SubscriptionRefreshInterval;
 
     #[test]
+    fn probe_requires_the_same_account_and_a_live_route() {
+        let account = Uuid::new_v4();
+        let mut envelope: Envelope = serde_json::from_value(json!({
+            "request": {"action": "start_probe"},
+            "probe_account_id": account,
+            "phase": "disconnected",
+            "allow_physical": true,
+        }))
+        .unwrap();
+        let mut context = AndroidFetchContext {
+            allow_physical: true,
+            download_phase: "disconnected".into(),
+            ..Default::default()
+        };
+        assert!(check_probe_route(&envelope, &context, account).is_ok());
+        assert_eq!(
+            check_probe_route(&envelope, &context, Uuid::new_v4()),
+            Err(SubscriptionError::VerifyAccount)
+        );
+        context.download_phase = "error".into();
+        assert!(check_probe_route(&envelope, &context, account).is_err());
+        envelope.phase = "error".into();
+        assert!(check_probe_route(&envelope, &context, account).is_err());
+        let cancel = CancellationToken::new();
+        context.runtime_cancel = Some(cancel.clone());
+        context.allow_physical = false;
+        for phase in ["connected", "degraded"] {
+            context.download_phase = phase.into();
+            envelope.phase = phase.into();
+            envelope.available = false;
+            assert!(check_probe_route(&envelope, &context, account).is_err());
+            envelope.available = true;
+            assert!(check_probe_route(&envelope, &context, account).is_ok());
+        }
+        cancel.cancel();
+        assert!(check_probe_route(&envelope, &context, account).is_err());
+    }
+
+    #[test]
+    fn stop_counts_retiring_probes_and_rejects_late_registration() {
+        let _globals = hold_download_globals();
+        let generation = download_generation();
+        let id = Uuid::new_v4();
+        let sub = Uuid::new_v4();
+        let first = ProbeRegistration::register(generation, id, sub).unwrap();
+        let second = ProbeRegistration::register(generation, id, sub).unwrap();
+        assert_eq!(in_flight_activity(), 2);
+        assert!(first.session.cancel.is_cancelled());
+        drop(first);
+        assert_eq!(in_flight_activity(), 1);
+        assert!(!second.session.cancel.is_cancelled());
+        cancel_activity();
+        assert!(second.session.cancel.is_cancelled());
+        let current = ProbeRegistration::register(download_generation(), id, sub).unwrap();
+        assert!(matches!(
+            ProbeRegistration::register(generation, id, sub),
+            Err(SubscriptionError::Cancelled)
+        ));
+        drop(second);
+        assert!(!current.session.cancel.is_cancelled());
+        cancel_probe(|session| session.subscription_id == sub);
+        assert!(current.session.cancel.is_cancelled());
+        drop(current);
+        assert_eq!(in_flight_activity(), 0);
+        assert!(activity().lock().unwrap().probe.is_none());
+    }
+
+    #[tokio::test]
+    async fn cancellation_drains_only_started_probes_without_publishing_the_queue() {
+        for stop in [false, true] {
+            let user = CancellationToken::new();
+            let runtime = CancellationToken::new();
+            let trigger = if stop { &runtime } else { &user };
+            let sockets = Arc::new(());
+            let mut started = 0;
+            let probes = (0..MAX_SUBSCRIPTION_PROBE_TARGETS).map(|_| {
+                started += 1;
+                let socket = sockets.clone();
+                let trigger = trigger.clone();
+                async move {
+                    let _socket = socket;
+                    trigger.cancel();
+                    std::future::pending::<ProbeEndpointResult>().await
+                }
+            });
+            let state = collect_probe_results(probes, &user, &runtime, &mut Vec::new(), |_| {
+                panic!("cancelled probes must not publish running progress")
+            })
+            .await;
+            assert_eq!(state, "cancelled");
+            assert_eq!(started, PROBE_CONCURRENCY);
+            assert_eq!(Arc::strong_count(&sockets), 1);
+        }
+    }
+
+    #[tokio::test]
+    async fn probe_completion_requires_all_results() {
+        for fail in [false, true] {
+            let total = PROBE_CONCURRENCY + 1;
+            let probes = (0..total).map(|i| async move {
+                assert!(!fail || i + 1 != total, "simulated worker failure");
+                probe_outcome_to_result(i.to_string(), SubscriptionProbeOutcome::TimedOut)
+            });
+            let mut results = Vec::new();
+            let state = collect_probe_results(
+                probes,
+                &CancellationToken::new(),
+                &CancellationToken::new(),
+                &mut results,
+                |_| {},
+            )
+            .await;
+            if fail {
+                assert_eq!(state, "failed");
+                assert!(results.len() < total);
+            } else {
+                assert_eq!(state, "completed");
+                assert_eq!(results.len(), total);
+            }
+        }
+    }
+
+    #[test]
     fn retrying_an_unbind_applies_the_saved_fallback_to_the_same_session() {
         let _test = crate::network_settings::TEST_STATE.lock().unwrap();
         let dir = tempfile::tempdir().unwrap();
@@ -1641,9 +1789,9 @@ mod tests {
         let (second, second_token) = register_refresh(id, generation);
         assert!(first_token.is_cancelled());
         finish_refresh(id, first);
-        assert!(refresh_cancels().lock().unwrap().entries.contains_key(&id));
+        assert!(activity().lock().unwrap().entries.contains_key(&id));
         finish_refresh(id, second);
-        assert!(!refresh_cancels().lock().unwrap().entries.contains_key(&id));
+        assert!(!activity().lock().unwrap().entries.contains_key(&id));
         assert!(!second_token.is_cancelled());
     }
 
@@ -1661,7 +1809,7 @@ mod tests {
                 let started = std::sync::mpsc::channel::<()>();
                 let returned = std::sync::Arc::clone(&returned);
                 let handle = std::thread::spawn(move || {
-                    let _in_flight = InFlightDownload::begin();
+                    let _in_flight = InFlightActivity::begin();
                     let _ = started.0.send(());
                     std::thread::sleep(Duration::from_millis(millis));
                     returned.fetch_add(1, Ordering::SeqCst);
@@ -1671,9 +1819,9 @@ mod tests {
             })
             .collect();
         let began = std::time::Instant::now();
-        join_in_flight_downloads();
+        join_in_flight_activity();
         assert_eq!(returned.load(Ordering::SeqCst), 3);
-        assert_eq!(in_flight_downloads(), 0);
+        assert_eq!(in_flight_activity(), 0);
         // The join returned only after the slowest download finished.
         assert!(began.elapsed() >= Duration::from_millis(150));
         for download in downloads {
@@ -1685,12 +1833,12 @@ mod tests {
     fn clearing_joins_downloads_that_are_still_returning() {
         let _globals = hold_download_globals();
         let download = std::thread::spawn(|| {
-            let _in_flight = InFlightDownload::begin();
+            let _in_flight = InFlightActivity::begin();
             std::thread::sleep(Duration::from_millis(150));
         });
         std::thread::sleep(Duration::from_millis(20));
-        join_in_flight_downloads();
-        assert_eq!(in_flight_downloads(), 0);
+        join_in_flight_activity();
+        assert_eq!(in_flight_activity(), 0);
         download.join().unwrap();
     }
 
@@ -1701,7 +1849,7 @@ mod tests {
         // bounded wait keeps a regression from hanging the test forever.
         let (release, resolver) = std::sync::mpsc::channel::<()>();
         let began = std::time::Instant::now();
-        let timed_out = block_on_download(async move {
+        let timed_out = block_on_subscription(async move {
             let lookup = tokio::task::spawn_blocking(move || {
                 let _ = resolver.recv_timeout(Duration::from_secs(10));
             });

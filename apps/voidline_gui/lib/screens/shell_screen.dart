@@ -431,6 +431,7 @@ class _ShellScreenState extends State<ShellScreen> {
                     bool tunnelOutputSupported,
                     bool networkQualitySupported,
                     bool updateChecksEnabled,
+                    bool? torWarmup,
                     UpdateCheckResult? updateResult,
                     UpdateOperationPhase updatePhase,
                     int updateDownloadedBytes,
@@ -464,6 +465,9 @@ class _ShellScreenState extends State<ShellScreen> {
                     networkQualitySupported:
                         controller.engineCapabilities?.networkQuality ?? false,
                     updateChecksEnabled: controller.updateChecksEnabled,
+                    torWarmup: controller.engineCapabilities?.chainTor == true
+                        ? controller.torWarmupEnabled
+                        : null,
                     updateResult: controller.updateResult,
                     updatePhase: controller.updatePhase,
                     updateDownloadedBytes: controller.updateDownloadedBytes,

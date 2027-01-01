@@ -279,6 +279,22 @@ private fun dnsServerKey(address: InetAddress): String =
         else -> "${address.hostAddress}|0"
     }
 
+// Keep Android's order until the native resolver applies the profile's IP
+// policy. Each family has room for 16 endpoints plus both DNS exclusion lists.
+internal fun underlyingHostAddresses(answers: Array<InetAddress>): Array<String> {
+    val result = linkedSetOf<String>()
+    var ipv4 = 0
+    var ipv6 = 0
+    for (address in answers) {
+        val v6 = address is Inet6Address
+        if ((if (v6) ipv6 else ipv4) >= 32) continue
+        val host = address.hostAddress?.substringBefore('%') ?: continue
+        if (!result.add(host)) continue
+        if (v6) ipv6++ else ipv4++
+    }
+    return result.toTypedArray()
+}
+
 // Ordinary endpoint discovery can try both families when Android has not
 // reported link properties yet. A Smart preset needs a confirmed IPv6 path.
 internal fun usableRegionIpv6(

@@ -3,11 +3,13 @@
 pub mod country;
 mod download;
 mod favorites;
+mod official;
 mod pool;
 mod probe;
 mod profile;
 mod transfer;
 pub use favorites::{FavoriteMetadata, NodeAction, NodeProgress, NodeRequest};
+pub use official::OFFICIAL_URL;
 pub use pool::{MAX_CONFIG_JSON_BYTES, MAX_INDEX_BYTES, PoolCatalogue, PoolIndex, PoolMetadata};
 pub use probe::{ListSort, VpnProbeResult, VpnProbeStatus};
 #[cfg(test)]
@@ -295,9 +297,12 @@ pub struct CountrySummary {
     pub country_code: Option<String>,
     pub country_name: Option<String>,
     pub server_count: usize,
-    /// Eligible public helpers across all pages, before the dial budget.
+    /// Distinct public IPs with a passing test in the last 24 hours.
     #[serde(default)]
     pub verified_count: usize,
+    /// Distinct supported public IPs available for automatic attempts.
+    #[serde(default)]
+    pub candidate_count: usize,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -433,6 +438,7 @@ impl Catalogue {
                     country_name: server.country_name.clone(),
                     server_count: 0,
                     verified_count: 0,
+                    candidate_count: 0,
                 });
             country.server_count += 1;
         }
@@ -559,11 +565,7 @@ fn validate_server_metadata(server: &WireServer) -> Result<IpAddr, DirectoryErro
     {
         return Err(invalid);
     }
-    let expected_id = format!(
-        "v1:{}",
-        hash(format!("vpngate-node-v1\0{hostname}\0{ip}").as_bytes())
-    );
-    if server.id != expected_id {
+    if server.id != node_id(&hostname, ip) {
         return Err(invalid);
     }
     if server
@@ -586,6 +588,13 @@ fn validate_server_metadata(server: &WireServer) -> Result<IpAddr, DirectoryErro
         return Err(invalid);
     }
     Ok(ip)
+}
+
+fn node_id(hostname: &str, ip: IpAddr) -> String {
+    format!(
+        "v1:{}",
+        hash(format!("vpngate-node-v1\0{hostname}\0{ip}").as_bytes())
+    )
 }
 
 fn server_summary(
@@ -657,7 +666,7 @@ pub(crate) fn clear_catalogue(root: &Path) -> std::io::Result<()> {
     clear_cache_files(&dir, |name| {
         matches!(
             name,
-            "directory.json" | "pool-cache.json" | "favorites.json"
+            "directory.json" | "pool-cache.json" | "official-cache.json" | "favorites.json"
         )
     })
 }
