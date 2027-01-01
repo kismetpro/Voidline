@@ -128,6 +128,7 @@ async fn draining_tun_packets_does_not_postpone_a_reconnect_handover() {
         &mut io,
         &cancel,
         &telemetry,
+        None,
     );
     tokio::pin!(dial);
     assert!(futures::poll!(&mut dial).is_pending());

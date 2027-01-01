@@ -689,6 +689,78 @@ async fn unknown_and_closed_observer_keep_bounded_timed_retries() {
     }
 }
 
+async fn interrupt_ready_handshake(
+    schedule: &mut reconnect::ReconnectSchedule,
+    cancel: &CancellationToken,
+) -> Option<Result<MasqueTunnel, TransportError>> {
+    use crate::h3::regression_tests::{ClosedTestChannel, tunnel_with_closed_channel};
+    use tokio::sync::oneshot;
+
+    let (finish, finished) = oneshot::channel();
+    let (closed, closing) = oneshot::channel();
+    let tunnel = tunnel_with_closed_channel(ClosedTestChannel::All, finished, closed);
+    closing.await.unwrap();
+    let stopped = tunnel.driver_cancellation();
+    let (_sender, mut io) = packets();
+    let scoped = ConnectionTelemetry::default();
+    let dial = reconnect::drive_dial(
+        std::future::ready(Ok(MasqueTunnel::Http3(Box::new(tunnel)))),
+        &scoped,
+        &mut io,
+        cancel,
+        schedule.changed_during_dial(),
+        |tunnel| tunnel,
+    );
+    tokio::pin!(dial);
+    assert!(futures::poll!(&mut dial).is_pending());
+    assert!(scoped.startup_is_cancelled() && stopped.is_cancelled());
+    finish.send(Ok(())).unwrap();
+    dial.await
+}
+
+#[tokio::test]
+async fn reconnect_cleans_up_publication_on_disconnect_handover_and_closed_input() {
+    let profile = subscription_profile();
+    let telemetry = ConnectionTelemetry::default();
+    for ending in 0..3 {
+        let platform = Arc::<PendingSubscription>::default();
+        let network = Network(watch::channel(snapshot(1, Availability::Unknown)).0);
+        let mut schedule = reconnect::ReconnectSchedule::new(&network, IpPolicy::Auto);
+        let (sender, mut io) = packets();
+        let cancel = CancellationToken::new();
+        let dial = connect_while_dropping_packets(
+            &profile,
+            Arc::new(test_identity()),
+            platform.clone(),
+            &mut io,
+            &cancel,
+            &telemetry,
+            Some(&mut schedule),
+        );
+        tokio::pin!(dial);
+        assert!(futures::poll!(&mut dial).is_pending());
+        assert!(platform.0.load(Ordering::SeqCst));
+        match ending {
+            0 => cancel.cancel(),
+            1 => {
+                network.0.send_replace(snapshot(2, Availability::Offline));
+            }
+            _ => drop(sender),
+        }
+        let result = timeout(Duration::from_secs(1), dial).await.unwrap();
+        if ending == 1 {
+            assert!(matches!(
+                result,
+                Some(Err(TransportError::UnderlyingNetworkChanged))
+            ));
+        } else {
+            assert!(result.is_none());
+        }
+        assert!(!platform.0.load(Ordering::SeqCst));
+        assert!(!telemetry.startup_is_cancelled());
+    }
+}
+
 #[tokio::test(start_paused = true)]
 async fn cancellation_wins_over_network_and_ready_connection() {
     let network = Network(watch::channel(snapshot(1, Availability::Offline)).0);
@@ -707,12 +779,29 @@ async fn cancellation_wins_over_network_and_ready_connection() {
         schedule.wait(Duration::ZERO, &mut packets, &cancel).await,
         None
     );
-    assert!(
-        schedule
-            .connect(async { Some(Ok(())) }, &cancel)
-            .await
-            .is_none()
-    );
+    let result = interrupt_ready_handshake(&mut schedule, &cancel).await;
+    assert!(result.is_none());
+}
+
+#[tokio::test]
+async fn handover_does_not_hide_a_terminal_dial_failure() {
+    let (_sender, mut io) = packets();
+    let scoped = ConnectionTelemetry::default();
+    let cancel = CancellationToken::new();
+    let dial = async {
+        scoped.startup_cancelled().await;
+        Err(TransportError::InvalidIdentity)
+    };
+    let result = reconnect::drive_dial(
+        dial,
+        &scoped,
+        &mut io,
+        &cancel,
+        std::future::ready(()),
+        |tunnel| tunnel,
+    )
+    .await;
+    assert!(matches!(result, Some(Err(TransportError::InvalidIdentity))));
 }
 
 #[tokio::test(start_paused = true)]
@@ -786,9 +875,7 @@ async fn generation_change_cancels_an_obsolete_ready_handshake() {
     let mut schedule = reconnect::ReconnectSchedule::new(&network, IpPolicy::Auto);
     network.0.send_replace(snapshot(2, Availability::Offline));
     assert!(matches!(
-        schedule
-            .connect(async { Some(Ok(())) }, &CancellationToken::new())
-            .await,
+        interrupt_ready_handshake(&mut schedule, &CancellationToken::new()).await,
         Some(Err(TransportError::UnderlyingNetworkChanged))
     ));
 }

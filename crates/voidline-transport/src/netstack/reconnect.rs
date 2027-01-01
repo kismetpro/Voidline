@@ -66,6 +66,37 @@ pub(super) async fn while_draining<T>(
     }
 }
 
+/// Keep the dial owned until its candidate tasks and platform grants have
+/// been released. An interrupted caller must also close any late success.
+pub(super) async fn drive_dial<T>(
+    dial: impl Future<Output = Result<T, TransportError>>,
+    scoped: &ConnectionTelemetry,
+    packet_io: &mut PacketIo,
+    cancellation: &CancellationToken,
+    network_changed: impl Future<Output = ()>,
+    into_tunnel: impl FnOnce(T) -> MasqueTunnel,
+) -> Option<Result<T, TransportError>> {
+    tokio::pin!(dial);
+    let mut interrupted = tokio::select! {
+        biased;
+        _ = cancellation.cancelled() => None,
+        _ = network_changed => Some(TransportError::UnderlyingNetworkChanged),
+        result = while_draining(&mut dial, packet_io, cancellation) => match result {
+            Some(result) => return Some(result),
+            None => None,
+        },
+    };
+    scoped.cancel_startup();
+    match dial.await {
+        Ok(late) => crate::endpoint_race::RaceConnection::shutdown(into_tunnel(late)).await,
+        Err(error) if interrupted.is_some() => {
+            crate::endpoint_race::retain_failure(&mut interrupted, error);
+        }
+        Err(_) => {}
+    }
+    interrupted.map(Err)
+}
+
 pub(super) struct ReconnectSchedule {
     network: Option<watch::Receiver<PhysicalNetworkSnapshot>>,
     observed: Option<PhysicalNetworkSnapshot>,
@@ -144,29 +175,11 @@ impl ReconnectSchedule {
         }
     }
 
-    /// Cancel an obsolete handshake even if its success is ready in the same
-    /// poll. A duplicate or stale notification cannot cancel a current attempt.
-    pub(super) async fn connect<F, T>(
-        &mut self,
-        connect: F,
-        cancellation: &CancellationToken,
-    ) -> Option<Result<T, TransportError>>
-    where
-        F: Future<Output = Option<Result<T, TransportError>>>,
-    {
+    /// A duplicate or stale notification cannot cancel a current attempt.
+    pub(super) async fn changed_during_dial(&mut self) {
         let baseline = self.observed;
-        tokio::pin!(connect);
-        loop {
-            tokio::select! {
-                biased;
-                _ = cancellation.cancelled() => return None,
-                _ = self.changed() => {
-                    if self.observed != baseline {
-                        return Some(Err(TransportError::UnderlyingNetworkChanged));
-                    }
-                },
-                result = &mut connect => return result,
-            }
+        while self.observed == baseline {
+            self.changed().await;
         }
     }
 }

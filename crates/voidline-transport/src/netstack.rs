@@ -2959,7 +2959,7 @@ async fn regional_dial(
         .telemetry
         .clone()
         .with_startup_cancellation(context.cancellation.child_token());
-    let mut dial = Box::pin(connect_region_with_refresh(
+    let dial = Box::pin(connect_region_with_refresh(
         profile,
         identity,
         pin_refresher,
@@ -2967,15 +2967,16 @@ async fn regional_dial(
         protector,
         &scoped,
     ));
-    let result =
-        reconnect::while_draining(&mut dial, context.packet_io, context.cancellation).await;
-    if result.is_none() {
-        scoped.cancel_startup();
-        if let Ok((tunnel, ..)) = dial.await {
-            crate::endpoint_race::RaceConnection::shutdown(tunnel).await;
-        }
-    }
-    result
+    // A regional search handles physical handovers within the dial itself.
+    reconnect::drive_dial(
+        dial,
+        &scoped,
+        context.packet_io,
+        context.cancellation,
+        std::future::pending(),
+        |connection| connection.0,
+    )
+    .await
 }
 
 // A round owns its own monotonic budget. Only a different physical network
@@ -3099,19 +3100,26 @@ async fn run_initial_transport_supervisor(
         } else {
             let enrollment = enrollment
                 .get_or_insert_with(|| DialIdentity::new(&context.profile, &context.identity));
+            let scoped = context
+                .telemetry
+                .clone()
+                .with_startup_cancellation(context.telemetry.startup_cancellation().child_token());
             let dial = enrollment.connect(
                 &context.profile,
                 context.protector.clone(),
                 context.pin_refresher.as_ref(),
-                &context.telemetry,
+                &scoped,
                 None,
             );
-            schedule
-                .connect(
-                    reconnect::while_draining(dial, &mut packet_io, &context.cancellation),
-                    &context.cancellation,
-                )
-                .await
+            reconnect::drive_dial(
+                dial,
+                &scoped,
+                &mut packet_io,
+                &context.cancellation,
+                schedule.changed_during_dial(),
+                |connection| connection.0,
+            )
+            .await
         };
         match result {
             Some(Ok(value)) => connected = Some(value),
@@ -3396,19 +3404,16 @@ async fn run_transport_supervisor(
                     } else if mismatch {
                         Some(Err(TransportError::EndpointPinMismatch))
                     } else {
-                        reconnect_schedule
-                            .connect(
-                                connect_while_dropping_packets(
-                                    &profile,
-                                    Arc::clone(&identity),
-                                    Arc::clone(&protector),
-                                    &mut packet_io,
-                                    &cancellation,
-                                    &telemetry,
-                                ),
-                                &cancellation,
-                            )
-                            .await
+                        connect_while_dropping_packets(
+                            &profile,
+                            Arc::clone(&identity),
+                            Arc::clone(&protector),
+                            &mut packet_io,
+                            &cancellation,
+                            &telemetry,
+                            Some(&mut reconnect_schedule),
+                        )
+                        .await
                     };
                     match result {
                         Some(Ok((tunnel, family))) => {
@@ -3577,6 +3582,7 @@ async fn refresh_and_retry_connection(
             context.packet_io,
             context.cancellation,
             context.telemetry,
+            None,
         )
         .await?;
         match result {
@@ -4321,32 +4327,34 @@ async fn connect_while_dropping_packets(
     packet_io: &mut PacketIo,
     cancellation: &CancellationToken,
     telemetry: &ConnectionTelemetry,
+    schedule: Option<&mut reconnect::ReconnectSchedule>,
 ) -> Option<Result<(MasqueTunnel, AddressFamily), TransportError>> {
     let network_generation = protector.network_generation();
     telemetry.reset_attempt();
-    let connect = connect_with_policy(
-        profile,
-        identity.as_ref(),
-        Arc::clone(&protector),
-        telemetry,
-    );
-    tokio::pin!(connect);
+    let scoped = telemetry
+        .clone()
+        .with_startup_cancellation(telemetry.startup_cancellation().child_token());
+    let connect = connect_with_policy(profile, identity.as_ref(), Arc::clone(&protector), &scoped);
     // A busy TUN must not restart the generation watch on every packet.
-    let changed = wait_for_network_change(&protector, network_generation);
-    tokio::pin!(changed);
-    loop {
+    let changed = async {
+        let generation = wait_for_network_change(&protector, network_generation);
+        let Some(schedule) = schedule else {
+            return generation.await;
+        };
         tokio::select! {
-            biased;
-            _ = cancellation.cancelled() => return None,
-            _ = &mut changed => {
-                return Some(Err(TransportError::UnderlyingNetworkChanged));
-            }
-            result = &mut connect => return Some(result),
-            batch = packet_io.receive_outgoing_batch() => {
-                batch?;
-            }
+            _ = generation => {}
+            _ = schedule.changed_during_dial() => {}
         }
-    }
+    };
+    reconnect::drive_dial(
+        connect,
+        &scoped,
+        packet_io,
+        cancellation,
+        changed,
+        |connection| connection.0,
+    )
+    .await
 }
 
 /// An Agent can refuse a retired generation before the local monitor catches
