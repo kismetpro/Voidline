@@ -108,6 +108,21 @@ class CloudTaskTests(unittest.TestCase):
                 self.assertEqual(len(plan["vendored"]), 1)
                 self.assertIn("ts_netstack", plan["vendored"][0])
 
+    def test_windows_checks_follow_both_locks_and_shared_dependencies(self):
+        for path in (
+            dev_plan.UPGRADE_LOCKS["flutter"],
+            dev_plan.UPGRADE_LOCKS["windows"],
+            "apps/voidline_gui/pubspec.yaml",
+            "apps/voidline_gui/native/desktop_plugins.cmake",
+            "third_party/material_expressive-0.10.1/pubspec.yaml",
+            "tool/flutter_windows_engine_manifest.json",
+            ".github/actions/setup-flutter/action.yml",
+        ):
+            with self.subTest(path=path):
+                self.assertTrue((ROOT / path).is_file())
+                self.assertTrue(dev_plan.change_plan([path], batch=True)["windows"])
+        self.assertTrue(dev_plan.change_plan(None, batch=True)["windows"])
+
     def test_windows_engine_upgrade_tracks_candidate_inputs_only_on_batch_push(self):
         for path in (
             "tool/prepare_windows_flutter_upgrade.py",
@@ -551,6 +566,25 @@ class CloudWorkflowTests(unittest.TestCase):
         self.assertIn("persist-credentials: false", job)
         self.assertNotIn("secrets.", job)
 
+    def test_windows_job_compiles_the_packaged_lock_independently_of_goldens(self):
+        workflow = (WORKFLOWS / "dev.yml").read_text()
+        job = workflow.split("\n  windows-goldens:\n", 1)[1].split("\n  android:\n", 1)[0]
+        self.assertIn("task: [goldens, windows-lock]", job)
+        self.assertIn("windows-lock: ${{ matrix.task == 'windows-lock' }}", job)
+        self.assertIn("if: matrix.task == 'goldens'", job)
+        self.assertIn("pub get --enforce-lockfile", job)
+        self.assertIn("build windows --debug --no-pub", job)
+        self.assertIn("tests/Debug/voidline_zero_trust_test.exe", job)
+        self.assertIn("tests/Debug/voidline_proton_verification_test.exe", job)
+        self.assertNotIn("pub upgrade", job)
+        setup = (ROOT / ".github/actions/setup-flutter/action.yml").read_text()
+        self.assertIn("tool/flutter_windows_engine_manifest.json", setup)
+        self.assertIn("bin/internal/engine.version", setup)
+        self.assertIn("WINDOWS_ENGINE_COMMIT", setup)
+        copy = setup.index("Copy-Item apps/voidline_gui/windows/pubspec.lock")
+        self.assertLess(copy, setup.index("git init"))
+        self.assertLess(copy, setup.index("hashFiles("))
+
     def test_dependency_upgrades_use_separate_sdk_locks_on_request(self):
         plan = dev_plan.manual_plan({"upgrade_dependencies": True})
         self.assertEqual(plan, {"rust": [], "flutter": [], "android": "none"})
@@ -573,7 +607,7 @@ class CloudWorkflowTests(unittest.TestCase):
         self.assertIn("working-directory: ${{ runner.temp }}", job)
         self.assertIn("cargo info --verbose --color never", job)
         self.assertIn("tor-llcrypto tor-key-forge ssh-key-fork-arti", job)
-        self.assertIn("tool/flutter_windows_engine_manifest.json", job)
+        self.assertIn("windows-lock: ${{ matrix.target == 'windows' }}", job)
         self.assertIn("cp pubspec.lock windows/pubspec.lock", job)
         self.assertIn("pub get --enforce-lockfile", job)
         self.assertLess(job.index("pub outdated"), job.index("git restore --worktree"))

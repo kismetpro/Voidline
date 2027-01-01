@@ -45,7 +45,7 @@ git push --set-upstream origin HEAD
 | 每次批次推送 | Dev 按推送差异选择任务。检查仓库策略、工作流、脚本及改动文件。不同推送独立运行，保留各次结果。 |
 | Rust | 格式、Clippy、工作区测试、Linux 调试程序与编译耗时报告。 |
 | Rust 独立测试 | 修改 quiche、smoltcp 或 netstack 的源码、清单或锁文件时，Dev 另用已提交的锁执行对应测试。smoltcp、paste 或 humantime 兼容层变动也会触发 netstack 测试。 |
-| Flutter | 分析、四组组件测试、Linux 截图对比、预览截图与调试包。Windows 原生目录变动时增加 Windows 截图对比。 |
+| Flutter | 分析、四组组件测试、Linux 截图对比、预览截图与调试包。Windows 原生代码或共享依赖变动时，分别用主锁对比 Windows 截图、用 Windows 专用锁编译调试版并运行桌面集成测试。 |
 | Android | 宿主单元测试和静态检查与 ARM64 调试 APK 并行运行。Rust JNI 改动也会触发 Rust 任务。 |
 | macOS | 修改原生客户端、维护工具或 Swift 测试时，在 macOS 26 的 ARM64 和 Intel 主机上验证托盘、窗口恢复、网络状态转换和更新回滚。测试只用临时文件和内存数据。 |
 | 同仓库正式批次 PR | Dev、PR Check、CodeQL 和 [Batch regression](../.github/workflows/batch.yml)。后者复用 CI（含 Linux 打包和 macOS DMG 验证）及 Windows、Android Build，汇总到 `Batch / gate`。 |
@@ -263,6 +263,12 @@ before accepting a toolchain change.
 retains the separate lock and metadata artifacts for diagnosis. Selecting
 both maintenance inputs keeps these outputs separate from the two upgrades.
 Push and PR builds use the checked-in Gradle files.
+
+The Dev Windows matrix uses the primary SDK and Pub lock for reviewed images.
+The second job selects the Windows recipe's framework and lock, checks the
+framework's engine revision, then builds a debug GUI and runs the offline
+shell and Proton policy fixtures. It uses the stock SDK. The full Windows build separately
+checks the patched DLL and both target architectures.
 
 While the Windows engine uses Flutter 3.44.7, Dev also prepares a separate
 `dependencies-windows-flutter` patch for 3.50.4. A batch push that changes

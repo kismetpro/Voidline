@@ -465,16 +465,22 @@ jobs:
           retention-days: 3
 
   windows-goldens:
-    name: Flutter golden images (Windows)
+    name: Windows Flutter · ${{ matrix.task }}
     needs: plan
     if: needs.plan.outputs.windows == 'true'
     runs-on: windows-2025
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [goldens, windows-lock]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-flutter
+        with:
+          windows-lock: ${{ matrix.task == 'windows-lock' }}
       - name: Resolve locked packages
         working-directory: apps/voidline_gui
         run: flutter --suppress-analytics pub get --enforce-lockfile
@@ -482,10 +488,23 @@ jobs:
         working-directory: apps/voidline_gui
         run: flutter --suppress-analytics test --no-pub test/flutter_windows_backend_test.dart
       - name: Compare reviewed golden images
+        if: matrix.task == 'goldens'
         working-directory: apps/voidline_gui
         run: flutter --suppress-analytics test --no-pub --tags golden
+      - name: Compile the GUI and test the Windows runner with the packaged dependency versions
+        if: matrix.task == 'windows-lock'
+        working-directory: apps/voidline_gui
+        shell: pwsh
+        run: |
+          & ../../tool/prepare_windows_plugin_junctions.ps1 -FlutterProject .
+          flutter --suppress-analytics build windows --debug --no-pub
+          if ($LASTEXITCODE -ne 0) { throw "Windows GUI compilation failed." }
+          & ./build/windows/x64/tests/Debug/voidline_zero_trust_test.exe
+          if ($LASTEXITCODE -ne 0) { throw "Windows runner tests failed." }
+          & ./build/windows/x64/tests/Debug/voidline_proton_verification_test.exe
+          if ($LASTEXITCODE -ne 0) { throw "Proton policy tests failed." }
       - name: Preserve Windows golden differences
-        if: failure()
+        if: failure() && matrix.task == 'goldens'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-golden-differences
@@ -886,20 +905,11 @@ jobs:
             echo "::endgroup::"
           done
 
-      - name: Select the Flutter SDK pinned for the Windows engine
-        if: matrix.target == 'windows'
-        run: |
-          recipe=tool/flutter_windows_engine_manifest.json
-          version=$(jq -er '.flutter_version' "$recipe")
-          commit=$(jq -er '.framework_commit' "$recipe")
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$commit" =~ ^[0-9a-f]{40}$ ]]
-          echo "FLUTTER_VERSION=$version" >> "$GITHUB_ENV"
-          echo "FLUTTER_COMMIT=$commit" >> "$GITHUB_ENV"
-          cp apps/voidline_gui/windows/pubspec.lock apps/voidline_gui/pubspec.lock
       - uses: ./.github/actions/setup-flutter
         if: endsWith(matrix.lockfile, 'pubspec.lock')
         with:
           cache: 'false'
+          windows-lock: ${{ matrix.target == 'windows' }}
       - name: Upgrade and verify locked Flutter packages
         if: endsWith(matrix.lockfile, 'pubspec.lock')
         working-directory: apps/voidline_gui

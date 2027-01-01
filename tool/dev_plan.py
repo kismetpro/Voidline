@@ -26,6 +26,16 @@ WINDOWS_UPGRADE_INPUTS = {
     "tool/fixtures/flutter_windows_engine/timer-unittests.patch",
     UPGRADE_LOCKS["flutter"],
 }
+WINDOWS_FLUTTER_INPUTS = {
+    ".github/actions/setup-flutter/action.yml",
+    ".github/workflows/dev.yml",
+    "apps/voidline_gui/pubspec.yaml",
+    UPGRADE_LOCKS["flutter"],
+    "tool/flutter_windows_engine_manifest.json",
+    "tool/prepare_windows_plugin_junctions.ps1",
+    "tool/flutter_windows_backend.dart",
+    "apps/voidline_gui/test/flutter_windows_backend_test.dart",
+}
 MANUAL_JOBS = (
     "scan_history",
     "update_goldens",
@@ -112,10 +122,16 @@ def change_plan(
             )
             for path in changed
         )
-        windows = any(
-            path.startswith("apps/voidline_gui/windows/")
-            or path == "tool/flutter_windows_backend.dart"
-            or path == "apps/voidline_gui/test/flutter_windows_backend_test.dart"
+        windows = paths is None or any(
+            path.startswith(
+                (
+                    "apps/voidline_gui/windows/",
+                    "apps/voidline_gui/native/",
+                    "third_party/material_",
+                    "third_party/lucide_",
+                )
+            )
+            or path in WINDOWS_FLUTTER_INPUTS
             for path in changed
         )
         windows_upgrade = paths is None or any(
