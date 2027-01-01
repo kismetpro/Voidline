@@ -11,6 +11,19 @@ from check_openvpn_sources import ROOT, append_spdx, check_package, relative_pat
 
 
 class NativeSourcesTest(unittest.TestCase):
+    def test_all_native_packages_are_build_inputs(self):
+        packages = json.loads((ROOT / "tool/openvpn_sources.json").read_text(encoding="utf-8"))
+        gradle = (ROOT / "apps/voidline_gui/android/app/build.gradle.kts").read_text()
+        native = ROOT / "crates/voidline-openvpn"
+        cargo = (native / "build.rs").read_text()
+        cmake = (native / "native/CMakeLists.txt").read_text()
+        for package in packages:
+            directory = Path(package["directory"]).name
+            with self.subTest(directory=directory):
+                self.assertIn(f'"{package["name"]}-*/**"', gradle)
+                self.assertIn(f'"{directory}"', cargo)
+                self.assertIn(f"${{VENDOR}}/{directory}", cmake)
+
     def test_asio_headers_match_locked_release(self):
         packages = json.loads((ROOT / "tool/openvpn_sources.json").read_text(encoding="utf-8"))
         asio = next(package for package in packages if package["name"] == "asio")

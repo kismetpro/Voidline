@@ -225,6 +225,9 @@ fun registerRustAndroidBuild(
         rootProject.file("../../../Cargo.toml"),
         rootProject.file("../../../Cargo.lock"),
         rootProject.file("../../../rust-toolchain.toml"),
+        rootProject.fileTree("../../../proto") {
+            include("**/*.proto")
+        },
         rootProject.fileTree("../../../crates") {
             include(
                 "**/*.rs",
@@ -235,6 +238,7 @@ fun registerRustAndroidBuild(
                 "**/*.cpp",
                 "**/*.h",
                 "**/*.hpp",
+                "**/*.ipp",
             )
         },
         rootProject.fileTree("../../../third_party/boring-sys-4.22.0"),
@@ -242,7 +246,10 @@ fun registerRustAndroidBuild(
         rootProject.fileTree("../../../third_party/smoltcp-0.14.0"),
         rootProject.fileTree("../../../third_party/quiche-0.30.2"),
         rootProject.fileTree("../../../third_party/x25519-dalek-2.0.1"),
-        rootProject.fileTree("../../../third_party/openvpn3-3.11.9"),
+        // Gradle decides whether to invoke Cargo before build.rs can see these files.
+        rootProject.fileTree("../../../third_party") {
+            include("openvpn3-*/**", "mbedtls-*/**", "asio-*/**", "lz4-*/**", "xxhash-*/**")
+        },
         rootProject.file("../../../tool/openvpn_sources.json"),
     )
     outputs.dir(file("src/main/jniLibs"))
