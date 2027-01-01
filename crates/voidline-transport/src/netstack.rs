@@ -3672,11 +3672,11 @@ async fn pump_active_tunnel(
     let mut carrier = 0;
     if !stale_handover(active_generation) {
         network_path.activate(active_generation);
+        carrier = exit_check.map_or(0, |check| check.carry(telemetry));
         let _ = health_tx.send(RuntimeHealth::Connected {
             path: current_path,
             reconnect_count,
         });
-        carrier = exit_check.map_or(0, |check| check.carry());
     }
     let driver_done = std::sync::atomic::AtomicBool::new(false);
     let driver_wait = async {
@@ -3816,8 +3816,8 @@ async fn pump_active_tunnel(
                     }
                     active_generation = Some(target_generation);
                     network_path.activate(active_generation);
+                    carrier = exit_check.map_or(0, |check| check.carry(telemetry));
                     health_tx.send_replace(RuntimeHealth::Connected { path: current_path, reconnect_count });
-                    carrier = exit_check.map_or(0, |check| check.carry());
                     continue;
                 }
                 // Replacing this one future closes the older reply receiver.

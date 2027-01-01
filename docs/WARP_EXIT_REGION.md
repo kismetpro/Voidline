@@ -224,10 +224,11 @@ application bypass to fix a loop. A failed MASQUE attempt never switches to dire
   the Smart winner are ephemeral. Applying a scene keeps the global entry switches.
 - On a network change, forwarding pauses. If Wi-Fi disconnects before mobile
   data is ready, Voidline waits for a usable network without consuming helper
-  attempts. It then moves the current H3 session, resumes traffic and looks up
-  the exit again. Smart starts a new round if it is now in another country.
-  Manual keeps the original helper observation and updates the WARP exit country.
-  A lookup without a country clears the old exit observation. A failed migration,
+  attempts. After moving the current H3 session, Voidline clears the previous
+  country verification, resumes traffic and checks the new exit. Smart starts
+  a new round if the exit is in another country. Manual keeps the original
+  helper observation. If the lookup cannot identify the country, it stays
+  unknown. A failed migration,
   or loss of the session, starts a new round. Manual then measures the same helper
   again. **Disconnect** cancels
   recovery. After exhaustion choose **Connect** to retry.
@@ -379,6 +380,6 @@ Voidline 关闭本次建连使用的辅助通道，取消其余尝试并等待�
 - 在**配置**中编辑[场景](SCENARIOS.md)，可保存 Smart 的目标地区，或手动辅助节点引用和适用的直连选项。
   场景不保存实测地区或 Smart 自动选中的节点，应用场景保留全局入口开关。
 - 换网时暂停 WARP 转发。如果 Wi-Fi 已断开而蜂窝网络尚未就绪，Voidline 会等待网络恢复，期间不消耗辅助节点尝试次数。
-  网络就绪后优先迁移原 H3 会话，恢复流量后重新查询出口。Smart 发现出口已在其他国家时开始新一轮。
-  手动模式保留建连时的辅助节点位置，并更新 WARP 出口国家。查询结果不含国家时，清除旧的出口观测值。
+  网络就绪后优先迁移原 H3 会话。迁移成功后，清除上一次出口国家的核验结果，恢复流量并重新查询出口。
+  Smart 发现出口已在其他国家时开始新一轮。手动模式保留建连时的辅助节点位置。查询未能确定出口国家时，出口国家保持未知。
   迁移失败、原会话丢失时重新执行完整流程，手动模式重新测量同一辅助节点。主动断开会取消恢复。本轮耗尽后需手动重新连接。
