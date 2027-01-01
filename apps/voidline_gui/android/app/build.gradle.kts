@@ -77,10 +77,16 @@ android {
         }
     }
 
+    // Keep LAN proxies and background reconnects working until we handle
+    // Android 17's local network permission. Revisit on either SDK change.
+    val deferLocalNetworkPermission = compileSdk == 37 && defaultConfig.targetSdk == 36
     lint {
         warningsAsErrors = true
         checkReleaseBuilds = true
         abortOnError = true
+        if (deferLocalNetworkPermission) {
+            disable += "OldTargetApi"
+        }
         // Flutter rewrites the ignored local.properties file with ordinary
         // Windows paths. It is consumed correctly by Gradle and is not a
         // distributable project resource.
