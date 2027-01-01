@@ -350,6 +350,121 @@ void main() {
   );
 
   testWidgets(
+    'a second cleanup supersedes a pending idle VPN capability check',
+    (tester) async {
+      final engine = ServiceEngine();
+      final app = AppController(engine)
+        ..engineCapabilities = const EngineCapabilities();
+      addTearDown(app.dispose);
+      final first = engine.capabilities = Completer<EngineCapabilities?>();
+      app.snapshot = const EngineSnapshot(pendingCleanup: true);
+      app.snapshot = const EngineSnapshot();
+      final latest = engine.capabilities = Completer<EngineCapabilities?>();
+      app.snapshot = const EngineSnapshot(killSwitchState: 'active');
+      app.snapshot = const EngineSnapshot();
+      app.snapshot = const EngineSnapshot();
+      expect(engine.capabilityReads, 1);
+      first.complete(const EngineCapabilities(vpn: true));
+      await tester.pump();
+      expect(app.tunnelOutputSupported, isFalse);
+      expect(engine.capabilityReads, 2);
+      latest.complete(const EngineCapabilities(vpn: true));
+      await tester.pump();
+      expect(app.tunnelOutputSupported, isTrue);
+      expect(engine.actions, isEmpty);
+    },
+    variant: TargetPlatformVariant({
+      TargetPlatform.macOS,
+      TargetPlatform.linux,
+    }),
+  );
+
+  testWidgets(
+    'cleanup can restore system proxy support while VPN stays available',
+    (tester) async {
+      final engine = ServiceEngine();
+      final app = AppController(engine)
+        ..engineCapabilities = const EngineCapabilities(vpn: true);
+      addTearDown(app.dispose);
+      final ready = engine.capabilities = Completer<EngineCapabilities?>();
+      app.snapshot = const EngineSnapshot(pendingCleanup: true);
+      expect(engine.capabilityReads, 0);
+      app.snapshot = const EngineSnapshot();
+      ready.complete(const EngineCapabilities(vpn: true, systemProxy: true));
+      await tester.pump();
+      expect(engine.capabilityReads, 1);
+      expect(app.tunnelOutputSupported, isTrue);
+      expect(app.systemProxyOutputSupported, isTrue);
+    },
+    variant: TargetPlatformVariant({
+      TargetPlatform.macOS,
+      TargetPlatform.linux,
+    }),
+  );
+
+  testWidgets(
+    'tray restore retires stale output support when the Agent stopped',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'onboarding_complete': true,
+        'update_checks_enabled': false,
+      });
+      final engine = ServiceEngine();
+      final app = AppController(engine);
+      addTearDown(app.dispose);
+      await app.initialize();
+      app.engineCapabilities = const EngineCapabilities(
+        vpn: true,
+        systemProxy: true,
+      );
+      final reads = engine.capabilityReads;
+      app.setUiVisible(false);
+      final stopped = engine.capabilities = Completer<EngineCapabilities?>();
+      app.setUiVisible(true);
+      stopped.complete(const EngineCapabilities());
+      await tester.pump();
+      expect(engine.capabilityReads, reads + 1);
+      expect(app.tunnelOutputSupported, isFalse);
+      expect(app.systemProxyOutputSupported, isFalse);
+      expect(engine.actions, isEmpty);
+      expect(engine.calls, isNot(contains('connect')));
+    },
+    variant: TargetPlatformVariant({
+      TargetPlatform.macOS,
+      TargetPlatform.linux,
+    }),
+  );
+
+  testWidgets(
+    'restoring an idle tray window discovers a recovered VPN service',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'onboarding_complete': true,
+        'update_checks_enabled': false,
+      });
+      final engine = ServiceEngine();
+      final app = AppController(engine);
+      addTearDown(app.dispose);
+      await app.initialize();
+      expect(app.tunnelOutputSupported, isFalse);
+      final reads = engine.capabilityReads;
+      app.setUiVisible(false);
+      final ready = engine.capabilities = Completer<EngineCapabilities?>();
+      app.setUiVisible(true);
+      ready.complete(const EngineCapabilities(vpn: true));
+      await tester.pump();
+      expect(engine.capabilityReads, reads + 1);
+      expect(app.tunnelOutputSupported, isTrue);
+      expect(engine.actions, isEmpty);
+      expect(engine.calls, isNot(contains('connect')));
+    },
+    variant: TargetPlatformVariant({
+      TargetPlatform.macOS,
+      TargetPlatform.linux,
+    }),
+  );
+
+  testWidgets(
     'service readback follows session loss, cleanup and reentry without extra authorization',
     (tester) async {
       const ready = MacosServiceState(

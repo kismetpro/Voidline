@@ -143,6 +143,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         notice: controller.lastNotice,
         profile: controller.activeProfile,
         settingsStatus: controller.networkSettingsMessage,
+        desktopPerApp: controller.supportsDesktopPerApp,
+        networkCanReconnect: controller.networkSettingsCanReconnect,
         networkLocked: controller.networkShortcutsLocked,
         canRefresh: controller.networkSettings.canRefresh,
         refreshing: controller.networkSettings.refreshing,

@@ -296,8 +296,7 @@ fn run_packet_pump(
         mapping.engine_to_agent_event(),
         session.read_wait_event(),
     ];
-    let mut engine_packet = Vec::new();
-    let mut wintun_packet = Vec::new();
+    let mut packet = Vec::new();
     loop {
         // SAFETY: all three handles remain live for this thread and the array is
         // valid for the complete wait call.
@@ -305,33 +304,14 @@ fn run_packet_pump(
             unsafe { WaitForMultipleObjects(handles.len() as u32, handles.as_ptr(), 0, INFINITE) };
         match wait {
             value if value == WAIT_OBJECT_0 => return Ok(()),
-            value if value == WAIT_OBJECT_0 + 1 => {
-                let mut drained = 0;
-                application.deliver_returns(mapping, &mut engine_packet, |packet| {
-                    send_packet(session, packet)
-                })?;
-                while mapping
-                    .ring()
-                    .try_pop_into(PacketDirection::EngineToAgent, &mut engine_packet)?
-                {
-                    if shutdown_requested(mapping)? {
-                        return Ok(());
-                    }
-                    if drained == PACKET_WAKE_BATCH {
-                        // Do not overwrite the primary packet already popped.
-                        application.deliver_returns(mapping, &mut wintun_packet, |packet| {
-                            send_packet(session, packet)
-                        })?;
-                        drained = 0;
-                    }
-                    drained += 1;
-                    if application.primary_return_allowed(&engine_packet) {
-                        send_packet(session, &engine_packet)?;
-                    }
-                }
-            }
-            value if value == WAIT_OBJECT_0 + 2 => {
-                drain_wintun_packets(session, mapping, application, &mut wintun_packet)?;
+            value if value == WAIT_OBJECT_0 + 1 || value == WAIT_OBJECT_0 + 2 => {
+                drain_packet_queues(
+                    mapping,
+                    application,
+                    &mut packet,
+                    |buffer| session.receive_into(buffer),
+                    |bytes| send_packet(session, bytes),
+                )?;
             }
             WAIT_FAILED => return Err(last_error("WaitForMultipleObjects")),
             value => return Err(PacketSessionError::UnexpectedWait(value)),
@@ -349,55 +329,69 @@ fn send_packet(session: &WintunSession, packet: &[u8]) -> Result<(), PacketSessi
     }
 }
 
-fn drain_wintun_packets(
-    session: &WintunSession,
+// Either wake can cover a backlog. Alternate bounded batches without waiting
+// again until both sides have been drained, even if their wakes coalesced.
+fn drain_packet_queues(
     mapping: &PacketMapping,
     application: &ApplicationSlot,
     packet: &mut Vec<u8>,
+    mut receive: impl FnMut(&mut Vec<u8>) -> Result<bool, WintunError>,
+    mut inject: impl FnMut(&[u8]) -> Result<(), PacketSessionError>,
 ) -> Result<(), PacketSessionError> {
     let ring = mapping.ring();
-    let wake_bytes = (ring.capacity() as usize / 4).max(1);
-    let mut published = false;
-    let mut published_bytes = 0usize;
-    let mut packet_count = 0usize;
-    let mut replies = Vec::new();
-    let result: Result<(), PacketSessionError> = loop {
-        match session.receive_into(packet) {
-            Ok(true) => match if application.take_upload(packet)? {
-                Ok(false)
-            } else {
-                ring.try_push(PacketDirection::AgentToEngine, packet)
-            } {
-                Ok(pushed) => {
-                    published |= pushed;
-                    if pushed {
-                        published_bytes = published_bytes.saturating_add(packet.len());
-                    }
-                    packet_count += 1;
-                    if packet_count == PACKET_WAKE_BATCH || published_bytes >= wake_bytes {
-                        signal_agent_packets(mapping, &mut published)?;
-                        if shutdown_requested(mapping)? {
-                            break Ok(());
-                        }
-                        if application.attached() {
-                            // Drain the native queue to completion, including
-                            // when the read event has already been consumed.
-                            application.deliver_returns(mapping, &mut replies, |packet| {
-                                send_packet(session, packet)
-                            })?;
-                        }
-                        packet_count = 0;
-                        published_bytes = 0;
-                    }
-                }
-                Err(error) => break Err(error.into()),
-            },
-            Ok(false) => break Ok(()),
-            Err(error) => break Err(error.into()),
+    while !shutdown_requested(mapping)? {
+        application.deliver_returns(mapping, packet, &mut inject)?;
+        let mut replies = 0;
+        while replies < PACKET_WAKE_BATCH
+            && ring.try_pop_into(PacketDirection::EngineToAgent, packet)?
+        {
+            if shutdown_requested(mapping)? {
+                return Ok(());
+            }
+            if application.primary_return_allowed(packet) {
+                inject(packet)?;
+            }
+            replies += 1;
         }
-    };
-    signal_agent_packets(mapping, &mut published)?;
-    result
+        if shutdown_requested(mapping)? {
+            return Ok(());
+        }
+        let mut published = false;
+        let more = upload_batch(ring, application, packet, &mut receive, &mut published);
+        // Wake the Engine for already published packets even on a read error.
+        signal_agent_packets(mapping, &mut published)?;
+        if !more? && replies < PACKET_WAKE_BATCH {
+            break;
+        }
+    }
+    Ok(())
+}
+
+// True means we hit a budget before observing an empty Wintun queue.
+fn upload_batch(
+    ring: SharedPacketRing,
+    application: &ApplicationSlot,
+    packet: &mut Vec<u8>,
+    receive: &mut impl FnMut(&mut Vec<u8>) -> Result<bool, WintunError>,
+    published: &mut bool,
+) -> Result<bool, PacketSessionError> {
+    let wake_bytes = (ring.capacity() as usize / 4).max(1);
+    let mut bytes = 0;
+    for _ in 0..PACKET_WAKE_BATCH {
+        if !receive(packet)? {
+            return Ok(false);
+        }
+        if !application.take_upload(packet)?
+            && ring.try_push(PacketDirection::AgentToEngine, packet)?
+        {
+            *published = true;
+            bytes += packet.len();
+            if bytes >= wake_bytes {
+                break;
+            }
+        }
+    }
+    Ok(true)
 }
 
 fn signal_agent_packets(
@@ -605,6 +599,77 @@ pub enum PacketSessionError {
 mod tests {
     use super::*;
     use voidline_platform::packet_ring::MIN_RING_CAPACITY;
+
+    #[test]
+    fn one_wake_drains_both_backlogs_in_order_without_starvation() {
+        use std::cell::Cell;
+        use voidline_platform::packet_ring::PacketDirection::{AgentToEngine, EngineToAgent};
+
+        let mapping = PacketMapping::allocate(MIN_RING_CAPACITY).unwrap();
+        let ring = mapping.ring();
+        let count = PACKET_WAKE_BATCH * 2 + 3;
+        for i in 0..count {
+            assert!(ring.try_push(EngineToAgent, &i.to_le_bytes()).unwrap());
+        }
+        let uploads = Cell::new(0usize);
+        let replies = Cell::new(0usize);
+        drain_packet_queues(
+            &mapping,
+            &ApplicationSlot::default(),
+            &mut Vec::new(),
+            |packet| {
+                let i = uploads.get();
+                if i == count {
+                    return Ok(false);
+                }
+                assert!(i < replies.get() + PACKET_WAKE_BATCH);
+                packet.clear();
+                packet.extend_from_slice(&i.to_le_bytes());
+                uploads.set(i + 1);
+                Ok(true)
+            },
+            |packet| {
+                let i = replies.get();
+                assert!(i < uploads.get() + PACKET_WAKE_BATCH);
+                assert_eq!(packet, i.to_le_bytes());
+                replies.set(i + 1);
+                Ok(())
+            },
+        )
+        .unwrap();
+        assert_eq!((uploads.get(), replies.get()), (count, count));
+        for i in 0..count {
+            let packet = ring.try_pop(AgentToEngine).unwrap().unwrap();
+            assert_eq!(packet, i.to_le_bytes());
+        }
+        // SAFETY: the local mapping owns the event throughout the wait.
+        let wake = unsafe { WaitForSingleObject(mapping.agent_to_engine_event(), 0) };
+        assert_eq!(wake, WAIT_OBJECT_0);
+    }
+
+    #[test]
+    fn shutdown_during_a_busy_upload_stops_at_the_batch_boundary() {
+        let mapping = PacketMapping::allocate(MIN_RING_CAPACITY).unwrap();
+        let mut uploads = 0;
+        drain_packet_queues(
+            &mapping,
+            &ApplicationSlot::default(),
+            &mut Vec::new(),
+            |packet| {
+                if uploads == 0 {
+                    // SAFETY: the local mapping owns the live shutdown event.
+                    assert_ne!(unsafe { SetEvent(mapping.shutdown_event()) }, 0);
+                }
+                uploads += 1;
+                assert!(uploads <= PACKET_WAKE_BATCH);
+                packet.resize(32, 0);
+                Ok(true)
+            },
+            |_| panic!("no replies queued"),
+        )
+        .unwrap();
+        assert_eq!(uploads, PACKET_WAKE_BATCH);
+    }
 
     #[test]
     fn recovery_confirms_shutdown_after_joining_a_failed_or_panicked_worker() {

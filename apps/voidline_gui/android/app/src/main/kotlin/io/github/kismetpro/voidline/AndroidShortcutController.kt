@@ -6,6 +6,31 @@ import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import android.graphics.drawable.Icon
 
+internal enum class ShortcutLaunch(
+    val serviceAction: String?,
+) {
+    CONNECT(VoidlineVpnService.ACTION_CONNECT_LAST),
+    DISCONNECT(VoidlineVpnService.ACTION_DISCONNECT),
+    PROFILES(null),
+    ;
+
+    companion object {
+        fun from(
+            action: String?,
+            restoring: Boolean,
+            flags: Int,
+        ): ShortcutLaunch? {
+            if (restoring || flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return null
+            return when (action) {
+                MainActivity.ACTION_SHORTCUT_CONNECT -> CONNECT
+                MainActivity.ACTION_SHORTCUT_DISCONNECT -> DISCONNECT
+                MainActivity.ACTION_SHORTCUT_PROFILES -> PROFILES
+                else -> null
+            }
+        }
+    }
+}
+
 internal object AndroidShortcutController {
     fun sync(context: Context) {
         val manager = context.getSystemService(ShortcutManager::class.java)

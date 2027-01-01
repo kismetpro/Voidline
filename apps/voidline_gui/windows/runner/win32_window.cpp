@@ -152,6 +152,7 @@ bool Win32Window::Create(const std::wstring& title,
     return false;
   }
 
+  destroyed_ = false;
   UpdateTheme(window);
 
   return OnCreate();
@@ -193,6 +194,7 @@ Win32Window::MessageHandler(HWND hwnd,
   switch (message) {
     case WM_DESTROY:
       window_handle_ = nullptr;
+      child_content_ = nullptr;
       Destroy();
       if (quit_on_close_) {
         PostQuitMessage(0);
@@ -240,7 +242,9 @@ Win32Window::MessageHandler(HWND hwnd,
     }
 
     case WM_ACTIVATE:
-      if (child_content_ != nullptr) {
+      // WM_ACTIVATE also reports deactivation and activation while minimized.
+      if (LOWORD(wparam) != WA_INACTIVE && HIWORD(wparam) == 0 &&
+          child_content_ != nullptr) {
         SetFocus(child_content_);
       }
       return 0;
@@ -250,11 +254,18 @@ Win32Window::MessageHandler(HWND hwnd,
       return 0;
   }
 
-  return DefWindowProc(window_handle_, message, wparam, lparam);
+  // WM_NCDESTROY still belongs to hwnd after WM_DESTROY has cleared the
+  // cached handle. Windows needs that original handle for final cleanup.
+  return DefWindowProc(hwnd, message, wparam, lparam);
 }
 
 void Win32Window::Destroy() {
-  OnDestroy();
+  if (destroying_) return;
+  destroying_ = true;
+  if (!destroyed_) {
+    OnDestroy();
+    destroyed_ = true;
+  }
 
   if (window_handle_) {
     DestroyWindow(window_handle_);
@@ -263,6 +274,7 @@ void Win32Window::Destroy() {
   if (g_active_window_count == 0) {
     WindowClassRegistrar::GetInstance()->UnregisterWindowClass();
   }
+  destroying_ = false;
 }
 
 Win32Window* Win32Window::GetThisFromHandle(HWND const window) noexcept {
@@ -278,7 +290,12 @@ void Win32Window::SetChildContent(HWND content) {
   MoveWindow(content, frame.left, frame.top, frame.right - frame.left,
              frame.bottom - frame.top, true);
 
-  SetFocus(child_content_);
+  // A login launch attaches Flutter while the top-level window is hidden.
+  // Its first real activation will transfer keyboard focus to the view.
+  if (::GetActiveWindow() == window_handle_ && ::IsWindowVisible(window_handle_) &&
+      !::IsIconic(window_handle_)) {
+    SetFocus(child_content_);
+  }
 }
 
 RECT Win32Window::GetClientArea() {

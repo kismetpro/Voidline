@@ -1019,6 +1019,45 @@ class VpnControlClientTest {
     }
 
     @Test
+    fun failedTorStopIsRetriedOnceWithoutKeepingTheVpnServiceAlive() {
+        val first = RecordingEndpoint()
+        client.attachEndpointForTest(first)
+        assertTrue(first.messages.isEmpty())
+        client.setTorWarmup(true)
+        first.succeeds = false
+        client.setTorWarmup(false)
+        assertFalse(client.creatingBindingForTest())
+        client.detachEndpointForTest()
+        val next = RecordingEndpoint()
+        client.attachEndpointForTest(next)
+        val stop = next.messages.single()
+        assertEquals(VoidlineVpnService.MSG_TOR_WARMUP, stop.what)
+        assertEquals(false, stop.extras?.get("enabled"))
+        client.attachEndpointForTest(next)
+        assertEquals(1, next.messages.size)
+        assertFalse(client.creatingBindingForTest())
+    }
+
+    @Test
+    fun unboundTorStopKeepsBindingUntilDelivered() {
+        client.setTorWarmup(true)
+        client.setTorWarmup(false)
+        // The stop must keep the creating binding alive until the service can
+        // receive it. Releasing it here would leave the warmup worker running.
+        assertTrue(client.creatingBindingForTest())
+        val stopped = RecordingEndpoint()
+        client.attachEndpointForTest(stopped)
+        assertEquals(false, stopped.messages.single().extras?.get("enabled"))
+        assertFalse(client.creatingBindingForTest())
+        client.setTorWarmup(true)
+        val next = RecordingEndpoint()
+        client.attachEndpointForTest(next)
+        val start = next.messages.single()
+        assertEquals(VoidlineVpnService.MSG_TOR_WARMUP, start.what)
+        assertEquals(true, start.extras?.get("enabled"))
+    }
+
+    @Test
     fun localeUpdateIsRetainedUntilTheVpnProcessIsReachable() {
         client.updateLocale("ja")
         val endpoint = RecordingEndpoint()

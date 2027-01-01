@@ -25,6 +25,10 @@ class DelayedEventCapabilities extends EventEngineClient {
 }
 
 class DelayedBootstrap extends FakeEngineClient {
+  String? launchTarget;
+  @override
+  Future<String?> consumeLaunchTarget() async => launchTarget;
+
   final capabilitiesRequested = Completer<void>();
   final capabilitiesReply = Completer<EngineCapabilities?>();
   final statusReply = Completer<EngineSnapshot>();
@@ -157,6 +161,34 @@ void main() {
       expect(app.engineCapabilities, current);
     });
   }
+
+  test('Android shortcut takes precedence over profile auto-connect', () async {
+    for (final cold in [true, false]) {
+      final engine = DelayedBootstrap()
+        ..launchTarget = cold ? 'connectionShortcutHandled' : null
+        ..legacyProfilesImported = true
+        ..storedProfiles = [
+          VoidlineProfile.defaultProfile().copyWith(autoConnect: true),
+        ];
+      final app = AppController(engine);
+      addTearDown(app.dispose);
+      final startup = app.initialize();
+      await engine.capabilitiesRequested.future;
+      if (!cold) app.noteConnectionShortcut();
+      engine.capabilitiesReply.complete(
+        const EngineCapabilities(
+          automaticEndpoints: true,
+          tlsFingerprints: TlsFingerprint.values,
+        ),
+      );
+      engine.statusReply.complete(const EngineSnapshot());
+      await startup;
+      expect(app.activeProfile.autoConnect, isTrue);
+      expect(engine.calls, isNot(contains('connect')));
+      await app.connectOrDisconnect();
+      expect(engine.calls.where((call) => call == 'connect'), hasLength(1));
+    }
+  });
 
   test('startup waits for both capabilities and the initial status', () async {
     for (final connected in [false, true]) {

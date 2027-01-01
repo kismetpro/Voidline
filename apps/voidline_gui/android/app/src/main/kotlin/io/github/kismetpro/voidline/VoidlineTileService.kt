@@ -170,6 +170,7 @@ class VoidlineTileService : TileService() {
                 snapshot.getString(ServiceSnapshotState.WireKeys.PHASE),
                 snapshot.getBoolean(VoidlineVpnService.TILE_VPN_ACTIVE),
                 snapshot.getBoolean(VoidlineVpnService.TILE_VPN_PROTECTION_RETAINED),
+                cleanupPending = snapshot.getBoolean(ServiceSnapshotState.WireKeys.PENDING_CLEANUP),
             ),
         )
         if (openAppOnFailure) requestAuthoritativeRefresh()

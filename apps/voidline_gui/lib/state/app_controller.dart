@@ -37,10 +37,20 @@ enum ProfilesDestination { root, accounts, subscriptions }
 enum ProfilesTab { scenes, subscriptions }
 
 class AppController extends ChangeNotifier {
-  final settingsNavigationRequests = ValueNotifier<int>(0);
+  bool _settingsNavigationPending = false;
+  bool get settingsNavigationPending => _settingsNavigationPending;
 
   void requestSettingsNavigation() {
-    if (!_disposed) settingsNavigationRequests.value++;
+    if (_disposed || _clearing) return;
+    _profilesDestination = null;
+    _settingsNavigationPending = true;
+    _notifyListeners();
+  }
+
+  bool takeSettingsNavigation() {
+    final pending = _settingsNavigationPending;
+    _settingsNavigationPending = false;
+    return pending;
   }
 
   /// The mounted desktop shell checks its current dialogs and unsaved drafts
@@ -440,6 +450,7 @@ class AppController extends ChangeNotifier {
 
   void _requestProfiles(ProfilesDestination destination) {
     if (_disposed || _clearing) return;
+    _settingsNavigationPending = false;
     _profilesDestination = destination;
     _notifyListeners();
   }
@@ -815,17 +826,21 @@ class AppController extends ChangeNotifier {
   bool profileIdentitiesLoading = false;
   int _activeOperations = 0;
   bool updateChecksEnabled = true;
-  bool torWarmupEnabled = true;
+  bool torWarmupEnabled = false;
   Record? _torWarmupTarget;
+  bool _torWarmupStopPending = false;
   bool dynamicColorEnabled = true;
   bool startOnBoot = false;
   bool startOnBootBusy = false;
+  Future<void>? _startOnBootWork;
+  int _loginStartupRevision = 0;
   bool closeToTray = true;
   bool closeToTrayBusy = false;
   int _trayRevision = 0;
   bool trayAvailable = true;
   int activeTunnelHosts = 0;
   int _tunnelObservation = 0;
+  int? _lastTunnelStart;
   bool get supportsTunnelHosting => _engine is TunnelHostClient;
   Future<Map<String, Object?>> tunnelHostCommand(
     Map<String, Object?> command, {
@@ -835,12 +850,20 @@ class AppController extends ChangeNotifier {
     if (!supportsTunnelHosting || _disposed || _clearing) {
       throw const EngineException('TUNNEL_UNAVAILABLE', 'Cloudflare Tunnel');
     }
-    if (_verifyingMacosReplacement &&
-        !const {'list', 'stop', 'stop_all'}.contains(command['action'])) {
-      throw const EngineException('MACOS_AGENT_BUSY', 'Service maintenance.');
+    final action = command['action'];
+    if (!const {'list', 'stop', 'stop_all'}.contains(action)) {
+      if (_exitCleanup != null) {
+        throw const EngineException('TUNNEL_BUSY', 'Disconnecting.');
+      }
+      if (_verifyingMacosReplacement) {
+        throw const EngineException('MACOS_AGENT_BUSY', 'Service maintenance.');
+      }
     }
     final generation = _dataGeneration;
     final observation = ++_tunnelObservation;
+    // Start can be waiting on the vault or have lost its reply before the
+    // first active-count event. Only a later Stop All retires its approval.
+    if (action == 'start') _lastTunnelStart = observation;
     final response = await (_engine as TunnelHostClient).tunnelHostCommand(
       command,
       token: token,
@@ -857,6 +880,9 @@ class AppController extends ChangeNotifier {
         'TUNNEL_REVIEW_REQUIRED',
         'Cloudflare Tunnel',
       );
+    }
+    if (action == 'stop_all' && (_lastTunnelStart ?? 0) < observation) {
+      _lastTunnelStart = null;
     }
     if (observation == _tunnelObservation) {
       if (response['active'] case final int count) _onTunnelCount(count);
@@ -896,7 +922,7 @@ class AppController extends ChangeNotifier {
     if (state.cleanupConfirmed &&
         !state.protectionRetained &&
         !state.recoveryPending) {
-      if (state.tunAvailable) _recheckIdleTunnelSupport();
+      if (state.tunAvailable) _recheckIdleOutputSupport();
       if (observed == snapshot.connectionErrorKey &&
           lastError == strings.get('macos_agent_quit_failed')) {
         clearError();
@@ -948,6 +974,7 @@ class AppController extends ChangeNotifier {
       }
       await service.restartMacosEngineAfterCleanup();
       _torWarmupTarget = null;
+      _torWarmupStopPending = false;
       _macosServiceRestartNeeded = false;
     } finally {
       await _subscribeToSnapshotEvents();
@@ -1100,12 +1127,10 @@ class AppController extends ChangeNotifier {
       _unexpectedDisconnect = true;
     }
     _lostObservationIntent = null;
+    final wasStopped = _cleanlyStopped;
     _snapshot = value;
     _settleLocalStop();
-    if (previous.phase != ConnectionPhase.disconnected ||
-        previous.pendingCleanup) {
-      _recheckIdleTunnelSupport();
-    }
+    if (!wasStopped && _cleanlyStopped) _recheckIdleOutputSupport();
     if (!previous.isConnected || previous.region != value.region) {
       _observeRegion(value);
     }
@@ -1565,7 +1590,7 @@ class AppController extends ChangeNotifier {
         _preference<bool>('onboarding_terms_accepted') ?? false;
     onboardingStep = (_preference<int>('onboarding_step') ?? 0).clamp(0, 3);
     _onboardingProfileId = _preference<String>('onboarding_profile_id');
-    torWarmupEnabled = _preference<bool>('tor_warmup_enabled') ?? true;
+    torWarmupEnabled = _preference<bool>('tor_warmup_enabled') ?? false;
     updateChecksEnabled = _preference<bool>('update_checks_enabled') ?? true;
     dynamicColorEnabled = _preference<bool>('dynamic_color_enabled') ?? true;
     themePreference = _enumByName(
@@ -1615,6 +1640,8 @@ class AppController extends ChangeNotifier {
       if (_disposed || dataGeneration != _dataGeneration) return;
       if (launchTarget == 'profiles') {
         openAccounts();
+      } else if (launchTarget == 'connectionShortcutHandled') {
+        noteConnectionShortcut();
       }
     } on Object {
       // A launcher shortcut is optional and must not block initialization.
@@ -1751,6 +1778,12 @@ class AppController extends ChangeNotifier {
       );
     }
     if (engineCapabilities == null) await _refreshCapabilities();
+  }
+
+  // Android already sent the explicit shortcut command to the VPN service.
+  // Its first status can still be idle while the service processes the Intent.
+  void noteConnectionShortcut() {
+    _startupAutoConnectChecked = true;
   }
 
   bool _shouldAutoConnectOnStart() {
@@ -1895,29 +1928,42 @@ class AppController extends ChangeNotifier {
     _notifyListeners();
   }
 
-  // An event stream reopened during recovery starts with VPN unavailable.
+  // A stream reopened during recovery may lack VPN or system proxy support.
   // It does not publish a second capability set when cleanup finishes.
-  bool _checkingIdleTunnel = false;
-  bool get _idleForTunnelCheck =>
+  bool _checkingIdleOutputs = false;
+  bool _idleOutputCheckQueued = false;
+  bool get _idleForOutputCheck =>
       !_disposed &&
       !_clearing &&
       !_macosServiceBusy &&
       _exitCleanup == null &&
-      snapshot.phase == ConnectionPhase.disconnected &&
-      !snapshot.pendingCleanup;
+      _cleanlyStopped;
 
-  void _recheckIdleTunnelSupport() {
-    if (_checkingIdleTunnel ||
-        !_idleForTunnelCheck ||
-        engineCapabilities?.vpn != false ||
+  void _recheckIdleOutputSupport({bool force = false}) {
+    if (!_idleForOutputCheck ||
         (defaultTargetPlatform != TargetPlatform.macOS &&
             defaultTargetPlatform != TargetPlatform.linux)) {
       return;
     }
-    _checkingIdleTunnel = true;
+    if (!force &&
+        (engineCapabilities == null ||
+            (tunnelOutputSupported && systemProxyOutputSupported))) {
+      return;
+    }
+    // A second cleanup can finish while the first Agent read is pending.
+    // Retire that read and coalesce new requests into one fresh check.
+    if (_checkingIdleOutputs) {
+      _idleOutputCheckQueued = true;
+      return;
+    }
+    _checkingIdleOutputs = true;
     unawaited(
       _refreshCapabilities(idleOnly: true).whenComplete(() {
-        _checkingIdleTunnel = false;
+        _checkingIdleOutputs = false;
+        if (_idleOutputCheckQueued) {
+          _idleOutputCheckQueued = false;
+          _recheckIdleOutputSupport(force: true);
+        }
       }),
     );
   }
@@ -1935,7 +1981,9 @@ class AppController extends ChangeNotifier {
     if (_disposed || generation != _dataGeneration || _clearing) return;
     if (read < _lastCapabilityUpdate) return;
     if (idleOnly &&
-        (!_idleForTunnelCheck || !identical(observed, engineCapabilities))) {
+        (_idleOutputCheckQueued ||
+            !_idleForOutputCheck ||
+            !identical(observed, engineCapabilities))) {
       return;
     }
     if (value != null) {
@@ -2839,6 +2887,10 @@ class AppController extends ChangeNotifier {
     // Account and network edits share a queue above the Engine's RPC queue.
     // Drain already queued edits before the final stop can overtake them.
     await flushProfileWrites();
+    if (supportsTunnelHosting &&
+        (activeTunnelHosts > 0 || _lastTunnelStart != null)) {
+      await tunnelHostCommand({'action': 'stop_all'});
+    }
     final mac = defaultTargetPlatform == TargetPlatform.macOS;
     final asyncCleanup =
         defaultTargetPlatform == TargetPlatform.windows ||
@@ -3831,6 +3883,7 @@ class AppController extends ChangeNotifier {
     endpointSubscriptions.reset();
     _profilesTab = ProfilesTab.scenes;
     _profilesDestination = null;
+    _settingsNavigationPending = false;
     _updateOperationGeneration++;
     _updateCancellation?.cancel();
     String? cleanupWarning;
@@ -3846,8 +3899,14 @@ class AppController extends ChangeNotifier {
         () async {
           await _preferenceWrites;
           await _recentsWork;
+          final android = defaultTargetPlatform == TargetPlatform.android;
+          // Android clears the startup policy in the VPN process. Desktop
+          // login entries are managed separately by the OS.
+          if (android) await _startOnBootWork;
           await _engine.clearAllData(confirmed: true);
+          if (android) startOnBoot = false;
           activeTunnelHosts = 0;
+          _lastTunnelStart = null;
           final preferences =
               _preferences ?? await SharedPreferences.getInstance();
           if (!await preferences.clear()) {
@@ -3871,8 +3930,9 @@ class AppController extends ChangeNotifier {
           _onboardingSubmissionToken = null;
           _onboardingPollTimer?.cancel();
           updateChecksEnabled = true;
-          torWarmupEnabled = true;
+          torWarmupEnabled = false;
           _torWarmupTarget = null;
+          _torWarmupStopPending = false;
           dynamicColorEnabled = true;
           hideFromRecents = false;
           hideFromRecentsKnown = true;
@@ -4329,13 +4389,23 @@ class AppController extends ChangeNotifier {
       p.sni,
     );
     if (!force && target == _torWarmupTarget) return;
-    if (!enabled && _torWarmupTarget == null && !force) return;
+    if (!enabled &&
+        _torWarmupTarget == null &&
+        !_torWarmupStopPending &&
+        !force) {
+      return;
+    }
     _torWarmupTarget = target;
+    _torWarmupStopPending = false;
     try {
       await (engine as TorWarmupClient).setTorWarmup(enabled);
     } on Object {
-      // Optional acceleration must not block startup or ordinary VPN use.
-      if (_torWarmupTarget == target) _torWarmupTarget = null;
+      // An unsuccessful Stop still needs to be retried on the next sync.
+      // An untouched default-off setting never needs to start a helper.
+      if (_torWarmupTarget == target) {
+        _torWarmupTarget = null;
+        _torWarmupStopPending = !enabled;
+      }
     }
   }
 
@@ -4543,8 +4613,41 @@ class AppController extends ChangeNotifier {
   Future<Uint8List?> getAppIcon(String packageName) =>
       _engine.getAppIcon(packageName);
 
-  Future<void> setStartOnBoot(bool value) async {
-    if (startOnBootBusy || value == startOnBoot) return;
+  // Desktop login items can change outside the app, including when the user
+  // approves an item in System Settings. Tray state has its own event stream.
+  Future<void> refreshLoginStartup() async {
+    if (!initialized || !profileWritesAllowed || startOnBootBusy) return;
+    final generation = _dataGeneration;
+    final revision = ++_loginStartupRevision;
+    final PlatformPreferences preferences;
+    try {
+      preferences = await _engine.platformPreferences();
+    } on Object {
+      // Keep the last confirmed setting if the native host is unavailable.
+      return;
+    }
+    if (_disposed ||
+        generation != _dataGeneration ||
+        revision != _loginStartupRevision ||
+        preferences.startOnBoot == startOnBoot) {
+      return;
+    }
+    startOnBoot = preferences.startOnBoot;
+    if (startOnBoot && lastError == strings.get('macos_login_approval')) {
+      lastError = null;
+    }
+    _notifyListeners();
+  }
+
+  Future<void> setStartOnBoot(bool value) {
+    if (_disposed || _clearing || startOnBootBusy || value == startOnBoot) {
+      return Future<void>.value();
+    }
+    _loginStartupRevision++;
+    return _startOnBootWork = _saveStartOnBoot(value);
+  }
+
+  Future<void> _saveStartOnBoot(bool value) async {
     startOnBootBusy = true;
     _notifyListeners();
     try {
@@ -4575,8 +4678,13 @@ class AppController extends ChangeNotifier {
     _notifyListeners();
     try {
       if (value == null) {
+        final startupWrite = _startOnBootWork;
+        final readingStartup = !startOnBootBusy;
         final preferences = await _engine.platformPreferences();
         if (_disposed || generation != _dataGeneration) return;
+        if (readingStartup && identical(startupWrite, _startOnBootWork)) {
+          startOnBoot = preferences.startOnBoot;
+        }
         hideFromRecents = preferences.hideFromRecents;
       } else {
         await _engine.setHideFromRecents(value);
@@ -5193,6 +5301,9 @@ class AppController extends ChangeNotifier {
       _observationGeneration++;
       _snapshotRevision++;
       unawaited(refreshSnapshot(silent: true));
+      // The Agent may have stopped or recovered while the window was hidden.
+      // An idle event stream only advertises capabilities on subscription.
+      if (_initialStatusLoaded) _recheckIdleOutputSupport(force: true);
     }
     _notifyListeners();
   }
@@ -5455,7 +5566,6 @@ class AppController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _pendingConnection = null;
-    settingsNavigationRequests.dispose();
     _adsTimer?.cancel();
     _zeroTrustCurrentOwner = null;
     _onboardingPollTimer?.cancel();

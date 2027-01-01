@@ -97,6 +97,14 @@ class Win32Window {
 
   // window handle for hosted content.
   HWND child_content_ = nullptr;
+
+  // DestroyWindow synchronously sends WM_DESTROY. Keep that callback from
+  // entering the virtual cleanup path a second time.
+  bool destroying_ = false;
+  // WM_DESTROY can also arrive from the system before the owner is deleted.
+  // Remember that the virtual cleanup already ran so the destructor does not
+  // run it again with a stale or null window handle.
+  bool destroyed_ = true;
 };
 
 #endif  // RUNNER_WIN32_WINDOW_H_

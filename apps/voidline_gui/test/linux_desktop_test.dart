@@ -29,9 +29,14 @@ import 'ui_workflow_test.dart' show WorkflowEngine, pumpWorkflow, workflowHost;
 class _ServiceEngine extends FakeEngineClient implements LinuxServiceClient {
   LinuxServiceState state = const LinuxServiceState(canInstall: true);
   int attempts = 0;
+  int reads = 0;
+  Completer<LinuxServiceState>? pendingRead;
 
   @override
-  Future<LinuxServiceState> getLinuxServiceState() async => state;
+  Future<LinuxServiceState> getLinuxServiceState() {
+    reads++;
+    return pendingRead?.future ?? Future.value(state);
+  }
 
   @override
   Future<void> installLinuxService() async {
@@ -673,6 +678,49 @@ void main() {
       expect(await toggleSystemProxyShortcut(controller), isFalse);
       expect(engine.writes, 2);
     },
+  );
+
+  testWidgets(
+    'Linux service status follows tray restore and Settings reentry',
+    (tester) async {
+      final engine = _ServiceEngine();
+      final controller = AppController(engine)
+        ..onboardingComplete = true
+        ..section = AppSection.settings;
+      addTearDown(controller.dispose);
+      final old = engine.pendingRead = Completer<LinuxServiceState>();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: LinuxServiceSection(controller: controller)),
+        ),
+      );
+      expect(engine.reads, 1);
+      controller.setUiVisible(false);
+      engine
+        ..pendingRead = null
+        ..state = const LinuxServiceState(compatible: true, socketMissing: true);
+      controller.setUiVisible(true);
+      await tester.pumpAndSettle();
+      old.complete(const LinuxServiceState(canInstall: true));
+      await tester.pumpAndSettle();
+      expect(engine.reads, 2);
+      expect(
+        find.text(controller.strings.get('linux_service_socket_missing')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('linux-service-maintain')), findsNothing);
+      controller.selectSection(AppSection.home);
+      engine.state = const LinuxServiceState(compatible: true);
+      controller.selectSection(AppSection.settings);
+      await tester.pumpAndSettle();
+      expect(engine.reads, 3);
+      expect(engine.attempts, 0);
+      expect(
+        find.text(controller.strings.get('linux_service_installed')),
+        findsOneWidget,
+      );
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.linux),
   );
 
   testWidgets(

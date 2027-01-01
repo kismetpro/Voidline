@@ -3,9 +3,11 @@
 #include "engine_bridge.h"
 #include "preferences_writer.h"
 #include "linux_preferences_store.h"
+#include "login_startup.h"
 #include "startup_observation.h"
 #include "proton_verification.h"
 #include "tray_activation.h"
+#include "window_visibility.h"
 
 #ifdef GDK_WINDOWING_WAYLAND
 #include <gdk/gdkwayland.h>
@@ -184,10 +186,7 @@ std::string autostart_path() {
 bool start_on_boot() {
   g_autoptr(GKeyFile) file = g_key_file_new();
   return g_key_file_load_from_file(file, autostart_path().c_str(), G_KEY_FILE_NONE, nullptr) &&
-         g_key_file_has_key(file, "Desktop Entry", "Exec", nullptr) &&
-         !g_key_file_get_boolean(file, "Desktop Entry", "Hidden", nullptr) &&
-         (!g_key_file_has_key(file, "Desktop Entry", "X-GNOME-Autostart-enabled", nullptr) ||
-          g_key_file_get_boolean(file, "Desktop Entry", "X-GNOME-Autostart-enabled", nullptr));
+         voidline::login::Enabled(file, voidline::login::Executable());
 }
 
 bool trusted_file(const char* path, bool executable = false) {
@@ -226,6 +225,18 @@ bool compatible_record(FlValue* record) {
          trusted_file("/usr/lib/voidline/voidline-engine", true);
 }
 
+bool window_visible(GtkWidget* widget) {
+  GdkWindow* window = gtk_widget_get_window(widget);
+  return window && voidline::WindowVisibleToUser(
+      gtk_widget_get_mapped(widget), gdk_window_get_state(window));
+}
+
+void publish_visibility(Shell* self, bool visible) {
+  g_autoptr(FlValue) value = fl_value_new_bool(visible);
+  fl_method_channel_invoke_method(self->channel, "windowVisibilityChanged", value,
+                                  nullptr, nullptr, nullptr);
+}
+
 void show_window(Shell* self, const std::string& activation = {});
 
 void quit_finished(GObject* source, GAsyncResult* result, gpointer data) {
@@ -250,6 +261,9 @@ void tray_command(Shell* self, const char* command) {
 }
 void show_window(Shell* self, const std::string& activation) {
   gtk_widget_show(GTK_WIDGET(self->window));
+  GdkWindow* window = gtk_widget_get_window(GTK_WIDGET(self->window));
+  if (window && (gdk_window_get_state(window) & GDK_WINDOW_STATE_ICONIFIED))
+    gtk_window_deiconify(self->window);
 #ifdef VOIDLINE_XDG_ACTIVATION
   if (!activation.empty() && self->wayland_activation.Activate(self->window, activation)) return;
 #endif
@@ -495,7 +509,11 @@ void publish_availability(Shell* self, bool available) {
   self->tray_available = available;
   if (lost) {
     self->tray_activation.Clear();
-    if (!gtk_widget_get_visible(GTK_WIDGET(self->window))) show_window(self);
+    // A minimized window remains mapped and therefore reports visible from
+    // GTK, but it is still unavailable to the user. Restore it when the tray
+    // host disappears so the close-to-tray fallback cannot strand the UI in
+    // the taskbar or compositor overview.
+    if (!window_visible(GTK_WIDGET(self->window))) show_window(self);
   }
   g_autoptr(FlValue) value = fl_value_new_map();
   put(value, "available", fl_value_new_bool(available));
@@ -782,7 +800,7 @@ void method_call(FlMethodChannel*, FlMethodCall* call, gpointer data) {
         ? fl_value_new_string("/usr/lib/voidline/voidline-engine") : fl_value_new_null();
     });
   } else if (strcmp(method, "getWindowVisibility") == 0) {
-    g_autoptr(FlValue) visible = fl_value_new_bool(gtk_widget_get_mapped(GTK_WIDGET(self->window)));
+    g_autoptr(FlValue) visible = fl_value_new_bool(window_visible(GTK_WIDGET(self->window)));
     success(call, visible);
   } else if (strcmp(method, "platformPreferences") == 0) {
     after_files(self, call, [self, call] { read_async(call, [] {
@@ -821,21 +839,12 @@ void method_call(FlMethodChannel*, FlMethodCall* call, gpointer data) {
       else fail(call, "PREFERENCE_SAVE_FAILED", "The login startup entry could not be removed.");
       return;
     }
-    g_autofree gchar* executable = g_file_read_link("/proc/self/exe", nullptr);
-    // AppImage extraction paths are transient. Persist its original file path.
-    const char* appimage = g_getenv("APPIMAGE");
-    const char* launch = appimage != nullptr && appimage[0] == '/' ? appimage : executable;
-    if (launch == nullptr || launch[0] != '/' || strchr(launch, '\n') != nullptr) {
+    auto quoted = voidline::login::QuotedExecutable(voidline::login::Executable());
+    if (quoted.empty()) {
       fail(call, "PREFERENCE_SAVE_FAILED", "The application launch path is unavailable.");
       return;
     }
-    std::string quoted = "\"";
-    for (const char* p = launch; *p != '\0'; ++p) {
-      if (*p == '\\' || *p == '"' || *p == '$' || *p == '`') quoted += '\\';
-      if (*p == '%') quoted += '%';
-      quoted += *p;
-    }
-    quoted += "\" --background";
+    quoted += " --background";
     g_autoptr(GKeyFile) file = g_key_file_new();
     g_key_file_set_string(file, "Desktop Entry", "Type", "Application");
     g_key_file_set_string(file, "Desktop Entry", "Name", "Voidline");
@@ -1073,12 +1082,17 @@ void voidline_register_desktop_shell(GtkApplication* application, GtkWindow* win
   voidline_register_engine_events(messenger);
   for (const char* signal : {"map", "unmap"}) {
     g_signal_connect_after(window, signal, G_CALLBACK(+[](GtkWidget* widget, gpointer data) {
-      auto* self = static_cast<Shell*>(data);
-      g_autoptr(FlValue) visible = fl_value_new_bool(gtk_widget_get_mapped(widget));
-      fl_method_channel_invoke_method(self->channel, "windowVisibilityChanged", visible,
-                                      nullptr, nullptr, nullptr);
+      publish_visibility(static_cast<Shell*>(data), window_visible(widget));
     }), shell);
   }
+  g_signal_connect(window, "window-state-event", G_CALLBACK(+[](
+      GtkWidget* widget, GdkEventWindowState* event, gpointer data) -> gboolean {
+    if (event->changed_mask & voidline::kHiddenWindowStates) {
+      publish_visibility(static_cast<Shell*>(data), voidline::WindowVisibleToUser(
+          gtk_widget_get_mapped(widget), event->new_window_state));
+    }
+    return FALSE;
+  }), shell);
   g_autoptr(GSimpleAction) show = g_simple_action_new("show-window", nullptr);
   g_signal_connect(show, "activate", G_CALLBACK(+[](GSimpleAction*, GVariant*, gpointer data) {
     show_window(static_cast<Shell*>(data));

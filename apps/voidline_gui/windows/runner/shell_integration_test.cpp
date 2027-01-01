@@ -1,4 +1,5 @@
 #include "shell_integration_internal.h"
+#include "tray_registration.h"
 
 #include <windows.h>
 #include <shlobj.h>
@@ -72,6 +73,56 @@ class FakePlatform final : public Platform {
   }
 };
 
+void ForegroundLaunchWaitsForLoginWindow() {
+  int waits = 0;
+  int lookups = 0;
+  int window = 0;
+  const auto find = [&]() {
+    ++lookups;
+    return waits >= 2 ? &window : nullptr;
+  };
+  const auto wait = [&]() { ++waits; };
+  Expect(!detail::FindPrimaryWindow(true, find, wait) && lookups == 0 && waits == 0,
+         "backgroundLaunchDoesNotActivate");
+  Expect(detail::FindPrimaryWindow(false, find, wait) == &window && waits == 2,
+         "foregroundWaitsForLoginWindow");
+  Expect(detail::FindPrimaryWindow(false, find, wait) == &window && waits == 2,
+         "existingWindowActivatedImmediately");
+  waits = 0;
+  Expect(!detail::FindPrimaryWindow(false, []() -> int* { return nullptr; }, wait) &&
+             waits == detail::kWindowLookupRetries,
+         "missingWindowWaitIsBounded");
+}
+
+void TrayRecoversAtLoginAndAfterExplorerRestarts() {
+  voidline::TrayRegistration tray;
+  int attempts = 0;
+  int scheduled = 0;
+  bool ready = false;
+  const auto attempt = [&](bool restart) {
+    tray.Attempt(restart, [&]() { ++attempts; return ready; },
+                 [&]() { ++scheduled; return true; });
+  };
+  attempt(true);
+  Expect(!tray.available() && !tray.needs_window(), "loginWaitsForExplorer");
+  ready = true;
+  attempt(false);
+  Expect(tray.available() && !tray.needs_window(), "loginTrayRecovered");
+  attempt(false);
+  Expect(attempts == 2 && scheduled == 1, "ignoreStaleTrayTimer");
+  ready = false;
+  attempt(true);
+  Expect(!tray.available() && !tray.needs_window(), "newExplorerRetryBudget");
+  for (int i = 0; i < voidline::TrayRegistration::kRetries; ++i) attempt(false);
+  Expect(tray.needs_window() && scheduled == 1 + voidline::TrayRegistration::kRetries,
+         "missingTrayFallsBackToWindow");
+  tray.Attempt(true, []() { return false; }, []() { return false; });
+  Expect(tray.needs_window(), "timerFailureCannotStrandWindow");
+  ready = true;
+  attempt(true);
+  Expect(tray.available(), "laterExplorerCanRestoreTray");
+}
+
 void ParsesOnlyFixedInternalCommands() {
   Expect(ParseCommand({}).mode == CommandMode::kNone, "emptyStartsNormalApp");
   Expect(ParseCommand({"--background"}).mode == CommandMode::kNone,
@@ -129,6 +180,16 @@ void PathsAndOwnershipAreStrict() {
                         L"\\\\SERVER\\share\\voidline\\voidline.exe"), "uncPath");
   Expect(StartupCommandOwned(L"\"" + exe + L"\" --background", exe),
          "exactStartupOwned");
+  const auto normal = detail::LoginCommand(exe);
+  Expect(normal && *normal == L"\"" + exe + L"\" --background",
+         "startupQuotesAndArguments");
+  const std::wstring at_limit = L"C:\\" + std::wstring(229, L'x') + L"\\voidline.exe";
+  const auto longest = detail::LoginCommand(at_limit);
+  Expect(longest && longest->size() == 260, "startupFitsRunLimit");
+  const auto too_long = at_limit + L"x";
+  Expect(!detail::LoginCommand(too_long), "startupCountsQuotesAndArguments");
+  Expect(StartupCommandOwned(L"\"" + too_long + L"\" --background", too_long),
+         "legacyOverlongStartupStillOwnedForRemoval");
   Expect(!StartupCommandOwned(L"\"" + exe + L"\" --background --connect", exe),
          "extraStartupArgumentsRejected");
   Expect(!StartupCommandOwned(L"\"" + exe + L"\"", exe),
@@ -481,6 +542,8 @@ void NativeLinksStayInsideTemporaryDirectory() {
 
 int RunShellIntegrationTests() {
   failures = 0;
+  ForegroundLaunchWaitsForLoginWindow();
+  TrayRecoversAtLoginAndAfterExplorerRestarts();
   ParsesOnlyFixedInternalCommands();
   PathsAndOwnershipAreStrict();
   CommandsUseCurrentUserBoundaryAndIndependentResults();

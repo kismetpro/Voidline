@@ -623,7 +623,9 @@ class VoidlineVpnService : VpnService() {
             }
             return START_NOT_STICKY
         }
-        if (intent?.action == ACTION_RETAIN_TILE_CONNECTION && intent.hasExtra("control_owner_generation")) {
+        if (intent?.action == ACTION_RETAIN_TILE_CONNECTION) {
+            // Delivery can race a completed Disconnect or a replacement session.
+            acknowledgeForegroundStart()
             val expected = intent.getLongExtra("control_owner_generation", -1)
             val decision =
                 startDecision(
@@ -738,16 +740,18 @@ class VoidlineVpnService : VpnService() {
         }
     }
 
+    private fun requestControlOwnership(): Boolean =
+        ControlServiceStart.requestOwnership(startedConnectionOwner, connectionGeneration.get()) { expected ->
+            ContextCompat.startForegroundService(
+                this,
+                Intent(this, VoidlineVpnService::class.java)
+                    .setAction(ACTION_RETAIN_TILE_CONNECTION)
+                    .putExtra("control_owner_generation", expected),
+            )
+        }
+
     private fun retainControlConnection(request: Message): Boolean {
-        val accepted =
-            ControlServiceStart.requestOwnership(startedConnectionOwner) {
-                ContextCompat.startForegroundService(
-                    this,
-                    Intent(this, VoidlineVpnService::class.java)
-                        .setAction(ACTION_RETAIN_TILE_CONNECTION)
-                        .putExtra("control_owner_generation", connectionGeneration.get() + 1),
-                )
-            }
+        val accepted = requestControlOwnership()
         if (!accepted) {
             replyControlError(request, "ANDROID_RUNTIME_FAILED", "Android could not retain the requested connection.")
         }
@@ -1585,15 +1589,7 @@ class VoidlineVpnService : VpnService() {
             rejectLastProfile(request)
             return
         }
-        val retained =
-            runCatching {
-                ContextCompat.startForegroundService(
-                    this,
-                    Intent(this, VoidlineVpnService::class.java)
-                        .setAction(ACTION_RETAIN_TILE_CONNECTION),
-                )
-            }.isSuccess
-        if (!retained) {
+        if (!requestControlOwnership()) {
             request?.let {
                 replyControlError(
                     it,
@@ -1615,15 +1611,21 @@ class VoidlineVpnService : VpnService() {
      * such as a running proxy-only connection.
      */
     private fun rejectLastProfile(request: Message?) {
-        if (request == null) {
-            acknowledgeForegroundStart()
-            val decision = startDecision(connectionGeneration.get(), connectionWanted = activeProfileJson.get() != null)
-            if (decision != ControlServiceStart.Decision.STOP_IDLE) return
-        }
-        stopStartedSelf()
+        // A rejected bind never acquired started ownership. Its caller unbinds
+        // after the reply and must not stop another session or its cleanup.
+        if (request != null) return
+        acknowledgeForegroundStart()
+        val decision = startDecision(connectionGeneration.get(), connectionWanted = activeProfileJson.get() != null)
+        if (decision == ControlServiceStart.Decision.STOP_IDLE) stopStartedSelf()
     }
 
     private fun isVpnProtectionRetained(): Boolean = tunnel.get()?.fileDescriptor?.valid() == true
+
+    // Disconnect clears the profile before releasing the worker. A normal
+    // startup also stops its predecessor but still owns a cancellable profile.
+    private fun tileCleanupPending(): Boolean =
+        activeProfileJson.get() == null &&
+            (snapshotState.phase == "disconnecting" || recoveryCleanupPending.get() || nativeStops.pendingCleanup())
 
     private fun toggleFromTile(request: Message) {
         val anyFrontendActive = activeProfileJson.get() != null
@@ -1634,6 +1636,7 @@ class VoidlineVpnService : VpnService() {
                 anyFrontendActive = anyFrontendActive,
                 vpnFrontendActive = vpnFrontendActive,
                 protectionRetained = isVpnProtectionRetained(),
+                cleanupPending = tileCleanupPending(),
             )
         ) {
             QuickSettingsTileState.ToggleAction.OPEN_APP_PROTECTION_ACTIVE -> {
@@ -1646,6 +1649,18 @@ class VoidlineVpnService : VpnService() {
 
             QuickSettingsTileState.ToggleAction.DISCONNECT -> {
                 disconnect(stopService = true, request = request)
+            }
+
+            QuickSettingsTileState.ToggleAction.WAIT_FOR_CLEANUP -> {
+                replyWithSnapshot(request)
+            }
+
+            QuickSettingsTileState.ToggleAction.OPEN_APP_CLEANUP -> {
+                replyControlError(
+                    request,
+                    "DISCONNECT_CLEANUP_UNCONFIRMED",
+                    AndroidLocaleController.getString(this, R.string.tile_open_app),
+                )
             }
 
             QuickSettingsTileState.ToggleAction.ERROR_PROXY_ONLY -> {
@@ -1668,6 +1683,7 @@ class VoidlineVpnService : VpnService() {
                 snapshotState.phase,
                 activeProfileJson.get() != null && activeMode.get() == "vpn",
                 isVpnProtectionRetained(),
+                cleanupPending = tileCleanupPending(),
             )
         if (nextPresentation == lastTilePresentation) return
         lastTilePresentation = nextPresentation
@@ -2282,20 +2298,14 @@ class VoidlineVpnService : VpnService() {
                                 ConnectionFailure("DISCONNECT_CLEANUP_FAILED", "Recovery cleanup needs a retry."),
                             )
                         }
-                        notifyTileStateChanged()
                         if (stopService) stopStartedSelf()
+                    } else {
+                        // This is still an explicit stop. Session failure handling
+                        // would enqueue another stop and make Retry reconnect.
+                        snapshotState.unconfirmedDisconnect(failure)
                     }
+                    notifyTileStateChanged()
                     broadcastSnapshot()
-                    if (!confirmed) {
-                        val cleanupWarning = "Native cleanup is not confirmed. Retry before reconnecting."
-                        if (failure == null) {
-                            fail(generation, cleanupWarning)
-                        } else {
-                            // Keep the original error and pending-cleanup evidence.
-                            snapshotState.warning = "${failure.message.take(384)}\n$cleanupWarning"
-                            broadcastSnapshot()
-                        }
-                    }
                 }
             }
         }
@@ -3519,6 +3529,7 @@ class VoidlineVpnService : VpnService() {
             tileSnapshot = {
                 Bundle().apply {
                     putString(ServiceSnapshotState.WireKeys.PHASE, snapshotState.phase)
+                    putBoolean(ServiceSnapshotState.WireKeys.PENDING_CLEANUP, tileCleanupPending())
                     putBoolean(TILE_VPN_ACTIVE, activeProfileJson.get() != null && activeMode.get() == "vpn")
                     putBoolean(TILE_VPN_PROTECTION_RETAINED, isVpnProtectionRetained())
                 }

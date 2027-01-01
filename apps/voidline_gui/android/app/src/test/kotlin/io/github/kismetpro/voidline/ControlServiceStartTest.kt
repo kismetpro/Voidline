@@ -48,18 +48,36 @@ class ControlServiceStartTest {
     }
 
     @Test
+    fun tileRetainTargetsTheAdmittedSessionAndDoesNotRestartAnExistingOwner() {
+        val requests = mutableListOf<Long>()
+        assertTrue(ControlServiceStart.requestOwnership(false, 3) { requests += it })
+        assertTrue(ControlServiceStart.requestOwnership(true, 4) { requests += it })
+        assertEquals(listOf(4L), requests)
+        val expected = requests.single()
+        assertEquals(
+            ControlServiceStart.Decision.RETAIN_CURRENT,
+            ControlServiceStart.decide(expected, 4, true, false, false, false, false, false),
+        )
+        assertEquals(
+            ControlServiceStart.Decision.STOP_IDLE,
+            ControlServiceStart.decide(expected, 5, false, false, false, false, false, false),
+        )
+        assertEquals(
+            ControlServiceStart.Decision.RETAIN_REPLACEMENT,
+            ControlServiceStart.decide(expected, 6, true, true, true, false, false, false),
+        )
+    }
+
+    @Test
     fun foregroundAdmissionFailureOccursBeforeAnyCallerMutation() {
         val state = mutableMapOf("profile" to "retained", "tunnel" to "owned", "intent" to "existing")
         val before = state.toMap()
         val accepted =
-            ControlServiceStart.requestOwnership(false) {
+            ControlServiceStart.requestOwnership(false, 3) {
                 throw IllegalStateException("foreground admission rejected")
             }
         if (accepted) state["intent"] = "replacement"
         assertFalse(accepted)
         assertEquals(before, state)
-        assertTrue(
-            ControlServiceStart.requestOwnership(true) { error("An existing started owner needs no new admission") },
-        )
     }
 }

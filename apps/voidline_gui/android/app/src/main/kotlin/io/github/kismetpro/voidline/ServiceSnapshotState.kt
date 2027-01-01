@@ -297,6 +297,14 @@ internal class ServiceSnapshotState {
         }
     }
 
+    fun unconfirmedDisconnect(reason: ConnectionFailure?) {
+        val cleanup = "Native cleanup is not confirmed. Retry disconnecting."
+        resetForDisconnect(
+            reason?.copy(message = "${reason.message.take(384)}\n$cleanup")
+                ?: ConnectionFailure("DISCONNECT_CLEANUP_UNCONFIRMED", cleanup),
+        )
+    }
+
     fun resetForDisconnect(reason: ConnectionFailure? = null) {
         reset(if (reason == null) "disconnected" else "error")
         warning = reason?.message?.take(512)

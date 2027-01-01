@@ -513,6 +513,30 @@ void main() {
     },
   );
 
+  for (final code in [
+    'DISCONNECT_CLEANUP_UNCONFIRMED',
+    'NATIVE_STOP_UNCONFIRMED',
+  ]) {
+    test('Android retries only disconnect after $code', () async {
+      final engine = _RecoveryControlsEngine();
+      final app = await engine.openController();
+      engine.emit(
+        EngineSnapshot(
+          phase: ConnectionPhase.error,
+          errorCode: code,
+          pendingCleanup: true,
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(app.needsDisconnectCleanup, isTrue);
+      expect(app.lastError, app.strings.get('disconnect_cleanup_failed'));
+      await app.retry();
+      expect(engine.disconnectCalls, 1);
+      expect(engine.retryCalls, 0);
+      expect(app.snapshot.phase, ConnectionPhase.disconnected);
+    });
+  }
+
   for (final (killSwitch, details) in const [
     ('error', 'cleanup failed'),
     ('not_applicable', 'system proxy restore failed'),

@@ -1,6 +1,8 @@
 #include "async_engine_connection.h"
 #include "linux_preferences_store.h"
+#include "login_startup.h"
 #include "tray_activation.h"
+#include "window_visibility.h"
 #include <gio/gio.h>
 #include <glib/gstdio.h>
 #include <fcntl.h>
@@ -23,6 +25,16 @@ template<typename Predicate> void Until(Predicate done) {
     while (g_main_context_iteration(nullptr, FALSE)) {}
     g_usleep(1000);
   }
+}
+void WindowVisibility() {
+  using voidline::WindowVisibleToUser;
+  const auto minimized = static_cast<GdkWindowState>(
+      GDK_WINDOW_STATE_MAXIMIZED | GDK_WINDOW_STATE_ICONIFIED);
+  Check(!WindowVisibleToUser(true, minimized), "mapped minimized window pauses UI");
+  Check(WindowVisibleToUser(true, GDK_WINDOW_STATE_MAXIMIZED), "restored window resumes UI");
+  Check(!WindowVisibleToUser(false, GDK_WINDOW_STATE_MAXIMIZED), "tray stays hidden on restore");
+  Check(!WindowVisibleToUser(true, GDK_WINDOW_STATE_WITHDRAWN), "withdrawn window stays hidden");
+  Check(WindowVisibleToUser(true, static_cast<GdkWindowState>(0)), "focus is not required");
 }
 void TrayActivation() {
   VoidlineTrayActivation pending;
@@ -54,6 +66,29 @@ void TrayActivation() {
   pending.Offer(":1.2", "item", now);
   pending.Clear();
   Check(pending.Take(":1.2", now).empty(), "lost tray host clears activation");
+}
+void LoginStartup() {
+  using namespace voidline::login;
+  const std::string path = "/home/test/100% $apps/Voidline.AppImage";
+  const auto quoted = QuotedExecutable(path);
+  Check(quoted == "\"/home/test/100%% \\$apps/Voidline.AppImage\"", "escaped desktop path");
+  Check(QuotedExecutable("relative").empty(), "no relative login command");
+  g_autoptr(GKeyFile) file = g_key_file_new();
+  constexpr auto group = G_KEY_FILE_DESKTOP_GROUP;
+  g_key_file_set_string(file, group, "Type", "Application");
+  g_key_file_set_string(file, group, "Exec", quoted.c_str());
+  Check(Enabled(file, path), "legacy foreground entry");
+  g_key_file_set_string(file, group, "Exec", (quoted + " --background").c_str());
+  Check(Enabled(file, path), "current background entry");
+  Check(!Enabled(file, "/opt/Voidline.AppImage"), "stale path after AppImage move");
+  g_key_file_set_boolean(file, group, "Hidden", TRUE);
+  Check(!Enabled(file, path), "hidden entry");
+  g_key_file_set_boolean(file, group, "Hidden", FALSE);
+  g_key_file_set_boolean(file, group, "X-GNOME-Autostart-enabled", FALSE);
+  Check(!Enabled(file, path), "disabled GNOME entry");
+  g_key_file_set_boolean(file, group, "X-GNOME-Autostart-enabled", TRUE);
+  g_key_file_set_string(file, group, "Exec", "");
+  Check(!Enabled(file, path), "empty command");
 }
 void Preferences() {
   g_autofree gchar* directory = g_dir_make_tmp("voidline-startup-io-XXXXXX", nullptr);
@@ -130,4 +165,11 @@ void Connections() {
   Check(!old, "latest connection wins");
 }
 }
-int main() { TrayActivation(); Preferences(); Connections(); puts("startup I/O fixtures passed"); }
+int main() {
+  WindowVisibility();
+  TrayActivation();
+  LoginStartup();
+  Preferences();
+  Connections();
+  puts("startup I/O fixtures passed");
+}
