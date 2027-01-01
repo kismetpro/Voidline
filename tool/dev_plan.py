@@ -8,6 +8,17 @@ import re
 from pathlib import Path
 
 WIDGETS = [f"test-{index}" for index in range(4)]
+CARGO_LOCKS = {
+    "cargo": "Cargo.lock",
+    "quiche": "third_party/quiche-0.30.2/Cargo.lock",
+    "smoltcp": "third_party/smoltcp-0.14.0/Cargo.lock",
+    "netstack": "third_party/ts_netstack_smoltcp-0.7.1/Cargo.lock",
+}
+UPGRADE_LOCKS = {
+    **CARGO_LOCKS,
+    "flutter": "apps/voidline_gui/pubspec.lock",
+    "windows": "apps/voidline_gui/windows/pubspec.lock",
+}
 MANUAL_JOBS = (
     "scan_history",
     "update_goldens",
@@ -57,9 +68,17 @@ def change_plan(
     if pull_request:
         return {**full_plan(), "android": "host" if android else "none"}
     if batch:
+        changed = set(paths or [])
+        upgrades = [
+            name
+            for name, lock in CARGO_LOCKS.items()
+            if Path(lock).with_suffix(".toml").as_posix() in changed
+            or "tool/check_cargo_upgrade.py" in changed
+        ]
         return {
             "policy": True,
             "proton": proton,
+            "upgrades": upgrades,
             "pastey": any(path.startswith("tool/paste-compat/") for path in paths or []),
             "rust": ["clippy", "test", "build"] if rust else [],
             "flutter": ["analyze", *WIDGETS, "linux-golden", "preview"] if flutter else [],
@@ -118,6 +137,8 @@ def main() -> None:
     inputs = json.loads(os.environ.get("DEV_INPUTS") or "{}") or {}
     if event == "workflow_dispatch":
         plan = manual_plan(inputs)
+        if inputs.get("upgrade_dependencies"):
+            plan["upgrades"] = list(UPGRADE_LOCKS)
     else:
         changes = Path(os.environ["RUNNER_TEMP"]) / "changed-paths"
         paths = (
@@ -133,6 +154,9 @@ def main() -> None:
         tasks.append("host")
     with Path(os.environ["GITHUB_OUTPUT"]).open("a") as output:
         print(f"android_tasks={json.dumps(tasks)}", file=output)
+        if targets := plan.get("upgrades"):
+            matrix = [{"target": key, "lockfile": UPGRADE_LOCKS[key]} for key in targets]
+            print(f"dependency_matrix={json.dumps(matrix)}", file=output)
         for name, value in plan.items():
             print(f"{name}={value if isinstance(value, str) else json.dumps(value)}", file=output)
     with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a") as summary:

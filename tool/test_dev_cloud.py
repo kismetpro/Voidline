@@ -9,12 +9,46 @@ from pathlib import Path
 from unittest.mock import patch
 
 import dev_plan
+from check_cargo_upgrade import check_upgrade
 
 ROOT = Path(__file__).resolve().parent.parent
 WORKFLOWS = ROOT / ".github/workflows"
 
 
 class CloudTaskTests(unittest.TestCase):
+    def test_each_cargo_manifest_selects_only_its_own_upgrade_on_batch_push(self):
+        ci = (WORKFLOWS / "ci.yml").read_text()
+        for target, lock in dev_plan.CARGO_LOCKS.items():
+            manifest = Path(lock).with_suffix(".toml").as_posix()
+            self.assertTrue((ROOT / lock).is_file())
+            self.assertTrue((ROOT / manifest).is_file())
+            self.assertEqual(dev_plan.change_plan([manifest], batch=True)["upgrades"], [target])
+            self.assertNotIn("upgrades", dev_plan.change_plan([manifest], pull_request=True))
+            self.assertNotIn("upgrades", dev_plan.change_plan([manifest]))
+            if target != "cargo":
+                self.assertIn(f"bash tool/test_vendored_rust.sh {manifest}", ci)
+        self.assertEqual(dev_plan.change_plan(["Cargo.lock"], batch=True)["upgrades"], [])
+        plan = dev_plan.change_plan(["tool/check_cargo_upgrade.py"], batch=True)
+        self.assertCountEqual(plan["upgrades"], dev_plan.CARGO_LOCKS)
+
+    def test_manual_refresh_includes_independent_rust_and_flutter_graphs(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            output = root / "output"
+            env = {
+                "GITHUB_EVENT_NAME": "workflow_dispatch",
+                "GITHUB_OUTPUT": str(output),
+                "GITHUB_STEP_SUMMARY": str(root / "summary"),
+                "DEV_INPUTS": '{"upgrade_dependencies":true}',
+            }
+            with patch.dict(os.environ, env):
+                dev_plan.main()
+            values = dict(line.split("=", 1) for line in output.read_text().splitlines())
+            matrix = json.loads(values["dependency_matrix"])
+            self.assertEqual(len(matrix), 6)
+            locks = {row["target"]: row["lockfile"] for row in matrix}
+            self.assertEqual(locks, dev_plan.UPGRADE_LOCKS)
+
     def test_pastey_candidate_runs_on_its_own_batch_changes(self):
         for path in ("tool/paste-compat/Cargo.toml", "tool/paste-compat/src/lib.rs"):
             self.assertTrue(dev_plan.change_plan([path], batch=True)["pastey"])
@@ -170,6 +204,36 @@ class CloudTaskTests(unittest.TestCase):
             self.assertNotIn("name.dart", output)
 
 
+class CargoUpgradeTests(unittest.TestCase):
+    def test_verify_patches_relative_to_the_selected_manifest_and_reject_duplicates(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            stack = root / "stack"
+            stack.mkdir()
+            manifest = stack / "Cargo.toml"
+            manifest.write_text('[patch.crates-io]\nsmoltcp = { path = "../smoltcp" }\n')
+            (stack / "Cargo.lock").write_text('[[package]]\nname = "smoltcp"\n')
+            local = {"name": "smoltcp", "manifest_path": str(root / "smoltcp/Cargo.toml")}
+            registry = {"name": "smoltcp", "manifest_path": str(root / "registry/Cargo.toml")}
+            check_upgrade(manifest, [local])
+            for packages in ([], [registry], [local, registry]):
+                with self.assertRaisesRegex(ValueError, "local patch"):
+                    check_upgrade(manifest, packages)
+
+    def test_optional_json_dependency_must_also_be_refreshed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest = root / "Cargo.toml"
+            manifest.write_text('[package]\nname = "fixture"\n')
+            lock = root / "Cargo.lock"
+            for version in ("1.0.150", "1.0.154", "1.0.158-rc.1", "1.0.99"):
+                lock.write_text(f'[[package]]\nname = "serde_json"\nversion = "{version}"\n')
+                with self.assertRaisesRegex(ValueError, "serde_json"):
+                    check_upgrade(manifest, [])
+            lock.write_text('[[package]]\nname = "serde_json"\nversion = "1.0.158"\n')
+            check_upgrade(manifest, [])
+
+
 class CloudWorkflowTests(unittest.TestCase):
     def test_quiche_refresh_tracks_the_transport_boring_pins(self):
         def manifest(path):
@@ -251,6 +315,15 @@ class CloudWorkflowTests(unittest.TestCase):
         self.assertIn(condition, job)
         self.assertIn("cargo update --verbose", job)
         self.assertIn("cargo metadata --locked", job)
+        self.assertIn("fromJSON(needs.plan.outputs.dependency_matrix)", job)
+        self.assertIn("python3 tool/check_cargo_upgrade.py", job)
+        self.assertIn('bash tool/test_vendored_rust.sh "$manifest"', job)
+        self.assertIn("cargo check --locked --workspace --all-targets", job)
+        self.assertIn("cargo test --locked -p voidline-core --lib", job)
+        self.assertIn("if: endsWith(matrix.lockfile, 'pubspec.lock')", job)
+        report = workflow.split("\n  batch-report:\n", 1)[1].split("\n  update-goldens:", 1)[0]
+        self.assertIn("pastey-migration", report)
+        self.assertIn("upgrade-dependencies", report)
         self.assertIn("working-directory: ${{ runner.temp }}", job)
         self.assertIn("cargo info --verbose --color never", job)
         self.assertIn("tor-llcrypto tor-key-forge ssh-key-fork-arti", job)

@@ -216,17 +216,27 @@ bash tool/cloud.sh dev update_goldens=true
 ```
 
 Use `upgrade_dependencies=true` to refresh compatible versions under the current
-manifest constraints. Dev verifies local Cargo patches and resolves the primary
-and Windows Flutter locks in separate jobs using their pinned SDKs. The Cargo
+manifest constraints. Dev resolves four Cargo locks and both Flutter locks
+independently. Batch pushes that change a Cargo root manifest also prepare
+its own candidate. Changes to `tool/check_cargo_upgrade.py` exercise all four
+Cargo upgrades. The PR checks always use the committed locks.
+
+Dev checks the path patches in each graph, including the netstack's local
+smoltcp dependency. The workspace candidate must compile and pass the core
+library tests. Each standalone candidate runs the same suite as CI, including
+quiche's optional qlog tests. These locks cover independent test builds and
+do not replace the workspace lock in the application SBOM. The Cargo
 log lists newer versions outside the resolved set and the manifest requirements
-of packages that depend on RSA, boring-sys, derive-deftly or generic-array.
+of packages that depend on RSA, boring-sys, derive-deftly, generic-array,
+paste or humantime.
 It queries published transport crates from the runner's temporary directory
 so Cargo can report current releases independently of the workspace lock.
-Each Flutter job runs
+Each Flutter job uses its pinned SDK and runs
 `pub outdated` with its own SDK and lockfile to distinguish resolvable versions
 from the latest published releases. Each changed
-lockfile produces a reviewable patch in `dependencies-cargo`, `dependencies-flutter`
-or `dependencies-windows`. Check the run's source SHA before applying each patch.
+lockfile produces a reviewable patch in `dependencies-cargo`, `dependencies-quiche`,
+`dependencies-smoltcp`, `dependencies-netstack`, `dependencies-flutter` or
+`dependencies-windows`. Check the run's source SHA before applying each patch.
 
 Changes under `tool/paste-compat/` on batch branches and the dependency
 upgrade task also prepare a separate `dependencies-pastey` candidate. It

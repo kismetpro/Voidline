@@ -113,7 +113,7 @@ jobs:
         uses: ./.github/actions/workflow-lint
 
       - name: Lint cloud development scripts
-        run: shellcheck tool/cloud.sh tool/ci_preview.sh tool/install_syft.sh
+        run: shellcheck tool/cloud.sh tool/ci_preview.sh tool/install_syft.sh tool/test_vendored_rust.sh
 
       - name: Validate repository policy
         run: python tool/check_repository_policy.py
@@ -155,18 +155,15 @@ jobs:
         if: matrix.task == 'vendored'
         env:
           CARGO_TARGET_DIR: ${{ github.workspace }}/target
-        run: |
-          cargo test --manifest-path third_party/quiche-0.30.2/Cargo.toml --locked --lib
-          cargo test --manifest-path third_party/quiche-0.30.2/Cargo.toml --locked --lib --features qlog recovery::gcongestion::bbr3::
-          cargo test --manifest-path third_party/quiche-0.30.2/Cargo.toml --locked --lib --features congestion_window_unchecked_available bbr3_and_unchecked_keep_independent_recovery
+        run: bash tool/test_vendored_rust.sh third_party/quiche-0.30.2/Cargo.toml
 
       - name: Test pinned userspace TCP patches independently
         if: matrix.task == 'vendored'
         env:
           CARGO_TARGET_DIR: ${{ github.workspace }}/target
         run: |
-          cargo test --manifest-path third_party/smoltcp-0.14.0/Cargo.toml --locked --lib
-          cargo test --manifest-path third_party/ts_netstack_smoltcp-0.7.1/Cargo.toml --locked --lib --tests --features std,tokio
+          bash tool/test_vendored_rust.sh third_party/smoltcp-0.14.0/Cargo.toml
+          bash tool/test_vendored_rust.sh third_party/ts_netstack_smoltcp-0.7.1/Cargo.toml
 
   tooling-quality:
     name: Multi-language tooling quality

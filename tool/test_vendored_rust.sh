@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Run the same independent suites on the committed and proposed Cargo locks.
+set -euo pipefail
+
+manifest=${1:?expected a standalone Cargo.toml path}
+test_lib=(cargo test --manifest-path "$manifest" --locked --lib)
+case "$manifest" in
+  third_party/quiche-*/Cargo.toml)
+    "${test_lib[@]}"
+    "${test_lib[@]}" --features qlog recovery::gcongestion::bbr3::
+    "${test_lib[@]}" --features congestion_window_unchecked_available \
+      bbr3_and_unchecked_keep_independent_recovery
+    ;;
+  third_party/smoltcp-*/Cargo.toml)
+    "${test_lib[@]}"
+    ;;
+  third_party/ts_netstack_smoltcp-*/Cargo.toml)
+    "${test_lib[@]}" --tests --features std,tokio
+    ;;
+  *)
+    echo "No standalone test suite for $manifest" >&2
+    exit 2
+    ;;
+esac

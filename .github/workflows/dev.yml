@@ -97,6 +97,7 @@ jobs:
       policy: ${{ steps.tasks.outputs.policy }}
       proton: ${{ steps.tasks.outputs.proton }}
       pastey: ${{ steps.tasks.outputs.pastey }}
+      dependency_matrix: ${{ steps.tasks.outputs.dependency_matrix }}
       rust: ${{ steps.tasks.outputs.rust }}
       flutter: ${{ steps.tasks.outputs.flutter }}
       windows: ${{ steps.tasks.outputs.windows }}
@@ -209,11 +210,12 @@ jobs:
       - name: Check embedded sources
         run: python tool/check_openvpn_sources.py
       - name: Lint cloud development scripts
-        run: shellcheck tool/cloud.sh tool/ci_preview.sh tool/install_syft.sh
+        run: shellcheck tool/cloud.sh tool/ci_preview.sh tool/install_syft.sh tool/test_vendored_rust.sh
 
       - name: Fast tooling unit tests
         run: |
           python -m unittest discover -s tool -p "test_dev*.py" -v
+          python -m unittest discover -s tool -p "test_android_toolchain.py" -v
           python -m unittest discover -s tool -p "test_linux_dev.py" -v
           python -m unittest discover -s tool -p "test_check_repository_policy.py" -v
           python -m unittest discover -s tool -p "test_check_openvpn_sources.py" -v
@@ -527,14 +529,14 @@ jobs:
           esac
 
   batch-report:
-    needs: [plan, policy, rust, macos-engine, flutter, windows-goldens, android, gate]
+    needs: [plan, policy, rust, macos-engine, flutter, windows-goldens, android, gate, pastey-migration, upgrade-dependencies]
     if: >-
       always() && !cancelled() && !github.event.deleted &&
       ((github.event_name == 'push' && startsWith(github.ref, 'refs/heads/batch/') &&
         (needs.plan.result != 'success' || needs.plan.outputs.policy == 'true')) ||
        (github.event_name == 'pull_request' && !github.event.pull_request.draft &&
         github.event.pull_request.head.repo.full_name == github.repository) ||
-       (github.event_name == 'workflow_dispatch' && inputs.tooling))
+       (github.event_name == 'workflow_dispatch' && (inputs.tooling || inputs.upgrade_dependencies)))
     permissions:
       actions: read
       contents: read
@@ -718,49 +720,42 @@ jobs:
   upgrade-dependencies:
     name: Resolve dependency upgrades · ${{ matrix.target }}
     needs: plan
-    if: github.event_name == 'workflow_dispatch' && inputs.upgrade_dependencies
+    if: >-
+      needs.plan.outputs.dependency_matrix != '' &&
+      ((github.event_name == 'push' && startsWith(github.ref, 'refs/heads/batch/')) ||
+       (github.event_name == 'workflow_dispatch' && inputs.upgrade_dependencies))
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { target: cargo, lockfile: Cargo.lock }
-          - { target: flutter, lockfile: apps/voidline_gui/pubspec.lock }
-          - { target: windows, lockfile: apps/voidline_gui/windows/pubspec.lock }
+        include: ${{ fromJSON(needs.plan.outputs.dependency_matrix) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - uses: ./.github/actions/setup-rust
-        if: matrix.target == 'cargo'
+        if: endsWith(matrix.lockfile, 'Cargo.lock')
         with:
           scope: dependency-upgrade
           cache: 'false'
-      - name: Upgrade Cargo and verify the workspace still uses its local patches
-        if: matrix.target == 'cargo'
+      - name: Upgrade only the selected Cargo graph and verify local patches
+        if: endsWith(matrix.lockfile, 'Cargo.lock')
+        env:
+          LOCKFILE: ${{ matrix.lockfile }}
         run: |
-          cargo update --verbose
-          cargo metadata --locked --format-version 1 > "$RUNNER_TEMP/metadata.json"
-          python3 - "$RUNNER_TEMP/metadata.json" <<'PY'
-          import json
-          import sys
-          import tomllib
-          from pathlib import Path
-
-          packages = json.loads(Path(sys.argv[1]).read_text())["packages"]
-          manifests = {Path(p["manifest_path"]).resolve() for p in packages}
-          patches = tomllib.loads(Path("Cargo.toml").read_text())["patch"]["crates-io"]
-          for name, patch in patches.items():
-              if "path" in patch and Path(patch["path"], "Cargo.toml").resolve() not in manifests:
-                  sys.exit(f"Cargo dropped the local patch for {name}")
-          tracked = {"rsa", "boring-sys", "derive-deftly", "generic-array"}
-          for package in packages:
-              for dep in package["dependencies"]:
-                  if dep["name"] in tracked and dep["kind"] != "dev":
-                      print(f'{package["name"]} {package["version"]} requires {dep["name"]} {dep["req"]}')
-          PY
+          set -euo pipefail
+          manifest="${LOCKFILE%.lock}.toml"
+          cargo update --verbose --manifest-path "$manifest"
+          cargo metadata --locked --manifest-path "$manifest" --format-version 1 > "$RUNNER_TEMP/metadata.json"
+          python3 tool/check_cargo_upgrade.py "$manifest" "$RUNNER_TEMP/metadata.json"
+          if [[ "$manifest" == Cargo.toml ]]; then
+            cargo check --locked --workspace --all-targets
+            cargo test --locked -p voidline-core --lib
+          else
+            bash tool/test_vendored_rust.sh "$manifest"
+          fi
 
       - name: Compare published transport dependencies outside the locked workspace
         if: matrix.target == 'cargo'
@@ -784,11 +779,11 @@ jobs:
           echo "FLUTTER_COMMIT=$commit" >> "$GITHUB_ENV"
           cp apps/voidline_gui/windows/pubspec.lock apps/voidline_gui/pubspec.lock
       - uses: ./.github/actions/setup-flutter
-        if: matrix.target != 'cargo'
+        if: endsWith(matrix.lockfile, 'pubspec.lock')
         with:
           cache: 'false'
       - name: Upgrade and verify locked Flutter packages
-        if: matrix.target != 'cargo'
+        if: endsWith(matrix.lockfile, 'pubspec.lock')
         working-directory: apps/voidline_gui
         env:
           TARGET: ${{ matrix.target }}
