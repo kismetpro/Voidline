@@ -1140,7 +1140,9 @@ async fn a_handover_during_carrier_cleanup_retires_the_winner_and_stale_pin_fail
         .await;
         assert!(matches!(
             result,
-            Err(CandidateErrors::Terminal(TransportError::UnderlyingNetworkChanged))
+            Err(CandidateErrors::Terminal(
+                TransportError::UnderlyingNetworkChanged
+            ))
         ));
         assert_eq!(closed.is_cancelled(), !rejected);
     }

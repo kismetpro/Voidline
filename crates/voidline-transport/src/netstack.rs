@@ -2134,7 +2134,16 @@ where
         telemetry,
         protector,
         voidline_core::recovery::TRANSPORT_RACE_DELAY,
-        |other, scoped| dial(if other { Transport::Http2 } else { Transport::Http3 }, scoped),
+        |other, scoped| {
+            dial(
+                if other {
+                    Transport::Http2
+                } else {
+                    Transport::Http3
+                },
+                scoped,
+            )
+        },
     )
     .await
     {
@@ -5365,7 +5374,11 @@ mod tests {
                 &crate::NoopSocketProtector,
                 Duration::from_millis(250),
                 |other, _| async move {
-                    let delay = if other { alternate_delay } else { preferred_delay };
+                    let delay = if other {
+                        alternate_delay
+                    } else {
+                        preferred_delay
+                    };
                     sleep(Duration::from_millis(delay)).await;
                     Err::<Candidate, _>(if alternate_pin == other {
                         TransportError::EndpointPinMismatch
@@ -5397,7 +5410,9 @@ mod tests {
                     async move {
                         if !other {
                             scoped.startup_cancelled().await;
-                            return Err(TransportError::ConnectRejected(http::StatusCode::FORBIDDEN));
+                            return Err(TransportError::ConnectRejected(
+                                http::StatusCode::FORBIDDEN,
+                            ));
                         }
                         if rejected {
                             Err(TransportError::EndpointPinMismatch)
@@ -5410,7 +5425,9 @@ mod tests {
             .await;
             assert!(matches!(
                 result,
-                Err(CandidateErrors::Terminal(TransportError::ConnectRejected(_)))
+                Err(CandidateErrors::Terminal(TransportError::ConnectRejected(
+                    _
+                )))
             ));
             assert_eq!(stopped.is_cancelled(), !rejected);
         }
