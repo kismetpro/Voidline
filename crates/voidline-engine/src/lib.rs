@@ -2562,7 +2562,7 @@ impl ControlService {
                 return Err(error.into());
             }
         };
-        self.endpoint_subscriptions.drain_physical_downloads().await;
+        self.endpoint_subscriptions.drain_physical_activity().await;
         self.windows_recovery_notify.notify_waiters();
         Ok(snapshot)
     }
@@ -3130,7 +3130,7 @@ impl ControlService {
                 state.transition(ConnectionPhase::Preparing)?;
             }
         }
-        self.endpoint_subscriptions.drain_physical_downloads().await;
+        self.endpoint_subscriptions.drain_physical_activity().await;
         let warp_identity = match self.load_warp_identity(profile_id).await {
             Ok(identity) => identity,
             Err(error) => {
