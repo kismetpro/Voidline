@@ -3,6 +3,12 @@ import com.android.build.api.variant.LibraryAndroidComponentsExtension
 allprojects {
     repositories {
         google()
+        // The large Robolectric runtime repeatedly hits Maven Central's
+        // download limit on hosted CI. Keep the same verified POM and JAR.
+        maven {
+            url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+            content { includeVersion("org.robolectric", "nativeruntime-dist-compat", "1.0.20") }
+        }
         mavenCentral()
     }
 }
