@@ -3170,6 +3170,7 @@ class EngineSnapshot {
   static bool isDisconnectCleanupError(String? code) =>
       code == 'DISCONNECT_CLEANUP_FAILED' ||
       code == 'DISCONNECT_CLEANUP_UNCONFIRMED' ||
+      code == 'NATIVE_STOP_UNCONFIRMED' ||
       code == 'MACOS_AGENT_RECOVERY_UNCONFIRMED';
 
   bool get isTransitional =>
