@@ -2282,20 +2282,14 @@ class VoidlineVpnService : VpnService() {
                                 ConnectionFailure("DISCONNECT_CLEANUP_FAILED", "Recovery cleanup needs a retry."),
                             )
                         }
-                        notifyTileStateChanged()
                         if (stopService) stopStartedSelf()
+                    } else {
+                        // This is still an explicit stop. Session failure handling
+                        // would enqueue another stop and make Retry reconnect.
+                        snapshotState.unconfirmedDisconnect(failure)
                     }
+                    notifyTileStateChanged()
                     broadcastSnapshot()
-                    if (!confirmed) {
-                        val cleanupWarning = "Native cleanup is not confirmed. Retry before reconnecting."
-                        if (failure == null) {
-                            fail(generation, cleanupWarning)
-                        } else {
-                            // Keep the original error and pending-cleanup evidence.
-                            snapshotState.warning = "${failure.message.take(384)}\n$cleanupWarning"
-                            broadcastSnapshot()
-                        }
-                    }
                 }
             }
         }

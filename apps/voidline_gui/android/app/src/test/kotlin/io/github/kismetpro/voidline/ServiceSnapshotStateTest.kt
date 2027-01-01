@@ -314,6 +314,28 @@ class ServiceSnapshotStateTest {
     }
 
     @Test
+    fun unconfirmedDisconnectExposesCleanupRetryAndKeepsEarlierStorageFailure() {
+        val snapshot = state()
+        val pending = platform().copy(tunnelOpen = false, tunFdValid = false, pendingCleanup = true)
+        snapshot.beginDisconnect(null)
+        snapshot.unconfirmedDisconnect(null)
+        val wire = snapshot.wireEntries(pending)
+        assertEquals("error", wire["phase"])
+        assertEquals("DISCONNECT_CLEANUP_UNCONFIRMED", wire["error_code"])
+        assertEquals(true, wire["pending_cleanup"])
+        val storage = ConnectionFailure("DISCONNECT_CLEANUP_FAILED", "Recovery cleanup failed.")
+        snapshot.beginDisconnect(storage)
+        snapshot.unconfirmedDisconnect(storage)
+        assertEquals(storage.code, snapshot.errorCode)
+        assertTrue(snapshot.warning.orEmpty().startsWith(storage.message))
+        assertTrue(snapshot.warning.orEmpty().contains("Native cleanup"))
+        snapshot.beginDisconnect(null)
+        snapshot.resetForDisconnect()
+        assertNull(snapshot.errorCode)
+        assertNull(snapshot.warning)
+    }
+
+    @Test
     fun failedGateDisconnectClearsProtectionAndLiveDataButPreservesTheError() {
         for (stage in listOf("connecting_server", "negotiating", "configuring_network", "connected")) {
             val snapshot = state()
