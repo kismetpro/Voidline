@@ -28,6 +28,16 @@ edit `schema_version` or delete recovery records to make an older version start.
 If an upgrade fails, keep your data and recovery records and install a newer
 official fix.
 
+## First launch
+
+Before opening Voidline, read the [Cloudflare application terms](https://www.cloudflare.com/application/terms/)
+and [personal WARP privacy policy](https://www.cloudflare.com/application/privacypolicy/).
+On first visible launch, Voidline opens Home and checks for a saved identity.
+For an empty account it automatically requests free registration from Cloudflare,
+including the terms timestamp. A pending request is checked before another attempt.
+Use **Settings → Cloudflare terms** to review the documents again.
+Use **Settings → General** to manage background services or clear local data.
+
 ## Choose a package
 
 | Platform | Requirements | Package |
@@ -41,7 +51,7 @@ official fix.
 
 The macOS app supports local HTTP and SOCKS5 proxies out of the box. For
 system-wide TUN/VPN and system proxy, install the bundled macOS background
-service in setup or **Settings**.
+service in **Settings → General**.
 Open **Apple menu → About This Mac** to choose the arm64 DMG for an Apple
 Silicon chip or the x86_64 DMG for an Intel processor. Verify the project's
 self-signature and check GitHub provenance for tag builds. The DMGs use the project
@@ -189,7 +199,7 @@ does not match the release.
 If an optional setting fails, Voidline remains installed. The page identifies the
 unfinished setting and offers a retry or **Skip and finish**. A shortcut owned
 by another application is not overwritten. You can always open Voidline from the
-Start Menu and complete first-run setup. Installation itself does not start a
+Start Menu. Installation itself does not start a
 VPN or change your saved automatic-connection preference.
 
 If installation requires a restart, desktop and login-startup choices remain
@@ -331,13 +341,11 @@ fingerprint listed in the release notes.
 > See [Android developer verification](https://developer.android.com/developer-verification)
 > and [Voidline's signing policy](CODE_SIGNING.md#android-developer-verification).
 
-First-run setup requests only optional notification permission. VPN consent is
-deferred until a connection needs VPN output; local-proxy-only operation does
-not request it. Granting Android's VPN authorization may disconnect another
-active VPN. Setup checks interrupted account operations before registering
-again; use **Check result** or **Continue with saved account** when offered.
+Android asks for optional notifications on Home. The system asks for VPN
+permission when a connection needs VPN output. Granting this permission
+may disconnect another active VPN.
 
-After setup, open **Proxy** and choose outputs: **VPN** under **Device
+Open **Settings → Proxy** and choose **VPN** under **Device
 traffic**, and the SOCKS5 or HTTP proxy with the switch at the top of its own
 section. Then connect from Home. Proxy-only operation does not start a VPN. If Android has revoked VPN
 consent, enabling VPN output requests it again.
