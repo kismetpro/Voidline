@@ -55,7 +55,7 @@
     "directory": "third_party/asio-1.38.2",
     "url": "https://codeload.github.com/chriskohlhoff/asio/tar.gz/asio-1-38-2",
     "sha256": "9f2648fa483e58a6bf848d970ee0ea650ca19ed7769dfa520ed4f7b8d27af1db",
-    "files": 607,
+    "files": 638,
     "version": "1.38.2",
     "license": "BSL-1.0",
     "patches": []
