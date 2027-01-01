@@ -1,6 +1,6 @@
 //! Bounded per-client datagram associations for stack and SOCKS5 final exits.
 use crate::chain_udp::MAX_PAYLOAD as SOCKS_RELAY_LIMIT;
-use crate::tcp::{DialError, TcpTarget};
+use crate::tcp::{DialError, TcpDialer, TcpTarget};
 use async_trait::async_trait;
 use bytes::{Buf, Bytes};
 use std::collections::HashMap;
@@ -130,26 +130,27 @@ impl UdpAssociation for LazyAssociation {
                 Instant::now() + std::time::Duration::from_secs(10),
             )
             .await;
-        match result {
+        let outcome = match result {
+            Ok(_) if self.cancel.is_cancelled() => Err(DialError::Cancelled),
+            Ok(_) if self.factory.generation() != generation => Err(DialError::Closed),
             Ok(association) => {
                 self.accounts.store(
                     association.accounts_traffic(),
                     std::sync::atomic::Ordering::Relaxed,
                 );
                 *opened = Some((generation, association));
-                drop(opened);
-                self.changed.notify_waiters();
                 Ok(())
             }
             Err(error) => {
                 if Self::terminal_error(error) {
                     *self.terminal.lock().unwrap_or_else(|e| e.into_inner()) = Some(error);
                 }
-                drop(opened);
-                self.changed.notify_waiters();
                 Err(error)
             }
-        }
+        };
+        drop(opened);
+        self.changed.notify_waiters();
+        outcome
     }
     async fn send(&self, target: &TcpTarget, payload: &[u8]) -> Result<(), DialError> {
         self.prepare().await?;
@@ -158,6 +159,7 @@ impl UdpAssociation for LazyAssociation {
             .lock()
             .await
             .as_ref()
+            .filter(|(generation, _)| *generation == self.factory.generation())
             .map(|(_, a)| a.clone())
             .ok_or(DialError::Closed)?;
         let result = association.send(target, payload).await;
@@ -178,14 +180,18 @@ impl UdpAssociation for LazyAssociation {
             if let Some(error) = *self.terminal.lock().unwrap_or_else(|e| e.into_inner()) {
                 return Err(error);
             }
-            let association = self.opened.lock().await.as_ref().map(|(_, a)| a.clone());
-            if let Some(association) = association {
+            let opened = self.opened.lock().await.clone();
+            if let Some((generation, association)) = opened {
                 let result = tokio::select! {
                     biased;
                     _ = self.cancel.cancelled() => return Err(DialError::Cancelled),
                     _ = &mut notified => continue,
                     result = association.recv() => result,
                 };
+                if generation != self.factory.generation() {
+                    self.invalidate(&association, DialError::Closed).await;
+                    continue;
+                }
                 match result {
                     Ok(packet) => return Ok(packet),
                     Err(error) => {
@@ -314,12 +320,10 @@ struct SocksAssociation {
 #[async_trait]
 impl UdpFactory for SocksFactory {
     fn generation(&self) -> Option<u64> {
-        match self.0.network.health_snapshot() {
-            crate::RuntimeHealth::Connected {
-                reconnect_count, ..
-            } => Some(u64::from(reconnect_count)),
-            _ => None,
+        if !self.0.is_ready() {
+            return None;
         }
+        self.0.network.control_generation()
     }
     async fn open(
         &self,
@@ -332,9 +336,8 @@ impl UdpFactory for SocksFactory {
             .clone()
             .try_acquire_owned()
             .map_err(|_| DialError::Budget)?;
-        if !proxy.admitted.load(std::sync::atomic::Ordering::Acquire)
-            || proxy.status.borrow().proxy_udp.as_deref() == Some("unavailable")
-        {
+        let generation = self.generation().ok_or(DialError::Closed)?;
+        if proxy.status.borrow().proxy_udp.as_deref() == Some("unavailable") {
             return Err(DialError::Rejected(7));
         }
         let permit = proxy
@@ -349,13 +352,17 @@ impl UdpFactory for SocksFactory {
         let work = async {
             let (mut control, address) = proxy.control_server(deadline, cancel).await?;
             proxy.authenticate(&mut control, deadline, cancel).await?;
-            let (host, port) = crate::proxy_exit::socks_command(
+            let reply = crate::proxy_exit::socks_command(
                 &mut control,
                 3,
                 &crate::tcp::TcpTarget::address("0.0.0.0:0".parse().expect("constant")),
             )
-            .await
-            .map_err(|error| match error {
+            .await;
+            // A late refusal must not disable UDP on the replacement session.
+            if self.generation() != Some(generation) {
+                return Err(DialError::Closed);
+            }
+            let (host, port) = reply.map_err(|error| match error {
                 // A command refusal only denies UDP. TCP CONNECT (including
                 // DNS) remains independent; authentication and transport errors
                 // above must still fail rather than become a DNS-only relay.
@@ -380,11 +387,13 @@ impl UdpFactory for SocksFactory {
             Ok::<_, DialError>((control, udp))
         };
         let result = tokio::select! {
+            biased;
             _ = cancel.cancelled() => Err(DialError::Cancelled),
             _ = proxy.cancellation.cancelled() => Err(DialError::Closed),
             r = timeout_at(deadline, work) => r.map_err(|_| DialError::Timeout)?,
         };
         let (mut control, udp) = match result {
+            Ok(_) if self.generation() != Some(generation) => return Err(DialError::Closed),
             Ok(r) => r,
             Err(DialError::Rejected(7)) => {
                 proxy
@@ -643,6 +652,59 @@ mod tests {
             Err(DialError::Protocol)
         );
         assert_eq!(factory.0.load(Ordering::Relaxed), 1);
+    }
+
+    #[tokio::test]
+    async fn replacement_discards_an_old_udp_open_and_late_datagram_without_replay() {
+        use std::sync::atomic::{AtomicU64, Ordering};
+
+        struct Factory(AtomicU64);
+        struct Association(u64);
+        #[async_trait]
+        impl UdpFactory for Factory {
+            fn generation(&self) -> Option<u64> {
+                Some(self.0.load(Ordering::Acquire))
+            }
+            async fn open(
+                &self,
+                _: &CancellationToken,
+                _: Instant,
+            ) -> Result<Arc<dyn UdpAssociation>, DialError> {
+                let generation = self.generation().unwrap();
+                if generation == 1 {
+                    self.0.store(2, Ordering::Release);
+                }
+                Ok(Arc::new(Association(generation)))
+            }
+        }
+        #[async_trait]
+        impl UdpAssociation for Association {
+            async fn send(&self, _: &TcpTarget, payload: &[u8]) -> Result<(), DialError> {
+                assert_eq!(payload, &self.0.to_be_bytes());
+                Ok(())
+            }
+            async fn recv(&self) -> Result<(TcpTarget, Bytes), DialError> {
+                let peer = TcpTarget::new("example.test", 443).unwrap();
+                Ok((peer, Bytes::copy_from_slice(&self.0.to_be_bytes())))
+            }
+        }
+
+        let factory = Arc::new(Factory(AtomicU64::new(1)));
+        let association = LazyAssociation::new(factory.clone(), CancellationToken::new());
+        let target = TcpTarget::new("example.test", 443).unwrap();
+        assert_eq!(
+            association.send(&target, b"superseded").await,
+            Err(DialError::Closed)
+        );
+        let second = 2_u64.to_be_bytes();
+        association.send(&target, &second).await.unwrap();
+        factory.0.store(3, Ordering::Release);
+        let receive = association.recv();
+        tokio::pin!(receive);
+        assert!(futures::poll!(&mut receive).is_pending());
+        let third = 3_u64.to_be_bytes();
+        association.send(&target, &third).await.unwrap();
+        assert_eq!(receive.await.unwrap().1.as_ref(), &third);
     }
 
     #[tokio::test]

@@ -533,6 +533,7 @@ impl TorExitDialer {
     }
 
     pub(crate) async fn verify(&self, deadline: Instant) -> Result<(), DialError> {
+        let generation = self.network.control_generation().ok_or(DialError::Closed)?;
         self.status.send_modify(|s| {
             let stage = if s.stage == GateStage::Reconnecting {
                 GateStage::Reconnecting
@@ -547,6 +548,9 @@ impl TorExitDialer {
             .connect("1.1.1.1", 443, deadline, &self.cancellation)
             .await?;
         drop(stream);
+        if self.network.control_generation() != Some(generation) {
+            return Err(DialError::Closed);
+        }
         self.verified.store(true, Ordering::Release);
         self.status.send_modify(|s| {
             s.tcp_connect_verified = true;
@@ -593,9 +597,11 @@ impl TcpDialer for TorExitDialer {
         cancel: &CancellationToken,
         class: FlowClass,
     ) -> Result<TcpStream, DialError> {
-        if !self.admitted.load(Ordering::Acquire) {
+        if !self.is_ready() {
             return Err(DialError::Closed);
         }
+        let generation = self.network.control_generation().ok_or(DialError::Closed)?;
+        let session = self.network.session_generation();
         let (pending, active) = match class {
             FlowClass::Dns => (&self.dns_pending, &self.dns_active),
             FlowClass::Business | FlowClass::UdpControl | FlowClass::TunnelCarrier => {
@@ -622,6 +628,9 @@ impl TcpDialer for TorExitDialer {
             result = timeout_at(deadline, self.session.connect(host, port, deadline, cancel)) =>
                 result.map_err(|_| DialError::Timeout)?,
         };
+        if self.network.control_generation() != Some(generation) {
+            return Err(DialError::Closed);
+        }
         match result {
             Ok(stream) => {
                 self.status.send_modify(|s| s.tcp_connect_verified = true);
@@ -631,7 +640,7 @@ impl TcpDialer for TorExitDialer {
                     _lease: lease,
                     cancelled: Box::pin(self.cancellation.clone().cancelled_owned()),
                     counters: self.counters.clone(),
-                    generation: self.network.session_generation(),
+                    generation: session,
                 }))
             }
             Err(error) => Err(error),

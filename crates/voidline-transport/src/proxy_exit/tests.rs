@@ -279,6 +279,56 @@ async fn old_proxy_handshakes_cannot_verify_or_cancel_a_replacement_session() {
 }
 
 #[tokio::test]
+async fn old_socks_associate_replies_cannot_disable_udp_on_a_replacement_session() {
+    use crate::proxy_udp::{SocksFactory, UdpFactory};
+
+    let fixture = AdmissionFixture::with_protocol(ChainProtocol::Socks5);
+    let factory = SocksFactory(fixture.proxy.clone());
+    fixture
+        .proxy
+        .status
+        .send_modify(|s| s.proxy_udp = Some("unknown".into()));
+    for replace in [true, false] {
+        let (sender, receiver) = tokio::sync::oneshot::channel();
+        *fixture.peer.next_peer.lock().unwrap() = Some(sender);
+        let respond = async {
+            let mut peer = receiver.await.unwrap();
+            let mut greeting = [0; 3];
+            peer.read_exact(&mut greeting).await.unwrap();
+            assert_eq!(greeting, [5, 1, 0]);
+            peer.write_all(&[5, 0]).await.unwrap();
+            let mut command = [0; 10];
+            peer.read_exact(&mut command).await.unwrap();
+            assert_eq!(command, [5, 3, 0, 1, 0, 0, 0, 0, 0, 0]);
+            if replace {
+                fixture.health.send_replace(crate::RuntimeHealth::Connected {
+                    path: fixture.proxy.network.health_snapshot().path(),
+                    reconnect_count: 1,
+                });
+            }
+            let reply = [5, 7, 0, 1, 0, 0, 0, 0, 0, 0];
+            peer.write_all(&reply).await.unwrap();
+        };
+        let deadline = Instant::now() + std::time::Duration::from_secs(2);
+        let open = factory.open(&fixture.proxy.cancellation, deadline);
+        let (result, ()) = tokio::join!(open, respond);
+        let expected = if replace {
+            assert!(matches!(result, Err(DialError::Closed)));
+            "unknown"
+        } else {
+            assert!(matches!(result, Err(DialError::Rejected(7))));
+            "unavailable"
+        };
+        assert_eq!(
+            fixture.proxy.status.borrow().proxy_udp.as_deref(),
+            Some(expected)
+        );
+        fixture.released();
+    }
+    fixture.shutdown().await;
+}
+
+#[tokio::test]
 async fn saturated_business_connections_leave_dns_capacity_and_class_intact() {
     let fixture = AdmissionFixture::new();
     let business = fixture.open(FlowClass::Business).await.unwrap();

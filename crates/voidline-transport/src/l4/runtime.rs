@@ -914,6 +914,10 @@ async fn start_stream_exit(
     continuous: bool,
     recovering: bool,
 ) -> Result<L4Runtime, TransportError> {
+    // Capture the session before frontend setup can yield. A packet underlay
+    // has no stream tag, and a watch can coalesce a complete WARP reconnect
+    // into a single Connected update with a new reconnect count.
+    let mut generation = network.control_generation();
     let (final_health, final_updates) = tokio::sync::watch::channel(initial_health);
     let (proxy, tor) = match &final_exit {
         crate::stream_client::FinalExit::Proxy(proxy) => (Some(proxy.clone()), None),
@@ -949,11 +953,6 @@ async fn start_stream_exit(
     runtime.tasks.push(tokio::spawn(async move {
         use voidline_core::vpngate::{GateFailure, GateStage};
         let exit_cancel = final_exit.cancellation();
-        let mut generation = if final_exit.is_verified() {
-            network.session_generation()
-        } else {
-            None
-        };
         let mut attempt = 0u32;
         let mut ever_ready = !continuous;
         let mut retries = crate::gate_selection::StartupRetries::new(recovering);
@@ -969,8 +968,13 @@ async fn start_stream_exit(
                     break;
                 }
                 RuntimeHealth::Connected { .. } => {
-                    if generation != network.session_generation() || !final_exit.is_verified() {
+                    let current = network.control_generation();
+                    if current != generation {
+                        generation = current;
+                        retries.interrupted();
                         final_exit.set_verified(false);
+                    }
+                    if !final_exit.is_verified() {
                         attempt = attempt.saturating_add(1);
                         retries.attempt();
                         final_health.send_replace(if !ever_ready {
@@ -997,7 +1001,6 @@ async fn start_stream_exit(
                         match verified {
                             Ok(()) => {
                                 ever_ready = true;
-                                generation = network.session_generation();
                                 final_health.send_replace(state);
                             }
                             Err(crate::tcp::DialError::Rejected(407)) => {

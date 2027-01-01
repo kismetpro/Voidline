@@ -402,7 +402,12 @@ impl TcpDialer for DeferredDialer {
 #[async_trait]
 impl crate::proxy_udp::UdpFactory for DeferredDialer {
     fn generation(&self) -> Option<u64> {
-        self.session_generation()
+        self.0
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+            .and_then(|s| s.udp.as_ref())
+            .and_then(|factory| factory.generation())
     }
     async fn open(
         &self,
