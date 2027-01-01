@@ -235,12 +235,12 @@ jobs:
           }
           Write-Output "PSScriptAnalyzer: clean"
 
-      - name: Install and verify Buf 1.72.0
+      - name: Install and verify Buf 1.76.0
         run: |
           set -euo pipefail
-          BUF_VERSION=1.72.0
-          # sha256 from https://github.com/bufbuild/buf/releases/download/v1.72.0/sha256.txt
-          BUF_SHA256=8720830e26a733da55bb89bcd3cb44849c0965fc0c44fb5d691cccdc64dca5af
+          BUF_VERSION=1.76.0
+          # sha256 from https://github.com/bufbuild/buf/releases/download/v1.76.0/sha256.txt
+          BUF_SHA256=a5207dc47826c273d84ce310b803e802c44d5de7d00e999ab3f240905696a0b8
           curl -fsSL \
             "https://github.com/bufbuild/buf/releases/download/v${BUF_VERSION}/buf-Linux-x86_64" \
             -o /tmp/buf
