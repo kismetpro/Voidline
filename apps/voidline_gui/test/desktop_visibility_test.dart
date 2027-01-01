@@ -59,14 +59,14 @@ class _DesktopEngine extends EventEngineClient {
 
 class _PendingPreferences extends _DesktopEngine {
   final reading = Completer<void>();
-  final preferences = Completer<PlatformPreferences>();
+  var preferences = Completer<PlatformPreferences>();
   final trayWrite = Completer<void>();
   final loginWrite = Completer<void>();
   int loginWrites = 0;
 
   @override
   Future<PlatformPreferences> platformPreferences() {
-    reading.complete();
+    if (!reading.isCompleted) reading.complete();
     return preferences.future;
   }
 
@@ -149,6 +149,35 @@ void main() {
       expect(engine.calls, isNot(contains('connect')));
     },
   );
+
+  test('late foreground login reads cannot undo a newer change', () async {
+    final engine = _PendingPreferences();
+    final app = AppController(engine);
+    addTearDown(app.dispose);
+    engine.preferences.complete(const PlatformPreferences());
+    await app.initialize();
+    app.noteTrayAvailability(false);
+    engine.preferences = Completer<PlatformPreferences>();
+    final stale = app.refreshDesktopLoginItem();
+    final saving = app.setStartOnBoot(true);
+    engine.loginWrite.complete();
+    await saving;
+    engine.preferences.complete(const PlatformPreferences());
+    await stale;
+    expect(app.startOnBoot, isTrue);
+    final old = Completer<PlatformPreferences>();
+    engine.preferences = old;
+    final firstRead = app.refreshDesktopLoginItem();
+    engine.preferences = Completer<PlatformPreferences>();
+    final secondRead = app.refreshDesktopLoginItem();
+    engine.preferences.complete(const PlatformPreferences());
+    await secondRead;
+    old.complete(const PlatformPreferences(startOnBoot: true));
+    await firstRead;
+    expect(app.startOnBoot, isFalse);
+    expect(app.trayAvailable, isFalse);
+    expect(engine.loginWrites, 1);
+  });
 
   test('background startup never toggles off a live connection', () async {
     final engine = _DesktopEngine()

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:ui' show Locale;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/app_strings.dart';
@@ -812,6 +813,8 @@ class AppController extends ChangeNotifier {
   bool dynamicColorEnabled = true;
   bool startOnBoot = false;
   bool startOnBootBusy = false;
+  bool loginApprovalRequired = false;
+  int _loginRevision = 0;
   bool closeToTray = true;
   bool closeToTrayBusy = false;
   int _trayRevision = 0;
@@ -1613,9 +1616,13 @@ class AppController extends ChangeNotifier {
     }
     try {
       final revision = _trayRevision;
+      final loginRevision = _loginRevision;
       final platformPreferences = await _engine.platformPreferences();
       if (_disposed || dataGeneration != _dataGeneration) return;
-      startOnBoot = platformPreferences.startOnBoot;
+      if (loginRevision == _loginRevision && !startOnBootBusy) {
+        startOnBoot = platformPreferences.startOnBoot;
+        loginApprovalRequired = platformPreferences.loginApprovalRequired;
+      }
       if (revision == _trayRevision) {
         trayAvailable = platformPreferences.trayAvailable;
         closeToTray = trayAvailable && platformPreferences.closeToTray;
@@ -4483,15 +4490,52 @@ class AppController extends ChangeNotifier {
   Future<Uint8List?> getAppIcon(String packageName) =>
       _engine.getAppIcon(packageName);
 
+  /// System settings can change login registration while Voidline is inactive.
+  /// A late read must never undo a newer toggle or a later foreground read.
+  Future<void> refreshDesktopLoginItem() async {
+    if (!initialized || _disposed || _clearing || startOnBootBusy) return;
+    final revision = ++_loginRevision;
+    final generation = _dataGeneration;
+    try {
+      final prefs = await _engine.platformPreferences();
+      if (_disposed ||
+          generation != _dataGeneration ||
+          revision != _loginRevision) {
+        return;
+      }
+      if (startOnBoot == prefs.startOnBoot &&
+          loginApprovalRequired == prefs.loginApprovalRequired) {
+        return;
+      }
+      startOnBoot = prefs.startOnBoot;
+      loginApprovalRequired = prefs.loginApprovalRequired;
+      _notifyListeners();
+    } on Object {
+      // Preserve the last confirmed state on a transient shell read failure.
+    }
+  }
+
   Future<void> setStartOnBoot(bool value) async {
     if (startOnBootBusy || value == startOnBoot) return;
+    _loginRevision++;
     startOnBootBusy = true;
     _notifyListeners();
     try {
       await _engine.setStartOnBoot(value);
       startOnBoot = value;
+      loginApprovalRequired = false;
     } on Object catch (error) {
-      lastError = userFacingError(strings, error);
+      final code = switch (error) {
+        PlatformException() => error.code,
+        EngineException() => error.code,
+        _ => null,
+      };
+      if (code == 'MACOS_LOGIN_APPROVAL_REQUIRED') {
+        startOnBoot = false;
+        loginApprovalRequired = true;
+      } else {
+        lastError = userFacingError(strings, error);
+      }
     } finally {
       startOnBootBusy = false;
       if (!_disposed) _notifyListeners();

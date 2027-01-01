@@ -206,11 +206,12 @@ final class DesktopIntegration: NSObject, NSWindowDelegate, UNUserNotificationCe
       }
     case "getWindowVisibility": result(visible)
     case "platformPreferences":
+      let loginStatus = SMAppService.mainApp.status
       result([
-        "start_on_boot": SMAppService.mainApp.status == .enabled,
+        "start_on_boot": loginStatus == .enabled,
         "close_to_tray": trayAvailable && defaults.bool(forKey: closePreference),
         "tray_available": trayAvailable,
-        "login_approval_required": SMAppService.mainApp.status == .requiresApproval,
+        "login_approval_required": loginStatus == .requiresApproval,
       ])
     case "setCloseToTray":
       guard let enabled = values?["enabled"] as? Bool else { invalid(result); return }

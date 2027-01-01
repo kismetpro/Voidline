@@ -30,9 +30,13 @@ class _DesktopQaEngine extends WorkflowEngine {
   int browserBegins = 0;
   Object? callbackFailure;
   Object? startupFailure;
+  PlatformPreferences loginPreferences = const PlatformPreferences();
   Object? closePreferenceFailure;
   final startupChanges = <bool>[];
   final closePreferenceChanges = <bool>[];
+
+  @override
+  Future<PlatformPreferences> platformPreferences() async => loginPreferences;
 
   @override
   Future<EngineCapabilities?> getCapabilities() async => EngineCapabilities(
@@ -288,6 +292,51 @@ void main() {
       expect(engine.writes, 1);
       expect(engine.calls, isNot(contains('connect')));
       expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
+
+  testWidgets(
+    'macOS shows pending login approval and reflects System Settings changes',
+    (tester) async {
+      final engine = _DesktopQaEngine()
+        ..loginPreferences = PlatformPreferences.fromMap({
+          'start_on_boot': false,
+          'login_approval_required': true,
+        });
+      final app = await _controller(tester, engine, const Size(1040, 760));
+      app.section = AppSection.settings;
+      await tester.pumpWidget(workflowHost(app));
+      await tester.pumpAndSettle();
+      final startup = find.widgetWithText(
+        SwitchListTile,
+        app.strings.get('start_on_boot'),
+      );
+      final approval = find.text(app.strings.get('macos_login_approval'));
+      await tester.ensureVisible(startup);
+      await tester.pumpAndSettle();
+      expect(tester.widget<SwitchListTile>(startup).value, isFalse);
+      expect(approval, findsOneWidget);
+      engine.loginPreferences = const PlatformPreferences(startOnBoot: true);
+      await app.refreshDesktopLoginItem();
+      await tester.pumpAndSettle();
+      expect(tester.widget<SwitchListTile>(startup).value, isTrue);
+      expect(approval, findsNothing);
+      engine.loginPreferences = const PlatformPreferences();
+      await app.refreshDesktopLoginItem();
+      await tester.pumpAndSettle();
+      expect(engine.startupChanges, isEmpty);
+      engine.startupFailure = PlatformException(
+        code: 'MACOS_LOGIN_APPROVAL_REQUIRED',
+      );
+      await tester.ensureVisible(startup);
+      await tester.pumpAndSettle();
+      await tester.tap(startup);
+      await tester.pumpAndSettle();
+      expect(engine.startupChanges, [true]);
+      expect(tester.widget<SwitchListTile>(startup).value, isFalse);
+      expect(approval, findsOneWidget);
+      expect(engine.calls, isNot(contains('connect')));
     },
     variant: TargetPlatformVariant.only(TargetPlatform.macOS),
   );

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
@@ -99,6 +101,12 @@ class _VoidlineBootstrapState extends State<VoidlineBootstrap>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Desktop tray sessions keep observing while their window is hidden.
+    if (state == AppLifecycleState.resumed &&
+        (defaultTargetPlatform == TargetPlatform.windows ||
+            defaultTargetPlatform == TargetPlatform.linux ||
+            defaultTargetPlatform == TargetPlatform.macOS)) {
+      unawaited(controller.refreshDesktopLoginItem());
+    }
     if (defaultTargetPlatform != TargetPlatform.android) return;
     switch (state) {
       case AppLifecycleState.hidden:

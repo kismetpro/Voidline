@@ -398,14 +398,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
     ]);
     final application = group(strings.get('application_group'), [
       setting(
-        ['start_on_boot'],
+        [
+          'start_on_boot',
+          if (controller.loginApprovalRequired) 'macos_login_approval',
+        ],
         ContentSection(
           padding: RowInsets.tile,
           child: SwitchListTile(
             contentPadding: EdgeInsets.zero,
             secondary: const RowLeadingIcon(LucideIcons.power),
             title: Text(strings.get('start_on_boot')),
-
+            subtitle: controller.loginApprovalRequired
+                ? Text(strings.get('macos_login_approval'))
+                : null,
             value: controller.startOnBoot,
             onChanged: controller.startOnBootBusy
                 ? null
