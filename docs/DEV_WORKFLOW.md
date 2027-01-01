@@ -218,9 +218,9 @@ bash tool/cloud.sh dev update_goldens=true
 ```
 
 Use `upgrade_dependencies=true` to refresh compatible versions under the current
-manifest constraints. Dev resolves four Cargo locks and both Flutter locks
+manifest constraints. Dev resolves five Cargo locks and both Flutter locks
 independently. Batch pushes that change a Cargo root manifest also prepare
-its own candidate. Changes to `tool/check_cargo_upgrade.py` exercise all four
+its own candidate. Changes to `tool/check_cargo_upgrade.py` exercise all five
 Cargo upgrades. The PR checks always use the committed locks.
 
 On batch pushes, `Test committed lock` checks each affected standalone
@@ -231,7 +231,9 @@ hide a stale or incompatible checked-in lock.
 Dev checks the path patches in each graph, including the netstack's local
 smoltcp dependency. The workspace candidate must compile and pass the core
 library tests. Each standalone candidate runs the same suite as CI, including
-quiche's optional qlog tests. These locks cover independent test builds and
+quiche's optional qlog tests. The local boring-sys suite builds with
+`pq-experimental` and creates a TLS context without network access.
+These locks cover independent test builds and
 do not replace the workspace lock in the application SBOM. The Cargo
 log lists newer versions outside the resolved set and the manifest requirements
 of packages that depend on RSA, boring-sys, derive-deftly, generic-array,
@@ -242,7 +244,7 @@ Each Flutter job uses its pinned SDK and runs
 `pub outdated` with its own SDK and lockfile to distinguish resolvable versions
 from the latest published releases. Each changed
 lockfile produces a reviewable patch in `dependencies-cargo`, `dependencies-quiche`,
-`dependencies-smoltcp`, `dependencies-netstack`, `dependencies-flutter` or
+`dependencies-smoltcp`, `dependencies-netstack`, `dependencies-boring-sys`, `dependencies-flutter` or
 `dependencies-windows`. Check the run's source SHA before applying each patch.
 
 #### Arti and the outstanding RSA advisory

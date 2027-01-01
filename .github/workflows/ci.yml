@@ -154,6 +154,12 @@ jobs:
           cargo test --workspace --all-targets --locked --no-fail-fast
           cargo test -p voidline-openvpn --features interop-test --locked
 
+      - name: Test local BoringSSL bindings with their standalone lock
+        if: matrix.task == 'vendored'
+        env:
+          CARGO_TARGET_DIR: ${{ github.workspace }}/target
+        run: bash tool/test_vendored_rust.sh third_party/boring-sys-4.22.0/Cargo.toml
+
       - name: Test pinned quiche recovery and BBRv3 independently
         if: matrix.task == 'vendored'
         env:

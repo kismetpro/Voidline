@@ -60,3 +60,15 @@ pub fn init() {
         CRYPTO_library_init();
     }
 }
+
+#[test]
+fn standalone_bindings_link_to_the_native_library() {
+    init();
+    // SAFETY: TLS_method provides a static method. A successful allocation
+    // returns one owned context, released exactly once in this scope.
+    unsafe {
+        let context = SSL_CTX_new(TLS_method());
+        assert!(!context.is_null());
+        SSL_CTX_free(context);
+    }
+}

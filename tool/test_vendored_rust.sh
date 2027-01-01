@@ -5,6 +5,9 @@ set -euo pipefail
 manifest=${1:?expected a standalone Cargo.toml path}
 test_lib=(cargo test --manifest-path "$manifest" --locked --lib)
 case "$manifest" in
+  third_party/boring-sys-*/Cargo.toml)
+    "${test_lib[@]}" --features pq-experimental
+    ;;
   third_party/quiche-*/Cargo.toml)
     "${test_lib[@]}"
     "${test_lib[@]}" --features qlog recovery::gcongestion::bbr3::

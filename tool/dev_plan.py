@@ -15,6 +15,7 @@ CARGO_LOCKS = {
     "quiche": "third_party/quiche-0.30.2/Cargo.lock",
     "smoltcp": "third_party/smoltcp-0.14.0/Cargo.lock",
     "netstack": "third_party/ts_netstack_smoltcp-0.7.1/Cargo.lock",
+    "boring-sys": "third_party/boring-sys-4.22.0/Cargo.lock",
 }
 UPGRADE_LOCKS = {
     **CARGO_LOCKS,

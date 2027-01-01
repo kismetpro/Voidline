@@ -22,13 +22,16 @@ class CloudTaskTests(unittest.TestCase):
             return Path(dev_plan.CARGO_LOCKS[name]).with_suffix(".toml").as_posix()
 
         quiche, smoltcp, netstack = map(manifest, ("quiche", "smoltcp", "netstack"))
+        native = manifest("boring-sys")
         cases = (
             ([dev_plan.CARGO_LOCKS["quiche"]], [quiche]),
+            ([dev_plan.CARGO_LOCKS["boring-sys"]], [native]),
+            (["third_party/boring-sys-4.22.0/build/staging.rs"], [native]),
             ([smoltcp], [smoltcp, netstack]),
             (["third_party/smoltcp-0.14.0/src/socket/tcp.rs", netstack], [smoltcp, netstack]),
             (["crates/paste-compat/src/lib.rs"], [netstack]),
-            (["tool/test_vendored_rust.sh"], [quiche, smoltcp, netstack]),
-            (None, [quiche, smoltcp, netstack]),
+            (["tool/test_vendored_rust.sh"], [quiche, smoltcp, netstack, native]),
+            (None, [quiche, smoltcp, netstack, native]),
             (["Cargo.lock", "docs/guide.md"], []),
         )
         for paths, expected in cases:
@@ -68,7 +71,7 @@ class CloudTaskTests(unittest.TestCase):
                 dev_plan.main()
             values = dict(line.split("=", 1) for line in output.read_text().splitlines())
             matrix = json.loads(values["dependency_matrix"])
-            self.assertEqual(len(matrix), 6)
+            self.assertEqual(len(matrix), 7)
             locks = {row["target"]: row["lockfile"] for row in matrix}
             self.assertEqual(locks, dev_plan.UPGRADE_LOCKS)
             self.assertEqual(json.loads(values["android_maintenance"]), ["gradle", "gradle-agp"])
@@ -570,6 +573,8 @@ class CloudWorkflowTests(unittest.TestCase):
     def test_local_boring_bindings_use_the_same_generator_in_both_locks(self):
         workspace = tomllib.loads((ROOT / "Cargo.toml").read_text())
         native = ROOT / workspace["patch"]["crates-io"]["boring-sys"]["path"]
+        self.assertIn(native.relative_to(ROOT).as_posix(), workspace["workspace"]["exclude"])
+        self.assertEqual(native / "Cargo.lock", ROOT / dev_plan.CARGO_LOCKS["boring-sys"])
         manifest = tomllib.loads((native / "Cargo.toml").read_text())
         generator = manifest["build-dependencies"]["bindgen"]
         self.assertFalse(generator["default-features"])
@@ -577,6 +582,10 @@ class CloudWorkflowTests(unittest.TestCase):
         for root in (ROOT, native):
             with self.subTest(root=root):
                 packages = tomllib.loads((root / "Cargo.lock").read_text())["package"]
+                local = next(p for p in packages if p["name"] == "boring-sys")
+                self.assertCountEqual(local["dependencies"], manifest["build-dependencies"])
+                self.assertNotIn("fslock", local["dependencies"])
+                self.assertNotIn("fs_extra", local["dependencies"])
                 bindings = [p for p in packages if p["name"] == "bindgen"]
                 self.assertEqual([p["version"] for p in bindings], [generator["version"]])
                 self.assertNotIn("shlex 1.3.0", bindings[0]["dependencies"])
