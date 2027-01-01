@@ -13,7 +13,7 @@ use voidline_core::{AddressFamily, IpPolicy, Profile, Transport};
 
 use super::stream::{Flow, FlowState};
 use super::{BufferBudget, L4Actor, L4Metrics, Limits, OpenRequest, SessionHandle};
-use crate::endpoint_race::RaceConnection;
+use crate::endpoint_race::{RaceConnection, terminal_after_handover};
 use crate::h2::{MasqueTlsIdentity, TransportError};
 use crate::h3::{H3ConnectSettings, H3MigrationResult, H3Tunnel};
 use crate::netstack::{RuntimeHealth, TrafficCounters, warp_path};
@@ -414,8 +414,15 @@ impl Supervisor {
                 migration.take();
                 if let Some(task) = connecting.take() {
                     connecting_cancel.cancel();
-                    if let Ok(Ok(session)) = task.await {
-                        crate::endpoint_race::RaceConnection::shutdown(session).await;
+                    // A platform denial can arrive during cleanup. Apply the
+                    // same failure policy as a dial that won the select.
+                    match task.await {
+                        Ok(Ok(session)) => session.shutdown().await,
+                        Ok(Err(error)) if terminal_after_handover(&error) => {
+                            self.fail(error, reconnects);
+                            break;
+                        }
+                        _ => {}
                     }
                 }
                 if let Some(index) = sessions
@@ -1120,19 +1127,23 @@ impl Setup {
             cancellation.clone(),
         );
         tokio::pin!(connecting);
-        let tunnel = tokio::select! {
+        let result = tokio::select! {
             biased;
-            _ = self.cancellation.cancelled() => {
+            _ = self.cancellation.cancelled() => Err(TransportError::UnderlyingNetworkChanged),
+            _ = self.telemetry.startup_cancelled() => Err(TransportError::TunnelClosed),
+            result = &mut connecting => Ok(result),
+        };
+        let tunnel = match result {
+            Ok(result) => result,
+            Err(interruption) => {
                 cancellation.cancel();
-                if let Ok(tunnel) = connecting.await { tunnel.shutdown().await; }
-                return Err(TransportError::UnderlyingNetworkChanged);
+                match connecting.await {
+                    Ok(tunnel) => tunnel.shutdown().await,
+                    Err(error) if terminal_after_handover(&error) => return Err(error),
+                    Err(_) => {}
+                }
+                return Err(interruption);
             }
-            _ = self.telemetry.startup_cancelled() => {
-                cancellation.cancel();
-                if let Ok(tunnel) = connecting.await { tunnel.shutdown().await; }
-                return Err(TransportError::TunnelClosed);
-            }
-            result = &mut connecting => result,
         }
         .map_err(|error| {
             if !(cancellation.is_cancelled() && matches!(error, TransportError::TunnelClosed)) {

@@ -186,6 +186,11 @@ mod mtu_rejection_tests {
     }
 }
 
+pub(crate) fn terminal_after_handover(error: &TransportError) -> bool {
+    !matches!(error, TransportError::Ipv6MinimumMtuUnavailable(_))
+        && RecoveryDecision::for_failure(&error.failure(None, None)) == RecoveryDecision::Stop
+}
+
 pub(crate) async fn finish_generation<T: RaceConnection>(
     result: Result<T, TransportError>,
     protector: &dyn crate::socket::SocketProtector,
@@ -194,10 +199,7 @@ pub(crate) async fn finish_generation<T: RaceConnection>(
     if protector.network_generation() == expected {
         return result;
     }
-    if let Err(error) = &result
-        && !matches!(error, TransportError::Ipv6MinimumMtuUnavailable(_))
-        && RecoveryDecision::for_failure(&error.failure(None, None)) == RecoveryDecision::Stop
-    {
+    if result.as_ref().is_err_and(terminal_after_handover) {
         return result;
     }
     if let Ok(connection) = result {

@@ -289,6 +289,82 @@ async fn new_network_cancels_inflight_startup_and_dials_after_settling() {
 }
 
 #[tokio::test]
+async fn l4_network_change_cannot_hide_a_failed_subscription_revocation() {
+    use crate::socket::{PhysicalNetworkSnapshot, SocketHandle, SocketProtector};
+    use tokio::sync::watch;
+
+    struct Network(watch::Sender<PhysicalNetworkSnapshot>);
+    #[async_trait::async_trait]
+    impl SocketProtector for Network {
+        fn network_generation(&self) -> Option<u64> {
+            Some(self.0.borrow().generation)
+        }
+        fn subscribe_physical_network(&self) -> Option<watch::Receiver<PhysicalNetworkSnapshot>> {
+            Some(self.0.subscribe())
+        }
+        fn protect(&self, _: SocketHandle) -> Result<(), String> {
+            panic!("the batch never finished publishing")
+        }
+        async fn resolve_endpoint_hostname(
+            &self,
+            _: &str,
+            port: u16,
+            _: IpPolicy,
+            _: u64,
+        ) -> Result<Vec<SocketAddr>, String> {
+            Ok(vec![([162, 159, 193, 10], port).into()])
+        }
+        async fn authorize_endpoint_hostname_candidates(
+            &self,
+            _: &str,
+            candidates: &[SocketAddr],
+            generation: u64,
+        ) -> Result<(), String> {
+            assert_eq!(generation, 1, "must stop before another lookup");
+            if !candidates.is_empty() {
+                self.0.send_modify(|state| state.generation = 2);
+                std::future::pending::<()>().await;
+            }
+            if self.network_generation() == Some(2) {
+                return Err("revocation denied".into());
+            }
+            Ok(())
+        }
+    }
+
+    let (mut identity, _) = identities();
+    identity.provider = Some(IdentityProvider::Consumer);
+    let mut profile = Profile {
+        data_plane: DataPlaneMode::L4Proxy,
+        transport: TransportPolicy::Http3,
+        ..Profile::default()
+    };
+    profile.endpoint.selection = voidline_core::EndpointSelection::Custom;
+    profile.endpoint.subscription_id = Some(uuid::Uuid::new_v4());
+    profile.subscription_endpoint =
+        voidline_core::endpoint_subscriptions::parse_subscription_body(b"edge.example.com:2408")
+            .unwrap()
+            .endpoints
+            .pop();
+    let network = Network(watch::Sender::new(PhysicalNetworkSnapshot {
+        generation: 1,
+        ..Default::default()
+    }));
+    let cancel = CancellationToken::new();
+    let dial = L4Client::start(
+        profile,
+        identity,
+        Arc::new(network),
+        None,
+        Default::default(),
+        Arc::default(),
+        &cancel,
+    );
+    let result = timeout(Duration::from_secs(2), dial).await.unwrap();
+    assert!(matches!(result, Err(TransportError::SocketProtection(_))));
+}
+
+#[tokio::test]
 async fn l4_handover_during_refresh_restarts_on_the_new_network_and_honors_denial() {
     use crate::socket::{SocketHandle, SocketProtector};
     use std::sync::atomic::{AtomicU64, Ordering};
