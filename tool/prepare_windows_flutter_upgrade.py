@@ -83,7 +83,8 @@ def workflow_update(text: str, current: dict) -> str:
     new = f"      FLUTTER_COMMIT: {FRAMEWORK}\n      FLUTTER_VERSION: {VERSION}\n"
     header = "\n  windows:\n"
     job = text.partition(header)[2]
-    job = re.split(r"\n  [\w-]+:\n", job, maxsplit=1)[0]
+    # Keep the final newline when the SDK pin ends the job.
+    job = re.split(r"^  [\w-]+:\n", job, maxsplit=1, flags=re.MULTILINE)[0]
     pins = re.findall(r"^      FLUTTER_(?:COMMIT|VERSION):.*$", job, re.MULTILINE)
     unique = text.count(header) == 1 and text.count(old) == 1
     if not unique or pins != old.splitlines() or old not in job:
@@ -95,7 +96,8 @@ def review_diff(candidate: Path) -> str:
     current, _ = engine.load_recipe()
     gui = engine.ROOT / "apps/voidline_gui"
     changes = {
-        engine.RECIPE: candidate.read_text(encoding="utf-8"),
+        # A missing newline would join the next file header to the JSON diff.
+        engine.RECIPE: candidate.read_text(encoding="utf-8").removesuffix("\n") + "\n",
         gui / "windows/pubspec.lock": (gui / "pubspec.lock").read_text(encoding="utf-8"),
     }
     for name in WORKFLOWS:
