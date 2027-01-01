@@ -597,6 +597,24 @@ jobs:
       - name: Test fail-closed artifact contract
         run: python -m unittest discover -s tool -p "test_*.py" -v
 
+      - id: syft
+        uses: ./.github/actions/setup-syft
+
+      - name: Check Syft output with the native SPDX inventory writers
+        env:
+          SYFT: ${{ steps.syft.outputs.cmd }}
+          SYFT_CHECK_FOR_APP_UPDATE: 'false'
+        run: |
+          set -euo pipefail
+          context=$(mktemp -d "$RUNNER_TEMP/sbom-fixture.XXXXXXXX")
+          report="$RUNNER_TEMP/fixture.exe.spdx.json"
+          cp Cargo.lock apps/voidline_gui/windows/pubspec.lock "$context/"
+          "$SYFT" scan "dir:$context" -o "spdx-json@2.3=$report"
+          jq -e 'any(.packages[]; .name == "material_ui") and
+                 any(.packages[]; .name == "tokio")' "$report" >/dev/null
+          python tool/check_openvpn_sources.py --append-sbom "$report"
+          python tool/windows_setup_dependencies.py --append-sbom "$report"
+
       - name: Verify v0.0.4 release version contract
         run: |
           python tool/release_contract.py verify-version \

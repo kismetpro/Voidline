@@ -1027,14 +1027,13 @@ jobs:
 
       - name: Install pinned Syft
         id: syft
-        uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
-        with:
-          syft-version: v1.44.0
+        uses: ./.github/actions/setup-syft
 
       - name: Generate per-artifact SPDX for GitHub attestations
         shell: bash
         env:
           SYFT: ${{ steps.syft.outputs.cmd }}
+          SYFT_CHECK_FOR_APP_UPDATE: 'false'
         run: |
           set -euo pipefail
           candidate="$RUNNER_TEMP/candidate"
@@ -1045,7 +1044,7 @@ jobs:
               # Syft cannot see inside a package. The executable lists its own Go modules.
               python companions/cloudflared/bundle.py extract "$artifact" --output "$context/voidline-cloudflared"
               cp companions/cloudflared/LICENSE-cloudflared "$context/"
-              "$SYFT" scan "dir:$context" -o "spdx-json=$artifact.spdx.json"
+              "$SYFT" scan "dir:$context" -o "spdx-json@2.3=$artifact.spdx.json"
               jq -e 'any(.packages[]; .name == "github.com/cloudflare/quic-go")' "$artifact.spdx.json" >/dev/null
               rm -rf -- "$context"
               count=$((count + 1))
@@ -1059,7 +1058,7 @@ jobs:
             cp third_party/wintun-0.14.1/wintun/LICENSE.txt \
               "$context/WINTUN-LICENSE.txt"
             "$SYFT" scan "dir:$context" \
-              -o "spdx-json=$artifact.spdx.json"
+              -o "spdx-json@2.3=$artifact.spdx.json"
             test -s "$artifact.spdx.json"
             python tool/check_openvpn_sources.py --append-sbom "$artifact.spdx.json"
             if [[ "$artifact" == *.exe ]]; then
