@@ -37,6 +37,11 @@ The assembler tests and netsim use rand 0.10.5 and its `RngExt` API.
 Netsim retains the per-direction ChaCha20 seeds with rand_chacha 0.10.1.
 The standalone lock now shares getrandom 0.4 with tempfile.
 
+TCP and UDP tests share address fixtures selected by Rust's `#[cfg]`.
+This removes the direct cfg-if dependency from production builds and keeps
+the crate's Rust 1.91 floor. The standalone suite also runs IPv6-only socket
+tests to cover the alternate fixture.
+
 The test lock also uses rustix 1.1.7 and libc 0.2.192 to match the
 workspace and retain the [xattr buffer fix](https://rustsec.org/advisories/RUSTSEC-2026-0486.html).
 

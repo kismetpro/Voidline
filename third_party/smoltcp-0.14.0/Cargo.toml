@@ -505,9 +505,6 @@ default-features = false
 version = "1.0"
 default-features = false
 
-[dependencies.cfg-if]
-version = "1.0.0"
-
 [dependencies.defmt]
 version = "1"
 features = ["ip_in_core"]

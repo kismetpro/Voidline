@@ -13,6 +13,8 @@ case "$manifest" in
     ;;
   third_party/smoltcp-*/Cargo.toml)
     "${test_lib[@]}"
+    "${test_lib[@]}" --no-default-features \
+      --features std,medium-ip,proto-ipv6,socket-tcp,socket-udp,socket-icmp socket::
     cargo check --manifest-path "$manifest" --locked --features _netsim \
       --test netsim --example loopback --example httpclient
     ;;

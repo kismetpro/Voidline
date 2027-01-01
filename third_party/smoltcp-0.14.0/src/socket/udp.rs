@@ -628,43 +628,10 @@ mod test {
     const LOCAL_PORT: u16 = 53;
     const REMOTE_PORT: u16 = 49500;
 
-    cfg_if::cfg_if! {
-        if #[cfg(feature = "proto-ipv4")] {
-            use crate::wire::Ipv4Address as IpvXAddress;
-            use crate::wire::Ipv4Repr as IpvXRepr;
-            use IpRepr::Ipv4 as IpReprIpvX;
+    use crate::tests::socket_ip::*;
 
-            const LOCAL_ADDR: IpvXAddress = IpvXAddress::new(192, 168, 1, 1);
-            const REMOTE_ADDR: IpvXAddress = IpvXAddress::new(192, 168, 1, 2);
-            const OTHER_ADDR: IpvXAddress = IpvXAddress::new(192, 168, 1, 3);
-
-            const LOCAL_END: IpEndpoint = IpEndpoint {
-                addr: IpAddress::Ipv4(LOCAL_ADDR),
-                port: LOCAL_PORT,
-            };
-            const REMOTE_END: IpEndpoint = IpEndpoint {
-                addr: IpAddress::Ipv4(REMOTE_ADDR),
-                port: REMOTE_PORT,
-            };
-        } else {
-            use crate::wire::Ipv6Address as IpvXAddress;
-            use crate::wire::Ipv6Repr as IpvXRepr;
-            use IpRepr::Ipv6 as IpReprIpvX;
-
-            const LOCAL_ADDR: IpvXAddress = IpvXAddress::new(0xfe80, 0, 0, 0, 0, 0, 0, 1);
-            const REMOTE_ADDR: IpvXAddress = IpvXAddress::new(0xfe80, 0, 0, 0, 0, 0, 0, 2);
-            const OTHER_ADDR: IpvXAddress = IpvXAddress::new(0xfe80, 0, 0, 0, 0, 0, 0, 3);
-
-            const LOCAL_END: IpEndpoint = IpEndpoint {
-                addr: IpAddress::Ipv6(LOCAL_ADDR),
-                port: LOCAL_PORT,
-            };
-            const REMOTE_END: IpEndpoint = IpEndpoint {
-                addr: IpAddress::Ipv6(REMOTE_ADDR),
-                port: REMOTE_PORT,
-            };
-        }
-    }
+    const LOCAL_END: IpEndpoint = endpoint(LOCAL_ADDR, LOCAL_PORT);
+    const REMOTE_END: IpEndpoint = endpoint(REMOTE_ADDR, REMOTE_PORT);
 
     fn remote_metadata_with_local() -> UdpMetadata {
         // Would be great as a const once we have const `.into()`.
