@@ -17,6 +17,28 @@ WORKFLOWS = ROOT / ".github/workflows"
 
 
 class CloudTaskTests(unittest.TestCase):
+    def test_committed_standalone_tests_follow_sources_locks_and_shared_patches(self):
+        def manifest(name):
+            return Path(dev_plan.CARGO_LOCKS[name]).with_suffix(".toml").as_posix()
+
+        quiche, smoltcp, netstack = map(manifest, ("quiche", "smoltcp", "netstack"))
+        cases = (
+            ([dev_plan.CARGO_LOCKS["quiche"]], [quiche]),
+            ([smoltcp], [smoltcp, netstack]),
+            (["third_party/smoltcp-0.14.0/src/socket/tcp.rs", netstack], [smoltcp, netstack]),
+            (["crates/paste-compat/src/lib.rs"], [netstack]),
+            (["tool/test_vendored_rust.sh"], [quiche, smoltcp, netstack]),
+            (None, [quiche, smoltcp, netstack]),
+            (["Cargo.lock", "docs/guide.md"], []),
+        )
+        for paths, expected in cases:
+            with self.subTest(paths=paths):
+                self.assertEqual(dev_plan.change_plan(paths, batch=True)["vendored"], expected)
+                self.assertNotIn("vendored", dev_plan.change_plan(paths, pull_request=True))
+        self.assertEqual(
+            dev_plan.change_plan([dev_plan.CARGO_LOCKS["quiche"]], batch=True)["upgrades"], []
+        )
+
     def test_each_cargo_manifest_selects_only_its_own_upgrade_on_batch_push(self):
         ci = (WORKFLOWS / "ci.yml").read_text()
         for target, lock in dev_plan.CARGO_LOCKS.items():
@@ -393,6 +415,17 @@ class CargoUpgradeTests(unittest.TestCase):
 
 
 class CloudWorkflowTests(unittest.TestCase):
+    def test_committed_standalone_checks_do_not_update_locks(self):
+        workflow = (WORKFLOWS / "dev.yml").read_text()
+        job = workflow.split("\n  vendored:\n", 1)[1].split("\n  flutter:\n", 1)[0]
+        self.assertIn("fromJSON(needs.plan.outputs.vendored)", job)
+        self.assertIn('cargo metadata --manifest-path "$MANIFEST" --locked', job)
+        self.assertIn('python3 tool/check_cargo_upgrade.py "$MANIFEST"', job)
+        self.assertIn('bash tool/test_vendored_rust.sh "$MANIFEST"', job)
+        self.assertNotIn("cargo update", job)
+        report = workflow.split("\n  batch-report:\n", 1)[1].split("\n  update-goldens:", 1)[0]
+        self.assertIn("vendored", report)
+
     def test_windows_framework_migration_rejects_missing_duplicate_or_misplaced_pins(self):
         current = {"framework_commit": "a" * 40, "flutter_version": "3.44.7"}
         old = f"      FLUTTER_COMMIT: {'a' * 40}\n      FLUTTER_VERSION: 3.44.7\n"

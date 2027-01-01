@@ -47,6 +47,29 @@ def full_plan() -> dict:
     }
 
 
+def vendored_manifests(paths: list[str] | None) -> list[str]:
+    """Select the committed standalone locks separately from upgrade candidates."""
+    roots = {name: Path(lock).parent for name, lock in CARGO_LOCKS.items() if name != "cargo"}
+    shared = {
+        ".github/actions/setup-rust/action.yml",
+        ".github/workflows/dev.yml",
+        "rust-toolchain.toml",
+        "tool/check_cargo_upgrade.py",
+        "tool/dev_plan.py",
+        "tool/test_vendored_rust.sh",
+    }
+    if paths is None or shared.intersection(paths):
+        selected = set(roots)
+    else:
+        selected = {
+            name for name, root in roots.items() if any(Path(p).is_relative_to(root) for p in paths)
+        }
+        # The standalone netstack uses both local patches.
+        if "smoltcp" in selected or any(p.startswith("crates/paste-compat/") for p in paths):
+            selected.add("netstack")
+    return [(root / "Cargo.toml").as_posix() for name, root in roots.items() if name in selected]
+
+
 def change_plan(
     paths: list[str] | None, *, pull_request: bool = False, batch: bool = False
 ) -> dict:
@@ -114,6 +137,7 @@ def change_plan(
             "proton": proton,
             "macos_native": macos_native,
             "upgrades": upgrades,
+            "vendored": vendored_manifests(paths),
             "rust": ["clippy", "test", "build"] if rust else [],
             "flutter": ["analyze", *WIDGETS, "linux-golden", "preview"] if flutter else [],
             "windows": windows,

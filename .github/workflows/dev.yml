@@ -97,6 +97,7 @@ jobs:
       policy: ${{ steps.tasks.outputs.policy }}
       proton: ${{ steps.tasks.outputs.proton }}
       dependency_matrix: ${{ steps.tasks.outputs.dependency_matrix }}
+      vendored: ${{ steps.tasks.outputs.vendored }}
       rust: ${{ steps.tasks.outputs.rust }}
       flutter: ${{ steps.tasks.outputs.flutter }}
       windows: ${{ steps.tasks.outputs.windows }}
@@ -348,6 +349,33 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
+  vendored:
+    name: Test committed lock · ${{ matrix.manifest }}
+    needs: plan
+    if: needs.plan.outputs.vendored != '' && needs.plan.outputs.vendored != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        manifest: ${{ fromJSON(needs.plan.outputs.vendored) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-rust
+        with:
+          scope: vendored
+          cache: 'false'
+      - name: Verify the checked-in resolution and run the standalone suite
+        env:
+          MANIFEST: ${{ matrix.manifest }}
+        run: |
+          set -euo pipefail
+          cargo metadata --manifest-path "$MANIFEST" --locked --format-version 1 > "$RUNNER_TEMP/metadata.json"
+          python3 tool/check_cargo_upgrade.py "$MANIFEST" "$RUNNER_TEMP/metadata.json"
+          bash tool/test_vendored_rust.sh "$MANIFEST"
+
   flutter:
     name: Flutter · ${{ matrix.task }}
     needs: plan
@@ -565,7 +593,7 @@ jobs:
           esac
 
   batch-report:
-    needs: [plan, policy, rust, macos-native, macos-engine, flutter, windows-goldens, android, gate, upgrade-dependencies, windows-flutter-upgrade, update-android-lock]
+    needs: [plan, policy, rust, vendored, macos-native, macos-engine, flutter, windows-goldens, android, gate, upgrade-dependencies, windows-flutter-upgrade, update-android-lock]
     if: >-
       always() && !cancelled() && !github.event.deleted &&
       ((github.event_name == 'push' && startsWith(github.ref, 'refs/heads/batch/') &&
