@@ -80,7 +80,7 @@ http-body-util = "0.1.5"
 hyper = { version = "1.13.1", features = ["client", "http1", "server"] }
 hyper-util = { version = "0.1.23", features = ["tokio"] }
 ipnet = { version = "2.12.3", features = ["serde"] }
-jiff = { version = "=1.1.1", default-features = false, features = ["std"] }
+jiff = { version = "1.1.1", default-features = false, features = ["std"] }
 jni = "0.22.5"
 libc = "0.2.192"
 p256 = { version = "0.14.0", features = ["pem", "pkcs8"] }
