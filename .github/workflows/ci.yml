@@ -186,10 +186,10 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install and verify Ruff 0.16.0
+      - name: Install and verify Ruff 0.17.8
         run: |
-          python -m pip install "ruff==0.16.0"
-          test "$(ruff --version)" = "ruff 0.16.0"
+          python -m pip install "ruff==0.17.8"
+          test "$(ruff --version)" = "ruff 0.17.8"
 
       - name: Ruff lint and format check
         run: |

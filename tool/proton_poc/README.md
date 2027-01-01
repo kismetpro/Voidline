@@ -150,7 +150,7 @@ Python, pip and Ruff. These checks do not contact Proton or use a real account:
 
 ```shell
 . /tmp/voidline-proton-poc-venv/bin/activate
-pip install ruff==0.16.0
+pip install ruff==0.17.8
 ruff check tool
 ruff format --check tool
 python -m unittest discover -s tool -p "test_*.py" -v
