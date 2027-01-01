@@ -33,6 +33,9 @@ old logger's [humantime dependency](https://rustsec.org/advisories/RUSTSEC-2026-
 The standalone suite also compiles both logging paths without running the
 simulation or opening a network device.
 
+The test lock also uses rustix 1.1.7 and libc 0.2.192 to match the
+workspace and retain the [xattr buffer fix](https://rustsec.org/advisories/RUSTSEC-2026-0486.html).
+
 `src/iface/socket_set.rs` also adds a checked typed lookup by slot index.
 Empty, out-of-range and differently typed slots return `None`. Callers still
 retain ownership tokens to prevent stale commands from using recycled slots.

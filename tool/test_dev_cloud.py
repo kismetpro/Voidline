@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 import dev_plan
 import prepare_windows_flutter_upgrade as windows_upgrade
-from check_cargo_upgrade import check_json_versions, check_paste_replacement, check_upgrade
+from check_cargo_upgrade import check_locked_versions, check_paste_replacement, check_upgrade
 
 ROOT = Path(__file__).resolve().parent.parent
 WORKFLOWS = ROOT / ".github/workflows"
@@ -366,10 +366,17 @@ class CargoUpgradeTests(unittest.TestCase):
                 ):
                     check_upgrade(manifest, [local])
 
-    def test_committed_cargo_locks_meet_the_json_minimum(self):
+    def test_committed_cargo_locks_meet_version_requirements(self):
         for lock in dev_plan.CARGO_LOCKS.values():
             with self.subTest(lock=lock):
-                check_json_versions(tomllib.loads((ROOT / lock).read_text())["package"])
+                check_locked_versions(tomllib.loads((ROOT / lock).read_text())["package"])
+
+    def test_rustix_xattr_fix_covers_every_affected_version_in_a_mixed_lock(self):
+        safe = [{"name": "rustix", "version": v} for v in ("0.38.44", "1.1.6", "1.1.7")]
+        check_locked_versions(safe)
+        for version in ("1.0.0", "1.1.4", "1.1.5", "1.1.6-rc.1"):
+            with self.subTest(version=version), self.assertRaisesRegex(ValueError, "rustix"):
+                check_locked_versions([*safe, {"name": "rustix", "version": version}])
 
     def test_optional_json_dependency_must_also_be_refreshed(self):
         with tempfile.TemporaryDirectory() as directory:

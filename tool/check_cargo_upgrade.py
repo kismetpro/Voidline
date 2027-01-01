@@ -38,7 +38,7 @@ def check_upgrade(manifest: Path, packages: list[dict]) -> None:
         if len(resolved) != 1 or len(locked) != 1 or "source" in locked[0]:
             raise ValueError(f"Expected only the local patch for {package_name} {version}")
 
-    check_json_versions(lock["package"])
+    check_locked_versions(lock["package"])
     if "paste" in config.get("patch", {}).get("crates-io", {}):
         check_paste_replacement(lock["package"])
 
@@ -53,14 +53,22 @@ def check_paste_replacement(locked: list[dict]) -> None:
         raise ValueError("Expected the reviewed pastey 0.2.4 release")
 
 
-def check_json_versions(locked: list[dict]) -> None:
-    """Include optional dependencies such as quiche's qlog in the version check."""
+def check_locked_versions(locked: list[dict]) -> None:
+    """Cover optional and dev dependencies even when absent from metadata."""
     for package in locked:
-        if package["name"] == "serde_json":
-            version = package["version"]
-            match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", version)
-            if not match or tuple(map(int, match.groups())) < (1, 0, 158):
-                raise ValueError(f"Expected serde_json 1.0.158 or newer, found {version}")
+        name = package["name"]
+        if name not in {"serde_json", "rustix"}:
+            continue
+        version = package["version"]
+        match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", version)
+        if not match:
+            raise ValueError(f"Expected a stable {name} version, found {version}")
+        release = tuple(map(int, match.groups()))
+        if name == "serde_json" and release < (1, 0, 158):
+            raise ValueError(f"Expected serde_json 1.0.158 or newer, found {version}")
+        # RUSTSEC-2026-0486 concerns the Buffer API introduced in rustix 1.0.
+        if name == "rustix" and (1, 0, 0) <= release < (1, 1, 6):
+            raise ValueError(f"Expected the rustix xattr fix, found {version}")
 
 
 def main() -> None:
