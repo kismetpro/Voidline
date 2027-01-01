@@ -962,7 +962,8 @@ impl Setup {
         let mut last =
             TransportError::AllEndpointsFailed("L4 endpoint preset cycle exhausted".into());
         for batch in candidates.chunks(crate::endpoint_preset::BATCH_SIZE) {
-            if self.cancellation.is_cancelled() || self.protector.network_generation() != generation {
+            if self.cancellation.is_cancelled() || self.protector.network_generation() != generation
+            {
                 return Err(TransportError::UnderlyingNetworkChanged);
             }
             let setup = self.clone();
@@ -989,9 +990,12 @@ impl Setup {
                     }
                 })
                 .await;
-            let result =
-                crate::endpoint_race::finish_generation(result, self.protector.as_ref(), generation)
-                    .await;
+            let result = crate::endpoint_race::finish_generation(
+                result,
+                self.protector.as_ref(),
+                generation,
+            )
+            .await;
             match result {
                 Ok(session) => return Ok(session),
                 Err(TransportError::UnderlyingNetworkChanged) => {

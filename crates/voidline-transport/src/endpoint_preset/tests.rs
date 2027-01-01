@@ -349,13 +349,9 @@ async fn startup_cancellation_interrupts_preset_dns_and_prevents_ipv4_fallback()
     let profile = profile(IpPolicy::PreferIpv6);
     let identity = identity();
     let telemetry = crate::ConnectionTelemetry::default();
-    let dial = connect::<Connection, _, _>(
-        &profile,
-        &identity,
-        &protector,
-        &telemetry,
-        |_, _| std::future::ready(Err(TransportError::ConnectTimeout)),
-    );
+    let dial = connect::<Connection, _, _>(&profile, &identity, &protector, &telemetry, |_, _| {
+        std::future::ready(Err(TransportError::ConnectTimeout))
+    });
     tokio::pin!(dial);
     assert!(futures::poll!(&mut dial).is_pending());
     assert_eq!(platform.calls.lock().unwrap().len(), 1);

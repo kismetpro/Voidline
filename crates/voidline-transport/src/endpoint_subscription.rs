@@ -647,7 +647,8 @@ mod tests {
             } else {
                 assert!(matches!(
                     result,
-                    Err(TransportError::Http3ConnectRejected(403) | TransportError::SocketProtection(_))
+                    Err(TransportError::Http3ConnectRejected(403)
+                        | TransportError::SocketProtection(_))
                 ));
                 assert_eq!(generations, [1]);
             }

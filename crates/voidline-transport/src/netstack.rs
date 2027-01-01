@@ -2178,12 +2178,10 @@ async fn connect_resolved_candidate_set(
             Ok(connected)
         }
         Err(CandidateErrors::Terminal(error)) => Err(error),
-        Err(CandidateErrors::Both(h3, h2)) => {
-            Err(TransportError::AllTransportsFailed {
-                h3: Box::new(h3.failure(Some(Transport::Http3), None)),
-                h2: Box::new(h2.failure(Some(Transport::Http2), None)),
-            })
-        }
+        Err(CandidateErrors::Both(h3, h2)) => Err(TransportError::AllTransportsFailed {
+            h3: Box::new(h3.failure(Some(Transport::Http3), None)),
+            h2: Box::new(h2.failure(Some(Transport::Http2), None)),
+        }),
     }
 }
 
@@ -2260,7 +2258,8 @@ async fn connect_preset_candidate_set(
             let deadline = (transport == Transport::Http2)
                 .then_some(voidline_core::endpoints::AUTOMATIC_H2_BATCH_TIMEOUT);
             let result = crate::endpoint_race::race_batch(targets, deadline, connect.clone()).await;
-            match crate::endpoint_race::finish_generation(result, protector.as_ref(), expected).await
+            match crate::endpoint_race::finish_generation(result, protector.as_ref(), expected)
+                .await
             {
                 Ok(connected) => return Ok(connected),
                 Err(error) if !RecoveryDecision::may_try_another_candidate(&error) => {

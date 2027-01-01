@@ -131,7 +131,12 @@ pub(crate) async fn resolve(
     )
     .await;
     let candidates = canonical_candidates(
-        finish_resolution(result, protector.as_ref(), expected, "endpoint preset DNS timed out")?,
+        finish_resolution(
+            result,
+            protector.as_ref(),
+            expected,
+            "endpoint preset DNS timed out",
+        )?,
         profile.endpoint.port,
     );
     protector
@@ -261,7 +266,11 @@ where
         None,
         Some(error.failure(None, Some(voidline_core::AddressFamily::Ipv6))),
     );
-    let result = attempt(vec![profile.endpoint.ipv4_socket()], expected.unwrap_or_default()).await;
+    let result = attempt(
+        vec![profile.endpoint.ipv4_socket()],
+        expected.unwrap_or_default(),
+    )
+    .await;
     finish(result).await
 }
 
