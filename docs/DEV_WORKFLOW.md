@@ -238,6 +238,17 @@ lockfile produces a reviewable patch in `dependencies-cargo`, `dependencies-quic
 `dependencies-smoltcp`, `dependencies-netstack`, `dependencies-flutter` or
 `dependencies-windows`. Check the run's source SHA before applying each patch.
 
+While the Windows engine uses Flutter 3.44.7, Dev also prepares a separate
+`dependencies-windows-flutter` patch for 3.50.4. A batch push that changes
+the preparation script, candidate patches, shared timer test patch or primary
+Pub lock selects this job. It checks the new engine sources against the
+reviewed timer fixture, applies the proposed diff in the runner checkout and
+compiles the Windows GUI with the stock SDK. Review the engine recipe, Windows
+Pub lock and all three Windows workflow pins together. The patch supersedes
+the old SDK's `dependencies-windows` patch. Shipping the new engine still
+requires trusted x64 and ARM64 builds and verification of the staged DLLs
+as described in [Windows engine integration](FLUTTER_WINDOWS_TIMER.md#windows-engine-integration).
+
 Changes under `tool/paste-compat/` on batch branches and the dependency
 upgrade task also prepare a separate `dependencies-pastey` candidate. It
 re-exports the macros from [pastey](https://crates.io/crates/pastey/0.2.4),

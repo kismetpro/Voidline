@@ -47,6 +47,7 @@ third_party/lz4-1.12.0/lib/lz4hc.h whitespace=-trailing-space
 
 # Unified patch context represents an empty source line with one space.
 tool/fixtures/flutter_windows_timer/candidate.patch whitespace=-blank-at-eol
+tool/fixtures/flutter_windows_engine/3.50.4/windows-build-tools.patch whitespace=-blank-at-eol
 # These patches also end with a required empty-source-line context record.
 tool/fixtures/flutter_windows_engine/timer-unittests.patch whitespace=-blank-at-eol,-blank-at-eof
 tool/fixtures/flutter_windows_engine/windows-build-tools.patch whitespace=-blank-at-eol,-blank-at-eof

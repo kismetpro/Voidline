@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import dev_plan
+import prepare_windows_flutter_upgrade as windows_upgrade
 from check_cargo_upgrade import check_upgrade
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -53,6 +54,45 @@ class CloudTaskTests(unittest.TestCase):
         for path in ("tool/paste-compat/Cargo.toml", "tool/paste-compat/src/lib.rs"):
             self.assertTrue(dev_plan.change_plan([path], batch=True)["pastey"])
         self.assertFalse(dev_plan.change_plan(["Cargo.lock"], batch=True)["pastey"])
+
+    def test_windows_engine_upgrade_tracks_candidate_inputs_only_on_batch_push(self):
+        for path in (
+            "tool/prepare_windows_flutter_upgrade.py",
+            "tool/fixtures/flutter_windows_engine/timer-unittests.patch",
+            f"{windows_upgrade.PATCHES}/timer.patch",
+            f"{windows_upgrade.PATCHES}/windows-build-tools.patch",
+            "apps/voidline_gui/pubspec.lock",
+        ):
+            self.assertTrue((ROOT / path).is_file())
+            self.assertTrue(dev_plan.change_plan([path], batch=True)["windows_upgrade"])
+            self.assertNotIn("windows_upgrade", dev_plan.change_plan([path], pull_request=True))
+            self.assertNotIn("windows_upgrade", dev_plan.change_plan([path]))
+        self.assertFalse(dev_plan.change_plan(["docs/guide.md"], batch=True)["windows_upgrade"])
+
+    def test_windows_candidate_stops_after_the_recipe_changes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            recipe = root / "recipe.json"
+            (root / "changed-paths").write_bytes(b"tool/prepare_windows_flutter_upgrade.py\0")
+            for version, enabled in (("3.44.7", True), (windows_upgrade.VERSION, False)):
+                recipe.write_text(json.dumps({"flutter_version": version}))
+                for event in ("push", "workflow_dispatch"):
+                    output = root / f"{version}-{event}"
+                    env = {
+                        "GITHUB_REF": "refs/heads/batch/windows",
+                        "GITHUB_EVENT_NAME": event,
+                        "GITHUB_OUTPUT": str(output),
+                        "GITHUB_STEP_SUMMARY": str(root / "summary"),
+                        "RUNNER_TEMP": directory,
+                        "DEV_INPUTS": json.dumps({"upgrade_dependencies": event != "push"}),
+                    }
+                    with (
+                        patch.dict(os.environ, env),
+                        patch.object(dev_plan, "WINDOWS_RECIPE", recipe),
+                    ):
+                        dev_plan.main()
+                    values = dict(line.split("=", 1) for line in output.read_text().splitlines())
+                    self.assertIs(json.loads(values["windows_upgrade"]), enabled)
 
     def test_proton_wheels_and_offline_checks_follow_transport_changes(self):
         for path in (
@@ -238,6 +278,50 @@ class CargoUpgradeTests(unittest.TestCase):
 
 
 class CloudWorkflowTests(unittest.TestCase):
+    def test_windows_framework_migration_rejects_missing_duplicate_or_misplaced_pins(self):
+        current = {"framework_commit": "a" * 40, "flutter_version": "3.44.7"}
+        old = f"      FLUTTER_COMMIT: {'a' * 40}\n      FLUTTER_VERSION: 3.44.7\n"
+        prefix = "jobs:\n  windows:\n    env:\n"
+        suffix = "  linux:\n    env:\n"
+        update = windows_upgrade.workflow_update
+        changed = update(prefix + old + suffix, current)
+        self.assertIn(windows_upgrade.FRAMEWORK, changed)
+        self.assertIn(windows_upgrade.VERSION, changed)
+        self.assertTrue(changed.endswith(suffix))
+        for text in (
+            prefix,
+            prefix + old + old,
+            prefix + suffix + old,
+            prefix + old + "      FLUTTER_VERSION: 3.50.4\n",
+            prefix + old + prefix,
+            changed,
+        ):
+            with self.assertRaisesRegex(ValueError, "Windows SDK pin"):
+                update(text, current)
+
+    def test_windows_review_diff_only_targets_existing_migration_inputs(self):
+        recipe, _ = windows_upgrade.engine.load_recipe()
+        if recipe["flutter_version"] != "3.44.7":
+            self.skipTest("The Windows recipe has already changed")
+        recipe["flutter_version"] = windows_upgrade.VERSION
+        with tempfile.TemporaryDirectory() as directory:
+            candidate = Path(directory) / "recipe.json"
+            candidate.write_text(json.dumps(recipe), encoding="utf-8")
+            diff = windows_upgrade.review_diff(candidate)
+        expected = {
+            "tool/flutter_windows_engine_manifest.json",
+            ".github/workflows/build.yml",
+            ".github/workflows/release.yml",
+            ".github/workflows/voidline-release.yml",
+        }
+        gui = ROOT / "apps/voidline_gui"
+        if (gui / "pubspec.lock").read_bytes() != (gui / "windows/pubspec.lock").read_bytes():
+            expected.add("apps/voidline_gui/windows/pubspec.lock")
+        for marker in ("--- a/", "+++ b/"):
+            names = [line[len(marker) :] for line in diff.splitlines() if line.startswith(marker)]
+            self.assertCountEqual(names, expected)
+            self.assertTrue(all((ROOT / name).is_file() for name in names))
+
     def test_quiche_refresh_tracks_the_transport_boring_pins(self):
         def manifest(path):
             return tomllib.loads((ROOT / path).read_text(encoding="utf-8"))

@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 
 WIDGETS = [f"test-{index}" for index in range(4)]
+WINDOWS_RECIPE = Path(__file__).with_name("flutter_windows_engine_manifest.json")
 CARGO_LOCKS = {
     "cargo": "Cargo.lock",
     "quiche": "third_party/quiche-0.30.2/Cargo.lock",
@@ -18,6 +19,11 @@ UPGRADE_LOCKS = {
     **CARGO_LOCKS,
     "flutter": "apps/voidline_gui/pubspec.lock",
     "windows": "apps/voidline_gui/windows/pubspec.lock",
+}
+WINDOWS_UPGRADE_INPUTS = {
+    "tool/prepare_windows_flutter_upgrade.py",
+    "tool/fixtures/flutter_windows_engine/timer-unittests.patch",
+    UPGRADE_LOCKS["flutter"],
 }
 MANUAL_JOBS = (
     "scan_history",
@@ -75,6 +81,11 @@ def change_plan(
             or path == "apps/voidline_gui/test/flutter_windows_backend_test.dart"
             for path in changed
         )
+        windows_upgrade = paths is None or any(
+            path in WINDOWS_UPGRADE_INPUTS
+            or path.startswith("tool/fixtures/flutter_windows_engine/3.50.4/")
+            for path in changed
+        )
         upgrades = [
             name
             for name, lock in CARGO_LOCKS.items()
@@ -89,6 +100,7 @@ def change_plan(
             "rust": ["clippy", "test", "build"] if rust else [],
             "flutter": ["analyze", *WIDGETS, "linux-golden", "preview"] if flutter else [],
             "windows": windows,
+            "windows_upgrade": windows_upgrade,
             "android": "arm64-v8a" if android else "none",
         }
     return {
@@ -144,6 +156,7 @@ def main() -> None:
         plan = manual_plan(inputs)
         if inputs.get("upgrade_dependencies"):
             plan["upgrades"] = list(UPGRADE_LOCKS)
+            plan["windows_upgrade"] = True
     else:
         changes = Path(os.environ["RUNNER_TEMP"]) / "changed-paths"
         paths = (
@@ -153,6 +166,9 @@ def main() -> None:
         )
         plan = change_plan(paths, pull_request=event == "pull_request", batch=batch)
     plan.update({key: True for key in MANUAL_JOBS if inputs.get(key)})
+    if plan.get("windows_upgrade"):
+        current = json.loads(WINDOWS_RECIPE.read_text(encoding="utf-8"))
+        plan["windows_upgrade"] = current["flutter_version"] == "3.44.7"
     android = plan.get("android", "none")
     tasks = [] if android == "none" else [android]
     if batch and tasks:
