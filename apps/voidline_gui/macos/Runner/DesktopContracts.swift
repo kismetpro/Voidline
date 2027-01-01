@@ -59,6 +59,24 @@ struct DesktopTrayState {
   var canToggleTunnel: Bool { outputsEnabled && (tunnel || tunnelAvailable) }
   var canToggleSystemProxy: Bool { outputsEnabled && (systemProxy || systemProxyAvailable) }
 
+  // AppKit may still deliver a selection from a menu replaced by an update.
+  enum Toggle {
+    case connection(Bool)
+    case tunnel(Bool)
+    case systemProxy(Bool)
+  }
+
+  func command(for selection: Toggle) -> String? {
+    switch selection {
+    case .connection(let shown):
+      return connectionEnabled && connected == shown ? "toggle" : nil
+    case .tunnel(let shown):
+      return !tunnelLabel.isEmpty && canToggleTunnel && tunnel == shown ? "toggleTunnel" : nil
+    case .systemProxy(let shown):
+      return !systemProxyLabel.isEmpty && canToggleSystemProxy && systemProxy == shown ? "toggleSystemProxy" : nil
+    }
+  }
+
   var menuBarImage: NSImage? {
     guard let mark = NSImage(named: "MenuBarMark") else { return nil }
     let image = NSImage(size: mark.size, flipped: false) { bounds in

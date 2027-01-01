@@ -376,20 +376,16 @@ final class DesktopIntegration: NSObject, NSWindowDelegate, UNUserNotificationCe
     menu.addItem(.separator())
     menu.addItem(item(tray.open, #selector(openWindow)))
     menu.addItem(item(tray.settings, #selector(openSettings)))
-    let connection = item(tray.connected ? tray.disconnect : tray.connect, #selector(toggleConnection))
-    connection.isEnabled = tray.connectionEnabled
-    menu.addItem(connection)
+    menu.addItem(toggleItem(tray.connected ? tray.disconnect : tray.connect, .connection(tray.connected)))
     if !tray.tunnelLabel.isEmpty || !tray.systemProxyLabel.isEmpty { menu.addItem(.separator()) }
     if !tray.tunnelLabel.isEmpty {
-      let tunnel = item(tray.tunnelLabel, #selector(toggleTunnel))
+      let tunnel = toggleItem(tray.tunnelLabel, .tunnel(tray.tunnel))
       tunnel.state = tray.tunnel ? .on : .off
-      tunnel.isEnabled = tray.canToggleTunnel
       menu.addItem(tunnel)
     }
     if !tray.systemProxyLabel.isEmpty {
-      let proxy = item(tray.systemProxyLabel, #selector(toggleSystemProxy))
+      let proxy = toggleItem(tray.systemProxyLabel, .systemProxy(tray.systemProxy))
       proxy.state = tray.systemProxy ? .on : .off
-      proxy.isEnabled = tray.canToggleSystemProxy
       menu.addItem(proxy)
     }
     if !tray.stopTunnelHostsLabel.isEmpty {
@@ -419,19 +415,21 @@ final class DesktopIntegration: NSObject, NSWindowDelegate, UNUserNotificationCe
     showWindow()
     channel.invokeMethod("openSettings", arguments: nil)
   }
-  @objc private func toggleConnection() {
-    if tray.connectionEnabled { channel.invokeMethod("trayCommand", arguments: "toggle") }
+  private func toggleItem(_ title: String, _ selection: DesktopTrayState.Toggle) -> NSMenuItem {
+    let entry = item(title, #selector(applyToggle(_:)))
+    entry.representedObject = selection
+    entry.isEnabled = tray.command(for: selection) != nil
+    return entry
+  }
+  @objc private func applyToggle(_ sender: NSMenuItem) {
+    guard let selection = sender.representedObject as? DesktopTrayState.Toggle,
+      let command = tray.command(for: selection) else { return }
+    channel.invokeMethod("trayCommand", arguments: command)
   }
   @objc private func stopTunnelHosts() {
     channel.invokeMethod("trayCommand", arguments: "stopTunnelHosts")
   }
 
-  @objc private func toggleTunnel() {
-    if tray.canToggleTunnel { channel.invokeMethod("trayCommand", arguments: "toggleTunnel") }
-  }
-  @objc private func toggleSystemProxy() {
-    if tray.canToggleSystemProxy { channel.invokeMethod("trayCommand", arguments: "toggleSystemProxy") }
-  }
   @objc private func quitApplication() { NSApp.terminate(nil) }
 
   private func showNotification(_ values: [String: Any]?, result: @escaping FlutterResult) {
