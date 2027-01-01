@@ -29,7 +29,8 @@ class CloudTaskTests(unittest.TestCase):
             (["third_party/boring-sys-4.22.0/build/staging.rs"], [native]),
             ([smoltcp], [smoltcp, netstack]),
             (["third_party/smoltcp-0.14.0/src/socket/tcp.rs", netstack], [smoltcp, netstack]),
-            (["crates/paste-compat/src/lib.rs"], [netstack]),
+            (["crates/paste-compat/src/lib.rs"], []),
+            (["crates/humantime-compat/src/lib.rs"], [netstack]),
             (["tool/test_vendored_rust.sh"], [quiche, smoltcp, netstack, native]),
             (None, [quiche, smoltcp, netstack, native]),
             (["Cargo.lock", "docs/guide.md"], []),
@@ -102,11 +103,15 @@ class CloudTaskTests(unittest.TestCase):
                 values = dict(line.split("=", 1) for line in output.read_text().splitlines())
                 self.assertEqual(json.loads(values.get("android_maintenance", "[]")), expected)
 
-    def test_compat_changes_exercise_both_consumers(self):
+    def test_compat_changes_exercise_each_consumer(self):
         for name in ("paste", "humantime"):
             for path in ("Cargo.toml", "src/lib.rs"):
                 plan = dev_plan.change_plan([f"crates/{name}-compat/{path}"], batch=True)
                 self.assertIn("test", plan["rust"])
+                if name == "paste":
+                    self.assertEqual(plan["upgrades"], ["cargo"])
+                    self.assertEqual(plan["vendored"], [])
+                    continue
                 self.assertEqual(plan["upgrades"], ["cargo", "netstack"])
                 self.assertEqual(len(plan["vendored"]), 1)
                 self.assertIn("ts_netstack", plan["vendored"][0])
@@ -348,17 +353,22 @@ class CargoUpgradeTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, name):
                 check_locked_versions([{"name": name, "source": "registry"}])
 
-    def test_both_locks_use_the_same_local_adapters_and_reviewed_pastey_release(self):
+    def test_only_the_workspace_still_needs_the_paste_adapter(self):
         for target in ("cargo", "netstack"):
             root = (ROOT / dev_plan.CARGO_LOCKS[target]).parent
             config = tomllib.loads((root / "Cargo.toml").read_text())
-            for name in ("paste", "humantime"):
+            names = ("paste", "humantime") if target == "cargo" else ("humantime",)
+            for name in names:
                 bridge = root / config["patch"]["crates-io"][name]["path"]
                 self.assertEqual(bridge.resolve(), ROOT / f"crates/{name}-compat")
             packages = tomllib.loads((root / "Cargo.lock").read_text())["package"]
             time_adapters = [p for p in packages if p["name"] == "humantime"]
             self.assertEqual(len(time_adapters), 1)
             self.assertEqual(time_adapters[0]["dependencies"][0].split()[0], "jiff")
+            if target == "netstack":
+                self.assertNotIn("paste", config["patch"]["crates-io"])
+                self.assertFalse(any(p["name"] in {"paste", "pastey"} for p in packages))
+                continue
             check_paste_replacement(packages)
             with self.assertRaisesRegex(ValueError, "local paste"):
                 check_paste_replacement([*packages, {"name": "paste", "source": "registry"}])

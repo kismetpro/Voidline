@@ -44,7 +44,7 @@ git push --set-upstream origin HEAD
 | --- | --- |
 | 每次批次推送 | Dev 按推送差异选择任务。检查仓库策略、工作流、脚本及改动文件。不同推送独立运行，保留各次结果。 |
 | Rust | 格式、Clippy、工作区测试、Linux 调试程序与编译耗时报告。 |
-| Rust 独立测试 | 修改 quiche、smoltcp 或 netstack 的源码、清单或锁文件时，Dev 另用已提交的锁执行对应测试。smoltcp、paste 或 humantime 兼容层变动也会触发 netstack 测试。 |
+| Rust 独立测试 | 修改 quiche、smoltcp 或 netstack 的源码、清单或锁文件时，Dev 另用已提交的锁执行对应测试。smoltcp 或 humantime 兼容层变动也会触发 netstack 测试。 |
 | Flutter | 分析、四组组件测试、Linux 截图对比、预览截图与调试包。Windows 原生代码或共享依赖变动时，分别用主锁对比 Windows 截图、用 Windows 专用锁编译调试版并运行桌面集成测试。 |
 | Android | 宿主单元测试和静态检查与 ARM64 调试 APK 并行运行。Rust JNI 改动也会触发 Rust 任务。 |
 | macOS | 修改原生客户端、维护工具或 Swift 测试时，在 macOS 26 的 ARM64 和 Intel 主机上验证托盘、窗口恢复、网络状态转换和更新回滚。测试只用临时文件和内存数据。 |
@@ -312,13 +312,13 @@ as described in [Windows engine integration](FLUTTER_WINDOWS_TIMER.md#windows-en
 
 #### Rust compatibility dependencies
 
-The workspace and standalone netstack use [local compatibility exports](../crates/paste-compat/src/lib.rs)
+The workspace uses [local compatibility exports](../crates/paste-compat/src/lib.rs)
 for crates that still import `paste`. [Pastey 0.2.4](https://crates.io/crates/pastey/0.2.4)
 provides the macros and is listed in [RUSTSEC-2024-0436](https://rustsec.org/advisories/RUSTSEC-2024-0436.html).
-Changes under `crates/paste-compat/` select both upgrade jobs. The tooling
-tests and upgrade checks reject any registry copy of `paste` and verify
-the pastey checksum in both locks. Remove each patch once that graph no
-longer requires the old imports.
+The standalone netstack no longer needs this adapter after the netlink
+upgrade. Both graphs reject registry copies of `paste`. The workspace
+also verifies the pastey checksum. Remove its patch when Arti and its
+helpers finish migrating.
 
 The [Jiff adapter](../crates/humantime-compat/src/lib.rs) supplies only the
 time APIs used by Arti 0.49, humantime-serde and console-subscriber. It

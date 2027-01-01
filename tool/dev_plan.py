@@ -9,7 +9,8 @@ from pathlib import Path
 
 WIDGETS = [f"test-{index}" for index in range(4)]
 WINDOWS_RECIPE = Path(__file__).with_name("flutter_windows_engine_manifest.json")
-COMPAT_PATHS = ("crates/humantime-compat/", "crates/paste-compat/")
+TIME_ADAPTER = "crates/humantime-compat/"
+COMPAT_PATHS = (TIME_ADAPTER, "crates/paste-compat/")
 CARGO_LOCKS = {
     "cargo": "Cargo.lock",
     "quiche": "third_party/quiche-0.30.2/Cargo.lock",
@@ -76,8 +77,8 @@ def vendored_manifests(paths: list[str] | None) -> list[str]:
         selected = {
             name for name, root in roots.items() if any(Path(p).is_relative_to(root) for p in paths)
         }
-        # The standalone netstack uses smoltcp and both compatibility crates.
-        if "smoltcp" in selected or any(p.startswith(COMPAT_PATHS) for p in paths):
+        # Only the time adapter remains in the standalone netstack graph.
+        if "smoltcp" in selected or any(p.startswith(TIME_ADAPTER) for p in paths):
             selected.add("netstack")
     return [(root / "Cargo.toml").as_posix() for name, root in roots.items() if name in selected]
 
@@ -146,7 +147,8 @@ def change_plan(
             for name, lock in CARGO_LOCKS.items()
             if Path(lock).with_suffix(".toml").as_posix() in changed
             or "tool/check_cargo_upgrade.py" in changed
-            or (compat_changed and name in {"cargo", "netstack"})
+            or (compat_changed and name == "cargo")
+            or (name == "netstack" and any(path.startswith(TIME_ADAPTER) for path in changed))
         ]
         return {
             "policy": True,
