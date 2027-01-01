@@ -154,6 +154,9 @@ impl SocketProtector for Protector {
 #[derive(Default)]
 struct Associations {
     opened: AtomicUsize,
+    generation: AtomicU64,
+    reconnect_on_recv: AtomicBool,
+    reconnected: Notify,
     sent: Mutex<Vec<TcpTarget>>,
     sent_signal: Notify,
     fail_open: AtomicBool,
@@ -172,6 +175,10 @@ struct Association {
 }
 #[async_trait]
 impl crate::proxy_udp::UdpFactory for Factory {
+    fn generation(&self) -> Option<u64> {
+        Some(self.0.generation.load(Ordering::SeqCst))
+    }
+
     async fn open(
         &self,
         _: &CancellationToken,
@@ -212,7 +219,13 @@ impl crate::proxy_udp::UdpAssociation for Association {
     async fn recv(&self) -> Result<(TcpTarget, Bytes), DialError> {
         tokio::select! {
             _ = self.observations.closed.cancelled() => Err(DialError::Closed),
-            result = async { self.receiver.lock().await.recv().await } => result.ok_or(DialError::Closed),
+            result = async { self.receiver.lock().await.recv().await } => {
+                if self.observations.reconnect_on_recv.swap(false, Ordering::SeqCst) {
+                    self.observations.generation.fetch_add(1, Ordering::SeqCst);
+                    self.observations.reconnected.notify_one();
+                }
+                result.ok_or(DialError::Closed)
+            }
         }
     }
 }
@@ -559,6 +572,75 @@ async fn routing_revisions_preserve_admitted_udp_paths_and_apply_to_new_targets(
         "a new rejected IPv4 flow must receive ICMP"
     );
     assert_eq!(fixture.protector.direct_attempts.load(Ordering::SeqCst), 1);
+    fixture.shutdown().await;
+}
+
+#[tokio::test]
+async fn tun_udp_replaces_the_relay_and_drops_late_replies_on_warp_reconnect() {
+    let mut fixture = Fixture::new(true, 60).await;
+    fixture
+        .associations
+        .reconnect_on_recv
+        .store(true, Ordering::SeqCst);
+    let source = "192.0.2.44:42001".parse().unwrap();
+    fixture
+        .io
+        .send_owned_packet(packet(source, fixture.remote, b"old reply"))
+        .await
+        .unwrap();
+    timeout(
+        Duration::from_secs(2),
+        fixture.associations.reconnected.notified(),
+    )
+    .await
+    .unwrap();
+
+    // Same physical network, source port and target. Only the new exchange
+    // should reach TUN, and later packets should share its new relay.
+    fixture.udp().await;
+    fixture.udp().await;
+    assert_eq!(fixture.associations.opened.load(Ordering::SeqCst), 2);
+    assert_eq!(fixture.associations.sent.lock().unwrap().len(), 3);
+    assert_eq!(fixture.metrics.snapshot().udp_rejected, 0);
+    assert_eq!(fixture.protector.direct_attempts.load(Ordering::SeqCst), 0);
+    fixture.shutdown().await;
+}
+
+#[tokio::test]
+async fn tun_udp_never_sends_through_a_relay_opened_during_a_warp_reconnect() {
+    let mut fixture = Fixture::new(true, 60).await;
+    fixture
+        .associations
+        .pause_open
+        .store(true, Ordering::SeqCst);
+    let source = "192.0.2.44:42001".parse().unwrap();
+    let request = packet(source, fixture.remote, b"interrupted");
+    let meta = NatPacket::parse(&request).unwrap();
+    fixture.io.send_owned_packet(request.clone()).await.unwrap();
+    timeout(
+        Duration::from_secs(2),
+        fixture.associations.open_started.notified(),
+    )
+    .await
+    .unwrap();
+    fixture.associations.generation.store(1, Ordering::SeqCst);
+    fixture
+        .associations
+        .pause_open
+        .store(false, Ordering::SeqCst);
+    fixture.associations.resume_open.notify_one();
+    let response = timeout(Duration::from_secs(2), fixture.io.receive_packet())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        response,
+        super::super::tun_wire::udp_unreachable(&request, &meta).unwrap()
+    );
+    assert!(fixture.associations.sent.lock().unwrap().is_empty());
+    fixture.udp().await;
+    assert_eq!(fixture.associations.opened.load(Ordering::SeqCst), 2);
+    assert_eq!(fixture.associations.sent.lock().unwrap().len(), 1);
     fixture.shutdown().await;
 }
 
