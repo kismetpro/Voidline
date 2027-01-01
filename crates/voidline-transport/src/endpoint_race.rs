@@ -52,7 +52,8 @@ impl CandidateGrant {
         candidates: &[SocketAddr],
     ) -> Result<(), TransportError> {
         let result = self.update(protector, candidates).await;
-        if matches!(result, Err(TransportError::UnderlyingNetworkChanged)) || candidates.is_empty() {
+        if matches!(result, Err(TransportError::UnderlyingNetworkChanged)) || candidates.is_empty()
+        {
             *self = Self::None;
         }
         result
