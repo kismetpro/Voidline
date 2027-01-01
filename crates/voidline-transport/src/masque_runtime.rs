@@ -2754,7 +2754,12 @@ mod tests {
             http: None,
             credentials: None,
         };
-        let (mut tunnel, _channels) = ManagedTunnelRuntime::packet_mux_test_channels(8);
+        let (mut tunnel, _outgoing, _incoming) =
+            ManagedTunnelRuntime::packet_mux_test_channels(8);
+        // The production regional runtime joins owned shutdown tasks. Keep
+        // the same cleanup mode here so the cancellation observer can record
+        // completion before the assertion runs.
+        tunnel.telemetry.join_on_shutdown = true;
         let joined = Arc::new(std::sync::atomic::AtomicBool::new(false));
         let task_joined = Arc::clone(&joined);
         let cancellation = tunnel.cancellation.clone();
