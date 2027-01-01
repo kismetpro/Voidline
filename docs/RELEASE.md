@@ -455,7 +455,7 @@ the job. The official Wintun DLL retains its original signature. The signed APK
 step creates a private temporary keystore after dependency resolution and
 removes it on exit, including failed builds.
 
-Android builds verify the Gradle 9.5.1 distribution against its published SHA-256, use the checked-in `app/gradle.lockfile`, and check resolved artifacts against `gradle/verification-metadata.xml`. Updating an Android dependency means reviewing and regenerating both files by hand. CI and release jobs must not use `--write-locks` or `--write-verification-metadata`.
+Android builds verify the Gradle 9.6.1 distribution against its published SHA-256, use the checked-in `app/gradle.lockfile`, and check resolved artifacts against `gradle/verification-metadata.xml`. Updating an Android dependency means reviewing and regenerating both files by hand. CI and release jobs must not use `--write-locks` or `--write-verification-metadata`.
 
 The Windows bundle and MSI do not install the publisher certificate into the
 machine Root or TrustedPublisher stores. At runtime the Agent accepts Windows'
