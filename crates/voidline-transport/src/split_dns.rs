@@ -1886,59 +1886,95 @@ pub async fn resolve_endpoint_preset_aaaa<S: SocketProtector + ?Sized>(
     if port == 0 || protector.network_generation().unwrap_or_default() != expected_generation {
         return Err(crate::socket::STALE_GENERATION_REASON.to_owned());
     }
-    let wire = build_host_query(host, 28, next_udp_port())?;
-    let query = parse_query(&wire)?;
-    let deadline = tokio::time::Instant::now() + DNS_TIMEOUT;
-    let servers = protector
+    let servers = endpoint_dns_servers(protector);
+    let context = DirectDnsQueryContext {
+        network_generation: expected_generation,
+        deadline: tokio::time::Instant::now() + DNS_TIMEOUT,
+    };
+    let addresses = endpoint_dns_records(protector, &servers, host, port, 28, context)
+        .await?
+        .ok_or_else(|| "endpoint preset physical DNS lookup failed".to_owned())?;
+    Ok(crate::endpoint_preset::canonical_candidates(addresses, port))
+}
+
+fn endpoint_dns_servers<S: SocketProtector + ?Sized>(protector: &S) -> Vec<SocketAddr> {
+    let mut seen = HashSet::new();
+    protector
         .physical_dns_servers()
         .into_iter()
-        .take(16)
         .filter(|server| {
-            server.port() != 0 && !server.ip().is_unspecified() && !server.ip().is_multicast()
+            server.port() != 0
+                && !server.ip().is_unspecified()
+                && !server.ip().is_multicast()
+                && seen.insert(*server)
         })
-        .collect::<Vec<_>>();
+        .take(16)
+        .collect()
+}
+
+/// A validated negative reply ends this question. An unavailable server or
+/// invalid reply leaves the remaining resolvers their share of the deadline.
+async fn endpoint_dns_records<S: SocketProtector + ?Sized>(
+    protector: &S,
+    servers: &[SocketAddr],
+    host: &str,
+    port: u16,
+    query_type: u16,
+    context: DirectDnsQueryContext,
+) -> Result<Option<Vec<SocketAddr>>, String> {
+    let wire = build_host_query(host, query_type, next_udp_port())?;
+    let query = parse_query(&wire)?;
+    let generation = context.network_generation;
+    let check = || {
+        if protector.network_generation().unwrap_or_default() == generation {
+            Ok(())
+        } else {
+            Err(crate::socket::STALE_GENERATION_REASON.to_owned())
+        }
+    };
     for (index, server) in servers.iter().copied().enumerate() {
+        check()?;
         let now = tokio::time::Instant::now();
-        let remaining = deadline.saturating_duration_since(now);
+        let remaining = context.deadline.saturating_duration_since(now);
         if remaining.is_zero() {
             break;
         }
-        // Keep one shared budget, but reserve a response window for every
-        // remaining resolver. A silent first server must not starve backups.
         let attempt_deadline = now + remaining / (servers.len() - index) as u32;
         let response = timeout_at_preset(attempt_deadline, async {
-            let response = preset_dns_udp(protector, server, &wire, expected_generation).await?;
-            if response_is_truncated(&response) {
-                preset_dns_tcp(protector, server, &wire, expected_generation).await
+            let udp = preset_dns_udp(protector, server, &wire, generation).await?;
+            validate_response(&query, &udp)?;
+            if response_is_truncated(&udp) {
+                check()?;
+                preset_dns_tcp(protector, server, &wire, generation).await
             } else {
-                Ok(response)
+                Ok(udp)
             }
         })
         .await;
-        if protector.network_generation().unwrap_or_default() != expected_generation {
-            return Err(crate::socket::STALE_GENERATION_REASON.to_owned());
-        }
         let response = match response {
-            Ok(response) => response,
             Err(reason) if reason.starts_with("preset_dns_protection:") => return Err(reason),
+            _ if protector.network_generation().unwrap_or_default() != generation => {
+                return Err(crate::socket::STALE_GENERATION_REASON.to_owned());
+            }
+            Ok(response) => response,
+            Err(reason) if reason == crate::socket::STALE_GENERATION_REASON => return Err(reason),
             Err(_) => continue,
         };
-        if validate_resolver_response(&wire, &response).is_err() {
+        if response_is_truncated(&response) || validate_resolver_response(&wire, &response).is_err() {
             continue;
         }
         let addresses = response_hints(&response, &query)?
             .into_iter()
+            .filter(|(ip, _)| ip.is_ipv4() == (query_type == 1))
             .map(|(ip, _)| SocketAddr::new(ip, port))
             .collect();
-        return Ok(crate::endpoint_preset::canonical_candidates(
-            addresses, port,
-        ));
+        return Ok(Some(addresses));
     }
-    Err("endpoint preset physical DNS lookup failed".to_owned())
+    Ok(None)
 }
 
-/// Resolves a subscription endpoint hostname through the active physical DNS
-/// servers, querying A and/or AAAA according to `ip_policy` with generation checks.
+/// Resolve both families concurrently, with separate sockets and leases.
+/// A silent question must not use up the outer timeout and erase its sibling.
 pub(crate) async fn resolve_endpoint_hostname_ips<S: SocketProtector + ?Sized>(
     protector: &S,
     host: &str,
@@ -1946,76 +1982,49 @@ pub(crate) async fn resolve_endpoint_hostname_ips<S: SocketProtector + ?Sized>(
     ip_policy: voidline_core::IpPolicy,
     expected_generation: u64,
 ) -> Result<Vec<SocketAddr>, String> {
+    use voidline_core::IpPolicy;
+
     if port == 0 || protector.network_generation().unwrap_or_default() != expected_generation {
         return Err(crate::socket::STALE_GENERATION_REASON.to_owned());
     }
-    let query_types: &[u16] = match ip_policy {
-        voidline_core::IpPolicy::Ipv4Only => &[1],
-        voidline_core::IpPolicy::Ipv6Only => &[28],
-        voidline_core::IpPolicy::PreferIpv4 => &[1, 28],
-        voidline_core::IpPolicy::Auto | voidline_core::IpPolicy::PreferIpv6 => &[28, 1],
-    };
-    let servers = protector
-        .physical_dns_servers()
-        .into_iter()
-        .take(16)
-        .filter(|server| {
-            server.port() != 0 && !server.ip().is_unspecified() && !server.ip().is_multicast()
-        })
-        .collect::<Vec<_>>();
+    let servers = endpoint_dns_servers(protector);
     if servers.is_empty() {
         return Err("endpoint subscription physical DNS servers unavailable".to_owned());
     }
-    let deadline = tokio::time::Instant::now() + DNS_TIMEOUT;
-    let mut all_addresses = Vec::new();
-    let total_steps = (query_types.len() * servers.len()).max(1);
-    let mut step = 0usize;
-    for &query_type in query_types {
-        let wire = build_host_query(host, query_type, next_udp_port())?;
-        let query = parse_query(&wire)?;
-        for &server in &servers {
-            let now = tokio::time::Instant::now();
-            let remaining = deadline.saturating_duration_since(now);
-            if remaining.is_zero() {
-                break;
-            }
-            let remaining_steps = total_steps.saturating_sub(step).max(1) as u32;
-            step += 1;
-            let attempt_deadline = now + remaining / remaining_steps;
-            let response = timeout_at_preset(attempt_deadline, async {
-                let response =
-                    preset_dns_udp(protector, server, &wire, expected_generation).await?;
-                if response_is_truncated(&response) {
-                    preset_dns_tcp(protector, server, &wire, expected_generation).await
-                } else {
-                    Ok(response)
-                }
-            })
-            .await;
-            if protector.network_generation().unwrap_or_default() != expected_generation {
-                return Err(crate::socket::STALE_GENERATION_REASON.to_owned());
-            }
-            let response = match response {
-                Ok(response) => response,
-                Err(reason) if reason.starts_with("preset_dns_protection:") => return Err(reason),
-                Err(_) => continue,
-            };
-            if validate_resolver_response(&wire, &response).is_err() {
-                continue;
-            }
-            let Ok(hints) = response_hints(&response, &query) else {
-                continue;
-            };
-            all_addresses.extend(hints.into_iter().map(|(ip, _)| SocketAddr::new(ip, port)));
-            break;
+    let available = |ip| protector.endpoint_family_available(SocketAddr::new(ip, port)) != Some(false);
+    let v4 = ip_policy != IpPolicy::Ipv6Only && available(Ipv4Addr::UNSPECIFIED.into());
+    let v6 = ip_policy != IpPolicy::Ipv4Only && available(Ipv6Addr::UNSPECIFIED.into());
+    let budget = if v4 && v6 { DNS_TIMEOUT / 2 } else { DNS_TIMEOUT };
+    let context = DirectDnsQueryContext {
+        network_generation: expected_generation,
+        deadline: tokio::time::Instant::now() + budget,
+    };
+    let lookup = |kind| endpoint_dns_records(protector, &servers, host, port, kind, context);
+    let addresses = match (v4, v6) {
+        (true, true) => {
+            let (a, aaaa) = tokio::try_join!(lookup(1), lookup(28))?;
+            a.into_iter().chain(aaaa).flatten().collect()
         }
+        (true, false) => lookup(1).await?.unwrap_or_default(),
+        (false, true) => lookup(28).await?.unwrap_or_default(),
+        (false, false) => Vec::new(),
+    };
+    if protector.network_generation().unwrap_or_default() != expected_generation {
+        return Err(crate::socket::STALE_GENERATION_REASON.to_owned());
     }
-    let candidates =
-        crate::endpoint_subscription::resolver_candidates(all_addresses, port, ip_policy);
+    let candidates = crate::endpoint_subscription::resolver_candidates(addresses, port, ip_policy);
     if candidates.is_empty() {
         Err("endpoint subscription physical DNS lookup failed".to_owned())
     } else {
         Ok(candidates)
+    }
+}
+
+fn endpoint_dns_prepare_error(reason: String) -> String {
+    match reason.as_str() {
+        crate::socket::STALE_GENERATION_REASON | crate::socket::ENDPOINT_UNREACHABLE_REASON => reason,
+        _ if reason.starts_with("preset_dns_protection:") => reason,
+        _ => format!("preset_dns_protection:{reason}"),
     }
 }
 
@@ -2045,7 +2054,8 @@ async fn preset_dns_udp<S: SocketProtector + ?Sized>(
             crate::socket::PhysicalSocketPurpose::BootstrapDns,
             generation,
         )
-        .await?;
+        .await
+        .map_err(endpoint_dns_prepare_error)?;
     let protected = PresetDnsSocket {
         socket,
         _lease: lease,
@@ -2058,11 +2068,20 @@ async fn preset_dns_udp<S: SocketProtector + ?Sized>(
         socket: UdpSocket::from_std(protected.socket).map_err(|error| error.to_string())?,
         _lease: protected._lease,
     };
-    socket
-        .socket
-        .connect(server)
-        .await
-        .map_err(|error| error.to_string())?;
+    if let Ok(peer) = socket.socket.peer_addr() {
+        if !crate::socket::connected_peer_matches(peer, server) {
+            return Err("preset_dns_protection:physical UDP peer mismatch".into());
+        }
+    } else {
+        socket
+            .socket
+            .connect(server)
+            .await
+            .map_err(|error| error.to_string())?;
+    }
+    if protector.network_generation().unwrap_or_default() != generation {
+        return Err(crate::socket::STALE_GENERATION_REASON.into());
+    }
     if socket
         .socket
         .send(wire)
@@ -2094,16 +2113,23 @@ async fn preset_dns_tcp<S: SocketProtector + ?Sized>(
             crate::socket::PhysicalSocketPurpose::BootstrapDns,
             generation,
         )
-        .await?;
+        .await
+        .map_err(endpoint_dns_prepare_error)?;
     let socket = PresetDnsSocket {
         socket,
         _lease: lease,
     };
+    if protector.network_generation().unwrap_or_default() != generation {
+        return Err(crate::socket::STALE_GENERATION_REASON.into());
+    }
     let stream = socket
         .socket
         .connect(server)
         .await
         .map_err(|error| error.to_string())?;
+    if protector.network_generation().unwrap_or_default() != generation {
+        return Err(crate::socket::STALE_GENERATION_REASON.into());
+    }
     exchange_tcp(crate::socket::LeasedIo::new(stream, socket._lease), wire).await
 }
 
@@ -4154,12 +4180,119 @@ pub(crate) mod tests {
             assert!(self.servers.contains(&remote));
             assert_eq!(protocol, DirectProtocol::Udp);
             assert_eq!(generation, 7);
-            assert_eq!(self.active.fetch_add(1, Ordering::SeqCst), 0);
+            assert!(self.active.fetch_add(1, Ordering::SeqCst) < 2);
             Ok(crate::socket::DirectEgressLease::hold_for_generation(
                 PresetDnsLease(self.active.clone()),
                 generation,
             ))
         }
+    }
+
+    #[tokio::test]
+    async fn dual_stack_subscription_keeps_the_answer_when_its_sibling_is_silent() {
+        let server = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        let active = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let protector = PresetDnsProtector {
+            servers: vec![server.local_addr().unwrap()],
+            active: active.clone(),
+        };
+        let answer = async {
+            let mut reply = None;
+            let mut questions = Vec::new();
+            for _ in 0..2 {
+                let mut wire = [0; 512];
+                let (size, peer) = server.recv_from(&mut wire).await.unwrap();
+                let query = &wire[..size];
+                let kind = parse_query(query).unwrap().questions[0].query_type;
+                questions.push(kind);
+                if kind == 1 {
+                    reply = Some((a_response(query, 60, [162, 159, 193, 9]), peer));
+                }
+            }
+            questions.sort();
+            assert_eq!(questions, [1, 28]);
+            assert_eq!(active.load(Ordering::SeqCst), 2);
+            let (response, peer) = reply.unwrap();
+            server.send_to(&response, peer).await.unwrap();
+        };
+        let resolve = resolve_endpoint_hostname_ips(
+            &protector,
+            "edge.example.com",
+            443,
+            voidline_core::IpPolicy::PreferIpv4,
+            7,
+        );
+        let (result, ()) = timeout(DNS_TIMEOUT, async { tokio::join!(resolve, answer) })
+            .await
+            .unwrap();
+        assert_eq!(result.unwrap(), ["162.159.193.9:443".parse::<SocketAddr>().unwrap()]);
+        assert_eq!(active.load(Ordering::SeqCst), 0);
+    }
+
+    #[tokio::test]
+    async fn endpoint_dns_preserves_platform_denials_and_stale_generation_before_watch_update() {
+        struct Refusal(&'static str);
+        #[async_trait::async_trait]
+        impl SocketProtector for Refusal {
+            fn protect(&self, _: crate::SocketHandle) -> Result<(), String> {
+                Err(self.0.into())
+            }
+            fn physical_dns_servers(&self) -> Vec<SocketAddr> {
+                vec!["127.0.0.1:53".parse().unwrap()]
+            }
+            async fn protect_endpoint_preset_dns_generation(
+                &self,
+                _: crate::SocketHandle,
+                _: SocketAddr,
+                _: DirectProtocol,
+                _: u64,
+            ) -> Result<crate::socket::DirectEgressLease, String> {
+                Err(self.0.into())
+            }
+        }
+        for (reason, expected) in [
+            ("denied", "preset_dns_protection:denied"),
+            (crate::socket::STALE_GENERATION_REASON, "stale_generation"),
+        ] {
+            let protector = Refusal(reason);
+            let result = resolve_endpoint_hostname_ips(
+                &protector,
+                "edge.example.com",
+                443,
+                voidline_core::IpPolicy::Auto,
+                0,
+            )
+            .await;
+            assert_eq!(result.unwrap_err(), expected);
+            let preset = resolve_endpoint_preset_aaaa(&protector, "edge.example.com", 443, 0).await;
+            assert_eq!(preset.unwrap_err(), expected);
+            let server = protector.physical_dns_servers()[0];
+            let tcp = preset_dns_tcp(&protector, server, &[], 0).await;
+            assert_eq!(tcp.unwrap_err(), expected);
+        }
+        let unreachable = Refusal(crate::socket::ENDPOINT_UNREACHABLE_REASON);
+        let preset = resolve_endpoint_preset_aaaa(&unreachable, "edge.example.com", 443, 0).await;
+        assert_eq!(preset.unwrap_err(), "endpoint preset physical DNS lookup failed");
+    }
+
+    #[tokio::test]
+    async fn unrelated_truncated_udp_reply_cannot_trigger_a_tcp_grant() {
+        let server = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        let protector = PresetDnsProtector {
+            servers: vec![server.local_addr().unwrap()],
+            active: Default::default(),
+        };
+        let answer = async {
+            let mut wire = [0; 512];
+            let (size, peer) = server.recv_from(&mut wire).await.unwrap();
+            let mut reply = truncated_response(&wire[..size]);
+            reply[0] ^= 1;
+            server.send_to(&reply, peer).await.unwrap();
+        };
+        let lookup = resolve_endpoint_preset_aaaa(&protector, "edge.example.com", 443, 7);
+        let (result, ()) = tokio::join!(lookup, answer);
+        assert!(result.is_err());
+        assert_eq!(protector.active.load(Ordering::SeqCst), 0);
     }
 
     #[tokio::test]
