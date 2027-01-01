@@ -121,13 +121,16 @@ async fn draining_tun_packets_does_not_postpone_a_reconnect_handover() {
     .unwrap();
     let (tx, mut io) = super::reconnect_tests::packets();
     let cancel = CancellationToken::new();
+    let mut context = RefreshRetryContext {
+        packet_io: &mut io,
+        cancellation: &cancel,
+        telemetry: &telemetry,
+    };
     let dial = connect_while_dropping_packets(
         &profile,
         Arc::new(identity),
         physical.clone(),
-        &mut io,
-        &cancel,
-        &telemetry,
+        &mut context,
         None,
     );
     tokio::pin!(dial);

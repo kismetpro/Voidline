@@ -1149,7 +1149,14 @@ impl ManagedTunnelRuntime {
         crate::encrypted_dns::validate_direct_dns_support(&profile.direct_dns)?;
         let identity = Arc::new(identity);
         let mut telemetry = telemetry;
-        telemetry.join_on_shutdown |= profile.active_region().is_some();
+        // These supervisors own helper shutdown or platform candidate grants.
+        // Let them finish cleanup when the mux or a direct caller disconnects.
+        telemetry.join_on_shutdown |= profile.active_region().is_some()
+            || profile.endpoint.preset_region.is_some()
+            || profile
+                .subscription_endpoint
+                .as_ref()
+                .is_some_and(|ep| ep.host.is_domain());
         telemetry.reset_attempt();
         let initial = if telemetry.continuous_connection() {
             None
@@ -3408,9 +3415,11 @@ async fn run_transport_supervisor(
                             &profile,
                             Arc::clone(&identity),
                             Arc::clone(&protector),
-                            &mut packet_io,
-                            &cancellation,
-                            &telemetry,
+                            &mut RefreshRetryContext {
+                                packet_io: &mut packet_io,
+                                cancellation: &cancellation,
+                                telemetry: &telemetry,
+                            },
                             Some(&mut reconnect_schedule),
                         )
                         .await
@@ -3526,7 +3535,7 @@ async fn refresh_and_retry_connection(
     current: &MasqueTlsIdentity,
     pin_refresher: Option<&Arc<dyn EndpointPinRefresher>>,
     protector: Arc<dyn SocketProtector>,
-    context: RefreshRetryContext<'_>,
+    mut context: RefreshRetryContext<'_>,
 ) -> Option<Result<PinRecovery, TransportError>> {
     let pin_refresher = match pin_refresher {
         Some(pin_refresher) => pin_refresher,
@@ -3579,9 +3588,7 @@ async fn refresh_and_retry_connection(
             profile,
             Arc::clone(&refreshed),
             protector.clone(),
-            context.packet_io,
-            context.cancellation,
-            context.telemetry,
+            &mut context,
             None,
         )
         .await?;
@@ -4324,12 +4331,11 @@ async fn connect_while_dropping_packets(
     profile: &Profile,
     identity: Arc<MasqueTlsIdentity>,
     protector: Arc<dyn SocketProtector>,
-    packet_io: &mut PacketIo,
-    cancellation: &CancellationToken,
-    telemetry: &ConnectionTelemetry,
+    context: &mut RefreshRetryContext<'_>,
     schedule: Option<&mut reconnect::ReconnectSchedule>,
 ) -> Option<Result<(MasqueTunnel, AddressFamily), TransportError>> {
     let network_generation = protector.network_generation();
+    let telemetry = context.telemetry;
     telemetry.reset_attempt();
     let scoped = telemetry
         .clone()
@@ -4349,8 +4355,8 @@ async fn connect_while_dropping_packets(
     reconnect::drive_dial(
         connect,
         &scoped,
-        packet_io,
-        cancellation,
+        context.packet_io,
+        context.cancellation,
         changed,
         |connection| connection.0,
     )

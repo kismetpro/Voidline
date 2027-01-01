@@ -719,6 +719,32 @@ async fn interrupt_ready_handshake(
 }
 
 #[tokio::test]
+async fn managed_shutdown_waits_for_initial_subscription_revocation() {
+    let profile = subscription_profile();
+    let telemetry = ConnectionTelemetry::default();
+    telemetry.enable_continuous_connection();
+    let platform = Arc::<PendingSubscription>::default();
+    let mut tunnel = ManagedTunnelRuntime::start_with_telemetry(
+        &profile,
+        test_identity(),
+        platform.clone(),
+        None,
+        telemetry,
+    )
+    .await
+    .unwrap();
+    timeout(Duration::from_secs(1), async {
+        while !platform.0.load(Ordering::SeqCst) {
+            tokio::task::yield_now().await;
+        }
+        tunnel.shutdown().await;
+    })
+    .await
+    .unwrap();
+    assert!(!platform.0.load(Ordering::SeqCst));
+}
+
+#[tokio::test]
 async fn reconnect_cleans_up_publication_on_disconnect_handover_and_closed_input() {
     let profile = subscription_profile();
     let telemetry = ConnectionTelemetry::default();
@@ -728,13 +754,16 @@ async fn reconnect_cleans_up_publication_on_disconnect_handover_and_closed_input
         let mut schedule = reconnect::ReconnectSchedule::new(&network, IpPolicy::Auto);
         let (sender, mut io) = packets();
         let cancel = CancellationToken::new();
+        let mut context = RefreshRetryContext {
+            packet_io: &mut io,
+            cancellation: &cancel,
+            telemetry: &telemetry,
+        };
         let dial = connect_while_dropping_packets(
             &profile,
             Arc::new(test_identity()),
             platform.clone(),
-            &mut io,
-            &cancel,
-            &telemetry,
+            &mut context,
             Some(&mut schedule),
         );
         tokio::pin!(dial);
