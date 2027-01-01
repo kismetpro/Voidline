@@ -157,6 +157,17 @@ impl RuntimeHealth {
             } => *reconnect_count,
         }
     }
+
+    pub(crate) fn checking_exit(&self, attempt: u32) -> Self {
+        Self::Reconnecting {
+            last_path: self.path(),
+            attempt,
+            reconnect_count: self.reconnect_count(),
+            reason: "Checking final exit after WARP recovery".into(),
+            failure: TransportError::VpnGate(voidline_core::vpngate::GateFailure::Transport)
+                .failure(None, None),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

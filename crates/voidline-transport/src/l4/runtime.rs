@@ -985,14 +985,7 @@ async fn start_stream_exit(
                                 attempt,
                             }
                         } else {
-                            RuntimeHealth::Reconnecting {
-                                last_path: state.path(),
-                                attempt,
-                                reconnect_count: state.reconnect_count(),
-                                reason: "Checking final exit after WARP recovery".into(),
-                                failure: TransportError::VpnGate(GateFailure::Transport)
-                                    .failure(None, None),
-                            }
+                            state.checking_exit(attempt)
                         });
                         let verified = tokio::select! {
                             biased;

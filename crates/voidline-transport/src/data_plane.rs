@@ -115,29 +115,24 @@ impl ExitDriver {
         }
     }
     fn admit(&self) {
-        match self {
-            Self::Vpn(d) => d.admit(),
-            Self::Proxy(d) => {
-                if !d.cancellation.is_cancelled() {
-                    d.admitted.store(true, std::sync::atomic::Ordering::Release);
-                    if self.is_verified() {
-                        d.status.send_modify(|s| {
-                            s.stage = voidline_core::vpngate::GateStage::Connected
-                        });
-                    }
-                }
+        let (status, admitted, cancellation) = match self {
+            Self::Vpn(d) => return d.admit(),
+            Self::Proxy(d) => (&d.status, &d.admitted, &d.cancellation),
+            Self::Tor(d) => (&d.status, &d.admitted, &d.cancellation),
+        };
+        // Serialize admission with verification and failure publication. If
+        // verification is still pending it will observe admission on success.
+        status.send_if_modified(|s| {
+            if s.stage == GateStage::Error || cancellation.is_cancelled() {
+                return false;
             }
-            Self::Tor(d) => {
-                if !d.cancellation.is_cancelled() {
-                    d.admitted.store(true, std::sync::atomic::Ordering::Release);
-                    if self.is_verified() {
-                        d.status.send_modify(|s| {
-                            s.stage = voidline_core::vpngate::GateStage::Connected
-                        });
-                    }
-                }
+            admitted.store(true, std::sync::atomic::Ordering::Release);
+            if s.stage != GateStage::ConfiguringNetwork || !self.is_verified() {
+                return false;
             }
-        }
+            s.stage = GateStage::Connected;
+            true
+        });
     }
     fn is_verified(&self) -> bool {
         match self {
@@ -1351,22 +1346,19 @@ impl DataPlaneRuntime {
         if let Some(gate) = &mut self.gate {
             let mut status = gate.driver.status();
             gate.driver.admit();
-            if !gate.driver.is_verified() {
-                self.activation_deadline = None;
-                return Ok(());
-            }
             loop {
-                match status.borrow().stage {
-                    voidline_core::vpngate::GateStage::Connected => {
-                        self.activation_deadline = None;
-                        return Ok(());
-                    }
-                    voidline_core::vpngate::GateStage::Error => {
+                {
+                    let current = status.borrow_and_update();
+                    // A continuous exit can fail while the platform is still
+                    // setting up routes. Only pending exits may finish later.
+                    if current.stage == GateStage::Error {
                         return Err(TransportError::VpnGate(
-                            status.borrow().failure.unwrap_or(GateFailure::Transport),
+                            current.failure.unwrap_or(GateFailure::Transport),
                         ));
                     }
-                    _ => {}
+                    if current.stage == GateStage::Connected || !gate.driver.is_verified() {
+                        break;
+                    }
                 }
                 status
                     .changed()
@@ -1410,10 +1402,16 @@ impl DataPlaneRuntime {
                 status.current_server = Some(gate.server.clone());
                 if matches!(
                     status.stage,
-                    voidline_core::vpngate::GateStage::Connected
-                        | voidline_core::vpngate::GateStage::ConfiguringNetwork
+                    GateStage::Connected | GateStage::ConfiguringNetwork
                 ) {
-                    status.network = Some(gate.network.clone());
+                    if gate.driver.is_verified() {
+                        status.network = Some(gate.network.clone());
+                    } else {
+                        // WARP can replace a session before the exit watcher runs.
+                        status.stage = GateStage::Reconnecting;
+                        status.tcp_connect_verified = false;
+                        status.network = None;
+                    }
                 }
                 status
             })
@@ -1536,7 +1534,20 @@ impl DataPlaneRuntime {
                 failure: error.failure(None, None),
             };
         }
-        self.monitor().health()
+        let health = self.monitor().health();
+        if matches!(health, RuntimeHealth::Connected { .. })
+            && self
+                .gate
+                .as_ref()
+                .is_some_and(|gate| !gate.driver.is_verified())
+        {
+            let warp = self.underlay_monitor().health();
+            return match warp {
+                RuntimeHealth::Connected { .. } => warp.checking_exit(0),
+                other => other,
+            };
+        }
+        health
     }
     /// Resolves a packet or platform-handoff failure before the next health
     /// sample. Closed final queues can be a consequence of a chain failure,
@@ -3214,22 +3225,94 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn immediate_stop_retires_the_connected_exit_before_cleanup() {
+    async fn activation_distinguishes_a_pending_proxy_from_an_already_failed_one() {
+        use std::sync::atomic::Ordering;
         use voidline_core::chain_exit::{ChainSource, ProxyDnsTransport};
 
-        let (mut runtime, _channels) = memory_proxy_exit(
+        for failed in [false, true] {
+            let (mut runtime, _channels) = memory_proxy_exit(
+                Profile::default(),
+                ChainSource::Socks5Proxy,
+                ProxyDnsTransport::Auto,
+                vec![],
+            )
+            .await;
+            let proxy = proxy_frontend(&runtime).client.proxy.clone().unwrap();
+            if failed {
+                proxy.fail(GateFailure::Authentication);
+            }
+            let result = runtime.activate_final().await;
+            if failed {
+                assert!(matches!(
+                    result,
+                    Err(TransportError::VpnGate(GateFailure::Authentication))
+                ));
+                assert_eq!(runtime.gate_status().stage, GateStage::Error);
+            } else {
+                result.unwrap();
+                assert_eq!(runtime.gate_status().stage, GateStage::ConnectingServer);
+            }
+            assert_eq!(proxy.admitted.load(Ordering::Acquire), !failed);
+            runtime.shutdown().await;
+        }
+    }
+
+    async fn admitted_memory_proxy() -> (DataPlaneRuntime, ExternalPacketChannels) {
+        use voidline_core::chain_exit::{ChainSource, ProxyDnsTransport};
+
+        let (mut runtime, channels) = memory_proxy_exit(
             Profile::default(),
             ChainSource::Socks5Proxy,
             ProxyDnsTransport::Auto,
             vec![],
         )
         .await;
-        let ExitDriver::Proxy(driver) = &runtime.gate.as_ref().unwrap().driver else {
-            panic!("expected proxy driver");
-        };
-        driver
-            .status
-            .send_modify(|s| s.stage = GateStage::Connected);
+        // Finish the in-memory handshake before the background watcher runs.
+        let proxy = proxy_frontend(&runtime).client.proxy.clone().unwrap();
+        proxy.verified.set(proxy.network.control_generation());
+        proxy.status.send_modify(|s| {
+            s.stage = GateStage::ConfiguringNetwork;
+            s.tcp_connect_verified = true;
+        });
+        runtime.activate_final().await.unwrap();
+        let mut health = proxy_frontend(&runtime).client.health.clone();
+        tokio::time::timeout(
+            Duration::from_secs(2),
+            health.wait_for(|h| matches!(h, RuntimeHealth::Connected { .. })),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        (runtime, channels)
+    }
+
+    #[tokio::test]
+    async fn a_replaced_warp_session_retires_exit_status_before_the_watcher_runs() {
+        let (mut runtime, channels) = admitted_memory_proxy().await;
+        let path = runtime.path();
+        assert_eq!(runtime.gate_status().stage, GateStage::Connected);
+        assert!(matches!(runtime.health(), RuntimeHealth::Connected { .. }));
+
+        // No yield between the two reconnects and the platform status read.
+        for reconnect_count in [1, 2] {
+            channels.health.send_replace(RuntimeHealth::Connected {
+                path,
+                reconnect_count,
+            });
+            let status = runtime.gate_status();
+            assert_eq!(status.stage, GateStage::Reconnecting);
+            assert!(!status.tcp_connect_verified);
+            assert!(status.network.is_none());
+            let health = runtime.health();
+            assert!(matches!(health, RuntimeHealth::Reconnecting { .. }));
+            assert_eq!(health.reconnect_count(), reconnect_count);
+        }
+        runtime.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn immediate_stop_retires_the_connected_exit_before_cleanup() {
+        let (mut runtime, _channels) = admitted_memory_proxy().await;
         let active = runtime.gate_status();
         assert_eq!(active.stage, GateStage::Connected);
         assert!(active.network.is_some());
