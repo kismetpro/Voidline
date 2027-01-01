@@ -1763,7 +1763,13 @@ async fn connect_parallel_members(
             retain_failure(&mut failure, TransportError::TunnelClosed);
         }
         if failure.is_some() || !members.iter().all(RaceConnection::is_alive) {
-            return Err(crate::parallel_tunnel::retire_members(members, failure).await);
+            let error = crate::parallel_tunnel::retire_members(members, failure).await;
+            return crate::endpoint_race::finish_generation(
+                Err(error),
+                protector.as_ref(),
+                generation,
+            )
+            .await;
         }
         let remaining = usize::from(count) - members.len();
         if remaining == 0 {
@@ -2402,9 +2408,15 @@ where
             result = &mut alternate => (result, true, first_stop, preferred),
         },
     };
-    let first = match check_candidate(first).await {
+    // A fixed endpoint can redial on a new path before completing. From
+    // completion onward, include the closed driver's join in the same check
+    // as sibling cleanup, even if the other candidate already failed.
+    let generation = protector.network_generation();
+    let first = match finish_generation(first, protector, generation).await {
         Err(first) if RecoveryDecision::may_try_another_candidate(&first) => {
-            return match check_candidate(pending.await).await {
+            let result = pending.await;
+            let current = protector.network_generation();
+            return match finish_generation(result, protector, current).await {
                 Ok(value) if parent.is_cancelled() => {
                     value.shutdown().await;
                     Err(CandidateErrors::Terminal(TransportError::TunnelClosed))
@@ -2423,7 +2435,6 @@ where
         result => result,
     };
 
-    let generation = protector.network_generation();
     stop.cancel();
     let mut terminal = match check_candidate(pending.await).await {
         Ok(late) => {

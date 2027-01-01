@@ -261,7 +261,8 @@ where
                 if protector.network_generation() != expected {
                     return Err(TransportError::UnderlyingNetworkChanged);
                 }
-                match attempt(chunk.to_vec(), generation).await {
+                let result = attempt(chunk.to_vec(), generation).await;
+                match crate::endpoint_race::check_candidate(result).await {
                     Ok(connection) => return Ok(connection),
                     Err(error) if !RecoveryDecision::may_try_another_candidate(&error) => {
                         return Err(error);
@@ -722,6 +723,61 @@ mod tests {
             generation: AtomicU64::new(1),
             addresses: vec!["162.159.193.10:2408".parse().unwrap()],
             ..Default::default()
+        }
+    }
+
+    #[tokio::test]
+    async fn closed_subscription_drivers_retry_the_next_batch_or_revoke_on_denial() {
+        struct Connection(Option<TransportError>);
+        #[async_trait::async_trait]
+        impl RaceConnection for Connection {
+            fn is_alive(&self) -> bool {
+                self.0.is_none()
+            }
+            async fn shutdown(self) {}
+            async fn closed_error(self) -> TransportError {
+                self.0.unwrap()
+            }
+        }
+
+        for denied in [false, true] {
+            let platform = Arc::new(MockHostProtector {
+                addresses: (1..=BATCH_SIZE + 1)
+                    .map(|n| ([162, 159, 193, n as u8], 2408).into())
+                    .collect(),
+                ..host_fixture()
+            });
+            let protector: Arc<dyn SocketProtector> = platform.clone();
+            let mut batches = Vec::new();
+            let mut failure = Some(if denied {
+                TransportError::Http3ConnectRejected(403)
+            } else {
+                TransportError::TunnelClosed
+            });
+            let result = connect_domain_cancellable(
+                &Profile::default(),
+                "edge.example.com",
+                2408,
+                &protector,
+                &CancellationToken::new(),
+                |batch, _| {
+                    batches.push(batch.len());
+                    std::future::ready(Ok(Connection(failure.take())))
+                },
+            )
+            .await;
+            if denied {
+                assert!(matches!(
+                    result,
+                    Err(TransportError::Http3ConnectRejected(403))
+                ));
+                assert_eq!(batches, [BATCH_SIZE]);
+            } else {
+                assert!(result.unwrap().is_alive());
+                assert_eq!(batches, [BATCH_SIZE, 1]);
+            }
+            let grants = platform.authorizations.lock().unwrap();
+            assert_eq!(grants.last().unwrap().1.is_empty(), denied);
         }
     }
 

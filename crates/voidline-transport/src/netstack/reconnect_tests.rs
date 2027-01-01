@@ -144,6 +144,36 @@ async fn failed_h3_driver(error: TransportError) -> MasqueTunnel {
 }
 
 #[tokio::test]
+async fn parallel_cleanup_does_not_report_a_pin_from_a_retired_path() {
+    struct Handover(std::sync::atomic::AtomicU64);
+    impl SocketProtector for Handover {
+        fn protect(&self, _: SocketHandle) -> Result<(), String> {
+            panic!("a failed member cannot start a replacement")
+        }
+        fn network_generation(&self) -> Option<u64> {
+            // The first check starts retirement. The next observes the
+            // network that took over while the driver result was joined.
+            Some(self.0.swap(2, Ordering::SeqCst))
+        }
+    }
+
+    let tunnel = failed_h3_driver(TransportError::EndpointPinMismatch).await;
+    let result = connect_parallel_members(
+        &subscription_profile(),
+        &test_identity(),
+        Arc::new(Handover(1.into())),
+        &ConnectionTelemetry::default(),
+        Some(1),
+        (tunnel, AddressFamily::Ipv4),
+    )
+    .await;
+    assert!(matches!(
+        result,
+        Err(TransportError::UnderlyingNetworkChanged)
+    ));
+}
+
+#[tokio::test]
 async fn a_failed_parallel_member_preserves_its_denial_across_a_handover() {
     let tunnel = failed_h3_driver(TransportError::Http3ConnectRejected(403)).await;
     let platform = Arc::<PendingSubscription>::default();
@@ -1505,6 +1535,54 @@ async fn terminal_candidate_cancels_the_other_candidate_without_waiting() {
         TransportError::SocketProtection("denied".into()),
     );
     assert!(matches!(combined, TransportError::SocketProtection(_)));
+}
+
+#[tokio::test(start_paused = true)]
+async fn joining_a_closed_preferred_or_fallback_driver_rechecks_the_path() {
+    struct Closed(watch::Sender<PhysicalNetworkSnapshot>, TransportError);
+    #[async_trait::async_trait]
+    impl crate::endpoint_race::RaceConnection for Closed {
+        async fn shutdown(self) {}
+        fn is_alive(&self) -> bool {
+            false
+        }
+        async fn closed_error(self) -> TransportError {
+            tokio::task::yield_now().await;
+            self.0.send_modify(|state| state.generation += 1);
+            self.1
+        }
+    }
+    for fallback in [false, true] {
+        for denied in [false, true] {
+            let network = Network(watch::channel(PhysicalNetworkSnapshot::default()).0);
+            let path = &network.0;
+            let result = race_candidates(
+                &ConnectionTelemetry::default(),
+                &network,
+                HAPPY_EYEBALLS_DELAY,
+                |other, _| async move {
+                    if fallback && !other {
+                        return Err(TransportError::ConnectTimeout);
+                    }
+                    let error = if denied {
+                        TransportError::Http3ConnectRejected(403)
+                    } else {
+                        TransportError::EndpointPinMismatch
+                    };
+                    Ok(Closed(path.clone(), error))
+                },
+            )
+            .await;
+            let Err(CandidateErrors::Terminal(error)) = result else {
+                panic!("a closed carrier cannot win")
+            };
+            assert!(matches!(
+                (denied, error),
+                (false, TransportError::UnderlyingNetworkChanged)
+                    | (true, TransportError::Http3ConnectRejected(403))
+            ));
+        }
+    }
 }
 
 #[tokio::test(start_paused = true)]
