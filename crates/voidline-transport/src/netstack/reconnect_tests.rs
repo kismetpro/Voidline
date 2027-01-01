@@ -140,30 +140,41 @@ async fn supervisor_with_refresh_profile(
     )
 }
 
+struct CountingRefresh(std::sync::atomic::AtomicUsize);
+
+#[async_trait::async_trait]
+impl EndpointPinRefresher for CountingRefresh {
+    async fn refresh(
+        &self,
+        _: Arc<dyn SocketProtector>,
+    ) -> Result<MasqueTlsIdentity, TransportError> {
+        self.0.fetch_add(1, Ordering::Relaxed);
+        Err(TransportError::EndpointPinMismatch)
+    }
+}
+
 #[tokio::test(start_paused = true)]
 async fn regional_endpoint_pin_failure_uses_authenticated_refresh_before_failing() {
-    struct CountingRefresh(std::sync::atomic::AtomicUsize);
-    #[async_trait::async_trait]
-    impl EndpointPinRefresher for CountingRefresh {
-        async fn refresh(
-            &self,
-            _: Arc<dyn SocketProtector>,
-        ) -> Result<MasqueTlsIdentity, TransportError> {
-            self.0.fetch_add(1, Ordering::Relaxed);
-            Err(TransportError::EndpointPinMismatch)
-        }
-    }
-
     let refresher = Arc::new(CountingRefresh(0.into()));
-    let (task, health, _packets) = supervisor_with_refresh_profile(
+    let network = Arc::new(Network(watch::channel(snapshot(1, Availability::Offline)).0));
+    let (mut task, health, _packets) = supervisor_with_refresh_profile(
         TransportError::EndpointPinMismatch,
-        crate::socket::noop_socket_protector(),
+        network.clone(),
         CancellationToken::new(),
         Some(refresher.clone()),
         false,
         true,
     )
     .await;
+    assert!(timeout(Duration::from_secs(2), &mut task).await.is_err());
+    assert_eq!(refresher.0.load(Ordering::Relaxed), 0);
+    network.0.send_replace(snapshot(
+        2,
+        Availability::Online {
+            ipv4: true,
+            ipv6: false,
+        },
+    ));
     timeout(Duration::from_secs(1), task)
         .await
         .unwrap()
@@ -245,29 +256,22 @@ fn snapshot(generation: u64, availability: Availability) -> PhysicalNetworkSnaps
 
 #[tokio::test(start_paused = true)]
 async fn actual_supervisor_refreshes_a_pin_only_once_and_never_refreshes_authentication() {
-    struct CountingRefresh(std::sync::atomic::AtomicUsize);
-    #[async_trait::async_trait]
-    impl EndpointPinRefresher for CountingRefresh {
-        async fn refresh(
-            &self,
-            _: Arc<dyn SocketProtector>,
-        ) -> Result<MasqueTlsIdentity, TransportError> {
-            self.0.fetch_add(1, Ordering::Relaxed);
-            Err(TransportError::EndpointPinMismatch)
-        }
-    }
-    for (error, attempted, expected) in [
-        (TransportError::EndpointPinMismatch, false, 1),
-        (TransportError::EndpointPinMismatch, true, 0),
-        (TransportError::Http3ConnectRejected(403), false, 0),
+    for (error, regional, attempted, expected) in [
+        (TransportError::EndpointPinMismatch, false, false, 1),
+        (TransportError::EndpointPinMismatch, true, false, 1),
+        (TransportError::EndpointPinMismatch, false, true, 0),
+        (TransportError::EndpointPinMismatch, true, true, 0),
+        (TransportError::Http3ConnectRejected(403), false, false, 0),
+        (TransportError::Http3ConnectRejected(403), true, false, 0),
     ] {
         let refresher = Arc::new(CountingRefresh(0.into()));
-        let (task, health, _packets) = supervisor_with_refresh(
+        let (task, health, _packets) = supervisor_with_refresh_profile(
             error,
             crate::socket::noop_socket_protector(),
             CancellationToken::new(),
             Some(refresher.clone()),
             attempted,
+            regional,
         )
         .await;
         timeout(Duration::from_secs(1), task)

@@ -1424,6 +1424,24 @@ impl DialIdentity {
         }
     }
 
+    async fn refresh(
+        &mut self,
+        profile: &Profile,
+        protector: Arc<dyn SocketProtector>,
+        pin_refresher: Option<&Arc<dyn EndpointPinRefresher>>,
+        telemetry: &ConnectionTelemetry,
+    ) -> Result<(), TransportError> {
+        let refresher = pin_refresher.ok_or(TransportError::EndpointPinMismatch)?;
+        let next = refresh_pin(profile, refresher, protector, telemetry).await?;
+        self.current = Arc::new(checked_refresh(profile, &self.current, next)?);
+        self.refreshed = true;
+        telemetry.begin_pin_retry();
+        if profile.active_region().is_some() {
+            wait_for_pin_retry_settle(telemetry).await?;
+        }
+        Ok(())
+    }
+
     async fn connect(
         &mut self,
         profile: &Profile,
@@ -1447,15 +1465,8 @@ impl DialIdentity {
                     return Ok((tunnel, family, self.current.clone(), self.refreshed));
                 }
                 Err(TransportError::EndpointPinMismatch) if !self.refreshed => {
-                    let refresher = pin_refresher.ok_or(TransportError::EndpointPinMismatch)?;
-                    let next =
-                        refresh_pin(profile, refresher, protector.clone(), telemetry).await?;
-                    self.current = Arc::new(checked_refresh(profile, &self.current, next)?);
-                    self.refreshed = true;
-                    telemetry.begin_pin_retry();
-                    if profile.active_region().is_some() {
-                        wait_for_pin_retry_settle(telemetry).await?;
-                    }
+                    self.refresh(profile, protector.clone(), pin_refresher, telemetry)
+                        .await?;
                 }
                 Err(error) if self.refreshed => {
                     if !self.retry_helper(&error) && !self.retry_socket_protection(profile, &error)
@@ -2886,6 +2897,7 @@ async fn regional_dial(
     profile: &Profile,
     identity: &Arc<MasqueTlsIdentity>,
     pin_refresher: Option<&Arc<dyn EndpointPinRefresher>>,
+    mut refresh_first: bool,
     protector: &Arc<dyn SocketProtector>,
     context: RefreshRetryContext<'_>,
 ) -> Option<Result<(MasqueTunnel, AddressFamily, Arc<MasqueTlsIdentity>, bool), TransportError>> {
@@ -2912,8 +2924,18 @@ async fn regional_dial(
         let scoped = telemetry
             .clone()
             .with_startup_cancellation(cancel.child_token());
-        let mut dial =
-            Box::pin(enrollment.connect(profile, protector.clone(), pin_refresher, &scoped));
+        let mut dial = Box::pin(async {
+            // An established carrier already observed the mismatch. If the
+            // refresh is interrupted, redial on the new network first.
+            if std::mem::take(&mut refresh_first) {
+                enrollment
+                    .refresh(profile, protector.clone(), pin_refresher, &scoped)
+                    .await?;
+            }
+            enrollment
+                .connect(profile, protector.clone(), pin_refresher, &scoped)
+                .await
+        });
         let result = loop {
             tokio::select! {
                 biased;
@@ -2991,6 +3013,7 @@ async fn run_initial_transport_supervisor(
                 &context.profile,
                 &context.identity,
                 context.pin_refresher.as_ref(),
+                false,
                 &context.protector,
                 RefreshRetryContext {
                     packet_io: &mut packet_io,
@@ -3141,7 +3164,9 @@ async fn run_transport_supervisor(
                     tracing::debug!(transport = ?active_transport, stage = ?failure.stage,
                         failure_code = failure.code.as_str(), "MASQUE active carrier lost");
                     match RecoveryDecision::for_intent(profile.transport, &failure) {
-                        RecoveryDecision::RefreshPin if profile.active_region().is_some() => {
+                        RecoveryDecision::RefreshPin
+                            if pin_refresh_attempted || pin_refresher.is_none() =>
+                        {
                             ActiveOutcome::Terminal(failure)
                         }
                         RecoveryDecision::Stop => ActiveOutcome::Terminal(failure),
@@ -3278,16 +3303,16 @@ async fn run_transport_supervisor(
                         failure: failure.clone(),
                     });
 
-                    // A bearing driver, a recovery probe and a replacement
-                    // handshake share the same authenticated refresh path.
-                    let result = if failure.code == TransportFailureCode::EndpointPinMismatch {
-                        Some(Err(TransportError::EndpointPinMismatch))
-                    } else if profile.active_region().is_some() {
+                    // Regional recovery must wait for a usable network and
+                    // join helpers on cancellation, even after a pin refresh.
+                    let mismatch = failure.code == TransportFailureCode::EndpointPinMismatch;
+                    let result = if profile.active_region().is_some() {
                         let refresher = pin_refresher.as_ref().filter(|_| !pin_refresh_attempted);
                         regional_dial(
                             &profile,
                             &identity,
                             refresher,
+                            mismatch,
                             &protector,
                             RefreshRetryContext {
                                 packet_io: &mut packet_io,
@@ -3303,6 +3328,8 @@ async fn run_transport_supervisor(
                                 (tunnel, family)
                             })
                         })
+                    } else if mismatch {
+                        Some(Err(TransportError::EndpointPinMismatch))
                     } else {
                         reconnect_schedule
                             .connect(
@@ -3324,7 +3351,9 @@ async fn run_transport_supervisor(
                             active_family = family;
                             break;
                         }
-                        Some(Err(TransportError::EndpointPinMismatch)) => {
+                        Some(Err(TransportError::EndpointPinMismatch))
+                            if profile.active_region().is_none() =>
+                        {
                             failure = TransportError::EndpointPinMismatch.failure(
                                 Some(active_path.transport),
                                 Some(active_path.endpoint_family),
@@ -3385,11 +3414,6 @@ async fn run_transport_supervisor(
                                 None => return,
                             }
                         }
-                        // Endpoint pin failures have one authenticated recovery
-                        // path, including an already established regional
-                        // carrier. Keep this arm after the pin-retry arm so a
-                        // Tor selection refreshes its pin instead of being
-                        // reported as permanently failed.
                         Some(Err(error)) if profile.active_region().is_some() => {
                             let failure = error.failure(None, None);
                             let message = region_failure_message(&error, &failure);
