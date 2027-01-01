@@ -195,8 +195,8 @@ def validate_exceptions(path: Path, today: date | None = None) -> list[str]:
     return errors
 
 
-def _vulnerabilities(data: dict[str, Any]) -> Iterable[tuple[str, str, dict[str, Any]]]:
-    for result in data.get("results", []):
+def _packages(data: dict[str, Any]) -> Iterable[tuple[str, str, dict[str, Any]]]:
+    for result in data["results"]:
         if not isinstance(result, dict):
             continue
         source = result.get("source", {})
@@ -209,9 +209,14 @@ def _vulnerabilities(data: dict[str, Any]) -> Iterable[tuple[str, str, dict[str,
                 name = f"{package.get('name', 'unknown')}@{package.get('version', 'unknown')}"
             else:
                 name = "unknown"
-            for vulnerability in package_entry.get("vulnerabilities", []):
-                if isinstance(vulnerability, dict):
-                    yield str(source_path), name, vulnerability
+            yield str(source_path), name, package_entry
+
+
+def _vulnerabilities(data: dict[str, Any]) -> Iterable[tuple[str, str, dict[str, Any]]]:
+    for source, package, entry in _packages(data):
+        for vulnerability in entry.get("vulnerabilities", []):
+            if isinstance(vulnerability, dict):
+                yield source, package, vulnerability
 
 
 def summarize(
@@ -254,6 +259,16 @@ def summarize(
     if not has_findings:
         lines.append("| None | — | — | — |")
     lines.append("")
+    deprecated = {
+        (source, package)
+        for source, package, entry in _packages(data)
+        if entry.get("package", {}).get("deprecated") is True
+    }
+    if deprecated:
+        lines.extend(["### Deprecated or withdrawn versions", ""])
+        for source, package in sorted(deprecated):
+            lines.append(f"- `{package}` in `{source}`")
+        lines.append("")
     if not blocking and has_findings:
         lines.append("The archived Go oracle is non-shipping and informational only.")
         lines.append("")
@@ -272,6 +287,7 @@ def _write_summary(lines: list[str]) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--shipping", type=Path, required=True)
+    parser.add_argument("--tooling", type=Path)
     parser.add_argument("--cargo-tree", type=Path)
     parser.add_argument("--oracle", type=Path)
     parser.add_argument("--config", type=Path, default=Path("osv-scanner.toml"))
@@ -287,6 +303,10 @@ def main() -> int:
     lines, has_blockers = summarize(
         arguments.shipping, "Shipping dependency scan", True, resolved=resolved
     )
+    if arguments.tooling:
+        tooling_lines, tooling_blockers = summarize(arguments.tooling, "Tooling scan", True)
+        lines.extend(tooling_lines)
+        has_blockers |= tooling_blockers
     if arguments.oracle:
         oracle_lines, _ = summarize(arguments.oracle, "Archived Go oracle scan", False)
         lines.extend(oracle_lines)

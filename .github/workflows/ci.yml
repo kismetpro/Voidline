@@ -489,13 +489,13 @@ jobs:
         with:
           python-version: "3.15.3"
 
-      - name: Install and verify OSV-Scanner 2.3.8
+      - name: Install and verify OSV-Scanner 2.8.1
         env:
-          OSV_SHA256: bc98e15319ed0d515e3f9235287ba53cdc5535d576d24fd573978ecfe9ab92dc
+          OSV_SHA256: 57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f
         run: |
           set -euo pipefail
           curl -fsSL \
-            https://github.com/google/osv-scanner/releases/download/v2.3.8/osv-scanner_linux_amd64 \
+            https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_linux_amd64 \
             -o "$RUNNER_TEMP/osv-scanner"
           echo "$OSV_SHA256  $RUNNER_TEMP/osv-scanner" | sha256sum -c -
           chmod 0755 "$RUNNER_TEMP/osv-scanner"
@@ -513,32 +513,50 @@ jobs:
             --color never --prefix none --format '{p}' | sort -u > "$RUNNER_TEMP/cargo-tree.txt"
           grep -E '^(crypto-bigint|bincode|chrono|paste|humantime|ssh-key-fork-arti|serde_with|typed-index-collections) ' "$RUNNER_TEMP/cargo-tree.txt"
 
-      - name: Scan shipping lockfiles
+      - name: Scan shipping and tooling lockfiles separately
         run: |
           set -euo pipefail
           python tool/export_gradle_runtime_sbom.py \
             apps/voidline_gui/android/app/gradle.lockfile \
             "$RUNNER_TEMP/android-release-runtime.cdx.json"
-          set +e
-          "$RUNNER_TEMP/osv-scanner" scan \
-            --format json \
-            --output-file "$RUNNER_TEMP/osv-shipping.json" \
-            --config osv-scanner.toml \
-            -L Cargo.lock \
-            -L apps/voidline_gui/pubspec.lock \
-            -L "$RUNNER_TEMP/android-release-runtime.cdx.json"
-          status=$?
-          set -e
-          if [ "$status" -ne 0 ] && [ "$status" -ne 1 ]; then
-            echo "OSV-Scanner failed with exit code $status" >&2
-            exit "$status"
-          fi
+          scan_locks() {
+            local report="$1" status=0 lock
+            shift
+            local -a flags=()
+            for lock in "$@"; do
+              flags+=(-L "$lock")
+            done
+            "$RUNNER_TEMP/osv-scanner" scan source --no-resolve --all-packages \
+              --x-flag-deprecated-packages --format json --output-file "$report" \
+              --config osv-scanner.toml "${flags[@]}" || status=$?
+            if (( status > 1 )); then
+              echo "OSV-Scanner failed with exit code $status" >&2
+              exit "$status"
+            fi
+            # A partial scan must not count as a clean result for the other inputs.
+            for lock in "$@"; do
+              lock="${lock#requirements.txt:}"
+              jq -e --arg file "$(realpath "$lock")" --arg input "$lock" '
+                any(.results[]; (.source.path == $file or .source.path == $input)
+                    and (.packages | length > 0))' "$report" >/dev/null || {
+                echo "::error::No package inventory for $lock"
+                exit 1
+              }
+            done
+          }
+          scan_locks "$RUNNER_TEMP/osv-shipping.json" \
+            Cargo.lock apps/voidline_gui/pubspec.lock apps/voidline_gui/windows/pubspec.lock \
+            "$RUNNER_TEMP/android-release-runtime.cdx.json"
+          scan_locks "$RUNNER_TEMP/osv-tooling.json" \
+            requirements.txt:tool/requirements-ci.txt \
+            requirements.txt:tool/proton_poc/requirements.lock \
+            requirements.txt:tool/macos_dmg_requirements.lock
 
       - name: Scan frozen Go oracle for information
         run: |
           set -euo pipefail
           set +e
-          "$RUNNER_TEMP/osv-scanner" scan \
+          "$RUNNER_TEMP/osv-scanner" scan source \
             --format json \
             --output-file "$RUNNER_TEMP/osv-oracle.json" \
             --config osv-scanner.toml \
@@ -554,6 +572,7 @@ jobs:
         run: |
           python tool/check_osv_results.py \
             --shipping "$RUNNER_TEMP/osv-shipping.json" \
+            --tooling "$RUNNER_TEMP/osv-tooling.json" \
             --cargo-tree "$RUNNER_TEMP/cargo-tree.txt" \
             --oracle "$RUNNER_TEMP/osv-oracle.json" \
             --config osv-scanner.toml

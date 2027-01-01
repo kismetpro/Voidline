@@ -87,6 +87,23 @@ class ExceptionTests(unittest.TestCase):
 
 
 class SummaryTests(unittest.TestCase):
+    def test_deprecated_packages_stay_visible_alongside_security_findings(self):
+        entry = {"package": {"name": "example", "version": "1.0", "deprecated": True}}
+        result = {"source": {"path": "requirements.lock"}, "packages": [entry]}
+        with tempfile.TemporaryDirectory() as directory:
+            report = Path(directory) / "tools.json"
+            report.write_text(json.dumps({"results": [result]}))
+            lines, blocked = summarize(report, "Tooling", True)
+            self.assertFalse(blocked)
+            self.assertIn("- `example@1.0` in `requirements.lock`", lines)
+            advisory = {"id": "HIGH-1", "database_specific": {"severity": "HIGH"}}
+            entry["vulnerabilities"] = [advisory]
+            report.write_text(json.dumps({"results": [result]}))
+            lines, blocked = summarize(report, "Tooling", True)
+            self.assertTrue(blocked)
+            self.assertIn("- `example@1.0` in `requirements.lock`", lines)
+            self.assertTrue(any("HIGH-1" in line for line in lines))
+
     def rust_report(self, package, vulnerability, resolved, source="Cargo.lock"):
         name, version = package.split("@")
         entry = {

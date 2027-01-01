@@ -740,6 +740,11 @@ cd apps/voidline_gui/android
 - Dependabot PRs get the same review and checks as any other PR.
 - A temporary vulnerability exception must name the advisory, say why it is not exploitable right now, and include an expiry date.
 
+The CI dependency audit checks Cargo, both Flutter locks, and the Android
+release runtime inventory. It reports Python tooling separately and applies
+the same severity policy. Missing inventories fail the job. Review deprecated
+or withdrawn versions in the summary even when there is no advisory.
+
 ## Change-specific acceptance
 
 - Protocol changes need unit/property tests and a Go-oracle fixture.
