@@ -958,10 +958,13 @@ impl Setup {
         candidates: &[SocketAddr],
         slot: Arc<tokio::sync::OwnedSemaphorePermit>,
     ) -> Result<Session, TransportError> {
-        let generation = self.protector.network_generation().unwrap_or_default();
+        let generation = self.protector.network_generation();
         let mut last =
             TransportError::AllEndpointsFailed("L4 endpoint preset cycle exhausted".into());
         for batch in candidates.chunks(crate::endpoint_preset::BATCH_SIZE) {
+            if self.cancellation.is_cancelled() || self.protector.network_generation() != generation {
+                return Err(TransportError::UnderlyingNetworkChanged);
+            }
             let setup = self.clone();
             let slot = slot.clone();
             let targets = batch
@@ -986,14 +989,14 @@ impl Setup {
                     }
                 })
                 .await;
-            if self.protector.network_generation().unwrap_or_default() != generation {
-                if let Ok(session) = result {
-                    crate::endpoint_race::RaceConnection::shutdown(session).await;
-                }
-                return Err(TransportError::UnderlyingNetworkChanged);
-            }
+            let result =
+                crate::endpoint_race::finish_generation(result, self.protector.as_ref(), generation)
+                    .await;
             match result {
                 Ok(session) => return Ok(session),
+                Err(TransportError::UnderlyingNetworkChanged) => {
+                    return Err(TransportError::UnderlyingNetworkChanged);
+                }
                 Err(error)
                     if crate::recovery_policy::RecoveryDecision::for_failure(
                         &error.failure(Some(Transport::Http3), None),

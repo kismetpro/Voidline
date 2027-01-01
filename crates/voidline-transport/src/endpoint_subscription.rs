@@ -19,9 +19,11 @@ use voidline_core::endpoint_subscriptions::{
 };
 use voidline_core::{IpPolicy, Profile};
 
-use crate::endpoint_race::RaceConnection;
+use crate::endpoint_preset::{finish_resolution, protection_error};
+use crate::endpoint_race::{CandidateFailures, RaceConnection, finish_generation};
 use crate::h2::TransportError;
-use crate::socket::{STALE_GENERATION_REASON, SocketProtector};
+use crate::recovery_policy::RecoveryDecision;
+use crate::socket::SocketProtector;
 
 pub(crate) const RESOLUTION_TIMEOUT: Duration = Duration::from_secs(4);
 pub(crate) const MAX_CANDIDATES_PER_FAMILY: usize = 16;
@@ -118,55 +120,37 @@ pub async fn resolve_system_endpoint_hostname(
         .map_err(|_| "endpoint subscription resolver failed".to_owned())?
 }
 
-fn protection_error(reason: String) -> TransportError {
-    let token = reason
-        .strip_prefix("preset_dns_protection:")
-        .unwrap_or(&reason);
-    if token == STALE_GENERATION_REASON {
-        TransportError::UnderlyingNetworkChanged
-    } else {
-        TransportError::SocketProtection(reason)
-    }
-}
-
-pub(crate) struct ResolvedDomain {
-    pub(crate) candidates: Vec<SocketAddr>,
-    pub(crate) generation: u64,
-}
-
 pub(crate) async fn resolve_domain(
     profile: &Profile,
     host: &str,
     port: u16,
     protector: &Arc<dyn SocketProtector>,
-) -> Result<ResolvedDomain, TransportError> {
+    expected: Option<u64>,
+) -> Result<Vec<SocketAddr>, TransportError> {
     let canonical = canonical_public_domain(host).ok_or(TransportError::InvalidIdentity)?;
     if port == 0 {
         return Err(TransportError::InvalidIdentity);
     }
-    let generation = protector.network_generation().unwrap_or_default();
+    let generation = expected.unwrap_or_default();
     protector
         .authorize_endpoint_hostname_candidates(&canonical, &[], generation)
         .await
         .map_err(protection_error)?;
+    if protector.network_generation() != expected {
+        return Err(TransportError::UnderlyingNetworkChanged);
+    }
 
     let resolved = timeout(
         RESOLUTION_TIMEOUT,
         protector.resolve_endpoint_hostname(&canonical, port, profile.ip_policy, generation),
     )
-    .await
-    .map_err(|_| TransportError::Dns("endpoint subscription DNS lookup timed out".to_owned()))?
-    .map_err(|reason| {
-        if reason.starts_with("preset_dns_protection:") || reason == STALE_GENERATION_REASON {
-            protection_error(reason)
-        } else {
-            TransportError::Dns(reason)
-        }
-    })?;
-
-    if protector.network_generation().unwrap_or_default() != generation {
-        return Err(TransportError::UnderlyingNetworkChanged);
-    }
+    .await;
+    let resolved = finish_resolution(
+        resolved,
+        protector.as_ref(),
+        expected,
+        "endpoint subscription DNS lookup timed out",
+    )?;
 
     let mut candidates = canonical_subscription_candidates(resolved, port, profile.ip_policy);
     // Agents reject a batch that names a tunnel DNS server; such an address
@@ -186,10 +170,10 @@ pub(crate) async fn resolve_domain(
         .await
         .map_err(protection_error)?;
 
-    Ok(ResolvedDomain {
-        candidates,
-        generation,
-    })
+    if protector.network_generation() != expected {
+        return Err(TransportError::UnderlyingNetworkChanged);
+    }
+    Ok(candidates)
 }
 
 /// Connects a domain subscription endpoint by resolving fresh public unicast
@@ -209,79 +193,74 @@ where
     Fut: Future<Output = Result<T, TransportError>>,
 {
     let canonical = canonical_public_domain(host).ok_or(TransportError::InvalidIdentity)?;
-    for round in 0..4 {
+    for _ in 0..4 {
         if cancellation.is_cancelled() {
             return Err(TransportError::TunnelClosed);
         }
+        // A cancellation can race a handover. Revoke only this lookup's
+        // grant, never the replacement network's candidates.
+        let expected = protector.network_generation();
+        let generation = expected.unwrap_or_default();
         let resolution = tokio::select! {
             biased;
             _ = cancellation.cancelled() => {
-                // A cancelled lookup may already have authorized candidates.
-                let generation = protector.network_generation().unwrap_or_default();
                 let _ = protector
                     .authorize_endpoint_hostname_candidates(&canonical, &[], generation)
                     .await;
                 return Err(TransportError::TunnelClosed);
             }
-            result = resolve_domain(profile, &canonical, port, protector) => result,
+            result = resolve_domain(profile, &canonical, port, protector, expected) => result,
         };
-        let resolved = match resolution {
-            Ok(resolved) => resolved,
-            Err(TransportError::UnderlyingNetworkChanged) if round < 3 => continue,
+        let candidates = match resolution {
+            Ok(candidates) => candidates,
+            Err(TransportError::UnderlyingNetworkChanged) => continue,
             Err(error) => return Err(error),
         };
-        let generation = resolved.generation;
-        let mut last_error = None;
-        for chunk in resolved.candidates.chunks(BATCH_SIZE) {
-            if cancellation.is_cancelled() {
-                let _ = protector
-                    .authorize_endpoint_hostname_candidates(&canonical, &[], generation)
-                    .await;
-                return Err(TransportError::TunnelClosed);
-            }
-            if protector.network_generation().unwrap_or_default() != generation {
-                last_error = Some(TransportError::UnderlyingNetworkChanged);
-                break;
-            }
-            match attempt(chunk.to_vec(), generation).await {
-                // A connection completed on a superseded network generation is
-                // not trusted; the next round resolves on the new network.
-                Ok(connection)
-                    if protector.network_generation().unwrap_or_default() != generation =>
-                {
-                    connection.shutdown().await;
-                    last_error = Some(TransportError::UnderlyingNetworkChanged);
-                    break;
+        let result = async {
+            let mut failures = CandidateFailures::default();
+            for chunk in candidates.chunks(BATCH_SIZE) {
+                if cancellation.is_cancelled() {
+                    return Err(TransportError::TunnelClosed);
                 }
-                Ok(connection) => return Ok(connection),
-                Err(error) => {
-                    let stale = matches!(error, TransportError::UnderlyingNetworkChanged)
-                        || protector.network_generation().unwrap_or_default() != generation;
-                    last_error = Some(error);
-                    if stale {
-                        break;
+                if protector.network_generation() != expected {
+                    return Err(TransportError::UnderlyingNetworkChanged);
+                }
+                match attempt(chunk.to_vec(), generation).await {
+                    Ok(connection) => return Ok(connection),
+                    Err(error) if !RecoveryDecision::may_try_another_candidate(&error) => {
+                        return Err(error);
                     }
-                    if !crate::recovery_policy::RecoveryDecision::may_try_another_candidate(
-                        last_error.as_ref().expect("recorded error"),
-                    ) {
-                        let _ = protector
-                            .authorize_endpoint_hostname_candidates(&canonical, &[], generation)
-                            .await;
-                        return Err(last_error.expect("recorded error"));
-                    }
+                    Err(error) => failures.record(error)?,
                 }
             }
+            Err(failures.exhausted())
         }
+        .await;
+        // Finish cleanup before returning a failure to the pin refresher.
+        // A late success belongs to the cancelled dial and must be joined.
+        let error = match result {
+            Ok(connection)
+                if cancellation.is_cancelled() || protector.network_generation() != expected =>
+            {
+                connection.shutdown().await;
+                TransportError::UnderlyingNetworkChanged
+            }
+            Ok(connection) => return Ok(connection),
+            Err(error) => error,
+        };
         let _ = protector
             .authorize_endpoint_hostname_candidates(&canonical, &[], generation)
             .await;
-        let error = last_error.unwrap_or_else(|| {
-            TransportError::AllEndpointsFailed("endpoint subscription cycle exhausted".to_owned())
-        });
-        if matches!(error, TransportError::UnderlyingNetworkChanged) && round < 3 {
+        if cancellation.is_cancelled()
+            && RecoveryDecision::for_failure(&error.failure(None, None)) != RecoveryDecision::Stop
+        {
+            return Err(TransportError::TunnelClosed);
+        }
+        let result = finish_generation(Err(error), protector.as_ref(), expected).await;
+        if matches!(result, Err(TransportError::UnderlyingNetworkChanged)) {
             continue;
         }
-        return Err(error);
+        return result;
     }
     Err(TransportError::UnderlyingNetworkChanged)
 }
@@ -511,6 +490,8 @@ mod tests {
     struct MockHostProtector {
         generation: AtomicU64,
         change_during_lookup: AtomicBool,
+        pending_publish: bool,
+        lookup_failure: Option<&'static str>,
         authorizations: Mutex<Vec<(String, Vec<SocketAddr>, u64)>>,
         addresses: Vec<SocketAddr>,
     }
@@ -533,6 +514,9 @@ mod tests {
             assert_eq!(self.network_generation(), Some(expected));
             if self.change_during_lookup.swap(false, Ordering::SeqCst) {
                 self.generation.fetch_add(1, Ordering::SeqCst);
+                if let Some(reason) = self.lookup_failure {
+                    return Err(reason.into());
+                }
             }
             Ok(self.addresses.clone())
         }
@@ -547,6 +531,9 @@ mod tests {
                 candidates.to_vec(),
                 expected,
             ));
+            if self.pending_publish && !candidates.is_empty() {
+                std::future::pending::<()>().await;
+            }
             Ok(())
         }
     }
@@ -555,9 +542,8 @@ mod tests {
     async fn generation_fenced_resolution_rejects_other_and_changed_generations() {
         let inner = Arc::new(MockHostProtector {
             generation: AtomicU64::new(4),
-            change_during_lookup: AtomicBool::new(false),
-            authorizations: Mutex::new(Vec::new()),
             addresses: vec!["162.159.193.10:2408".parse().unwrap()],
+            ..Default::default()
         });
         let fenced = crate::endpoint_preset::for_generation(inner.clone(), 4);
         // A caller cannot resolve for any generation but the fenced one.
@@ -587,43 +573,146 @@ mod tests {
     async fn resolved_candidates_never_include_a_tunnel_dns_server() {
         let protector: Arc<dyn SocketProtector> = Arc::new(MockHostProtector {
             generation: AtomicU64::new(1),
-            change_during_lookup: AtomicBool::new(false),
-            authorizations: Mutex::new(Vec::new()),
             addresses: vec![
                 "162.159.36.1:2408".parse().unwrap(),
                 "162.159.193.10:2408".parse().unwrap(),
             ],
+            ..Default::default()
         });
         let profile = Profile {
             ip_policy: IpPolicy::Ipv4Only,
             dns_servers: vec!["162.159.36.1".parse().unwrap()],
             ..Profile::default()
         };
-        let resolved = resolve_domain(&profile, "edge.example.com", 2408, &protector)
+        let resolved = resolve_domain(&profile, "edge.example.com", 2408, &protector, Some(1))
             .await
             .unwrap();
         assert_eq!(
-            resolved.candidates,
+            resolved,
             vec!["162.159.193.10:2408".parse::<SocketAddr>().unwrap()]
         );
     }
 
-    struct DummyConn;
+    #[derive(Default)]
+    struct DummyConn(Arc<AtomicUsize>);
     #[async_trait::async_trait]
     impl RaceConnection for DummyConn {
-        async fn shutdown(self) {}
+        async fn shutdown(self) {
+            self.0.fetch_add(1, Ordering::SeqCst);
+        }
         fn is_alive(&self) -> bool {
             true
         }
     }
 
+    fn host_fixture() -> MockHostProtector {
+        MockHostProtector {
+            generation: AtomicU64::new(1),
+            addresses: vec!["162.159.193.10:2408".parse().unwrap()],
+            ..Default::default()
+        }
+    }
+
+    #[tokio::test]
+    async fn handover_retries_stale_pins_and_timeouts_but_preserves_denials() {
+        for (error, retry) in [
+            (TransportError::EndpointPinMismatch, true),
+            (TransportError::ConnectTimeout, true),
+            (TransportError::Http3ConnectRejected(403), false),
+            (TransportError::SocketProtection("denied".into()), false),
+        ] {
+            let platform = Arc::new(host_fixture());
+            let protector: Arc<dyn SocketProtector> = platform.clone();
+            let mut generations = Vec::new();
+            let mut error = Some(error);
+            let result = connect_domain_cancellable(
+                &Profile::default(),
+                "edge.example.com",
+                2408,
+                &protector,
+                &CancellationToken::new(),
+                |_, generation| {
+                    generations.push(generation);
+                    platform.generation.store(2, Ordering::SeqCst);
+                    std::future::ready(match error.take() {
+                        Some(error) => Err(error),
+                        None => Ok(DummyConn::default()),
+                    })
+                },
+            )
+            .await;
+            if retry {
+                assert!(result.is_ok());
+                assert_eq!(generations, [1, 2]);
+            } else {
+                assert!(matches!(
+                    result,
+                    Err(TransportError::Http3ConnectRejected(403) | TransportError::SocketProtection(_))
+                ));
+                assert_eq!(generations, [1]);
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn cancellation_during_publication_only_revokes_the_original_generation() {
+        let platform = Arc::new(MockHostProtector {
+            pending_publish: true,
+            ..host_fixture()
+        });
+        let protector: Arc<dyn SocketProtector> = platform.clone();
+        let profile = Profile::default();
+        let cancel = CancellationToken::new();
+        let dial = connect_domain_cancellable(
+            &profile,
+            "edge.example.com",
+            2408,
+            &protector,
+            &cancel,
+            |_, _| async { Ok(DummyConn::default()) },
+        );
+        tokio::pin!(dial);
+        assert!(futures::poll!(&mut dial).is_pending());
+        platform.generation.store(2, Ordering::SeqCst);
+        cancel.cancel();
+        assert!(matches!(dial.await, Err(TransportError::TunnelClosed)));
+        let grants = platform.authorizations.lock().unwrap();
+        assert_eq!(grants.len(), 3);
+        assert!(grants.iter().all(|(_, _, generation)| *generation == 1));
+        assert!(grants[2].1.is_empty());
+    }
+
+    #[tokio::test]
+    async fn cancelled_domain_dial_closes_late_success_and_revokes_the_batch() {
+        let platform = Arc::new(host_fixture());
+        let protector: Arc<dyn SocketProtector> = platform.clone();
+        let closed = Arc::new(AtomicUsize::new(0));
+        let cancel = CancellationToken::new();
+        let result = connect_domain_cancellable(
+            &Profile::default(),
+            "edge.example.com",
+            2408,
+            &protector,
+            &cancel,
+            |_, _| {
+                cancel.cancel();
+                std::future::ready(Ok(DummyConn(closed.clone())))
+            },
+        )
+        .await;
+        assert!(matches!(result, Err(TransportError::TunnelClosed)));
+        assert_eq!(closed.load(Ordering::SeqCst), 1);
+        let grants = platform.authorizations.lock().unwrap();
+        assert_eq!(grants.len(), 3);
+        assert!(grants[2].1.is_empty());
+    }
+
     #[tokio::test]
     async fn domain_connect_authorizes_clears_and_retries_stale_generation() {
         let protector_impl = Arc::new(MockHostProtector {
-            generation: AtomicU64::new(1),
             change_during_lookup: AtomicBool::new(true),
-            authorizations: Mutex::new(Vec::new()),
-            addresses: vec!["162.159.193.10:2408".parse().unwrap()],
+            lookup_failure: Some("old network unreachable"),
+            ..host_fixture()
         });
         let protector: Arc<dyn SocketProtector> = protector_impl.clone();
         let profile = Profile {
@@ -640,23 +729,17 @@ mod tests {
             &cancel,
             |batch, generation| {
                 calls.fetch_add(1, Ordering::SeqCst);
-                protector_impl
-                    .change_during_lookup
-                    .store(false, Ordering::SeqCst);
                 assert_eq!(
                     batch,
                     vec!["162.159.193.10:2408".parse::<SocketAddr>().unwrap()]
                 );
                 assert_eq!(generation, 2);
-                async { Ok(DummyConn) }
+                async { Ok(DummyConn::default()) }
             },
         )
         .await;
         // First round observed generation flip and cleared before retry.
-        assert!(result.is_ok() || matches!(result, Err(TransportError::UnderlyingNetworkChanged)));
-        if matches!(result, Err(TransportError::UnderlyingNetworkChanged)) {
-            unreachable!("second round has stable generation");
-        }
+        assert!(result.is_ok());
         assert_eq!(calls.load(Ordering::SeqCst), 1);
         let auths = protector_impl.authorizations.lock().unwrap();
         assert_eq!(auths[0].1.len(), 0);

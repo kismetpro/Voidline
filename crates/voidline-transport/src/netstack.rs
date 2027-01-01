@@ -2164,7 +2164,10 @@ async fn connect_resolved_candidate_set(
         h3,
         h2,
         voidline_core::recovery::TRANSPORT_RACE_DELAY,
-        |error| !RecoveryDecision::may_try_another_candidate(error),
+        |error| {
+            matches!(error, TransportError::UnderlyingNetworkChanged)
+                || !RecoveryDecision::may_try_another_candidate(error)
+        },
     )
     .await
     {
@@ -2176,12 +2179,6 @@ async fn connect_resolved_candidate_set(
         }
         Err(CandidateErrors::Terminal(error)) => Err(error),
         Err(CandidateErrors::Both(h3, h2)) => {
-            // Keep a stale-network outcome visible to the resolution loop.
-            if matches!(h3, TransportError::UnderlyingNetworkChanged)
-                || matches!(h2, TransportError::UnderlyingNetworkChanged)
-            {
-                return Err(TransportError::UnderlyingNetworkChanged);
-            }
             Err(TransportError::AllTransportsFailed {
                 h3: Box::new(h3.failure(Some(Transport::Http3), None)),
                 h2: Box::new(h2.failure(Some(Transport::Http2), None)),
@@ -2236,7 +2233,11 @@ async fn connect_preset_candidate_set(
             }
         };
         for batch in candidates.chunks(crate::endpoint_preset::BATCH_SIZE) {
-            if protector.network_generation().unwrap_or_default() != generation {
+            if telemetry.startup_is_cancelled() {
+                return Err(TransportError::TunnelClosed);
+            }
+            let expected = protector.network_generation();
+            if expected.unwrap_or_default() != generation {
                 return Err(TransportError::UnderlyingNetworkChanged);
             }
             let stagger = telemetry.region_race.is_some()
@@ -2259,13 +2260,8 @@ async fn connect_preset_candidate_set(
             let deadline = (transport == Transport::Http2)
                 .then_some(voidline_core::endpoints::AUTOMATIC_H2_BATCH_TIMEOUT);
             let result = crate::endpoint_race::race_batch(targets, deadline, connect.clone()).await;
-            if protector.network_generation().unwrap_or_default() != generation {
-                if let Ok((tunnel, _)) = result {
-                    crate::endpoint_race::RaceConnection::shutdown(tunnel).await;
-                }
-                return Err(TransportError::UnderlyingNetworkChanged);
-            }
-            match result {
+            match crate::endpoint_race::finish_generation(result, protector.as_ref(), expected).await
+            {
                 Ok(connected) => return Ok(connected),
                 Err(error) if !RecoveryDecision::may_try_another_candidate(&error) => {
                     return Err(error);

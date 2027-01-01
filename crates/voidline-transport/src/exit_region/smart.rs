@@ -272,16 +272,18 @@ pub(super) async fn resolve(
             && let voidline_core::endpoint_subscriptions::SubscriptionEndpointHost::Domain(host) =
                 &sub.host
         {
-            let resolved = crate::endpoint_subscription::resolve_domain(
+            let generation = protector.network_generation();
+            let candidates = crate::endpoint_subscription::resolve_domain(
                 profile,
                 host,
                 sub.effective_port(profile.endpoint.port),
                 protector,
+                generation,
             )
             .await?;
             return Ok(Some(Arc::new(Endpoints {
-                generation: resolved.generation,
-                candidates: resolved.candidates,
+                generation: generation.unwrap_or_default(),
+                candidates,
                 fallback: None,
             })));
         }

@@ -298,7 +298,8 @@ async fn agent_stale_generation_stops_the_round_without_waiting_for_the_local_wa
 
 #[tokio::test]
 async fn ipv4_is_admitted_only_after_all_preset_attempts_fail_retryably() {
-    let protector: Arc<dyn SocketProtector> = resolver();
+    let platform = resolver();
+    let protector: Arc<dyn SocketProtector> = platform.clone();
     let profile = profile(IpPolicy::PreferIpv6);
     let calls = Arc::new(Mutex::new(Vec::new()));
     let closed = Arc::new(AtomicUsize::new(0));
@@ -309,6 +310,11 @@ async fn ipv4_is_admitted_only_after_all_preset_attempts_fail_retryably() {
         &Default::default(),
         |addresses, _| {
             calls.lock().unwrap().push(addresses.clone());
+            if addresses[0].is_ipv4() {
+                let grants = platform.authorizations.lock().unwrap();
+                assert_eq!(grants.len(), 3);
+                assert!(grants.last().unwrap().1.is_empty());
+            }
             let closed = closed.clone();
             async move {
                 if addresses[0].is_ipv6() {
@@ -331,6 +337,116 @@ async fn ipv4_is_admitted_only_after_all_preset_attempts_fail_retryably() {
             .flatten()
             .any(|address| *address == profile.endpoint.ipv6_socket())
     );
+}
+
+#[tokio::test(start_paused = true)]
+async fn startup_cancellation_interrupts_preset_dns_and_prevents_ipv4_fallback() {
+    let platform = Arc::new(Resolver {
+        pending: true,
+        ..Default::default()
+    });
+    let protector: Arc<dyn SocketProtector> = platform.clone();
+    let profile = profile(IpPolicy::PreferIpv6);
+    let identity = identity();
+    let telemetry = crate::ConnectionTelemetry::default();
+    let dial = connect::<Connection, _, _>(
+        &profile,
+        &identity,
+        &protector,
+        &telemetry,
+        |_, _| std::future::ready(Err(TransportError::ConnectTimeout)),
+    );
+    tokio::pin!(dial);
+    assert!(futures::poll!(&mut dial).is_pending());
+    assert_eq!(platform.calls.lock().unwrap().len(), 1);
+    telemetry.cancel_startup();
+    assert!(matches!(
+        futures::poll!(&mut dial),
+        std::task::Poll::Ready(Err(TransportError::TunnelClosed))
+    ));
+}
+
+#[tokio::test]
+async fn cancelled_preset_attempt_never_publishes_a_late_success_or_starts_ipv4() {
+    for success in [true, false] {
+        let protector: Arc<dyn SocketProtector> = resolver();
+        let telemetry = crate::ConnectionTelemetry::default();
+        let closed = Arc::new(AtomicUsize::new(0));
+        let mut attempts = 0;
+        let result = connect(
+            &profile(IpPolicy::PreferIpv6),
+            &identity(),
+            &protector,
+            &telemetry,
+            |_, _| {
+                attempts += 1;
+                telemetry.cancel_startup();
+                std::future::ready(if success {
+                    Ok(Connection(closed.clone()))
+                } else {
+                    Err(TransportError::ConnectTimeout)
+                })
+            },
+        )
+        .await;
+        assert!(matches!(result, Err(TransportError::TunnelClosed)));
+        assert_eq!(attempts, 1);
+        assert_eq!(closed.load(Ordering::SeqCst), usize::from(success));
+    }
+}
+
+#[tokio::test]
+async fn fallback_rejects_stale_pin_errors_but_preserves_protection_failure() {
+    for denied in [false, true] {
+        let platform = resolver();
+        let protector: Arc<dyn SocketProtector> = platform.clone();
+        let result = connect::<Connection, _, _>(
+            &profile(IpPolicy::PreferIpv6),
+            &identity(),
+            &protector,
+            &Default::default(),
+            |addresses, _| {
+                let error = if addresses[0].is_ipv6() {
+                    TransportError::ConnectTimeout
+                } else {
+                    platform.generation.fetch_add(1, Ordering::SeqCst);
+                    if denied {
+                        TransportError::SocketProtection("denied".into())
+                    } else {
+                        TransportError::EndpointPinMismatch
+                    }
+                };
+                std::future::ready(Err(error))
+            },
+        )
+        .await;
+        assert!(matches!(
+            (denied, result),
+            (false, Err(TransportError::UnderlyingNetworkChanged))
+                | (true, Err(TransportError::SocketProtection(_)))
+        ));
+    }
+}
+
+#[tokio::test]
+async fn failed_batch_revocation_blocks_ipv4_fallback() {
+    let protector: Arc<dyn SocketProtector> = Arc::new(Resolver {
+        addresses: vec!["[2001:db8::8]:443".parse().unwrap()],
+        authorization_failure: Some((3, "denied")),
+        ..Default::default()
+    });
+    let result = connect::<Connection, _, _>(
+        &profile(IpPolicy::PreferIpv6),
+        &identity(),
+        &protector,
+        &Default::default(),
+        |addresses, _| {
+            assert!(addresses[0].is_ipv6());
+            std::future::ready(Err(TransportError::ConnectTimeout))
+        },
+    )
+    .await;
+    assert!(matches!(result, Err(TransportError::SocketProtection(_))));
 }
 
 #[tokio::test]
