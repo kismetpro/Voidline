@@ -378,8 +378,12 @@ pub(crate) fn connect<'a>(
     telemetry: &'a ConnectionTelemetry,
 ) -> std::pin::Pin<Box<dyn std::future::Future<Output = DialResult> + Send + 'a>> {
     Box::pin(async move {
-        let result = connect_round(profile, identity, protector, telemetry).await;
-        match result {
+        let generation = protector.network_generation();
+        let result = connect_round(profile, identity, protector.clone(), telemetry).await;
+        // A helper can report a pin mismatch while the old network is being
+        // retired. Only a current round may request a refresh or consume the
+        // one retry. Authentication, protection and cleanup errors still stop.
+        match crate::endpoint_race::finish_generation(result, protector.as_ref(), generation).await {
             Ok(admitted) => {
                 if let Some(check) = identity.region.as_deref().and_then(RegionRoute::check) {
                     check.admitted(admitted.helper);

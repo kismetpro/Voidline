@@ -358,6 +358,56 @@ async fn smart_source_restriction_never_falls_back_to_another_source() {
 }
 
 #[tokio::test]
+async fn smart_discovery_during_handover_does_not_report_an_empty_country() {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    struct Network(AtomicU64);
+    impl SocketProtector for Network {
+        fn protect(&self, _: crate::SocketHandle) -> Result<(), String> {
+            panic!("discovery must not open a socket")
+        }
+        fn network_generation(&self) -> Option<u64> {
+            Some(self.0.load(Ordering::Relaxed))
+        }
+        fn region_ipv6_available(&self) -> bool {
+            self.0.store(2, Ordering::Relaxed);
+            false
+        }
+    }
+
+    let mut profile = Profile {
+        exit_region: Some(Box::new(ExitRegionSettings {
+            country: "DE".into(),
+            enabled: true,
+            helper_source: Some(voidline_core::exit_region::RegionHelperSource::Ipv6),
+            direct: false,
+            node: None,
+            custom: None,
+        })),
+        ..Default::default()
+    };
+    profile.apply_region_transport();
+    let mut identity = fixture_identity(
+        &voidline_core::MasqueKeyPair::generate(),
+        &voidline_core::MasqueKeyPair::generate(),
+    );
+    identity.provider = Some(voidline_core::IdentityProvider::Consumer);
+    identity.entitlement = Some(voidline_core::ConsumerEntitlement::Free);
+    identity
+        .bind_exit_region(&profile, Path::new("unused"), None)
+        .unwrap();
+    let network = Arc::new(Network(AtomicU64::new(1)));
+    let telemetry = ConnectionTelemetry::default();
+    assert!(matches!(
+        connect(&profile, &identity, network.clone(), &telemetry).await,
+        Err(TransportError::UnderlyingNetworkChanged)
+    ));
+    assert!(matches!(
+        connect(&profile, &identity, network, &telemetry).await,
+        Err(TransportError::ExitRegion(RegionError::NoNodes))
+    ));
+}
+
+#[tokio::test]
 async fn helpers_that_led_elsewhere_use_up_the_round_and_end_it() {
     let mut round = Round::new(true, 3);
     assert!(round.next_deadline().unwrap().is_some());

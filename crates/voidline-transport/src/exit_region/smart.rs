@@ -114,6 +114,11 @@ pub(super) async fn connect(
     if allow_tor && *tor && !wrong.contains("tor") && !settings.country.is_empty() {
         sources.push(Source::Tor { retry: false });
     }
+    // Discovery can span a handover. An empty list from a disappearing
+    // IPv6 path must not end the user's search on the replacement network.
+    if protector.network_generation() != generation {
+        return Err(TransportError::UnderlyingNetworkChanged);
+    }
     telemetry.region_sources(sources.iter().map(Source::kind).collect());
     if sources.is_empty() {
         return Err(if !wrong.is_empty() {

@@ -30,13 +30,15 @@ impl SocketProtector for Handover {
     fn network_generation(&self) -> Option<u64> {
         // Drive the change from the real client's progress, independently
         // of how often it checks the generation during socket preparation.
-        let accepted = self
-            .telemetry
-            .snapshot()
-            .events
-            .iter()
-            .any(|event| event.event_type == ConnectionEventType::MasqueAccepted);
-        Some(if accepted { 8 } else { 7 })
+        let changed = self.telemetry.snapshot().events.iter().any(|event| {
+            event.event_type == ConnectionEventType::MasqueAccepted
+                || event
+                    .failure
+                    .as_ref()
+                    .and_then(|failure| failure.sanitized_detail.as_deref())
+                    == Some("tor_warp_underlay")
+        });
+        Some(if changed { 8 } else { 7 })
     }
 }
 
@@ -48,14 +50,70 @@ async fn h2_peer(listener: TcpListener, identity: MasqueTlsIdentity) {
     crate::h2::configure_client_identity_and_pin(&mut acceptor, &identity).unwrap();
     acceptor.set_alpn_select_callback(|_, _| Ok(b"h2"));
     let ssl = Ssl::new(&acceptor.build().context().to_owned()).unwrap();
-    let tls = tokio_boring::SslStreamBuilder::new(ssl, tcp)
-        .accept()
-        .await
-        .unwrap();
+    let Ok(tls) = tokio_boring::SslStreamBuilder::new(ssl, tcp).accept().await else {
+        // A client rejecting this peer's pin never sends CONNECT.
+        return;
+    };
     let mut connection = h2::server::handshake(tls).await.unwrap();
     let (_request, mut reply) = connection.accept().await.unwrap().unwrap();
     let _send = reply.send_response(http::Response::new(()), false).unwrap();
     let _ = connection.accept().await;
+}
+
+#[tokio::test]
+async fn stale_tor_underlay_rejection_cannot_spend_the_regional_pin_retry() {
+    use voidline_core::chain_exit::{ChainExitSettings, tor_selection};
+    use voidline_core::exit_region::RegionHelperSource;
+
+    let local = MasqueKeyPair::generate();
+    let peer = fixture_identity(&MasqueKeyPair::generate(), &local);
+    let cache = tempfile::tempdir().unwrap();
+    for smart in [false, true] {
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+        let mut profile = Profile {
+            exit_region: Some(Box::new(ExitRegionSettings {
+                country: if smart { "JP".into() } else { String::new() },
+                enabled: true,
+                helper_source: smart.then_some(RegionHelperSource::Tor),
+                direct: false,
+                node: None,
+                custom: (!smart).then(|| ChainExitSettings {
+                    enabled: true,
+                    source: ChainSource::Tor,
+                    tor_country: Some("JP".into()),
+                    ..Default::default()
+                }),
+            })),
+            ip_policy: voidline_core::IpPolicy::Ipv4Only,
+            transport: TransportPolicy::Http2,
+            masque_connections: 1,
+            ..Default::default()
+        };
+        profile.apply_region_transport();
+        profile.endpoint.selection = voidline_core::EndpointSelection::Custom;
+        profile.endpoint.ipv4 = Ipv4Addr::LOCALHOST;
+        profile.endpoint.port = listener.local_addr().unwrap().port();
+        let mut identity = fixture_identity(&local, &MasqueKeyPair::generate());
+        let manual = (!smart).then(|| tor_selection(Some("JP"), None).unwrap());
+        identity
+            .bind_exit_region(&profile, cache.path(), manual)
+            .unwrap();
+        identity.bind_smart_tor();
+        let protector = Arc::<Handover>::default();
+        let _peer = AbortOnDropHandle::new(tokio::spawn(h2_peer(listener, peer.clone())));
+        let result = tokio::time::timeout(
+            Duration::from_secs(5),
+            connect(&profile, &identity, protector.clone(), &protector.telemetry),
+        )
+        .await
+        .unwrap();
+        assert_eq!(protector.network_generation(), Some(8));
+        assert!(matches!(
+            result,
+            Err(TransportError::UnderlyingNetworkChanged)
+        ));
+        assert_eq!(Arc::strong_count(&protector.leases), 1);
+    }
 }
 
 #[tokio::test]
