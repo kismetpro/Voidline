@@ -67,6 +67,27 @@ class _IdentityWriteEngine extends _CleanupEngine {
       saved.future;
 }
 
+class _HostingEngine extends FakeEngineClient implements TunnelHostClient {
+  final started = Completer<Map<String, Object?>>();
+  final stopped = Completer<Map<String, Object?>>();
+  final actions = <String>[];
+
+  @override
+  Future<Map<String, Object?>> tunnelHostCommand(
+    Map<String, Object?> command, {
+    String token = '',
+    String apiToken = '',
+  }) {
+    final action = command['action']! as String;
+    actions.add(action);
+    return switch (action) {
+      'start' => started.future,
+      'stop_all' => stopped.future,
+      _ => throw StateError(action),
+    };
+  }
+}
+
 class _QuitSceneEngine extends SceneEngine {
   final disconnected = Completer<EngineSnapshot>();
 
@@ -457,6 +478,44 @@ void main() {
     TargetPlatform.windows,
     TargetPlatform.linux,
   });
+
+  testWidgets(
+    'Quit stops a pending host before its count arrives and blocks late starts',
+    (tester) async {
+      final engine = _HostingEngine();
+      final app = AppController(engine);
+      addTearDown(app.dispose);
+      await app.initialize();
+      final bridge = PlatformShellBridge(app);
+      addTearDown(bridge.dispose);
+      final starting = app.tunnelHostCommand({'action': 'start'});
+      expect(app.activeTunnelHosts, 0);
+      var acknowledged = false;
+      final quit = _requestQuit(tester).then((reply) {
+        acknowledged = true;
+        return reply;
+      });
+      await tester.pump();
+      expect(engine.actions, ['start', 'stop_all']);
+      expect(app.nativeNetworkActionsAllowed, isFalse);
+      await expectLater(
+        app.tunnelHostCommand({'action': 'start'}),
+        throwsA(isA<EngineException>()),
+      );
+      expect(engine.actions, ['start', 'stop_all']);
+      engine.started.complete({});
+      await starting;
+      expect(acknowledged, isFalse);
+      engine.stopped.complete({});
+      await tester.pump();
+      expect(await quit, {'cleanup_complete': true});
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.linux,
+      TargetPlatform.windows,
+      TargetPlatform.macOS,
+    }),
+  );
 
   testWidgets(
     'Quit waits for asynchronous restoration without replaying Stop',

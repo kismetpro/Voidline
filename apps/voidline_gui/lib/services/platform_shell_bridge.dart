@@ -108,10 +108,6 @@ class PlatformShellBridge {
         }
       case 'disconnectAndExit':
         try {
-          if (_controller.supportsTunnelHosting &&
-              _controller.activeTunnelHosts > 0) {
-            await _controller.tunnelHostCommand({'action': 'stop_all'});
-          }
           await _controller.disconnectForExit();
         } on EngineException catch (e) {
           if (e.code != 'MACOS_AGENT_RECOVERY_UNCONFIRMED') rethrow;

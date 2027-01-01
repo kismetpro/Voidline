@@ -839,6 +839,7 @@ class AppController extends ChangeNotifier {
   bool trayAvailable = true;
   int activeTunnelHosts = 0;
   int _tunnelObservation = 0;
+  int? _lastTunnelStart;
   bool get supportsTunnelHosting => _engine is TunnelHostClient;
   Future<Map<String, Object?>> tunnelHostCommand(
     Map<String, Object?> command, {
@@ -848,12 +849,20 @@ class AppController extends ChangeNotifier {
     if (!supportsTunnelHosting || _disposed || _clearing) {
       throw const EngineException('TUNNEL_UNAVAILABLE', 'Cloudflare Tunnel');
     }
-    if (_verifyingMacosReplacement &&
-        !const {'list', 'stop', 'stop_all'}.contains(command['action'])) {
-      throw const EngineException('MACOS_AGENT_BUSY', 'Service maintenance.');
+    final action = command['action'];
+    if (!const {'list', 'stop', 'stop_all'}.contains(action)) {
+      if (_exitCleanup != null) {
+        throw const EngineException('TUNNEL_BUSY', 'Disconnecting.');
+      }
+      if (_verifyingMacosReplacement) {
+        throw const EngineException('MACOS_AGENT_BUSY', 'Service maintenance.');
+      }
     }
     final generation = _dataGeneration;
     final observation = ++_tunnelObservation;
+    // Start can be waiting on the vault or have lost its reply before the
+    // first active-count event. Only a later Stop All retires its approval.
+    if (action == 'start') _lastTunnelStart = observation;
     final response = await (_engine as TunnelHostClient).tunnelHostCommand(
       command,
       token: token,
@@ -870,6 +879,9 @@ class AppController extends ChangeNotifier {
         'TUNNEL_REVIEW_REQUIRED',
         'Cloudflare Tunnel',
       );
+    }
+    if (action == 'stop_all' && (_lastTunnelStart ?? 0) < observation) {
+      _lastTunnelStart = null;
     }
     if (observation == _tunnelObservation) {
       if (response['active'] case final int count) _onTunnelCount(count);
@@ -2798,6 +2810,10 @@ class AppController extends ChangeNotifier {
     // Account and network edits share a queue above the Engine's RPC queue.
     // Drain already queued edits before the final stop can overtake them.
     await flushProfileWrites();
+    if (supportsTunnelHosting &&
+        (activeTunnelHosts > 0 || _lastTunnelStart != null)) {
+      await tunnelHostCommand({'action': 'stop_all'});
+    }
     final mac = defaultTargetPlatform == TargetPlatform.macOS;
     final asyncCleanup =
         defaultTargetPlatform == TargetPlatform.windows ||
@@ -3813,6 +3829,7 @@ class AppController extends ChangeNotifier {
           await _engine.clearAllData(confirmed: true);
           if (android) startOnBoot = false;
           activeTunnelHosts = 0;
+          _lastTunnelStart = null;
           final preferences =
               _preferences ?? await SharedPreferences.getInstance();
           if (!await preferences.clear()) {
