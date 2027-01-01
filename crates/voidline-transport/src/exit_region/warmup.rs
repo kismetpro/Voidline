@@ -39,7 +39,10 @@ impl Worker {
     fn matches(&self, profile: &Profile, identity: &MasqueTlsIdentity) -> bool {
         self.profile.id == profile.id
             && self.profile.endpoint == profile.endpoint
-            && self.profile.subscription_endpoint == profile.subscription_endpoint
+            && voidline_core::endpoint_subscriptions::same_subscription_target(
+                self.profile.subscription_endpoint.as_ref(),
+                profile.subscription_endpoint.as_ref(),
+            )
             && self.profile.transport == profile.transport
             && self.profile.tls_fingerprint == profile.tls_fingerprint
             && self.profile.ip_policy == profile.ip_policy
@@ -316,6 +319,96 @@ mod tests {
         tokio::time::timeout(Duration::from_secs(1), network.1.notified())
             .await
             .unwrap();
+        warmup.stop().await;
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn both_tor_modes_use_the_resolved_subscription_on_the_warm_session() {
+        use std::net::SocketAddr;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use voidline_core::endpoint_subscriptions::parse_subscription_body;
+
+        struct Resolver(AtomicUsize);
+        #[async_trait::async_trait]
+        impl SocketProtector for Resolver {
+            fn protect(&self, _: crate::SocketHandle) -> Result<(), String> {
+                panic!("the warm client owns the underlay")
+            }
+            async fn resolve_endpoint_hostname(
+                &self,
+                host: &str,
+                port: u16,
+                _: voidline_core::IpPolicy,
+                _: u64,
+            ) -> Result<Vec<SocketAddr>, String> {
+                assert_eq!((host, port), ("edge.example.com", 2408));
+                self.0.fetch_add(1, Ordering::Relaxed);
+                Ok(vec!["162.159.193.10:2408".parse().unwrap()])
+            }
+        }
+
+        let cache = tempfile::tempdir().unwrap();
+        let protector = Arc::new(Resolver(AtomicUsize::new(0)));
+        let warmup = Arc::new(TorWarmup::default());
+        let lifetime = CancellationToken::new();
+        let (streams, mut opened) = tokio::sync::mpsc::unbounded_channel();
+        let (_tx, state) = watch::channel(State::Ready(TorSession::recording(
+            lifetime.child_token(),
+            streams,
+        )));
+        let mut tls = identity();
+        let mut profile = Profile::default();
+        profile.endpoint.selection = voidline_core::EndpointSelection::Custom;
+        profile.endpoint.subscription_id = Some(uuid::Uuid::new_v4());
+        profile.subscription_endpoint = parse_subscription_body(b"edge.example.com:2408")
+            .unwrap()
+            .endpoints
+            .pop();
+        *warmup.worker.lock().unwrap() = Some(Worker {
+            profile: private_profile(&profile),
+            identity: tls.clone(),
+            cancel: lifetime.clone().drop_guard(),
+            task: tokio::spawn(lifetime.clone().cancelled_owned()),
+            state,
+        });
+        // Editing display metadata must not force another bootstrap.
+        profile.subscription_endpoint.as_mut().unwrap().pinned = true;
+        for smart in [false, true] {
+            profile.exit_region = Some(Box::new(ExitRegionSettings {
+                country: if smart { "JP".into() } else { String::new() },
+                enabled: true,
+                direct: false,
+                node: None,
+                custom: (!smart).then(|| ChainExitSettings {
+                    enabled: true,
+                    source: ChainSource::Tor,
+                    tor_country: Some("JP".into()),
+                    ..Default::default()
+                }),
+                helper_source: smart.then_some(RegionHelperSource::Tor),
+            }));
+            profile.apply_region_transport();
+            let manual = (!smart).then(|| tor_selection(Some("JP"), None).unwrap());
+            tls.bind_exit_region(&profile, cache.path(), manual).unwrap();
+            tls.bind_smart_tor();
+            tls.bind_tor_warmup(&warmup);
+            let telemetry = ConnectionTelemetry::default();
+            let dial = super::super::connect(&profile, &tls, protector.clone(), &telemetry);
+            let observe = async {
+                let stream = opened.recv().await.unwrap();
+                assert!(stream.starts_with("162.159.193.10:2408 "));
+                assert!(stream.contains("JP"));
+                telemetry.cancel_startup();
+            };
+            let (result, ()) = tokio::time::timeout(Duration::from_secs(5), async {
+                tokio::join!(dial, observe)
+            })
+            .await
+            .unwrap();
+            assert!(result.is_err());
+            assert!(!lifetime.is_cancelled());
+        }
+        assert_eq!(protector.0.load(Ordering::Relaxed), 2);
         warmup.stop().await;
     }
 

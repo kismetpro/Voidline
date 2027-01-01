@@ -262,7 +262,7 @@ pub(crate) struct Endpoints {
     pub fallback: Option<SocketAddr>,
 }
 
-async fn resolve(
+pub(super) async fn resolve(
     profile: &Profile,
     identity: &MasqueTlsIdentity,
     protector: &Arc<dyn SocketProtector>,

@@ -450,6 +450,20 @@ async fn connect_round(
             scoped.region_race = Some(crate::endpoint_race::RacePolicy::Automatic);
         }
         telemetry.begin_region_round(None, 0, round.remaining, round.expires, vec![source]);
+        if source == "tor" && profile.endpoint.subscription_id.is_some() {
+            // Use one physical lookup for the private WARP connection, the
+            // Tor stream and the migrating target, just as in a Smart round.
+            let generation = protector.network_generation();
+            scoped.region_endpoints = tokio::select! {
+                biased;
+                _ = telemetry.startup_cancelled() => return Err(TransportError::TunnelClosed),
+                _ = tokio::time::sleep_until(round.expires) => return Err(RegionError::Timeout.into()),
+                _ = crate::netstack::wait_for_network_change(&protector, generation) => {
+                    return Err(TransportError::UnderlyingNetworkChanged);
+                }
+                endpoints = smart::resolve(profile, identity, &protector) => endpoints?,
+            };
+        }
         let mut last = RegionError::HelperUnavailable;
         while let Some(deadline) = round.next_deadline()? {
             if telemetry.startup_is_cancelled() {

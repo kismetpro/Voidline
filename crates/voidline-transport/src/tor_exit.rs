@@ -259,11 +259,11 @@ impl TorSession {
         impl TorClientApi for Recorder {
             async fn connect(
                 &self,
-                _: &str,
-                _: u16,
+                host: &str,
+                port: u16,
                 prefs: &StreamPrefs,
             ) -> Result<arti_client::DataStream, arti_client::Error> {
-                self.0.send(format!("{prefs:?}")).unwrap();
+                self.0.send(format!("{host}:{port} {prefs:?}")).unwrap();
                 std::future::pending().await
             }
             fn set_dormant(&self, _: arti_client::DormantMode) {}
@@ -410,6 +410,9 @@ impl TorSession {
         cancel: &CancellationToken,
     ) -> Result<arti_client::DataStream, DialError> {
         let mut prefs = tor_prefs(country)?;
+        if endpoint.is_ipv6() {
+            prefs.ipv6_only();
+        }
         if fresh {
             prefs.new_isolation_group();
         }

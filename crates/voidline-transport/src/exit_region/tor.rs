@@ -9,21 +9,40 @@ const H2_TIMEOUT: Duration = Duration::from_secs(25);
 
 pub(super) enum Leg {
     Underlay,
-    Helper,
+    Helper(AddressFamily),
     Target,
 }
 
 enum Targets {
     Fixed(SocketAddr),
+    Subscription(Vec<SocketAddr>),
     Automatic(Vec<SocketAddr>),
 }
 
 impl Targets {
-    fn new(profile: &Profile, identity: &MasqueTlsIdentity) -> Result<Self, TransportError> {
+    fn new(
+        profile: &Profile,
+        identity: &MasqueTlsIdentity,
+        resolved: Option<&Endpoints>,
+    ) -> Result<Self, TransportError> {
         let endpoint = &profile.endpoint;
+        if endpoint.subscription_id.is_some() {
+            // The custom pair is a dormant draft while a subscription is active.
+            let entry = profile.subscription_endpoint.as_ref().ok_or_else(|| {
+                TransportError::AllEndpointsFailed(
+                    "endpoint subscription has no active endpoint".into(),
+                )
+            })?;
+            if let Some(peer) = entry.socket_addr(endpoint.port) {
+                return Ok(Self::Fixed(peer));
+            }
+            let peers = resolved
+                .filter(|set| !set.candidates.is_empty())
+                .ok_or_else(|| TransportError::Dns("missing subscription candidates".into()))?;
+            return Ok(Self::Subscription(peers.candidates.clone()));
+        }
         if endpoint.selection != EndpointSelection::Automatic
             || endpoint.preset_region.is_some()
-            || endpoint.subscription_id.is_some()
             || matches!(identity.provider, Some(IdentityProvider::ZeroTrust { .. }))
         {
             return Ok(Self::Fixed(endpoint.ipv4_socket()));
@@ -51,6 +70,7 @@ impl Targets {
     fn get(&self, index: usize) -> Option<SocketAddr> {
         match self {
             Self::Fixed(peer) => Some(*peer),
+            Self::Subscription(peers) => peers.iter().copied().cycle().nth(index),
             Self::Automatic(peers) => peers.get(index).copied(),
         }
     }
@@ -63,11 +83,7 @@ impl Attempt<'_> {
         }
         let (detail, carrier, family) = match leg {
             Leg::Underlay => ("tor_warp_underlay", None, None),
-            Leg::Helper => (
-                "tor_helper_h2",
-                Some(Transport::Http2),
-                Some(AddressFamily::Ipv4),
-            ),
+            Leg::Helper(family) => ("tor_helper_h2", Some(Transport::Http2), Some(family)),
             Leg::Target => ("tor_target_h3", Some(Transport::Http3), None),
         };
         self.telemetry.phase(
@@ -84,7 +100,11 @@ impl Attempt<'_> {
         country: Option<&str>,
         retry: bool,
     ) -> Result<crate::h2::H2Tunnel, TransportError> {
-        let targets = Targets::new(private, identity)?;
+        let resolved = self.telemetry.region_endpoints.as_deref();
+        if resolved.is_some_and(|set| set.generation != self.generation.unwrap_or_default()) {
+            return Err(TransportError::UnderlyingNetworkChanged);
+        }
+        let targets = Targets::new(private, identity, resolved)?;
         self.try_tor_streams(targets, retry, |peer, fresh| async move {
             let stream = session
                 .connect_region(country, fresh, peer, self.deadline, &self.cancel)
@@ -143,8 +163,13 @@ impl Attempt<'_> {
             match connect(peer, fresh).await {
                 Ok(tunnel) => return Ok(tunnel),
                 Err(error @ TransportError::EndpointPinMismatch) => {
-                    self.record_tor_pin_failure(Leg::Helper, &error);
-                    if matches!(targets, Targets::Fixed(_)) {
+                    let family = if peer.is_ipv4() {
+                        AddressFamily::Ipv4
+                    } else {
+                        AddressFamily::Ipv6
+                    };
+                    self.record_tor_pin_failure(Leg::Helper(family), &error);
+                    if !matches!(targets, Targets::Automatic(_)) {
                         return Err(error);
                     }
                     rejected = true;
@@ -197,6 +222,48 @@ mod tests {
     }
 
     #[test]
+    fn subscribed_tor_peers_use_the_selected_address_and_effective_port() {
+        use voidline_core::endpoint_subscriptions::parse_subscription_body;
+
+        let tls = identity();
+        let mut profile = Profile::default();
+        profile.endpoint.selection = EndpointSelection::Custom;
+        profile.endpoint.subscription_id = Some(uuid::Uuid::new_v4());
+        profile.endpoint.port = 8443;
+        assert!(Targets::new(&profile, &tls, None).is_err());
+        for (entry, expected) in [
+            ("162.159.193.10:2408", "162.159.193.10:2408"),
+            ("[2606:4700:103::9]", "[2606:4700:103::9]:8443"),
+        ] {
+            profile.subscription_endpoint = parse_subscription_body(entry.as_bytes())
+                .unwrap()
+                .endpoints
+                .pop();
+            let targets = Targets::new(&profile, &tls, None).unwrap();
+            for index in 0..ATTEMPTS {
+                assert_eq!(targets.get(index), Some(expected.parse().unwrap()));
+            }
+        }
+        profile.subscription_endpoint = parse_subscription_body(b"edge.example.com:2408")
+            .unwrap()
+            .endpoints
+            .pop();
+        assert!(Targets::new(&profile, &tls, None).is_err());
+        let resolved = Endpoints {
+            generation: 1,
+            candidates: vec![
+                "162.159.193.10:2408".parse().unwrap(),
+                "162.159.193.11:2408".parse().unwrap(),
+            ],
+            fallback: None,
+        };
+        let targets = Targets::new(&profile, &tls, Some(&resolved)).unwrap();
+        for index in 0..ATTEMPTS {
+            assert_eq!(targets.get(index), Some(resolved.candidates[index % 2]));
+        }
+    }
+
+    #[test]
     fn tor_h2_uses_the_account_pool_and_preserves_fixed_endpoints() {
         let mut tls = identity();
         let mut profile = Profile {
@@ -206,14 +273,14 @@ mod tests {
         };
         profile.endpoint.port = 8443;
         profile.endpoint.ipv4 = "162.159.198.1".parse().unwrap();
-        let free = Targets::new(&profile, &tls).unwrap();
+        let free = Targets::new(&profile, &tls, None).unwrap();
         assert_eq!(free.get(0), Some("162.159.198.2:8443".parse().unwrap()));
         assert_eq!(free.get(1), Some("162.159.199.2:8443".parse().unwrap()));
         profile.dns_servers.push(free.get(0).unwrap().ip());
-        assert_eq!(Targets::new(&profile, &tls).unwrap().get(0), free.get(1));
+        assert_eq!(Targets::new(&profile, &tls, None).unwrap().get(0), free.get(1));
         for tier in [Some(ConsumerEntitlement::WarpPlus), None] {
             tls.entitlement = tier;
-            let plus = Targets::new(&profile, &tls).unwrap();
+            let plus = Targets::new(&profile, &tls, None).unwrap();
             assert_eq!(plus.get(0), free.get(1));
             for index in 0..ATTEMPTS {
                 let peer = plus.get(index).unwrap();
@@ -225,7 +292,7 @@ mod tests {
             }
         }
         profile.endpoint.selection = EndpointSelection::Custom;
-        let fixed = Targets::new(&profile, &tls).unwrap();
+        let fixed = Targets::new(&profile, &tls, None).unwrap();
         assert!(matches!(fixed, Targets::Fixed(_)));
         assert_eq!(fixed.get(0), Some(profile.endpoint.ipv4_socket()));
     }
@@ -293,7 +360,7 @@ mod tests {
         let attempt = attempt(&profile, &tls, &telemetry);
         let mut streams = Vec::new();
         let winner = attempt
-            .try_tor_streams(Targets::new(&profile, &tls).unwrap(), false, |ip, fresh| {
+            .try_tor_streams(Targets::new(&profile, &tls, None).unwrap(), false, |ip, fresh| {
                 streams.push((ip, fresh));
                 let trusted = streams.len() == 2;
                 handshake(ip, &tls, if trusted { &right } else { &wrong }, trusted)
@@ -322,7 +389,7 @@ mod tests {
             let telemetry = ConnectionTelemetry::default();
             let attempt = attempt(&profile, &tls, &telemetry);
             let mut calls = 0;
-            let targets = Targets::new(&profile, &tls).unwrap();
+            let targets = Targets::new(&profile, &tls, None).unwrap();
             let run = attempt.try_tor_streams(targets, false, |_, fresh| {
                 calls += 1;
                 let cancel = attempt.cancel.clone();
@@ -366,7 +433,7 @@ mod tests {
             let targets = if fixed {
                 Targets::Fixed(profile.endpoint.ipv4_socket())
             } else {
-                Targets::new(&profile, &tls).unwrap()
+                Targets::new(&profile, &tls, None).unwrap()
             };
             let mut calls = 0;
             let result = attempt
@@ -389,7 +456,7 @@ mod tests {
         }
         let mut calls = 0;
         let result = attempt
-            .try_tor_streams(Targets::new(&profile, &tls).unwrap(), false, |_, _| {
+            .try_tor_streams(Targets::new(&profile, &tls, None).unwrap(), false, |_, _| {
                 calls += 1;
                 attempt.cancel.cancel();
                 ready(Err::<(), _>(TransportError::ConnectTimeout))
