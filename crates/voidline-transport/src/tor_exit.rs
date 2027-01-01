@@ -771,6 +771,23 @@ mod tests {
     use super::*;
 
     #[test]
+    fn arti_timeout_config_round_trips_without_starting_a_client() {
+        use arti_client::config::StreamTimeoutConfigBuilder;
+        use std::time::Duration;
+
+        let json = r#"{"connect_timeout":"1m30s","resolve_timeout":"1.25s"}"#;
+        let builder: StreamTimeoutConfigBuilder = serde_json::from_str(json).unwrap();
+        let mut expected = StreamTimeoutConfigBuilder::default();
+        expected
+            .connect_timeout(Duration::from_secs(90))
+            .resolve_timeout(Duration::from_millis(1_250));
+        assert_eq!(builder.build().unwrap(), expected.build().unwrap());
+        let stored = serde_json::to_string(&builder).unwrap();
+        let loaded: StreamTimeoutConfigBuilder = serde_json::from_str(&stored).unwrap();
+        assert_eq!(loaded.build().unwrap(), expected.build().unwrap());
+    }
+
+    #[test]
     fn country_preferences_validate_iso_codes() {
         let prefs = tor_prefs(Some("JP")).unwrap();
         assert!(!prefs.is_optimistic());

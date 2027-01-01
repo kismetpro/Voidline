@@ -44,7 +44,7 @@ git push --set-upstream origin HEAD
 | --- | --- |
 | 每次批次推送 | Dev 按推送差异选择任务。检查仓库策略、工作流、脚本及改动文件。不同推送独立运行，保留各次结果。 |
 | Rust | 格式、Clippy、工作区测试、Linux 调试程序与编译耗时报告。 |
-| Rust 独立测试 | 修改 quiche、smoltcp 或 netstack 的源码、清单或锁文件时，Dev 另用已提交的锁执行对应测试。smoltcp 或 paste 兼容层变动也会触发 netstack 测试。 |
+| Rust 独立测试 | 修改 quiche、smoltcp 或 netstack 的源码、清单或锁文件时，Dev 另用已提交的锁执行对应测试。smoltcp、paste 或 humantime 兼容层变动也会触发 netstack 测试。 |
 | Flutter | 分析、四组组件测试、Linux 截图对比、预览截图与调试包。Windows 原生目录变动时增加 Windows 截图对比。 |
 | Android | 宿主单元测试和静态检查与 ARM64 调试 APK 并行运行。Rust JNI 改动也会触发 Rust 任务。 |
 | macOS | 修改原生客户端、维护工具或 Swift 测试时，在 macOS 26 的 ARM64 和 Intel 主机上验证托盘、窗口恢复、网络状态转换和更新回滚。测试只用临时文件和内存数据。 |
@@ -282,6 +282,14 @@ Changes under `crates/paste-compat/` select both upgrade jobs. The tooling
 tests and upgrade checks reject any registry copy of `paste` and verify
 the pastey checksum in both locks. Remove each patch once that graph no
 longer requires the old imports.
+
+The [Jiff adapter](../crates/humantime-compat/src/lib.rs) supplies only the
+time APIs used by Arti 0.49, humantime-serde and console-subscriber. It
+replaces the [unmaintained humantime release](https://rustsec.org/advisories/RUSTSEC-2026-0542.html).
+It reads legacy fixed-length months, years and UTC dates. Durations can
+serialize as hours even when the original value used days. The Arti
+configuration round-trip test requires no client or network. Recheck these
+APIs when updating the consumers and remove the patch once they migrate.
 
 Run `prepare_patch_release=true` on the reviewed dependency baseline. The
 `workspace-version` artifact contains a patch for Cargo.toml and Cargo.lock

@@ -221,6 +221,7 @@ jobs:
           python -m unittest discover -s tool -p "test_android_toolchain.py" -v
           python -m unittest discover -s tool -p "test_linux_dev.py" -v
           python -m unittest discover -s tool -p "test_check_repository_policy.py" -v
+          python -m unittest discover -s tool -p "test_check_osv_results.py" -v
           python -m unittest discover -s tool -p "test_check_openvpn_sources.py" -v
           python -m unittest discover -s tool -p "test_release_contract.py" -k ReleaseWorkflowPolicyTests -v
 

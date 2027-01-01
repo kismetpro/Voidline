@@ -8,6 +8,7 @@ exclude = [
     "third_party/x25519-dalek-2.0.1",
 ]
 members = [
+    "crates/humantime-compat",
     "crates/paste-compat",
     "crates/voidline-agent",
     "crates/voidline-android",
@@ -177,6 +178,8 @@ opt-level = 1
 debug = false
 
 [patch.crates-io]
+# Keep Arti's UTC and fixed-duration configuration compatible through Jiff.
+humantime = { path = "crates/humantime-compat" }
 # Arti and its helpers still import paste 1.x. Only pastey expands macros.
 paste = { path = "crates/paste-compat" }
 smoltcp = { path = "third_party/smoltcp-0.14.0" }

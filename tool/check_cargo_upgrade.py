@@ -57,6 +57,8 @@ def check_locked_versions(locked: list[dict]) -> None:
     """Cover optional and dev dependencies even when absent from metadata."""
     for package in locked:
         name = package["name"]
+        if name in {"humantime", "paste"} and "source" in package:
+            raise ValueError(f"Unexpected external {name} dependency")
         if name not in {"serde_json", "rustix"}:
             continue
         version = package["version"]

@@ -99,11 +99,14 @@ class CloudTaskTests(unittest.TestCase):
                 values = dict(line.split("=", 1) for line in output.read_text().splitlines())
                 self.assertEqual(json.loads(values.get("android_maintenance", "[]")), expected)
 
-    def test_paste_compat_changes_exercise_both_consumers(self):
-        for path in ("crates/paste-compat/Cargo.toml", "crates/paste-compat/src/lib.rs"):
-            plan = dev_plan.change_plan([path], batch=True)
-            self.assertIn("test", plan["rust"])
-            self.assertEqual(plan["upgrades"], ["cargo", "netstack"])
+    def test_compat_changes_exercise_both_consumers(self):
+        for name in ("paste", "humantime"):
+            for path in ("Cargo.toml", "src/lib.rs"):
+                plan = dev_plan.change_plan([f"crates/{name}-compat/{path}"], batch=True)
+                self.assertIn("test", plan["rust"])
+                self.assertEqual(plan["upgrades"], ["cargo", "netstack"])
+                self.assertEqual(len(plan["vendored"]), 1)
+                self.assertIn("ts_netstack", plan["vendored"][0])
 
     def test_windows_engine_upgrade_tracks_candidate_inputs_only_on_batch_push(self):
         for path in (
@@ -322,13 +325,22 @@ class CloudTaskTests(unittest.TestCase):
 
 
 class CargoUpgradeTests(unittest.TestCase):
-    def test_paste_uses_the_same_local_exports_and_reviewed_release_in_both_locks(self):
+    def test_external_humantime_and_paste_are_rejected_in_any_lock(self):
+        for name in ("paste", "humantime"):
+            with self.assertRaisesRegex(ValueError, name):
+                check_locked_versions([{"name": name, "source": "registry"}])
+
+    def test_both_locks_use_the_same_local_adapters_and_reviewed_pastey_release(self):
         for target in ("cargo", "netstack"):
             root = (ROOT / dev_plan.CARGO_LOCKS[target]).parent
             config = tomllib.loads((root / "Cargo.toml").read_text())
-            bridge = root / config["patch"]["crates-io"]["paste"]["path"]
-            self.assertEqual(bridge.resolve(), ROOT / "crates/paste-compat")
+            for name in ("paste", "humantime"):
+                bridge = root / config["patch"]["crates-io"][name]["path"]
+                self.assertEqual(bridge.resolve(), ROOT / f"crates/{name}-compat")
             packages = tomllib.loads((root / "Cargo.lock").read_text())["package"]
+            time_adapters = [p for p in packages if p["name"] == "humantime"]
+            self.assertEqual(len(time_adapters), 1)
+            self.assertEqual(time_adapters[0]["dependencies"][0].split()[0], "jiff")
             check_paste_replacement(packages)
             with self.assertRaisesRegex(ValueError, "local paste"):
                 check_paste_replacement([*packages, {"name": "paste", "source": "registry"}])

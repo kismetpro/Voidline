@@ -31,12 +31,6 @@ OPTIONAL_RUST_PACKAGES = {
     ("RUSTSEC-2026-0387", "crypto-bigint@0.5.5"),
 }
 
-# Revisit humantime at the next Arti update. Keep this maintenance notice
-# visible and check the live RustSec classification before accepting the review.
-MAINTENANCE_REVIEWS = {
-    ("RUSTSEC-2026-0542", "humantime@2.4.0"): date(2027, 3, 28),
-}
-
 
 def resolved_rust_packages(path: Path) -> set[str]:
     """Read the flat cargo tree including all targets and workspace features."""
@@ -53,27 +47,6 @@ def resolved_rust_packages(path: Path) -> set[str]:
     if not {"voidline-transport", "crypto-bigint"} <= names:
         raise ValueError("incomplete Cargo dependency resolution")
     return packages
-
-
-def maintenance_review(package: str, advisory: dict[str, Any], today: date) -> date | None:
-    expiry = MAINTENANCE_REVIEWS.get((advisory.get("id"), package))
-    if not expiry or today > expiry or advisory.get("severity") or advisory.get("aliases"):
-        return None
-    affected = advisory.get("affected", [])
-    if len(affected) != 1:
-        return None
-    crate = affected[0].get("package", {})
-    info = affected[0].get("database_specific", {})
-    if (
-        crate.get("ecosystem") != "crates.io"
-        or crate.get("name") != package.split("@")[0]
-        or info.get("informational") != "unmaintained"
-        or info.get("categories")
-        or info.get("cvss")
-        or info.get("severity")
-    ):
-        return None
-    return expiry
 
 
 def _round_up_tenth(value: float) -> float:
@@ -240,16 +213,15 @@ def summarize(
         has_findings = True
         severity, score = classify_vulnerability(vulnerability)
         display = severity.title() + (f" ({score:.1f})" if score is not None else "")
-        if Path(source).name == "Cargo.lock" and resolved and severity == "unknown":
-            if (identifier, package) in OPTIONAL_RUST_PACKAGES and package not in resolved:
-                display = "Locked only (inactive)"
-                severity = "inactive"
-            elif package in resolved:
-                expiry = maintenance_review(package, vulnerability, date.today())
-                if expiry:
-                    display = f"Unmaintained (review through {expiry})"
-                    severity = "maintenance"
-                    print(f"::warning::{identifier} {package} is unmaintained, review by {expiry}")
+        if (
+            Path(source).name == "Cargo.lock"
+            and resolved
+            and severity == "unknown"
+            and (identifier, package) in OPTIONAL_RUST_PACKAGES
+            and package not in resolved
+        ):
+            display = "Locked only (inactive)"
+            severity = "inactive"
         lines.append(f"| {display} | `{identifier}` | `{package}` | `{source}` |")
         if blocking and severity in {"high", "critical", "unknown"}:
             has_blockers = True

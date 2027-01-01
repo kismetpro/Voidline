@@ -9,7 +9,6 @@ from pathlib import Path
 from check_osv_inventory import missing_inventories
 from check_osv_results import (
     classify_vulnerability,
-    maintenance_review,
     resolved_rust_packages,
     summarize,
     validate_exceptions,
@@ -72,30 +71,6 @@ class SeverityTests(unittest.TestCase):
 
 
 class ExceptionTests(unittest.TestCase):
-    def test_maintenance_reviews_require_exact_advisory_version_and_live_metadata(self):
-        expiry = date(2027, 3, 28)
-        for identifier, name, version, review_until in (
-            ("RUSTSEC-2024-0436", "paste", "1.0.15", None),
-            ("RUSTSEC-2026-0542", "humantime", "2.4.0", expiry),
-        ):
-            package = f"{name}@{version}"
-            affected = {
-                "package": {"name": name, "ecosystem": "crates.io"},
-                "database_specific": {"informational": "unmaintained"},
-            }
-            advisory = {"id": identifier, "affected": [affected]}
-            self.assertEqual(review_until, maintenance_review(package, advisory, expiry))
-            self.assertIsNone(maintenance_review(package, advisory, date(2027, 3, 29)))
-            self.assertIsNone(maintenance_review(f"{name}@1.0.0", advisory, expiry))
-            for change in (
-                {"id": "NEW"},
-                {"affected": []},
-                {"affected": [dict(affected, database_specific={})]},
-                {"severity": [{"score": 9.8}]},
-                {"aliases": ["CVE-2026-12345"]},
-            ):
-                self.assertIsNone(maintenance_review(package, advisory | change, expiry))
-
     def test_rejects_expired_exception(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             config = Path(directory) / "osv-scanner.toml"
@@ -148,6 +123,19 @@ class SummaryTests(unittest.TestCase):
             report = Path(directory) / "report.json"
             report.write_text(json.dumps({"results": [result]}), encoding="utf-8")
             return summarize(report, "Shipping", True, resolved=resolved)
+
+    def test_reintroduced_unmaintained_crates_block_even_when_active(self):
+        for identifier, name, version in (
+            ("RUSTSEC-2024-0436", "paste", "1.0.15"),
+            ("RUSTSEC-2026-0542", "humantime", "2.4.0"),
+        ):
+            package = f"{name}@{version}"
+            affected = {
+                "package": {"name": name, "ecosystem": "crates.io"},
+                "database_specific": {"informational": "unmaintained"},
+            }
+            advisory = {"id": identifier, "affected": [affected]}
+            self.assertTrue(self.rust_report(package, advisory, {package})[1])
 
     def test_inactive_lock_entry_requires_complete_cargo_resolution(self):
         with tempfile.TemporaryDirectory() as directory:
