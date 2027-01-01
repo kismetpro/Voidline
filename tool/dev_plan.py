@@ -69,6 +69,12 @@ def change_plan(
         return {**full_plan(), "android": "host" if android else "none"}
     if batch:
         changed = set(paths or [])
+        windows = any(
+            path.startswith("apps/voidline_gui/windows/")
+            or path == "tool/flutter_windows_backend.dart"
+            or path == "apps/voidline_gui/test/flutter_windows_backend_test.dart"
+            for path in changed
+        )
         upgrades = [
             name
             for name, lock in CARGO_LOCKS.items()
@@ -82,8 +88,7 @@ def change_plan(
             "pastey": any(path.startswith("tool/paste-compat/") for path in paths or []),
             "rust": ["clippy", "test", "build"] if rust else [],
             "flutter": ["analyze", *WIDGETS, "linux-golden", "preview"] if flutter else [],
-            "windows": flutter
-            and any(path.startswith("apps/voidline_gui/windows/") for path in paths or []),
+            "windows": windows,
             "android": "arm64-v8a" if android else "none",
         }
     return {

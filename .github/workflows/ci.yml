@@ -419,6 +419,10 @@ jobs:
         working-directory: apps/voidline_gui
         run: flutter --suppress-analytics pub get --enforce-lockfile
 
+      - name: Check Flutter backend process arguments on Windows
+        working-directory: apps/voidline_gui
+        run: flutter --suppress-analytics test --no-pub test/flutter_windows_backend_test.dart
+
       - name: Compare reviewed golden images
         working-directory: apps/voidline_gui
         run: flutter --suppress-analytics test --no-pub --tags golden
