@@ -579,7 +579,11 @@ impl TorExitDialer {
         // The closed gate stays installed until its replacement is ready.
         // Release its Arti client and cache lock once pending dials unwind,
         // even if the old frontend or a diagnostic handle retains this dialer.
-        let session = self.session.lock().unwrap_or_else(|e| e.into_inner()).take();
+        let session = self
+            .session
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take();
         drop(session);
     }
 
