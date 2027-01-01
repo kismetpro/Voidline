@@ -826,7 +826,7 @@ class AppController extends ChangeNotifier {
   bool profileIdentitiesLoading = false;
   int _activeOperations = 0;
   bool updateChecksEnabled = true;
-  bool torWarmupEnabled = true;
+  bool torWarmupEnabled = false;
   Record? _torWarmupTarget;
   bool dynamicColorEnabled = true;
   bool startOnBoot = false;
@@ -1576,7 +1576,7 @@ class AppController extends ChangeNotifier {
         _preference<bool>('onboarding_terms_accepted') ?? false;
     onboardingStep = (_preference<int>('onboarding_step') ?? 0).clamp(0, 3);
     _onboardingProfileId = _preference<String>('onboarding_profile_id');
-    torWarmupEnabled = _preference<bool>('tor_warmup_enabled') ?? true;
+    torWarmupEnabled = _preference<bool>('tor_warmup_enabled') ?? false;
     updateChecksEnabled = _preference<bool>('update_checks_enabled') ?? true;
     dynamicColorEnabled = _preference<bool>('dynamic_color_enabled') ?? true;
     themePreference = _enumByName(
@@ -3835,7 +3835,7 @@ class AppController extends ChangeNotifier {
           _onboardingSubmissionToken = null;
           _onboardingPollTimer?.cancel();
           updateChecksEnabled = true;
-          torWarmupEnabled = true;
+          torWarmupEnabled = false;
           _torWarmupTarget = null;
           dynamicColorEnabled = true;
           hideFromRecents = false;

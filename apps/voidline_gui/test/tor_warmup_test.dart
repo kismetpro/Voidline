@@ -57,14 +57,16 @@ void main() {
     });
   });
 
-  test('startup warms once and disconnect leaves the helper running', () async {
+  test('startup leaves warmup disabled until it is enabled', () async {
     final engine = _Engine();
     final app = AppController(engine);
     addTearDown(app.dispose);
     await app.initialize();
-    expect(app.torWarmupEnabled, isTrue);
-    expect(engine.changes, [true]);
+    expect(app.torWarmupEnabled, isFalse);
+    expect(engine.changes, isEmpty);
     expect(engine.calls, isNot(contains('connect')));
+    expect(await app.setTorWarmup(true), isTrue);
+    expect(engine.changes, [true]);
     await app.disconnect();
     expect(engine.changes, [true]);
     expect(await app.setTorWarmup(false), isTrue);
@@ -96,6 +98,8 @@ void main() {
     final app = AppController(engine);
     addTearDown(app.dispose);
     await app.initialize();
+    await app.setTorWarmup(true);
+    engine.changes.clear();
     final subscriptions = app.endpointSubscriptions;
     await subscriptions.refresh();
     expect(app.activeProfile.endpointSubscriptionId, 'sub-free-a');
@@ -124,6 +128,7 @@ void main() {
     final app = AppController(engine);
     addTearDown(app.dispose);
     await app.initialize();
+    await app.setTorWarmup(true);
     var sequence = 0;
     void observe(VoidlineProfile profile) {
       app.networkSettings.accept(
@@ -182,7 +187,7 @@ void main() {
     ]);
   });
 
-  testWidgets('settings toggle stops Tor and saves the preference', (
+  testWidgets('settings toggle starts and stops Tor and saves the preference', (
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;
@@ -198,6 +203,11 @@ void main() {
     await tester.pumpAndSettle();
     final toggle = find.byKey(const ValueKey('settings-tor-warmup'));
     await tester.ensureVisible(toggle);
+    expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(engine.changes, [true]);
+    expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
     await tester.tap(toggle);
     await tester.pumpAndSettle();
     expect(engine.changes, [true, false]);
