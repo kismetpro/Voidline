@@ -129,6 +129,16 @@ void PathsAndOwnershipAreStrict() {
                         L"\\\\SERVER\\share\\voidline\\voidline.exe"), "uncPath");
   Expect(StartupCommandOwned(L"\"" + exe + L"\" --background", exe),
          "exactStartupOwned");
+  const auto normal = detail::LoginCommand(exe);
+  Expect(normal && *normal == L"\"" + exe + L"\" --background",
+         "startupQuotesAndArguments");
+  const std::wstring at_limit = L"C:\\" + std::wstring(229, L'x') + L"\\voidline.exe";
+  const auto longest = detail::LoginCommand(at_limit);
+  Expect(longest && longest->size() == 260, "startupFitsRunLimit");
+  const auto too_long = at_limit + L"x";
+  Expect(!detail::LoginCommand(too_long), "startupCountsQuotesAndArguments");
+  Expect(StartupCommandOwned(L"\"" + too_long + L"\" --background", too_long),
+         "legacyOverlongStartupStillOwnedForRemoval");
   Expect(!StartupCommandOwned(L"\"" + exe + L"\" --background --connect", exe),
          "extraStartupArgumentsRejected");
   Expect(!StartupCommandOwned(L"\"" + exe + L"\"", exe),
