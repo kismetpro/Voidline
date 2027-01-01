@@ -360,6 +360,131 @@ async fn l4_handover_during_refresh_restarts_on_the_new_network_and_honors_denia
     assert!(targets.lock().unwrap().is_empty());
 }
 
+#[tokio::test]
+async fn l4_persisted_pin_retry_survives_an_offline_network_gap() {
+    use crate::socket::{
+        PhysicalNetworkAvailability as Availability, PhysicalNetworkSnapshot, SocketHandle,
+        SocketProtector,
+    };
+    use crate::RuntimeHealth;
+    use tokio::sync::watch;
+    use voidline_core::TransportFailureCode;
+
+    struct Network {
+        state: watch::Sender<PhysicalNetworkSnapshot>,
+        refreshed: MasqueTlsIdentity,
+        attempts: Mutex<Vec<u64>>,
+    }
+    impl SocketProtector for Network {
+        fn network_generation(&self) -> Option<u64> {
+            Some(self.state.borrow().generation)
+        }
+        fn subscribe_physical_network(&self) -> Option<watch::Receiver<PhysicalNetworkSnapshot>> {
+            Some(self.state.subscribe())
+        }
+        fn protect(&self, _: SocketHandle) -> Result<(), String> {
+            let generation = self.state.borrow().generation;
+            self.attempts.lock().unwrap().push(generation);
+            if generation == 1 {
+                Ok(())
+            } else {
+                Err("fixture denied".into())
+            }
+        }
+    }
+    #[async_trait::async_trait]
+    impl crate::pin_refresh::EndpointPinRefresher for Network {
+        async fn refresh(
+            &self,
+            _: Arc<dyn SocketProtector>,
+        ) -> Result<MasqueTlsIdentity, TransportError> {
+            assert_eq!(self.network_generation(), Some(1));
+            self.state.send_replace(PhysicalNetworkSnapshot {
+                generation: 2,
+                availability: Availability::Offline,
+            });
+            Ok(self.refreshed.clone())
+        }
+    }
+
+    let (mut identity, _) = identities();
+    identity.provider = Some(IdentityProvider::Consumer);
+    let (mut refreshed, peer) = identities();
+    refreshed.provider = Some(IdentityProvider::Consumer);
+    let socket = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    let mut profile = Profile {
+        data_plane: DataPlaneMode::L4Proxy,
+        transport: TransportPolicy::Http3,
+        ip_policy: IpPolicy::Ipv4Only,
+        masque_connections: 1,
+        ..Profile::default()
+    };
+    profile.endpoint.selection = voidline_core::EndpointSelection::Custom;
+    profile.endpoint.ipv4 = std::net::Ipv4Addr::LOCALHOST;
+    profile.endpoint.port = socket.local_addr().unwrap().port();
+    let _peer = AbortOnDropHandle::new(tokio::spawn(server(
+        socket,
+        peer,
+        voidline_core::CONSUMER_L4_SNI,
+        Arc::default(),
+        None,
+    )));
+    let network = Arc::new(Network {
+        state: watch::Sender::new(PhysicalNetworkSnapshot {
+            generation: 1,
+            ..Default::default()
+        }),
+        refreshed,
+        attempts: Mutex::default(),
+    });
+    let telemetry = crate::ConnectionTelemetry::default();
+    telemetry.enable_continuous_connection();
+    let client = L4Client::start(
+        profile,
+        identity,
+        network.clone(),
+        Some(network.clone()),
+        telemetry.clone(),
+        Arc::default(),
+        &CancellationToken::new(),
+    )
+    .await
+    .unwrap();
+    let mut state = network.state.subscribe();
+    timeout(Duration::from_secs(5), state.wait_for(|s| s.generation == 2))
+        .await
+        .unwrap()
+        .unwrap();
+    let mut health = client.health.clone();
+    let failed = |h: &RuntimeHealth| matches!(h, RuntimeHealth::Failed { .. });
+    telemetry.request_recovery();
+    assert!(
+        timeout(Duration::from_millis(300), health.wait_for(failed))
+            .await
+            .is_err()
+    );
+    assert_eq!(*network.attempts.lock().unwrap(), [1]);
+    network.state.send_replace(PhysicalNetworkSnapshot {
+        generation: 3,
+        availability: Availability::Online {
+            ipv4: true,
+            ipv6: false,
+        },
+    });
+    let result = timeout(Duration::from_secs(2), health.wait_for(failed))
+        .await
+        .unwrap()
+        .unwrap()
+        .clone();
+    assert!(matches!(
+        result,
+        RuntimeHealth::Failed { failure, .. }
+            if failure.code == TransportFailureCode::SocketProtectionFailed
+    ));
+    assert_eq!(*network.attempts.lock().unwrap(), [1, 3]);
+    client.shutdown().await;
+}
+
 async fn server(
     socket: UdpSocket,
     identity: MasqueTlsIdentity,

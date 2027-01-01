@@ -4,37 +4,44 @@ use crate::socket::PhysicalNetworkSnapshot;
 
 use voidline_core::recovery::{NETWORK_SETTLE, RETRY_INTERVAL};
 
-/// A region round consumes a limited set of helpers. A known gap between
-/// physical networks must not spend those attempts. Keep draining the TUN
-/// without forwarding any application traffic while the path is unverified.
-pub(super) async fn wait_for_region_network(
+/// Reserve finite helper and refreshed-pin attempts for a usable network.
+/// Ordinary continuous recovery keeps its independent periodic retry timer.
+pub(super) async fn wait_for_usable_network(
+    protector: &dyn SocketProtector,
+    policy: IpPolicy,
+    mut settle: bool,
+) {
+    let Some(mut network) = protector.subscribe_physical_network() else {
+        return;
+    };
+    loop {
+        let current = *network.borrow_and_update();
+        let usable = current.usable_for(policy);
+        // Platforms without an availability signal still perform the
+        // normal generation, address-family and socket protection checks.
+        if usable.is_none() || (usable == Some(true) && !settle) {
+            return;
+        }
+        tokio::select! {
+            biased;
+            changed = network.wait_for(|next| *next != current) => {
+                if changed.is_err() { return; }
+                settle = true;
+            }
+            _ = tokio::time::sleep(NETWORK_SETTLE), if usable == Some(true) => return,
+        }
+    }
+}
+
+/// Keep draining the TUN without forwarding traffic while the path is unverified.
+pub(super) async fn wait_for_dial_network(
     protector: &dyn SocketProtector,
     policy: IpPolicy,
     packet_io: &mut PacketIo,
     cancellation: &CancellationToken,
-    mut settle: bool,
+    settle: bool,
 ) -> bool {
-    let Some(mut network) = protector.subscribe_physical_network() else {
-        return !cancellation.is_cancelled();
-    };
-    let ready = async {
-        loop {
-            let usable = network.borrow_and_update().usable_for(policy);
-            // Platforms without an availability signal still perform the
-            // normal generation, address-family and socket protection checks.
-            if usable.is_none() || (usable == Some(true) && !settle) {
-                return;
-            }
-            tokio::select! {
-                biased;
-                changed = network.changed() => {
-                    if changed.is_err() { return; }
-                    settle = true;
-                }
-                _ = tokio::time::sleep(NETWORK_SETTLE), if usable == Some(true) => return,
-            }
-        }
-    };
+    let ready = wait_for_usable_network(protector, policy, settle);
     tokio::pin!(ready);
     loop {
         tokio::select! {

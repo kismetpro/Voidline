@@ -1460,6 +1460,18 @@ impl DialIdentity {
             if round_generation.is_some() && protector.network_generation() != round_generation {
                 return Err(TransportError::UnderlyingNetworkChanged);
             }
+            // The continuous startup supervisor drains the TUN while we wait.
+            // Regional rounds already wait before opening their first helper.
+            if self.refreshed
+                && profile.active_region().is_none()
+                && telemetry.continuous_connection()
+            {
+                tokio::select! {
+                    biased;
+                    _ = telemetry.startup_cancelled() => return Err(TransportError::TunnelClosed),
+                    _ = reconnect::wait_for_usable_network(protector.as_ref(), profile.ip_policy, false) => {}
+                }
+            }
             let result = Box::pin(connect_with_policy(
                 profile,
                 &self.current,
@@ -2916,7 +2928,7 @@ async fn regional_dial(
     let mut settle = false;
     let mut enrollment = DialIdentity::new(profile, identity);
     loop {
-        if !reconnect::wait_for_region_network(
+        if !reconnect::wait_for_dial_network(
             protector.as_ref(),
             profile.ip_policy,
             io,
@@ -3506,7 +3518,19 @@ async fn refresh_and_retry_connection(
     };
     context.telemetry.begin_pin_retry();
     let mut schedule = reconnect::ReconnectSchedule::new(protector.as_ref(), profile.ip_policy);
+    let mut settle = generation != protector.network_generation();
     loop {
+        if !reconnect::wait_for_dial_network(
+            protector.as_ref(),
+            profile.ip_policy,
+            context.packet_io,
+            context.cancellation,
+            settle,
+        )
+        .await
+        {
+            return None;
+        }
         let generation = protector.network_generation();
         let result = connect_while_dropping_packets(
             profile,
@@ -3531,6 +3555,7 @@ async fn refresh_and_retry_connection(
                         context.cancellation,
                     )
                     .await?;
+                settle = false;
             }
             Err(error) => {
                 return Some(Err(
@@ -3704,7 +3729,7 @@ async fn pump_active_tunnel(
                         last_path: current_path, attempt: 1, reconnect_count,
                         reason: failure.code.to_string(), failure,
                     });
-                    if !reconnect::wait_for_region_network(
+                    if !reconnect::wait_for_dial_network(
                         protector.as_ref(), profile.ip_policy, packet_io, cancellation, true,
                     ).await {
                         break ActiveOutcome::Shutdown;

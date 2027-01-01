@@ -362,7 +362,7 @@ async fn regional_wait_drains_traffic_until_a_compatible_network_settles() {
     let (sender, mut io) = packets();
     let cancel = CancellationToken::new();
     let wait =
-        reconnect::wait_for_region_network(&network, IpPolicy::Ipv4Only, &mut io, &cancel, false);
+        reconnect::wait_for_dial_network(&network, IpPolicy::Ipv4Only, &mut io, &cancel, false);
     tokio::pin!(wait);
     let data = tests::test_ipv4_packet(8);
     sender
@@ -410,7 +410,7 @@ async fn regional_wait_stops_on_disconnect_and_does_not_require_an_observer() {
     let network = Network(watch::channel(snapshot(1, Availability::Offline)).0);
     let (_sender, mut io) = packets();
     let cancel = CancellationToken::new();
-    let wait = reconnect::wait_for_region_network(&network, IpPolicy::Auto, &mut io, &cancel, true);
+    let wait = reconnect::wait_for_dial_network(&network, IpPolicy::Auto, &mut io, &cancel, true);
     tokio::pin!(wait);
     assert!(timeout(Duration::from_secs(1), &mut wait).await.is_err());
     cancel.cancel();
@@ -421,7 +421,7 @@ async fn regional_wait_stops_on_disconnect_and_does_not_require_an_observer() {
     let now = Instant::now();
     network.0.send_replace(snapshot(2, Availability::Unknown));
     assert!(
-        reconnect::wait_for_region_network(&network, IpPolicy::Auto, &mut io, &cancel, true,).await
+        reconnect::wait_for_dial_network(&network, IpPolicy::Auto, &mut io, &cancel, true,).await
     );
     assert_eq!(now, Instant::now());
 }
@@ -702,6 +702,108 @@ async fn interrupted_refresh_redials_on_the_new_network_before_requesting_anothe
         RuntimeHealth::Failed { failure, reconnect_count: 2, .. }
             if failure.code == TransportFailureCode::SocketProtectionFailed
     ));
+}
+
+#[tokio::test(start_paused = true)]
+async fn persisted_pin_retry_waits_for_a_compatible_path_and_honors_stop() {
+    struct Refresh(watch::Sender<PhysicalNetworkSnapshot>);
+    #[async_trait::async_trait]
+    impl EndpointPinRefresher for Refresh {
+        async fn refresh(
+            &self,
+            _: Arc<dyn SocketProtector>,
+        ) -> Result<MasqueTlsIdentity, TransportError> {
+            assert_eq!(self.0.borrow().generation, 1);
+            self.0.send_replace(snapshot(2, Availability::Offline));
+            Ok(test_identity())
+        }
+    }
+
+    for stop in [false, true] {
+        let state = watch::Sender::new(snapshot(1, Availability::Unknown));
+        let protector = Arc::new(DeniedNetwork {
+            network: Network(state.clone()),
+            calls: 0.into(),
+        });
+        let cancel = CancellationToken::new();
+        let (mut task, health, _packets) = supervisor_with_refresh(
+            TransportError::EndpointPinMismatch,
+            protector.clone(),
+            cancel.clone(),
+            Some(Arc::new(Refresh(state.clone()))),
+            false,
+        )
+        .await;
+        assert!(timeout(Duration::from_secs(2), &mut task).await.is_err());
+        assert_eq!(state.borrow().generation, 2);
+        state.send_replace(snapshot(
+            3,
+            Availability::Online {
+                ipv4: false,
+                ipv6: true,
+            },
+        ));
+        assert!(timeout(Duration::from_secs(1), &mut task).await.is_err());
+        assert_eq!(protector.calls.load(Ordering::Relaxed), 0);
+        if stop {
+            cancel.cancel();
+        }
+        let online = snapshot(
+            4,
+            Availability::Online {
+                ipv4: true,
+                ipv6: false,
+            },
+        );
+        let start = Instant::now();
+        state.send_replace(online);
+        if !stop {
+            assert!(timeout(Duration::from_millis(50), &mut task).await.is_err());
+            // Duplicate notifications must not restart the settling timer.
+            state.send_replace(online);
+        }
+        timeout(Duration::from_secs(1), task)
+            .await
+            .unwrap()
+            .unwrap();
+        if stop {
+            assert_eq!(protector.calls.load(Ordering::Relaxed), 0);
+        } else {
+            assert_eq!(start.elapsed(), voidline_core::recovery::NETWORK_SETTLE);
+            assert_eq!(protector.calls.load(Ordering::Relaxed), 1);
+            assert!(matches!(
+                &*health.borrow(),
+                RuntimeHealth::Failed { failure, .. }
+                    if failure.code == TransportFailureCode::SocketProtectionFailed
+            ));
+        }
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn continuous_startup_keeps_a_refreshed_identity_while_offline() {
+    let protector = Arc::new(DeniedNetwork {
+        network: Network(watch::Sender::new(snapshot(1, Availability::Offline))),
+        calls: 0.into(),
+    });
+    let mut profile = Profile {
+        transport: TransportPolicy::Http3,
+        ip_policy: IpPolicy::Ipv4Only,
+        ..Profile::default()
+    };
+    profile.endpoint.selection = voidline_core::EndpointSelection::Custom;
+    profile.endpoint.ipv4 = std::net::Ipv4Addr::LOCALHOST;
+    let telemetry = ConnectionTelemetry::default();
+    telemetry.enable_continuous_connection();
+    let mut dial = DialIdentity::new(&profile, &test_identity());
+    dial.refreshed = true;
+    let retry = dial.connect(&profile, protector.clone(), None, &telemetry, None);
+    tokio::pin!(retry);
+    assert!(timeout(Duration::from_secs(2), &mut retry).await.is_err());
+    assert_eq!(protector.calls.load(Ordering::Relaxed), 0);
+    telemetry.cancel_startup();
+    assert!(matches!(retry.await, Err(TransportError::TunnelClosed)));
+    assert_eq!(protector.calls.load(Ordering::Relaxed), 0);
 }
 
 #[tokio::test(start_paused = true)]

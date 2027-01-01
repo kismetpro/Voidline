@@ -562,9 +562,17 @@ impl Supervisor {
                     }
                 }
             }
+            // The only retry with a persisted pin must not be spent between
+            // physical networks. Keep servicing existing sessions and Stop.
+            let retry_offline = pin_retry_pending
+                && (ready || self.telemetry.continuous_connection())
+                && network.as_ref().is_some_and(|state| {
+                    state.borrow().usable_for(self.profile.ip_policy) == Some(false)
+                });
             // One setup at a time shares the existing eight-candidate startup
             // budget. Live and draining sessions share requested + 1 slots.
             if active_count < requested
+                && !retry_offline
                 && connecting.is_none()
                 && sessions.len() < requested + 1
                 && Instant::now() >= next_connect
@@ -596,6 +604,9 @@ impl Supervisor {
                 request = self.requests.recv() => match request { Some(request) => queue.push_back(request), None => break },
                 result = wait_connect(&mut connecting), if connecting.is_some() => {
                     connecting.take();
+                    // Fixed endpoints can finish before the generation watch
+                    // wakes. Discard stale pin failures as well as successes.
+                    let result = crate::endpoint_race::finish_generation(result, self.protector.as_ref(), generation).await;
                     match result {
                         Ok(session) if session.generation != self.protector.network_generation() => {
                             session.shutdown().await;
