@@ -200,7 +200,7 @@ pub(crate) async fn resolve_domain(
         ));
     }
 
-    *grant = CandidateGrant::Hostname(canonical, generation);
+    *grant = CandidateGrant::Hostname(canonical, expected);
     grant.publish(protector.as_ref(), &candidates).await?;
 
     if protector.network_generation() != expected {

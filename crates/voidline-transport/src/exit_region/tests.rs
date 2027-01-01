@@ -396,6 +396,52 @@ async fn smart_source_restriction_never_falls_back_to_another_source() {
 }
 
 #[tokio::test]
+async fn regional_hostname_cleanup_rechecks_the_network_before_requesting_a_pin_refresh() {
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    struct Network(AtomicU64);
+    #[async_trait::async_trait]
+    impl SocketProtector for Network {
+        fn protect(&self, _: crate::SocketHandle) -> Result<(), String> {
+            panic!("cleanup must not open a socket")
+        }
+        fn network_generation(&self) -> Option<u64> {
+            Some(self.0.load(Ordering::Acquire))
+        }
+        async fn authorize_endpoint_hostname_candidates(
+            &self,
+            host: &str,
+            candidates: &[SocketAddr],
+            generation: u64,
+        ) -> Result<(), String> {
+            assert_eq!(host, "edge.example.com");
+            assert!(candidates.is_empty());
+            assert_eq!(generation, 7);
+            tokio::task::yield_now().await;
+            self.0.store(8, Ordering::Release);
+            Ok(())
+        }
+    }
+
+    for denied in [false, true] {
+        let network = Network(AtomicU64::new(7));
+        let grant = CandidateGrant::Hostname("edge.example.com".into(), Some(7));
+        let error = if denied {
+            TransportError::Http3ConnectRejected(403)
+        } else {
+            TransportError::EndpointPinMismatch
+        };
+        let result = finish_region_failure(grant, &network, error).await;
+        assert_eq!(network.network_generation(), Some(8));
+        assert!(matches!(
+            (denied, result),
+            (false, TransportError::UnderlyingNetworkChanged)
+                | (true, TransportError::Http3ConnectRejected(403))
+        ));
+    }
+}
+
+#[tokio::test]
 async fn manual_tor_stops_on_an_agent_handover_before_the_watch_catches_up() {
     use std::sync::atomic::{AtomicUsize, Ordering};
     use voidline_core::chain_exit::{ChainExitSettings, tor_selection};

@@ -13,6 +13,7 @@ struct Resolver {
     pending: bool,
     pending_publish: bool,
     change_during_lookup: bool,
+    change_during_revoke: bool,
     deny_authorization: bool,
     authorization_failure: Option<(usize, &'static str)>,
 }
@@ -55,6 +56,11 @@ impl SocketProtector for Resolver {
             authorizations.push((expected, candidates.to_vec()));
             authorizations.len()
         };
+        if self.change_during_revoke && call == 3 {
+            assert!(candidates.is_empty());
+            tokio::task::yield_now().await;
+            self.generation.fetch_add(1, Ordering::SeqCst);
+        }
         if let Some((failure_call, reason)) = self.authorization_failure
             && call == failure_call
         {
@@ -465,6 +471,40 @@ async fn fallback_rejects_stale_pin_errors_but_preserves_protection_failure() {
             (denied, result),
             (false, Err(TransportError::UnderlyingNetworkChanged))
                 | (true, Err(TransportError::SocketProtection(_)))
+        ));
+    }
+}
+
+#[tokio::test]
+async fn handover_during_successful_revocation_discards_stale_pins_but_keeps_denials() {
+    for denied in [false, true] {
+        let platform = Arc::new(Resolver {
+            addresses: vec!["[2001:db8::8]:443".parse().unwrap()],
+            change_during_revoke: true,
+            ..Default::default()
+        });
+        let protector: Arc<dyn SocketProtector> = platform.clone();
+        let result = connect::<Connection, _, _>(
+            &profile(IpPolicy::PreferIpv6),
+            &identity(),
+            &protector,
+            &Default::default(),
+            |addresses, _| {
+                assert!(addresses[0].is_ipv6());
+                std::future::ready(Err(if denied {
+                    TransportError::Http3ConnectRejected(403)
+                } else {
+                    TransportError::EndpointPinMismatch
+                }))
+            },
+        )
+        .await;
+        assert_eq!(platform.network_generation(), Some(1));
+        assert_eq!(platform.authorizations.lock().unwrap()[2], (0, vec![]));
+        assert!(matches!(
+            (denied, result),
+            (false, Err(TransportError::UnderlyingNetworkChanged))
+                | (true, Err(TransportError::Http3ConnectRejected(403)))
         ));
     }
 }

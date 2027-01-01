@@ -139,7 +139,7 @@ pub(crate) async fn resolve(
         )?,
         profile.endpoint.port,
     );
-    *grant = CandidateGrant::Preset(host, generation);
+    *grant = CandidateGrant::Preset(host, expected);
     grant.publish(protector.as_ref(), &candidates).await?;
     if protector.network_generation() != expected {
         return Err(TransportError::UnderlyingNetworkChanged);

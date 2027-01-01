@@ -20,8 +20,8 @@ pub(crate) const FAMILY_DELAY: Duration = Duration::from_millis(250);
 pub(crate) enum CandidateGrant {
     #[default]
     None,
-    Hostname(String, u64),
-    Preset(&'static str, u64),
+    Hostname(String, Option<u64>),
+    Preset(&'static str, Option<u64>),
 }
 
 impl CandidateGrant {
@@ -33,13 +33,15 @@ impl CandidateGrant {
         match self {
             Self::None => Ok(()),
             Self::Hostname(host, generation) => {
+                let generation = generation.unwrap_or_default();
                 protector
-                    .authorize_endpoint_hostname_candidates(host, candidates, *generation)
+                    .authorize_endpoint_hostname_candidates(host, candidates, generation)
                     .await
             }
             Self::Preset(host, generation) => {
+                let generation = generation.unwrap_or_default();
                 protector
-                    .authorize_endpoint_preset_candidates(host, candidates, *generation)
+                    .authorize_endpoint_preset_candidates(host, candidates, generation)
                     .await
             }
         }
@@ -63,7 +65,17 @@ impl CandidateGrant {
         self,
         protector: &dyn crate::SocketProtector,
     ) -> Result<(), TransportError> {
-        self.update(protector, &[]).await
+        let expected = match self {
+            Self::None => return Ok(()),
+            Self::Hostname(_, generation) | Self::Preset(_, generation) => generation,
+        };
+        // Always retire the original batch. A successful platform reply may
+        // arrive after handover, when its pin rejection is no longer current.
+        self.update(protector, &[]).await?;
+        if protector.network_generation() != expected {
+            return Err(TransportError::UnderlyingNetworkChanged);
+        }
+        Ok(())
     }
 
     pub(crate) async fn finish_failure(
@@ -72,6 +84,11 @@ impl CandidateGrant {
         error: TransportError,
     ) -> TransportError {
         match self.revoke(protector).await {
+            Err(TransportError::UnderlyingNetworkChanged)
+                if matches!(error, TransportError::TunnelClosed) =>
+            {
+                error
+            }
             Err(cleanup) if recovery_priority(&cleanup) > recovery_priority(&error) => cleanup,
             _ => error,
         }

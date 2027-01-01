@@ -412,19 +412,27 @@ pub(crate) fn connect<'a>(
                 Ok(admitted.connection)
             }
             Err(error) => {
-                // Only the round owns this batch. All helpers have stopped, so
-                // a failed dial can safely revoke it before any pin refresh.
-                let error = match grant.revoke(protector.as_ref()).await {
-                    Ok(()) => error,
-                    Err(TransportError::UnderlyingNetworkChanged) => race::on_network_change(error),
-                    Err(_) => RegionError::Cleanup.into(),
-                };
+                let error = finish_region_failure(grant, protector.as_ref(), error).await;
                 telemetry.set_helper_country(None);
                 telemetry.finish_region_round(None);
                 Err(error)
             }
         }
     })
+}
+
+// Only the round owns this batch. All helpers have stopped, so a failed
+// dial can safely revoke it before any pin refresh.
+async fn finish_region_failure(
+    grant: CandidateGrant,
+    protector: &dyn SocketProtector,
+    error: TransportError,
+) -> TransportError {
+    match grant.revoke(protector).await {
+        Ok(()) => error,
+        Err(TransportError::UnderlyingNetworkChanged) => race::on_network_change(error),
+        Err(_) => RegionError::Cleanup.into(),
+    }
 }
 
 async fn connect_round(
