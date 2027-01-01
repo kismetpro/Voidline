@@ -51,6 +51,7 @@ void main() {
       ..permissionState = const OnboardingPermissionState(
         notification: OnboardingNotificationPermission.notRequested,
       );
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpWidget(VoidlineBootstrap(engine: engine));
     await tester.pumpAndSettle();
     expect(find.byType(ShellScreen), findsOneWidget);
@@ -74,6 +75,7 @@ void main() {
     tester,
   ) async {
     final engine = _FreshEngine()..provisioned = true;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpWidget(VoidlineBootstrap(engine: engine));
     await tester.pumpAndSettle();
     expect(find.byType(ShellScreen), findsOneWidget);
@@ -94,6 +96,7 @@ void main() {
         profileId: VoidlineProfile.defaultProfileId,
         phase: InitialIdentityPhase.pending,
       );
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpWidget(VoidlineBootstrap(engine: engine));
     await tester.pumpAndSettle();
     expect(find.byType(ShellScreen), findsOneWidget);
@@ -114,6 +117,7 @@ void main() {
     tester,
   ) async {
     final engine = _FreshEngine()..failProfileIdentityCreation = true;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpWidget(VoidlineBootstrap(engine: engine));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('home-settings')), findsOneWidget);

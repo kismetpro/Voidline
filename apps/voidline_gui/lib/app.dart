@@ -141,6 +141,7 @@ class _VoidlineBootstrapState extends State<VoidlineBootstrap>
       case AppLifecycleState.resumed:
         controller.setObservationVisible(true);
         WidgetsBinding.instance.addPostFrameCallback((_) => _afterShow());
+        WidgetsBinding.instance.ensureVisualUpdate();
       case AppLifecycleState.inactive:
         // Focus loss (including permission dialogs) can leave the UI visible.
         break;

@@ -174,6 +174,7 @@ void main() {
   testWidgets(
     'preview resets accounts and preferences before simulating first launch',
     (tester) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpWidget(const PreviewApp());
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
@@ -238,6 +239,7 @@ void main() {
   testWidgets('preview toolbar follows the app language and RTL direction', (
     tester,
   ) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpWidget(const PreviewApp());
     for (var frame = 0; frame < 5; frame++) {
       await tester.pump(const Duration(milliseconds: 100));
