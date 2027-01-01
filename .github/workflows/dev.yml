@@ -208,7 +208,7 @@ jobs:
       - name: Check embedded sources
         run: python tool/check_openvpn_sources.py
       - name: Lint cloud development scripts
-        run: shellcheck tool/cloud.sh tool/ci_preview.sh
+        run: shellcheck tool/cloud.sh tool/ci_preview.sh tool/install_syft.sh
 
       - name: Fast tooling unit tests
         run: |

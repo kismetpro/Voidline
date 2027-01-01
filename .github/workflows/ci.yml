@@ -113,7 +113,7 @@ jobs:
         uses: ./.github/actions/workflow-lint
 
       - name: Lint cloud development scripts
-        run: shellcheck tool/cloud.sh tool/ci_preview.sh
+        run: shellcheck tool/cloud.sh tool/ci_preview.sh tool/install_syft.sh
 
       - name: Validate repository policy
         run: python tool/check_repository_policy.py
@@ -598,7 +598,7 @@ jobs:
         run: python -m unittest discover -s tool -p "test_*.py" -v
 
       - id: syft
-        uses: ./.github/actions/setup-syft
+        run: bash tool/install_syft.sh
 
       - name: Check Syft output with the native SPDX inventory writers
         env:
@@ -653,7 +653,13 @@ jobs:
           persist-credentials: false
 
       - name: Install pinned .NET SDK
-        uses: ./.github/actions/setup-installer-dotnet
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/installer-dotnet
+        with:
+          global-json-file: global.json
+          skip-lts-prepass: true
+          cache: false
 
       - name: Compile native setup interface and run inert tests
         shell: pwsh
