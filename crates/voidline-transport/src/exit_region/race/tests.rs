@@ -159,6 +159,36 @@ async fn cleanup_failure_pin_or_lost_generation_can_veto_a_winner() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn stale_generation_invalidates_pin_evidence_in_either_completion_order() {
+    for stale_first in [false, true] {
+        let result = run(
+            vec![true, false],
+            Round::new(true, 0),
+            |_| None,
+            |stale, cancel, _| {
+                Box::pin(async move {
+                    if stale != stale_first {
+                        cancel.cancelled().await;
+                    }
+                    let error = if stale {
+                        TransportError::UnderlyingNetworkChanged
+                    } else {
+                        TransportError::EndpointPinMismatch
+                    };
+                    (None, Err::<Peer, _>(error))
+                })
+            },
+            std::future::pending(),
+        )
+        .await;
+        assert!(matches!(
+            result,
+            Err(TransportError::UnderlyingNetworkChanged)
+        ));
+    }
+}
+
+#[tokio::test(start_paused = true)]
 async fn late_pin_rejection_cannot_trigger_refresh_after_cleanup_or_authentication_failure() {
     for denial in [
         TransportError::ExitRegion(RegionError::Cleanup),

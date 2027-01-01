@@ -31,7 +31,7 @@ struct Worker {
 #[derive(Clone)]
 enum State {
     Starting,
-    Ready(Arc<TorSession>),
+    Ready(Arc<TorSession>, watch::Receiver<RuntimeHealth>),
     Backoff,
 }
 
@@ -130,8 +130,8 @@ impl TorWarmup {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .as_ref()
             .filter(|w| w.matches(profile, identity))
-            .map(|w| w.state.clone());
-        let Some(mut state) = state else {
+            .map(|w| (w.state.clone(), w.cancel.token().clone()));
+        let Some((mut state, worker)) = state else {
             return Ok(None);
         };
         // Losing a Smart race, cancelling a VPN start or timing out withdraws
@@ -143,14 +143,24 @@ impl TorWarmup {
             if Instant::now() >= deadline {
                 return Err(RegionError::Timeout.into());
             }
+            if worker.is_cancelled() || state.has_changed().is_err() {
+                return Ok(None);
+            }
             match state.borrow_and_update().clone() {
-                State::Ready(session) => return Ok(Some(session)),
+                State::Ready(session, health) => {
+                    // Bootstrap can outlive an individual WARP path. While
+                    // it is reconnecting, give this dial its own underlay.
+                    let connected = health.has_changed().is_ok()
+                        && matches!(*health.borrow(), RuntimeHealth::Connected { .. });
+                    return Ok(connected.then_some(session));
+                }
                 State::Backoff => return Ok(None),
                 State::Starting => {}
             }
             tokio::select! {
                 biased;
                 _ = cancel.cancelled() => return Err(TransportError::TunnelClosed),
+                _ = worker.cancelled() => return Ok(None),
                 _ = tokio::time::sleep_until(deadline) => return Err(RegionError::Timeout.into()),
                 changed = state.changed() => if changed.is_err() { return Ok(None); },
             }
@@ -203,7 +213,8 @@ async fn supervise(
         };
         if let Ok(Ok(mut warp)) = result {
             let network = warp.internal_network();
-            let mut health = network.health();
+            let health = network.health();
+            let mut monitor = health.clone();
             let bootstrap = TorSession::start(
                 &cache,
                 None,
@@ -212,7 +223,7 @@ async fn supervise(
                 Instant::now() + TOR_BOOTSTRAP_TIMEOUT,
             );
             let failed = async {
-                let _ = health
+                let _ = monitor
                     .wait_for(|h| matches!(h, RuntimeHealth::Failed { .. }))
                     .await;
             };
@@ -223,7 +234,7 @@ async fn supervise(
                 _ = &mut failed => {}
                 result = Box::pin(bootstrap) => if let Ok(session) = result {
                     delay = INITIAL_DELAY;
-                    state.send_replace(State::Ready(session));
+                    state.send_replace(State::Ready(session, health));
                     tokio::select! {
                         _ = cancel.cancelled() => {}
                         _ = &mut failed => {}
@@ -268,6 +279,55 @@ mod tests {
 
     fn identity() -> MasqueTlsIdentity {
         fixture_identity(&MasqueKeyPair::generate(), &MasqueKeyPair::generate())
+    }
+
+    fn connected() -> RuntimeHealth {
+        RuntimeHealth::Connected {
+            path: crate::RuntimePath {
+                transport: voidline_core::Transport::Http3,
+                endpoint_family: voidline_core::AddressFamily::Ipv4,
+                ipv4_available: true,
+                ipv6_available: true,
+            },
+            reconnect_count: 0,
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn warm_session_is_borrowed_only_while_its_own_underlay_is_connected() {
+        let warmup = TorWarmup::default();
+        let lifetime = CancellationToken::new();
+        let profile = Profile::default();
+        let tls = identity();
+        let (health, rx) = watch::channel(connected());
+        let (streams, _opened) = tokio::sync::mpsc::unbounded_channel();
+        let session = TorSession::recording(lifetime.child_token(), streams);
+        let (_tx, state) = watch::channel(State::Ready(session.clone(), rx));
+        *warmup.worker.lock().unwrap() = Some(Worker {
+            profile: private_profile(&profile),
+            identity: tls.clone(),
+            cancel: lifetime.clone().drop_guard(),
+            task: tokio::spawn(lifetime.clone().cancelled_owned()),
+            state,
+        });
+        let cancel = CancellationToken::new();
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let borrow = || warmup.session(&profile, &tls, &cancel, deadline);
+        assert!(Arc::ptr_eq(&borrow().await.unwrap().unwrap(), &session));
+        health.send_replace(RuntimeHealth::Reconnecting {
+            last_path: connected().path(),
+            attempt: 1,
+            reconnect_count: 0,
+            reason: "handover".into(),
+            failure: TransportError::UnderlyingNetworkChanged.failure(None, None),
+        });
+        assert!(borrow().await.unwrap().is_none());
+        health.send_replace(connected());
+        assert!(Arc::ptr_eq(&borrow().await.unwrap().unwrap(), &session));
+        drop(health);
+        assert!(borrow().await.unwrap().is_none());
+        assert!(!lifetime.is_cancelled());
+        warmup.stop().await;
     }
 
     #[tokio::test(start_paused = true)]
@@ -353,10 +413,9 @@ mod tests {
         let warmup = Arc::new(TorWarmup::default());
         let lifetime = CancellationToken::new();
         let (streams, mut opened) = tokio::sync::mpsc::unbounded_channel();
-        let (_tx, state) = watch::channel(State::Ready(TorSession::recording(
-            lifetime.child_token(),
-            streams,
-        )));
+        let (_health, rx) = watch::channel(connected());
+        let session = TorSession::recording(lifetime.child_token(), streams);
+        let (_tx, state) = watch::channel(State::Ready(session, rx));
         let mut tls = identity();
         let mut profile = Profile::default();
         profile.endpoint.selection = voidline_core::EndpointSelection::Custom;
@@ -450,10 +509,9 @@ mod tests {
         }
 
         let (streams, mut opened) = tokio::sync::mpsc::unbounded_channel();
-        tx.send_replace(State::Ready(TorSession::recording(
-            lifetime.child_token(),
-            streams,
-        )));
+        let (_health, rx) = watch::channel(connected());
+        let session = TorSession::recording(lifetime.child_token(), streams);
+        tx.send_replace(State::Ready(session, rx));
         let store = CatalogueStore::new(cache);
         let protector = crate::socket::noop_socket_protector();
         let mut prefs = Vec::new();

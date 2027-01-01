@@ -11,7 +11,7 @@ use std::{
 type Outcome<S, T> = (Option<S>, Result<T, TransportError>);
 type Pending<'a, S, T> = Pin<Box<dyn Future<Output = Outcome<S, T>> + Send + 'a>>;
 
-pub(super) fn authentication_rejected(error: &TransportError) -> bool {
+fn authentication_rejected(error: &TransportError) -> bool {
     matches!(error, TransportError::Http3ConnectRejected(401 | 403))
         || matches!(error, TransportError::ConnectRejected(status) if matches!(status.as_u16(), 401 | 403))
 }
@@ -31,8 +31,10 @@ fn failure_priority(error: &TransportError) -> u8 {
         | TransportError::InvalidEndpointPin
         | TransportError::SocketProtection(_) => 3,
         error if authentication_rejected(error) => 3,
-        TransportError::EndpointPinMismatch => 2,
-        TransportError::UnderlyingNetworkChanged => 1,
+        // A scoped socket refusal may be the first indication that every
+        // helper in the round is on a retired network.
+        TransportError::UnderlyingNetworkChanged => 2,
+        TransportError::EndpointPinMismatch => 1,
         _ => 0,
     }
 }

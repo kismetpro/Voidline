@@ -524,14 +524,9 @@ async fn connect_round(
                 Err(TransportError::VpnGate(GateFailure::Cleanup)) => {
                     return Err(RegionError::Cleanup.into());
                 }
-                Err(error) if race::authentication_rejected(&error) => return Err(error),
-                Err(
-                    error @ (TransportError::InvalidIdentity
-                    | TransportError::InvalidPrivateKey
-                    | TransportError::InvalidEndpointPin
-                    | TransportError::SocketProtection(_)
-                    | TransportError::EndpointPinMismatch),
-                ) => return Err(error),
+                // The Agent can retire this generation before our network
+                // watch updates. Do not spend another manual attempt on it.
+                Err(error) if race::terminal(&error) => return Err(error),
                 Err(_) => last = RegionError::HelperUnavailable,
             }
             if telemetry.startup_is_cancelled() {

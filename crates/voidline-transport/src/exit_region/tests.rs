@@ -358,6 +358,63 @@ async fn smart_source_restriction_never_falls_back_to_another_source() {
 }
 
 #[tokio::test]
+async fn manual_tor_stops_on_an_agent_handover_before_the_watch_catches_up() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use voidline_core::chain_exit::{ChainExitSettings, tor_selection};
+
+    struct Retired(AtomicUsize);
+    impl SocketProtector for Retired {
+        fn protect(&self, _: crate::SocketHandle) -> Result<(), String> {
+            self.0.fetch_add(1, Ordering::Relaxed);
+            Err(crate::socket::STALE_GENERATION_REASON.into())
+        }
+        fn network_generation(&self) -> Option<u64> {
+            Some(7)
+        }
+    }
+
+    let mut profile = Profile {
+        exit_region: Some(Box::new(ExitRegionSettings {
+            country: String::new(),
+            enabled: true,
+            helper_source: None,
+            direct: false,
+            node: None,
+            custom: Some(ChainExitSettings {
+                enabled: true,
+                source: ChainSource::Tor,
+                tor_country: Some("JP".into()),
+                ..Default::default()
+            }),
+        })),
+        ip_policy: voidline_core::IpPolicy::Ipv4Only,
+        transport: TransportPolicy::Http2,
+        masque_connections: 1,
+        ..Default::default()
+    };
+    profile.apply_region_transport();
+    profile.endpoint.selection = voidline_core::EndpointSelection::Custom;
+    profile.endpoint.ipv4 = Ipv4Addr::LOCALHOST;
+    let mut identity = fixture_identity(
+        &voidline_core::MasqueKeyPair::generate(),
+        &voidline_core::MasqueKeyPair::generate(),
+    );
+    let cache = tempfile::tempdir().unwrap();
+    let manual = tor_selection(Some("JP"), None).unwrap();
+    identity.bind_exit_region(&profile, cache.path(), Some(manual)).unwrap();
+    let platform = Arc::new(Retired(AtomicUsize::new(0)));
+    let result = connect(
+        &profile,
+        &identity,
+        platform.clone(),
+        &ConnectionTelemetry::default(),
+    )
+    .await;
+    assert!(matches!(result, Err(TransportError::UnderlyingNetworkChanged)));
+    assert_eq!(platform.0.load(Ordering::Relaxed), 1);
+}
+
+#[tokio::test]
 async fn smart_discovery_during_handover_does_not_report_an_empty_country() {
     use std::sync::atomic::{AtomicU64, Ordering};
     struct Network(AtomicU64);
