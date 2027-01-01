@@ -591,10 +591,8 @@ impl Attempt<'_> {
                 // the previous stream connected but its H3 migration failed.
                 // Refresh starts a new selection, even when the account returns
                 // the same pin and the warm session still matches.
-                let retry = tor_stream_retry(
-                    &mut selection.tor_retry,
-                    self.telemetry.pin_retry_started(),
-                );
+                let retry =
+                    tor_stream_retry(&mut selection.tor_retry, self.telemetry.pin_retry_started());
                 return Box::pin(self.dial_via_tor(
                     tor.country.as_deref(),
                     retry,
@@ -686,10 +684,8 @@ impl Attempt<'_> {
             // round, but Arti may still reuse the previous circuit unless the
             // stream gets a fresh isolation group. Keep the same retry rule as
             // the warmup path so a failed Tor exit is not selected again.
-            let retry = tor_stream_retry(
-                &mut selection.tor_retry,
-                self.telemetry.pin_retry_started(),
-            );
+            let retry =
+                tor_stream_retry(&mut selection.tor_retry, self.telemetry.pin_retry_started());
             return Box::pin(self.dial_via_tor(
                 tor.country.as_deref(),
                 retry,
