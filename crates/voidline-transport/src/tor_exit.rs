@@ -456,7 +456,7 @@ pub(crate) struct TorExitDialer {
     pub(crate) cancellation: CancellationToken,
     pub(crate) status: watch::Sender<GateStatus>,
     pub(crate) admitted: AtomicBool,
-    pub(crate) verified: AtomicBool,
+    pub(crate) verified: crate::stream_client::ExitVerification,
     pub(crate) active: Arc<Semaphore>,
     pub(crate) pending: Arc<Semaphore>,
     dns_active: Arc<Semaphore>,
@@ -520,7 +520,7 @@ impl TorExitDialer {
             cancellation,
             status,
             admitted: AtomicBool::new(false),
-            verified: AtomicBool::new(false),
+            verified: Default::default(),
             active: Arc::new(Semaphore::new(limits.active)),
             pending: Arc::new(Semaphore::new(limits.pending)),
             dns_active: Arc::new(Semaphore::new(crate::l4::DNS_OPERATIONS)),
@@ -551,7 +551,7 @@ impl TorExitDialer {
         if self.network.control_generation() != Some(generation) {
             return Err(DialError::Closed);
         }
-        self.verified.store(true, Ordering::Release);
+        self.verified.set(Some(generation));
         self.status.send_modify(|s| {
             s.tcp_connect_verified = true;
             s.stage = if self.admitted.load(Ordering::Acquire) {
@@ -565,6 +565,13 @@ impl TorExitDialer {
             s.attempting_endpoint = None;
         });
         Ok(())
+    }
+
+    fn ready_generation(&self) -> Option<u64> {
+        if !self.admitted.load(Ordering::Acquire) || self.cancellation.is_cancelled() {
+            return None;
+        }
+        self.verified.current(&self.network)
     }
 
     pub(crate) fn fail(&self, failure: GateFailure) {
@@ -586,9 +593,7 @@ impl TcpDialer for TorExitDialer {
         self.network.session_generation()
     }
     fn is_ready(&self) -> bool {
-        self.admitted.load(Ordering::Acquire)
-            && self.verified.load(Ordering::Acquire)
-            && !self.cancellation.is_cancelled()
+        self.ready_generation().is_some()
     }
     async fn connect(
         &self,
@@ -597,10 +602,7 @@ impl TcpDialer for TorExitDialer {
         cancel: &CancellationToken,
         class: FlowClass,
     ) -> Result<TcpStream, DialError> {
-        if !self.is_ready() {
-            return Err(DialError::Closed);
-        }
-        let generation = self.network.control_generation().ok_or(DialError::Closed)?;
+        let generation = self.ready_generation().ok_or(DialError::Closed)?;
         let session = self.network.session_generation();
         let (pending, active) = match class {
             FlowClass::Dns => (&self.dns_pending, &self.dns_active),

@@ -120,7 +120,7 @@ impl ExitDriver {
             Self::Proxy(d) => {
                 if !d.cancellation.is_cancelled() {
                     d.admitted.store(true, std::sync::atomic::Ordering::Release);
-                    if d.verified.load(std::sync::atomic::Ordering::Acquire) {
+                    if self.is_verified() {
                         d.status.send_modify(|s| {
                             s.stage = voidline_core::vpngate::GateStage::Connected
                         });
@@ -130,7 +130,7 @@ impl ExitDriver {
             Self::Tor(d) => {
                 if !d.cancellation.is_cancelled() {
                     d.admitted.store(true, std::sync::atomic::Ordering::Release);
-                    if d.verified.load(std::sync::atomic::Ordering::Acquire) {
+                    if self.is_verified() {
                         d.status.send_modify(|s| {
                             s.stage = voidline_core::vpngate::GateStage::Connected
                         });
@@ -142,8 +142,8 @@ impl ExitDriver {
     fn is_verified(&self) -> bool {
         match self {
             Self::Vpn(_) => true,
-            Self::Proxy(d) => d.verified.load(std::sync::atomic::Ordering::Acquire),
-            Self::Tor(d) => d.verified.load(std::sync::atomic::Ordering::Acquire),
+            Self::Proxy(d) => d.verified.current(&d.network).is_some(),
+            Self::Tor(d) => d.verified.current(&d.network).is_some(),
         }
     }
     fn fail(&self, reason: GateFailure) {

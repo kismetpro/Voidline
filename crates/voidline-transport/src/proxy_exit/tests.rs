@@ -152,7 +152,7 @@ impl AdmissionFixture {
             cancellation,
             status: watch::channel(GateStatus::default()).0,
             admitted: AtomicBool::new(true),
-            verified: AtomicBool::new(true),
+            verified: Default::default(),
             active: Arc::new(Semaphore::new(1)),
             pending: Arc::new(Semaphore::new(1)),
             dns_active: Arc::new(Semaphore::new(1)),
@@ -164,6 +164,7 @@ impl AdmissionFixture {
             )),
             counters: Arc::default(),
         });
+        proxy.verified.set(Some(0));
         let dns = crate::dns_stream::StreamDns::new(
             proxy.clone(),
             crate::socket::noop_socket_protector(),
@@ -256,6 +257,9 @@ async fn old_proxy_handshakes_cannot_verify_or_cancel_a_replacement_session() {
                     path: fixture.proxy.network.health_snapshot().path(),
                     reconnect_count: 1,
                 });
+                assert!(!fixture.proxy.is_ready());
+                // The replacement finishes verification before the old reply.
+                fixture.proxy.verified.set(Some(1));
             }
             peer.write_all(reply).await.unwrap();
         };
@@ -307,6 +311,8 @@ async fn old_socks_associate_replies_cannot_disable_udp_on_a_replacement_session
                         path: fixture.proxy.network.health_snapshot().path(),
                         reconnect_count: 1,
                     });
+                assert_eq!(factory.generation(), None);
+                fixture.proxy.verified.set(Some(1));
             }
             let reply = [5, 7, 0, 1, 0, 0, 0, 0, 0, 0];
             peer.write_all(&reply).await.unwrap();
@@ -546,7 +552,7 @@ async fn proxy_tcp_and_udp_use_underlay_and_release_cancelled_associations() {
             }
         }
     }));
-    let (_, health) = watch::channel(crate::netstack::RuntimeHealth::Connected {
+    let (health_tx, health) = watch::channel(crate::netstack::RuntimeHealth::Connected {
         path: crate::netstack::RuntimePath {
             transport: voidline_core::Transport::Http3,
             endpoint_family: voidline_core::AddressFamily::Ipv4,
@@ -663,6 +669,23 @@ async fn proxy_tcp_and_udp_use_underlay_and_release_cancelled_associations() {
     );
     drop(udp);
     assert_eq!(proxy.active.available_permits(), before - 1);
+    // A previous ASSOCIATE refusal must not disable UDP after WARP reconnects.
+    proxy
+        .status
+        .send_modify(|s| s.proxy_udp = Some("unavailable".into()));
+    health_tx.send_replace(crate::RuntimeHealth::Connected {
+        path: proxy.network.health_snapshot().path(),
+        reconnect_count: 1,
+    });
+    assert!(!proxy.is_ready());
+    assert!(matches!(
+        factory.open(&cancel, deadline).await,
+        Err(DialError::Closed)
+    ));
+    proxy.verify(deadline).await.unwrap();
+    assert!(proxy.is_ready());
+    assert!(!proxy.status.borrow().tcp_connect_verified);
+    assert_eq!(proxy.status.borrow().proxy_udp.as_deref(), Some("unknown"));
     echo_udp.store(true, Ordering::SeqCst);
     let replacement_caller = cancel.child_token();
     let udp = factory.open(&replacement_caller, deadline).await.unwrap();
@@ -689,7 +712,8 @@ async fn proxy_tcp_and_udp_use_underlay_and_release_cancelled_associations() {
             FlowClass::Business,   // Initial verification.
             FlowClass::Business,   // Regular CONNECT.
             FlowClass::UdpControl, // UDP ASSOCIATE.
-            FlowClass::UdpControl, // Replacement after cancellation.
+            FlowClass::Business,   // Verify the replacement WARP session.
+            FlowClass::UdpControl, // Replacement after reconnect.
         ]
     );
     assert!(

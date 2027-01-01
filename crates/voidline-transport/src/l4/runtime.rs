@@ -972,7 +972,7 @@ async fn start_stream_exit(
                     if current != generation {
                         generation = current;
                         retries.interrupted();
-                        final_exit.set_verified(false);
+                        final_exit.invalidate();
                     }
                     if !final_exit.is_verified() {
                         attempt = attempt.saturating_add(1);
@@ -1027,7 +1027,7 @@ async fn start_stream_exit(
                 }
                 _ => {
                     retries.interrupted();
-                    final_exit.set_verified(false);
+                    final_exit.invalidate();
                     final_exit.status_sender().send_modify(|s| {
                         crate::vpngate::node_progress(s, &state, GateStage::Reconnecting);
                     });

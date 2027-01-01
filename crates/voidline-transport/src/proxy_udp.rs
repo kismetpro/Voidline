@@ -1,6 +1,6 @@
 //! Bounded per-client datagram associations for stack and SOCKS5 final exits.
 use crate::chain_udp::MAX_PAYLOAD as SOCKS_RELAY_LIMIT;
-use crate::tcp::{DialError, TcpDialer, TcpTarget};
+use crate::tcp::{DialError, TcpTarget};
 use async_trait::async_trait;
 use bytes::{Buf, Bytes};
 use std::collections::HashMap;
@@ -320,10 +320,7 @@ struct SocksAssociation {
 #[async_trait]
 impl UdpFactory for SocksFactory {
     fn generation(&self) -> Option<u64> {
-        if !self.0.is_ready() {
-            return None;
-        }
-        self.0.network.control_generation()
+        self.0.ready_generation()
     }
     async fn open(
         &self,
@@ -351,7 +348,9 @@ impl UdpFactory for SocksFactory {
             .ok_or(DialError::Budget)?;
         let work = async {
             let (mut control, address) = proxy.control_server(deadline, cancel).await?;
-            proxy.authenticate(&mut control, deadline, cancel).await?;
+            if self.generation() != Some(generation) {
+                return Err(DialError::Closed);
+            }
             let reply = crate::proxy_exit::socks_command(
                 &mut control,
                 3,
@@ -392,20 +391,22 @@ impl UdpFactory for SocksFactory {
             _ = proxy.cancellation.cancelled() => Err(DialError::Closed),
             r = timeout_at(deadline, work) => r.map_err(|_| DialError::Timeout)?,
         };
-        let (mut control, udp) = match result {
-            Ok(_) if self.generation() != Some(generation) => return Err(DialError::Closed),
-            Ok(r) => r,
-            Err(DialError::Rejected(7)) => {
-                proxy
-                    .status
-                    .send_modify(|s| s.proxy_udp = Some("unavailable".into()));
-                return Err(DialError::Rejected(7));
-            }
-            Err(e) => return Err(e),
+        let capability = match &result {
+            Ok(_) => "available",
+            Err(DialError::Rejected(7)) => "unavailable",
+            Err(error) => return Err(*error),
         };
-        proxy
-            .status
-            .send_modify(|s| s.proxy_udp = Some("available".into()));
+        // Serialize publication with the next verification's status reset.
+        if !proxy.status.send_if_modified(|s| {
+            if self.generation() != Some(generation) {
+                return false;
+            }
+            s.proxy_udp = Some(capability.into());
+            true
+        }) {
+            return Err(DialError::Closed);
+        }
+        let (mut control, udp) = result?;
         let token = proxy.cancellation.child_token();
         let guard = token.clone().drop_guard();
         let (tx, rx) = mpsc::channel(16);

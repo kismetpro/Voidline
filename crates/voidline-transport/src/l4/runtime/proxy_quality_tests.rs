@@ -339,6 +339,20 @@ async fn coalesced_packet_reconnect_rechecks_the_exit_before_opening_new_streams
             path: underlay.network.health_snapshot().path(),
             reconnect_count: 1,
         });
+        // No yield yet. The watcher still holds the previous Connected state.
+        assert!(!runtime.client.is_ready());
+        assert!(matches!(
+            runtime
+                .client
+                .connect(
+                    TcpTarget::address("203.0.113.20:443".parse().unwrap()),
+                    Instant::now() + Duration::from_secs(2),
+                    &runtime.cancellation,
+                    FlowClass::Business,
+                )
+                .await,
+            Err(DialError::Closed)
+        ));
         timeout(
             Duration::from_secs(2),
             status.wait_for(|s| s.stage == GateStage::Reconnecting),
@@ -657,6 +671,7 @@ async fn replaced_underlay_keeps_frontend_and_live_streams_while_verifying_exit(
             .unwrap();
         assert_eq!(stream.session_generation(), Some(1));
         underlay.generation.store(2, Ordering::Release);
+        assert!(!original.client.is_ready());
         advance(Duration::from_secs(1)).await;
         for _ in 0..20 {
             tokio::task::yield_now().await;
