@@ -1,4 +1,5 @@
 #include "shell_integration_internal.h"
+#include "tray_registration.h"
 
 #include <windows.h>
 #include <shlobj.h>
@@ -71,6 +72,39 @@ class FakePlatform final : public Platform {
     return {enabled ? ItemStatus::kEnabled : ItemStatus::kDisabled, enabled};
   }
 };
+
+void TrayRegistrationRecoversOrShowsWindow() {
+  voidline::TrayRegistration tray;
+  unsigned schedules = 0;
+  auto schedule = [&](UINT interval) {
+    Expect(interval == 500, "trayRetryInterval");
+    ++schedules;
+    return true;
+  };
+  auto unavailable = [](DWORD) { return false; };
+  tray.Refresh(unavailable, schedule);
+  Expect(!tray.available() && tray.pending() && tray.CanStayHidden(),
+         "loginWaitsForExplorer");
+  tray.Refresh([](DWORD action) { return action == NIM_ADD; }, schedule);
+  Expect(tray.available() && !tray.pending() && schedules == 1,
+         "lateExplorerRestoresTray");
+  tray.Refresh([](DWORD action) { return action == NIM_MODIFY; }, schedule);
+  Expect(tray.available() && !tray.pending() && schedules == 1,
+         "existingTrayIconSurvivesTaskbarBroadcast");
+
+  schedules = 0;
+  for (unsigned i = 0; i < voidline::TrayRegistration::kMaxRetries; ++i) {
+    tray.Refresh(unavailable, schedule);
+    Expect(!tray.available() && tray.pending() && tray.CanStayHidden(),
+           "restartWaitsForExplorer");
+  }
+  tray.Refresh(unavailable, schedule);
+  Expect(!tray.CanStayHidden() && schedules == 5, "lostTrayRevealsWindow");
+  tray.Refresh(unavailable, schedule);
+  Expect(tray.pending(), "newTaskbarGetsFreshRetries");
+  tray.Refresh(unavailable, [](UINT) { return false; });
+  Expect(!tray.CanStayHidden(), "timerFailureRevealsWindow");
+}
 
 void ParsesOnlyFixedInternalCommands() {
   Expect(ParseCommand({}).mode == CommandMode::kNone, "emptyStartsNormalApp");
@@ -481,6 +515,7 @@ void NativeLinksStayInsideTemporaryDirectory() {
 
 int RunShellIntegrationTests() {
   failures = 0;
+  TrayRegistrationRecoversOrShowsWindow();
   ParsesOnlyFixedInternalCommands();
   PathsAndOwnershipAreStrict();
   CommandsUseCurrentUserBoundaryAndIndependentResults();

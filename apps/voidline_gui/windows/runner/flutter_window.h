@@ -15,6 +15,7 @@
 #include <string_view>
 
 #include "engine_ipc.h"
+#include "tray_registration.h"
 #include "win32_window.h"
 #include "proton_verification.h"
 #include "zero_trust_callback.h"
@@ -41,7 +42,7 @@ class FlutterWindow : public Win32Window {
  private:
   void StopEngineEventStream();
   void NotifyWindowVisibility(bool visible);
-  void AddTrayIcon();
+  void RefreshTrayIcon();
   void RemoveTrayIcon();
   void ShowTrayMenu();
   void UpdateTrayState(const std::string& phase, bool connected);
@@ -83,7 +84,8 @@ class FlutterWindow : public Win32Window {
   bool close_to_tray_ = true;
   bool force_exit_ = false;
   bool exit_pending_ = false;
-  bool tray_icon_added_ = false;
+  bool first_frame_ready_ = false;
+  voidline::TrayRegistration tray_registration_;
   bool tray_connected_ = false;
   bool tray_connection_enabled_ = false;
   std::wstring tray_status_ = L"Disconnected";
