@@ -531,7 +531,9 @@ features = ["map"]
 default-features = false
 
 [dev-dependencies.env_logger]
-version = "0.10"
+version = "0.11.13"
+default-features = false
+features = ["regex"]
 
 [dev-dependencies.getopts]
 version = "0.2"

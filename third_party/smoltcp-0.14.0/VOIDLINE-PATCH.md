@@ -26,6 +26,13 @@ The standalone Cargo.lock pins test dependencies; the workspace and wrapper
 lockfiles select this same source. Replace this patch when an upstream API can
 provide equivalent behavior and the integration regressions pass.
 
+The standalone test manifest uses `env_logger` 0.11.13 with regex filtering.
+Both netsim and the examples format their own simulation clocks, so they
+do not need the logger's timestamp or color features. This removes the
+old logger's [humantime dependency](https://rustsec.org/advisories/RUSTSEC-2026-0542.html).
+The standalone suite also compiles both logging paths without running the
+simulation or opening a network device.
+
 `src/iface/socket_set.rs` also adds a checked typed lookup by slot index.
 Empty, out-of-range and differently typed slots return `None`. Callers still
 retain ownership tokens to prevent stale commands from using recycled slots.
