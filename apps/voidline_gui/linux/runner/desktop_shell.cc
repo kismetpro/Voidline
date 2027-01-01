@@ -509,7 +509,11 @@ void publish_availability(Shell* self, bool available) {
   self->tray_available = available;
   if (lost) {
     self->tray_activation.Clear();
-    if (!gtk_widget_get_visible(GTK_WIDGET(self->window))) show_window(self);
+    // A minimized window remains mapped and therefore reports visible from
+    // GTK, but it is still unavailable to the user. Restore it when the tray
+    // host disappears so the close-to-tray fallback cannot strand the UI in
+    // the taskbar or compositor overview.
+    if (!window_visible(GTK_WIDGET(self->window))) show_window(self);
   }
   g_autoptr(FlValue) value = fl_value_new_map();
   put(value, "available", fl_value_new_bool(available));
