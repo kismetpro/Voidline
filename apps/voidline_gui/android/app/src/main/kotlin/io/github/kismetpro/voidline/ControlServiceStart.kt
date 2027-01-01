@@ -28,11 +28,13 @@ internal object ControlServiceStart {
 
     fun requestOwnership(
         alreadyStarted: Boolean,
-        start: () -> Unit,
+        currentGeneration: Long,
+        start: (Long) -> Unit,
     ): Boolean {
         if (alreadyStarted) return true
         return try {
-            start()
+            // beginConnection advances the generation after admission.
+            start(currentGeneration + 1)
             true
         } catch (_: RuntimeException) {
             false
