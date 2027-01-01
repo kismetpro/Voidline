@@ -49,11 +49,16 @@ class _ExitRegionScreenState extends State<ExitRegionScreen> {
   late final _sources = ExitRegionSources(app, _base.id);
   late final ExitRegionSettings? _saved = _base.exitRegion;
   late bool _enabled = _saved?.enabled ?? false;
-  late bool _manual = _saved != null && !_saved.automatic;
+  late bool _manual =
+      _saved != null && !_saved.automatic && !_saved.isTorAutomatic;
   late String? _country = _saved?.automatic == true ? _saved?.country : null;
-  late String? _helperSource = _saved?.automatic == true
-      ? _saved?.helperSource
-      : null;
+  late String? _helperSource = switch (_saved) {
+    null when app.engineCapabilities?.chainTor == true => 'tor',
+    final r? when r.isTorAutomatic => 'tor',
+    _ => _saved?.helperSource,
+  };
+  bool get _torAutomatic =>
+      !_manual && _helperSource == 'tor' && _country == null;
   late VpnGateSettings? _gate = _saved?.node;
   late ChainExitSettings? _custom = _saved?.custom;
   late bool _direct = _saved?.direct ?? false;
@@ -81,7 +86,7 @@ class _ExitRegionScreenState extends State<ExitRegionScreen> {
     final custom = _custom;
     final gate = _gate;
     try {
-      if (custom != null) {
+      if (custom != null && custom.source != ChainSource.tor) {
         final list = await app.chainProfile({'action': 'list'});
         if (!mounted || _custom != custom) return;
         final selected = list.profiles
@@ -135,6 +140,7 @@ class _ExitRegionScreenState extends State<ExitRegionScreen> {
 
   ExitRegionSettings? get _value {
     if (!_enabled) return _saved?.withEnabled(false);
+    if (_torAutomatic) return ExitRegionSettings.torAutomatic;
     return ExitRegionSettings(
       country: _manual ? '' : _country ?? '',
       helperSource: _manual ? null : _helperSource,
@@ -216,7 +222,9 @@ class _ExitRegionScreenState extends State<ExitRegionScreen> {
 
   String? get _validation {
     if (!_enabled) return null;
-    if (!_manual && _country == null) return app.strings.get('region_choose');
+    if (!_manual && _country == null && !_torAutomatic) {
+      return app.strings.get('region_choose');
+    }
     if (_manual && _local && !_direct) {
       return app.strings.get('region_direct');
     }
@@ -229,12 +237,16 @@ class _ExitRegionScreenState extends State<ExitRegionScreen> {
   Future<void> _chooseCountry() async {
     final country = await Navigator.of(context).push<String>(
       MaterialPageRoute(
-        builder: (_) => _CountryPicker(sources: _sources, selected: _country),
+        builder: (_) => _CountryPicker(
+          sources: _sources,
+          selected: _country,
+          tor: _helperSource == 'tor',
+        ),
       ),
     );
     if (!mounted || country == null) return;
     setState(() {
-      _country = country;
+      _country = country.isEmpty ? null : country;
       _error = null;
     });
   }
@@ -665,8 +677,12 @@ class _ExitRegionScreenState extends State<ExitRegionScreen> {
                 if (_mode == _Mode.smart) ...[
                   LinkRow(
                     key: const ValueKey('region-country'),
-                    icon: LucideIcons.flag,
-                    title: _country == null
+                    icon: _torAutomatic
+                        ? LucideIcons.sparkles
+                        : LucideIcons.flag,
+                    title: _torAutomatic
+                        ? s.get('region_tor_auto')
+                        : _country == null
                         ? s.get('region_choose')
                         : s.countryName(_country),
                     value: _country,
@@ -734,9 +750,14 @@ class _ExitRegionScreenState extends State<ExitRegionScreen> {
 }
 
 class _CountryPicker extends StatefulWidget {
-  const _CountryPicker({required this.sources, required this.selected});
+  const _CountryPicker({
+    required this.sources,
+    required this.selected,
+    required this.tor,
+  });
   final ExitRegionSources sources;
   final String? selected;
+  final bool tor;
   @override
   State<_CountryPicker> createState() => _CountryPickerState();
 }
@@ -748,6 +769,7 @@ class _CountryPickerState extends State<_CountryPicker> {
   @override
   void initState() {
     super.initState();
+    if (widget.tor) return;
     sources.addListener(_sourcesChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
@@ -771,8 +793,14 @@ class _CountryPickerState extends State<_CountryPicker> {
     final s = sources.app.strings;
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
-    final totals = sources.totals();
-    final countries = sources.rankedCountries(s, query: _search.text);
+    final refreshing = !widget.tor && sources.refreshing;
+    final gateFailed = !widget.tor && sources.gateFailed;
+    final totals = widget.tor ? sources.torCountries : sources.totals();
+    final countries = ExitRegionSources.rankCountries(
+      s,
+      totals,
+      query: _search.text,
+    );
     // Verified Smart exits, while they still have eligible servers.
     final recent = _search.text.trim().isEmpty
         ? sources.app.recentRegions.where(totals.containsKey).toList()
@@ -787,19 +815,24 @@ class _CountryPickerState extends State<_CountryPicker> {
         ),
       ),
     );
-    Widget row(String code, {required String keyPrefix}) {
+    Widget row(String? code, {required String keyPrefix}) {
       final selected = code == widget.selected;
       return ListTile(
-        key: ValueKey('$keyPrefix-$code'),
+        key: ValueKey('$keyPrefix-${code ?? 'tor-auto'}'),
         selected: selected,
-        leading: CountryFlag(countryCode: code),
-        title: Text(s.countryName(code)),
-        subtitle: Text(sources.describe(s, code, totals)),
+        leading: code == null
+            ? const Icon(LucideIcons.sparkles)
+            : CountryFlag(countryCode: code),
+        title: Text(code == null ? s.get('region_tor_auto') : s.countryName(code)),
+        subtitle: widget.tor || code == null
+            ? null
+            : Text(sources.describe(s, code, totals)),
         trailing: Icon(
           selected ? LucideIcons.circleDot : LucideIcons.circle,
           size: 18,
         ),
-        onTap: () => Navigator.pop(context, code),
+        // A null route result means the user dismissed the picker.
+        onTap: () => Navigator.pop(context, code ?? ''),
       );
     }
 
@@ -818,7 +851,7 @@ class _CountryPickerState extends State<_CountryPicker> {
               decoration: InputDecoration(
                 labelText: s.get('geo_search'),
                 prefixIcon: const Icon(LucideIcons.search),
-                suffixIcon: IconButton(
+                suffixIcon: widget.tor ? null : IconButton(
                   key: const ValueKey('region-refresh'),
                   tooltip:
                       "VPN Gate · ${s.get(sources.gateDownloaded ? 'gate_refresh' : 'region_get_gate')}",
@@ -831,14 +864,17 @@ class _CountryPickerState extends State<_CountryPicker> {
             ),
           ),
         ),
-        if (sources.refreshing)
-          const SliverToBoxAdapter(child: LinearProgressIndicator()),
-        if (sources.gateFailed || !sources.refreshing && countries.isEmpty)
+        if (widget.tor && _search.text.trim().isEmpty)
+          SliverToBoxAdapter(
+            child: row(null, keyPrefix: 'region-country'),
+          ),
+        if (refreshing) const SliverToBoxAdapter(child: LinearProgressIndicator()),
+        if (gateFailed || !refreshing && countries.isEmpty)
           SliverToBoxAdapter(
             child: Padding(
               padding: RowInsets.row,
               child: HintText(
-                s.get(sources.gateFailed ? 'gate_fetch_error' : 'gate_empty'),
+                s.get(gateFailed ? 'gate_fetch_error' : 'gate_empty'),
               ),
             ),
           ),

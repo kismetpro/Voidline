@@ -36,6 +36,7 @@ const _socks = ChainProfileSummary(
 Map<ExitChoice, ExitMode> _choices(VoidlineProfile base) => {
   const DefaultExit(): ExitMode.automatic,
   const RegionExit(_region): ExitMode.smart,
+  const RegionExit(ExitRegionSettings.torAutomatic): ExitMode.torAutomatic,
   ChainExit.gate(_country): ExitMode.chain,
   ChainExit.gate(_node): ExitMode.chain,
   ChainExit.profile(base, _socks): ExitMode.chain,

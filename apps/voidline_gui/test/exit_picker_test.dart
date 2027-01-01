@@ -277,12 +277,15 @@ void main() {
         );
       }
       await _tap(tester, 'exit-source-tor');
+      expect(_tile(tester, 'exit-auto').selected, isTrue);
+      expect(app.activeProfile.regionEnabled, isFalse);
       expect(
         tester.getTopLeft(_key('exit-region-US')).dy,
         lessThan(tester.getTopLeft(_key('exit-region-DE')).dy),
       );
       await tester.enterText(_key('exit-picker-search'), 'Germany');
       await tester.pumpAndSettle();
+      expect(_key('exit-auto'), findsNothing);
       expect(_key('exit-region-US'), findsNothing);
       await _tap(tester, 'exit-region-DE');
       expect(
@@ -291,7 +294,23 @@ void main() {
       );
       expect(_key('region-confirm'), findsNothing);
       await open();
+      expect(_tile(tester, 'exit-auto').selected, isFalse);
+      expect(_tile(tester, 'exit-region-DE').selected, isTrue);
+      await _tap(tester, 'exit-auto');
+      final region = app.activeProfile.exitRegion!;
+      expect(region.enabled, isTrue);
+      expect(region.country, isEmpty);
+      expect(region.helperSource, isNull);
+      expect(region.custom?.source, ChainSource.tor);
+      expect(region.custom?.enabled, isTrue);
+      expect(region.custom?.torCountry, isNull);
+      expect(region.direct, isFalse);
+      expect(app.activeProfile.chainEnabled, isFalse);
+      await open();
+      expect(_tile(tester, 'exit-auto').selected, isTrue);
+      expect(_tile(tester, 'exit-region-US').selected, isFalse);
       await _tap(tester, 'exit-source-vpn_gate');
+      expect(_key('exit-auto'), findsNothing);
       expect(_key('exit-region-DE'), findsNothing);
       await _tap(tester, 'exit-region-KR');
       expect(

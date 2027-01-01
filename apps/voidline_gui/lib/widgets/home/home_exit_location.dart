@@ -101,7 +101,7 @@ class ExitLocationView {
 
     if (snapshot.isConnected) {
       final measured = measuredCountry(s, snapshot.exit);
-      final regional = mode == ExitMode.smart || mode == ExitMode.manual;
+      final regional = interactive && profile.regionEnabled;
       // The session starts before Cloudflare has named its country. Until then
       // the row names the one this session was opened for.
       final reported =
@@ -180,7 +180,7 @@ class ExitLocationView {
         showFlag: true,
         mode: mode,
       ),
-      ExitMode.manual => ExitLocationView(
+      ExitMode.manual || ExitMode.torAutomatic => ExitLocationView(
         interactive: true,
         connected: false,
         saved: true,

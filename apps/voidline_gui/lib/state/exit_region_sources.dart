@@ -45,6 +45,9 @@ class ExitRegionSources extends ChangeNotifier {
   /// Automatic VPN Gate candidates per country.
   Map<String, int> get gateCountries => _gate;
   Map<String, int> get protonCountries => _proton;
+  Map<String, int> get torCountries => {
+    if (_torEnabled) for (final code in kTorExitCountries) code: 1,
+  };
 
   bool get _torEnabled => app.engineCapabilities?.chainTor == true;
   bool get ready => _gate.isNotEmpty || _proton.isNotEmpty || _torEnabled;
@@ -84,9 +87,6 @@ class ExitRegionSources extends ChangeNotifier {
 
   /// Countries with at least one eligible server, most servers first, then
   /// by local name. [query] matches the local or English name or the code.
-  List<String> rankedCountries(AppStrings strings, {String query = ''}) =>
-      rankCountries(strings, totals(), query: query);
-
   static List<String> rankCountries(
     AppStrings strings,
     Map<String, int> counts, {

@@ -3,11 +3,12 @@ import 'package:flutter/foundation.dart';
 import '../models/app_models.dart';
 
 /// Where the saved settings send traffic. Exactly one is in effect.
-enum ExitMode { automatic, smart, manual, chain }
+enum ExitMode { automatic, smart, torAutomatic, manual, chain }
 
 ExitMode exitMode(VoidlineProfile profile) {
   final region = profile.exitRegion;
   if (region != null && region.enabled) {
+    if (region.isTorAutomatic) return ExitMode.torAutomatic;
     return region.automatic ? ExitMode.smart : ExitMode.manual;
   }
   return profile.chainEnabled ? ExitMode.chain : ExitMode.automatic;
