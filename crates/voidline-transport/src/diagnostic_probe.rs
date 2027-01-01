@@ -13,6 +13,7 @@ use crate::{
 };
 
 pub const PROBE_IO_TIMEOUT: Duration = Duration::from_millis(3_800);
+pub const SUBSCRIPTION_PROBE_TIMEOUT: Duration = Duration::from_millis(3_500);
 
 /// Allowlisted results only, never remote errors or identifying data.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -208,8 +209,7 @@ impl ResolvedH3ProbeEndpoints {
 /// catalogue probes must filter the same DNS conflicts as a live dial.
 pub async fn resolve_subscription_probe_domain(
     profile: &Profile,
-    host: &str,
-    port: u16,
+    (host, port): (&str, u16),
     protector: &dyn SocketProtector,
     cancellation: &CancellationToken,
     generation: Option<u64>,
@@ -269,8 +269,7 @@ pub async fn h3_probe_endpoints_resolved(
             SubscriptionEndpointHost::Domain(host) => {
                 resolve_subscription_probe_domain(
                     profile,
-                    host,
-                    sub_ep.effective_port(profile.endpoint.port),
+                    (host, sub_ep.effective_port(profile.endpoint.port)),
                     protector.as_ref(),
                     &cancellation,
                     generation,
@@ -655,7 +654,6 @@ pub async fn probe_subscription_endpoint(
     identity: &MasqueTlsIdentity,
     protector: Arc<dyn SocketProtector>,
     cancellation: CancellationToken,
-    io_timeout: Duration,
 ) -> SubscriptionProbeOutcome {
     if cancellation.is_cancelled() {
         return SubscriptionProbeOutcome::Cancelled;
@@ -666,12 +664,11 @@ pub async fn probe_subscription_endpoint(
         SubscriptionEndpointHost::Domain(host) => {
             match resolve_subscription_probe_domain(
                 profile,
-                host,
-                endpoint.effective_port(profile.endpoint.port),
+                (host, endpoint.effective_port(profile.endpoint.port)),
                 protector.as_ref(),
                 &cancellation,
                 generation,
-                io_timeout,
+                SUBSCRIPTION_PROBE_TIMEOUT,
             )
             .await
             {
@@ -686,7 +683,7 @@ pub async fn probe_subscription_endpoint(
     };
     let outcome = probe_subscription_candidates(
         &candidates,
-        io_timeout.saturating_sub(started.elapsed()),
+        SUBSCRIPTION_PROBE_TIMEOUT.saturating_sub(started.elapsed()),
         |target, budget| {
             probe_resolved_subscription_target_at(
                 target,
@@ -1198,7 +1195,6 @@ mod tests {
                     &identity_fixture(),
                     platform.clone(),
                     CancellationToken::new(),
-                    Duration::from_secs(1),
                 )
                 .await;
                 assert_eq!(result, expected);

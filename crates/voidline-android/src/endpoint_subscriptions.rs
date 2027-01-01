@@ -33,7 +33,6 @@ use voidline_transport::{
 const FETCH_TOTAL_TIMEOUT: Duration = Duration::from_secs(15);
 const MAX_FETCH_REDIRECTS: usize = 3;
 const PROBE_CONCURRENCY: usize = 4;
-const PROBE_TARGET_TIMEOUT: Duration = Duration::from_millis(3500);
 pub(crate) const MAX_REQUEST_BYTES: usize = 256 * 1024;
 
 #[derive(Clone)]
@@ -1315,7 +1314,6 @@ pub(crate) fn command(
                                         &identity,
                                         protector,
                                         child_cancel.clone(),
-                                        PROBE_TARGET_TIMEOUT,
                                     ) => out,
                                 };
                                 probe_outcome_to_result(ep.id, outcome)

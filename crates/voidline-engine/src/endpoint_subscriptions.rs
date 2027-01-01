@@ -35,8 +35,9 @@ use voidline_core::{
 use voidline_ipc::v1;
 use voidline_transport::{
     MasqueTlsIdentity, NoopSocketProtector, ProbeLeaseTarget, ProbeTransportProtocol,
-    SocketProtector, SubscriptionProbeOutcome, probe_resolved_subscription_target,
-    probe_subscription_endpoint, resolve_subscription_probe_domain,
+    SUBSCRIPTION_PROBE_TIMEOUT, SocketProtector, SubscriptionProbeOutcome,
+    probe_resolved_subscription_target, probe_subscription_endpoint,
+    resolve_subscription_probe_domain,
 };
 
 use crate::{ControlService, ControlServiceError, ControlServiceState};
@@ -44,7 +45,6 @@ use crate::{ControlService, ControlServiceError, ControlServiceState};
 const FETCH_TOTAL_TIMEOUT: Duration = Duration::from_secs(15);
 const MAX_FETCH_REDIRECTS: usize = 3;
 const PROBE_CONCURRENCY: usize = 4;
-const PROBE_TARGET_TIMEOUT: Duration = Duration::from_millis(3500);
 const MAX_AGENT_PROBE_LEASE_TARGETS: usize = 8;
 const AUTO_REFRESH_POLL_INTERVAL: Duration = Duration::from_secs(60);
 const PROBE_REPLACEMENT_WAIT: Duration = Duration::from_secs(5);
@@ -477,12 +477,11 @@ impl TunDomainProbe<'_> {
         };
         let resolved = resolve_subscription_probe_domain(
             self.profile,
-            host,
-            port,
+            (host, port),
             dns,
             self.cancel,
             Some(generation),
-            PROBE_TARGET_TIMEOUT,
+            SUBSCRIPTION_PROBE_TIMEOUT,
         )
         .await;
         if let Err(reason) = dns
@@ -535,7 +534,7 @@ impl TunDomainProbe<'_> {
                 Arc::clone(self.protector),
                 self.cancel.clone(),
                 generation,
-                PROBE_TARGET_TIMEOUT,
+                SUBSCRIPTION_PROBE_TIMEOUT,
             )
             .await;
             match result {
@@ -2259,7 +2258,7 @@ impl ControlService {
                                         protector,
                                         child_cancel.clone(),
                                         generation,
-                                        PROBE_TARGET_TIMEOUT,
+                                        SUBSCRIPTION_PROBE_TIMEOUT,
                                     ) => out,
                                 };
                                 probe_outcome_to_result(ep.id, outcome)
@@ -2386,7 +2385,6 @@ impl ControlService {
                                 &identity,
                                 protector,
                                 child_cancel.clone(),
-                                PROBE_TARGET_TIMEOUT,
                             ) => out,
                         };
                         probe_outcome_to_result(ep.id, outcome)
