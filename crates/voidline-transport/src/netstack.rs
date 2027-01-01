@@ -978,70 +978,69 @@ impl ManagedTunnelRuntime {
         transport: crate::NetworkQualityTelemetry,
     ) -> Self {
         let (mut runtime, channels) = Self::for_external_packets(path, transport);
+        // A regional retry must wait for the Tor stream's driver to stop.
+        runtime.telemetry.join_on_shutdown = true;
         let ExternalPacketChannels {
             outgoing,
             incoming,
-            health: _,
-            failure: _,
+            health,
+            failure,
             counters: _,
             cancellation,
         } = channels;
         let mut outgoing = outgoing.expect("fresh external packet channels own outgoing");
         let (send, mut receive, driver, _control) = h2.into_parts();
         let driver_abort = driver.abort_handle();
-        let driver_cancel = cancellation.clone();
         runtime.tasks.push(tokio::spawn(async move {
-            let mut wait = Box::pin(driver.wait());
-            tokio::select! {
-                biased;
-                _ = driver_cancel.cancelled() => {
-                    driver_abort.abort();
-                    let _ = wait.await;
-                }
-                _ = &mut wait => {
-                    driver_cancel.cancel();
-                }
-            }
-        }));
-        let send_cancel = cancellation.clone();
-        runtime.tasks.push(tokio::spawn(async move {
-            loop {
-                let packet = tokio::select! {
-                    biased;
-                    _ = send_cancel.cancelled() => break,
-                    packet = outgoing.recv() => match packet {
-                        Some(packet) => packet,
-                        None => break,
-                    },
-                };
-                let bytes = packet.freeze();
-                if crate::h2::validate_ip_packet(&bytes).is_err()
-                    || send
-                        .start_owned_batch(PacketBatch::single(bytes))
+            // END_STREAM can arrive while the H2 connection is still alive.
+            // Either half ending invalidates this helper, including when the
+            // other half is blocked on a queue or a flow-control window.
+            let upload = async {
+                while let Some(packet) = outgoing.recv().await {
+                    let bytes = packet.freeze();
+                    crate::h2::validate_ip_packet(&bytes)?;
+                    let batch = PacketBatch::single(bytes);
+                    timeout(PACKET_SEND_TIMEOUT, send.send_owned_batch(batch))
                         .await
-                        .is_err()
-                {
-                    send_cancel.cancel();
-                    break;
+                        .map_err(|_| TransportError::SendTimeout)??;
                 }
-            }
-        }));
-        let receive_cancel = cancellation.clone();
-        runtime.tasks.push(tokio::spawn(async move {
-            loop {
-                let batch = tokio::select! {
-                    biased;
-                    _ = receive_cancel.cancelled() => break,
-                    batch = receive.receive_batch() => match batch {
-                        Ok(batch) => batch,
-                        Err(_) => break,
-                    },
-                };
-                let bytes = batch.bytes();
-                if incoming.send(batch, bytes).await.is_err() {
-                    break;
+                Err::<(), _>(TransportError::TunnelClosed)
+            };
+            let download = async {
+                loop {
+                    let batch = receive.receive_batch().await?;
+                    let bytes = batch.bytes();
+                    if incoming.send(batch, bytes).await.is_err() {
+                        return Err::<(), _>(TransportError::TunnelClosed);
+                    }
                 }
+            };
+            let mut wait = Box::pin(driver.wait());
+            let (finished, result) = tokio::select! {
+                biased;
+                _ = cancellation.cancelled() => (false, None),
+                result = &mut wait => (true, Some(result)),
+                result = upload => (false, Some(result)),
+                result = download => (false, Some(result)),
+            };
+            if let Some(result) = result {
+                let error = result.err().unwrap_or(TransportError::TunnelClosed);
+                let cause = error.failure(Some(path.transport), Some(path.endpoint_family));
+                let message = cause.code.to_string();
+                health.send_replace(RuntimeHealth::Failed {
+                    last_path: path,
+                    reconnect_count: 0,
+                    message: message.clone(),
+                    failure: cause,
+                });
+                report_failure(&cancellation, &failure, message);
+                cancellation.cancel();
             }
+            if !finished {
+                driver_abort.abort();
+                let _ = wait.await;
+            }
+            send.shutdown().await;
         }));
         runtime
     }

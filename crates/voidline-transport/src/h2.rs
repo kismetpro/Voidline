@@ -207,6 +207,7 @@ impl H2Tunnel {
     pub(crate) async fn shutdown(self) {
         self.driver.abort();
         let _ = self.driver.wait().await;
+        self.send.shutdown().await;
     }
 
     pub(crate) fn is_alive(&self) -> bool {
@@ -256,7 +257,7 @@ struct H2Rejection {
 
 pub struct H2SendHalf {
     sender: Option<mpsc::Sender<H2Outgoing>>,
-    _writer: AbortOnDropHandle<Result<(), TransportError>>,
+    writer: AbortOnDropHandle<Result<(), TransportError>>,
     liveness_failed: Arc<AtomicBool>,
 }
 
@@ -368,6 +369,11 @@ impl H2SendHalf {
 
     pub fn close(&mut self) {
         self.sender.take();
+    }
+
+    pub(crate) async fn shutdown(self) {
+        self.writer.abort();
+        let _ = self.writer.await;
     }
 }
 
@@ -1101,7 +1107,7 @@ fn h2_tunnel_from_streams(
     H2Tunnel {
         send: H2SendHalf {
             sender: Some(outgoing_tx),
-            _writer: writer,
+            writer,
             liveness_failed: connection.liveness_failed.clone(),
         },
         receive: H2ReceiveHalf {
@@ -2306,7 +2312,7 @@ mod tests {
         let held = sender.clone().reserve_owned().await.unwrap();
         let send = H2SendHalf {
             sender: Some(sender),
-            _writer: AbortOnDropHandle::new(tokio::spawn(std::future::pending())),
+            writer: AbortOnDropHandle::new(tokio::spawn(std::future::pending())),
             liveness_failed: Arc::new(AtomicBool::new(false)),
         };
         let allowed = Arc::new(AtomicBool::new(true));
@@ -2592,6 +2598,68 @@ mod tests {
             _client_driver: driver,
             _server: server,
             server_paused,
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn tor_helper_retires_the_driver_on_end_stream_stall_or_cancellation() {
+        use TransportFailureCode::{H2StreamClosed, PacketSendTimeout};
+
+        for expected in [Some(H2StreamClosed), Some(PacketSendTimeout), None] {
+            let mut peer = connect_h2_loopback().await;
+            let driver = peer._client_driver.abort_handle();
+            let tunnel = H2Tunnel {
+                send: peer.send,
+                receive: peer.receive,
+                driver: peer._client_driver,
+                control: peer.control,
+                flow_control: H2FlowControlConfig::default(),
+                ping_supported: true,
+                quality: peer.quality.clone(),
+                attempt: None,
+            };
+            let path = crate::RuntimePath {
+                transport: Transport::Http2,
+                endpoint_family: AddressFamily::Ipv4,
+                ipv4_available: true,
+                ipv6_available: false,
+            };
+            let mut runtime =
+                crate::ManagedTunnelRuntime::from_h2_tunnel(tunnel, path, peer.quality);
+            if expected == Some(H2StreamClosed) {
+                peer.peer_send.send_data(Bytes::new(), true).unwrap();
+            } else {
+                let sender = runtime.packet_sender().unwrap();
+                for _ in 0..3 {
+                    sender
+                        .send_owned_packet(sized_ipv4_packet(32_768))
+                        .await
+                        .unwrap();
+                }
+                // Withhold WINDOW_UPDATE while the H2 driver still answers pings.
+                hold_peer_receive_capacity(&mut peer.peer_recv, 65_535).await;
+            }
+            if let Some(code) = expected {
+                let closed = timeout(
+                    PACKET_SEND_TIMEOUT + Duration::from_secs(1),
+                    runtime.receive_packet(),
+                )
+                .await
+                .unwrap();
+                assert!(matches!(closed, Err(TransportError::TunnelClosed)));
+                let crate::RuntimeHealth::Failed { failure, .. } = runtime.health() else {
+                    panic!("a retired helper cannot accept another relay");
+                };
+                assert_eq!(failure.code, code);
+                assert_eq!(runtime.failure(), Some(code.to_string()));
+            }
+            timeout(Duration::from_secs(1), runtime.shutdown())
+                .await
+                .unwrap();
+            assert!(driver.is_finished());
+            if expected.is_none() {
+                assert!(runtime.failure().is_none());
+            }
         }
     }
 
