@@ -30,9 +30,9 @@ PHASES = ("before", "active", "retained", "after")
 CONTROL = ("before", "after")
 TUNNEL_HOST = r"[a-z0-9]+(?:-[a-z0-9]+)*\.trycloudflare\.com"
 RELEASE = (
-    "https://github.com/cloudflare/cloudflared/releases/download/2026.11.0/cloudflared-linux-amd64"
+    "https://github.com/cloudflare/cloudflared/releases/download/2026.12.2/cloudflared-linux-amd64"
 )
-SHA256 = "51f7c68b57ed7269164075d7e789efce5b59355982f06392deeb037d982a51fd"
+SHA256 = "758796d8fdea3c095a6899865e50a7a80b99d12d63a6e0e881ac14dcb1da51c2"
 
 
 def write_json(path: Path, data: dict) -> None:
