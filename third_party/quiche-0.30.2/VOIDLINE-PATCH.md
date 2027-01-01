@@ -20,8 +20,11 @@ public example/test fixtures are retained. See [COPYING](COPYING) (BSD-2-Clause)
   patch also changes the shared path/recovery outcome and adds
   `src/path_pto_tests.rs`; the upstream BBRv2, Reno and CUBIC algorithm files
   remain unchanged relative to 0.30.2.
-- The root `[patch.crates-io]` selects this directory. Both lockfiles retain
-  Boring 4.22.0. The independent test lock updates `qlog` to 0.18.3.
+- The root `[patch.crates-io]` selects this directory. The normalized manifest
+  pins `boring` and `boring-sys` to 4.22.0 so refreshing the independent test
+  lock cannot switch to a different TLS API. Upgrade both pins with the
+  transport and the workspace's Android build patch. The standalone tests
+  use the registry build of this version and `qlog` 0.18.3.
   The vendored crate is excluded from workspace formatting and membership to
   preserve upstream source formatting.
 - The normalized manifest requires `libc >=0.2.191,<0.3`, retaining the existing

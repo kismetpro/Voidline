@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -170,6 +171,22 @@ class CloudTaskTests(unittest.TestCase):
 
 
 class CloudWorkflowTests(unittest.TestCase):
+    def test_quiche_refresh_tracks_the_transport_boring_pins(self):
+        def manifest(path):
+            return tomllib.loads((ROOT / path).read_text(encoding="utf-8"))
+
+        workspace = manifest("Cargo.toml")
+        transport = manifest("crates/voidline-transport/Cargo.toml")
+        patches = workspace["patch"]["crates-io"]
+        quiche = manifest(Path(patches["quiche"]["path"]) / "Cargo.toml")
+        native = manifest(Path(patches["boring-sys"]["path"]) / "Cargo.toml")
+        version = "=" + native["package"]["version"]
+        self.assertEqual(transport["dependencies"]["boring-sys"], version)
+        for name in ("boring", "tokio-boring"):
+            self.assertEqual(workspace["workspace"]["dependencies"][name], version)
+        for name in ("boring", "boring-sys"):
+            self.assertEqual(quiche["dependencies"][name]["version"], version)
+
     def test_history_scan_is_manual_and_keeps_findings_on_the_runner(self):
         workflow = (WORKFLOWS / "dev.yml").read_text()
         job = workflow.split("\n  scan-history:\n", 1)[1].split("\n  policy:", 1)[0]

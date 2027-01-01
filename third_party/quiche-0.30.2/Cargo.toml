@@ -115,11 +115,12 @@ name = "server"
 path = "examples/server.rs"
 
 [dependencies.boring]
-version = ">=4.19, <6"
+# Keep the standalone tests on the transport's reviewed BoringSSL API.
+version = "=4.22.0"
 optional = true
 
 [dependencies.boring-sys]
-version = ">=4.19, <6"
+version = "=4.22.0"
 optional = true
 
 [dependencies.bytes]
