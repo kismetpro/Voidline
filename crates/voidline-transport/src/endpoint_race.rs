@@ -14,6 +14,69 @@ use crate::recovery_policy::RecoveryDecision;
 
 pub(crate) const FAMILY_DELAY: Duration = Duration::from_millis(250);
 
+/// The dial owns this marker across cancellation of the publication future.
+/// A shared regional batch lives until every helper in that round has exited.
+#[derive(Default)]
+pub(crate) enum CandidateGrant {
+    #[default]
+    None,
+    Hostname(String, u64),
+    Preset(&'static str, u64),
+}
+
+impl CandidateGrant {
+    async fn update(
+        &self,
+        protector: &dyn crate::SocketProtector,
+        candidates: &[SocketAddr],
+    ) -> Result<(), TransportError> {
+        match self {
+            Self::None => Ok(()),
+            Self::Hostname(host, generation) => {
+                protector
+                    .authorize_endpoint_hostname_candidates(host, candidates, *generation)
+                    .await
+            }
+            Self::Preset(host, generation) => {
+                protector
+                    .authorize_endpoint_preset_candidates(host, candidates, *generation)
+                    .await
+            }
+        }
+        .map_err(crate::endpoint_preset::protection_error)
+    }
+
+    pub(crate) async fn publish(
+        &mut self,
+        protector: &dyn crate::SocketProtector,
+        candidates: &[SocketAddr],
+    ) -> Result<(), TransportError> {
+        let result = self.update(protector, candidates).await;
+        if matches!(result, Err(TransportError::UnderlyingNetworkChanged)) || candidates.is_empty() {
+            *self = Self::None;
+        }
+        result
+    }
+
+    pub(crate) async fn revoke(
+        self,
+        protector: &dyn crate::SocketProtector,
+    ) -> Result<(), TransportError> {
+        self.update(protector, &[]).await
+    }
+
+    pub(crate) async fn finish_failure(
+        self,
+        protector: &dyn crate::SocketProtector,
+        error: TransportError,
+    ) -> TransportError {
+        match self.revoke(protector).await {
+            Err(cleanup) if recovery_priority(&cleanup) > recovery_priority(&error) => cleanup,
+            _ => error,
+        }
+    }
+}
+
 mod automatic;
 pub(crate) use automatic::{RaceScope, race_automatic};
 

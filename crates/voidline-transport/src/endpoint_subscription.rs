@@ -20,7 +20,7 @@ use voidline_core::endpoint_subscriptions::{
 use voidline_core::{IpPolicy, Profile};
 
 use crate::endpoint_preset::{finish_resolution, protection_error};
-use crate::endpoint_race::{CandidateFailures, RaceConnection, finish_generation};
+use crate::endpoint_race::{CandidateFailures, CandidateGrant, RaceConnection, finish_generation};
 use crate::h2::TransportError;
 use crate::recovery_policy::RecoveryDecision;
 use crate::socket::SocketProtector;
@@ -163,6 +163,7 @@ pub(crate) async fn resolve_domain(
     port: u16,
     protector: &Arc<dyn SocketProtector>,
     expected: Option<u64>,
+    grant: &mut CandidateGrant,
 ) -> Result<Vec<SocketAddr>, TransportError> {
     let canonical = canonical_public_domain(host).ok_or(TransportError::InvalidIdentity)?;
     if port == 0 {
@@ -199,10 +200,8 @@ pub(crate) async fn resolve_domain(
         ));
     }
 
-    protector
-        .authorize_endpoint_hostname_candidates(&canonical, &candidates, generation)
-        .await
-        .map_err(protection_error)?;
+    *grant = CandidateGrant::Hostname(canonical, generation);
+    grant.publish(protector.as_ref(), &candidates).await?;
 
     if protector.network_generation() != expected {
         return Err(TransportError::UnderlyingNetworkChanged);
@@ -235,24 +234,23 @@ where
         // grant, never the replacement network's candidates.
         let expected = protector.network_generation();
         let generation = expected.unwrap_or_default();
+        let mut grant = CandidateGrant::None;
         let resolution = tokio::select! {
             biased;
-            _ = cancellation.cancelled() => {
-                let _ = protector
-                    .authorize_endpoint_hostname_candidates(&canonical, &[], generation)
-                    .await;
-                return Err(TransportError::TunnelClosed);
-            }
-            result = resolve_domain(profile, &canonical, port, protector, expected) => result,
+            _ = cancellation.cancelled() => Err(TransportError::TunnelClosed),
+            result = resolve_domain(profile, &canonical, port, protector, expected, &mut grant) => result,
         };
         let candidates = match resolution {
             Ok(candidates) => candidates,
-            Err(TransportError::UnderlyingNetworkChanged)
-                if protector.network_generation() != expected =>
-            {
-                continue;
+            Err(error) => {
+                let error = grant.finish_failure(protector.as_ref(), error).await;
+                if matches!(error, TransportError::UnderlyingNetworkChanged)
+                    && protector.network_generation() != expected
+                {
+                    continue;
+                }
+                return Err(error);
             }
-            Err(error) => return Err(error),
         };
         let result = async {
             let mut failures = CandidateFailures::default();
@@ -286,9 +284,7 @@ where
             Ok(connection) => return Ok(connection),
             Err(error) => error,
         };
-        let _ = protector
-            .authorize_endpoint_hostname_candidates(&canonical, &[], generation)
-            .await;
+        let error = grant.finish_failure(protector.as_ref(), error).await;
         if cancellation.is_cancelled()
             && RecoveryDecision::for_failure(&error.failure(None, None)) != RecoveryDecision::Stop
         {
@@ -661,9 +657,17 @@ mod tests {
             ..host_fixture()
         });
         let protector: Arc<dyn SocketProtector> = platform.clone();
-        let resolved = resolve_domain(&profile, "edge.example.com", 443, &protector, Some(1))
-            .await
-            .unwrap();
+        let mut grant = CandidateGrant::None;
+        let resolved = resolve_domain(
+            &profile,
+            "edge.example.com",
+            443,
+            &protector,
+            Some(1),
+            &mut grant,
+        )
+        .await
+        .unwrap();
         assert_eq!(resolved, addresses[16..32]);
         let grants = platform.authorizations.lock().unwrap();
         assert_eq!(grants[1].1, resolved);
@@ -684,9 +688,17 @@ mod tests {
             dns_servers: vec!["162.159.36.1".parse().unwrap()],
             ..Profile::default()
         };
-        let resolved = resolve_domain(&profile, "edge.example.com", 2408, &protector, Some(1))
-            .await
-            .unwrap();
+        let mut grant = CandidateGrant::None;
+        let resolved = resolve_domain(
+            &profile,
+            "edge.example.com",
+            2408,
+            &protector,
+            Some(1),
+            &mut grant,
+        )
+        .await
+        .unwrap();
         assert_eq!(
             resolved,
             vec!["162.159.193.10:2408".parse::<SocketAddr>().unwrap()]

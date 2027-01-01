@@ -685,10 +685,16 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn both_tor_modes_use_the_resolved_subscription_on_the_warm_session() {
         use std::net::SocketAddr;
-        use std::sync::atomic::{AtomicUsize, Ordering};
+        use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
         use voidline_core::endpoint_subscriptions::parse_subscription_body;
 
-        struct Resolver(AtomicUsize);
+        #[derive(Default)]
+        struct Resolver {
+            queries: AtomicUsize,
+            authorized: AtomicBool,
+            interrupt: Mutex<Option<CancellationToken>>,
+            deny_revoke: AtomicBool,
+        }
         #[async_trait::async_trait]
         impl SocketProtector for Resolver {
             fn protect(&self, _: crate::SocketHandle) -> Result<(), String> {
@@ -702,13 +708,33 @@ mod tests {
                 _: u64,
             ) -> Result<Vec<SocketAddr>, String> {
                 assert_eq!((host, port), ("edge.example.com", 2408));
-                self.0.fetch_add(1, Ordering::Relaxed);
+                self.queries.fetch_add(1, Ordering::Relaxed);
                 Ok(vec!["162.159.193.10:2408".parse().unwrap()])
+            }
+            async fn authorize_endpoint_hostname_candidates(
+                &self,
+                host: &str,
+                candidates: &[SocketAddr],
+                _: u64,
+            ) -> Result<(), String> {
+                assert_eq!(host, "edge.example.com");
+                let active = !candidates.is_empty();
+                if self.authorized.swap(active, Ordering::Relaxed)
+                    && self.deny_revoke.load(Ordering::Relaxed)
+                {
+                    return Err("fixture denial".into());
+                }
+                let interrupt = self.interrupt.lock().unwrap().clone();
+                if active && let Some(token) = interrupt {
+                    token.cancel();
+                    std::future::pending::<()>().await;
+                }
+                Ok(())
             }
         }
 
         let cache = tempfile::tempdir().unwrap();
-        let protector = Arc::new(Resolver(AtomicUsize::new(0)));
+        let protector = Arc::new(Resolver::default());
         let warmup = Arc::new(TorWarmup::default());
         let lifetime = CancellationToken::new();
         let (streams, mut opened) = tokio::sync::mpsc::unbounded_channel();
@@ -757,6 +783,7 @@ mod tests {
             let dial = super::super::connect(&profile, &tls, protector.clone(), &telemetry);
             let observe = async {
                 let stream = opened.recv().await.unwrap();
+                assert!(protector.authorized.load(Ordering::Relaxed));
                 assert!(stream.starts_with("162.159.193.10:2408 "));
                 assert!(stream.contains("JP"));
                 // A strict-country circuit can take 90 seconds. The manual
@@ -772,9 +799,23 @@ mod tests {
             .await
             .unwrap();
             assert!(result.is_err());
+            assert!(!protector.authorized.load(Ordering::Relaxed));
+            // Interrupt the next round while its batch is being published.
+            let telemetry = ConnectionTelemetry::default();
+            *protector.interrupt.lock().unwrap() = Some(telemetry.startup_cancellation());
+            protector.deny_revoke.store(smart, Ordering::Relaxed);
+            let result = super::super::connect(&profile, &tls, protector.clone(), &telemetry).await;
+            assert!(matches!(
+                (smart, result),
+                (false, Err(TransportError::TunnelClosed))
+                    | (true, Err(TransportError::ExitRegion(RegionError::Cleanup)))
+            ));
+            assert!(!protector.authorized.load(Ordering::Relaxed));
+            *protector.interrupt.lock().unwrap() = None;
+            assert!(opened.try_recv().is_err());
             assert!(!lifetime.is_cancelled());
         }
-        assert_eq!(protector.0.load(Ordering::Relaxed), 2);
+        assert_eq!(protector.queries.load(Ordering::Relaxed), 4);
         warmup.stop().await;
     }
 

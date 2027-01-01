@@ -7,7 +7,7 @@ use voidline_core::{
     EndpointPresetTier, IdentityProvider, IpPolicy, Profile, Transport, TransportPolicy,
 };
 
-use crate::endpoint_race::{RaceConnection, finish_generation};
+use crate::endpoint_race::{CandidateGrant, RaceConnection, finish_generation};
 use crate::h2::{MasqueTlsIdentity, TransportError};
 use crate::socket::SocketProtector;
 
@@ -51,7 +51,6 @@ pub(crate) fn canonical_candidates(mut addresses: Vec<SocketAddr>, port: u16) ->
 pub(crate) struct ResolvedPreset {
     pub(crate) candidates: Vec<SocketAddr>,
     pub(crate) generation: u64,
-    host: &'static str,
 }
 
 pub(crate) fn protection_error(reason: String) -> TransportError {
@@ -96,6 +95,7 @@ pub(crate) async fn resolve(
     profile: &Profile,
     identity: &MasqueTlsIdentity,
     protector: &Arc<dyn SocketProtector>,
+    grant: &mut CandidateGrant,
 ) -> Result<ResolvedPreset, TransportError> {
     let region = profile
         .endpoint
@@ -139,10 +139,8 @@ pub(crate) async fn resolve(
         )?,
         profile.endpoint.port,
     );
-    protector
-        .authorize_endpoint_preset_candidates(host, &candidates, generation)
-        .await
-        .map_err(protection_error)?;
+    *grant = CandidateGrant::Preset(host, generation);
+    grant.publish(protector.as_ref(), &candidates).await?;
     if protector.network_generation() != expected {
         return Err(TransportError::UnderlyingNetworkChanged);
     }
@@ -154,7 +152,6 @@ pub(crate) async fn resolve(
     Ok(ResolvedPreset {
         candidates,
         generation,
-        host,
     })
 }
 
@@ -210,11 +207,12 @@ where
     Fut: std::future::Future<Output = Result<T, TransportError>>,
 {
     let expected = protector.network_generation();
+    let mut grant = CandidateGrant::None;
     let resolved = tokio::select! {
         biased;
-        _ = telemetry.startup_cancelled() => return Err(TransportError::TunnelClosed),
-        _ = cancellation.cancelled() => return Err(TransportError::UnderlyingNetworkChanged),
-        result = resolve(profile, identity, protector) => result,
+        _ = telemetry.startup_cancelled() => Err(TransportError::TunnelClosed),
+        _ = cancellation.cancelled() => Err(TransportError::UnderlyingNetworkChanged),
+        result = resolve(profile, identity, protector, &mut grant) => result,
     };
     let interrupted = || {
         if telemetry.startup_is_cancelled() {
@@ -233,28 +231,23 @@ where
         }
         Ok(connection)
     };
-    let (error, grant) = match resolved {
-        Ok(resolved) => {
-            interrupted()?;
-            let result = attempt(resolved.candidates, resolved.generation).await;
-            let error = match finish(result).await {
-                Ok(connection) => return Ok(connection),
-                Err(error) => error,
-            };
-            (error, Some((resolved.host, resolved.generation)))
-        }
-        Err(error) => (error, None),
+    let error = match resolved {
+        Ok(resolved) => match interrupted() {
+            Ok(()) => {
+                let result = attempt(resolved.candidates, resolved.generation).await;
+                match finish(result).await {
+                    Ok(connection) => return Ok(connection),
+                    Err(error) => error,
+                }
+            }
+            Err(error) => error,
+        },
+        Err(error) => error,
     };
+    // Retire the IPv6 batch before fallback, pin refresh or cancellation.
+    let error = grant.finish_failure(protector.as_ref(), error).await;
     if !may_fallback(profile, &error) {
         return Err(error);
-    }
-    if let Some((host, generation)) = grant {
-        // The IPv4 fallback is authorized separately. Withdraw the
-        // exhausted AAAA batch before admitting a different family.
-        protector
-            .authorize_endpoint_preset_candidates(host, &[], generation)
-            .await
-            .map_err(protection_error)?;
     }
     interrupted()?;
     telemetry.increment_fallback();

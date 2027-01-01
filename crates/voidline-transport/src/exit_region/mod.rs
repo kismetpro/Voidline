@@ -16,7 +16,7 @@ mod tests;
 use relay::Helper;
 pub(crate) use relay::Relay;
 
-use crate::endpoint_race::RaceConnection;
+use crate::endpoint_race::{CandidateGrant, RaceConnection};
 use crate::geo_direct::GeoDirectPolicy;
 use crate::tunnel::MasqueTunnel;
 use crate::{
@@ -398,7 +398,9 @@ pub(crate) fn connect<'a>(
 ) -> std::pin::Pin<Box<dyn std::future::Future<Output = DialResult> + Send + 'a>> {
     Box::pin(async move {
         let generation = protector.network_generation();
-        let result = connect_round(profile, identity, protector.clone(), telemetry).await;
+        let mut grant = CandidateGrant::None;
+        let result =
+            connect_round(profile, identity, protector.clone(), telemetry, &mut grant).await;
         // A helper can report a pin mismatch while the old network is being
         // retired. Only a current round may request a refresh or consume the
         // one retry. Authentication, protection and cleanup errors still stop.
@@ -412,6 +414,13 @@ pub(crate) fn connect<'a>(
                 Ok(admitted.connection)
             }
             Err(error) => {
+                // Only the round owns this batch. All helpers have stopped, so
+                // a failed dial can safely revoke it before any pin refresh.
+                let error = match grant.revoke(protector.as_ref()).await {
+                    Ok(()) => error,
+                    Err(TransportError::UnderlyingNetworkChanged) => race::on_network_change(error),
+                    Err(_) => RegionError::Cleanup.into(),
+                };
                 telemetry.set_helper_country(None);
                 telemetry.finish_region_round(None);
                 Err(error)
@@ -425,6 +434,7 @@ async fn connect_round(
     identity: &MasqueTlsIdentity,
     protector: Arc<dyn SocketProtector>,
     telemetry: &ConnectionTelemetry,
+    grant: &mut CandidateGrant,
 ) -> Admission {
     {
         telemetry.set_helper_country(None);
@@ -445,7 +455,7 @@ async fn connect_round(
         }
         if settings.automatic() {
             return Box::pin(smart::connect(
-                profile, identity, protector, telemetry, intent,
+                profile, identity, protector, telemetry, intent, grant,
             ))
             .await;
         }
@@ -486,7 +496,7 @@ async fn connect_round(
                 _ = crate::netstack::wait_for_network_change(&protector, generation) => {
                     return Err(TransportError::UnderlyingNetworkChanged);
                 }
-                endpoints = smart::resolve(profile, identity, &protector) => endpoints?,
+                endpoints = smart::resolve(profile, identity, &protector, grant) => endpoints?,
             };
         }
         let mut last = RegionError::HelperUnavailable;

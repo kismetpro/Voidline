@@ -46,6 +46,7 @@ pub(super) async fn connect(
     protector: Arc<dyn SocketProtector>,
     telemetry: &ConnectionTelemetry,
     intent: &RegionSelection,
+    grant: &mut CandidateGrant,
 ) -> Admission {
     let RegionSelection {
         settings,
@@ -146,7 +147,7 @@ pub(super) async fn connect(
         biased;
         error = &mut interrupt => return Err(error),
         _ = tokio::time::sleep_until(round.expires) => return Err(RegionError::Timeout.into()),
-        endpoints = resolve(profile, identity, &protector) => endpoints?,
+        endpoints = resolve(profile, identity, &protector, grant) => endpoints?,
     };
     if protector.network_generation() != generation {
         return Err(TransportError::UnderlyingNetworkChanged);
@@ -266,6 +267,7 @@ pub(super) async fn resolve(
     profile: &Profile,
     identity: &MasqueTlsIdentity,
     protector: &Arc<dyn SocketProtector>,
+    grant: &mut CandidateGrant,
 ) -> Result<Option<Arc<Endpoints>>, TransportError> {
     if profile.endpoint.subscription_id.is_some() {
         if let Some(sub) = &profile.subscription_endpoint
@@ -279,6 +281,7 @@ pub(super) async fn resolve(
                 sub.effective_port(profile.endpoint.port),
                 protector,
                 generation,
+                grant,
             )
             .await?;
             return Ok(Some(Arc::new(Endpoints {
@@ -290,7 +293,7 @@ pub(super) async fn resolve(
     } else if profile.endpoint.preset_region.is_some() {
         let generation = protector.network_generation().unwrap_or_default();
         let (candidates, fallback) =
-            match crate::endpoint_preset::resolve(profile, identity, protector).await {
+            match crate::endpoint_preset::resolve(profile, identity, protector, grant).await {
                 Ok(resolved) => (
                     resolved.candidates,
                     (profile.ip_policy == IpPolicy::PreferIpv6)

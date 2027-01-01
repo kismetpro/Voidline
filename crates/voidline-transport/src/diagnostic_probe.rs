@@ -293,14 +293,23 @@ pub async fn h3_probe_endpoints_resolved(
             generation,
         });
     }
+    let mut grant = crate::endpoint_race::CandidateGrant::None;
     let resolution = tokio::select! {
         biased;
-        _ = cancellation.cancelled() => return Err(NetworkProbeResult::Cancelled),
-        result = crate::endpoint_preset::resolve(profile, identity, &protector) => result,
+        _ = cancellation.cancelled() => {
+            let _ = grant.revoke(protector.as_ref()).await;
+            return Err(NetworkProbeResult::Cancelled);
+        }
+        result = crate::endpoint_preset::resolve(profile, identity, &protector, &mut grant) => result,
     };
     if protector.network_generation() != generation {
+        let _ = grant.revoke(protector.as_ref()).await;
         return Err(NetworkProbeResult::NetworkChanged);
     }
+    let resolution = match resolution {
+        Err(error) => Err(grant.finish_failure(protector.as_ref(), error).await),
+        ok => ok,
+    };
     let mut endpoints = match resolution {
         Ok(resolved) => resolved.candidates.into_iter().take(1).collect::<Vec<_>>(),
         Err(error) if crate::endpoint_preset::may_fallback(profile, &error) => Vec::new(),

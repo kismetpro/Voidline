@@ -20,6 +20,14 @@ pub(crate) fn terminal(error: &TransportError) -> bool {
     failure_priority(error) != 0
 }
 
+pub(super) fn on_network_change(error: TransportError) -> TransportError {
+    if failure_priority(&error) > failure_priority(&TransportError::UnderlyingNetworkChanged) {
+        error
+    } else {
+        TransportError::UnderlyingNetworkChanged
+    }
+}
+
 // A late sibling may report a rejected pin while a different helper is
 // shutting down. Never start a refresh over a failed cleanup or a denial.
 fn failure_priority(error: &TransportError) -> u8 {
