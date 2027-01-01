@@ -800,6 +800,7 @@ internal class VpnControlClient(
     private var pendingReconfigure: PendingReconfigure? = null
     private var desiredLocaleCatalog: String? = null
     private var torWarmup = false
+    private var torStopPending = false
     private var pendingPerAppRevision: Long? = null
     private var controlServiceInactive = false
 
@@ -1020,7 +1021,7 @@ internal class VpnControlClient(
         flushVpnGate()
         flushProton()
         flushLocale()
-        if (torWarmup) sendTorWarmup()
+        if (torWarmup || torStopPending) sendTorWarmup()
         flushPerApp()
         scheduleJobRefresh()
     }
@@ -1307,7 +1308,10 @@ internal class VpnControlClient(
     }
 
     private fun sendTorWarmup() {
-        endpoint?.send(VoidlineVpnService.MSG_TOR_WARMUP, extras = mapOf("enabled" to torWarmup))
+        // The VPN may still be running while the UI has no endpoint. Replay
+        // an undelivered Stop on the next bind without retaining the service.
+        val sent = endpoint?.send(VoidlineVpnService.MSG_TOR_WARMUP, extras = mapOf("enabled" to torWarmup))
+        torStopPending = !torWarmup && sent != true
     }
 
     fun updateLocale(catalogId: String) {
@@ -2044,6 +2048,7 @@ internal class VpnControlClient(
         }
         eventsWanted = false
         torWarmup = false
+        torStopPending = false
         desiredLocaleCatalog = null
         eventRefreshGeneration++
         scheduler.cancel(eventRefreshToken)

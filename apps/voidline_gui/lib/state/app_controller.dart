@@ -828,6 +828,7 @@ class AppController extends ChangeNotifier {
   bool updateChecksEnabled = true;
   bool torWarmupEnabled = false;
   Record? _torWarmupTarget;
+  bool _torWarmupStopPending = false;
   bool dynamicColorEnabled = true;
   bool startOnBoot = false;
   bool startOnBootBusy = false;
@@ -973,6 +974,7 @@ class AppController extends ChangeNotifier {
       }
       await service.restartMacosEngineAfterCleanup();
       _torWarmupTarget = null;
+      _torWarmupStopPending = false;
       _macosServiceRestartNeeded = false;
     } finally {
       await _subscribeToSnapshotEvents();
@@ -3854,6 +3856,7 @@ class AppController extends ChangeNotifier {
           updateChecksEnabled = true;
           torWarmupEnabled = false;
           _torWarmupTarget = null;
+          _torWarmupStopPending = false;
           dynamicColorEnabled = true;
           hideFromRecents = false;
           hideFromRecentsKnown = true;
@@ -4310,13 +4313,23 @@ class AppController extends ChangeNotifier {
       p.sni,
     );
     if (!force && target == _torWarmupTarget) return;
-    if (!enabled && _torWarmupTarget == null && !force) return;
+    if (!enabled &&
+        _torWarmupTarget == null &&
+        !_torWarmupStopPending &&
+        !force) {
+      return;
+    }
     _torWarmupTarget = target;
+    _torWarmupStopPending = false;
     try {
       await (engine as TorWarmupClient).setTorWarmup(enabled);
     } on Object {
-      // Optional acceleration must not block startup or ordinary VPN use.
-      if (_torWarmupTarget == target) _torWarmupTarget = null;
+      // An unsuccessful Stop still needs to be retried on the next sync.
+      // An untouched default-off setting never needs to start a helper.
+      if (_torWarmupTarget == target) {
+        _torWarmupTarget = null;
+        _torWarmupStopPending = !enabled;
+      }
     }
   }
 

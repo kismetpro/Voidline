@@ -16,6 +16,7 @@ import 'ui_workflow_test.dart' show workflowHost;
 
 class _Engine extends FakeEngineClient implements TorWarmupClient {
   final changes = <bool>[];
+  bool failStop = false;
 
   @override
   Future<EngineCapabilities> getCapabilities() async =>
@@ -27,6 +28,9 @@ class _Engine extends FakeEngineClient implements TorWarmupClient {
   @override
   Future<void> setTorWarmup(bool enabled) async {
     changes.add(enabled);
+    if (!enabled && failStop) {
+      throw const EngineException('ENGINE_UNAVAILABLE', 'fixture');
+    }
   }
 }
 
@@ -80,6 +84,27 @@ void main() {
     expect(next.changes, isNot(contains(true)));
     expect(await reopened.setTorWarmup(true), isTrue);
     expect(next.changes.last, isTrue);
+  });
+
+  test('returning to the window retries an unconfirmed Tor stop', () async {
+    final engine = _Engine();
+    final app = AppController(engine);
+    addTearDown(app.dispose);
+    await app.initialize();
+    await app.setTorWarmup(true);
+    engine.failStop = true;
+    await app.setTorWarmup(false);
+    await Future<void>.delayed(Duration.zero);
+    expect(app.torWarmupEnabled, isFalse);
+    expect(engine.changes, [true, false]);
+    engine.failStop = false;
+    app.setUiVisible(false);
+    app.setUiVisible(true);
+    await Future<void>.delayed(Duration.zero);
+    expect(engine.changes, [true, false, false]);
+    app.setUiVisible(false);
+    app.setUiVisible(true);
+    expect(engine.changes, [true, false, false]);
   });
 
   test('first launch waits for onboarding', () async {
