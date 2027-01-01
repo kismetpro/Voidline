@@ -476,8 +476,8 @@ jobs:
           apk=build/app/outputs/flutter-apk/app-debug.apk
           unzip -Z1 "$apk" | grep -Fx "lib/$VOIDLINE_ANDROID_ABI/libvoidline_android.so"
           sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?}}"
-          "$sdk/build-tools/36.0.0/apksigner" verify "$apk"
-          "$sdk/build-tools/36.0.0/aapt2" dump badging "$apk" > "$RUNNER_TEMP/apk-info"
+          "$sdk/build-tools/37.0.0/apksigner" verify "$apk"
+          "$sdk/build-tools/37.0.0/aapt2" dump badging "$apk" > "$RUNNER_TEMP/apk-info"
           grep -F "package: name='$VOIDLINE_ANDROID_APPLICATION_ID'" "$RUNNER_TEMP/apk-info"
       - name: Upload debug APK
         if: env.ANDROID_TASK != 'host'

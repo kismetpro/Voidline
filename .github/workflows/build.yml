@@ -525,7 +525,7 @@ jobs:
           set -euo pipefail
           android_sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
           test -n "$android_sdk"
-          apksigner="$android_sdk/build-tools/36.0.0/apksigner"
+          apksigner="$android_sdk/build-tools/37.0.0/apksigner"
           test -x "$apksigner"
           source_dir=apps/voidline_gui/build/app/outputs/flutter-apk
           base_version_code="$(sed -nE 's/^version: [^+]+\+([0-9]+)\r?$/\1/p' apps/voidline_gui/pubspec.yaml)"
@@ -550,8 +550,8 @@ jobs:
             python tool/verify_android_apk.py --apk "$apk" \
               --abis "${package_abis[@]}" \
               --version-code "$((base_version_code * 1000 + abi_codes[$name]))" \
-              --aapt2 "$android_sdk/build-tools/36.0.0/aapt2" \
-              --zipalign "$android_sdk/build-tools/36.0.0/zipalign"
+              --aapt2 "$android_sdk/build-tools/37.0.0/aapt2" \
+              --zipalign "$android_sdk/build-tools/37.0.0/zipalign"
             entries="$RUNNER_TEMP/$name.entries"
             unzip -Z1 "$apk" > "$entries"
             actual_abis="$(

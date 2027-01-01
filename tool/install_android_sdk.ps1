@@ -51,7 +51,7 @@ try {
     & $sdkManager --sdk_root=$SdkRoot `
         "platform-tools" `
         "platforms;android-36" `
-        "build-tools;36.0.0" `
+        "build-tools;37.0.0" `
         "cmake;4.4.5" `
         "ndk;30.0.16248370"
     if ($LASTEXITCODE -ne 0) {

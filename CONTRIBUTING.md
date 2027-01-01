@@ -73,7 +73,8 @@ instruction files from published documents.
 
 - Rust `1.101.0`, always with `--locked`
 - Dev and CI use Flutter `3.50.4` (commit `fd84ba6db81a704a5cc59ea539c3ecc244c930b3`). Windows release builds keep their separately pinned engine.
-- Android NDK `30.0.16248370` and SDK CMake `4.4.5`
+- Android Build Tools `37.0.0`, NDK `30.0.16248370` and SDK CMake `4.4.5`.
+  The Flutter SDK selects the compile and target API levels.
 - Ruff `0.17.8`, PSScriptAnalyzer `1.25.0`, Buf `1.76.0`, actionlint `1.7.12`
 - WiX `5.0.2` via the checked-in .NET tool manifest
 

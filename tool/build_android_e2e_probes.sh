@@ -16,7 +16,7 @@ fi
 
 sdk=$1
 out=$2
-build_tools="$sdk/build-tools/36.0.0"
+build_tools="$sdk/build-tools/37.0.0"
 platform="$sdk/platforms/android-36/android.jar"
 test -x "$build_tools/aapt2"
 test -f "$platform"

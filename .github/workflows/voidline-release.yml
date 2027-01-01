@@ -105,7 +105,7 @@ jobs:
           test -x "$sdkmanager"
           "$sdkmanager" \
             "platforms;android-36" \
-            "build-tools;36.0.0" \
+            "build-tools;37.0.0" \
             "ndk;30.0.16248370" \
             "cmake;4.4.5"
 
@@ -143,7 +143,7 @@ jobs:
           test -n "$ANDROID_SIGNER_SHA256"
           android_sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
           test -n "$android_sdk"
-          apksigner="$android_sdk/build-tools/36.0.0/apksigner"
+          apksigner="$android_sdk/build-tools/37.0.0/apksigner"
           test -x "$apksigner"
           source_dir=apps/voidline_gui/build/app/outputs/flutter-apk
           base_version_code="$(sed -nE 's/^version: [^+]+\+([0-9]+)\r?$/\1/p' apps/voidline_gui/pubspec.yaml)"
@@ -168,8 +168,8 @@ jobs:
             python tool/verify_android_apk.py --apk "$apk" \
               --abis "${package_abis[@]}" \
               --version-code "$((base_version_code * 1000 + abi_codes[$name]))" \
-              --aapt2 "$android_sdk/build-tools/36.0.0/aapt2" \
-              --zipalign "$android_sdk/build-tools/36.0.0/zipalign"
+              --aapt2 "$android_sdk/build-tools/37.0.0/aapt2" \
+              --zipalign "$android_sdk/build-tools/37.0.0/zipalign"
             output="$("$apksigner" verify --verbose --print-certs "$apk")"
             actual="$(
               sed -nE 's/^Signer #1 certificate SHA-256 digest: ([0-9a-fA-F]+)$/\1/p' \
