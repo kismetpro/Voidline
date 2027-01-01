@@ -412,6 +412,35 @@ void main() {
   );
 
   testWidgets(
+    'first Windows show wins over a delayed hidden reply without a resize',
+    (tester) async {
+      final messenger = tester.binding.defaultBinaryMessenger;
+      final pending = Completer<bool>();
+      messenger.setMockMethodCallHandler(_channel, (call) async {
+        if (call.method == 'getWindowVisibility') return pending.future;
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(_channel, null));
+      final engine = _DesktopEngine();
+      final app = AppController(engine)..setUiVisible(false);
+      final bridge = PlatformShellBridge(app);
+      await app.initialize();
+      final reads = engine.snapshotReads;
+      await _nativeVisibility(tester, true);
+      pending.complete(false);
+      await tester.pump();
+      expect(app.uiVisible, isTrue);
+      await _nativeVisibility(tester, true);
+      await tester.pump();
+      expect(engine.snapshotReads, reads + 1);
+      bridge.dispose();
+      app.dispose();
+      await tester.pump();
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
+  testWidgets(
     'late initial visibility query cannot overwrite a native hide event',
     (tester) async {
       final messenger = tester.binding.defaultBinaryMessenger;

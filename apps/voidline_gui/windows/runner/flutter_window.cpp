@@ -29,6 +29,10 @@
 
 namespace {
 
+bool WindowVisibleToUser(HWND window) {
+  return ::IsWindowVisible(window) && !::IsIconic(window);
+}
+
 constexpr size_t kMaxChainFiles = 128;
 constexpr DWORD kMaxChainFileBytes = 128 * 1024;
 // A real upstream config.json is about 1.5 KiB; every layer accepts at most
@@ -480,8 +484,7 @@ bool FlutterWindow::OnCreate() {
              std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
                  result) {
         if (call.method_name() == "getWindowVisibility") {
-          result->Success(flutter::EncodableValue(
-              ::IsWindowVisible(GetHandle()) && !::IsIconic(GetHandle())));
+          result->Success(flutter::EncodableValue(WindowVisibleToUser(GetHandle())));
           return;
         }
         if (call.method_name() == "completeProtonHumanVerification") {
@@ -996,6 +999,9 @@ bool FlutterWindow::OnCreate() {
     } else {
       this->Show();
     }
+    // SW_SHOWNORMAL can omit WM_SHOWWINDOW and an unchanged frame may
+    // receive no WM_SIZE. Dart can already have read the pre-show state.
+    NotifyWindowVisibility(WindowVisibleToUser(GetHandle()));
   });
 
   // Flutter can complete the first frame before the "show window" callback is
@@ -1124,6 +1130,7 @@ void FlutterWindow::ShowAndActivate() {
     pending_maximize_ = false;
     ::ShowWindow(window, maximize ? SW_SHOWMAXIMIZED : SW_SHOW);
   }
+  NotifyWindowVisibility(WindowVisibleToUser(window));
   ::SetForegroundWindow(window);
 }
 
