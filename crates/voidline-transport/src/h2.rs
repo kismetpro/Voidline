@@ -1991,7 +1991,7 @@ impl TransportError {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     include!("h2/receive_framing_tests.rs");
     use crate::network_quality::{MetricAvailability, NetworkQualitySampler};
@@ -2599,6 +2599,28 @@ mod tests {
             _server: server,
             server_paused,
         }
+    }
+
+    pub(crate) async fn pump_loopback() -> (H2Tunnel, impl FnOnce()) {
+        let peer = connect_h2_loopback().await;
+        let driver = peer._client_driver.abort_handle();
+        let writer = peer.send.writer.abort_handle();
+        let tunnel = H2Tunnel {
+            send: peer.send,
+            receive: peer.receive,
+            driver: peer._client_driver,
+            control: peer.control,
+            flow_control: H2FlowControlConfig::default(),
+            ping_supported: true,
+            quality: peer.quality,
+            attempt: None,
+        };
+        (tunnel, move || {
+            assert!(driver.is_finished());
+            assert!(writer.is_finished());
+            drop((peer.peer_send, peer.peer_recv, peer.server_paused));
+            peer._server.abort();
+        })
     }
 
     #[tokio::test(start_paused = true)]

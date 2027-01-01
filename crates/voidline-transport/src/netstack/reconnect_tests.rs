@@ -719,6 +719,97 @@ async fn interrupt_ready_handshake(
 }
 
 #[tokio::test]
+async fn retiring_a_probe_joins_late_success_and_never_repolls_a_completed_dial() {
+    use crate::h3::regression_tests::{ClosedTestChannel, tunnel_with_closed_channel};
+    use tokio::sync::oneshot;
+
+    let (finish, finished) = oneshot::channel();
+    let (closed, closing) = oneshot::channel();
+    let tunnel = tunnel_with_closed_channel(ClosedTestChannel::All, finished, closed);
+    closing.await.unwrap();
+    let stopped = tunnel.driver_cancellation();
+    let probe = H3Probe {
+        cancel: CancellationToken::new(),
+        dial: Box::pin(std::future::ready(Ok((
+            MasqueTunnel::Http3(Box::new(tunnel)),
+            AddressFamily::Ipv4,
+        )))),
+    };
+    let retiring = probe.shutdown();
+    tokio::pin!(retiring);
+    assert!(futures::poll!(&mut retiring).is_pending());
+    assert!(stopped.is_cancelled());
+    finish.send(Ok(())).unwrap();
+    retiring.await;
+
+    let mut probe = Some(H3Probe {
+        cancel: CancellationToken::new(),
+        dial: Box::pin(std::future::ready(Err(TransportError::EndpointPinMismatch))),
+    });
+    assert!(matches!(
+        wait_for_probe(&mut probe).await,
+        Err(TransportError::EndpointPinMismatch)
+    ));
+    assert!(probe.is_none());
+}
+
+#[tokio::test(start_paused = true)]
+async fn h2_pump_joins_its_driver_writer_and_pending_recovery_probe() {
+    for probing in [false, true] {
+        let (tunnel, check_stopped) = crate::h2::tests::pump_loopback().await;
+        let platform = Arc::<PendingSubscription>::default();
+        let telemetry = ConnectionTelemetry::default();
+        let mut profile = subscription_profile();
+        profile.transport = TransportPolicy::Auto;
+        profile.masque_connections = 1;
+        let (_sender, mut io) = packets();
+        let path = runtime_path(Transport::Http2, AddressFamily::Ipv4);
+        let (health, _health_rx) = watch::channel(RuntimeHealth::Connected {
+            path,
+            reconnect_count: 0,
+        });
+        let (control, _control_rx) = watch::channel(PeerNetworkState::default());
+        let cancel = CancellationToken::new();
+        let network = ActiveNetworkPath::default();
+        let pump = pump_active_tunnel(
+            MasqueTunnel::Http2(Box::new(tunnel)),
+            path,
+            0,
+            &mut io,
+            &profile,
+            Arc::new(test_identity()),
+            platform.clone(),
+            &cancel,
+            Arc::new(TrafficCounters::default()),
+            &control,
+            &health,
+            &telemetry,
+            0,
+            None,
+            None,
+            &network,
+        );
+        tokio::pin!(pump);
+        assert!(futures::poll!(&mut pump).is_pending());
+        if probing {
+            // Advance beyond the largest possible jittered probe interval.
+            tokio::time::advance(H3_PROBE_INTERVAL * 2).await;
+            let probing = timeout(Duration::from_millis(10), &mut pump).await;
+            assert!(probing.is_err());
+            assert!(platform.0.load(Ordering::SeqCst));
+        }
+        cancel.cancel();
+        assert!(matches!(
+            timeout(Duration::from_secs(1), pump).await,
+            Ok(ActiveOutcome::Shutdown)
+        ));
+        check_stopped();
+        assert!(!platform.0.load(Ordering::SeqCst));
+        assert!(!telemetry.startup_is_cancelled());
+    }
+}
+
+#[tokio::test]
 async fn managed_shutdown_waits_for_initial_subscription_revocation() {
     let profile = subscription_profile();
     let telemetry = ConnectionTelemetry::default();

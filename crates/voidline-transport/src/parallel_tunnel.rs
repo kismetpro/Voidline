@@ -361,6 +361,11 @@ impl ParallelTunnel {
             }
             // Joining the driver waits is the socket/lease cleanup barrier.
             while children.join_next().await.is_some() {}
+            for send in sends {
+                if let MasqueSendHalf::Http2(writer) = send {
+                    writer.shutdown().await;
+                }
+            }
             result
         });
         (

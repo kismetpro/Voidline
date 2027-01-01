@@ -2733,6 +2733,20 @@ type ProbeFuture = Pin<
     >,
 >;
 
+struct H3Probe {
+    cancel: CancellationToken,
+    dial: ProbeFuture,
+}
+
+impl H3Probe {
+    async fn shutdown(self) {
+        self.cancel.cancel();
+        if let Ok(connection) = self.dial.await {
+            crate::endpoint_race::RaceConnection::shutdown(connection).await;
+        }
+    }
+}
+
 struct PendingNetworkMigration {
     target_generation: u64,
     completion: Pin<Box<dyn Future<Output = H3MigrationResult> + Send + 'static>>,
@@ -3237,6 +3251,9 @@ async fn run_transport_supervisor(
         probe_generation = probe_generation.wrapping_add(1);
 
         let outcome = if cancellation.is_cancelled() {
+            if let ActiveOutcome::Switch(tunnel, _) = outcome {
+                crate::endpoint_race::RaceConnection::shutdown(*tunnel).await;
+            }
             ActiveOutcome::Shutdown
         } else {
             match outcome {
@@ -3682,6 +3699,10 @@ async fn pump_active_tunnel(
         );
     }
     let (mut send, mut receive, driver, mut control) = tunnel.into_parts();
+    let h2_abort = match &driver {
+        crate::tunnel::MasqueDriver::Http2(h2) => Some(h2.abort_handle()),
+        _ => None,
+    };
     let regional = profile.active_region().is_some();
     let rebind = migration_handle.as_ref().is_some_and(|h| h.enabled())
         && protector.supports_masque_udp_rebind()
@@ -4170,13 +4191,34 @@ async fn pump_active_tunnel(
     };
     network_path.deactivate();
     send.close();
-    if let Some(stop) = driver_stop
-        && !driver_done.load(Ordering::Acquire)
-    {
+    // H2 may be parked on flow control. Closing the parallel send half
+    // already asked its manager to stop and join all member drivers.
+    if let Some(abort) = h2_abort {
+        abort.abort();
+    }
+    let join = driver_stop.is_some() || active_transport == Transport::Http2 || pipeline > 1;
+    if let Some(stop) = driver_stop {
         stop.cancel();
+    }
+    if join && !driver_done.load(Ordering::Acquire) {
         let _ = driver_wait.await;
     }
-    outcome
+    if let crate::tunnel::MasqueSendHalf::Http2(send) = send {
+        send.shutdown().await;
+    }
+    // A non-bearing probe can still own a batch of DNS candidates. Revoke
+    // it before the supervisor begins a replacement or refreshes the pin.
+    if let Some(probe) = probe {
+        probe.shutdown().await;
+    }
+    // The H2 driver may have taken time to exit after the probe won.
+    match outcome {
+        ActiveOutcome::Switch(tunnel, _) if protector.network_generation() != active_generation => {
+            crate::endpoint_race::RaceConnection::shutdown(*tunnel).await;
+            ActiveOutcome::Reconnect(network_change_failure(active_path))
+        }
+        outcome => outcome,
+    }
 }
 
 /// H3 and parallel drivers can drop their packet/control channels before cleanup has
@@ -4297,14 +4339,16 @@ fn schedule_h3_probe(
     protector: Arc<dyn SocketProtector>,
     generation: u32,
     telemetry: ConnectionTelemetry,
-) -> ProbeFuture {
-    Box::pin(async move {
-        sleep(jitter_duration(
-            H3_PROBE_INTERVAL,
-            H3_PROBE_JITTER_PERCENT,
-            generation,
-        ))
-        .await;
+) -> H3Probe {
+    let cancel = telemetry.startup_cancellation().child_token();
+    let telemetry = telemetry.with_startup_cancellation(cancel.clone());
+    let dial = Box::pin(async move {
+        let delay = jitter_duration(H3_PROBE_INTERVAL, H3_PROBE_JITTER_PERCENT, generation);
+        tokio::select! {
+            biased;
+            _ = telemetry.startup_cancelled() => return Err(TransportError::TunnelClosed),
+            _ = sleep(delay) => {}
+        }
         telemetry.record(
             ConnectionEventType::RecoveryProbeStarted,
             Some(TransportStage::QuicHandshake),
@@ -4315,16 +4359,20 @@ fn schedule_h3_probe(
         let mut probe_profile = profile;
         probe_profile.transport = TransportPolicy::Http3;
         connect_with_policy(&probe_profile, identity.as_ref(), protector, &telemetry).await
-    })
+    });
+    H3Probe { cancel, dial }
 }
 
 async fn wait_for_probe(
-    probe: &mut Option<ProbeFuture>,
+    probe: &mut Option<H3Probe>,
 ) -> Result<(MasqueTunnel, AddressFamily), TransportError> {
-    match probe {
-        Some(probe) => probe.as_mut().await,
-        None => std::future::pending().await,
-    }
+    let Some(active) = probe else {
+        return std::future::pending().await;
+    };
+    let result = active.dial.as_mut().await;
+    // A completed future must never be polled again during pump teardown.
+    *probe = None;
+    result
 }
 
 async fn connect_while_dropping_packets(
