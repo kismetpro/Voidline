@@ -4,6 +4,16 @@ import org.json.JSONObject
 
 /** Quick Settings and launcher shortcuts may only start a current VPN profile. */
 internal object TileControlPolicy {
+    // The tile shares the VPN process. Losing SystemUI must not abort a
+    // connection transition or prevent the service from releasing its TUN.
+    fun trySystemUi(action: () -> Unit): Boolean =
+        try {
+            action()
+            true
+        } catch (_: RuntimeException) {
+            false
+        }
+
     // The last connection identifies the account and its retry intent. Only
     // the current catalog can authorize the VPN frontend for that account.
     fun vpnProfile(

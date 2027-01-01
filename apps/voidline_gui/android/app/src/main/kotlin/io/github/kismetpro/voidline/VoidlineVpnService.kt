@@ -18,7 +18,6 @@ import android.os.Messenger
 import android.os.ParcelFileDescriptor
 import android.os.RemoteException
 import android.os.SystemClock
-import android.service.quicksettings.TileService
 import androidx.annotation.Keep
 import androidx.core.content.ContextCompat
 import org.json.JSONObject
@@ -1726,11 +1725,8 @@ class VoidlineVpnService : VpnService() {
                 isVpnProtectionRetained(),
             )
         if (nextPresentation == lastTilePresentation) return
-        lastTilePresentation = nextPresentation
-        TileService.requestListeningState(
-            this,
-            android.content.ComponentName(this, VoidlineTileService::class.java),
-        )
+        // Leave the presentation retryable if SystemUI rejected the refresh.
+        lastTilePresentation = if (VoidlineTileService.requestRefresh(this)) nextPresentation else null
     }
 
     private fun startConnection(

@@ -11,6 +11,15 @@ import java.io.IOException
 
 class TileControlPolicyTest {
     @Test
+    fun aRejectedTileRefreshDoesNotBlockVpnWorkOrTheNextRefresh() {
+        assertFalse(TileControlPolicy.trySystemUi { throw SecurityException("user changed") })
+        assertFalse(TileControlPolicy.trySystemUi { throw IllegalStateException("SystemUI stopped") })
+        var attempts = 0
+        assertTrue(TileControlPolicy.trySystemUi { attempts++ })
+        assertEquals(1, attempts)
+    }
+
+    @Test
     fun shortcutUsesCurrentVpnSettingsAndKeepsOnlyThePreviousRetryIntent() {
         val last = JSONObject("""{"id":"a","mode":"vpn","mtu":1400,"continuous":true}""")
         val catalog =

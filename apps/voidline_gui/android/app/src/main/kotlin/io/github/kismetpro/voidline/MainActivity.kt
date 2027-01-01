@@ -594,10 +594,7 @@ class MainActivity : FlutterFragmentActivity() {
         }
         AndroidShortcutController.sync(this)
         controlClient.updateLocale(catalogId)
-        android.service.quicksettings.TileService.requestListeningState(
-            this,
-            ComponentName(this, VoidlineTileService::class.java),
-        )
+        VoidlineTileService.requestRefresh(this)
         result.success(null)
     }
 

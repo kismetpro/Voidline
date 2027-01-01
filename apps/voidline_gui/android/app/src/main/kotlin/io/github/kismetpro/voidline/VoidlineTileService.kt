@@ -32,6 +32,11 @@ class VoidlineTileService : TileService() {
     companion object {
         private const val CONTROL_TIMEOUT_MILLIS = 3_000L
         private const val CLICK_DEBOUNCE_MILLIS = 1_000L
+
+        internal fun requestRefresh(context: Context): Boolean =
+            TileControlPolicy.trySystemUi {
+                TileService.requestListeningState(context, ComponentName(context, VoidlineTileService::class.java))
+            }
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -161,8 +166,10 @@ class VoidlineTileService : TileService() {
                     QuickSettingsTileState.inactive("open_app")
                 },
             )
-            if (openAppOnFailure) openApp()
-            if (openAppOnFailure) requestAuthoritativeRefresh()
+            if (openAppOnFailure) {
+                TileControlPolicy.trySystemUi { openApp() }
+                requestAuthoritativeRefresh()
+            }
             return
         }
         render(
@@ -183,7 +190,7 @@ class VoidlineTileService : TileService() {
         finishRequest(connection)
         if (openAppOnFailure) {
             render(QuickSettingsTileState.inactive("open_app"))
-            openApp()
+            TileControlPolicy.trySystemUi { openApp() }
             requestAuthoritativeRefresh()
         } else {
             render(cachedPresentation())
@@ -204,6 +211,10 @@ class VoidlineTileService : TileService() {
     }
 
     private fun render(presentation: QuickSettingsTileState.Presentation) {
+        TileControlPolicy.trySystemUi { updatePresentation(presentation) }
+    }
+
+    private fun updatePresentation(presentation: QuickSettingsTileState.Presentation) {
         qsTile?.apply {
             state =
                 when (presentation.state) {
@@ -252,7 +263,7 @@ class VoidlineTileService : TileService() {
         }
 
     private fun requestAuthoritativeRefresh() {
-        requestListeningState(this, ComponentName(this, VoidlineTileService::class.java))
+        requestRefresh(this)
     }
 
     @SuppressLint("StartActivityAndCollapseDeprecated")
