@@ -73,6 +73,15 @@ class FakePlatform final : public Platform {
   }
 };
 
+void TrayActivationRestoresHiddenWindow() {
+  Expect(voidline::TrayOpensWindow(NIN_SELECT), "enterAfterMouseSelection");
+  Expect(voidline::TrayOpensWindow(NIN_KEYSELECT), "keyboardOnlyActivation");
+  Expect(voidline::TrayOpensWindow(NIN_BALLOONUSERCLICK), "notificationClick");
+  Expect(voidline::TrayOpensWindow(WM_LBUTTONUP), "leftClick");
+  Expect(!voidline::TrayOpensWindow(WM_CONTEXTMENU), "menuDoesNotShowWindow");
+  Expect(!voidline::TrayOpensWindow(NIN_BALLOONTIMEOUT), "timeoutStaysHidden");
+}
+
 void TrayRegistrationHandlesEarlyTaskbarRestart() {
   voidline::TrayRegistration tray;
   Expect(!tray.QueueTaskbarRefresh(), "noTrayBeforeWindowSetup");
@@ -535,6 +544,7 @@ void NativeLinksStayInsideTemporaryDirectory() {
 
 int RunShellIntegrationTests() {
   failures = 0;
+  TrayActivationRestoresHiddenWindow();
   TrayRegistrationHandlesEarlyTaskbarRestart();
   TrayRegistrationRecoversOrShowsWindow();
   ParsesOnlyFixedInternalCommands();

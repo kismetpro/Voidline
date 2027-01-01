@@ -6,6 +6,14 @@
 
 namespace voidline {
 
+inline bool TrayOpensWindow(UINT event) {
+  // Enter after mouse selection sends NIN_SELECT. Keyboard-only activation
+  // sends NIN_KEYSELECT. Legacy shells can still send the mouse events.
+  return event == NIN_SELECT || event == NIN_KEYSELECT ||
+         event == WM_LBUTTONUP || event == WM_LBUTTONDBLCLK ||
+         event == NIN_BALLOONUSERCLICK;
+}
+
 // Give Explorer a short startup window before showing a background launch.
 // A timer failure must leave the user with a visible way back into the app.
 class TrayRegistration {

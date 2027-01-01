@@ -1460,8 +1460,7 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     }
     case kTrayCallback: {
       const UINT event = LOWORD(lparam);
-      if (event == WM_LBUTTONUP || event == WM_LBUTTONDBLCLK ||
-          event == NIN_KEYSELECT || event == NIN_BALLOONUSERCLICK) {
+      if (voidline::TrayOpensWindow(event)) {
         ShowAndActivate();
       } else if (event == WM_RBUTTONUP || event == WM_CONTEXTMENU) {
         ShowTrayMenu();
