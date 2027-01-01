@@ -9,6 +9,14 @@ from pathlib import Path
 TRACKED = {"rsa", "boring-sys", "derive-deftly", "generic-array", "paste", "humantime"}
 PASTEY_SHA256 = "7a28d003a040eac4d70a6c40185593e79451f27a6e870dcdfb90b53fa7b2083b"
 
+# RUSTSEC-2023-0071 remains open. Prevent the existing Arti constraint from
+# spreading to other consumers, even when Cargo resolves a patched copy too.
+LEGACY_RSA_CONSUMERS = {
+    ("tor-llcrypto", "0.49.0"),
+    ("tor-key-forge", "0.49.0"),
+    ("ssh-key-fork-arti", "0.6.7"),
+}
+
 
 def check_upgrade(manifest: Path, packages: list[dict]) -> None:
     root = manifest.parent
@@ -53,8 +61,32 @@ def check_paste_replacement(locked: list[dict]) -> None:
         raise ValueError("Expected the reviewed pastey 0.2.4 release")
 
 
+def check_rsa_consumers(locked: list[dict]) -> None:
+    for package in locked:
+        if package["name"] != "rsa":
+            continue
+        version = package["version"]
+        match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", version)
+        if match and tuple(map(int, match.groups())) >= (0, 10, 0):
+            continue
+        if version != "0.9.10":
+            raise ValueError(f"Expected rsa 0.10.0 or newer, found {version}")
+        consumers = set()
+        for parent in locked:
+            for dependency in parent.get("dependencies", []):
+                # Cargo qualifies duplicate names by version and sometimes source.
+                fields = dependency.split()
+                if fields[0] == "rsa" and (len(fields) == 1 or fields[1] == version):
+                    consumers.add((parent["name"], parent["version"]))
+        unexpected = consumers - LEGACY_RSA_CONSUMERS
+        if unexpected or not consumers:
+            raise ValueError(f"Unexpected rsa {version} consumers: {sorted(unexpected)}")
+        print(f"RUSTSEC-2023-0071 remains unresolved for rsa {version}: {sorted(consumers)}")
+
+
 def check_locked_versions(locked: list[dict]) -> None:
     """Cover optional and dev dependencies even when absent from metadata."""
+    check_rsa_consumers(locked)
     for package in locked:
         name = package["name"]
         if name in {"humantime", "paste"} and "source" in package:

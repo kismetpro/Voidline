@@ -420,6 +420,22 @@ class CargoUpgradeTests(unittest.TestCase):
             with self.subTest(lock=lock):
                 check_locked_versions(tomllib.loads((ROOT / lock).read_text())["package"])
 
+    def test_patched_rsa_does_not_hide_a_second_legacy_copy(self):
+        fixed = {"name": "rsa", "version": "0.10.0"}
+        legacy = {"name": "rsa", "version": "0.9.10"}
+        arti = {"name": "tor-llcrypto", "version": "0.49.0", "dependencies": ["rsa"]}
+        check_locked_versions([legacy, arti])
+        app = {"name": "client", "version": "1.0.0", "dependencies": ["rsa 0.10.0"]}
+        check_locked_versions([fixed, app])
+        mixed = [fixed, legacy, {**arti, "dependencies": ["rsa 0.9.10"]}]
+        check_locked_versions([*mixed, app])
+        for edge in ("rsa", "rsa 0.9.10", "rsa 0.9.10 (registry+https://example.org/index)"):
+            with self.subTest(edge=edge), self.assertRaisesRegex(ValueError, "client"):
+                check_locked_versions([*mixed, {**app, "dependencies": [edge]}])
+        for version in ("0.9.9", "0.10.0-rc.22"):
+            with self.subTest(version=version), self.assertRaisesRegex(ValueError, "rsa"):
+                check_locked_versions([{**legacy, "version": version}, arti])
+
     def test_url_and_idna_minimums_cover_duplicate_versions_in_test_locks(self):
         safe = [
             {"name": "url", "version": "2.5.4"},

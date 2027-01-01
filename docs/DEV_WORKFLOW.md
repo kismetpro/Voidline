@@ -245,6 +245,29 @@ lockfile produces a reviewable patch in `dependencies-cargo`, `dependencies-quic
 `dependencies-smoltcp`, `dependencies-netstack`, `dependencies-flutter` or
 `dependencies-windows`. Check the run's source SHA before applying each patch.
 
+#### Arti and the outstanding RSA advisory
+
+The workspace still locks `rsa 0.9.10`, which is affected by
+[RUSTSEC-2023-0071](https://rustsec.org/advisories/RUSTSEC-2023-0071.html).
+The advisory covers a timing side channel in private-key operations. The
+lock alone cannot establish whether those operations are reachable.
+Turning off Tor warmup leaves the dependency in the application.
+
+[tor-llcrypto 0.49.0](https://docs.rs/crate/tor-llcrypto/0.49.0/source/Cargo.toml)
+and [tor-key-forge 0.49.0](https://docs.rs/crate/tor-key-forge/0.49.0/source/Cargo.toml)
+require `rsa ^0.9.10`. The optional RSA dependency of
+[ssh-key-fork-arti 0.6.7](https://docs.rs/crate/ssh-key-fork-arti/0.6.7/source/Cargo.toml)
+requires `^0.9`. None accepts the first patched stable release, `0.10.0`.
+The Cargo checks report the remaining consumers and reject new uses of the
+affected release. The OSV scan still includes the advisory.
+
+When the upstream requirements change, update the Arti pins together in
+the [transport manifest](../crates/voidline-transport/Cargo.toml) and review
+the resolved lock. Check for remaining older copies even if a patched
+version appears. Remove the legacy consumer list once the last copy is gone.
+
+#### Android toolchain candidates
+
 The manual Dev task `upgrade_dependencies=true` also evaluates two Android
 upgrades in separate checkouts. Both generate the wrapper with the verified
 [Gradle 9.9.4 distribution](https://gradle.org/release-checksums/#9.9.4)
@@ -264,6 +287,8 @@ retains the separate lock and metadata artifacts for diagnosis. Selecting
 both maintenance inputs keeps these outputs separate from the two upgrades.
 Push and PR builds use the checked-in Gradle files.
 
+#### Windows Flutter candidates
+
 The Dev Windows matrix uses the primary SDK and Pub lock for reviewed images.
 The second job selects the Windows recipe's framework and lock, checks the
 framework's engine revision, then builds a debug GUI and runs the offline
@@ -281,6 +306,8 @@ the old SDK's `dependencies-windows` patch. Shipping the new engine still
 requires trusted x64 and ARM64 builds and verification of the staged DLLs
 as described in [Windows engine integration](FLUTTER_WINDOWS_TIMER.md#windows-engine-integration).
 
+#### Rust compatibility dependencies
+
 The workspace and standalone netstack use [local compatibility exports](../crates/paste-compat/src/lib.rs)
 for crates that still import `paste`. [Pastey 0.2.4](https://crates.io/crates/pastey/0.2.4)
 provides the macros and is listed in [RUSTSEC-2024-0436](https://rustsec.org/advisories/RUSTSEC-2024-0436.html).
@@ -296,6 +323,8 @@ It reads legacy fixed-length months, years and UTC dates. Durations can
 serialize as hours even when the original value used days. The Arti
 configuration round-trip test requires no client or network. Recheck these
 APIs when updating the consumers and remove the patch once they migrate.
+
+#### Release preparation and retained artifacts
 
 Run `prepare_patch_release=true` on the reviewed dependency baseline. The
 `workspace-version` artifact contains a patch for Cargo.toml and Cargo.lock
