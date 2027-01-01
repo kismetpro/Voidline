@@ -448,6 +448,8 @@ void main() {
       const codec = ControlCodec();
       for (final region in [
         _auto,
+        ExitRegionSettings.torAutomatic,
+        ExitRegionSettings.torAutomatic.withEnabled(false),
         _gate,
         _custom,
         _proton,
@@ -580,6 +582,69 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('new WARP regions default to an unrestricted Tor helper', (
+    tester,
+  ) async {
+    final engine = _Engine();
+    final app = await pumpWorkflow(tester, engine);
+    app.engineCapabilities = _torCapabilities;
+    await tester.pumpWidget(
+      workflowHost(app, home: ProxyScreen(controller: app)),
+    );
+    await tester.pumpAndSettle();
+    await _tap(tester, 'exit-region-entry');
+    expect(_key('region-country'), findsNothing);
+    await _tap(tester, 'region-auto');
+    final label = app.strings.get('region_tor_auto');
+    expect(find.text(label), findsOneWidget);
+    expect(tester.widget<Text>(_key('region-helper-source-value')).data, 'Tor');
+    await _tap(tester, 'region-country');
+    final auto = _key('region-country-tor-auto');
+    expect(tester.widget<ListTile>(auto).selected, isTrue);
+    expect(_key('region-refresh'), findsNothing);
+    await tester.enterText(_key('region-search'), 'Germany');
+    await tester.pumpAndSettle();
+    expect(auto, findsNothing);
+    await _tap(tester, 'region-country-DE');
+    await _tap(tester, 'region-country');
+    expect(tester.widget<ListTile>(auto).selected, isFalse);
+    await _tap(tester, 'region-country-tor-auto');
+    await _tap(tester, 'region-apply');
+    expect(engine.saved.last.$1.exitRegion, ExitRegionSettings.torAutomatic);
+    expect(engine.saved.last.$1.chainEnabled, isFalse);
+    expect(ExitLocationView.of(app).label, 'Tor · $label');
+    await _tap(tester, 'exit-region-entry');
+    expect(find.text(label), findsOneWidget);
+    expect(_key('region-apply'), findsNothing);
+    await _tap(tester, 'region-helper-source');
+    await _tap(tester, 'region-source-automatic');
+    expect(find.text(app.strings.get('region_choose')), findsWidgets);
+    expect(engine.writes, 1);
+  });
+
+  testWidgets('automatic Tor regions show the measured WARP country', (
+    tester,
+  ) async {
+    final app = await pumpWorkflow(tester, _Engine());
+    app.engineCapabilities = _torCapabilities;
+    app.sharedNetwork = app.sharedNetwork.copyWith(
+      exitRegion: ExitRegionSettings.torAutomatic,
+    );
+    app.snapshot = const EngineSnapshot(
+      phase: ConnectionPhase.connected,
+      regionHelperCountry: 'DE',
+      region: RegionStatus(
+        verifiedCountry: 'JP',
+        source: 'tor',
+        maxAttempts: 2,
+      ),
+    );
+    final view = ExitLocationView.of(app);
+    expect(view.countryCode, 'JP');
+    expect(view.badge, 'WARP');
+    expect(app.activeProfile.exitRegion, ExitRegionSettings.torAutomatic);
+  });
 
   testWidgets('by-country mode can restrict helpers to one source', (
     tester,

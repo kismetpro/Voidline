@@ -7,7 +7,6 @@ import '../core/app_strings.dart';
 import '../core/chain_strings.dart';
 import '../core/country_strings.dart';
 import '../core/proton_strings.dart';
-import '../core/tor_countries.dart';
 import '../core/warp_strings.dart';
 import '../models/app_models.dart';
 import '../screens/chain_proxy_screen.dart';
@@ -677,7 +676,7 @@ class _ExitPickerState extends State<_ExitPicker> {
       }
     }
     final counts = switch (source) {
-      ChainSource.tor => {for (final code in kTorExitCountries) code: 1},
+      ChainSource.tor => _sources.torCountries,
       ChainSource.vpnGate => _sources.gateCountries,
       ChainSource.protonVpn when _isWarp => _sources.protonCountries,
       _ => {for (final group in groups.entries) group.key: group.value.length},
@@ -694,10 +693,7 @@ class _ExitPickerState extends State<_ExitPicker> {
         ? live
         : null;
     final selected = _isWarp
-        ? profile.regionEnabled &&
-                  profile.exitRegion?.helperSource == _helper(source)
-              ? profile.exitRegion?.country
-              : null
+        ? _warpCountry(profile.exitRegion, source)
         : !active
         ? null
         : tor
@@ -746,8 +742,9 @@ class _ExitPickerState extends State<_ExitPicker> {
         ? counts.isEmpty && !loading
         : !source.isManaged && items.isEmpty && _library != null;
     final automatic =
+        tor ||
         !_isWarp &&
-        (tor || gate && counts.isNotEmpty || proton && items.any(_eligible));
+            (gate && counts.isNotEmpty || proton && items.any(_eligible));
     final canChoose = !_locked && (!proton || !loading);
     VoidCallback? rotate;
     if (!_isWarp && selected != null && !_locked && !loading) {
@@ -777,7 +774,9 @@ class _ExitPickerState extends State<_ExitPicker> {
     }
 
     void choose(String? country) {
-      if (_isWarp) {
+      if (_isWarp && tor && country == null) {
+        _pick(const RegionExit(ExitRegionSettings.torAutomatic));
+      } else if (_isWarp) {
         _pick(
           RegionExit(
             ExitRegionSettings(
@@ -850,8 +849,8 @@ class _ExitPickerState extends State<_ExitPicker> {
         ExitChoiceTile(
           key: const ValueKey('exit-auto'),
           leading: const Icon(LucideIcons.sparkles, size: 20),
-          title: s.get('automatic'),
-          selected: active && tor && selected == null,
+          title: s.get(_isWarp ? 'region_tor_auto' : 'automatic'),
+          selected: tor && selected == null && (_isWarp || active),
           onTap: canChoose ? () => choose(null) : null,
         ),
       if (gate && !loading && counts.isEmpty && _sources.gateDownloaded)
@@ -881,6 +880,14 @@ class _ExitPickerState extends State<_ExitPicker> {
     onPressed: _locked ? null : () => setState(() => _setup = !_setup),
     icon: Icon(_setup ? LucideIcons.x : LucideIcons.plus, size: 20),
   );
+
+  String? _warpCountry(ExitRegionSettings? region, ChainSource source) {
+    if (region == null || !region.enabled) return null;
+    if (source == ChainSource.tor && region.custom?.source == source) {
+      return region.custom?.torCountry;
+    }
+    return region.helperSource == _helper(source) ? region.country : null;
+  }
 
   String? _helper(ChainSource source) => switch (source) {
     ChainSource.tor => 'tor',

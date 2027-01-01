@@ -57,6 +57,7 @@ class PreviewEngine
     h3CongestionControlAlgorithms: CongestionControlAlgorithm.values,
     tlsFingerprints: TlsFingerprint.values,
     exitRegion: true,
+    chainTor: true,
   );
 
   /// Simulated WARP exit region inventory. No helper is ever contacted; the
@@ -100,7 +101,12 @@ class PreviewEngine
     final automatic = region.automatic;
     final max = automatic ? 5 : 2;
     final deadline = DateTime.now().toUtc().add(const Duration(seconds: 120));
-    final sources = automatic
+    final tor =
+        region.helperSource == 'tor' ||
+        region.custom?.source == ChainSource.tor;
+    final sources = tor
+        ? ['tor']
+        : automatic
         ? [
             if (const {
               'US',

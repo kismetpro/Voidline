@@ -2,7 +2,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/app_strings.dart';
-import '../core/chain_strings.dart';
 import '../core/country_strings.dart';
 import '../models/app_models.dart';
 import '../state/app_controller.dart';
@@ -12,17 +11,12 @@ import 'common.dart';
 String regionLabel(AppStrings strings, ExitRegionSettings? region) {
   if (region == null || !region.enabled) return strings.get('off');
   if (region.automatic) return strings.countryName(region.country);
+  if (region.isTorAutomatic) return "Tor · ${strings.get('region_tor_auto')}";
   final custom = region.custom;
   final helper = custom == null
       ? 'VPN Gate'
       : custom.source == ChainSource.tor
-      ? [
-          'Tor',
-          if (custom.torCountry == null)
-            strings.chain('tor_automatic')
-          else
-            strings.countryName(custom.torCountry!),
-        ].join(' · ')
+      ? 'Tor · ${strings.countryName(custom.torCountry!)}'
       : custom.source.label;
   return "${strings.get('region_manual')} · $helper";
 }

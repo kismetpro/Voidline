@@ -27,6 +27,16 @@ class ExitRegionSettings {
   final ChainExitSettings? custom;
   final bool direct;
 
+  /// Let Tor choose its exit when opening WARP. The engine treats this as a
+  /// temporary helper without a Smart country target or a persistent chain.
+  static const torAutomatic = ExitRegionSettings(
+    custom: ChainExitSettings(enabled: true, source: ChainSource.tor),
+  );
+
+  bool get isTorAutomatic =>
+      custom?.source == ChainSource.tor && custom?.torCountry == null;
+
+  /// Smart selection requires a specific WARP country to verify.
   bool get automatic => node == null && custom == null;
 
   ExitRegionSettings withEnabled(bool enabled) => ExitRegionSettings(

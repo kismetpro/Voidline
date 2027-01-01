@@ -53,6 +53,17 @@ not where traffic goes.
 4. To restore saved transport settings, choose **Default**. You can
    then enable a long-lived [chain proxy](CHAIN_PROXY.md).
 
+### Automatic region with Tor
+
+On **Home → WARP → Tor**, select **Automatic (random region)**. This is the
+first option and the default for a new region in the editor when Tor is
+available. Existing country choices stay in place. The ordinary **Default**
+exit still opens WARP without a helper.
+
+Tor chooses an exit without a country restriction for the WARP handshake.
+After migration, Home shows the measured WARP country. Reconnecting can
+yield the same country. Pick a specific country to require a match.
+
 ### Keep Tor ready for WARP regions
 
 **Settings → Keep Tor ready for WARP regions** is on by default. Once setup
@@ -265,6 +276,14 @@ WARP 出口地区仍然连接 Cloudflare WARP，只改变出口所在的国家�
    升级后，可能会再次看到这条说明。确认后只换国家不再询问。
    取消会保留原设置和连接。已连接时，更改生效中的选项会重建会话。未连接时，按需点击**连接**。
 4. 选择**默认**即可恢复已保存的传输偏好。需要长期使用其他出口时，可另行启用[链式代理](CHAIN_PROXY.md)。
+
+### 使用 Tor 自动选区
+
+在**首页 → WARP → Tor** 下点击列表首项**自动选区（随机）**。支持 Tor 时，首次在选区编辑器里启用**按国家**也会预选此项。
+已保存的国家选择会保留。普通的**默认**出口仍由 WARP 分配，无需辅助节点。
+
+建连时由 Tor 自行选择出口，不限定国家。连接迁移后，首页显示 WARP 实测出口地区。重连时可能再次分配到同一地区。
+需要核验出口国家时，直接选择具体国家即可。
 
 ### 后台运行 Tor，加快 WARP 选区
 
