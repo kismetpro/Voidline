@@ -76,6 +76,87 @@ fn test_identity() -> MasqueTlsIdentity {
     .unwrap()
 }
 
+#[derive(Default)]
+struct PendingSubscription(std::sync::atomic::AtomicBool);
+
+#[async_trait::async_trait]
+impl SocketProtector for PendingSubscription {
+    fn protect(&self, _: SocketHandle) -> Result<(), String> {
+        panic!("the candidate batch has not been published")
+    }
+
+    async fn resolve_endpoint_hostname(
+        &self,
+        _: &str,
+        port: u16,
+        _: IpPolicy,
+        _: u64,
+    ) -> Result<Vec<std::net::SocketAddr>, String> {
+        Ok(vec![([162, 159, 193, 10], port).into()])
+    }
+
+    async fn authorize_endpoint_hostname_candidates(
+        &self,
+        _: &str,
+        candidates: &[std::net::SocketAddr],
+        _: u64,
+    ) -> Result<(), String> {
+        self.0.store(!candidates.is_empty(), Ordering::SeqCst);
+        if !candidates.is_empty() {
+            std::future::pending::<()>().await;
+        }
+        Ok(())
+    }
+}
+
+fn subscription_profile() -> Profile {
+    let mut profile = Profile {
+        masque_connections: 2,
+        ..Profile::default()
+    };
+    profile.endpoint.selection = voidline_core::EndpointSelection::Custom;
+    profile.endpoint.subscription_id = Some(uuid::Uuid::new_v4());
+    profile.subscription_endpoint =
+        voidline_core::endpoint_subscriptions::parse_subscription_body(b"edge.example.com:2408")
+            .unwrap()
+            .endpoints
+            .pop();
+    profile
+}
+
+#[tokio::test]
+async fn cancelling_a_parallel_member_revokes_its_batch_and_joins_the_first_carrier() {
+    use crate::h3::regression_tests::{ClosedTestChannel, tunnel_with_closed_channel};
+    use tokio::sync::oneshot;
+
+    let (finish, finished) = oneshot::channel();
+    let (closed, closing) = oneshot::channel();
+    let tunnel = tunnel_with_closed_channel(ClosedTestChannel::All, finished, closed);
+    closing.await.unwrap();
+    let stopped = tunnel.driver_cancellation();
+    let platform = Arc::<PendingSubscription>::default();
+    let profile = subscription_profile();
+    let identity = test_identity();
+    let telemetry = ConnectionTelemetry::default();
+    let dial = connect_parallel_members(
+        &profile,
+        &identity,
+        platform.clone(),
+        &telemetry,
+        None,
+        (MasqueTunnel::Http3(Box::new(tunnel)), AddressFamily::Ipv4),
+    );
+    tokio::pin!(dial);
+    assert!(futures::poll!(&mut dial).is_pending());
+    assert!(platform.0.load(Ordering::SeqCst));
+    telemetry.cancel_startup();
+    assert!(futures::poll!(&mut dial).is_pending());
+    assert!(!platform.0.load(Ordering::SeqCst));
+    assert!(stopped.is_cancelled());
+    finish.send(Ok(())).unwrap();
+    assert!(matches!(dial.await, Err(TransportError::TunnelClosed)));
+}
+
 async fn supervisor_with_refresh_profile(
     error: TransportError,
     protector: Arc<dyn SocketProtector>,

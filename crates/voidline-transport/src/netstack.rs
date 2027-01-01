@@ -1677,8 +1677,6 @@ async fn connect_with_policy(
     protector: Arc<dyn SocketProtector>,
     telemetry: &ConnectionTelemetry,
 ) -> Result<(MasqueTunnel, AddressFamily), TransportError> {
-    use crate::endpoint_race::{RaceConnection, retain_failure};
-
     if profile.active_region().is_some() {
         return crate::exit_region::connect(profile, identity, protector, telemetry).await;
     }
@@ -1699,6 +1697,28 @@ async fn connect_with_policy(
     if count == 1 {
         return Ok((first, family));
     }
+    connect_parallel_members(
+        profile,
+        identity,
+        protector,
+        telemetry,
+        generation,
+        (first, family),
+    )
+    .await
+}
+
+async fn connect_parallel_members(
+    profile: &Profile,
+    identity: &MasqueTlsIdentity,
+    protector: Arc<dyn SocketProtector>,
+    telemetry: &ConnectionTelemetry,
+    generation: Option<u64>,
+    (first, family): (MasqueTunnel, AddressFamily),
+) -> Result<(MasqueTunnel, AddressFamily), TransportError> {
+    use crate::endpoint_race::{RaceConnection, retain_failure};
+
+    let count = profile.masque_connections;
     let mut member_profile = profile.clone();
     member_profile.masque_connections = 1;
     member_profile.transport = match first.transport() {
@@ -1710,12 +1730,16 @@ async fn connect_with_policy(
     // Keep the first carrier's transport. Bring up at most two additional
     // members at once so their independent handshake delays overlap.
     let open_member = || async {
+        // The dial observes this same token and owns asynchronous cleanup.
+        // Dropping it on cancellation can skip revoking a DNS candidate batch.
         let child = telemetry.for_auxiliary_dial(telemetry.startup_cancellation());
-        tokio::select! {
-            biased;
-            _ = telemetry.startup_cancelled() => Err(TransportError::TunnelClosed),
-            result = Box::pin(connect_single_with_policy(&member_profile, identity, protector.clone(), &child)) => result,
-        }
+        Box::pin(connect_single_with_policy(
+            &member_profile,
+            identity,
+            protector.clone(),
+            &child,
+        ))
+        .await
     };
     // Dynamic DNS batches replace one another's socket authorizations.
     let dynamic =
@@ -1728,7 +1752,7 @@ async fn connect_with_policy(
         if generation != protector.network_generation() {
             retain_failure(&mut failure, TransportError::UnderlyingNetworkChanged);
         }
-        if !members.iter().all(RaceConnection::is_alive) {
+        if telemetry.startup_is_cancelled() || !members.iter().all(RaceConnection::is_alive) {
             retain_failure(&mut failure, TransportError::TunnelClosed);
         }
         if let Some(error) = failure {
