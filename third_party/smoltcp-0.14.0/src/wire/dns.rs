@@ -46,9 +46,12 @@ enum_with_unknown! {
     }
 }
 
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone, Copy, Hash)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct Flags(u16);
+
 bitflags! {
-    #[cfg_attr(feature = "defmt", derive(defmt::Format))]
-    pub struct Flags: u16 {
+    impl Flags: u16 {
         const RESPONSE            = 0b1000_0000_0000_0000;
         const AUTHORITATIVE       = 0b0000_0100_0000_0000;
         const TRUNCATED           = 0b0000_0010_0000_0000;
@@ -225,9 +228,9 @@ impl<T: AsRef<[u8]> + AsMut<[u8]>> Packet<T> {
 
     pub fn set_flags(&mut self, val: Flags) {
         let field = &mut self.buffer.as_mut()[field::FLAGS];
-        let mask = Flags::all().bits;
+        let mask = Flags::all().bits();
         let old = NetworkEndian::read_u16(field);
-        NetworkEndian::write_u16(field, (old & !mask) | val.bits());
+        NetworkEndian::write_u16(field, (old & !mask) | (val.bits() & mask));
     }
 
     pub fn set_opcode(&mut self, val: Opcode) {
@@ -762,6 +765,13 @@ mod test {
             p.authorities[0].data,
             RecordData::Other(Type::Soa, _)
         ));
+    }
+
+    #[test]
+    fn test_retained_flag_bits_cannot_set_opcode_or_rcode() {
+        let mut packet = Packet::new_unchecked([0; field::HEADER_END]);
+        packet.set_flags(Flags::from_bits_retain(u16::MAX));
+        assert_eq!(&packet.buffer[field::FLAGS], &[0x87, 0xb0]);
     }
 
     #[test]

@@ -37,9 +37,12 @@ impl fmt::Display for Type {
     }
 }
 
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone, Copy, Hash)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct PrefixInfoFlags(u8);
+
 bitflags! {
-    #[cfg_attr(feature = "defmt", derive(defmt::Format))]
-    pub struct PrefixInfoFlags: u8 {
+    impl PrefixInfoFlags: u8 {
         const ON_LINK  = 0b10000000;
         const ADDRCONF = 0b01000000;
     }
@@ -328,7 +331,7 @@ impl<T: AsRef<[u8]> + AsMut<[u8]>> NdiscOption<T> {
     /// Set the prefix information flags.
     #[inline]
     pub fn set_prefix_flags(&mut self, flags: PrefixInfoFlags) {
-        self.buffer.as_mut()[field::FLAGS] = flags.bits();
+        self.buffer.as_mut()[field::FLAGS] = flags.bits() & PrefixInfoFlags::all().bits();
     }
 
     /// Set the valid lifetime of the prefix.
@@ -673,6 +676,13 @@ mod test {
         assert_eq!(opt.valid_lifetime(), Duration::from_secs(900));
         assert_eq!(opt.preferred_lifetime(), Duration::from_secs(1000));
         assert_eq!(opt.prefix(), Ipv6Address::new(0xfe80, 0, 0, 0, 0, 0, 0, 1));
+    }
+
+    #[test]
+    fn test_prefix_only_emits_known_flags() {
+        let mut opt = NdiscOption::new_unchecked([0; 32]);
+        opt.set_prefix_flags(PrefixInfoFlags::from_bits_retain(u8::MAX));
+        assert_eq!(opt.into_inner()[super::field::FLAGS], 0xc0);
     }
 
     #[test]

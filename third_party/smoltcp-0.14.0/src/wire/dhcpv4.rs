@@ -37,8 +37,11 @@ enum_with_unknown! {
     }
 }
 
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone, Copy, Hash)]
+pub struct Flags(u16);
+
 bitflags! {
-    pub struct Flags: u16 {
+    impl Flags: u16 {
         const BROADCAST = 0b1000_0000_0000_0000;
     }
 }
@@ -527,7 +530,7 @@ impl<T: AsRef<[u8]> + AsMut<[u8]>> Packet<T> {
     /// Sets the flags to the specified value.
     pub fn set_flags(&mut self, val: Flags) {
         let field = &mut self.buffer.as_mut()[field::FLAGS];
-        NetworkEndian::write_u16(field, val.bits());
+        NetworkEndian::write_u16(field, val.bits() & Flags::all().bits());
     }
 }
 
@@ -1088,6 +1091,13 @@ mod test {
             })
         );
         assert_eq!(options.next(), None);
+    }
+
+    #[test]
+    fn test_reserved_flags_are_not_sent() {
+        let mut packet = Packet::new_unchecked([0; 12]);
+        packet.set_flags(Flags::from_bits_retain(u16::MAX));
+        assert_eq!(&packet.into_inner()[field::FLAGS], &[0x80, 0]);
     }
 
     #[test]

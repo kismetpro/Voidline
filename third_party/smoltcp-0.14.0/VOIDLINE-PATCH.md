@@ -56,6 +56,13 @@ The optional defmt logger and its macros use 1.2.0, matching the workspace
 and netstack locks. The standalone suite checks a no_std Ethernet build
 with defmt, IPv6, DHCPv4 and DNS separately from the default log build.
 
+The DNS, DHCPv4 and IPv6 neighbor discovery flags use bitflags 2.13.4
+in [impl mode](https://docs.rs/bitflags/latest/bitflags/macro.bitflags.html)
+so defmt can derive formatting on the integer fields. Wire writers mask
+out unknown bits retained by the new API. Debug output for these wrappers
+shows the numeric value. The optional defmt dependency still requires
+bitflags 1, which remains in the locks.
+
 The test lock also uses rustix 1.1.7 and libc 0.2.192 to match the
 workspace and retain the [xattr buffer fix](https://rustsec.org/advisories/RUSTSEC-2026-0486.html).
 

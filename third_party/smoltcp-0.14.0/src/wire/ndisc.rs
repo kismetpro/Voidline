@@ -9,17 +9,23 @@ use crate::wire::icmpv6::{Message, Packet, field};
 use crate::wire::{NdiscOption, NdiscOptionRepr};
 use crate::wire::{NdiscPrefixInformation, NdiscRedirectedHeader};
 
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone, Copy, Hash)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct RouterFlags(u8);
+
 bitflags! {
-    #[cfg_attr(feature = "defmt", derive(defmt::Format))]
-    pub struct RouterFlags: u8 {
+    impl RouterFlags: u8 {
         const MANAGED = 0b10000000;
         const OTHER   = 0b01000000;
     }
 }
 
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone, Copy, Hash)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct NeighborFlags(u8);
+
 bitflags! {
-    #[cfg_attr(feature = "defmt", derive(defmt::Format))]
-    pub struct NeighborFlags: u8 {
+    impl NeighborFlags: u8 {
         const ROUTER    = 0b10000000;
         const SOLICITED = 0b01000000;
         const OVERRIDE  = 0b00100000;
@@ -123,7 +129,7 @@ impl<T: AsRef<[u8]> + AsMut<[u8]>> Packet<T> {
     /// Set the Router Advertisement flags.
     #[inline]
     pub fn set_router_flags(&mut self, flags: RouterFlags) {
-        self.buffer.as_mut()[field::ROUTER_FLAGS] = flags.bits();
+        self.buffer.as_mut()[field::ROUTER_FLAGS] = flags.bits() & RouterFlags::all().bits();
     }
 
     /// Set the router lifetime field.
@@ -171,7 +177,7 @@ impl<T: AsRef<[u8]> + AsMut<[u8]>> Packet<T> {
     /// Set the Neighbor Solicitation flags.
     #[inline]
     pub fn set_neighbor_flags(&mut self, flags: NeighborFlags) {
-        self.buffer.as_mut()[field::NEIGH_FLAGS] = flags.bits();
+        self.buffer.as_mut()[field::NEIGH_FLAGS] = flags.bits() & NeighborFlags::all().bits();
     }
 }
 
@@ -471,6 +477,17 @@ mod test {
         0x84, 0x01, 0x01, 0x52, 0x54, 0x00, 0x12, 0x34, 0x56,
     ];
     static SOURCE_LINK_LAYER_OPT: [u8; 8] = [0x01, 0x01, 0x52, 0x54, 0x00, 0x12, 0x34, 0x56];
+
+    #[test]
+    fn test_advertisements_only_emit_known_flags() {
+        let mut packet = Packet::new_unchecked([0; 24]);
+        packet.set_router_flags(RouterFlags::from_bits_retain(u8::MAX));
+        assert_eq!(packet.into_inner()[field::ROUTER_FLAGS], 0xc0);
+
+        let mut packet = Packet::new_unchecked([0; 24]);
+        packet.set_neighbor_flags(NeighborFlags::from_bits_retain(u8::MAX));
+        assert_eq!(packet.into_inner()[field::NEIGH_FLAGS], 0xe0);
+    }
 
     fn create_repr<'a>() -> Icmpv6Repr<'a> {
         Icmpv6Repr::Ndisc(Repr::RouterAdvert {
