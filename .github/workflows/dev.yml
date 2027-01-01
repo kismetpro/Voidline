@@ -486,6 +486,9 @@ jobs:
           "$sdk/build-tools/37.0.0/apksigner" verify "$apk"
           "$sdk/build-tools/37.0.0/aapt2" dump badging "$apk" > "$RUNNER_TEMP/apk-info"
           grep -F "package: name='$VOIDLINE_ANDROID_APPLICATION_ID'" "$RUNNER_TEMP/apk-info"
+          grep -F "compileSdkVersion='37'" "$RUNNER_TEMP/apk-info"
+          grep -Fx "sdkVersion:'26'" "$RUNNER_TEMP/apk-info"
+          grep -Fx "targetSdkVersion:'36'" "$RUNNER_TEMP/apk-info"
       - name: Upload debug APK
         if: env.ANDROID_TASK != 'host'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

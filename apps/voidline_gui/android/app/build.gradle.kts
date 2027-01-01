@@ -9,7 +9,7 @@ plugins {
 
 android {
     namespace = "io.github.kismetpro.voidline"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37
     buildToolsVersion = "37.0.0"
     ndkVersion = "30.0.16248370"
 
@@ -35,10 +35,9 @@ android {
         }
         applicationId =
             requestedApplicationId.ifEmpty { releaseApplicationId }
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = 26
-        targetSdk = flutter.targetSdkVersion
+        // Target 37 requires an explicit local network permission flow for LAN proxies.
+        targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }

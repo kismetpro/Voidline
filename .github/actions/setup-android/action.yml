@@ -53,6 +53,8 @@ runs:
       run: |
         set -euo pipefail
         sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?}}"
+        # Flutter 3.50.4 plugins still use API 36. The app and probes compile with API 37.
         "$sdk/cmdline-tools/latest/bin/sdkmanager" \
-          'platforms;android-36' 'build-tools;37.0.0' 'ndk;30.0.16248370' 'cmake;4.4.5'
+          'platforms;android-36' 'platforms;android-37' 'build-tools;37.0.0' \
+          'ndk;30.0.16248370' 'cmake;4.4.5'
         echo 'GRADLE_OPTS=-Dorg.gradle.caching=true -Dorg.gradle.parallel=true' >> "$GITHUB_ENV"

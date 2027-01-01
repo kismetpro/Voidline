@@ -357,6 +357,12 @@ DNS or session proxy to exercise these workstation checks.
 
 ### Android Rust and Kotlin
 
+Install SDK platforms 36 and 37 alongside Build Tools 37.0.0. Flutter plugins
+can still request API 36. The app and per-app probes compile against API 37
+and target API 36. Before raising the target, cover Android 17's
+[local network permission](https://developer.android.com/privacy-and-security/local-network-permission)
+for LAN proxy connections, including permission denial and background reconnects.
+
 First run the Android-target Rust check from the repository root. The helper
 requires the pinned NDK and SDK CMake installation, uses locked dependencies,
 and checks the arm64-v8a library without copying JNI output:
