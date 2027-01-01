@@ -33,6 +33,9 @@ old logger's [humantime dependency](https://rustsec.org/advisories/RUSTSEC-2026-
 The standalone suite also compiles both logging paths without running the
 simulation or opening a network device.
 
+The shared example argument parser uses getopts 0.2.24 with its default
+Unicode support. This moves help text layout to unicode-width 0.2.3.
+
 The assembler tests and netsim use rand 0.10.5 and its `RngExt` API.
 Netsim retains the per-direction ChaCha20 seeds with rand_chacha 0.10.1.
 The standalone lock now shares getrandom 0.4 with tempfile.
