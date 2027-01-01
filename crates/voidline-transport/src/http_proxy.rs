@@ -103,20 +103,20 @@ impl HttpProxyRuntime {
         let bound = HttpProxyFrontend::prebind(profile)?;
         let assigned_ipv4 = identity.assigned_ipv4;
         let assigned_ipv6 = identity.assigned_ipv6;
-        let mut stack =
+        let stack =
             PacketStack::start_with_refresh(profile, Arc::new(identity), protector, pin_refresher)
                 .await?;
         let frontend =
             HttpProxyFrontend::activate(profile, assigned_ipv4, assigned_ipv6, &stack, bound)?;
+        let mut runtime = Self { stack, frontend };
 
         tokio::task::yield_now().await;
-        let startup_failure = stack.failure.borrow().clone();
-        if let Some(message) = startup_failure {
-            stack.shutdown().await;
+        if let Some(message) = runtime.failure() {
+            runtime.shutdown().await;
             return Err(TransportError::HttpProxy(message));
         }
 
-        Ok(Self { stack, frontend })
+        Ok(runtime)
     }
 
     pub fn path(&self) -> RuntimePath {

@@ -29,6 +29,43 @@ async fn failed_frontend_activation_joins_the_bound_tunnel() {
     let bound = BoundFrontends::bind(&profile).unwrap();
     // Fail activation after the listener has been reserved.
     profile.proxy.auth_username = Some("missing-password".into());
+    assert!(matches!(
+        rejected_start(&profile, Some(bound)).await,
+        TransportError::Socks5(_)
+    ));
+}
+
+#[tokio::test]
+async fn failed_embedded_setup_joins_the_tunnel_before_retry() {
+    let mut profile = Profile {
+        mesh_inbound: true,
+        ..Profile::default()
+    };
+    assert!(matches!(
+        rejected_start(&profile, None).await,
+        TransportError::InvalidIdentity
+    ));
+
+    profile.mesh_inbound = false;
+    profile.frontends.socks5 = true;
+    profile.frontends.http = false;
+    let busy = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    profile.proxy.socks5_listeners = vec![busy.local_addr().unwrap()];
+    assert!(matches!(
+        rejected_start(&profile, None).await,
+        TransportError::SocksListener { .. }
+    ));
+
+    profile.frontends.socks5 = false;
+    profile.direct_dns.mode = voidline_core::DirectDnsMode::Doh;
+    profile.direct_dns.server_name.clear();
+    assert!(matches!(
+        rejected_start(&profile, None).await,
+        TransportError::Dns(_)
+    ));
+}
+
+async fn rejected_start(profile: &Profile, bound: Option<BoundFrontends>) -> TransportError {
     let (mut tunnel, _outgoing, _incoming) = ManagedTunnelRuntime::packet_mux_test_channels(8);
     tunnel.telemetry.join_on_shutdown = true;
     let (finished, mut joined) = oneshot::channel();
@@ -39,16 +76,19 @@ async fn failed_frontend_activation_joins_the_bound_tunnel() {
     }));
 
     let result = MasqueRuntime::start_over_bound_tunnel(
-        &profile,
+        profile,
         tunnel,
         ("172.16.0.2".parse().unwrap(), "::".parse().unwrap()),
         crate::socket::noop_socket_protector(),
         Arc::new(GeoDirectPolicy::disabled()),
-        Some(bound),
+        bound,
     )
     .await;
-    assert!(matches!(result, Err(TransportError::Socks5(_))));
     joined.try_recv().expect("tunnel shutdown completed");
+    match result {
+        Ok(_) => panic!("expected startup failure"),
+        Err(error) => error,
+    }
 }
 
 async fn pump_fixture(tunnel: MasqueTunnel, cancellation: CancellationToken) -> ActiveOutcome {

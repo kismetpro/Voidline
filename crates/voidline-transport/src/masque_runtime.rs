@@ -475,6 +475,7 @@ impl MasqueRuntime {
             return Err(TransportError::InvalidIdentity);
         }
         crate::encrypted_dns::validate_direct_dns_support(&profile.direct_dns)?;
+        crate::encrypted_dns::validate_warp_dns_support(profile)?;
         let credentials = match profile.proxy.listener_credentials() {
             Ok(credentials) => credentials,
             Err(error) => {
@@ -553,19 +554,24 @@ impl MasqueRuntime {
 
     pub(crate) async fn start_over_bound_tunnel(
         profile: &Profile,
-        tunnel: ManagedTunnelRuntime,
+        mut tunnel: ManagedTunnelRuntime,
         addresses: (Ipv4Addr, Ipv6Addr),
         protector: Arc<dyn SocketProtector>,
         policy: Arc<GeoDirectPolicy>,
         bound: Option<BoundFrontends>,
     ) -> Result<Self, TransportError> {
         // Embedded/chain networks never inherit the WARP listener policy.
-        if profile.mesh_inbound || policy.mesh_inbound {
-            return Err(TransportError::InvalidIdentity);
-        }
-        let bound = match bound {
-            Some(bound) => bound,
-            None => BoundFrontends::bind(profile)?,
+        let binding = if profile.mesh_inbound || policy.mesh_inbound {
+            Err(TransportError::InvalidIdentity)
+        } else {
+            bound.map_or_else(|| BoundFrontends::bind(profile), Ok)
+        };
+        let bound = match binding {
+            Ok(bound) => bound,
+            Err(error) => {
+                tunnel.shutdown().await;
+                return Err(error);
+            }
         };
         Self::start_bound(profile, tunnel, addresses, protector, policy, bound).await
     }
@@ -588,7 +594,7 @@ impl MasqueRuntime {
         let quality = monitor.network_quality_telemetry();
         let cancellation = CancellationToken::new();
         let gateway_policy = Arc::clone(&geo_policy);
-        let (mut stack, proxy_pipe) = PacketStack::start_detached(
+        let (mut stack, proxy_pipe) = match PacketStack::start_detached(
             profile,
             (assigned_ipv4, assigned_ipv6),
             &monitor,
@@ -596,7 +602,14 @@ impl MasqueRuntime {
             protector,
             geo_policy,
         )
-        .await?;
+        .await
+        {
+            Ok(stack) => stack,
+            Err(error) => {
+                tunnel.shutdown().await;
+                return Err(error);
+            }
+        };
         let internal_network =
             crate::InternalNetwork::for_stack(profile, &stack, assigned_ipv4, assigned_ipv6);
         let gateway_protector = Arc::clone(&stack.protector);
@@ -641,7 +654,7 @@ impl MasqueRuntime {
                 return Err(error);
             }
         };
-        let http = match http_bound
+        let mut http = match http_bound
             .map(|bound| {
                 HttpProxyFrontend::activate(profile, assigned_ipv4, assigned_ipv6, &stack, bound)
             })
@@ -673,15 +686,18 @@ impl MasqueRuntime {
             .collect();
 
         tokio::task::yield_now().await;
-        if let Some(message) = socks5.as_ref().and_then(Socks5Frontend::failure) {
+        if let Err(error) = check_frontends(socks5.as_ref(), http.as_ref()) {
+            // A sibling accept loop can still own its listener after cancellation.
+            cancellation.cancel();
+            if let Some(frontend) = socks5.as_mut() {
+                frontend.shutdown().await;
+            }
+            if let Some(frontend) = http.as_mut() {
+                frontend.shutdown().await;
+            }
             stack.shutdown().await;
             tunnel.shutdown().await;
-            return Err(TransportError::Socks5(message));
-        }
-        if let Some(message) = http.as_ref().and_then(HttpProxyFrontend::failure) {
-            stack.shutdown().await;
-            tunnel.shutdown().await;
-            return Err(TransportError::HttpProxy(message));
+            return Err(error);
         }
 
         let raw_outgoing_metrics = quality.register_queue(
@@ -879,13 +895,7 @@ impl MasqueRuntime {
 
         self.refresh_listeners();
         tokio::task::yield_now().await;
-        if let Some(message) = self.socks5.as_ref().and_then(Socks5Frontend::failure) {
-            return Err(TransportError::Socks5(message));
-        }
-        if let Some(message) = self.http.as_ref().and_then(HttpProxyFrontend::failure) {
-            return Err(TransportError::HttpProxy(message));
-        }
-        Ok(())
+        check_frontends(self.socks5.as_ref(), self.http.as_ref())
     }
 
     fn refresh_listeners(&mut self) {
@@ -1681,6 +1691,19 @@ fn record_tun_sink_drop(dropped: usize, batches: &mut u64, packets: &mut u64) {
             "dropping inbound TUN batches because the platform packet pump is congested"
         );
     }
+}
+
+fn check_frontends(
+    socks5: Option<&Socks5Frontend>,
+    http: Option<&HttpProxyFrontend>,
+) -> Result<(), TransportError> {
+    if let Some(message) = socks5.and_then(Socks5Frontend::failure) {
+        return Err(TransportError::Socks5(message));
+    }
+    if let Some(message) = http.and_then(HttpProxyFrontend::failure) {
+        return Err(TransportError::HttpProxy(message));
+    }
+    Ok(())
 }
 
 pub(crate) fn listeners_overlap(active: &[SocketAddr], wanted: &[SocketAddr]) -> bool {
