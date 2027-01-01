@@ -474,7 +474,7 @@ fn tor_prefs(country: Option<&str>) -> Result<StreamPrefs, DialError> {
 
 pub(crate) struct TorExitDialer {
     pub(crate) network: InternalNetwork,
-    session: Arc<TorSession>,
+    session: StdMutex<Option<Arc<TorSession>>>,
     pub(crate) cancellation: CancellationToken,
     pub(crate) status: watch::Sender<GateStatus>,
     pub(crate) admitted: AtomicBool,
@@ -535,10 +535,23 @@ impl TorExitDialer {
             TorError::Bootstrap | TorError::Storage => DialError::Closed,
         })?;
         status.send_modify(|s| s.candidate_count = session.country_exits);
+        let result = Self::from_session(network, session, cancellation, status, budget, counters);
+        result.verify(deadline).await?;
+        Ok(result)
+    }
+
+    fn from_session(
+        network: InternalNetwork,
+        session: Arc<TorSession>,
+        cancellation: CancellationToken,
+        status: watch::Sender<GateStatus>,
+        budget: Arc<crate::l4::BufferBudget>,
+        counters: Arc<TrafficCounters>,
+    ) -> Arc<Self> {
         let limits = crate::l4::Limits::platform();
-        let result = Arc::new(Self {
+        Arc::new(Self {
             network,
-            session,
+            session: StdMutex::new(Some(session)),
             cancellation,
             status,
             admitted: AtomicBool::new(false),
@@ -549,12 +562,29 @@ impl TorExitDialer {
             dns_pending: Arc::new(Semaphore::new(80)),
             budget,
             counters,
-        });
-        result.verify(deadline).await?;
-        Ok(result)
+        })
+    }
+
+    fn session(&self) -> Result<Arc<TorSession>, DialError> {
+        self.session
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+            .ok_or(DialError::Closed)
+    }
+
+    pub(crate) fn cancel(&self) {
+        self.cancellation.cancel();
+        self.verified.set(None);
+        // The closed gate stays installed until its replacement is ready.
+        // Release its Arti client and cache lock once pending dials unwind,
+        // even if the old frontend or a diagnostic handle retains this dialer.
+        let session = self.session.lock().unwrap_or_else(|e| e.into_inner()).take();
+        drop(session);
     }
 
     pub(crate) async fn verify(&self, deadline: Instant) -> Result<(), DialError> {
+        let session = self.session()?;
         let generation = self.network.control_generation().ok_or(DialError::Closed)?;
         self.status.send_modify(|s| {
             s.tcp_connect_verified = false;
@@ -566,7 +596,7 @@ impl TorExitDialer {
             crate::vpngate::node_progress(s, &self.network.health_snapshot(), stage);
         });
         let deadline = deadline.min(Instant::now() + std::time::Duration::from_secs(15));
-        self.session.probe(deadline, &self.cancellation).await?;
+        session.probe(deadline, &self.cancellation).await?;
         if self.cancellation.is_cancelled() {
             return Err(DialError::Cancelled);
         }
@@ -604,8 +634,9 @@ impl TorExitDialer {
                 s.failure_source_for_attempt()
             };
             s.mark_error(failure, source);
+            s.network = None;
         });
-        self.cancellation.cancel();
+        self.cancel();
     }
 }
 
@@ -628,7 +659,8 @@ impl TcpDialer for TorExitDialer {
         class: FlowClass,
     ) -> Result<TcpStream, DialError> {
         let generation = self.ready_generation().ok_or(DialError::Closed)?;
-        let session = self.network.session_generation();
+        let session = self.session()?;
+        let stream_generation = self.network.session_generation();
         let (pending, active) = match class {
             FlowClass::Dns => (&self.dns_pending, &self.dns_active),
             FlowClass::Business | FlowClass::UdpControl | FlowClass::TunnelCarrier => {
@@ -652,7 +684,7 @@ impl TcpDialer for TorExitDialer {
             biased;
             _ = cancel.cancelled() => Err(DialError::Cancelled),
             _ = self.cancellation.cancelled() => Err(DialError::Closed),
-            result = timeout_at(deadline, self.session.connect(host, port, deadline, cancel)) =>
+            result = timeout_at(deadline, session.connect(host, port, deadline, cancel)) =>
                 result.map_err(|_| DialError::Timeout)?,
         };
         if self.network.control_generation() != Some(generation) {
@@ -664,7 +696,7 @@ impl TcpDialer for TorExitDialer {
             _lease: lease,
             cancelled: Box::pin(self.cancellation.clone().cancelled_owned()),
             counters: self.counters.clone(),
-            generation: session,
+            generation: stream_generation,
         }))
     }
 }
@@ -740,6 +772,58 @@ mod tests {
         assert!(!prefs.is_optimistic());
         assert!(tor_prefs(Some("jp")).is_err());
         assert!(!tor_prefs(None).unwrap().is_optimistic());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn replacing_a_tor_exit_releases_its_cache_while_the_closed_gate_is_retained() {
+        let cache = tempfile::tempdir().unwrap();
+        let lock = cache_lock(cache.path());
+        let cancel = CancellationToken::new();
+        let (streams, mut opened) = tokio::sync::mpsc::unbounded_channel();
+        let session = TorSession::recording(cancel.child_token(), streams);
+        *session._lock.lock().unwrap() = Some(lock.clone().try_lock_owned().unwrap());
+
+        let warp = CancellationToken::new();
+        let (_, health) = watch::channel(crate::netstack::ManagedTunnelMonitor::stub().health());
+        let network = InternalNetwork::for_streams(
+            Arc::new(crate::tcp::DeferredDialer(Arc::default())),
+            health.clone(),
+            warp.clone(),
+        );
+        let budget = Arc::new(crate::l4::BufferBudget::new(
+            4 << 20,
+            Arc::default(),
+            Arc::default(),
+        ));
+        let old = TorExitDialer::from_session(
+            network,
+            session,
+            cancel,
+            watch::channel(GateStatus::default()).0,
+            budget.clone(),
+            Arc::default(),
+        );
+        let frontend = crate::stream_client::StreamClient {
+            l4: None,
+            proxy: None,
+            tor: Some(old.clone()),
+            budget,
+            metrics: Arc::default(),
+            health,
+        };
+        let deadline = Instant::now() + TOR_CONNECT_TIMEOUT;
+        let probe = old.verify(deadline);
+        tokio::pin!(probe);
+        assert!(futures::poll!(&mut probe).is_pending());
+        assert!(opened.try_recv().is_ok());
+        assert!(lock.try_lock().is_err());
+
+        frontend.shutdown().await;
+        assert!(matches!(probe.await, Err(DialError::Cancelled)));
+        assert!(cache_lock(cache.path()).try_lock_owned().is_ok());
+        assert!(matches!(old.verify(deadline).await, Err(DialError::Closed)));
+        assert!(!frontend.is_ready());
+        assert!(!warp.is_cancelled());
     }
 
     #[tokio::test(start_paused = true)]

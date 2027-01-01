@@ -135,7 +135,7 @@ impl StreamClient {
             c.cancellation.cancel();
         }
         if let Some(c) = &self.tor {
-            c.cancellation.cancel();
+            c.cancel();
         }
     }
     pub(crate) async fn shutdown(&self) {

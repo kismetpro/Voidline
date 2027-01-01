@@ -111,7 +111,7 @@ impl ExitDriver {
         match self {
             Self::Vpn(d) => d.cancel(),
             Self::Proxy(d) => d.cancellation.cancel(),
-            Self::Tor(d) => d.cancellation.cancel(),
+            Self::Tor(d) => d.cancel(),
         }
     }
     fn admit(&self) {
@@ -151,12 +151,8 @@ impl ExitDriver {
     async fn shutdown(&mut self) -> bool {
         match self {
             Self::Vpn(d) => d.shutdown().await,
-            Self::Proxy(d) => {
-                d.cancellation.cancel();
-                true
-            }
-            Self::Tor(d) => {
-                d.cancellation.cancel();
+            Self::Proxy(_) | Self::Tor(_) => {
+                self.cancel();
                 true
             }
         }
