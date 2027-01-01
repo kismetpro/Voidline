@@ -194,6 +194,7 @@ Win32Window::MessageHandler(HWND hwnd,
   switch (message) {
     case WM_DESTROY:
       window_handle_ = nullptr;
+      child_content_ = nullptr;
       Destroy();
       if (quit_on_close_) {
         PostQuitMessage(0);
@@ -251,7 +252,9 @@ Win32Window::MessageHandler(HWND hwnd,
       return 0;
   }
 
-  return DefWindowProc(window_handle_, message, wparam, lparam);
+  // WM_NCDESTROY still belongs to hwnd after WM_DESTROY has cleared the
+  // cached handle. Windows needs that original handle for final cleanup.
+  return DefWindowProc(hwnd, message, wparam, lparam);
 }
 
 void Win32Window::Destroy() {
