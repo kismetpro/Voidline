@@ -202,6 +202,10 @@ try {
         # for 32-bit ARM, the armv7 architecture selection.
         Set-Item -Path "Env:$($target.CcEnvironment)" -Value $linker
         Set-Item -Path "Env:$($target.CxxEnvironment)" -Value $cxx
+        # Bindgen calls libclang directly, bypassing the NDK wrappers. NDK r30
+        # requires the same API-qualified triple even when parsing headers.
+        $clangTarget = $target.Linker -replace '-clang(\.cmd)?$', ''
+        Set-Item -Path "Env:BINDGEN_EXTRA_CLANG_ARGS_$($target.RustTarget)" -Value "--target=$clangTarget"
         $archiver = (Join-Path $toolchainBin "llvm-ar$executableSuffix").Replace("\", "/")
         Set-Item -Path "Env:$($target.ArEnvironment)" -Value $archiver
 
