@@ -16,7 +16,6 @@ import 'package:voidline/screens/chain_proxy_screen.dart';
 import 'package:voidline/screens/diagnostics_screen.dart';
 import 'package:voidline/screens/geo_direct_settings_screen.dart';
 import 'package:voidline/screens/home_screen.dart';
-import 'package:voidline/screens/onboarding_screen.dart';
 import 'package:voidline/screens/proxy_screen.dart';
 import 'package:voidline/screens/settings_screen.dart';
 import 'package:voidline/screens/shell_screen.dart';
@@ -1939,7 +1938,7 @@ void main() {
   );
 
   for (final phone in [true, false]) {
-    for (final page in ['onboarding', 'diagnostics', 'dialog']) {
+    for (final page in ['diagnostics', 'dialog']) {
       final name = '${page}_${phone ? 'phone_light' : 'desktop_dark'}';
       testWidgets('native golden $name', (tester) async {
         tester.view.devicePixelRatio = 1;
@@ -1959,7 +1958,6 @@ void main() {
         try {
           final boundary = GlobalKey();
           final child = switch (page) {
-            'onboarding' => OnboardingScreen(controller: app),
             'diagnostics' => DiagnosticsScreen(controller: app),
             _ => Scaffold(
               body: VoidlineDialog(

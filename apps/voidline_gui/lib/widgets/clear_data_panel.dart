@@ -60,7 +60,7 @@ class _ClearDataPanelState extends State<ClearDataPanel> {
             controller.lastError ?? controller.strings.get('operation_failed'),
       );
     }
-    // A reset returns to onboarding, so leave every subpage above it.
+    // Leave the settings stack after a successful reset.
     if (cleared && !controller.onboardingComplete && context.mounted) {
       Navigator.of(context).popUntil((route) => route.isFirst);
     }

@@ -10,9 +10,8 @@ import 'package:voidline/models/app_models.dart';
 import 'package:voidline/models/scenarios.dart';
 import 'package:voidline/services/engine_client.dart';
 import 'package:voidline/state/app_controller.dart';
-import 'package:voidline/widgets/common.dart' show WarningBanner;
 
-import 'app_test.dart' show FakeEngineClient, advanceToOnboardingIdentity;
+import 'app_test.dart' show FakeEngineClient;
 
 /// One request that reached the Engine's import surface. The bytes are copied
 /// at call time because the controller's caller wipes the file afterwards.
@@ -1070,123 +1069,7 @@ void main() {
       expect(engine.exported, const <String>[VoidlineProfile.defaultProfileId]);
     });
   });
-
-  group('onboarding', () {
-    testWidgets(
-      'new license and failed import are visible above the pinned footer',
-      (tester) async {
-        tester.view.devicePixelRatio = 1;
-        tester.view.physicalSize = const Size(1040, 720);
-        addTearDown(tester.view.resetDevicePixelRatio);
-        addTearDown(tester.view.resetPhysicalSize);
-        SharedPreferences.setMockInitialValues(<String, Object>{});
-        final engine = _FailingImportEngine('IMPORT_CONFIG_INVALID')
-          ..nextPick = _file();
-        await tester.pumpWidget(VoidlineBootstrap(engine: engine));
-        await tester.pumpAndSettle();
-        await advanceToOnboardingIdentity(tester);
-        await tester.tap(find.text('Use a WARP License Key'));
-        await tester.pumpAndSettle();
-        final field = find.byType(TextField);
-        final finish = find.widgetWithText(FilledButton, 'Finish setup');
-        expect(field.hitTestable(), findsOneWidget);
-        expect(
-          tester
-              .widget<EditableText>(find.byType(EditableText))
-              .focusNode
-              .hasFocus,
-          isTrue,
-        );
-        expect(
-          tester.getBottomLeft(field).dy,
-          lessThan(tester.getTopLeft(finish).dy),
-        );
-        final method = find.text('Import config.json');
-        await tester.ensureVisible(method);
-        await tester.tap(method);
-        await tester.pumpAndSettle();
-        final choose = find.text('Choose config.json…');
-        await tester.ensureVisible(choose);
-        await tester.tap(choose);
-        await tester.pumpAndSettle();
-        await tester.tap(finish);
-        await tester.pumpAndSettle();
-        final banner = find.byType(WarningBanner);
-        expect(find.text('Setup could not be completed'), findsOneWidget);
-        expect(
-          tester.getBottomLeft(banner).dy,
-          lessThan(tester.getTopLeft(finish).dy),
-        );
-        expect(find.textContaining('secret detail'), findsNothing);
-        expect(tester.takeException(), isNull);
-      },
-    );
-
-    testWidgets('finishes setup from a chosen file', (tester) async {
-      tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(1280, 1000);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      addTearDown(tester.view.resetPhysicalSize);
-      SharedPreferences.setMockInitialValues(<String, Object>{});
-      final engine = _ImportEngine()..nextPick = _file('{"id":"onboarding"}');
-      await tester.pumpWidget(VoidlineBootstrap(engine: engine));
-      await tester.pumpAndSettle();
-      await advanceToOnboardingIdentity(tester);
-
-      await tester.tap(find.text('Import config.json'));
-      await tester.pumpAndSettle();
-      FilledButton finish() => tester.widget<FilledButton>(
-        find.widgetWithText(FilledButton, 'Finish setup'),
-      );
-      expect(finish().onPressed, isNull);
-
-      await tester.tap(find.text('Choose config.json…'));
-      await tester.pumpAndSettle();
-      expect(finish().onPressed, isNotNull);
-      await tester.tap(find.text('Finish setup'));
-      await tester.pumpAndSettle();
-
-      expect(engine.imports.single.kind, 'initialize');
-      expect(utf8.decode(engine.imports.single.bytes), '{"id":"onboarding"}');
-      expect(find.byKey(const ValueKey('home-settings')), findsOneWidget);
-      final preferences = await SharedPreferences.getInstance();
-      expect(preferences.getBool('onboarding_complete'), isTrue);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('switching away from import discards the chosen file', (
-      tester,
-    ) async {
-      tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(1280, 1000);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      addTearDown(tester.view.resetPhysicalSize);
-      SharedPreferences.setMockInitialValues(<String, Object>{});
-      final bytes = Uint8List.fromList(utf8.encode('{"id":"discarded"}'));
-      final engine = _ImportEngine()
-        ..nextPick = IdentityConfigurationFile(
-          name: 'config.json',
-          bytes: bytes,
-        );
-      await tester.pumpWidget(VoidlineBootstrap(engine: engine));
-      await tester.pumpAndSettle();
-      await advanceToOnboardingIdentity(tester);
-
-      await tester.tap(find.text('Import config.json'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Choose config.json…'));
-      await tester.pumpAndSettle();
-      expect(find.text('Selected file: config.json'), findsOneWidget);
-
-      await tester.tap(find.text('Create a free WARP account'));
-      await tester.pumpAndSettle();
-
-      expect(bytes, everyElement(0));
-      expect(engine.imports, isEmpty);
-    });
-  });
 }
-
 /// An Engine whose import always fails with one structured code. The message
 /// carries text that must never be shown.
 class _FailingImportEngine extends _ImportEngine {

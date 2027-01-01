@@ -1950,7 +1950,55 @@ class AppController extends ChangeNotifier {
     }
   }
 
+  bool _freeAccountSetup = false;
+  bool get showAccountSetup => _freeAccountSetup && !onboardingComplete;
+
+  /// A first visible launch provisions only the default free account. Keep
+  /// manual enrollment and its saved consent separate from this startup path.
+  Future<bool> setupFreeAccount({bool retry = false}) async {
+    if (_disposed || _clearing || onboardingComplete || _onboardingSubmitting) {
+      return false;
+    }
+    final generation = _dataGeneration;
+    _freeAccountSetup = true;
+    if (!_profilesLoaded) await _loadProfiles();
+    if (_disposed || _clearing || generation != _dataGeneration ||
+        onboardingComplete || _onboardingSubmitting) {
+      return false;
+    }
+    if (!_profilesLoaded || (!retry && (!_uiVisible || !_observationVisible))) {
+      _notifyListeners();
+      return false;
+    }
+    return _finishOnboarding(freeAccount: true, retry: retry);
+  }
+
   Future<bool> finishOnboarding({
+    IdentityProvisioningMethod method = IdentityProvisioningMethod.register,
+    bool useP384 = false,
+    String? licenseKey,
+    String? teamName,
+    String? callbackUri,
+    IdentityConfigurationFile? configuration,
+  }) {
+    if (!onboardingTermsAccepted) {
+      lastError = strings.get('terms_accept');
+      _notifyListeners();
+      return Future.value(false);
+    }
+    return _finishOnboarding(
+      method: method,
+      useP384: useP384,
+      licenseKey: licenseKey,
+      teamName: teamName,
+      callbackUri: callbackUri,
+      configuration: configuration,
+    );
+  }
+
+  Future<bool> _finishOnboarding({
+    bool freeAccount = false,
+    bool retry = false,
     IdentityProvisioningMethod method = IdentityProvisioningMethod.register,
     bool useP384 = false,
     String? licenseKey,
@@ -1960,11 +2008,6 @@ class AppController extends ChangeNotifier {
   }) async {
     if (!_canEnroll(useP384)) return false;
     if (_disposed || _clearing || _onboardingSubmitting) return false;
-    if (!onboardingTermsAccepted) {
-      lastError = strings.get('terms_accept');
-      _notifyListeners();
-      return false;
-    }
     final generation = _dataGeneration;
     final engine = _engine;
     if (engine is! InitialIdentityClient) {
@@ -1979,7 +2022,14 @@ class AppController extends ChangeNotifier {
     try {
       return await _run(() async {
             if (_disposed || generation != _dataGeneration || _clearing) return;
-            if (!await _checkInitialIdentityForUserAction()) return;
+            final automatic = freeAccount && !retry;
+            final checked = automatic
+                ? await refreshInitialIdentityState()
+                : await _checkInitialIdentityForUserAction();
+            if (!checked || _disposed || generation != _dataGeneration ||
+                _clearing) {
+              return;
+            }
             if (initialIdentityState?.phase == InitialIdentityPhase.pending) {
               return;
             }
@@ -2012,6 +2062,14 @@ class AppController extends ChangeNotifier {
             if (onboardingPhase != OnboardingPhase.ready) {
               if (onboardingPhase == OnboardingPhase.reconciling ||
                   onboardingPhase == OnboardingPhase.unavailable) {
+                return;
+              }
+              // Only an idle, confirmed-empty account is safe to register
+              // automatically. An interrupted request may have succeeded.
+              if (automatic && (onboardingPhase != OnboardingPhase.idle ||
+                  !_uiVisible || !_observationVisible ||
+                  _onboardingProfileId != activeProfileId ||
+                  identityState(activeProfileId) != ProfileIdentityState.missing)) {
                 return;
               }
               // An unusable file fails here, before any setup state changes.
@@ -2433,9 +2491,14 @@ class AppController extends ChangeNotifier {
 
   void _scheduleOnboardingPoll() {
     _onboardingPollTimer?.cancel();
-    _onboardingPollTimer = Timer(const Duration(seconds: 2), () {
-      if (!_disposed && !_clearing && !onboardingComplete) {
-        unawaited(refreshInitialIdentityState());
+    final generation = _dataGeneration;
+    _onboardingPollTimer = Timer(const Duration(seconds: 2), () async {
+      if (_disposed || _clearing || onboardingComplete) return;
+      if (await refreshInitialIdentityState() &&
+          generation == _dataGeneration &&
+          showAccountSetup &&
+          onboardingPhase == OnboardingPhase.ready) {
+        await setupFreeAccount();
       }
     });
   }
@@ -3794,6 +3857,7 @@ class AppController extends ChangeNotifier {
             );
           }
           onboardingComplete = false;
+          _freeAccountSetup = true;
           onboardingTermsAccepted = false;
           onboardingStep = 0;
           onboardingPhase = OnboardingPhase.idle;

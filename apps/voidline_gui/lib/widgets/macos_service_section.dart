@@ -5,16 +5,13 @@ import '../models/app_models.dart';
 import '../services/engine_client.dart';
 import '../state/app_controller.dart';
 import '../ui/components.dart';
-import '../ui/voidline_theme.dart';
 
 class MacosServiceSection extends StatefulWidget {
   const MacosServiceSection({
     required this.controller,
-    this.onboarding = false,
     super.key,
   });
   final AppController controller;
-  final bool onboarding;
   @override
   State<MacosServiceSection> createState() => _MacosServiceSectionState();
 }
@@ -188,7 +185,7 @@ class _MacosServiceSectionState extends State<MacosServiceSection> {
       }
     }
 
-    final contents = Padding(
+    return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: RowInsets.horizontal,
         vertical: 8,
@@ -296,11 +293,7 @@ class _MacosServiceSectionState extends State<MacosServiceSection> {
                     tone: StatusTone.warning,
                   ),
                 ],
-                if (state != null &&
-                    (!widget.onboarding ||
-                        !installed ||
-                        incompatible ||
-                        recovery)) ...[
+                if (state != null) ...[
                   const SizedBox(height: 12),
                   Wrap(
                     spacing: 8,
@@ -311,7 +304,7 @@ class _MacosServiceSectionState extends State<MacosServiceSection> {
                         _button(MacosServiceAction.install, enabled: enabled),
                       if (recovery)
                         _button(MacosServiceAction.recover, enabled: enabled),
-                      if (installed && !widget.onboarding)
+                      if (installed)
                         PopupMenuButton<MacosServiceAction>(
                           key: const ValueKey('macos-service-more'),
                           tooltip: strings.get('macos_service_more'),
@@ -346,28 +339,6 @@ class _MacosServiceSectionState extends State<MacosServiceSection> {
           ),
         ],
       ),
-    );
-
-    if (!widget.onboarding || state == null || _reading) return contents;
-    final description = !installed
-        ? 'macos_onboarding_permissions_body'
-        : !incompatible && !recovery && !state.protectionRetained
-        ? 'macos_service_continue'
-        : null;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (description != null) ...[
-          Text(
-            strings.get(description),
-            style: theme.textTheme.bodyLarge?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: VoidlineSpace.m),
-        ],
-        contents,
-      ],
     );
   }
 }

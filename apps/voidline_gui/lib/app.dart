@@ -1,10 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/app_strings.dart';
 import 'models/app_models.dart';
-import 'screens/onboarding_screen.dart';
 import 'screens/shell_screen.dart';
 import 'services/engine_client.dart';
 import 'services/engine_client_factory.dart';
@@ -16,7 +17,6 @@ import 'state/window_frame.dart';
 import 'ui/dynamic_color_host.dart';
 import 'ui/voidline_theme.dart';
 import 'widgets/controller_selector.dart';
-import 'widgets/setup_handoff.dart';
 import 'widgets/tv_input_scope.dart';
 import 'widgets/window_titlebar.dart';
 
@@ -27,8 +27,6 @@ typedef _BootstrapView = ({
   bool dynamicColor,
   LocalePreference locale,
   String catalogId,
-  bool onboardingBusy,
-  String? onboardingError,
   String? startupError,
   bool uiVisible,
 });
@@ -57,6 +55,35 @@ class _VoidlineBootstrapState extends State<VoidlineBootstrap>
       defaultTargetPlatform == TargetPlatform.windows ||
       defaultTargetPlatform == TargetPlatform.macOS ||
       defaultTargetPlatform == TargetPlatform.linux;
+
+  bool _shown = false;
+  bool _checkNotifications = false;
+
+  // Run only after the first visible shell frame. A tray launch, a paused
+  // Activity and a data reset must never create an account in the background.
+  void _afterShow() {
+    if (!mounted || !controller.initialized || !controller.uiVisible) return;
+    if (defaultTargetPlatform == TargetPlatform.android &&
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      return;
+    }
+    if (!_shown) {
+      _shown = true;
+      if (!controller.onboardingComplete) {
+        _checkNotifications = true;
+        unawaited(controller.setupFreeAccount());
+        return;
+      }
+    }
+    if (_checkNotifications && controller.onboardingComplete) {
+      _checkNotifications = false;
+      if (controller.requiresOnboardingPermissions &&
+          controller.onboardingPermissions?.notification ==
+              OnboardingNotificationPermission.notRequested) {
+        unawaited(controller.prepareOnboardingPermissions());
+      }
+    }
+  }
 
   @override
   void initState() {
@@ -107,6 +134,7 @@ class _VoidlineBootstrapState extends State<VoidlineBootstrap>
         controller.setObservationVisible(false);
       case AppLifecycleState.resumed:
         controller.setObservationVisible(true);
+        WidgetsBinding.instance.addPostFrameCallback((_) => _afterShow());
       case AppLifecycleState.inactive:
         // Focus loss (including permission dialogs) can leave the UI visible.
         break;
@@ -135,12 +163,6 @@ class _VoidlineBootstrapState extends State<VoidlineBootstrap>
           dynamicColor: controller.dynamicColorEnabled,
           locale: controller.localePreference,
           catalogId: controller.strings.catalogId,
-          onboardingBusy: controller.onboardingComplete
-              ? false
-              : controller.busy,
-          onboardingError: controller.onboardingComplete
-              ? null
-              : controller.lastError,
           uiVisible: controller.uiVisible,
         ),
         builder: (context, view) {
@@ -148,6 +170,10 @@ class _VoidlineBootstrapState extends State<VoidlineBootstrap>
           // but no tabs yet. Once opened, retain navigation and unsaved edits
           // across subsequent hides.
           if (view.uiVisible) _waitingForFirstShow = false;
+          if (view.initialized && view.uiVisible &&
+              (!_shown || (_checkNotifications && view.onboardingComplete))) {
+            WidgetsBinding.instance.addPostFrameCallback((_) => _afterShow());
+          }
           final themeMode = switch (view.theme) {
             ThemePreference.system => ThemeMode.system,
             ThemePreference.light => ThemeMode.light,
@@ -212,14 +238,9 @@ class _VoidlineBootstrapState extends State<VoidlineBootstrap>
                       controller: controller,
                       error: view.startupError,
                     )
-                  : SetupHandoff(
-                      complete: view.onboardingComplete,
-                      setup: (exit) =>
-                          OnboardingScreen(controller: controller, exit: exit),
-                      shell: _waitingForFirstShow
-                          ? const SizedBox.shrink()
-                          : ShellScreen(controller: controller),
-                    ),
+                  : _waitingForFirstShow
+                  ? const SizedBox.shrink()
+                  : ShellScreen(controller: controller),
             ),
           );
         },

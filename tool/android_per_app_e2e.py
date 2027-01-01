@@ -76,16 +76,6 @@ CONFIG = "no_backup/voidline_config/profiles-v2.json"
 HANDOFF_DIRECTORY = "no_backup/ipc-handoff"
 BACK = "Back"
 RETRY = "Retry"
-TERMS_ACCEPT = "I understand and accept these conditions."
-SETUP_ADVANCE = (
-    "Continue with saved account",
-    "Grant permissions and continue",
-    "Finish setup",
-    "Continue",
-    "Allow",
-    "OK",
-)
-
 IPV4 = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
 IPV6_CANDIDATE = re.compile(r"(?<![0-9A-Za-z:])[0-9A-Fa-f:]*:[0-9A-Fa-f:]*:[0-9A-Fa-f:]*")
 BOUNDS = re.compile(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]")
@@ -538,27 +528,15 @@ class Device:
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
             nodes = self.dump()
-            if self.find(nodes, CONNECT) is not None:
+            permission = self.find(nodes, "Allow")
+            if permission is not None:
+                self.tap(permission)
+                continue
+            connect = self.find(nodes, CONNECT)
+            if connect is not None and connect.enabled:
                 self.say("setup: home reached")
                 return
-            terms = next(
-                (node for node in nodes if node.has(TERMS_ACCEPT) and node.clickable), None
-            )
-            if terms is not None and not terms.checked:
-                self.say("setup: accepting the Cloudflare terms")
-                self.tap(terms)
-                continue
-            for label in SETUP_ADVANCE:
-                node = self.find(nodes, label)
-                if node is not None and node.enabled:
-                    self.say(f"setup: {label}")
-                    self.tap(node)
-                    if label == "Finish setup":
-                        # Live WARP registration; give the network time.
-                        time.sleep(8)
-                    break
-            else:
-                time.sleep(3)
+            time.sleep(3)
         raise HarnessError("first-run setup did not reach Home")
 
     def connect(self, owner_uid: int, timeout: float = 300, max_retries: int = 3) -> int:

@@ -8,7 +8,6 @@ import 'package:voidline/dev/preview_app.dart';
 import 'package:voidline/dev/preview_engine.dart';
 import 'package:voidline/dev/preview_update_downloader.dart';
 import 'package:voidline/models/app_models.dart';
-import 'package:voidline/screens/onboarding_screen.dart';
 import 'package:voidline/screens/shell_screen.dart';
 import 'package:voidline/services/desktop_engine_client.dart';
 import 'package:voidline/services/engine_client.dart';
@@ -193,7 +192,12 @@ void main() {
     for (var frame = 0; frame < 5; frame++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    expect(find.byType(OnboardingScreen), findsOneWidget);
+    expect(find.byType(ShellScreen), findsOneWidget);
+    expect(
+      tester.widget<ShellScreen>(find.byType(ShellScreen)).controller
+          .onboardingComplete,
+      isTrue,
+    );
     expect(preferences.getString('theme'), isNull);
     await tester.tap(find.text('Reset preview'));
     for (var frame = 0; frame < 5; frame++) {
@@ -265,7 +269,12 @@ void main() {
     for (var frame = 0; frame < 5; frame++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    expect(find.byType(OnboardingScreen), findsOneWidget);
+    expect(find.byType(ShellScreen), findsOneWidget);
+    expect(
+      tester.widget<ShellScreen>(find.byType(ShellScreen)).controller
+          .onboardingComplete,
+      isTrue,
+    );
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 1));
     expect(tester.takeException(), isNull);

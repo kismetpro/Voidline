@@ -13,7 +13,6 @@ import '../connection_ring.dart';
 import '../controller_selector.dart';
 import '../live_duration.dart';
 import '../profile_identity_dialog.dart';
-import '../setup_handoff.dart';
 import 'home_details.dart';
 import 'home_endpoint_subscription.dart';
 import 'home_exit_location.dart';
@@ -148,39 +147,32 @@ class HomeConnectionHero extends StatelessWidget {
       VoidlineTokens.of(context),
       theme.colorScheme,
     );
-    // After first-run setup the ring settles into place inside the arriving
-    // page, picking up the ring that setup just closed.
-    Widget ring(double size) => SetupEntranceTransition(
-      lift: 0,
-      scale: 0.92,
-      fade: false,
-      child: ConnectionRing(
-        phase: view.phase,
-        presentation: view.stoppingLocally
-            ? ConnectionPresentation.of(
-                view.restartQueued
-                    ? ConnectionPhase.preparing
-                    : ConnectionPhase.disconnected,
-              )
-            : chainStatus.drivesHome
-            ? presentation
-            : null,
-        accentColor: accent,
-        busy: view.busy && !view.stoppingLocally,
-        actionLabel: action,
-        semanticLabel: '${strings.get('connection_status')}: $status',
-        size: size,
-        compactControl: compact,
-        onPressed: !canAct
-            ? null
-            : view.stoppingLocally
-            ? controller.connectOrDisconnect
-            : pendingStart || retryCleanup
-            ? controller.disconnect
-            : primaryRetry
-            ? controller.retry
-            : () => _connectOrRepairIdentity(context),
-      ),
+    Widget ring(double size) => ConnectionRing(
+      phase: view.phase,
+      presentation: view.stoppingLocally
+          ? ConnectionPresentation.of(
+              view.restartQueued
+                  ? ConnectionPhase.preparing
+                  : ConnectionPhase.disconnected,
+            )
+          : chainStatus.drivesHome
+          ? presentation
+          : null,
+      accentColor: accent,
+      busy: view.busy && !view.stoppingLocally,
+      actionLabel: action,
+      semanticLabel: '${strings.get('connection_status')}: $status',
+      size: size,
+      compactControl: compact,
+      onPressed: !canAct
+          ? null
+          : view.stoppingLocally
+          ? controller.connectOrDisconnect
+          : pendingStart || retryCleanup
+          ? controller.disconnect
+          : primaryRetry
+          ? controller.retry
+          : () => _connectOrRepairIdentity(context),
     );
     final headline = _StatusHeadline(
       status: status,
