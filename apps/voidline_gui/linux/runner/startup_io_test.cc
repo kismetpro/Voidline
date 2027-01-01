@@ -78,9 +78,34 @@ void TrayWatcherRetries() {
   while (g_main_context_iteration(nullptr, FALSE)) {}
   Check(attempts == 6, "successful host query cancels further retries");
 }
+void TrayPreferencesAtLogin() {
+  int reports = 0;
+  bool available = false;
+  bool enabled = false;
+  const auto publish = [&](bool present, bool close) {
+    ++reports;
+    available = present;
+    enabled = close;
+  };
+  VoidlineTrayHost host([] {}, publish);
+  host.SetAvailable(true);
+  Check(host.CanStayHidden() && reports == 0, "no placeholder before desktop.ini");
+  host.SetCloseToTray(true);
+  Check(reports == 1 && available && enabled, "late preference reaches the UI");
+  host.SetAvailable(false);
+  Check(!available && !enabled && host.close_to_tray(), "host loss suspends preference");
+  host.SetAvailable(true);
+  Check(available && enabled, "saved preference survives a restart");
+
+  VoidlineTrayHost late([] {}, publish);
+  late.SetCloseToTray(false);
+  Check(!available && !enabled, "preferences can arrive before the watcher");
+  late.SetAvailable(true);
+  Check(available && !enabled, "late watcher respects explicit opt-out");
+}
 void TrayHostRecovery() {
   int reveals = 0;
-  VoidlineTrayHost host([&] { ++reveals; }, 0);
+  VoidlineTrayHost host([&] { ++reveals; }, [](bool, bool) {}, 0);
   host.SetAvailable(false);
   Check(!host.CanStayHidden(), "absent host does not hide a foreground launch");
   host.WaitForHost();
@@ -237,6 +262,7 @@ void Connections() {
 int main() {
   TrayActivation();
   TrayWatcherRetries();
+  TrayPreferencesAtLogin();
   TrayHostRecovery();
   LoginStartup();
   Preferences();

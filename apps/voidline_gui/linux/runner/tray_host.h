@@ -4,6 +4,7 @@
 #include <glib.h>
 
 #include <functional>
+#include <optional>
 #include <utility>
 
 // A watcher can own its bus name before its methods are ready. Retries are
@@ -42,20 +43,30 @@ class VoidlineTrayRetry {
 // Only the GTK main context updates the host or runs the fallback.
 class VoidlineTrayHost {
  public:
-  explicit VoidlineTrayHost(std::function<void()> fallback, guint delay_ms = 2500)
-      : fallback_(std::move(fallback)), delay_ms_(delay_ms) {}
+  using Publish = std::function<void(bool available, bool close_to_tray)>;
+  VoidlineTrayHost(std::function<void()> fallback, Publish publish, guint delay_ms = 2500)
+      : fallback_(std::move(fallback)), publish_(std::move(publish)), delay_ms_(delay_ms) {}
   VoidlineTrayHost(const VoidlineTrayHost&) = delete;
   VoidlineTrayHost& operator=(const VoidlineTrayHost&) = delete;
   ~VoidlineTrayHost() { Cancel(); }
 
   bool available() const { return available_; }
   bool CanStayHidden() const { return available_ || timer_ != 0; }
+  bool close_to_tray() const { return close_to_tray_.value_or(false); }
+
+  // D-Bus can answer before desktop.ini. An early placeholder would cause
+  // Dart to discard the real preference as an older in-flight read.
+  void SetCloseToTray(bool enabled) {
+    close_to_tray_ = enabled;
+    publish_(available_, available_ && enabled);
+  }
 
   void SetAvailable(bool available) {
     if (available_ == available) return;
     available_ = available;
     if (available_) Cancel();
     else WaitForHost();
+    if (close_to_tray_.has_value()) publish_(available_, available_ && *close_to_tray_);
   }
 
   void WaitForHost() {
@@ -74,6 +85,8 @@ class VoidlineTrayHost {
   }
 
   std::function<void()> fallback_;
+  Publish publish_;
+  std::optional<bool> close_to_tray_;
   guint delay_ms_;
   guint timer_ = 0;
   bool available_ = false;

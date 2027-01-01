@@ -33,6 +33,7 @@ constexpr const char* kPreferences = "desktop.ini";
 struct Shell;
 void show_window(Shell* self, const std::string& activation = {});
 void refresh_tray_host(Shell* self);
+void publish_availability(Shell* self, bool available, bool close_to_tray);
 
 struct Shell {
   GtkApplication* application;
@@ -58,11 +59,12 @@ struct Shell {
   guint revision = 1;
   VoidlineTrayHost tray_host{[this] {
     if (!quit_pending && !gtk_widget_get_visible(GTK_WIDGET(window))) show_window(this);
+  }, [this](bool available, bool close_to_tray) {
+    publish_availability(this, available, close_to_tray);
   }};
   VoidlineTrayRetry tray_retry{[this] { refresh_tray_host(this); }};
   bool watcher_present = false;
   bool registration_pending = false;
-  bool close_to_tray = false;
   bool quit_pending = false;
   bool tray_registered = false;
   guint watcher_generation = 0;
@@ -279,7 +281,7 @@ void show_window(Shell* self, const std::string& activation) {
 }
 gboolean delete_window(GtkWidget*, GdkEvent*, gpointer data) {
   auto* self = static_cast<Shell*>(data);
-  if (self->close_to_tray && self->tray_host.CanStayHidden()) {
+  if (self->tray_host.close_to_tray() && self->tray_host.CanStayHidden()) {
     gtk_widget_hide(GTK_WIDGET(self->window));
   } else {
     tray_command(self, "disconnectAndExit");
@@ -511,12 +513,14 @@ constexpr const char* kTrayXml = R"xml(<node>
 // close_to_tray keeps the saved preference while the host is gone. GNOME's
 // AppIndicator extension releases the watcher on every screen lock, so a lost
 // host must suspend the preference rather than clear it for the session.
-void publish_availability(Shell* self, bool available) {
+void set_tray_available(Shell* self, bool available) {
   if (!available) self->tray_activation.Clear();
   self->tray_host.SetAvailable(available);
+}
+void publish_availability(Shell* self, bool available, bool close_to_tray) {
   g_autoptr(FlValue) value = fl_value_new_map();
   put(value, "available", fl_value_new_bool(available));
-  put(value, "close_to_tray", fl_value_new_bool(available && self->close_to_tray));
+  put(value, "close_to_tray", fl_value_new_bool(close_to_tray));
   fl_method_channel_invoke_method(self->channel, "trayAvailabilityChanged", value, nullptr, nullptr, nullptr);
 }
 struct TrayRequest { Shell* owner; guint generation; };
@@ -536,7 +540,7 @@ void tray_host_checked(GObject* object, GAsyncResult* result, gpointer data) {
   } else if (self->watcher_present) {
     self->tray_retry.Schedule();
   }
-  publish_availability(self, available);
+  set_tray_available(self, available);
 }
 void check_tray_host(Shell* self) {
   if (!self->tray_registered) return;
@@ -557,7 +561,7 @@ void tray_registered(GObject* object, GAsyncResult* result, gpointer data) {
     self->tray_retry.Reset();
     check_tray_host(self);
   } else {
-    publish_availability(self, false);
+    set_tray_available(self, false);
     if (self->watcher_present) self->tray_retry.Schedule();
   }
 }
@@ -587,7 +591,7 @@ void watcher_vanished(GDBusConnection*, const gchar*, gpointer data) {
   self->registration_pending = false;
   self->tray_registered = false;
   self->watcher_present = false;
-  publish_availability(self, false);
+  set_tray_available(self, false);
 }
 void watcher_signal(GDBusConnection*, const gchar*, const gchar*, const gchar*,
                       const gchar*, GVariant*, gpointer data) {
@@ -833,7 +837,7 @@ void method_call(FlMethodChannel*, FlMethodCall* call, gpointer data) {
         autostart_path(), login_launcher(), g_getenv("XDG_CURRENT_DESKTOP"))));
     return prefs;
     }, [self](FlValue* prefs) {
-    put(prefs, "close_to_tray", fl_value_new_bool(self->close_to_tray && self->tray_host.available()));
+    put(prefs, "close_to_tray", fl_value_new_bool(self->tray_host.close_to_tray() && self->tray_host.available()));
     put(prefs, "tray_available", fl_value_new_bool(self->tray_host.available()));
     }); });
   } else if (strcmp(method, "setCloseToTray") == 0) {
@@ -847,11 +851,10 @@ void method_call(FlMethodChannel*, FlMethodCall* call, gpointer data) {
     g_object_ref(call);
     save_preferences(self, [self, call, enabled](bool ok) {
       if (!ok) {
-        g_key_file_set_boolean(self->preferences, "Window", "close-to-tray", self->close_to_tray);
+        g_key_file_set_boolean(self->preferences, "Window", "close-to-tray", self->tray_host.close_to_tray());
         fail(call, "PREFERENCE_SAVE_FAILED", "The window preference could not be saved.");
       } else {
-        self->close_to_tray = enabled;
-        publish_availability(self, self->tray_host.available());
+        self->tray_host.SetCloseToTray(enabled);
         success(call);
       }
       g_object_unref(call);
@@ -990,10 +993,10 @@ void load_shell_files(Shell* self) {
         self->icon = files->icon ? GDK_PIXBUF(g_object_ref(files->icon)) : nullptr;
         self->shared_preferences = std::make_unique<VoidlineLinuxPreferencesStore>(
             g_get_user_data_dir(), APPLICATION_ID, "voidline");
-        self->close_to_tray = files->valid &&
-            (!g_key_file_has_key(self->preferences, "Window", "close-to-tray", nullptr) ||
-             g_key_file_get_boolean(self->preferences, "Window", "close-to-tray", nullptr));
         self->files_ready = true;
+        self->tray_host.SetCloseToTray(files->valid &&
+            (!g_key_file_has_key(self->preferences, "Window", "close-to-tray", nullptr) ||
+             g_key_file_get_boolean(self->preferences, "Window", "close-to-tray", nullptr)));
         if (!self->window_touched) {
           restore_window_size(self);
           if (g_key_file_get_boolean(self->preferences, "Window", "maximized", nullptr)) {
