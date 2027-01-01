@@ -120,7 +120,7 @@ def main() -> None:
     for package in packages:
         for dep in package["dependencies"]:
             if dep["name"] in TRACKED and dep["kind"] != "dev":
-                print(f'{package["name"]} {package["version"]} requires {dep["name"]} {dep["req"]}')
+                print(f"{package['name']} {package['version']} requires {dep['name']} {dep['req']}")
 
 
 if __name__ == "__main__":
