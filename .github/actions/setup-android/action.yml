@@ -33,15 +33,21 @@ runs:
     - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
       with:
         distribution: temurin
-        java-version: '17'
+        java-version: '25.0.5.1+2'
+        verify-signature: 'true'
         cache: ${{ inputs.profile != 'clippy' && 'gradle' || '' }}
         cache-dependency-path: |
+          .github/actions/setup-android/action.yml
           apps/voidline_gui/pubspec.lock
           apps/voidline_gui/android/**/*.gradle.kts
           apps/voidline_gui/android/gradle.properties
           apps/voidline_gui/android/gradle/wrapper/gradle-wrapper.properties
           apps/voidline_gui/android/app/gradle.lockfile
           apps/voidline_gui/android/gradle/verification-metadata.xml
+    - name: Use the same JDK for Flutter and Gradle
+      if: inputs.profile != 'clippy'
+      shell: bash
+      run: flutter --suppress-analytics config --jdk-dir "$JAVA_HOME"
     - name: Install pinned Android SDK components
       shell: bash
       run: |

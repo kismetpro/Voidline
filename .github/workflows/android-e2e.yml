@@ -81,6 +81,13 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Install Java for the emulator SDK tools
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25.0.5.1+2'
+          verify-signature: 'true'
+
       - name: Download the debug and probe APKs
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

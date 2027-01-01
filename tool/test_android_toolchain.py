@@ -9,6 +9,27 @@ ANDROID = ROOT / "apps/voidline_gui/android"
 
 
 class AndroidToolchainTests(unittest.TestCase):
+    def test_android_host_jdk_and_app_bytecode_targets(self):
+        for path in (
+            ".github/actions/setup-android/action.yml",
+            ".github/workflows/android-e2e.yml",
+            ".github/workflows/build.yml",
+            ".github/workflows/release.yml",
+            ".github/workflows/voidline-release.yml",
+        ):
+            with self.subTest(path=path):
+                workflow = (ROOT / path).read_text()
+                self.assertIn("distribution: temurin", workflow)
+                self.assertEqual(re.findall(r"java-version: '([^']+)'", workflow), ["25.0.5.1+2"])
+                if not path.endswith("/build.yml"):
+                    self.assertIn("verify-signature: 'true'", workflow)
+                if path.endswith(("action.yml", "release.yml")):
+                    self.assertIn('config --jdk-dir "$JAVA_HOME"', workflow)
+        app = (ANDROID / "app/build.gradle.kts").read_text()
+        self.assertIn("sourceCompatibility = JavaVersion.VERSION_17", app)
+        self.assertIn("targetCompatibility = JavaVersion.VERSION_17", app)
+        self.assertIn("jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17", app)
+
     def test_sdk_versions_follow_gradle(self):
         app = (ANDROID / "app/build.gradle.kts").read_text()
         plugins = (ANDROID / "build.gradle.kts").read_text()
