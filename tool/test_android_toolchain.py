@@ -53,9 +53,10 @@ class AndroidToolchainTests(unittest.TestCase):
         self.assertIn(f'"ndk/{ndk[0]}"', windows)
         compile_sdk = re.findall(r"compileSdk = (\d+)", app)
         self.assertEqual(compile_sdk, ["37"])
+        platform = f"android-{compile_sdk[0]}.0"
         self.assertIn("targetSdk = 36", app)
         probes = (ROOT / "tool/build_android_e2e_probes.sh").read_text()
-        self.assertIn(f"platforms/android-{compile_sdk[0]}/android.jar", probes)
+        self.assertIn(f"platforms/{platform}/android.jar", probes)
         self.assertIn("--target-sdk-version 36", probes)
         for path in (
             ".github/actions/setup-android/action.yml",
@@ -71,7 +72,7 @@ class AndroidToolchainTests(unittest.TestCase):
                 if path.endswith("/build.yml"):
                     self.assertIn(f'"cmake/{cmake[0]}/bin/$tool"', script)
                 else:
-                    self.assertIn(f"platforms;android-{compile_sdk[0]}", script)
+                    self.assertIn(f"platforms;{platform}", script)
                     self.assertIn("platforms;android-36", script)
                     self.assertIn(f"build-tools;{tools[0]}", script)
         for path in (

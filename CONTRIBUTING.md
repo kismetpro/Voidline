@@ -357,7 +357,7 @@ DNS or session proxy to exercise these workstation checks.
 
 ### Android Rust and Kotlin
 
-Install SDK platforms 36 and 37 alongside Build Tools 37.0.0. Flutter plugins
+Install SDK platforms 36 and 37.0 alongside Build Tools 37.0.0. Flutter plugins
 can still request API 36. The app and per-app probes compile against API 37
 and target API 36. Before raising the target, cover Android 17's
 [local network permission](https://developer.android.com/privacy-and-security/local-network-permission)
