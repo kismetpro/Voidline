@@ -5,16 +5,16 @@ record that the current checkout has been published. The authoritative
 executable contracts are [release.yml](../.github/workflows/release.yml) and
 [release_contract.py](../tool/release_contract.py).
 
-## Preparing Voidline v0.0.5
+## Preparing Voidline v0.0.6
 
 Compare the release notes against [Voidline v0.0.4](https://github.com/kismetpro/Voidline/releases/tag/v0.0.4).
 That release included 16 client packages, six connector packages, checksums,
 signature files, software bills of materials and a release manifest.
 
-Use `0.0.5` for the 14 workspace packages and 21 app catalogs, and
-`0.0.5+5` for Flutter. The Android universal, ARMv7, ARM64 and x86_64 codes
-are 5000, 5001, 5002 and 5004 respectively. MSI ProductVersion is `0.0.599`,
-Agent PE is `0.0.599.0` and macOS uses build 5. Both Voidline versions use
+Use `0.0.6` for the 14 workspace packages and 21 app catalogs, and
+`0.0.6+6` for Flutter. The Android universal, ARMv7, ARM64 and x86_64 codes
+are 6000, 6001, 6002 and 6004 respectively. MSI ProductVersion is `0.0.699`,
+Agent PE is `0.0.699.0` and macOS uses build 6. Both Voidline versions use
 configuration schema 31. [Upgrade guide](INSTALLATION.md#configuration-compatibility-when-upgrading)
 
 Verify the version contract in both release workflows. Require the candidate
@@ -24,6 +24,14 @@ stable tag at that tip. Preserve every published tag and use a new tag for each
 release. Review the seven platform signing jobs together, then the connector
 signing job. Check the candidate before approving publication.
 [Signing reviews](#batch-the-signing-review) · [Artifact flow](#artifact-flow)
+
+### Unpublished v0.0.5
+
+Keep the protected v0.0.5 tag and [failed release run](https://github.com/kismetpro/Voidline/actions/runs/53304568925).
+Build Tools 37 printed a different signer label, so the previous fingerprint
+check rejected the first APK. The signing identity is unchanged. Build now
+checks all four APKs against the disposable certificate with the same verifier
+used for the pinned release certificate.
 
 ## Upstream release history
 
@@ -328,7 +336,7 @@ Which signatures count as official, how fingerprints are published, and what hap
 - `release-signing` and `release-publish` both require approval.
 - Distribute the four signed APKs only through GitHub Releases. Keep
   `io.github.kismetpro.voidline` and the existing `ANDROID_SIGNER_SHA256`.
-  For v0.0.5, disclose the unregistered package and possible installation and
+  For v0.0.6, disclose the unregistered package and possible installation and
   update restrictions in the download instructions. Check each APK against
   both identities before publication. See [Android signing policy](CODE_SIGNING.md#android-developer-verification).
 - Signing material stays in environment secrets. Do not put it in repository variables, files, artifacts, logs, or caches.

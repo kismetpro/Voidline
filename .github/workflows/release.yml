@@ -3,7 +3,7 @@ name: Public release
 on:
   push:
     tags:
-      - "v0.0.5"
+      - "v0.0.6"
 
 concurrency:
   group: release-${{ github.ref }}
@@ -17,8 +17,8 @@ env:
   CMAKE_GENERATOR: Ninja
   FLUTTER_COMMIT: fd84ba6db81a704a5cc59ea539c3ecc244c930b3
   FLUTTER_VERSION: 3.50.4
-  RELEASE_TAG: v0.0.5
-  ANDROID_VERSION_CODE: "5"
+  RELEASE_TAG: v0.0.6
+  ANDROID_VERSION_CODE: "6"
   DOTNET_CLI_TELEMETRY_OPTOUT: "1"
 
 jobs:
