@@ -339,18 +339,18 @@ class ReleaseNotesContractTests(unittest.TestCase):
         rendered = self.render()
         main = rendered.split("## 📥 Downloads")[0]
         for phrase in (
-            "Follow traffic on Home",
-            "Change a chain node",
-            "Disconnect during startup",
-            "Subscription edits",
-            "首页流量图",
-            "更换链式代理节点",
-            "启动期间断开连接",
-            "编辑订阅",
-            "v0.0.2 and this release both use configuration schema 31",
+            "Open Home immediately",
+            "Android notifications",
+            "Search settings by category",
+            "Tor warmup",
+            "首次打开直接进入首页",
+            "Android 通知权限",
+            "设置按类别展示",
+            "后台预启动 Tor",
+            "v0.0.4 and this release both use configuration schema 31",
         ):
             self.assertIn(phrase, main)
-        self.assertIn("/compare/v0.0.2...v9.8.7", rendered)
+        self.assertIn("/compare/v0.0.4...v9.8.7", rendered)
         self.assertIn("system-wide VPN (TUN)", rendered)
         self.assertIn("Apple notarization is unavailable", rendered)
         self.assertIn("Block connections without VPN", rendered)

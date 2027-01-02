@@ -382,7 +382,7 @@ const Map<String, String> kIdCatalog = <String, String>{
       'Periksa masalah koneksi, ekspor log, dan kelola data lokal.',
   'engine_status': 'Informasi koneksi',
   'version': 'Versi',
-  'app_version': 'Voidline 0.0.4',
+  'app_version': 'Voidline 0.0.5',
   'logs': 'Log lokal',
   'export_diagnostics': 'Ekspor bundel diagnostik',
   'diagnostics_saved': 'Bundel diagnostik disimpan ke',
@@ -393,7 +393,7 @@ const Map<String, String> kIdCatalog = <String, String>{
   'clear_all_data_help':
       'Putuskan koneksi dan hapus permanen semua akun, informasi masuk WARP, pengaturan, cache, serta catatan diagnostik dari perangkat ini.',
   'clear_all_data_confirm':
-      'Tidak dapat dibatalkan. Voidline akan memutuskan koneksi, menghapus semua akun dan informasi masuk, lalu kembali ke penyiapan awal.',
+      'Tindakan ini tidak dapat dibatalkan. Voidline akan memutus koneksi serta menghapus semua akun dan informasi masuk.',
   'clear_all_data_complete': 'Semua data Voidline lokal telah dihapus.',
   'unofficial':
       'Klien tidak resmi yang kompatibel dengan layanan Cloudflare® WARP®. Tidak berafiliasi dengan, disponsori, atau didukung oleh Cloudflare, Inc.',
@@ -407,7 +407,7 @@ const Map<String, String> kIdCatalog = <String, String>{
       'Voidline memerlukan izin untuk meneruskan lalu lintas aplikasi melalui VPN. Sesuai mode koneksi, Voidline juga mengatur DNS, rute jaringan, perlindungan firewall, atau proksi sistem.',
   'terms_title': 'Ketentuan Cloudflare',
   'terms_body':
-      'Voidline adalah klien independen. Penggunaan WARP pribadi atau pendaftaran Zero Trust eksperimental tetap tunduk pada ketentuan dan kebijakan privasi Cloudflare.',
+      'Saat pertama kali dibuka, Voidline otomatis mendaftarkan akun WARP gratis jika belum ada akun. Voidline adalah klien independen. Penggunaan WARP pribadi atau pendaftaran Zero Trust eksperimental tetap tunduk pada ketentuan dan kebijakan privasi Cloudflare.',
   'terms_accept': 'Saya memahami dan menerima ketentuan ini.',
   'identity_title': 'Siapkan akun WARP pribadi',
   'register_new': 'Buat akun WARP gratis',

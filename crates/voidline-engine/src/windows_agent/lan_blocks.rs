@@ -90,7 +90,7 @@ impl WindowsAgentClient {
         networks: Vec<String>,
     ) -> Result<(), WindowsVpnError> {
         let revision = NEXT_REVISION
-            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |v| v.checked_add(1))
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |v| v.checked_add(1))
             .map_err(|_| WindowsVpnError::LanPolicy)?;
         if !self.get_capabilities().await?.windows_lan_blocks {
             return Err(WindowsVpnError::MissingCapabilities(

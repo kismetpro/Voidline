@@ -116,10 +116,33 @@ class PolicyAuditTest {
             val file = File(root, "recovery.json")
             file.writeText("{")
             val policy = AtomicPolicyStore(file)
-            val tile = TileControlPolicy.recoveryPresentation { policy.checkedRecoveryProfile("key") != null }
+            val tile = TileControlPolicy.recoveryPresentation { policy.checkedRecoveryProfile("key") }
             assertEquals(QuickSettingsTileState.pending("checking"), tile)
             assertEquals(null, policy.recoveryProfile("key"))
             assertFalse(policy.revokeRecovery("key"))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun tileReadsTheSavedFrontendAcrossPolicyReopens() {
+        val root = Files.createTempDirectory("tile-policy").toFile()
+        try {
+            val file = File(root, "recovery.json")
+            val store = AtomicPolicyStore(file)
+
+            fun presentation() =
+                TileControlPolicy.recoveryPresentation {
+                    AtomicPolicyStore(file).checkedRecoveryProfile("key")
+                }
+
+            assertTrue(store.edit().putString("key", """{"id":"a","mode":"socks5"}""").commitForConnection())
+            assertEquals(QuickSettingsTileState.inactive(), presentation())
+            assertTrue(store.edit().putString("key", """{"id":"a","mode":"vpn"}""").commitForConnection())
+            assertEquals(QuickSettingsTileState.pending("checking"), presentation())
+            assertTrue(store.revokeRecovery("key"))
+            assertEquals(QuickSettingsTileState.inactive(), presentation())
         } finally {
             root.deleteRecursively()
         }

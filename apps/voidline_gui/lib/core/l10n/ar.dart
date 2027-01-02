@@ -378,7 +378,7 @@ const Map<String, String> kArCatalog = <String, String>{
       'تحقق من مشكلات الاتصال وصدّر السجلات وأدِر البيانات المحلية.',
   'engine_status': 'معلومات الاتصال',
   'version': 'الإصدار',
-  'app_version': 'Voidline 0.0.4',
+  'app_version': 'Voidline 0.0.5',
   'logs': 'السجلات المحلية',
   'export_diagnostics': 'تصدير حزمة التشخيص',
   'diagnostics_saved': 'تم حفظ حزمة التشخيص في',
@@ -389,7 +389,7 @@ const Map<String, String> kArCatalog = <String, String>{
   'clear_all_data_help':
       'يقطع الاتصال ويحذف نهائيًا جميع الحسابات ومعلومات دخول WARP والإعدادات وذاكرة التخزين المؤقت وبيانات التشخيص من هذا الجهاز.',
   'clear_all_data_confirm':
-      'لا يمكن التراجع عن هذا الإجراء. سيُقطع الاتصال وتُحذف جميع الحسابات ومعلومات الدخول، وسيعود التطبيق إلى الإعداد الأولي.',
+      'لا يمكن التراجع عن هذا الإجراء. سيُقطع الاتصال وتُحذف جميع الحسابات ومعلومات الدخول.',
   'clear_all_data_complete': 'تم مسح جميع بيانات Voidline المحلية.',
   'unofficial':
       'عميل غير رسمي متوافق مع خدمات Cloudflare® WARP®. غير تابع لشركة Cloudflare, Inc. ولا يحظى برعايتها أو تأييدها.',
@@ -403,7 +403,7 @@ const Map<String, String> kArCatalog = <String, String>{
       'يلزم إذن النظام لتمرير حركة التطبيقات عبر VPN. وقد تتغير أيضًا إعدادات DNS أو مسارات الشبكة أو جدار الحماية أو وكيل النظام، حسب الوضع المحدد.',
   'terms_title': 'شروط Cloudflare',
   'terms_body':
-      'Voidline عميل مستقل. يبقى استخدام WARP الشخصي أو تسجيل Zero Trust التجريبي خاضعًا لشروط Cloudflare وسياسة الخصوصية الخاصة بها.',
+      'عند التشغيل لأول مرة، يسجل Voidline حساب WARP مجانيًا تلقائيًا إذا لم يكن هناك حساب. Voidline عميل مستقل. يبقى استخدام WARP الشخصي أو تسجيل Zero Trust التجريبي خاضعًا لشروط Cloudflare وسياسة الخصوصية الخاصة بها.',
   'terms_accept': 'أفهم هذه الشروط وأقبلها.',
   'identity_title': 'إعداد حساب WARP شخصي',
   'register_new': 'إنشاء حساب WARP مجاني',

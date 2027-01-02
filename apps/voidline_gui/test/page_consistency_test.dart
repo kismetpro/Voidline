@@ -13,6 +13,7 @@ import 'package:voidline/screens/settings_screen.dart';
 import 'package:voidline/state/app_controller.dart';
 import 'package:voidline/ui/components.dart';
 
+import 'settings_navigation.dart';
 import 'ui_workflow_test.dart' show WorkflowEngine, pumpWorkflow, workflowHost;
 
 final _work = VoidlineProfile.defaultProfile().copyWith(
@@ -245,16 +246,18 @@ void main() {
     );
 
     final settings = find.byType(SettingsScreen);
-    final settingsSwitch = switchColumns(
-      settings,
-      app.strings.get('kill_switch'),
-    );
     final settingsLink = linkColumns(
       find.descendant(of: settings, matching: find.byType(LinkRow)).first,
     );
     final settingsLabel = tester
-        .getTopLeft(find.text(app.strings.get('connection_protection_group')))
+        .getTopLeft(find.text(app.strings.get('proxy_routing_group')))
         .dx;
+    await openCategory(tester, 'protection');
+    final settingsSwitch = switchColumns(
+      settings,
+      app.strings.get('kill_switch'),
+    );
+    await backToCategories(tester);
 
     final proxyRow = find.byKey(const ValueKey('settings-proxy'));
     await tester.ensureVisible(proxyRow);
@@ -317,38 +320,57 @@ void main() {
     }
   });
 
-  testWidgets('Settings opens About with legal documents and licenses', (
-    tester,
-  ) async {
-    final app = await pumpWorkflow(
-      tester,
-      WorkflowEngine(),
-      section: AppSection.settings,
-    );
-    final about = find.byKey(const ValueKey('settings-about'));
-    await tester.ensureVisible(about);
-    await tester.pumpAndSettle();
-    await tester.tap(about);
-    await tester.pumpAndSettle();
-    expect(find.byType(AboutScreen), findsOneWidget);
-    expect(find.text('About Voidline'), findsWidgets);
-    expect(find.text(app.strings.get('app_version')), findsOneWidget);
-    expect(find.text(app.strings.get('unofficial')), findsOneWidget);
-    expect(find.text(app.strings.get('trademark_attribution')), findsOneWidget);
-    for (final key in [
-      'about-onboarding_application_terms',
-      'about-onboarding_personal_privacy',
-      'about-onboarding_zero_trust_privacy',
-      'about-telegram',
-      'about-source-code',
-      'about-licenses',
-    ]) {
-      expect(find.byKey(ValueKey(key)), findsOneWidget, reason: key);
-    }
-    await tester.tap(find.byKey(const ValueKey('about-licenses')));
-    await tester.pumpAndSettle();
-    expect(find.byType(LicensePage), findsOneWidget);
-  });
+  testWidgets(
+    'Settings separates Cloudflare documents from Voidline licenses',
+    (tester) async {
+      final app = await pumpWorkflow(
+        tester,
+        WorkflowEngine(),
+        section: AppSection.settings,
+      );
+      final terms = find.byKey(const ValueKey('settings-cloudflare-terms'));
+      await tester.ensureVisible(terms);
+      await tester.pumpAndSettle();
+      await tester.tap(terms);
+      await tester.pumpAndSettle();
+      expect(find.byType(CloudflareTermsScreen), findsOneWidget);
+      expect(find.text(app.strings.get('unofficial')), findsOneWidget);
+      expect(
+        find.text(app.strings.get('trademark_attribution')),
+        findsOneWidget,
+      );
+      for (final key in [
+        'terms-onboarding_application_terms',
+        'terms-onboarding_personal_privacy',
+        'terms-onboarding_zero_trust_privacy',
+      ]) {
+        final link = tester.widget<LinkRow>(find.byKey(ValueKey(key)));
+        expect(link.external, isTrue);
+        expect(link.onTap, isNotNull);
+      }
+      await backToCategories(tester);
+      final about = find.byKey(const ValueKey('settings-about'));
+      await tester.ensureVisible(about);
+      await tester.pumpAndSettle();
+      await tester.tap(about);
+      await tester.pumpAndSettle();
+      expect(find.byType(AboutScreen), findsOneWidget);
+      expect(find.text('About Voidline'), findsWidgets);
+      expect(find.text(app.strings.get('app_version')), findsOneWidget);
+      expect(find.textContaining('Cloudflare'), findsNothing);
+      expect(find.text(app.strings.get('clear_all_data')), findsNothing);
+      for (final key in [
+        'about-telegram',
+        'about-source-code',
+        'about-licenses',
+      ]) {
+        expect(find.byKey(ValueKey(key)), findsOneWidget, reason: key);
+      }
+      await tester.tap(find.byKey(const ValueKey('about-licenses')));
+      await tester.pumpAndSettle();
+      expect(find.byType(LicensePage), findsOneWidget);
+    },
+  );
 
   testWidgets('a disabled listener keeps its capabilities and status', (
     tester,

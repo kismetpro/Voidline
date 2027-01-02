@@ -996,7 +996,7 @@ impl JournalStore {
         if journal.phase == RecoveryPhase::Clean
             && self
                 .fail_clean_save
-                .fetch_update(
+                .try_update(
                     std::sync::atomic::Ordering::AcqRel,
                     std::sync::atomic::Ordering::Acquire,
                     |remaining| remaining.checked_sub(1),

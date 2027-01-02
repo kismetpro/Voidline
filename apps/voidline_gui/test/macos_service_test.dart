@@ -7,14 +7,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:voidline/models/app_models.dart';
-import 'package:voidline/screens/onboarding_screen.dart';
 import 'package:voidline/services/desktop_engine_transport.dart';
 import 'package:voidline/services/engine_client.dart';
 import 'package:voidline/state/app_controller.dart';
 import 'package:voidline/ui/voidline_theme.dart';
 import 'package:voidline/widgets/local_proxy_outputs.dart';
 import 'package:voidline/widgets/macos_service_section.dart';
-import 'package:voidline/widgets/voidline_logo.dart';
 
 import 'app_test.dart' show FakeEngineClient;
 import 'ui_workflow_test.dart' show workflowHost;
@@ -93,184 +91,6 @@ class ServiceEngine extends FakeEngineClient implements MacosServiceClient {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets(
-    'only an explicit install requests authorization and cancellation remains retryable',
-    (tester) async {
-      SharedPreferences.setMockInitialValues({});
-      final engine = ServiceEngine()..cancelFirst = true;
-      final app = AppController(engine)
-        ..localePreference = LocalePreference.english;
-      addTearDown(app.dispose);
-      await tester.pumpWidget(
-        workflowHost(app, home: OnboardingScreen(controller: app)),
-      );
-      await tester.pumpAndSettle();
-      expect(engine.actions, isEmpty);
-      await tester.tap(
-        find.widgetWithText(FilledButton, app.strings.get('continue')),
-      );
-      await tester.pumpAndSettle();
-      expect(app.onboardingStep, 1);
-      expect(engine.actions, isEmpty);
-      expect(find.textContaining('osascript'), findsOneWidget);
-      final authorization = engine.authorization = Completer<void>();
-      await tester.tap(find.byKey(const ValueKey('macos-service-install')));
-      await tester.pumpAndSettle();
-      expect(app.macosServiceBusy, isTrue);
-      expect(find.byType(CircularProgressIndicator), findsNothing);
-      final next = find.widgetWithText(
-        FilledButton,
-        app.strings.get('continue'),
-      );
-      expect(tester.widget<FilledButton>(next).onPressed, isNull);
-      authorization.complete();
-      await tester.pumpAndSettle();
-      expect(engine.actions, [MacosServiceAction.install]);
-      expect(
-        find.text(app.strings.get('macos_service_failed')),
-        findsOneWidget,
-      );
-      await tester.tap(
-        find.widgetWithText(FilledButton, app.strings.get('continue')),
-      );
-      await tester.pumpAndSettle();
-      expect(app.onboardingStep, 2);
-      await tester.tap(
-        find.widgetWithText(OutlinedButton, app.strings.get('back')),
-      );
-      await tester.pumpAndSettle();
-      await tester.pumpWidget(const SizedBox.shrink());
-      final reopened = AppController(engine)
-        ..localePreference = LocalePreference.english
-        ..onboardingStep = (await SharedPreferences.getInstance()).getInt(
-          'onboarding_step',
-        )!;
-      addTearDown(reopened.dispose);
-      await tester.pumpWidget(
-        workflowHost(reopened, home: OnboardingScreen(controller: reopened)),
-      );
-      await tester.pumpAndSettle();
-      expect(engine.actions, [MacosServiceAction.install]);
-      await tester.tap(find.byKey(const ValueKey('macos-service-install')));
-      await tester.pump();
-      expect(engine.calls.where((call) => call == 'relaunch'), hasLength(1));
-      await tester.pumpWidget(const SizedBox.shrink());
-      final resumed = AppController(engine)
-        ..onboardingStep = reopened.onboardingStep;
-      addTearDown(resumed.dispose);
-      await tester.pumpWidget(
-        workflowHost(resumed, home: OnboardingScreen(controller: resumed)),
-      );
-      await tester.pumpAndSettle();
-      expect(
-        find.text(resumed.strings.get('macos_service_installed')),
-        findsOneWidget,
-      );
-      expect(
-        find.text(resumed.strings.get('macos_service_continue')),
-        findsOneWidget,
-      );
-      expect(find.textContaining('osascript'), findsNothing);
-      expect(engine.actions, [
-        MacosServiceAction.install,
-        MacosServiceAction.install,
-      ]);
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
-  );
-
-  testWidgets(
-    'restored permissions step probes an installed service without a new prompt',
-    (tester) async {
-      SharedPreferences.setMockInitialValues({});
-      final engine = ServiceEngine()
-        ..state = const MacosServiceState(
-          installed: true,
-          compatible: true,
-          canMaintain: true,
-        );
-      final app = AppController(engine)..onboardingStep = 1;
-      addTearDown(app.dispose);
-      await tester.pumpWidget(
-        workflowHost(app, home: OnboardingScreen(controller: app)),
-      );
-      await tester.pumpAndSettle();
-      expect(engine.statusReads, 1);
-      expect(engine.actions, isEmpty);
-      expect(find.byKey(const ValueKey('macos-service-more')), findsNothing);
-      expect(find.text(app.strings.get('permission_note')), findsNothing);
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
-  );
-
-  testWidgets(
-    'a late service probe never prompts over terms or when going back',
-    (tester) async {
-      SharedPreferences.setMockInitialValues({});
-      final engine = ServiceEngine()
-        ..statusGate = Completer<void>()
-        ..cancelFirst = true;
-      final app = AppController(engine)..onboardingStep = 1;
-      addTearDown(app.dispose);
-      await tester.pumpWidget(
-        workflowHost(app, home: OnboardingScreen(controller: app)),
-      );
-      await tester.pump();
-      expect(engine.statusReads, 1);
-      await tester.tap(
-        find.widgetWithText(FilledButton, app.strings.get('continue')),
-      );
-      engine.statusGate!.complete();
-      await tester.pumpAndSettle();
-      expect(app.onboardingStep, 2);
-      expect(engine.actions, isEmpty);
-      await tester.tap(
-        find.widgetWithText(OutlinedButton, app.strings.get('back')),
-      );
-      await tester.pumpAndSettle();
-      expect(engine.actions, isEmpty);
-      expect(
-        find.byKey(const ValueKey('macos-service-install')),
-        findsOneWidget,
-      );
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
-  );
-
-  testWidgets(
-    'macOS setup permission actions fit narrow translated and right-to-left layouts',
-    (tester) async {
-      SharedPreferences.setMockInitialValues({});
-      tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(375, 780);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      addTearDown(tester.view.resetPhysicalSize);
-      for (final locale in LocalePreference.values.where(
-        (value) => value != LocalePreference.system,
-      )) {
-        final app = AppController(ServiceEngine())
-          ..onboardingStep = 1
-          ..localePreference = locale;
-        addTearDown(app.dispose);
-        await tester.pumpWidget(
-          workflowHost(
-            app,
-            scale: 1.3,
-            home: OnboardingScreen(controller: app),
-          ),
-        );
-        await tester.pumpAndSettle();
-        expect(
-          find.text(app.strings.get('macos_service_install')),
-          findsOneWidget,
-          reason: locale.name,
-        );
-        expect(tester.takeException(), isNull, reason: locale.name);
-        await tester.pumpWidget(const SizedBox.shrink());
-      }
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
-  );
   test(
     'native relaunch blocks a second opener and Engine restart until a failed handoff returns',
     () async {
@@ -523,6 +343,121 @@ void main() {
       expect(engine.capabilityReads, 2);
       expect(app.tunnelOutputSupported, isTrue);
       expect(engine.actions, isEmpty);
+    },
+    variant: TargetPlatformVariant({
+      TargetPlatform.macOS,
+      TargetPlatform.linux,
+    }),
+  );
+
+  testWidgets(
+    'a second cleanup supersedes a pending idle VPN capability check',
+    (tester) async {
+      final engine = ServiceEngine();
+      final app = AppController(engine)
+        ..engineCapabilities = const EngineCapabilities();
+      addTearDown(app.dispose);
+      final first = engine.capabilities = Completer<EngineCapabilities?>();
+      app.snapshot = const EngineSnapshot(pendingCleanup: true);
+      app.snapshot = const EngineSnapshot();
+      final latest = engine.capabilities = Completer<EngineCapabilities?>();
+      app.snapshot = const EngineSnapshot(killSwitchState: 'active');
+      app.snapshot = const EngineSnapshot();
+      app.snapshot = const EngineSnapshot();
+      expect(engine.capabilityReads, 1);
+      first.complete(const EngineCapabilities(vpn: true));
+      await tester.pump();
+      expect(app.tunnelOutputSupported, isFalse);
+      expect(engine.capabilityReads, 2);
+      latest.complete(const EngineCapabilities(vpn: true));
+      await tester.pump();
+      expect(app.tunnelOutputSupported, isTrue);
+      expect(engine.actions, isEmpty);
+    },
+    variant: TargetPlatformVariant({
+      TargetPlatform.macOS,
+      TargetPlatform.linux,
+    }),
+  );
+
+  testWidgets(
+    'cleanup can restore system proxy support while VPN stays available',
+    (tester) async {
+      final engine = ServiceEngine();
+      final app = AppController(engine)
+        ..engineCapabilities = const EngineCapabilities(vpn: true);
+      addTearDown(app.dispose);
+      final ready = engine.capabilities = Completer<EngineCapabilities?>();
+      app.snapshot = const EngineSnapshot(pendingCleanup: true);
+      expect(engine.capabilityReads, 0);
+      app.snapshot = const EngineSnapshot();
+      ready.complete(const EngineCapabilities(vpn: true, systemProxy: true));
+      await tester.pump();
+      expect(engine.capabilityReads, 1);
+      expect(app.tunnelOutputSupported, isTrue);
+      expect(app.systemProxyOutputSupported, isTrue);
+    },
+    variant: TargetPlatformVariant({
+      TargetPlatform.macOS,
+      TargetPlatform.linux,
+    }),
+  );
+
+  testWidgets(
+    'tray restore retires stale output support when the Agent stopped',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'onboarding_complete': true,
+        'update_checks_enabled': false,
+      });
+      final engine = ServiceEngine();
+      final app = AppController(engine);
+      addTearDown(app.dispose);
+      await app.initialize();
+      app.engineCapabilities = const EngineCapabilities(
+        vpn: true,
+        systemProxy: true,
+      );
+      final reads = engine.capabilityReads;
+      app.setUiVisible(false);
+      final stopped = engine.capabilities = Completer<EngineCapabilities?>();
+      app.setUiVisible(true);
+      stopped.complete(const EngineCapabilities());
+      await tester.pump();
+      expect(engine.capabilityReads, reads + 1);
+      expect(app.tunnelOutputSupported, isFalse);
+      expect(app.systemProxyOutputSupported, isFalse);
+      expect(engine.actions, isEmpty);
+      expect(engine.calls, isNot(contains('connect')));
+    },
+    variant: TargetPlatformVariant({
+      TargetPlatform.macOS,
+      TargetPlatform.linux,
+    }),
+  );
+
+  testWidgets(
+    'restoring an idle tray window discovers a recovered VPN service',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'onboarding_complete': true,
+        'update_checks_enabled': false,
+      });
+      final engine = ServiceEngine();
+      final app = AppController(engine);
+      addTearDown(app.dispose);
+      await app.initialize();
+      expect(app.tunnelOutputSupported, isFalse);
+      final reads = engine.capabilityReads;
+      app.setUiVisible(false);
+      final ready = engine.capabilities = Completer<EngineCapabilities?>();
+      app.setUiVisible(true);
+      ready.complete(const EngineCapabilities(vpn: true));
+      await tester.pump();
+      expect(engine.capabilityReads, reads + 1);
+      expect(app.tunnelOutputSupported, isTrue);
+      expect(engine.actions, isEmpty);
+      expect(engine.calls, isNot(contains('connect')));
     },
     variant: TargetPlatformVariant({
       TargetPlatform.macOS,
@@ -893,15 +828,13 @@ void main() {
       version: '0.3.5',
     ),
     'service_missing_zh': const MacosServiceState(canMaintain: true),
-    'onboarding_permissions_zh': const MacosServiceState(canMaintain: true),
   }.entries) {
     testWidgets(
       'macOS exact golden ${fixture.key}',
       (tester) async {
-        final onboarding = fixture.key == 'onboarding_permissions_zh';
         final chinese = fixture.key.endsWith('_zh');
         tester.view.devicePixelRatio = 1;
-        tester.view.physicalSize = chinese && !onboarding
+        tester.view.physicalSize = chinese
             ? const Size(640, 210)
             : const Size(900, 720);
         addTearDown(tester.view.resetDevicePixelRatio);
@@ -956,44 +889,29 @@ void main() {
             vpn: fixture.value.tunAvailable,
             systemProxy: true,
           );
-        if (onboarding) {
-          SharedPreferences.setMockInitialValues({});
-          app.onboardingStep = 1;
-          engine.cancelFirst = true;
-        }
         addTearDown(app.dispose);
         await tester.pumpWidget(
           workflowHost(
             app,
             home: RepaintBoundary(
               key: const ValueKey('mac-capture'),
-              child: onboarding
-                  ? OnboardingScreen(controller: app)
-                  : Scaffold(
-                      body: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Column(
-                          children: [
-                            MacosServiceSection(controller: app),
-                            if (!chinese) ...[
-                              const SizedBox(height: 24),
-                              LocalProxyOutputs(controller: app, enabled: true),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ),
+              child: Scaffold(
+                body: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    children: [
+                      MacosServiceSection(controller: app),
+                      if (!chinese) ...[
+                        const SizedBox(height: 24),
+                        LocalProxyOutputs(controller: app, enabled: true),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
             ),
           ),
         );
-        if (onboarding) {
-          await tester.runAsync(
-            () => precacheImage(
-              const AssetImage(VoidlineLogo.lightAsset),
-              tester.element(find.byType(MaterialApp)),
-            ),
-          );
-        }
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         final arch = Abi.current() == Abi.macosArm64 ? 'arm64' : 'x86_64';

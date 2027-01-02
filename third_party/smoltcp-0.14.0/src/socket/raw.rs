@@ -477,7 +477,7 @@ impl<'a> Socket<'a> {
 mod test {
     use crate::phy::Medium;
     use crate::tests::setup;
-    use rstest::*;
+    use rstest::rstest;
 
     use super::*;
     use crate::wire::IpRepr;

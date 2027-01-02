@@ -10,7 +10,7 @@ use std::vec::Vec;
 
 use crate::tests::setup;
 
-use rstest::*;
+use rstest::rstest;
 
 use super::*;
 

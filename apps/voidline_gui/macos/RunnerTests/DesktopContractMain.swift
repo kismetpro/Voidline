@@ -127,15 +127,30 @@ enum DesktopContractMain {
     let state = DesktopTrayState(arguments: [
       "status": "Connected", "connected": true, "outputs_enabled": true,
       "connection_enabled": true,
+      "tunnel_label": "TUN", "system_proxy_label": "System proxy",
       "tunnel_available": false, "system_proxy_available": true,
     ])!
     try require(!state.canToggleTunnel, "menu bypasses unavailable VPN capability")
     try require(state.canToggleSystemProxy, "available system proxy cannot be enabled")
     try require(state.connectionEnabled, "available disconnect action is disabled")
+    try require(state.command(for: .connection(true)) == "disconnect", "current disconnect rejected")
+    try require(state.command(for: .connection(false)) == nil, "stale connect disconnected a session")
+    try require(state.command(for: .systemProxy(false)) == "enableSystemProxy", "current proxy action rejected")
+    try require(state.command(for: .systemProxy(true)) == nil, "stale proxy action reversed the current setting")
     var selected = state
+    selected.connected = false
+    selected.systemProxy = true
+    selected.tunnelAvailable = true
+    try require(selected.command(for: .connection(false)) == "connect", "current connect rejected")
+    try require(selected.command(for: .systemProxy(true)) == "disableSystemProxy", "cannot disable proxy")
+    try require(selected.command(for: .tunnel(false)) == "enableTunnel", "cannot enable TUN")
+    selected.tunnelAvailable = false
     selected.tunnel = true
     try require(selected.canToggleTunnel, "selected unavailable output cannot be disabled")
+    try require(selected.command(for: .tunnel(true)) == "disableTunnel", "current TUN action rejected")
+    try require(selected.command(for: .tunnel(false)) == nil, "stale TUN action disabled a new tunnel")
     selected.outputsEnabled = false
+    try require(selected.command(for: .tunnel(true)) == nil, "menu ignored a new output lock")
     try require(!selected.canToggleTunnel && !selected.canToggleSystemProxy, "busy outputs can mutate")
   }
 
@@ -182,8 +197,8 @@ enum DesktopContractMain {
       try require(ink > pixels * pixels / 8 && ink < pixels * pixels / 2,
                   "Voidline outline disappeared or acquired a solid background")
       try require(idle.first == 0 && idle[pixels - 1] == 0 && idle.last == 0 &&
-                  idle[pixels * (pixels - 1)] == 0 && idle[pixels * (pixels / 2) + pixels / 2] <= 4,
-                  "idle icon must have clear corners and an open U")
+                  idle[pixels * (pixels - 1)] == 0 && idle[pixels * (pixels - 3 * scale) + 3 * scale] <= 4,
+                  "idle icon must have clear corners and space for the status badge")
       try require(masks["unknown"] == idle, "unknown status should show the plain Voidline mark")
       try require(Set(masks.values).count == 5, "the five menu bar states must differ in shape")
       for (badge, mask) in masks {

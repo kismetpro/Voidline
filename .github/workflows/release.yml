@@ -3,7 +3,7 @@ name: Public release
 on:
   push:
     tags:
-      - "v0.0.4"
+      - "v0.0.5"
 
 concurrency:
   group: release-${{ github.ref }}
@@ -17,8 +17,8 @@ env:
   CMAKE_GENERATOR: Ninja
   FLUTTER_COMMIT: fd84ba6db81a704a5cc59ea539c3ecc244c930b3
   FLUTTER_VERSION: 3.50.4
-  RELEASE_TAG: v0.0.4
-  ANDROID_VERSION_CODE: "4"
+  RELEASE_TAG: v0.0.5
+  ANDROID_VERSION_CODE: "5"
   DOTNET_CLI_TELEMETRY_OPTOUT: "1"
 
 jobs:
@@ -157,12 +157,16 @@ jobs:
         id: python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12.10"
+          python-version: "3.15.3"
 
       - name: Install pinned .NET SDK
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/installer-dotnet
         with:
-          dotnet-version: 8.0.412
+          global-json-file: global.json
+          skip-lts-prepass: true
+          cache: false
 
       - name: Install Flutter from pinned commit
         shell: pwsh
@@ -183,8 +187,8 @@ jobs:
       - name: Build locked Rust binaries
         shell: pwsh
         run: |
-          rustup toolchain install 1.97.1 --profile minimal
-          rustup default 1.97.1
+          rustup toolchain install 1.101.0 --profile minimal
+          rustup default 1.101.0
           rustup target add "${{ matrix.rust_target }}"
           & ./tool/build_windows_rust_release.ps1 -Variant "${{ matrix.variant }}"
 
@@ -620,7 +624,10 @@ jobs:
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: '25.0.5.1+2'
+          # setup-java only verifies signatures on fresh downloads.
+          force-download: 'true'
+          verify-signature: 'true'
 
       - name: Install Flutter from pinned commit
         run: |
@@ -637,8 +644,9 @@ jobs:
       - name: Install pinned Rust and Android toolchains
         run: |
           set -euo pipefail
-          rustup toolchain install 1.97.1 --profile minimal
-          rustup default 1.97.1
+          flutter --suppress-analytics config --jdk-dir "$JAVA_HOME"
+          rustup toolchain install 1.101.0 --profile minimal
+          rustup default 1.101.0
           rustup target add \
             aarch64-linux-android \
             armv7-linux-androideabi \
@@ -649,9 +657,10 @@ jobs:
           test -x "$sdkmanager"
           "$sdkmanager" \
             "platforms;android-36" \
-            "build-tools;36.0.0" \
-            "ndk;29.0.14206865" \
-            "cmake;3.22.1"
+            "platforms;android-37.0" \
+            "build-tools;37.0.0" \
+            "ndk;30.0.16248370" \
+            "cmake;4.4.5"
 
       - name: Resolve locked Flutter packages
         working-directory: apps/voidline_gui
@@ -716,8 +725,8 @@ jobs:
             python tool/verify_android_apk.py --apk "$apk" \
               --abis "${package_abis[@]}" \
               --version-code "$((base_version_code * 1000 + abi_codes[$name]))" \
-              --aapt2 "$android_sdk/build-tools/36.0.0/aapt2" \
-              --zipalign "$android_sdk/build-tools/36.0.0/zipalign"
+              --aapt2 "$android_sdk/build-tools/37.0.0/aapt2" \
+              --zipalign "$android_sdk/build-tools/37.0.0/zipalign"
             entries="$RUNNER_TEMP/$name.entries"
             unzip -Z1 "$apk" > "$entries"
             actual_abis="$(
@@ -772,7 +781,7 @@ jobs:
           set -euo pipefail
           android_sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
           test -n "$android_sdk"
-          apksigner="$android_sdk/build-tools/36.0.0/apksigner"
+          apksigner="$android_sdk/build-tools/37.0.0/apksigner"
           test -x "$apksigner"
           expected="$(tr '[:upper:]' '[:lower:]' <<<"$ANDROID_SIGNER_SHA256")"
           count=0
@@ -854,9 +863,9 @@ jobs:
       matrix:
         include:
           - arch: arm64
-            runner: macos-15
+            runner: macos-26
           - arch: x86_64
-            runner: macos-15-intel
+            runner: macos-26-intel
     env:
       ARCH: ${{ matrix.arch }}
     steps:
@@ -865,7 +874,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: '3.12.10'
+          python-version: '3.15.3'
       - name: Install locked disk-image window layout dependencies
         run: |
           python3 -m pip install --require-hashes --only-binary=:all: -r tool/macos_dmg_requirements.lock
@@ -1029,14 +1038,13 @@ jobs:
 
       - name: Install pinned Syft
         id: syft
-        uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
-        with:
-          syft-version: v1.44.0
+        run: bash tool/install_syft.sh
 
       - name: Generate per-artifact SPDX for GitHub attestations
         shell: bash
         env:
           SYFT: ${{ steps.syft.outputs.cmd }}
+          SYFT_CHECK_FOR_APP_UPDATE: 'false'
         run: |
           set -euo pipefail
           candidate="$RUNNER_TEMP/candidate"
@@ -1047,21 +1055,16 @@ jobs:
               # Syft cannot see inside a package. The executable lists its own Go modules.
               python companions/cloudflared/bundle.py extract "$artifact" --output "$context/voidline-cloudflared"
               cp companions/cloudflared/LICENSE-cloudflared "$context/"
-              "$SYFT" scan "dir:$context" -o "spdx-json=$artifact.spdx.json"
+              "$SYFT" scan "dir:$context" -o "spdx-json@2.3=$artifact.spdx.json"
               jq -e 'any(.packages[]; .name == "github.com/cloudflare/quic-go")' "$artifact.spdx.json" >/dev/null
               rm -rf -- "$context"
               count=$((count + 1))
               continue
             fi
+            python tool/stage_app_sbom.py "$RELEASE_TAG" "$artifact" "$context"
             cp "$artifact" "$context/"
-            cp Cargo.lock "$context/"
-            cp apps/voidline_gui/pubspec.lock "$context/"
-            cp apps/voidline_gui/pubspec.yaml "$context/"
-            cp LICENSE.md "$context/"
-            cp third_party/wintun-0.14.1/wintun/LICENSE.txt \
-              "$context/WINTUN-LICENSE.txt"
             "$SYFT" scan "dir:$context" \
-              -o "spdx-json=$artifact.spdx.json"
+              -o "spdx-json@2.3=$artifact.spdx.json"
             test -s "$artifact.spdx.json"
             python tool/check_openvpn_sources.py --append-sbom "$artifact.spdx.json"
             if [[ "$artifact" == *.exe ]]; then

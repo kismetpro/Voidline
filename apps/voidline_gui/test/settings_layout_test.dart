@@ -19,6 +19,7 @@ import 'package:voidline/widgets/local_proxy_outputs.dart';
 import 'package:voidline/widgets/save_changes_bar.dart';
 
 import 'section_navigation_test.dart' show openSettingsRow;
+import 'settings_navigation.dart';
 import 'ui_workflow_test.dart'
     show WorkflowEngine, fieldWithLabel, pumpWorkflow, workflowHost;
 
@@ -34,6 +35,7 @@ void main() {
         section: AppSection.settings,
         size: size,
       );
+      await openCategory(tester, 'updates');
       final check = find.text(app.strings.get('check_now'));
       await tester.ensureVisible(check);
       await tester.pumpAndSettle();
@@ -73,7 +75,7 @@ void main() {
     final routing = top(heading('proxy_routing_group'));
     final tools = top(heading('tools_group'));
     final application = top(heading('application_group'));
-    expect(connection, lessThan(routing));
+    expect(routing, lessThan(connection));
     expect(routing, lessThan(tools));
     expect(tools, lessThan(application));
     final diagnostics = top(heading('diagnostics'));
@@ -100,8 +102,11 @@ void main() {
       SwitchListTile,
       app.strings.get('auto_connect'),
     );
+    expect(find.byType(SwitchListTile), findsNothing);
+    expect(autoConnect, findsNothing);
+    await openCategory(tester, 'protection');
     expect(autoConnect, findsOneWidget);
-    expect(top(autoConnect), lessThan(routing));
+    expect(find.byKey(const ValueKey('settings-search')), findsNothing);
   });
 
   testWidgets(
@@ -116,15 +121,10 @@ void main() {
       Rect tile(String key) => tester.getRect(
         find.widgetWithText(SwitchListTile, app.strings.get(key)),
       );
+      await openCategory(tester, 'application');
       final login = tile('start_on_boot');
       final automatic = tile('auto_connect');
       final close = tile('close_to_tray');
-      expect(
-        automatic.left,
-        greaterThan(
-          tester.getRect(find.byKey(const ValueKey('settings-accounts'))).right,
-        ),
-      );
       expect(automatic.left, login.left);
       expect(automatic.left, close.left);
       expect(automatic.top, greaterThan(login.top));
@@ -136,6 +136,77 @@ void main() {
       TargetPlatform.linux,
       TargetPlatform.macOS,
     }),
+  );
+
+  testWidgets(
+    'Settings tracks network locks and failures without a profile change',
+    (tester) async {
+      final app = await pumpWorkflow(
+        tester,
+        WorkflowEngine(),
+        section: AppSection.settings,
+      );
+      app.initialized = true;
+      app.networkSettings.supported = true;
+      final automatic = find.byKey(const ValueKey('settings-auto-connect'));
+      final kill = find.byKey(const ValueKey('settings-kill-switch-row'));
+      Future<void> apply(int seq, NetworkSettingsApplyStatus status) async {
+        app.networkSettings.accept(
+          NetworkSettingsState(
+            sourceEpoch: 'engine',
+            sequence: seq,
+            operationId: 'save',
+            persisted: true,
+            status: status,
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await openCategory(tester, 'application');
+      await apply(1, NetworkSettingsApplyStatus.applied);
+      expect(tester.widget<SwitchListTile>(automatic).onChanged, isNotNull);
+      await apply(2, NetworkSettingsApplyStatus.applying);
+      expect(tester.widget<SwitchListTile>(automatic).onChanged, isNull);
+      await backToCategories(tester);
+      await openCategory(tester, 'protection');
+      expect(tester.widget<SwitchListTile>(kill).onChanged, isNull);
+      await apply(3, NetworkSettingsApplyStatus.failed);
+      expect(tester.widget<SwitchListTile>(kill).onChanged, isNotNull);
+      final retry = find.text(app.strings.get('settings_reconnect'));
+      expect(retry, findsOneWidget);
+      await apply(4, NetworkSettingsApplyStatus.applied);
+      expect(retry, findsNothing);
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.windows,
+      TargetPlatform.linux,
+      TargetPlatform.macOS,
+    }),
+  );
+
+  testWidgets(
+    'Android Settings reflects saved app selections without changing tabs',
+    (tester) async {
+      final app = await pumpWorkflow(
+        tester,
+        WorkflowEngine(),
+        section: AppSection.settings,
+      );
+      expect(find.text(app.strings.get('per_app_proxy_off')), findsOneWidget);
+      final result = await app.setPerAppProxy(
+        const PerAppProxySettings(
+          mode: PerAppMode.include,
+          packageNames: ['com.example.browser', 'com.example.mail'],
+        ),
+      );
+      expect(result.saved, isTrue);
+      await tester.pumpAndSettle();
+      final label = app.strings.get('per_app_proxy_on');
+      expect(find.text(label.replaceAll('{count}', '2')), findsOneWidget);
+      expect(find.text(app.strings.get('per_app_proxy_off')), findsNothing);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
   );
 
   testWidgets('Settings hosts profile and proxy configuration rows', (
@@ -188,7 +259,13 @@ void main() {
     Future<void> show(VoidlineProfile profile) async {
       app.sharedNetwork = profile;
       await tester.pumpWidget(
-        workflowHost(app, home: SettingsScreen(controller: app)),
+        workflowHost(
+          app,
+          home: SettingsScreen(
+            controller: app,
+            category: SettingsCategory.protection,
+          ),
+        ),
       );
       await tester.pumpAndSettle();
     }
@@ -226,6 +303,7 @@ void main() {
     app.initialized = true;
     app.networkSettings.supported = true;
     await tester.pumpWidget(workflowHost(app));
+    await openCategory(tester, 'protection');
     final row = find.byKey(const ValueKey('settings-kill-switch-row'));
     await tester.ensureVisible(row);
     await tester.pumpAndSettle();
@@ -248,7 +326,8 @@ void main() {
     expect(app.activeProfile.killSwitch, isFalse);
     expect(engine.writes, 2);
 
-    await tester.tap(find.widgetWithText(LinkRow, app.strings.get('advanced')));
+    await backToCategories(tester);
+    await openSettingsRow(tester, app, 'advanced');
     await tester.pumpAndSettle();
     expect(find.byType(AdvancedSettingsScreen), findsOneWidget);
     expect(find.text(app.strings.get('kill_switch')), findsNothing);
@@ -264,6 +343,7 @@ void main() {
       WorkflowEngine(),
       section: AppSection.settings,
     );
+    await openCategory(tester, 'appearance');
     final row = find.byKey(const ValueKey('settings-dynamic-color-row'));
     await tester.ensureVisible(row);
     await tester.pumpAndSettle();
@@ -289,6 +369,7 @@ void main() {
     app.initialized = true;
     app.networkSettings.supported = true;
     await tester.pumpWidget(workflowHost(app));
+    await openCategory(tester, 'protection');
     final row = find.byKey(const ValueKey('settings-kill-switch-row'));
     await tester.tap(row);
     await tester.pumpAndSettle();
@@ -390,6 +471,7 @@ void main() {
         findsOneWidget,
       );
     }
+    await openCategory(tester, 'updates');
     final version = find.byKey(const ValueKey('settings-app-version'));
     await tester.ensureVisible(version);
     await tester.pumpAndSettle();
@@ -413,10 +495,14 @@ void main() {
           'A longer Beta label must not pull the actions off the right edge.',
     );
     expect(tester.takeException(), isNull);
-    // Theme and language labels share the switch rows' text column.
+    final updatesLeft = tester
+        .getTopLeft(find.text(app.strings.get('check_updates')))
+        .dx;
+    await backToCategories(tester);
+    await openCategory(tester, 'appearance');
     expect(
       tester.getTopLeft(find.text(app.strings.get('theme'))).dx,
-      tester.getTopLeft(find.text(app.strings.get('check_updates'))).dx,
+      updatesLeft,
     );
   });
 
@@ -677,10 +763,7 @@ void main() {
       tester.getTopLeft(details).dx,
       tester.getTopLeft(find.byType(ExpansionTile)).dx,
     );
-    expect(
-      tester.getTopLeft(details).dx,
-      tester.getTopLeft(find.text(app.strings.get('unofficial'))).dx,
-    );
+    expect(find.text(app.strings.get('unofficial')), findsNothing);
   });
 
   testWidgets('Bypass apply bar lines up with the form column', (tester) async {

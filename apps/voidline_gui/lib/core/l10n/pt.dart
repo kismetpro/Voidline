@@ -389,7 +389,7 @@ const Map<String, String> kPtCatalog = <String, String>{
       'Verifique problemas de conexão, exporte registros e gerencie os dados locais.',
   'engine_status': 'Informações da conexão',
   'version': 'Versão',
-  'app_version': 'Voidline 0.0.4',
+  'app_version': 'Voidline 0.0.5',
   'logs': 'Logs locais',
   'export_diagnostics': 'Exportar pacote de diagnóstico',
   'diagnostics_saved': 'Pacote de diagnóstico salvo em',
@@ -400,7 +400,7 @@ const Map<String, String> kPtCatalog = <String, String>{
   'clear_all_data_help':
       'Desconecta e apaga permanentemente deste dispositivo todas as contas, dados de login WARP, configurações, caches e registros de diagnóstico.',
   'clear_all_data_confirm':
-      'Não é possível desfazer. O Voidline desconectará, apagará todas as contas e dados de login e voltará à configuração inicial.',
+      'Não é possível desfazer. O Voidline desconectará e apagará todas as contas e dados de login.',
   'clear_all_data_complete': 'Todos os dados locais do Voidline foram limpos.',
   'unofficial':
       'Cliente não oficial compatível com os serviços Cloudflare® WARP®. Não é afiliado, patrocinado nem endossado pela Cloudflare, Inc.',
@@ -414,7 +414,7 @@ const Map<String, String> kPtCatalog = <String, String>{
       'O Voidline precisa de permissão para encaminhar o tráfego dos aplicativos pela VPN. Conforme o modo de conexão, também configura DNS, rotas de rede, proteção do firewall ou proxy do sistema.',
   'terms_title': 'Termos da Cloudflare',
   'terms_body':
-      'O Voidline é um cliente independente. O uso do WARP pessoal ou do registro experimental do Zero Trust continua sujeito aos termos e à política de privacidade da Cloudflare.',
+      'Ao iniciar pela primeira vez, o Voidline registra automaticamente uma conta WARP gratuita se não houver uma. O Voidline é um cliente independente. O uso do WARP pessoal ou do registro experimental do Zero Trust continua sujeito aos termos e à política de privacidade da Cloudflare.',
   'terms_accept': 'Eu entendo e aceito estas condições.',
   'identity_title': 'Configurar conta WARP pessoal',
   'register_new': 'Criar conta WARP gratuita',

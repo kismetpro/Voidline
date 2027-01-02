@@ -15,7 +15,6 @@ import 'package:voidline/screens/chain_proxy_screen.dart';
 import 'package:voidline/screens/diagnostics_screen.dart';
 import 'package:voidline/screens/geo_direct_settings_screen.dart';
 import 'package:voidline/screens/network_quality_screen.dart';
-import 'package:voidline/screens/onboarding_screen.dart';
 import 'package:voidline/screens/shell_screen.dart';
 import 'package:voidline/services/engine_client.dart';
 import 'package:voidline/state/app_controller.dart';
@@ -213,9 +212,6 @@ enum _Scene {
   serviceMismatch,
   serviceCancelled,
   trayUnavailable,
-  onboardingPermissions,
-  onboardingKeyringCancelled,
-  onboardingZeroTrustRtl,
   routing,
   chain,
   protonVerification,
@@ -465,30 +461,6 @@ const _fixtures = <_Fixture>[
     scale: 1,
   ),
   (
-    scene: _Scene.onboardingPermissions,
-    name: 'onboarding_permissions_en_light',
-    size: Size(1280, 900),
-    locale: LocalePreference.english,
-    dark: false,
-    scale: 1,
-  ),
-  (
-    scene: _Scene.onboardingKeyringCancelled,
-    name: 'onboarding_keyring_cancelled_zh_dark',
-    size: Size(1280, 900),
-    locale: LocalePreference.simplifiedChinese,
-    dark: true,
-    scale: 1,
-  ),
-  (
-    scene: _Scene.onboardingZeroTrustRtl,
-    name: 'onboarding_zero_trust_fa_rtl_dark',
-    size: Size(1280, 1000),
-    locale: LocalePreference.persian,
-    dark: true,
-    scale: 1,
-  ),
-  (
     scene: _Scene.routing,
     name: 'routing_rules_zh_dark',
     size: Size(1280, 1000),
@@ -625,9 +597,6 @@ Widget _host(AppController app, _Fixture fixture) {
     _ => const Locale('en'),
   };
   final home = switch (fixture.scene) {
-    _Scene.onboardingPermissions ||
-    _Scene.onboardingKeyringCancelled ||
-    _Scene.onboardingZeroTrustRtl => OnboardingScreen(controller: app),
     _Scene.routing => GeoDirectSettingsScreen(controller: app),
     _ when _qualityScenes.contains(fixture.scene) => NetworkQualityScreen(
       controller: app,
@@ -669,8 +638,7 @@ void _configure(
   app
     ..localePreference = fixture.locale
     ..initialized = true
-    ..onboardingTermsAccepted = true
-    ..onboardingStep = 3;
+    ..onboardingComplete = true;
   app.profileIdentityStates = {
     for (final profile in app.profiles) profile.id: ProfileIdentityState.ready,
   };
@@ -702,21 +670,12 @@ void _configure(
   switch (fixture.scene) {
     case _Scene.serviceInstall:
     case _Scene.serviceCancelled:
-    case _Scene.onboardingPermissions:
       engine.service = const LinuxServiceState(canInstall: true);
       engine.cancelMaintenance = fixture.scene == _Scene.serviceCancelled;
-      if (fixture.scene == _Scene.onboardingPermissions) {
-        app.onboardingStep = 1;
-      }
     case _Scene.serviceMismatch:
       engine.service = const LinuxServiceState(installed: true);
     case _Scene.trayUnavailable:
       app.noteTrayAvailability(false);
-    case _Scene.onboardingKeyringCancelled:
-      app.lastError = userFacingError(
-        app.strings,
-        const EngineException('SECURE_STORAGE_FAILED', 'unlock cancelled'),
-      );
     case _Scene.homeError:
       app.snapshot = const EngineSnapshot(
         phase: ConnectionPhase.error,
@@ -933,6 +892,13 @@ void main() {
             _Scene.proxy ||
             _Scene.proxyPhone => const ValueKey('settings-proxy'),
             _Scene.profiles => const ValueKey('settings-scenes'),
+            _Scene.serviceInstall ||
+            _Scene.serviceInstalled ||
+            _Scene.serviceMismatch ||
+            _Scene.serviceCancelled ||
+            _Scene.trayUnavailable => const ValueKey(
+              'settings-category-application',
+            ),
             _ => null,
           };
           if (settingsRow != null) {
@@ -1019,7 +985,6 @@ void main() {
               );
               expect(find.text('Connection details'), findsNothing);
             case _Scene.serviceInstall:
-            case _Scene.onboardingPermissions:
               expect(find.byType(LinuxServiceSection), findsOneWidget);
               expect(
                 find.text(app.strings.get('linux_service_install')),
@@ -1067,22 +1032,6 @@ void main() {
               expect(
                 tester.widget<SwitchListTile>(closeToTray).onChanged,
                 isNull,
-              );
-            case _Scene.onboardingKeyringCancelled:
-              expect(
-                find.text(app.strings.get('linux_keyring_unavailable')),
-                findsOneWidget,
-              );
-              expect(
-                tester
-                    .widget<FilledButton>(
-                      find.widgetWithText(
-                        FilledButton,
-                        app.strings.get('finish_setup'),
-                      ),
-                    )
-                    .onPressed,
-                isNotNull,
               );
             case _Scene.routing:
               expect(
@@ -1159,17 +1108,6 @@ void main() {
                 ),
                 findsOneWidget,
               );
-            case _Scene.onboardingZeroTrustRtl:
-              final method = find.text(app.strings.get('zero_trust_title'));
-              await tester.ensureVisible(method);
-              await tester.tap(method);
-              await tester.pumpAndSettle();
-              expect(
-                Directionality.of(
-                  tester.element(find.byType(OnboardingScreen)),
-                ),
-                TextDirection.rtl,
-              );
             default:
               break;
           }
@@ -1180,7 +1118,6 @@ void main() {
             _Scene.serviceInstalled,
             _Scene.serviceMismatch,
             _Scene.serviceCancelled,
-            _Scene.onboardingPermissions,
           }.contains(fixture.scene)) {
             _expectInViewport(
               tester,
@@ -1195,13 +1132,6 @@ void main() {
                 SwitchListTile,
                 app.strings.get('close_to_tray'),
               ),
-              fixture.size,
-            );
-          }
-          if (fixture.scene == _Scene.onboardingKeyringCancelled) {
-            _expectInViewport(
-              tester,
-              find.text(app.strings.get('linux_keyring_unavailable')),
               fixture.size,
             );
           }

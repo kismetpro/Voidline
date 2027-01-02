@@ -1,5 +1,5 @@
 /// Cloudflare documents a WARP client user agrees to, keyed by catalog label.
-/// First launch and About open the same addresses in the system browser.
+/// Settings opens these documents in the system browser.
 const List<(String labelKey, String url)> kCloudflareLegalLinks = [
   (
     'onboarding_application_terms',

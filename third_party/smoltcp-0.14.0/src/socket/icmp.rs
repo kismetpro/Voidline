@@ -723,7 +723,7 @@ mod tests_common {
 mod test_ipv4 {
     use crate::phy::Medium;
     use crate::tests::setup;
-    use rstest::*;
+    use rstest::rstest;
 
     use super::tests_common::*;
     use crate::wire::{Icmpv4DstUnreachable, IpEndpoint, Ipv4Address};
@@ -984,7 +984,7 @@ mod test_ipv4 {
 mod test_ipv6 {
     use crate::phy::Medium;
     use crate::tests::setup;
-    use rstest::*;
+    use rstest::rstest;
 
     use super::tests_common::*;
 

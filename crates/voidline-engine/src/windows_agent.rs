@@ -1655,6 +1655,9 @@ async fn await_prepared_gate_startup<T, E: From<TransportError>, L>(
     }
 }
 
+// Both cold startup and hot attach must recover ownership of the data plane on failure.
+type AttachResult = Result<WindowsVpnRuntime, Box<(DataPlaneRuntime, WindowsVpnError)>>;
+
 pub(crate) struct WindowsVpnRuntime {
     agent: WindowsAgentClient,
     operation_id: Uuid,
@@ -2157,7 +2160,8 @@ impl WindowsVpnRuntime {
                 runtime.socket_protector = Some(protector);
                 Ok(runtime)
             }
-            Err((mut tunnel, error)) => {
+            Err(failure) => {
+                let (mut tunnel, error) = *failure;
                 tunnel.shutdown().await;
                 Err(error)
             }
@@ -2675,44 +2679,44 @@ impl WindowsVpnRuntime {
         profile: &Profile,
         tunnel: DataPlaneRuntime,
         device: &WindowsDeviceOwner,
-    ) -> Result<Self, (DataPlaneRuntime, WindowsVpnError)> {
+    ) -> AttachResult {
         let agent = WindowsAgentClient::production();
         let capabilities = match agent.get_capabilities().await {
             Ok(capabilities) => capabilities,
-            Err(error) => return Err((tunnel, error)),
+            Err(error) => return Err(Box::new((tunnel, error))),
         };
         if let Err(error) = validate_capabilities(&capabilities, profile.kill_switch) {
-            return Err((tunnel, error));
+            return Err(Box::new((tunnel, error)));
         }
         if let Err(error) = validate_automatic_endpoint_capability(&capabilities, profile) {
-            return Err((tunnel, error));
+            return Err(Box::new((tunnel, error)));
         }
         if profile.chain_enabled() && !capabilities.deferred_network_configuration {
-            return Err((
+            return Err(Box::new((
                 tunnel,
                 WindowsVpnError::MissingCapabilities("deferred_network_configuration".into()),
-            ));
+            )));
         }
         let state = match agent.connection_state(&capabilities).await {
             Ok(state) => state,
-            Err(error) => return Err((tunnel, error)),
+            Err(error) => return Err(Box::new((tunnel, error))),
         };
         if state.phase != agent_v1::AgentPhase::Clean as i32 {
-            return Err((
+            return Err(Box::new((
                 tunnel,
                 WindowsVpnError::RecoveryRequired {
                     phase: state.phase,
                     operation_id: state.operation_id,
                 },
-            ));
+            )));
         }
         let device_lease = match device.acquire(&agent, &capabilities).await {
             Ok(lease) => lease,
-            Err(error) => return Err((tunnel, error)),
+            Err(error) => return Err(Box::new((tunnel, error))),
         };
         let registration_api = match resolve_registration_api().await {
             Ok(addresses) => addresses,
-            Err(error) => return Err((tunnel, error)),
+            Err(error) => return Err(Box::new((tunnel, error))),
         };
         let operation_id = Uuid::new_v4();
         let mut plan = attached_tunnel_plan(
@@ -2729,7 +2733,7 @@ impl WindowsVpnRuntime {
             .filter(|_| profile.endpoint.subscription_id.is_none())
         {
             let Some(tier) = tunnel.endpoint_preset_tier() else {
-                return Err((tunnel, TransportError::InvalidIdentity.into()));
+                return Err(Box::new((tunnel, TransportError::InvalidIdentity.into())));
             };
             plan.preset_endpoint_policy = Some(preset_policy(profile, region.hostname(tier)));
         }
@@ -2741,7 +2745,7 @@ impl WindowsVpnRuntime {
             .await
         {
             Ok(lease) => lease,
-            Err(error) => return Err((tunnel, error)),
+            Err(error) => return Err(Box::new((tunnel, error))),
         };
         let probe_protector = prepare_hot_attach_probe_protector(
             &agent,
@@ -3219,7 +3223,7 @@ async fn bind_agent_session(
     profile: &Profile,
     mut tunnel: DataPlaneRuntime,
     session: AgentSession<'_>,
-) -> Result<WindowsVpnRuntime, (DataPlaneRuntime, WindowsVpnError)> {
+) -> AttachResult {
     let AgentSession {
         agent,
         operation_id,
@@ -3238,7 +3242,7 @@ async fn bind_agent_session(
                 error.into(),
             )
             .await;
-            return Err((tunnel, error));
+            return Err(Box::new((tunnel, error)));
         }
     };
     let handles = if resuming {
@@ -3260,7 +3264,7 @@ async fn bind_agent_session(
                 error,
             )
             .await;
-            return Err((tunnel, error));
+            return Err(Box::new((tunnel, error)));
         }
     };
     let mapping = match PacketSessionMapping::attach(handles) {
@@ -3275,7 +3279,7 @@ async fn bind_agent_session(
                 error,
             )
             .await;
-            return Err((tunnel, error));
+            return Err(Box::new((tunnel, error)));
         }
     };
 
@@ -3284,7 +3288,7 @@ async fn bind_agent_session(
         tunnel.detach_tun();
         let error =
             fail_unleased_session(&agent, operation_id, resuming, "LAN_POLICY_FAILED", error).await;
-        return Err((tunnel, error));
+        return Err(Box::new((tunnel, error)));
     }
     let lifetime = CancellationToken::new();
     let cancellation = lifetime.child_token();
@@ -3308,7 +3312,7 @@ async fn bind_agent_session(
         stop_tasks(&mut tasks).await;
         tunnel.detach_tun();
         let error = fail_startup(&agent, operation_id, resuming, "COMMIT_FAILED", error).await;
-        return Err((tunnel, error));
+        return Err(Box::new((tunnel, error)));
     }
 
     let lease_result = match startup_lease {
@@ -3330,7 +3334,7 @@ async fn bind_agent_session(
                 error,
             )
             .await;
-            return Err((tunnel, error));
+            return Err(Box::new((tunnel, error)));
         }
     };
     let liveness = tokio_util::task::AbortOnDropHandle::new(start_agent_liveness_watch(
@@ -3376,7 +3380,7 @@ async fn bind_agent_session(
                 error,
             )
             .await;
-            return Err((tunnel, error));
+            return Err(Box::new((tunnel, error)));
         }
     };
 
@@ -3404,7 +3408,7 @@ async fn bind_agent_session(
             error.into(),
         )
         .await;
-        return Err((tunnel, error));
+        return Err(Box::new((tunnel, error)));
     }
     Ok(WindowsVpnRuntime {
         agent,

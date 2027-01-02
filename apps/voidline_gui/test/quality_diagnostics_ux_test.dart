@@ -7,6 +7,7 @@ import 'package:voidline/models/diagnostics_models.dart';
 import 'package:voidline/screens/about_screen.dart';
 import 'package:voidline/screens/diagnostics_screen.dart';
 import 'package:voidline/screens/network_quality_screen.dart';
+import 'package:voidline/screens/settings_screen.dart';
 import 'package:voidline/state/app_controller.dart';
 import 'package:voidline/ui/voidline_theme.dart';
 import 'package:voidline/widgets/clear_data_panel.dart';
@@ -276,12 +277,17 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('clearing all data lives in About, not Diagnostics', (
-    tester,
-  ) async {
+  testWidgets('clearing all data is isolated in General', (tester) async {
     final app = await _diagnostics(tester, _completed(_passed));
     expect(find.byType(ClearDataPanel), findsNothing);
     await tester.pumpWidget(_host(AboutScreen(controller: app)));
+    await tester.pumpAndSettle();
+    expect(find.byType(ClearDataPanel), findsNothing);
+    await tester.pumpWidget(
+      _host(
+        SettingsScreen(controller: app, category: SettingsCategory.application),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.byType(ClearDataPanel), findsOneWidget);
   });

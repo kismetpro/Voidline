@@ -38,7 +38,7 @@ void main() {
     final context = tester.element(find.byType(SettingsScreen));
     final theme = Theme.of(context).textTheme;
     final label = tester.widget<Text>(
-      find.text(app.strings.get('connection_protection_group')),
+      find.text(app.strings.get('proxy_routing_group')),
     );
     expect(label.style?.fontSize, theme.titleSmall?.fontSize);
     expect(label.style!.fontSize!, lessThan(theme.headlineSmall!.fontSize!));

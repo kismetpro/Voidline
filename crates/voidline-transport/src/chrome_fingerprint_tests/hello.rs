@@ -49,8 +49,10 @@ fn words(bytes: &[u8]) -> Option<Vec<u16>> {
     }
     Some(
         bytes
-            .chunks_exact(2)
-            .map(|b| u16::from_be_bytes([b[0], b[1]]))
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|b| u16::from_be_bytes(*b))
             .collect(),
     )
 }
@@ -372,7 +374,9 @@ fn chrome155_trust_anchors() -> Vec<Vec<u8>> {
     .iter()
     .map(|hex| {
         hex.as_bytes()
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap())
             .collect()
     })

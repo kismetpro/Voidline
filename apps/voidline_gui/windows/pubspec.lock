@@ -224,10 +224,10 @@ packages:
   lucide_icons_flutter:
     dependency: "direct main"
     description:
-      path: "../../third_party/lucide_icons_flutter-3.1.19"
+      path: "../../third_party/lucide_icons_flutter-4.0.5"
       relative: true
     source: path
-    version: "3.1.19"
+    version: "4.0.5"
   matcher:
     dependency: transitive
     description:

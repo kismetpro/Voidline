@@ -7,6 +7,7 @@
 namespace {
 const char* kManager = "<node><interface name='org.freedesktop.NetworkManager'>"
   "<method name='GetDeviceByIpIface'><arg type='s' direction='in'/><arg type='o' direction='out'/></method>"
+  "<property name='GlobalDnsConfiguration' type='a{sv}' access='write'/>"
   "</interface></node>";
 const char* kDevice = "<node><interface name='org.freedesktop.NetworkManager.Device'>"
   "<property name='Ip4Config' type='o' access='read'/><property name='Ip6Config' type='o' access='read'/>"
@@ -15,8 +16,32 @@ const char* kV4 = "<node><interface name='org.freedesktop.NetworkManager.IP4Conf
   "<property name='NameserverData' type='aa{sv}' access='read'/></interface></node>";
 const char* kV6 = "<node><interface name='org.freedesktop.NetworkManager.IP6Config'>"
   "<property name='Nameservers' type='aay' access='read'/></interface></node>";
-void Method(GDBusConnection*, const gchar*, const gchar*, const gchar*, const gchar*,
-            GVariant*, GDBusMethodInvocation* invocation, gpointer) {
+void Method(GDBusConnection*, const gchar*, const gchar*, const gchar*, const gchar* method,
+            GVariant* parameters, GDBusMethodInvocation* invocation, gpointer) {
+  auto* message = g_dbus_method_invocation_get_message(invocation);
+  if (g_dbus_message_get_flags(message) & G_DBUS_MESSAGE_FLAGS_ALLOW_INTERACTIVE_AUTHORIZATION) {
+    g_dbus_method_invocation_return_error_literal(invocation, G_DBUS_ERROR,
+        G_DBUS_ERROR_ACCESS_DENIED, "Interactive authorization requested");
+    return;
+  }
+  if (strcmp(method, "Set") == 0) {
+    g_autoptr(GVariant) wrapped = g_variant_get_child_value(parameters, 2);
+    g_autoptr(GVariant) config = g_variant_get_variant(wrapped);
+    g_autoptr(GVariant) domains =
+        g_variant_lookup_value(config, "domains", G_VARIANT_TYPE_VARDICT);
+    g_autoptr(GVariant) wildcard = domains
+        ? g_variant_lookup_value(domains, "*", G_VARIANT_TYPE_VARDICT) : nullptr;
+    g_autoptr(GVariant) servers = wildcard
+        ? g_variant_lookup_value(wildcard, "servers", G_VARIANT_TYPE_STRING_ARRAY) : nullptr;
+    if (g_variant_n_children(config) != 0 &&
+        (!servers || g_variant_n_children(servers) != 1)) {
+      g_dbus_method_invocation_return_error_literal(invocation, G_DBUS_ERROR,
+          G_DBUS_ERROR_INVALID_ARGS, "Expected a wildcard DNS configuration or clear");
+      return;
+    }
+    g_dbus_method_invocation_return_value(invocation, g_variant_new("()"));
+    return;
+  }
   g_dbus_method_invocation_return_value(invocation, g_variant_new("(o)", "/device"));
 }
 GVariant* Property(GDBusConnection*, const gchar*, const gchar*, const gchar*,

@@ -157,6 +157,7 @@ String userFacingFailure(
   final key = switch (code) {
     'WARP_DNS_IPV4_REQUIRED' => 'warp_dns_ipv4_required',
     'DISCONNECT_CLEANUP_FAILED' ||
+    'NATIVE_STOP_UNCONFIRMED' ||
     'DISCONNECT_CLEANUP_UNCONFIRMED' => 'disconnect_cleanup_failed',
     'MACOS_PROXY_AGENT_REQUIRED' => 'macos_proxy_agent_required',
     'MACOS_KEYCHAIN_ACCESS_REQUIRED' => 'macos_keychain_permission',

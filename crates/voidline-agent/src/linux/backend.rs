@@ -1508,19 +1508,13 @@ fn resolved_link_path_with(
     }
     // GetLink owns the object-path encoding. Resolve it afresh for application,
     // inspection and cleanup instead of formatting or caching an interface ID.
-    let mut args = [
-        "--system",
-        "--json=short",
-        "--timeout=5",
-        "call",
+    let mut args = command::busctl_call(
         RESOLVE_SERVICE,
         RESOLVE_PATH,
         RESOLVE_MANAGER,
         "GetLink",
         "i",
-    ]
-    .map(str::to_owned)
-    .to_vec();
+    );
     args.push(index.to_string());
     let response = query(&args)?;
     if response.get("type").and_then(Value::as_str) != Some("o") {
@@ -1570,16 +1564,13 @@ fn property(path: &str, interface: &str, name: &str) -> io::Result<Value> {
 }
 
 fn method(name: &str, signature: &str, arguments: Vec<String>) -> io::Result<()> {
-    let mut args = vec![
-        "--system".into(),
-        "--timeout=5".into(),
-        "call".into(),
-        RESOLVE_SERVICE.into(),
-        RESOLVE_PATH.into(),
-        RESOLVE_MANAGER.into(),
-        name.into(),
-        signature.into(),
-    ];
+    let mut args = command::busctl_call(
+        RESOLVE_SERVICE,
+        RESOLVE_PATH,
+        RESOLVE_MANAGER,
+        name,
+        signature,
+    );
     args.extend(arguments);
     command::run(Tool::Busctl, &args, None).map(|_| ())
 }
@@ -1603,11 +1594,13 @@ mod tests {
             let path = resolved_link_path_with(index, |args| {
                 calls += 1;
                 assert_eq!(
-                    &args[..9],
+                    &args[..11],
                     [
                         "--system",
                         "--json=short",
                         "--timeout=5",
+                        "--allow-interactive-authorization=no",
+                        "--",
                         "call",
                         RESOLVE_SERVICE,
                         RESOLVE_PATH,
@@ -1616,8 +1609,8 @@ mod tests {
                         "i",
                     ]
                 );
-                assert_eq!(args.len(), 10);
-                assert_eq!(args[9], index.to_string());
+                assert_eq!(args.len(), 12);
+                assert_eq!(args[11], index.to_string());
                 Ok(json!({"type": "o", "data": [expected]}))
             })
             .unwrap();

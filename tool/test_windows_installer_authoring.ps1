@@ -80,6 +80,11 @@ try {
     $env:TMP = $temporaryDirectory
 
     $summary.current_check = "pinned_wix_restore"
+    $expectedSdk = (Get-Content -Raw global.json | ConvertFrom-Json).sdk.version
+    $actualSdk = dotnet --version
+    if ($LASTEXITCODE -ne 0 -or $actualSdk -ne $expectedSdk) {
+        throw "Expected .NET SDK $expectedSdk, got $actualSdk"
+    }
     & dotnet tool restore
     if ($LASTEXITCODE -ne 0) { throw "Pinned WiX tool restore failed." }
     foreach ($extension in @("WixToolset.UI.wixext/5.0.2", "WixToolset.BootstrapperApplications.wixext/5.0.2")) {

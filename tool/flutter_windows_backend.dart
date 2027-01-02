@@ -1,5 +1,6 @@
 // Copyright 2014 The Flutter Authors. All rights reserved.
-// Derived from Flutter 3.44.7 packages/flutter_tools/bin/tool_backend.dart.
+// Derived from Flutter 3.44.7 packages/flutter_tools/bin/tool_backend.dart
+// with flavor and build metadata forwarding from Flutter 3.50.4.
 // The upstream BSD license is in flutter_windows_backend.LICENSE.
 // Local changes: pass the icon flag without literal quotes, expose argument
 // construction for tests, validate inputs, and drain output before forwarding
@@ -69,8 +70,12 @@ AssembleInvocation assembleInvocation(
       '-dDartObfuscation=${environment['DART_OBFUSCATION'] == 'true'}',
       if (environment['CODE_SIZE_DIRECTORY'] case final value?)
         '-dCodeSizeDirectory=$value',
+      if (environment['FLAVOR'] case final value? when value.isNotEmpty)
+        '-dFlavor=$value',
       if (environment['SPLIT_DEBUG_INFO'] case final value?)
         '-dSplitDebugInfo=$value',
+      if (environment['BUILD_NAME'] case final value?) '-dBuildName=$value',
+      if (environment['BUILD_NUMBER'] case final value?) '-dBuildNumber=$value',
       if (environment['DART_DEFINES'] case final value?) '--DartDefines=$value',
       if (environment['EXTRA_GEN_SNAPSHOT_OPTIONS'] case final value?)
         '--ExtraGenSnapshotOptions=$value',

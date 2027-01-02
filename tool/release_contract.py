@@ -15,7 +15,7 @@ import json
 import re
 import subprocess
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -525,7 +525,7 @@ def create_manifest(
         "schema_version": SCHEMA_VERSION,
         "tag": tag,
         "commit": commit,
-        "created_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        "created_at": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
         "signers": signers,
         "artifacts": artifacts,
     }

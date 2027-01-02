@@ -3,7 +3,7 @@
 const Map<String, String> kUiWorkflowVi = <String, String>{
   'preview_banner': 'Xem trước giao diện · dữ liệu mô phỏng · không chạy VPN',
   'preview_reset': 'Đặt lại bản xem trước',
-  'preview_restart_onboarding': 'Bắt đầu lại thiết lập ban đầu',
+  'preview_first_launch': 'Mô phỏng lần mở đầu tiên',
   'home_local_proxies': 'Proxy cục bộ',
   'home_manage_proxies': 'Quản lý proxy',
   'home_exit_ip': 'IP lối ra:',

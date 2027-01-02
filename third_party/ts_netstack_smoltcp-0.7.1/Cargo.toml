@@ -300,4 +300,6 @@ invalid_html_tags = "deny"
 private_intra_doc_links = "deny"
 
 [patch.crates-io]
+# console-subscriber uses the duration wrapper to parse environment variables.
+humantime = { path = "../../crates/humantime-compat" }
 smoltcp = { path = "../smoltcp-0.14.0" }

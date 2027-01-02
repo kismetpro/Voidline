@@ -190,6 +190,24 @@ mod tests {
     }
 
     #[test]
+    fn offsets_cross_calendar_boundaries_without_losing_fractional_seconds() {
+        for (local, utc) in [
+            (
+                "2024-03-01T00:15:00.123456789+05:45",
+                "2024-02-29T18:30:00.123456789Z",
+            ),
+            (
+                "1969-12-31T22:45:00.001002003-01:30",
+                "1970-01-01T00:15:00.001002003Z",
+            ),
+        ] {
+            let timestamp = UtcTimestamp::parse_rfc3339(local).unwrap();
+            assert_eq!(timestamp.to_string(), utc);
+            assert_eq!(normalize_rfc3339_with_offset(local).as_deref(), Some(local));
+        }
+    }
+
+    #[test]
     fn unix_milliseconds_and_duration_truncation_match_existing_values() {
         let early = UtcTimestamp::parse_rfc3339("1969-12-31T23:59:59.999999999Z").unwrap();
         let epoch = UtcTimestamp::from(SystemTime::UNIX_EPOCH);

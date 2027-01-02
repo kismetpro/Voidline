@@ -38,7 +38,7 @@ class _ShellScreenState extends State<ShellScreen> {
   };
   bool _changingSection = false;
   bool _openingDiagnostics = false;
-  bool _profilesNavigationScheduled = false;
+  bool _navigationScheduled = false;
   PageRoute<void>? _profilesRoute;
   late final bool Function() _nativeNetworkActionGuard =
       _canRunNativeNetworkAction;
@@ -73,9 +73,8 @@ class _ShellScreenState extends State<ShellScreen> {
   void initState() {
     super.initState();
     controller.nativeNetworkActionGuard = _nativeNetworkActionGuard;
-    controller.settingsNavigationRequests.addListener(_openNativeSettings);
-    controller.addListener(_profilesRequested);
-    _profilesRequested();
+    controller.addListener(_navigationRequested);
+    _navigationRequested();
     if (desktopShortcutsSupported) {
       HardwareKeyboard.instance.addHandler(_handleShortcut);
     }
@@ -99,31 +98,35 @@ class _ShellScreenState extends State<ShellScreen> {
         oldWidget.controller.nativeNetworkActionGuard = null;
       }
       controller.nativeNetworkActionGuard = _nativeNetworkActionGuard;
-      oldWidget.controller.settingsNavigationRequests.removeListener(
-        _openNativeSettings,
-      );
-      controller.settingsNavigationRequests.addListener(_openNativeSettings);
-      oldWidget.controller.removeListener(_profilesRequested);
-      controller.addListener(_profilesRequested);
-      _profilesRequested();
+      oldWidget.controller.removeListener(_navigationRequested);
+      controller.addListener(_navigationRequested);
+      _navigationRequested();
     }
   }
 
   /// Startup requests can precede the first mounted section navigator. Consume
   /// each request once, after a frame, and route it into Settings.
-  void _profilesRequested() {
-    if (controller.pendingProfilesDestination == null) return;
+  void _navigationRequested() {
+    if (!controller.settingsNavigationPending &&
+        controller.pendingProfilesDestination == null) {
+      return;
+    }
     // Hidden sections defer rebuilding and cannot mount a lazy navigator yet.
     if (!controller.uiVisible) return;
     if (_changingSection) {
+      controller.takeSettingsNavigation();
       controller.takeProfilesDestination();
       return;
     }
-    if (_profilesNavigationScheduled) return;
-    _profilesNavigationScheduled = true;
+    if (_navigationScheduled) return;
+    _navigationScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _profilesNavigationScheduled = false;
+      _navigationScheduled = false;
       if (!mounted || !controller.uiVisible) return;
+      if (controller.takeSettingsNavigation()) {
+        _openNativeSettings();
+        return;
+      }
       final destination = controller.takeProfilesDestination();
       if (destination == null) return;
       if (controller.section == AppSection.profiles &&
@@ -230,8 +233,7 @@ class _ShellScreenState extends State<ShellScreen> {
     if (controller.nativeNetworkActionGuard == _nativeNetworkActionGuard) {
       controller.nativeNetworkActionGuard = null;
     }
-    controller.settingsNavigationRequests.removeListener(_openNativeSettings);
-    controller.removeListener(_profilesRequested);
+    controller.removeListener(_navigationRequested);
     if (desktopShortcutsSupported) {
       HardwareKeyboard.instance.removeHandler(_handleShortcut);
     }
@@ -332,6 +334,7 @@ class _ShellScreenState extends State<ShellScreen> {
 
   Future<bool> _selectSection(AppSection section) async {
     // Explicit navigation supersedes an unhandled launch request.
+    controller.takeSettingsNavigation();
     controller.takeProfilesDestination();
     if (_changingSection) return false;
     _changingSection = true;
@@ -414,74 +417,7 @@ class _ShellScreenState extends State<ShellScreen> {
             onRootBack: _returnHome,
             onInteractionChanged: _nativeActionAvailabilityChanged,
             builder: (context) =>
-                ControllerSelector<
-                  ({
-                    ThemePreference theme,
-                    bool dynamicColorEnabled,
-                    LocalePreference locale,
-                    bool startOnBoot,
-                    bool startOnBootBusy,
-                    bool closeToTray,
-                    bool closeToTrayBusy,
-                    bool trayAvailable,
-                    bool hideFromRecents,
-                    bool hideFromRecentsKnown,
-                    bool hideFromRecentsBusy,
-                    bool recentsSettingsError,
-                    bool tunnelOutputSupported,
-                    bool networkQualitySupported,
-                    bool updateChecksEnabled,
-                    bool? torWarmup,
-                    UpdateCheckResult? updateResult,
-                    UpdateOperationPhase updatePhase,
-                    int updateDownloadedBytes,
-                    int updateTotalBytes,
-                    String? updateError,
-                    String? downloadedUpdatePath,
-                    bool busy,
-                    String? error,
-                    String? notice,
-                    VoidlineProfile profile,
-                  })
-                >(
-                  key: const ValueKey<String>('settings-controller-selector'),
-                  controller: controller,
-                  active: (controller) =>
-                      controller.section == AppSection.settings,
-                  selector: (controller) => (
-                    theme: controller.themePreference,
-                    dynamicColorEnabled: controller.dynamicColorEnabled,
-                    locale: controller.localePreference,
-                    startOnBoot: controller.startOnBoot,
-                    startOnBootBusy: controller.startOnBootBusy,
-                    closeToTray: controller.closeToTray,
-                    closeToTrayBusy: controller.closeToTrayBusy,
-                    trayAvailable: controller.trayAvailable,
-                    hideFromRecents: controller.hideFromRecents,
-                    hideFromRecentsKnown: controller.hideFromRecentsKnown,
-                    hideFromRecentsBusy: controller.hideFromRecentsBusy,
-                    recentsSettingsError: controller.recentsSettingsError,
-                    tunnelOutputSupported: controller.tunnelOutputSupported,
-                    networkQualitySupported:
-                        controller.engineCapabilities?.networkQuality ?? false,
-                    updateChecksEnabled: controller.updateChecksEnabled,
-                    torWarmup: controller.engineCapabilities?.chainTor == true
-                        ? controller.torWarmupEnabled
-                        : null,
-                    updateResult: controller.updateResult,
-                    updatePhase: controller.updatePhase,
-                    updateDownloadedBytes: controller.updateDownloadedBytes,
-                    updateTotalBytes: controller.updateTotalBytes,
-                    updateError: controller.updateError,
-                    downloadedUpdatePath: controller.downloadedUpdatePath,
-                    busy: controller.busy,
-                    error: controller.lastError,
-                    notice: controller.lastNotice,
-                    profile: controller.activeProfile,
-                  ),
-                  builder: (context, _) =>
-                      SettingsScreen(controller: controller, onBack: _goBack),
-                ),
+                SettingsScreen(controller: controller, onBack: _goBack),
           ),
           SectionNavigator(
             key: _sectionNavigators[AppSection.profiles],

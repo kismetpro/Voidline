@@ -411,7 +411,7 @@ fn abandoning_a_send_before_command_admission_never_replays_its_packets() {
     let mut first = packets(0, 1, 80);
     let mut blocked = packets(1, 16, 80);
     let mut cx = Context::from_waker(Waker::noop());
-    let mut admitted = Box::pin(sender.send_ready(rx.addr, &mut first));
+    let mut admitted = std::pin::pin!(sender.send_ready(rx.addr, &mut first));
     let mut pending = Box::pin(sender.send_ready(rx.addr, &mut blocked));
     assert!(admitted.as_mut().poll(&mut cx).is_pending());
     assert!(pending.as_mut().poll(&mut cx).is_pending());

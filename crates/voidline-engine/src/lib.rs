@@ -6260,7 +6260,7 @@ impl ControlService {
         let result =
             if self
                 .uncertain_after_writes
-                .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
+                .try_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
                 == Ok(1)
             {
                 Err(StoreError::CommitUncertain(std::io::Error::other(
@@ -9015,7 +9015,7 @@ mod tests {
             #[cfg(target_os = "linux")]
             if self
                 .unavailable_reads
-                .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
+                .try_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
                 .is_ok()
             {
                 return Err(VaultError::Unavailable("cancelled".into()));

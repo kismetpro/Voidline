@@ -10,7 +10,6 @@ import 'package:voidline/screens/diagnostics_screen.dart';
 import 'package:voidline/screens/geo_direct_settings_screen.dart';
 import 'package:voidline/screens/home_screen.dart';
 import 'package:voidline/screens/network_quality_screen.dart';
-import 'package:voidline/screens/onboarding_screen.dart';
 import 'package:voidline/screens/per_app_proxy_screen.dart';
 import 'package:voidline/state/app_controller.dart';
 import 'package:voidline/ui/components.dart';
@@ -329,7 +328,6 @@ void main() {
               PerAppProxyScreen(controller: app),
               NetworkQualityScreen(controller: app),
               DiagnosticsScreen(controller: app),
-              OnboardingScreen(controller: app),
             ];
             for (final page in pages) {
               await tester.pumpWidget(

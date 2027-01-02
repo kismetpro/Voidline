@@ -59,31 +59,52 @@ struct DesktopTrayState {
   var canToggleTunnel: Bool { outputsEnabled && (tunnel || tunnelAvailable) }
   var canToggleSystemProxy: Bool { outputsEnabled && (systemProxy || systemProxyAvailable) }
 
+  // AppKit may still deliver a selection from a menu replaced by an update.
+  enum Toggle {
+    case connection(Bool)
+    case tunnel(Bool)
+    case systemProxy(Bool)
+  }
+
+  func command(for selection: Toggle) -> String? {
+    switch selection {
+    case .connection(let shown):
+      guard connectionEnabled, connected == shown else { return nil }
+      return shown ? "disconnect" : "connect"
+    case .tunnel(let shown):
+      guard !tunnelLabel.isEmpty, canToggleTunnel, tunnel == shown else { return nil }
+      return shown ? "disableTunnel" : "enableTunnel"
+    case .systemProxy(let shown):
+      guard !systemProxyLabel.isEmpty, canToggleSystemProxy, systemProxy == shown else { return nil }
+      return shown ? "disableSystemProxy" : "enableSystemProxy"
+    }
+  }
+
   var menuBarImage: NSImage? {
     guard let mark = NSImage(named: "MenuBarMark") else { return nil }
     let image = NSImage(size: mark.size, flipped: false) { bounds in
       mark.draw(in: bounds)
-      // The open centre of the U leaves room for status without covering the star or arcs.
+      // Keep the status in the empty lower-left corner of the lightning V.
       NSColor.black.set()
       switch badge {
       case "connected":
-        NSBezierPath(ovalIn: NSRect(x: 8.25, y: 11, width: 3.5, height: 3.5)).fill()
+        NSBezierPath(ovalIn: NSRect(x: 1.25, y: 1.25, width: 3.5, height: 3.5)).fill()
       case "busy":
-        NSBezierPath(roundedRect: NSRect(x: 7.5, y: 12, width: 5, height: 1.5),
+        NSBezierPath(roundedRect: NSRect(x: 0.5, y: 2.25, width: 5, height: 1.5),
                      xRadius: 0.75, yRadius: 0.75).fill()
       case "warning":
         let triangle = NSBezierPath()
-        triangle.move(to: NSPoint(x: 10, y: 15.25))
-        triangle.line(to: NSPoint(x: 7.25, y: 10.75))
-        triangle.line(to: NSPoint(x: 12.75, y: 10.75))
+        triangle.move(to: NSPoint(x: 3, y: 5.5))
+        triangle.line(to: NSPoint(x: 0.25, y: 1))
+        triangle.line(to: NSPoint(x: 5.75, y: 1))
         triangle.close()
         triangle.fill()
       case "error":
         let cross = NSBezierPath()
-        cross.move(to: NSPoint(x: 8.25, y: 11))
-        cross.line(to: NSPoint(x: 11.75, y: 14.5))
-        cross.move(to: NSPoint(x: 8.25, y: 14.5))
-        cross.line(to: NSPoint(x: 11.75, y: 11))
+        cross.move(to: NSPoint(x: 1.25, y: 1.25))
+        cross.line(to: NSPoint(x: 4.75, y: 4.75))
+        cross.move(to: NSPoint(x: 1.25, y: 4.75))
+        cross.line(to: NSPoint(x: 4.75, y: 1.25))
         cross.lineWidth = 1.5
         cross.lineCapStyle = .round
         cross.stroke()

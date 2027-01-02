@@ -4,12 +4,10 @@ import 'package:material_ui/material_ui.dart';
 import '../core/legal_links.dart';
 import '../state/app_controller.dart';
 import '../ui/components.dart';
-import '../widgets/clear_data_panel.dart';
+import '../ui/voidline_theme.dart';
 import '../widgets/external_link.dart';
+import '../widgets/voidline_logo.dart';
 
-/// Version, the non-affiliation notice and the documents that stay relevant
-/// after first launch: Cloudflare's terms and privacy policies, the source
-/// and the bundled open-source licenses. Rows use the Settings list metrics.
 class AboutScreen extends StatelessWidget {
   const AboutScreen({required this.controller, super.key});
 
@@ -18,42 +16,33 @@ class AboutScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strings = controller.strings;
+    final theme = Theme.of(context);
     final material = MaterialLocalizations.of(context);
     void open(String url) => openExternalLink(context, strings, url);
     return SubPage(
       contentWidth: 880,
       title: material.aboutListTileTitle('Voidline'),
-      subtitle: strings.get('app_version'),
       backLabel: strings.get('back'),
       child: PanelStack(
-        spacing: 24,
         children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
+          Panel(
+            gradient: theme.colorScheme.heroGradient,
+            radius: VoidlineRadii.hero,
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(strings.get('unofficial')),
-                const SizedBox(height: 8),
-                HintText(strings.get('trademark_attribution')),
+              children: [
+                const VoidlineLogo(size: 80),
+                const SizedBox(height: 16),
+                Text(
+                  strings.get('app_version'),
+                  style: theme.textTheme.headlineSmall,
+                  textAlign: TextAlign.center,
+                ),
               ],
             ),
           ),
           ContentList(
             children: <Widget>[
-              for (final (index, (labelKey, url))
-                  in kCloudflareLegalLinks.indexed)
-                LinkRow(
-                  key: ValueKey('about-$labelKey'),
-                  icon: const <IconData>[
-                    LucideIcons.fileText,
-                    LucideIcons.shieldCheck,
-                    LucideIcons.building2,
-                  ][index],
-                  title: strings.get(labelKey),
-                  external: true,
-                  onTap: () => open(url),
-                ),
               LinkRow(
                 key: const ValueKey('about-telegram'),
                 icon: LucideIcons.send,
@@ -79,9 +68,8 @@ class AboutScreen extends StatelessWidget {
               ),
             ],
           ),
-          // Shares the notice's text edge above the links.
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
+          Panel(
+            padding: RowInsets.tile,
             child: ExpansionTile(
               key: const PageStorageKey<String>('app-technical-details'),
               title: Text(strings.get('technical_details')),
@@ -96,9 +84,58 @@ class AboutScreen extends StatelessWidget {
               ],
             ),
           ),
-          // The application's only destructive action, kept apart from the
-          // links above in its own danger panel.
-          ClearDataPanel(controller: controller),
+        ],
+      ),
+    );
+  }
+}
+
+class CloudflareTermsScreen extends StatelessWidget {
+  const CloudflareTermsScreen({required this.controller, super.key});
+
+  final AppController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = controller.strings;
+    return SubPage(
+      title: strings.get('terms_title'),
+      backLabel: strings.get('back'),
+      contentWidth: 880,
+      child: PanelStack(
+        children: [
+          Panel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(strings.get('terms_body')),
+                const SizedBox(height: 12),
+                HintText(strings.get('unofficial')),
+              ],
+            ),
+          ),
+          ContentList(
+            children: [
+              for (final (index, (label, url)) in kCloudflareLegalLinks.indexed)
+                LinkRow(
+                  key: ValueKey('terms-$label'),
+                  icon: const [
+                    LucideIcons.fileText,
+                    LucideIcons.shieldCheck,
+                    LucideIcons.building2,
+                  ][index],
+                  title: strings.get(label),
+                  external: true,
+                  onTap: () => openExternalLink(context, strings, url),
+                ),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: RowInsets.horizontal,
+            ),
+            child: HintText(strings.get('trademark_attribution')),
+          ),
         ],
       ),
     );

@@ -386,7 +386,7 @@ const Map<String, String> kTrCatalog = <String, String>{
       'Bağlantı sorunlarını kontrol edin, günlükleri dışa aktarın ve yerel verileri yönetin.',
   'engine_status': 'Bağlantı bilgileri',
   'version': 'Sürüm',
-  'app_version': 'Voidline 0.0.4',
+  'app_version': 'Voidline 0.0.5',
   'logs': 'Yerel günlükler',
   'export_diagnostics': 'Tanılama paketini dışa aktar',
   'diagnostics_saved': 'Tanılama paketi şuraya kaydedildi',
@@ -397,7 +397,7 @@ const Map<String, String> kTrCatalog = <String, String>{
   'clear_all_data_help':
       'Bağlantıyı keser ve bu cihazdaki tüm hesapları, WARP oturum açma bilgilerini, ayarları, önbelleği ve tanılama verilerini kalıcı olarak siler.',
   'clear_all_data_confirm':
-      'Bu işlem geri alınamaz. Bağlantı kesilir, tüm hesaplar ve oturum açma bilgileri silinir, ilk kurulum ekranı açılır.',
+      'Bu işlem geri alınamaz. Bağlantı kesilir, tüm hesaplar ve oturum açma bilgileri silinir.',
   'clear_all_data_complete': 'Tüm yerel Voidline verileri temizlendi.',
   'unofficial':
       'Cloudflare® WARP® hizmetleriyle uyumlu, resmi olmayan bir istemci. Cloudflare, Inc. ile bağlantılı değildir; şirket tarafından desteklenmez veya onaylanmaz.',
@@ -411,7 +411,7 @@ const Map<String, String> kTrCatalog = <String, String>{
       'Uygulama trafiğini VPN üzerinden yönlendirmek için sistem izni gerekir. Seçilen moda bağlı olarak DNS, ağ yolları, güvenlik duvarı veya sistem proxy ayarları da değiştirilebilir.',
   'terms_title': 'Cloudflare koşulları',
   'terms_body':
-      'Voidline bağımsız bir istemcidir. Kişisel WARP veya deneysel Zero Trust kaydı kullanımı yine de Cloudflare’ın koşullarına ve gizlilik politikasına tabidir.',
+      'İlk açılışta kayıtlı hesap yoksa Voidline otomatik olarak ücretsiz bir WARP hesabı oluşturur. Voidline bağımsız bir istemcidir. Kişisel WARP veya deneysel Zero Trust kaydı kullanımı yine de Cloudflare’ın koşullarına ve gizlilik politikasına tabidir.',
   'terms_accept': 'Bu koşulları anlıyorum ve kabul ediyorum.',
   'identity_title': 'Kişisel WARP hesabını ayarla',
   'register_new': 'Ücretsiz WARP hesabı oluştur',

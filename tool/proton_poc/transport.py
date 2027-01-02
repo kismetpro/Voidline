@@ -107,7 +107,7 @@ class Transport:
                 or parsed.path not in {"", "/"}
                 or parsed.query
                 or parsed.fragment
-                or port is None
+                or not port
             ):
                 raise PocError("invalid_proxy_use_http_connect_or_socks5h_without_credentials")
         self.session = Session()
@@ -120,7 +120,17 @@ class Transport:
             "User-Agent": "Voidline-Proton-PoC/0.1 (independent control-plane experiment)",
         }
         try:
-            self.client = client or httpx.Client(
+            if client is not None:
+                self.client = client
+                return
+            transport = None
+            if proxy and parsed.scheme == "socks5h":
+                from .socks_transport import SocksTransport
+
+                transport = SocksTransport(httpx.URL(proxy).raw_host.decode("ascii"), port)
+                proxy = None
+            self.client = httpx.Client(
+                transport=transport,
                 proxy=proxy,
                 trust_env=False,
                 follow_redirects=False,

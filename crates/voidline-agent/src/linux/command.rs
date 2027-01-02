@@ -18,6 +18,31 @@ const MAX_OUTPUT: u64 = 1024 * 1024;
 const NFT_CANDIDATES: &[&str] = &["/usr/bin/nft", "/usr/sbin/nft"];
 const BUSCTL_CANDIDATES: &[&str] = &["/usr/bin/busctl"];
 
+/// The system service must get a definite reply even before a desktop
+/// authorization agent starts. Never request an interactive policy decision.
+pub(super) fn busctl_call(
+    service: &str,
+    path: &str,
+    interface: &str,
+    method: &str,
+    signature: &str,
+) -> Vec<String> {
+    let args = [
+        "--system",
+        "--json=short",
+        "--timeout=5",
+        "--allow-interactive-authorization=no",
+        "--",
+        "call",
+        service,
+        path,
+        interface,
+        method,
+        signature,
+    ];
+    Vec::from(args.map(str::to_owned))
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tool {
     Nft,

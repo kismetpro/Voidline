@@ -700,11 +700,11 @@ impl ConnectionTelemetry {
     }
 
     pub fn record_queue_drop(&self) {
-        let _ = self.send_queue_drop_count.fetch_update(
-            Ordering::Relaxed,
-            Ordering::Relaxed,
-            |count| Some(count.saturating_add(1)),
-        );
+        let _ =
+            self.send_queue_drop_count
+                .try_update(Ordering::Relaxed, Ordering::Relaxed, |count| {
+                    Some(count.saturating_add(1))
+                });
         let failure = TransportFailure::new(
             TransportFailureCode::SendQueueFull,
             TransportStage::PacketSend,

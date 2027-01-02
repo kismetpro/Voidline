@@ -13,7 +13,7 @@ internal object RecoveryProfilePolicy {
             runCatching { compatible(JSONObject(it), JSONObject(target)) }.getOrDefault(false)
         }
 
-    private fun compatible(
+    fun compatible(
         previous: JSONObject,
         target: JSONObject,
     ): Boolean {
@@ -25,15 +25,30 @@ internal object RecoveryProfilePolicy {
         return !regional || ChainProfileFields.selection(previous) == ChainProfileFields.selection(target)
     }
 
+    // A process restart must not prepare Android VPN for a retired target.
+    // Admission repeats the catalog check under the deletion lock.
+    fun canResume(
+        saved: String,
+        catalog: () -> JSONObject,
+        prepareVpn: () -> Boolean,
+    ): Boolean =
+        try {
+            val profile = JSONObject(saved)
+            canRestart(profile, catalog()) && (!VpnReconfigure.tunnelFrontendEnabled(profile) || prepareVpn())
+        } catch (_: Exception) {
+            false
+        }
+
     // Read the catalog inside the connection admission lock. The process can
     // die between committing a new setting and retiring the old recovery JSON.
     fun canRestart(
         profile: JSONObject,
         catalog: JSONObject,
     ): Boolean {
-        val id = profile.optString("id")
-        if (id != catalog.optString("active_profile_id")) return false
+        val id = profile.opt("id") as? String ?: return false
+        if (id.isBlank() || id != catalog.opt("active_profile_id")) return false
         val current = CurrentAccountProfile.find(catalog, id) ?: return false
-        return compatible(profile, current)
+        return VpnReconfigure.tunnelFrontendEnabled(profile) == VpnReconfigure.tunnelFrontendEnabled(current) &&
+            compatible(profile, current)
     }
 }

@@ -7,11 +7,11 @@ Download packages from this repository's
 
 These instructions cover Voidline. Use the notes and filenames from the release
 you downloaded. The v0.0.2 release includes Windows, Linux, macOS and Android
-packages. Voidline v0.0.4 uses the same configuration schema.
+packages. Voidline v0.0.5 uses the same configuration schema.
 
 ### Configuration compatibility when upgrading
 
-Voidline v0.0.2 and v0.0.4 use schema 31, including connection scenes,
+Voidline v0.0.2, v0.0.4 and v0.0.5 use schema 31, including connection scenes,
 endpoint subscriptions and the VPN Gate country selection. An upgrade between
 these versions keeps the schema version. The upstream client's version numbers
 follow a separate release sequence.
@@ -28,6 +28,16 @@ edit `schema_version` or delete recovery records to make an older version start.
 If an upgrade fails, keep your data and recovery records and install a newer
 official fix.
 
+## First launch
+
+Before opening Voidline, read the [Cloudflare application terms](https://www.cloudflare.com/application/terms/)
+and [personal WARP privacy policy](https://www.cloudflare.com/application/privacypolicy/).
+On first visible launch, Voidline opens Home and checks for a saved identity.
+For an empty account it automatically requests free registration from Cloudflare,
+including the terms timestamp. A pending request is checked before another attempt.
+Use **Settings → Cloudflare terms** to review the documents again.
+Use **Settings → General** to manage background services or clear local data.
+
 ## Choose a package
 
 | Platform | Requirements | Package |
@@ -41,7 +51,7 @@ official fix.
 
 The macOS app supports local HTTP and SOCKS5 proxies out of the box. For
 system-wide TUN/VPN and system proxy, install the bundled macOS background
-service in setup or **Settings**.
+service in **Settings → General**.
 Open **Apple menu → About This Mac** to choose the arm64 DMG for an Apple
 Silicon chip or the x86_64 DMG for an Intel processor. Verify the project's
 self-signature and check GitHub provenance for tag builds. The DMGs use the project
@@ -154,7 +164,7 @@ the manual release workflow on main. Use the manifest and platform signature
 checks above for that version. [v0.0.2 build](https://github.com/kismetpro/Voidline/actions/runs/52023085561)
 
 ```powershell
-$tag = 'v0.0.4'  # Replace with the published tag for this package.
+$tag = 'v0.0.5'  # Replace with the published tag for this package.
 $package = ".\voidline-$tag-windows-x64-v2.exe"
 gh attestation verify $package --repo kismetpro/Voidline --source-ref "refs/tags/$tag" --signer-workflow kismetpro/Voidline/.github/workflows/release.yml
 if ($LASTEXITCODE -ne 0) { throw 'Build provenance verification failed.' }
@@ -189,8 +199,13 @@ does not match the release.
 If an optional setting fails, Voidline remains installed. The page identifies the
 unfinished setting and offers a retry or **Skip and finish**. A shortcut owned
 by another application is not overwritten. You can always open Voidline from the
-Start Menu and complete first-run setup. Installation itself does not start a
+Start Menu. Installation itself does not start a
 VPN or change your saved automatic-connection preference.
+
+Windows limits [Run commands](https://learn.microsoft.com/en-us/windows/win32/setupapi/run-and-runonce-registry-keys)
+to 260 characters, including quotes and the `--background` argument. If the
+installation path makes the command longer, Voidline leaves login startup
+off. Choose a shorter installation path to use this option.
 
 If installation requires a restart, desktop and login-startup choices remain
 available. Opening Voidline is disabled until Windows restarts. Save your work
@@ -324,20 +339,18 @@ Check the package name `io.github.kismetpro.voidline` and the release certificat
 fingerprint listed in the release notes.
 
 > [!IMPORTANT]
-> The v0.0.4 package and signing certificate are unregistered in Android
+> The v0.0.5 package and signing certificate are unregistered in Android
 > Developer Console. Android may prompt you about the installation source or
 > restrict installation and updates, depending on your device and region.
 > If Android blocks installation, stop and leave device protections enabled.
 > See [Android developer verification](https://developer.android.com/developer-verification)
 > and [Voidline's signing policy](CODE_SIGNING.md#android-developer-verification).
 
-First-run setup requests only optional notification permission. VPN consent is
-deferred until a connection needs VPN output; local-proxy-only operation does
-not request it. Granting Android's VPN authorization may disconnect another
-active VPN. Setup checks interrupted account operations before registering
-again; use **Check result** or **Continue with saved account** when offered.
+Android asks for optional notifications on Home. The system asks for VPN
+permission when a connection needs VPN output. Granting this permission
+may disconnect another active VPN.
 
-After setup, open **Proxy** and choose outputs: **VPN** under **Device
+Open **Settings → Proxy** and choose **VPN** under **Device
 traffic**, and the SOCKS5 or HTTP proxy with the switch at the top of its own
 section. Then connect from Home. Proxy-only operation does not start a VPN. If Android has revoked VPN
 consent, enabling VPN output requests it again.
@@ -350,7 +363,13 @@ without opening the app. While the tile shows a checking or working state you
 can tap it again, for example after the service restarted. The tile reflects
 the service's actual state, which can differ from what you tapped. If it cannot
 reach the service, it opens the app to handle permissions or errors. The tile
-does not replace Always-on VPN and system blocking.
+and launcher shortcut use the last connected account only while it is still
+selected and VPN output is enabled. Neither starts a new VPN while cleanup
+is pending. The launcher Connect shortcut leaves a running session or retained
+VPN protection in place. After switching accounts, connect once from Home
+before using the tile. Restoring the app from Recents does not
+repeat an earlier Connect or Disconnect shortcut. The tile does not replace
+Always-on VPN and system blocking.
 
 ### Keep apps blocked when the VPN ends
 

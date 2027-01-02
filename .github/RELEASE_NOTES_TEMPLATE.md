@@ -6,55 +6,49 @@ to previously shipped behavior. See docs/RELEASE.md for the review checklist.
 
 ## Voidline {{release_tag}}
 
-Home now shows upload and download activity together. You can change the exit or check for an update there. Disconnect also cancels queued connection attempts.
+Voidline opens directly on Home. New installations automatically register a free WARP account in the background. Before opening Voidline, review the [Cloudflare terms and privacy policy linked in the installation guide](https://github.com/{{repository}}/blob/{{release_tag}}/docs/INSTALLATION.md#first-launch).
 
 > [**Before you upgrade**](https://github.com/{{repository}}/blob/{{release_tag}}/docs/INSTALLATION.md#configuration-compatibility-when-upgrading)<br>
-> Voidline v0.0.2 and this release both use configuration schema 31. Back up your installation, user data and platform-protected credentials before upgrading. An account export contains private credentials and covers only part of your data.
+> Voidline v0.0.4 and this release both use configuration schema 31. Back up your installation, user data and platform-protected credentials before upgrading. An account export contains private credentials and covers only part of your data.
 
 ## ✨ Highlights
 
-### Home and connections
+### First launch and settings
 
-📊 **Follow traffic on Home** with smoother upload and download charts.<br>
-🔄 **Change a chain node** from the selected provider or browse your imported configurations.<br>
-🛑 **Disconnect during startup** to cancel pending attempts. Android checks the final connection state if it misses the last event.<br>
-📦 **Start an update from Home** and confirm the installation in your platform installer.
+🏠 **Open Home immediately** and retry registration there if you were offline. Existing accounts are preserved.<br>
+🔔 **Android notifications** are optional. The VPN permission prompt appears when you connect.<br>
+🔎 **Search settings by category** and open a category to edit its options. Find Clear all data in General and Cloudflare terms on a separate page.
+
+### Connections and desktop behavior
+
+🌍 **VPN Gate country selection** can start a connection when the account is ready and the previous session has finished cleaning up.<br>
+🖥️ **Restore the desktop window** from the tray on Windows and Linux. Desktop clients check cleanup before quitting.<br>
+🧅 **Tor warmup** is off by default. You can still use Tor for a WARP region or a chain proxy.
 
 ### WARP exit regions
 
-🌍 **Choose a regional helper** directly in the exit picker.<br>
-📡 **Switch networks** with faster recovery when the existing WARP session can resume.<br>
+🌐 **New region selections** use an automatic Tor exit by default. Existing selections are preserved.<br>
 🙏 Thanks to @FrgfA4ftfzTdfyyyr5f6tESD3 for the reference implementation that inspired WARP exit regions. [warp-migration-engine-luajit](https://github.com/FrgfA4ftfzTdfyyyr5f6tESD3/warp-migration-engine-luajit) · [#228](https://github.com/GeorgeXie2333/usque-app/issues/228)
-
-### Settings and desktop services
-
-🖥️ **New profiles** enable the local HTTP proxy on loopback port 18643 alongside TUN.<br>
-🔁 **Subscription edits** take precedence over older refresh results. Deleting a subscription stops its active probe.<br>
-🐧 **Linux deb and RPM packages** install a dedicated Voidline service. Start TUN from your desktop account after installation.<br>
-🪟 **Windows** handles short file conflicts when saving settings and tracks system proxy cleanup across tunnel changes.
 
 <details>
 <summary>🇨🇳 中文版更新亮点（点击展开）</summary>
 
-### 首页与连接
+### 首次启动与设置
 
-📊 **首页流量图** 同时显示上传和下载，曲线更新更平滑。<br>
-🔄 **更换链式代理节点** 时，可以按服务商切换，也可以浏览已导入的配置。<br>
-🛑 **启动期间断开连接** 会取消排队的连接请求。Android 遗漏最后一次状态通知时会主动核对断开结果。<br>
-📦 **从首页发起更新**，再通过系统安装程序确认安装。
+🏠 **首次打开直接进入首页**，后台自动注册免费 WARP 账号。离线时可在首页重试，已有账号会保留。<br>
+🔔 **Android 通知权限** 可以选择是否允许，连接时再申请 VPN 权限。<br>
+🔎 **设置按类别展示**，搜索后点进分类即可修改选项。“清除所有数据”移至“通用”，“Cloudflare 条款”有了独立页面。
+
+### 连接与桌面行为
+
+🌍 **选择 VPN Gate 国家或地区** 后，账号已就绪且上次连接已完成清理时可以自动连接。<br>
+🖥️ **从托盘恢复窗口** 在 Windows 和 Linux 上更可靠，桌面端退出前会确认连接清理状态。<br>
+🧅 **后台预启动 Tor** 默认关闭，仍可在 WARP 出口地区或链式代理中使用 Tor。
 
 ### WARP 出口地区
 
-🌍 **选择地区辅助节点** 可以直接在出口选择器中完成。<br>
-📡 **切换网络** 时，能继续使用的 WARP 会话可以更快恢复。<br>
+🌐 **新选的地区** 默认自动选择 Tor 出口，已保存的选择保持不变。<br>
 🙏 感谢 @FrgfA4ftfzTdfyyyr5f6tESD3 分享参考实现，为 WARP 出口地区选择功能提供了灵感。[warp-migration-engine-luajit](https://github.com/FrgfA4ftfzTdfyyyr5f6tESD3/warp-migration-engine-luajit) · [#228](https://github.com/GeorgeXie2333/usque-app/issues/228)
-
-### 设置与桌面服务
-
-🖥️ **新建配置** 默认同时启用 TUN 和本地 HTTP 代理，代理监听回环地址的 18643 端口。<br>
-🔁 **编辑订阅** 后，较早发起的刷新会保留最新修改。删除订阅时会停止相关测速。<br>
-🐧 **Linux deb 和 RPM 安装包** 会安装独立的 Voidline 服务，安装后可以用桌面账户启动 TUN。<br>
-🪟 **Windows** 保存设置时会短暂重试被占用的文件，并在切换隧道时跟踪系统代理清理进度。
 
 </details>
 
@@ -82,7 +76,7 @@ Home now shows upload and download activity together. You can change the exit or
 - [**Proton VPN**](https://github.com/{{repository}}/blob/{{release_tag}}/docs/PROTON_VPN.md) uses your current network for account setup.
 - [**Account exports**](https://github.com/{{repository}}/blob/{{release_tag}}/docs/CONFIG_IMPORT_EXPORT.md) contain the private key and access token in plain text. Keep exported files private.
 - **Android blocking** prevents excluded apps from going online when **Block connections without VPN** is enabled.
-- **macOS** requires the background service for system-wide VPN (TUN) and system proxy. Install it during setup or in Settings. Local HTTP and SOCKS5 proxies work without it.
+- **macOS** requires the background service for system-wide VPN (TUN) and system proxy. Install it in Settings → General. Local HTTP and SOCKS5 proxies work without it.
 
 </details>
 
@@ -107,7 +101,7 @@ Pre-1.0 packages are self-signed, so Windows may show an unknown-publisher warni
 
 Remove credentials, tokens and personal addresses from logs before sharing them.
 
-[Full changelog](https://github.com/{{repository}}/compare/v0.0.2...{{release_tag}})
+[Full changelog](https://github.com/{{repository}}/compare/v0.0.4...{{release_tag}})
 
 ---
 

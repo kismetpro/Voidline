@@ -18,6 +18,7 @@ import 'package:voidline/widgets/local_proxy_outputs.dart';
 import 'package:voidline/widgets/window_titlebar.dart';
 import 'package:voidline/widgets/zero_trust_enrollment_editor.dart';
 
+import 'settings_navigation.dart';
 import 'ui_workflow_test.dart' show WorkflowEngine, workflowHost;
 
 // Platform widget simulations only: there are no engine sockets, native
@@ -30,9 +31,13 @@ class _DesktopQaEngine extends WorkflowEngine {
   int browserBegins = 0;
   Object? callbackFailure;
   Object? startupFailure;
+  PlatformPreferences loginPreferences = const PlatformPreferences();
   Object? closePreferenceFailure;
   final startupChanges = <bool>[];
   final closePreferenceChanges = <bool>[];
+
+  @override
+  Future<PlatformPreferences> platformPreferences() async => loginPreferences;
 
   @override
   Future<EngineCapabilities?> getCapabilities() async => EngineCapabilities(
@@ -264,6 +269,7 @@ void main() {
       app.section = AppSection.settings;
       await tester.pumpWidget(workflowHost(app));
       await tester.pumpAndSettle();
+      await openCategory(tester, 'protection');
       final preference = app.activeProfile.killSwitch;
       final row = find.byKey(const ValueKey('settings-kill-switch-row'));
       final unavailable = app.strings.get('macos_kill_switch_unavailable');
@@ -293,6 +299,74 @@ void main() {
   );
 
   testWidgets(
+    'macOS shows pending login approval and reflects System Settings changes',
+    (tester) async {
+      final engine = _DesktopQaEngine()
+        ..loginPreferences = PlatformPreferences.fromMap({
+          'start_on_boot': false,
+          'login_approval_required': true,
+        });
+      final app = await _controller(tester, engine, const Size(1040, 760));
+      app.section = AppSection.settings;
+      await tester.pumpWidget(workflowHost(app));
+      await tester.pumpAndSettle();
+      await openCategory(tester, 'application');
+      final startup = find.widgetWithText(
+        SwitchListTile,
+        app.strings.get('start_on_boot'),
+      );
+      final approval = find.text(app.strings.get('macos_login_approval'));
+      final cancel = find.byKey(const ValueKey('settings-cancel-login-item'));
+      await tester.ensureVisible(startup);
+      await tester.pumpAndSettle();
+      expect(tester.widget<SwitchListTile>(startup).value, isFalse);
+      expect(approval, findsOneWidget);
+      engine.loginPreferences = const PlatformPreferences(startOnBoot: true);
+      await app.refreshDesktopLoginItem();
+      await tester.pumpAndSettle();
+      expect(tester.widget<SwitchListTile>(startup).value, isTrue);
+      expect(approval, findsNothing);
+      expect(cancel, findsNothing);
+      engine.loginPreferences = const PlatformPreferences();
+      await app.refreshDesktopLoginItem();
+      await tester.pumpAndSettle();
+      expect(engine.startupChanges, isEmpty);
+      engine.startupFailure = PlatformException(
+        code: 'MACOS_LOGIN_APPROVAL_REQUIRED',
+      );
+      await tester.ensureVisible(startup);
+      await tester.pumpAndSettle();
+      await tester.tap(startup);
+      await tester.pumpAndSettle();
+      expect(engine.startupChanges, [true]);
+      expect(tester.widget<SwitchListTile>(startup).value, isFalse);
+      expect(approval, findsOneWidget);
+      engine.startupFailure = const EngineException(
+        'MACOS_LOGIN_ITEM_FAILED',
+        'Synthetic unregister failure.',
+      );
+      await tester.ensureVisible(cancel);
+      await tester.pumpAndSettle();
+      await tester.tap(cancel);
+      await tester.pumpAndSettle();
+      expect(approval, findsOneWidget);
+      expect(engine.startupChanges, [true, false]);
+      app.clearError();
+      engine.startupFailure = null;
+      await tester.ensureVisible(cancel);
+      await tester.pumpAndSettle();
+      await tester.tap(cancel);
+      await tester.pumpAndSettle();
+      expect(engine.startupChanges, [true, false, false]);
+      expect(approval, findsNothing);
+      expect(cancel, findsNothing);
+      expect(tester.widget<SwitchListTile>(startup).value, isFalse);
+      expect(engine.calls, isNot(contains('connect')));
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
+
+  testWidgets(
     'macOS Settings reflects successful native preference edits, failures and tray changes',
     (tester) async {
       final engine = _DesktopQaEngine();
@@ -300,6 +374,7 @@ void main() {
       app.section = AppSection.settings;
       await tester.pumpWidget(workflowHost(app));
       await tester.pumpAndSettle();
+      await openCategory(tester, 'application');
       final startup = find.widgetWithText(
         SwitchListTile,
         app.strings.get('start_on_boot'),

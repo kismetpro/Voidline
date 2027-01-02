@@ -389,7 +389,7 @@ const Map<String, String> kNlCatalog = <String, String>{
       'Controleer verbindingsproblemen, exporteer logboeken en beheer lokale gegevens.',
   'engine_status': 'Verbindingsinformatie',
   'version': 'Versie',
-  'app_version': 'Voidline 0.0.4',
+  'app_version': 'Voidline 0.0.5',
   'logs': 'Lokale logboeken',
   'export_diagnostics': 'Diagnostisch pakket exporteren',
   'diagnostics_saved': 'Diagnostisch pakket opgeslagen in',
@@ -400,7 +400,7 @@ const Map<String, String> kNlCatalog = <String, String>{
   'clear_all_data_help':
       'Verbreekt de verbinding en verwijdert alle accounts, WARP-aanmeldgegevens, instellingen, caches en diagnostische gegevens definitief van dit apparaat.',
   'clear_all_data_confirm':
-      'Dit kan niet ongedaan worden gemaakt. Voidline verbreekt de verbinding, verwijdert alle accounts en aanmeldgegevens en keert terug naar de eerste installatie.',
+      'Dit kan niet ongedaan worden gemaakt. Voidline verbreekt de verbinding en verwijdert alle accounts en aanmeldgegevens.',
   'clear_all_data_complete': 'Alle lokale Voidline-gegevens zijn gewist.',
   'unofficial':
       'Onofficiële client die compatibel is met de diensten van Cloudflare® WARP®. Niet gelieerd aan, gesponsord door of goedgekeurd door Cloudflare, Inc.',
@@ -414,7 +414,7 @@ const Map<String, String> kNlCatalog = <String, String>{
       'Voidline heeft toestemming nodig om appverkeer door de VPN te sturen. Afhankelijk van de modus stelt het ook DNS, netwerkroutes, firewallbeveiliging of de systeemproxy in.',
   'terms_title': 'Cloudflare-voorwaarden',
   'terms_body':
-      'Voidline is een onafhankelijke client. Voor het gebruik van persoonlijke WARP of de experimentele Zero Trust-registratie gelden nog steeds de voorwaarden en het privacybeleid van Cloudflare.',
+      'Bij de eerste start registreert Voidline automatisch een gratis WARP-account als er nog geen is. Voidline is een onafhankelijke client. Voor het gebruik van persoonlijke WARP of de experimentele Zero Trust-registratie gelden nog steeds de voorwaarden en het privacybeleid van Cloudflare.',
   'terms_accept': 'Ik begrijp deze voorwaarden en ga ermee akkoord.',
   'identity_title': 'Persoonlijk WARP-account instellen',
   'register_new': 'Gratis WARP-account maken',

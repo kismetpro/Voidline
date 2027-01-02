@@ -40,6 +40,28 @@ internal object ScenarioFields {
     fun failure(message: String?): String =
         message?.takeIf { it.matches(Regex("SCENARIO_[A-Z_]{1,64}")) } ?: "SCENARIO_UNCONFIRMED"
 
+    // VpnService.prepare can displace another VPN. A saved selection or a
+    // proxy-only target needs no grant. Rust checks the final target again.
+    fun authorizeLiveVpn(
+        command: JSONObject,
+        preview: JSONObject,
+        prepare: () -> Boolean,
+    ): Boolean {
+        if (!command.getBoolean("available")) return false
+        if (command.getString("session_id") != preview.opt("observation_session_id")) return false
+        val target = preview.optJSONObject("preview_target") ?: return false
+        if (target.optJSONObject("frontends")?.opt("tunnel") != true) return false
+        val token = command.getJSONObject("request").opt("preview_token") as? String
+        check(!token.isNullOrBlank() && token == preview.optJSONObject("preview")?.opt("preview_token")) {
+            "SCENARIO_PREVIEW_STALE"
+        }
+        return try {
+            prepare()
+        } catch (_: RuntimeException) {
+            false
+        }
+    }
+
     /** Verify credentials using the account's persisted startup profile. Native
      * preview validation owns the proposed scene endpoints and its stale token;
      * they must not be mistaken for an already committed startup profile. */

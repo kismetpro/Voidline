@@ -7,7 +7,7 @@ graph, Dependabot, Secret Scanning, Push Protection, and CodeQL must remain
 enabled. Verify live GitHub settings before release; checked-in files establish
 workflow behavior, not current server-side settings.
 
-CodeQL uses the default query suite through [`.github/workflows/codeql.yml`](../.github/workflows/codeql.yml) and [`.github/codeql/codeql-config.yml`](../.github/codeql/codeql-config.yml). The workflow analyzes Actions, C/C++, Python, and Rust. It does not analyze Go or JavaScript/TypeScript: first-party Go lives only under the excluded `oracle/**` tree, and there is no first-party JS/TS. CodeQL also does not analyze the Android Kotlin/Java code, the Flutter Dart code, or the macOS Swift code. Kotlin is covered instead by ktlint, Android lint and unit tests (`:app:ktlintCheck :app:testDebugUnitTest :app:lintDebug`), and Dart by `dart format` and `flutter analyze`, in [CI](../.github/workflows/ci.yml). In CI, `macos-package` compiles the shipping macOS Runner and `tool/macos-agent` Swift sources on arm64 and x86_64, while there is no Swift static linter/CodeQL check and the unbundled `tool/macos-maintenance` and `NetworkExtensions` Swift sources are not built by CI. The CodeQL configuration also excludes `third_party/**`. A user-owned repository cannot set the `github-codeql-config-file` property that default setup needs to load a config file, so this repository uses the workflow instead of default setup. Default setup is off so GitHub accepts the workflow's uploads.
+CodeQL uses the default query suite through [`.github/workflows/codeql.yml`](../.github/workflows/codeql.yml) and [`.github/codeql/codeql-config.yml`](../.github/codeql/codeql-config.yml). The workflow analyzes Actions, C/C++, Python, and Rust. It does not analyze Go or JavaScript/TypeScript: first-party Go lives only under the excluded `oracle/**` tree, and there is no first-party JS/TS. CodeQL also does not analyze the Android Kotlin/Java code, the Flutter Dart code, or the macOS Swift code. Kotlin is covered instead by ktlint, Android lint and unit tests (`:app:ktlintCheck :app:testDebugUnitTest :app:lintDebug`), and Dart by `dart format` and `flutter analyze`, in [CI](../.github/workflows/ci.yml). In CI, `macos-package` compiles the shipping macOS Runner and `tool/macos-agent` on arm64 and x86_64. The Swift fixtures exercise desktop behavior, `tool/macos-maintenance` and selected `NetworkExtensions` sources on both architectures. Full network extension bundles and Swift static analysis remain outside this check. The CodeQL configuration also excludes `third_party/**`. A user-owned repository cannot set the `github-codeql-config-file` property that default setup needs to load a config file, so this repository uses the workflow instead of default setup. Default setup is off so GitHub accepts the workflow's uploads.
 
 Do not weaken a required check or invent a passing status to satisfy a ruleset.
 
@@ -57,8 +57,8 @@ Before the next release tag, verify the live `main` ruleset, maintainer-only rel
 restrictions, required environment reviewers and deployment branch/tag rules.
 An `environment:` entry in YAML selects an environment; it does not prove that
 GitHub approval protection is enabled. Keep those protections when changing
-the accepted release tag. The executable contract targets `v0.4.1` with Android base build number `34`;
-see the [preparation](RELEASE.md#preparing-v040). A document update does not change the
+the accepted release tag. The executable contract targets `v0.0.5` with Android base build number `5`.
+See [preparing Voidline v0.0.5](RELEASE.md#preparing-voidline-v005). A document update does not change the
 accepted tag or server-side protections.
 
 For stable releases, the tag workflow requires current `main` and its exact-SHA
@@ -76,5 +76,5 @@ publication prerequisite.
 - A fork pull request gets a read-only token, cannot read secrets, and cannot upload an installable package.
 - Dependency Review runs on public pull requests when the repository variable
   `DEPENDENCY_REVIEW_ENABLED` is set to `true`.
-- Only packages published by the approved tag workflow are official; the
-  checked-in workflow accepts only the reviewed `v0.4.1` tag.
+- Only packages published by the approved tag workflow are official. The
+  [public release workflow](../.github/workflows/release.yml) accepts only `v0.0.5`.

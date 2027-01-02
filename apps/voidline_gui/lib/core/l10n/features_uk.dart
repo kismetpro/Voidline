@@ -3,7 +3,7 @@
 const Map<String, String> kUiWorkflowUk = <String, String>{
   'preview_banner': 'Попередній перегляд · тестові дані · без VPN',
   'preview_reset': 'Скинути перегляд',
-  'preview_restart_onboarding': 'Почати налаштування заново',
+  'preview_first_launch': 'Імітувати перший запуск',
   'home_local_proxies': 'Локальні проксі',
   'home_manage_proxies': 'Керування проксі',
   'home_exit_ip': 'Вихідна IP:',

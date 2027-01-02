@@ -11,7 +11,16 @@ ROOT = Path(__file__).resolve().parents[1]
 METADATA = {"SOURCE.md", "SOURCE-FILES.sha256", "VOIDLINE-PATCH.md"}
 NOTICE = Path("apps/voidline_gui/assets/licenses/vpngate.txt")
 LICENSE_FILES = {
-    "openvpn3": ["LICENSE.md", "LICENSES/MPL-2.0.txt", "openvpn/http/LICENSE_1_0.txt"],
+    "openvpn3": [
+        "LICENSE.md",
+        "LICENSES/MPL-2.0.txt",
+        "LICENSES/BSL-1.0.txt",
+        "LICENSES/APSL-2.0.txt",
+        "LICENSES/BSD-3-Clause.txt",
+        "LICENSES/BSD-4-Clause-UC.txt",
+        "LICENSES/LicenseRef-Unicode-CVTUTF.txt",
+        "LICENSES/MIT.txt",
+    ],
     "mbedtls": ["LICENSE"],
     "asio": ["asio/LICENSE_1_0.txt", "asio/COPYING"],
     "lz4": ["lib/LICENSE"],

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify that the archived Go oracle still matches the fork point.
+"""Verify the archived Go oracle against the fork point and its x/text security fix.
 
 Text files are compared after CRLF normalization so checking out the repository
 with a different Git line-ending policy cannot create a false failure. Binary
@@ -31,6 +31,21 @@ SOURCE_PATHS = (
     "main.go",
 )
 BINARY_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico"}
+
+# Keep the security fix from PR #27 without accepting unrelated go.sum changes.
+# Apply the exact three edits to the trusted upstream bytes, never to the checkout.
+MODULE_PATCH = {
+    "go.mod": (
+        b"\tgolang.org/x/text v0.38.0 // indirect\n",
+        b"\tgolang.org/x/text v0.39.0 // indirect\n",
+    ),
+    "go.sum": (
+        b"golang.org/x/text v0.38.0 h1:sXmwo9DwP3OK9EZ7PqAdaooSGozfl/3a6/xJcbzPRhE=\n"
+        b"golang.org/x/text v0.38.0/go.mod h1:YXZt3QhHUKYT53r2lLKFIVi6Ao1jdzrTR/KQ09qyxF4=\n",
+        b"golang.org/x/text v0.39.0 h1:UbZz4pLOvn600D6Oh6GGEI6VAmndrEBLv8/6BEXzyus=\n"
+        b"golang.org/x/text v0.39.0/go.mod h1:3UwRclnC2g0TU9x8PZiyfOajCd1zaUNHF9cvqcQZ+ZM=\n",
+    ),
+}
 
 
 def git_bytes(path: str) -> bytes:
@@ -84,6 +99,12 @@ def main() -> int:
             failures.append(f"missing oracle file: {relative}")
             continue
         upstream = normalized(relative, git_bytes(relative))
+        if relative in MODULE_PATCH:
+            before, after = MODULE_PATCH[relative]
+            if upstream.count(before) != 1:
+                failures.append(f"unexpected x/text baseline: {relative}")
+                continue
+            upstream = upstream.replace(before, after)
         current = normalized(relative, archived.read_bytes())
         if upstream != current:
             failures.append(f"oracle drift: {relative}")
@@ -103,7 +124,7 @@ def main() -> int:
     if failures:
         print("\n".join(failures), file=sys.stderr)
         return 1
-    print(f"Verified {len(expected)} archived files against {SOURCE_COMMIT}.")
+    print(f"Verified {len(expected)} archived files against {SOURCE_COMMIT} plus x/text v0.39.0.")
     return 0
 
 

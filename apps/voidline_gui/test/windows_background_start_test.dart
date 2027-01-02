@@ -12,7 +12,7 @@ import 'app_test.dart' show EventEngineClient;
 
 void main() {
   testWidgets(
-    'a tray launch defers the shell only until the first show',
+    'a tray launch defers the shell and keeps the first Settings request',
     (tester) async {
       SharedPreferences.setMockInitialValues({
         'onboarding_complete': true,
@@ -25,7 +25,7 @@ void main() {
         return null;
       });
       addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-      Future<void> nativeCall(String method, Object value) async {
+      Future<void> nativeCall(String method, Object? value) async {
         final delivered = Completer<void>();
         tester.binding.channelBuffers.push(
           channel.name,
@@ -44,16 +44,19 @@ void main() {
       final shell = find.byType(ShellScreen, skipOffstage: false);
       expect(shell, findsNothing);
       expect(engine.eventControllers.single.hasListener, isTrue);
+      await nativeCall('openSettings', null);
+      expect(shell, findsNothing);
       await nativeCall('windowVisibilityChanged', true);
       final first = tester.state(shell);
       final controller = tester.widget<ShellScreen>(shell).controller;
-      controller.selectSection(AppSection.settings);
+      expect(controller.section, AppSection.settings);
+      controller.selectSection(AppSection.home);
       await tester.pumpAndSettle();
       await nativeCall('windowVisibilityChanged', false);
       expect(tester.state(shell), same(first));
       await nativeCall('windowVisibilityChanged', true);
       expect(tester.state(shell), same(first));
-      expect(controller.section, AppSection.settings);
+      expect(controller.section, AppSection.home);
       expect(engine.eventControllers, hasLength(1));
       await tester.pumpWidget(const SizedBox.shrink());
     },

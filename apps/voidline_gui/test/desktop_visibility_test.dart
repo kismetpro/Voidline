@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:voidline/app.dart';
 import 'package:voidline/models/app_models.dart';
 import 'package:voidline/models/diagnostics_models.dart';
+import 'package:voidline/screens/shell_screen.dart';
 import 'package:voidline/services/engine_client.dart';
 import 'package:voidline/services/platform_shell_bridge.dart';
 import 'package:voidline/state/app_controller.dart';
@@ -57,16 +58,25 @@ class _DesktopEngine extends EventEngineClient {
   }
 }
 
+class _LoginEngine extends _DesktopEngine {
+  Future<PlatformPreferences> status = Future.value(
+    const PlatformPreferences(),
+  );
+
+  @override
+  Future<PlatformPreferences> platformPreferences() => status;
+}
+
 class _PendingPreferences extends _DesktopEngine {
   final reading = Completer<void>();
-  final preferences = Completer<PlatformPreferences>();
+  var preferences = Completer<PlatformPreferences>();
   final trayWrite = Completer<void>();
   final loginWrite = Completer<void>();
   int loginWrites = 0;
 
   @override
   Future<PlatformPreferences> platformPreferences() {
-    reading.complete();
+    if (!reading.isCompleted) reading.complete();
     return preferences.future;
   }
 
@@ -149,6 +159,71 @@ void main() {
       expect(engine.calls, isNot(contains('connect')));
     },
   );
+
+  testWidgets(
+    'desktop focus refreshes login approval without resetting tray state',
+    (tester) async {
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(_channel, (call) async {
+        if (call.method == 'getWindowVisibility') return true;
+        throw MissingPluginException();
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(_channel, null));
+      final engine = _LoginEngine();
+      await tester.pumpWidget(VoidlineBootstrap(engine: engine));
+      await tester.pumpAndSettle();
+      final shell = tester.widget<ShellScreen>(find.byType(ShellScreen));
+      final app = shell.controller;
+      app.noteTrayAvailability(false);
+      app.loginApprovalRequired = true;
+      expect(app.startOnBoot, isFalse);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      engine.status = Future.value(
+        const PlatformPreferences(startOnBoot: true),
+      );
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(app.startOnBoot, isTrue);
+      expect(app.loginApprovalRequired, isFalse);
+      expect(app.trayAvailable, isFalse);
+      expect(engine.eventControllers, hasLength(1));
+      await tester.pumpWidget(const SizedBox());
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.linux,
+      TargetPlatform.windows,
+      TargetPlatform.macOS,
+    }),
+  );
+
+  test('late foreground login reads cannot undo a newer change', () async {
+    final engine = _PendingPreferences();
+    final app = AppController(engine);
+    addTearDown(app.dispose);
+    engine.preferences.complete(const PlatformPreferences());
+    await app.initialize();
+    app.noteTrayAvailability(false);
+    engine.preferences = Completer<PlatformPreferences>();
+    final stale = app.refreshDesktopLoginItem();
+    final saving = app.setStartOnBoot(true);
+    engine.loginWrite.complete();
+    await saving;
+    engine.preferences.complete(const PlatformPreferences());
+    await stale;
+    expect(app.startOnBoot, isTrue);
+    final old = Completer<PlatformPreferences>();
+    engine.preferences = old;
+    final firstRead = app.refreshDesktopLoginItem();
+    engine.preferences = Completer<PlatformPreferences>();
+    final secondRead = app.refreshDesktopLoginItem();
+    engine.preferences.complete(const PlatformPreferences());
+    await secondRead;
+    old.complete(const PlatformPreferences(startOnBoot: true));
+    await firstRead;
+    expect(app.startOnBoot, isFalse);
+    expect(app.trayAvailable, isFalse);
+    expect(engine.loginWrites, 1);
+  });
 
   test('background startup never toggles off a live connection', () async {
     final engine = _DesktopEngine()
@@ -404,6 +479,35 @@ void main() {
       final bridge = PlatformShellBridge(app);
       await tester.pump();
       expect(app.uiVisible, isTrue);
+      bridge.dispose();
+      app.dispose();
+      await tester.pump();
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
+  testWidgets(
+    'first Windows show wins over a delayed hidden reply without a resize',
+    (tester) async {
+      final messenger = tester.binding.defaultBinaryMessenger;
+      final pending = Completer<bool>();
+      messenger.setMockMethodCallHandler(_channel, (call) async {
+        if (call.method == 'getWindowVisibility') return pending.future;
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(_channel, null));
+      final engine = _DesktopEngine();
+      final app = AppController(engine)..setUiVisible(false);
+      final bridge = PlatformShellBridge(app);
+      await app.initialize();
+      final reads = engine.snapshotReads;
+      await _nativeVisibility(tester, true);
+      pending.complete(false);
+      await tester.pump();
+      expect(app.uiVisible, isTrue);
+      await _nativeVisibility(tester, true);
+      await tester.pump();
+      expect(engine.snapshotReads, reads + 1);
       bridge.dispose();
       app.dispose();
       await tester.pump();

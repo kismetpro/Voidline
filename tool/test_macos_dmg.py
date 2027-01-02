@@ -137,7 +137,7 @@ class LockedLibraryTests(unittest.TestCase):
     @staticmethod
     def alias(volume: str) -> bytes:
         # Mirror Alias.for_file on a mounted image: UTF-8 bytes names, volume-root parent.
-        when = datetime.datetime(2026, 12, 21, tzinfo=datetime.timezone.utc)
+        when = datetime.datetime(2026, 12, 21, tzinfo=datetime.UTC)
         name, filename = volume.encode(), macos_dmg.BACKGROUND.encode()
         alias = Alias()
         alias.volume = VolumeInfo(name, when, b"H+", ALIAS_FIXED_DISK, 0, b"\0\0")

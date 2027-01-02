@@ -16,7 +16,7 @@ import stat
 import tempfile
 import unittest
 from dataclasses import asdict
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -96,7 +96,7 @@ class GuestApi:
         issuer = Ed25519PrivateKey.from_private_bytes(bytes(range(32)))
         issuer_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "offline-test-issuer")])
         subject = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, self.user_id)])
-        now = datetime.now(timezone.utc).replace(microsecond=0)
+        now = datetime.now(UTC).replace(microsecond=0)
         end = now + timedelta(days=1)
         certificate = (
             x509.CertificateBuilder()

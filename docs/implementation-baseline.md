@@ -110,8 +110,11 @@ cd ../..
 python tool/verify_oracle_archive.py
 ```
 
-`oracle/go` is a frozen source and archive reference. It has no update command
-and must not be modified for the planned protocol additions.
+`oracle/go` is a frozen source and archive reference. Its Go code stays at
+the fork point. For the non-shipping test build, the archive verifier requires
+the `golang.org/x/text` v0.39.0 security update from [PR #27](https://github.com/kismetpro/Voidline/pull/27)
+in `go.mod` and the two corresponding checksums in `go.sum`. It rejects other
+changes to either file, including a rollback to v0.38.0.
 
 ## Runtime symbol and ownership map
 

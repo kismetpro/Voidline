@@ -37,6 +37,14 @@ impl AsRef<str> for CountryCode {
     }
 }
 
+impl std::str::FromStr for CountryCode {
+    type Err = GeoError;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        Self::parse(value)
+    }
+}
+
 impl TryFrom<&str> for CountryCode {
     type Error = GeoError;
 
@@ -51,6 +59,8 @@ mod tests {
 
     #[test]
     fn normalizes_trim_and_case() {
+        let parsed: CountryCode = "us".parse().unwrap();
+        assert_eq!(parsed, CountryCode::try_from("US").unwrap());
         assert_eq!(CountryCode::parse(" cn ").unwrap().as_str(), "CN");
         assert_eq!(CountryCode::parse("Us").unwrap().as_lower(), "us");
     }

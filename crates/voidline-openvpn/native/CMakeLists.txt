@@ -15,7 +15,7 @@ set(CMAKE_C_VISIBILITY_PRESET hidden)
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
 get_filename_component(VENDOR "${CMAKE_CURRENT_SOURCE_DIR}/../../../third_party" ABSOLUTE)
-set(CORE "${VENDOR}/openvpn3-3.11.8")
+set(CORE "${VENDOR}/openvpn3-3.11.9")
 
 set(ENABLE_PROGRAMS OFF CACHE BOOL "" FORCE)
 set(ENABLE_TESTING OFF CACHE BOOL "" FORCE)
@@ -23,7 +23,7 @@ set(GEN_FILES OFF CACHE BOOL "" FORCE)
 set(USE_STATIC_MBEDTLS_LIBRARY ON CACHE BOOL "" FORCE)
 set(USE_SHARED_MBEDTLS_LIBRARY OFF CACHE BOOL "" FORCE)
 set(DISABLE_PACKAGE_CONFIG_AND_INSTALL ON CACHE BOOL "" FORCE)
-add_subdirectory("${VENDOR}/mbedtls-3.6.7" mbedtls)
+add_subdirectory("${VENDOR}/mbedtls-3.6.8" mbedtls)
 
 # Only the protocol client is compiled. All OS TUN and socket implementations
 # are replaced by the external factories in bridge.cpp; no DCO or driver code.
@@ -31,11 +31,11 @@ add_library(voidline_openvpn STATIC
     bridge.cpp
     "${CORE}/client/ovpncli.cpp"
     "${CORE}/openvpn/crypto/data_epoch.cpp"
-    "${VENDOR}/lz4-1.10.0/lib/lz4.c"
-    "${VENDOR}/xxhash-0.8.3/xxhash.c")
+    "${VENDOR}/lz4-1.12.0/lib/lz4.c"
+    "${VENDOR}/xxhash-0.8.4/xxhash.c")
 target_include_directories(voidline_openvpn PRIVATE
-    "${CMAKE_CURRENT_SOURCE_DIR}/compat" "${CORE}" "${VENDOR}/asio-1.30.2/asio/include"
-    "${VENDOR}/lz4-1.10.0/lib" "${VENDOR}/xxhash-0.8.3")
+    "${CMAKE_CURRENT_SOURCE_DIR}/compat" "${CORE}" "${VENDOR}/asio-1.38.2/asio/include"
+    "${VENDOR}/lz4-1.12.0/lib" "${VENDOR}/xxhash-0.8.4")
 target_compile_definitions(voidline_openvpn PRIVATE
     ASIO_STANDALONE USE_ASIO USE_MBEDTLS HAVE_LZ4
     OPENVPN_EXTERNAL_TUN_FACTORY OPENVPN_EXTERNAL_TRANSPORT_FACTORY

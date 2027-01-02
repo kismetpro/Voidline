@@ -541,7 +541,13 @@ void main() {
         try {
           final app = appFor(FormEngine());
           await tester.pumpWidget(
-            workflowHost(app, home: SettingsScreen(controller: app)),
+            workflowHost(
+              app,
+              home: SettingsScreen(
+                controller: app,
+                category: SettingsCategory.protection,
+              ),
+            ),
           );
           await tester.pumpAndSettle();
 

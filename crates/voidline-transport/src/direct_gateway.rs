@@ -1230,8 +1230,10 @@ fn rewrite_endpoint(
     let mut updated_transport = transport_checksum;
     let mut updated_ipv4 = (parsed.version == 4).then(|| read_u16(packet, 10).unwrap_or_default());
     for (old, new) in old_bytes[..old_length]
-        .chunks_exact(2)
-        .zip(new_bytes[..new_length].chunks_exact(2))
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .zip(new_bytes[..new_length].as_chunks::<2>().0)
     {
         let old = u16::from_be_bytes([old[0], old[1]]);
         let new = u16::from_be_bytes([new[0], new[1]]);
@@ -2954,8 +2956,10 @@ mod tests {
             .find(|candidate| {
                 let mut updated = *candidate;
                 for (old, new) in old_bytes[..old_length]
-                    .chunks_exact(2)
-                    .zip(new_bytes[..new_length].chunks_exact(2))
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .zip(new_bytes[..new_length].as_chunks::<2>().0)
                 {
                     updated = update_checksum(
                         updated,

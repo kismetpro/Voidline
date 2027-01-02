@@ -16,7 +16,7 @@ pub(crate) fn next_udp_port() -> u16 {
 
 fn next_port(counter: &AtomicU16) -> u16 {
     counter
-        .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |value| {
+        .try_update(Ordering::Relaxed, Ordering::Relaxed, |value| {
             Some(if value >= LAST_EPHEMERAL_PORT {
                 FIRST_EPHEMERAL_PORT
             } else {

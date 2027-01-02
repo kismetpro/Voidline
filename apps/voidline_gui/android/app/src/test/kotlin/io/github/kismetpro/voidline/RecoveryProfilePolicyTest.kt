@@ -28,6 +28,50 @@ class RecoveryProfilePolicyTest {
         JSONObject().put("active_profile_id", "account").put("profiles", JSONArray().put(target))
 
     @Test
+    fun serviceRestartChecksTheAccountBeforePreparingVpnAndHandlesPermissionFailures() {
+        val vpn = profile("JP").put("mode", "vpn")
+        val proxy = profile("JP").put("mode", "socks5")
+        val disabled = profile("JP").put("mode", "vpn").put("frontends", JSONObject().put("tunnel", false))
+        var preparations = 0
+
+        fun resume(
+            saved: JSONObject,
+            current: JSONObject,
+        ) = RecoveryProfilePolicy.canResume(saved.toString(), { current }) {
+            preparations++
+            true
+        }
+
+        assertFalse(resume(vpn, catalog(vpn).put("active_profile_id", "other")))
+        assertFalse(resume(vpn, catalog(profile("CA").put("mode", "vpn"))))
+        assertFalse(resume(vpn, catalog(disabled)))
+        assertFalse(resume(proxy, catalog(vpn)))
+        assertTrue(resume(proxy, catalog(disabled)))
+        assertFalse(RecoveryProfilePolicy.canResume(vpn.toString(), { error("unavailable") }) { true })
+        assertEquals(0, preparations)
+        assertTrue(resume(vpn, catalog(vpn)))
+        assertEquals(1, preparations)
+        assertFalse(RecoveryProfilePolicy.canResume(vpn.toString(), { catalog(vpn) }) { false })
+        assertFalse(RecoveryProfilePolicy.canResume(vpn.toString(), { catalog(vpn) }) { throw SecurityException() })
+        assertFalse(RecoveryProfilePolicy.canResume("{", { catalog(vpn) }) { true })
+    }
+
+    @Test
+    fun turningOffTunnelAfterPermissionCheckBlocksAdmissionUnderTheDeletionLock() {
+        val vpn = profile().put("mode", "vpn")
+        val current = profile().put("mode", "socks5").put("frontends", JSONObject().put("tunnel", true))
+        val profiles = catalog(current)
+        val saved = vpn.toString()
+        assertTrue(RecoveryProfilePolicy.canResume(saved, { profiles }) { true })
+        current.getJSONObject("frontends").put("tunnel", false)
+        val store = AtomicPolicyStore(File(temporary.root, "recovery.json"))
+        val key = VoidlineVpnService.RECOVERY_PROFILE
+        val editor = store.edit().putString(key, saved)
+        assertFalse(editor.commitForConnection(explicit = false) { RecoveryProfilePolicy.canRestart(vpn, profiles) })
+        assertNull(store.checkedRecoveryProfile(key))
+    }
+
+    @Test
     fun oldRegionAndRevokedMeshCannotRestartEvenBeforeRecoveryWrite() {
         val japan = profile("JP")
         val canada = profile("CA")

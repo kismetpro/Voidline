@@ -8,7 +8,6 @@ import 'package:voidline/dev/preview_app.dart';
 import 'package:voidline/dev/preview_engine.dart';
 import 'package:voidline/dev/preview_update_downloader.dart';
 import 'package:voidline/models/app_models.dart';
-import 'package:voidline/screens/onboarding_screen.dart';
 import 'package:voidline/screens/shell_screen.dart';
 import 'package:voidline/services/desktop_engine_client.dart';
 import 'package:voidline/services/engine_client.dart';
@@ -172,46 +171,55 @@ void main() {
     }
   });
 
-  testWidgets('preview resets accounts and preferences before onboarding', (
-    tester,
-  ) async {
-    await tester.pumpWidget(const PreviewApp());
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('UI preview · simulated data · no VPN'), findsOneWidget);
-    expect(find.byType(ShellScreen), findsOneWidget);
-    final controller = tester
-        .widget<ShellScreen>(find.byType(ShellScreen))
-        .controller;
-    controller.renameProfile(controller.activeProfileId, 'Changed account');
-    await controller.flushProfileWrites();
-    expect(controller.activeProfile.name, 'Changed account');
-    final preferences = await SharedPreferences.getInstance();
-    await preferences.setString('theme', 'dark');
-    await tester.tap(find.text('Restart onboarding'));
-    for (var frame = 0; frame < 5; frame++) {
+  testWidgets(
+    'preview resets accounts and preferences before simulating first launch',
+    (tester) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpWidget(const PreviewApp());
+      await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
-    }
-    expect(find.byType(OnboardingScreen), findsOneWidget);
-    expect(preferences.getString('theme'), isNull);
-    await tester.tap(find.text('Reset preview'));
-    for (var frame = 0; frame < 5; frame++) {
       await tester.pump(const Duration(milliseconds: 100));
-    }
-    expect(find.byType(ShellScreen), findsOneWidget);
-    expect(
-      tester
+      expect(find.text('UI preview · simulated data · no VPN'), findsOneWidget);
+      expect(find.byType(ShellScreen), findsOneWidget);
+      final controller = tester
           .widget<ShellScreen>(find.byType(ShellScreen))
-          .controller
-          .activeProfile
-          .name,
-      'Preview account',
-    );
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump(const Duration(seconds: 1));
-    expect(tester.takeException(), isNull);
-  });
+          .controller;
+      controller.renameProfile(controller.activeProfileId, 'Changed account');
+      await controller.flushProfileWrites();
+      expect(controller.activeProfile.name, 'Changed account');
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setString('theme', 'dark');
+      await tester.tap(find.text('Simulate first launch'));
+      for (var frame = 0; frame < 5; frame++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.byType(ShellScreen), findsOneWidget);
+      expect(
+        tester
+            .widget<ShellScreen>(find.byType(ShellScreen))
+            .controller
+            .onboardingComplete,
+        isTrue,
+      );
+      expect(preferences.getString('theme'), isNull);
+      await tester.tap(find.text('Reset preview'));
+      for (var frame = 0; frame < 5; frame++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.byType(ShellScreen), findsOneWidget);
+      expect(
+        tester
+            .widget<ShellScreen>(find.byType(ShellScreen))
+            .controller
+            .activeProfile
+            .name,
+        'Preview account',
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('preview controls fit a narrow window at large text', (
     tester,
@@ -231,6 +239,7 @@ void main() {
   testWidgets('preview toolbar follows the app language and RTL direction', (
     tester,
   ) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpWidget(const PreviewApp());
     for (var frame = 0; frame < 5; frame++) {
       await tester.pump(const Duration(milliseconds: 100));
@@ -247,10 +256,7 @@ void main() {
       final strings = AppStrings(locale);
       expect(find.text(strings.get('preview_banner')), findsOneWidget);
       expect(find.text(strings.get('preview_reset')), findsOneWidget);
-      expect(
-        find.text(strings.get('preview_restart_onboarding')),
-        findsOneWidget,
-      );
+      expect(find.text(strings.get('preview_first_launch')), findsOneWidget);
       expect(find.text('UI preview · simulated data · no VPN'), findsNothing);
       expect(
         Directionality.of(
@@ -261,11 +267,18 @@ void main() {
             : TextDirection.ltr,
       );
     }
-    await tester.tap(find.byKey(const ValueKey('preview-restart-onboarding')));
+    await tester.tap(find.byKey(const ValueKey('preview-first-launch')));
     for (var frame = 0; frame < 5; frame++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    expect(find.byType(OnboardingScreen), findsOneWidget);
+    expect(find.byType(ShellScreen), findsOneWidget);
+    expect(
+      tester
+          .widget<ShellScreen>(find.byType(ShellScreen))
+          .controller
+          .onboardingComplete,
+      isTrue,
+    );
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 1));
     expect(tester.takeException(), isNull);

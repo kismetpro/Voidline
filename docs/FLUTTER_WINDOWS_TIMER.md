@@ -63,7 +63,7 @@ Use the exact command in
 [Contributing](../CONTRIBUTING.md#flutter-windows-timer-regression-fixture).
 It creates a new output directory under `target/flutter-windows-timer`, leaves
 diagnostics there, and does not access an installed Flutter SDK. It requires Git,
-Python 3.10 or newer, and the Visual Studio x64 C++ tools. It starts no GUI,
+Python 3.11 or newer, and the Visual Studio x64 C++ tools. It starts no GUI,
 Engine, Agent, VPN, or service and makes no network or system-policy changes.
 
 ## Investigation evidence
@@ -139,7 +139,7 @@ one start timestamp and checks the callback-entry timestamp against that exact
 deadline. Its strict 50 ms lower bound is retained.
 
 Use [the contributing commands](../CONTRIBUTING.md#windows-flutter-engine-source-build)
-for a source build. Prerequisites include PowerShell 7, Python 3.10+, Git, Visual
+for a source build. Prerequisites include PowerShell 7, Python 3.11+, Git, Visual
 Studio C++ tools with matching ATL and target CRT libraries, Windows SDK 26100
 with debugging tools, long
 path support, and permission to create the symlinks in official dependency

@@ -3,7 +3,7 @@
 const Map<String, String> kUiWorkflowId = <String, String>{
   'preview_banner': 'Pratinjau antarmuka · data simulasi · tanpa VPN',
   'preview_reset': 'Atur ulang pratinjau',
-  'preview_restart_onboarding': 'Mulai ulang penyiapan awal',
+  'preview_first_launch': 'Simulasikan peluncuran pertama',
   'home_local_proxies': 'Proksi lokal',
   'home_manage_proxies': 'Kelola proksi',
   'home_exit_ip': 'IP keluar:',

@@ -3,7 +3,7 @@
 const Map<String, String> kUiWorkflowAr = <String, String>{
   'preview_banner': 'معاينة الواجهة · بيانات محاكاة · دون VPN',
   'preview_reset': 'إعادة ضبط المعاينة',
-  'preview_restart_onboarding': 'إعادة بدء الإعداد الأولي',
+  'preview_first_launch': 'محاكاة التشغيل الأول',
   'home_local_proxies': 'الوكلاء المحليون',
   'home_manage_proxies': 'إدارة الوكلاء',
   'home_exit_ip': 'IP الخروج:',

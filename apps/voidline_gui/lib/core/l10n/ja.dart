@@ -358,7 +358,7 @@ const Map<String, String> kJaCatalog = <String, String>{
   'diagnostics_subtitle': '接続の問題を調べ、ログの出力や端末内データの管理を行います。',
   'engine_status': '接続情報',
   'version': 'バージョン',
-  'app_version': 'Voidline 0.0.4',
+  'app_version': 'Voidline 0.0.5',
   'logs': 'ローカルログ',
   'export_diagnostics': '診断バンドルをエクスポート',
   'diagnostics_saved': '診断バンドルの保存先',
@@ -369,7 +369,7 @@ const Map<String, String> kJaCatalog = <String, String>{
   'clear_all_data_help':
       '接続を切断し、この端末の全アカウント、WARP ログイン情報、設定、キャッシュ、診断記録を完全に削除します。',
   'clear_all_data_confirm':
-      'この操作は取り消せません。Voidline は接続を切断して全アカウントとログイン情報を削除し、初期設定に戻ります。',
+      'この操作は取り消せません。Voidline は接続を切断し、全アカウントとログイン情報を削除します。',
   'clear_all_data_complete': 'Voidline のローカルデータをすべて消去しました。',
   'unofficial':
       'Cloudflare® WARP® サービスと互換性のある非公式クライアントです。Voidline は Cloudflare, Inc. と提携しておらず、同社からの支援や推奨も受けていません。',
@@ -383,7 +383,7 @@ const Map<String, String> kJaCatalog = <String, String>{
       'アプリの通信を VPN に通すため、システムの許可が必要です。接続モードに応じて DNS、ネットワーク経路、ファイアウォール保護、システムプロキシも設定します。',
   'terms_title': 'Cloudflare の利用規約',
   'terms_body':
-      'Voidline は独立したクライアントです。個人向け WARP や試験的な Zero Trust 登録の利用には、引き続き Cloudflare の利用規約とプライバシーポリシーが適用されます。',
+      '初回起動時にアカウントがない場合、Voidline は無料の WARP アカウントを自動登録します。 Voidline は独立したクライアントです。個人向け WARP や試験的な Zero Trust 登録の利用には、引き続き Cloudflare の利用規約とプライバシーポリシーが適用されます。',
   'terms_accept': 'これらの条件を理解し、同意します。',
   'identity_title': '個人用 WARP アカウントを設定',
   'register_new': '無料の WARP アカウントを作成',

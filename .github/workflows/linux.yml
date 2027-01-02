@@ -62,6 +62,11 @@ jobs:
           sudo apt-get "${apt_options[@]}" -o APT::Update::Error-Mode=any update
           sudo apt-get "${apt_options[@]}" install --yes --no-install-recommends clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev liblzma-dev libstdc++-12-dev libclang-dev rpm libarchive-tools squashfs-tools desktop-file-utils openssl
 
+      - name: Install the packaging Python on both architectures
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.15.3'
+
       - uses: ./.github/actions/setup-rust
         with:
           scope: linux-22-packages
@@ -122,8 +127,9 @@ jobs:
           flutter build linux --release --no-pub -t lib/main.dart
           cmake --build "build/linux/${{ matrix.flutter_arch }}/release" --target voidline_linux_socket_test
           "build/linux/${{ matrix.flutter_arch }}/release/runner/voidline_linux_socket_test"
-          cmake --build "build/linux/${{ matrix.flutter_arch }}/release" --target voidline_proton_verification_test
+          cmake --build "build/linux/${{ matrix.flutter_arch }}/release" --target voidline_proton_verification_test voidline_proton_resource_test
           "build/linux/${{ matrix.flutter_arch }}/release/runner/voidline_proton_verification_test"
+          "build/linux/${{ matrix.flutter_arch }}/release/runner/voidline_proton_resource_test"
           cmake --build "build/linux/${{ matrix.flutter_arch }}/release" --target voidline_linux_preferences_test
           "build/linux/${{ matrix.flutter_arch }}/release/runner/voidline_linux_preferences_test"
           cmake --build "build/linux/${{ matrix.flutter_arch }}/release" --target voidline_linux_startup_io_test voidline_nm_dns_fixture

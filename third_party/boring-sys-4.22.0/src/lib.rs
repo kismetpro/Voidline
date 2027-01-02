@@ -20,7 +20,10 @@ use std::os::raw::{c_char, c_int, c_uint, c_ulong};
     clippy::derive_partial_eq_without_eq,
     clippy::ptr_offset_with_cast,
     unpredictable_function_pointer_comparisons, // TODO: remove Eq/PartialEq in v5
-    dead_code
+    dead_code,
+    unknown_lints,
+    unnecessary_transmutes,
+    suspicious_runtime_symbol_definitions
 )]
 mod generated {
     include!(concat!(env!("OUT_DIR"), "/bindings.rs"));
@@ -55,5 +58,17 @@ pub const fn ERR_GET_REASON(l: c_uint) -> c_int {
 pub fn init() {
     unsafe {
         CRYPTO_library_init();
+    }
+}
+
+#[test]
+fn standalone_bindings_link_to_the_native_library() {
+    init();
+    // SAFETY: TLS_method provides a static method. A successful allocation
+    // returns one owned context, released exactly once in this scope.
+    unsafe {
+        let context = SSL_CTX_new(TLS_method());
+        assert!(!context.is_null());
+        SSL_CTX_free(context);
     }
 }

@@ -136,16 +136,17 @@ List<Map<Object?, Object?>> _attachTray(AppController app) {
   return updates;
 }
 
-Future<void> _toggleTray() => TestDefaultBinaryMessengerBinding
-    .instance
-    .defaultBinaryMessenger
-    .handlePlatformMessage(
-      _trayChannel.name,
-      const StandardMethodCodec().encodeMethodCall(
-        const MethodCall('trayCommand', 'toggle'),
-      ),
-      (_) {},
-    );
+Future<void> _trayCommand(String command) {
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  return messenger.handlePlatformMessage(
+    _trayChannel.name,
+    const StandardMethodCodec().encodeMethodCall(
+      MethodCall('trayCommand', command),
+    ),
+    (_) {},
+  );
+}
 
 void main() {
   setUp(() {
@@ -513,6 +514,30 @@ void main() {
     },
   );
 
+  for (final code in [
+    'DISCONNECT_CLEANUP_UNCONFIRMED',
+    'NATIVE_STOP_UNCONFIRMED',
+  ]) {
+    test('Android retries only disconnect after $code', () async {
+      final engine = _RecoveryControlsEngine();
+      final app = await engine.openController();
+      engine.emit(
+        EngineSnapshot(
+          phase: ConnectionPhase.error,
+          errorCode: code,
+          pendingCleanup: true,
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(app.needsDisconnectCleanup, isTrue);
+      expect(app.lastError, app.strings.get('disconnect_cleanup_failed'));
+      await app.retry();
+      expect(engine.disconnectCalls, 1);
+      expect(engine.retryCalls, 0);
+      expect(app.snapshot.phase, ConnectionPhase.disconnected);
+    });
+  }
+
   for (final (killSwitch, details) in const [
     ('error', 'cleanup failed'),
     ('not_applicable', 'system proxy restore failed'),
@@ -586,8 +611,63 @@ void main() {
     },
   );
 
+  testWidgets('delayed tray commands cannot reverse a newer connection', (
+    tester,
+  ) async {
+    final engine = _RecoveryControlsEngine();
+    final app = await engine.openController();
+    _attachTray(app);
+    await _trayCommand('disconnect');
+    await tester.pump();
+    expect(engine.calls, isNot(contains('connect')));
+
+    app.snapshot = const EngineSnapshot(phase: ConnectionPhase.connected);
+    await _trayCommand('connect');
+    expect(engine.disconnectCalls, 0);
+
+    app.busy = true;
+    await _trayCommand('disconnect');
+    expect(engine.disconnectCalls, 0);
+    app.busy = false;
+    await _trayCommand('disconnect');
+    await tester.pump();
+    expect(engine.disconnectCalls, 1);
+  });
+
+  testWidgets('repeated tray output commands save each change once', (
+    tester,
+  ) async {
+    final profile = VoidlineProfile.defaultProfile();
+    final engine = _RecoveryControlsEngine()
+      ..legacyProfilesImported = true
+      ..storedProfiles = [
+        profile.copyWith(
+          frontends: profile.frontends.copyWith(tunnel: false, http: true),
+          proxy: profile.proxy.copyWith(systemProxy: false),
+        ),
+      ];
+    final app = await engine.openController();
+    _attachTray(app);
+    for (final command in [
+      'enableTunnel',
+      'enableSystemProxy',
+      'disableSystemProxy',
+      'disableTunnel',
+    ]) {
+      final before = engine.settingsSequence;
+      await _trayCommand(command);
+      await tester.pump();
+      expect(engine.settingsSequence, before + 1);
+      await _trayCommand(command);
+      await tester.pump();
+      expect(engine.settingsSequence, before + 1);
+    }
+    expect(app.activeProfile.frontends.tunnel, isFalse);
+    expect(app.activeProfile.proxy.systemProxy, isFalse);
+  });
+
   testWidgets(
-    'tray state and toggle agree during pending retry even if a stale Disconnected event arrives',
+    'tray state and disconnect agree during pending retry even if a stale Disconnected event arrives',
     (tester) async {
       final pending = Completer<EngineSnapshot>();
       final engine = _RecoveryControlsEngine()..pendingRetry = pending;
@@ -611,7 +691,7 @@ void main() {
       expect(trayUpdates, isNotEmpty);
       expect(trayUpdates.last['connected'], isTrue);
 
-      await _toggleTray();
+      await _trayCommand('disconnect');
       await tester.pump();
       expect(engine.disconnectCalls, 1);
 
@@ -1743,7 +1823,7 @@ void main() {
         expect(trayUpdates.last['connected'], isFalse);
         expect(trayUpdates.last['connection_enabled'], isTrue);
         if (useTray) {
-          await _toggleTray();
+          await _trayCommand('connect');
         } else {
           await tester.tap(ring);
         }

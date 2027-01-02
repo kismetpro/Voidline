@@ -14,7 +14,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 CACHE = HERE / ".build"
-COMMIT = "95a2e917c062e198555acd6c3f541636cbf0010a"  # cloudflared 2026.12.1
+COMMIT = "73fc76dfd2d2af8e9714d0b31fbb81b95e4f40df"  # cloudflared 2026.12.2
 TOOLCHAIN = "go1.27.5"
 SCANNER = "golang.org/x/vuln/cmd/govulncheck@v1.11.0"
 PACKAGE = "./cmd/voidline-cloudflared"
@@ -22,7 +22,7 @@ NOTICES = HERE.parents[1] / "apps/voidline_gui/assets/licenses/cloudflared.txt"
 INPUTS = {
     "cloudflared.tar.gz": (
         f"https://codeload.github.com/cloudflare/cloudflared/tar.gz/{COMMIT}",
-        "101a3be9fd83667fc3068f39233087c98a89cfb7df788dc16a05066f6321ba76",
+        "27867a1032400efa3df42efdece0f86f1f46302066054501a1b4f7944e6e817a",
     ),
     "roots.pem": (
         "https://curl.se/ca/cacert-2026-12-03.pem",
@@ -95,7 +95,8 @@ def adapt(root: Path) -> None:
     for path in (supervisor, tunnel):
         edit(path, "*orchestration.Orchestrator", "BrokerOrchestrator", 2)
         edit(path, '"github.com/cloudflare/cloudflared/orchestration"', "")
-    edit(tunnel, '"github.com/getsentry/sentry-go"', '"net/http"')
+    # 2026.12.2 removed the old supervisor Sentry hook upstream.
+    edit(tunnel, '"net/netip"', '"net/netip"\n\t"net/http"')
     edit(
         tunnel,
         '"github.com/cloudflare/cloudflared/connection/dialopts"',
@@ -128,16 +129,20 @@ def adapt(root: Path) -> None:
     edit(supervisor, "go s.config.OriginDNSService.StartRefreshLoop(ctx)", "// No local resolver.")
     edit(
         supervisor,
-        "bootstrap.NewClient(credentialEndpoint, config.BootstrapBackoffRetries, log.Logger())",
-        "bootstrap.NewBrokerClient(credentialEndpoint, config.BootstrapBackoffRetries, log.Logger(), config.BootstrapTransport)",
+        "bootstrap.NewClientWithBaseURL(config.TunnelAPIURL, config.BootstrapBackoffRetries, log.Logger())",
+        "bootstrap.NewBrokerClient(config.BootstrapBackoffRetries, log.Logger(), config.BootstrapTransport)",
     )
     edit(
         "bootstrap/client.go",
         "// newClient creates",
-        """func NewBrokerClient(endpoint string, retries uint, log *zerolog.Logger, transport http.RoundTripper) *Client {
-        client := NewClient(endpoint, retries, log)
+        """func NewBrokerClient(retries uint, log *zerolog.Logger, transport http.RoundTripper) (*Client, error) {
+        // The broker only admits api.cftunnel.com:443 and rejects custom endpoints.
+        client, err := NewClientWithBaseURL(GlobalBaseURL, retries, log)
+        if err != nil {
+            return nil, err
+        }
         client.httpClient.Transport = transport
-        return client
+        return client, nil
     }
 
     // newClient creates""",
@@ -171,8 +176,6 @@ def adapt(root: Path) -> None:
         "if err != nil {",
         "conn, err := connection.DialQuic(ctx, quicConfig, config, edgeAddr, e.config.BrokerUDP)\n\t",
     )
-    edit(tunnel, "e.reportErrorToSentry(err, connOptions.FeatureSnapshot.PostQuantum)", "")
-    region(tunnel, "// The reportErrorToSentry", "type connectedFuse struct", "")
     quic = "connection/quic.go"
     region(
         quic,
@@ -240,7 +243,7 @@ def linked_packages(root: Path, env: dict[str, str]):
                 module = module.get("Replace", module)
                 name = f"{module['Path']} {module.get('Version', '')}"
                 if module.get("Main"):
-                    name = "cloudflared 2026.12.1"
+                    name = "cloudflared 2026.12.2"
                 yield name, Path(module["Dir"]), Path(package["Dir"])
 
 

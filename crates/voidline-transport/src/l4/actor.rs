@@ -38,7 +38,7 @@ impl StartupAdmission {
             return Ok(());
         }
         self.received
-            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |received| {
+            .try_update(Ordering::AcqRel, Ordering::Acquire, |received| {
                 received
                     .checked_add(bytes)
                     .filter(|next| *next <= Self::LIMIT)

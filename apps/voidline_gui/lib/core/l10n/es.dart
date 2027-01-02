@@ -392,7 +392,7 @@ const Map<String, String> kEsCatalog = <String, String>{
       'Revisa problemas de conexión, exporta registros y administra los datos locales.',
   'engine_status': 'Información de conexión',
   'version': 'Versión',
-  'app_version': 'Voidline 0.0.4',
+  'app_version': 'Voidline 0.0.5',
   'logs': 'Registros locales',
   'export_diagnostics': 'Exportar paquete de diagnóstico',
   'diagnostics_saved': 'Paquete de diagnóstico guardado en',
@@ -403,7 +403,7 @@ const Map<String, String> kEsCatalog = <String, String>{
   'clear_all_data_help':
       'Desconecta y elimina permanentemente de este dispositivo todas las cuentas, datos de acceso WARP, ajustes, cachés y registros de diagnóstico.',
   'clear_all_data_confirm':
-      'No se puede deshacer. Voidline desconectará, borrará todas las cuentas y sus datos de acceso y volverá a la configuración inicial.',
+      'Esta acción es irreversible. Voidline se desconectará y eliminará todas las cuentas y sus datos de acceso.',
   'clear_all_data_complete': 'Se borraron todos los datos locales de Voidline.',
   'unofficial':
       'Cliente no oficial compatible con los servicios Cloudflare® WARP®. No está afiliado, patrocinado ni respaldado por Cloudflare, Inc.',
@@ -417,7 +417,7 @@ const Map<String, String> kEsCatalog = <String, String>{
       'Voidline necesita permiso para enviar el tráfico de las aplicaciones por la VPN. Según el modo, también configura DNS, rutas de red, protección del cortafuegos o el proxy del sistema.',
   'terms_title': 'Términos de Cloudflare',
   'terms_body':
-      'Voidline es un cliente independiente. El uso de WARP personal o del registro experimental de Zero Trust sigue sujeto a los términos y la política de privacidad de Cloudflare.',
+      'Al iniciarse por primera vez, Voidline registra automáticamente una cuenta WARP gratuita si aún no tienes una. Voidline es un cliente independiente. El uso de WARP personal o del registro experimental de Zero Trust sigue sujeto a los términos y la política de privacidad de Cloudflare.',
   'terms_accept': 'Entiendo y acepto estas condiciones.',
   'identity_title': 'Configurar una cuenta WARP personal',
   'register_new': 'Crear cuenta WARP gratuita',

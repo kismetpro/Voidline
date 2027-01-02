@@ -800,6 +800,8 @@ internal class VpnControlClient(
     private var pendingReconfigure: PendingReconfigure? = null
     private var desiredLocaleCatalog: String? = null
     private var torWarmup = false
+    private var torStopPending = false
+    private var torStopBindToken: Any? = null
     private var pendingPerAppRevision: Long? = null
     private var controlServiceInactive = false
 
@@ -984,7 +986,8 @@ internal class VpnControlClient(
                     bindings.close()
                 } else {
                     val work =
-                        torWarmup || serviceResults.any { it.retainsCurrentService } ||
+                        torWarmup || (torStopBindToken != null && bindings.createsService) ||
+                            serviceResults.any { it.retainsCurrentService } ||
                             controlOwners.values.any { it.epoch == null || it.epoch == serviceEpoch } ||
                             jobs.values.any { it.epoch == serviceEpoch }
                     val retainRead = bindings.createsService && pendingLiveReads() && endpoint != null
@@ -1020,9 +1023,11 @@ internal class VpnControlClient(
         flushVpnGate()
         flushProton()
         flushLocale()
-        if (torWarmup) sendTorWarmup()
+        val waitingForTorStop = torStopBindToken != null
+        if (torWarmup || torStopPending) sendTorWarmup()
         flushPerApp()
         scheduleJobRefresh()
+        if (waitingForTorStop) reconcileBindings()
     }
 
     fun bind() {
@@ -1301,13 +1306,30 @@ internal class VpnControlClient(
     // when stopSelf() releases the foreground VPN after a disconnect.
     fun setTorWarmup(enabled: Boolean) {
         if (destroyed) return
+        // Keep an existing warmup bind just long enough to deliver Stop. A
+        // passive retry must never start a service or keep a dead one alive.
+        if (!enabled && torWarmup && endpoint == null && bindings.createsService) {
+            val token = Any()
+            torStopBindToken = token
+            postDelayed(snapshotTimeoutMillis, token) {
+                if (torStopBindToken === token) torStopBindToken = null
+            }
+        }
         torWarmup = enabled
         sendTorWarmup()
         reconcileBindings()
     }
 
+    private fun cancelTorStopBind() {
+        torStopBindToken?.let { scheduler.cancel(it) }
+        torStopBindToken = null
+    }
+
     private fun sendTorWarmup() {
-        endpoint?.send(VoidlineVpnService.MSG_TOR_WARMUP, extras = mapOf("enabled" to torWarmup))
+        val service = endpoint
+        if (torWarmup || service != null) cancelTorStopBind()
+        val sent = service?.send(VoidlineVpnService.MSG_TOR_WARMUP, extras = mapOf("enabled" to torWarmup))
+        torStopPending = !torWarmup && sent != true
     }
 
     fun updateLocale(catalogId: String) {
@@ -1911,6 +1933,7 @@ internal class VpnControlClient(
 
     fun destroy() {
         if (torWarmup) setTorWarmup(false)
+        cancelTorStopBind()
         val acknowledgedClearAllToCancel =
             synchronized(clearAllStateLock) {
                 if (destroyed) return
@@ -2044,6 +2067,8 @@ internal class VpnControlClient(
         }
         eventsWanted = false
         torWarmup = false
+        torStopPending = false
+        cancelTorStopBind()
         desiredLocaleCatalog = null
         eventRefreshGeneration++
         scheduler.cancel(eventRefreshToken)

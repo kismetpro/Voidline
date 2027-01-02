@@ -48,6 +48,7 @@ class MainActivity : FlutterFragmentActivity() {
         const val ACTION_SHORTCUT_CONNECT = "io.github.kismetpro.voidline.SHORTCUT_CONNECT"
         const val ACTION_SHORTCUT_DISCONNECT = "io.github.kismetpro.voidline.SHORTCUT_DISCONNECT"
         const val ACTION_SHORTCUT_PROFILES = "io.github.kismetpro.voidline.SHORTCUT_PROFILES"
+        private const val PENDING_LAUNCH_TARGET = "voidline_pending_launch_target"
     }
 
     private val identityExecutor = Executors.newSingleThreadExecutor()
@@ -177,11 +178,13 @@ class MainActivity : FlutterFragmentActivity() {
         }
     private var pendingDiagnosticsPayload: AndroidEngineMethodHandler.DiagnosticExportPayload? = null
     private var pendingWarpSecretResult: MethodChannel.Result? = null
-    private var pendingWarpSecretProfileId: String? = null
+    private var pendingWarpSecretExport: AndroidEngineMethodHandler.WarpSecretExport? = null
     private var pendingUpdateResult: MethodChannel.Result? = null
     private var pendingUpdateRequest: AndroidUpdateInstaller.Request? = null
     private var pendingUpdateToken: Long? = null
     private var pendingLaunchTarget: String? = null
+    private var launchTargetReady = false
+    private var connectionShortcutHandled = false
     private val zeroTrustCallbackSession = ZeroTrustCallbackSession()
     private val updateInstaller by lazy { AndroidUpdateInstaller(this) }
     private var eventSink: EventChannel.EventSink? = null
@@ -255,10 +258,10 @@ class MainActivity : FlutterFragmentActivity() {
             }
 
             override fun selectWarpSecretDestination(
-                profileId: String,
+                export: AndroidEngineMethodHandler.WarpSecretExport,
                 result: MethodChannel.Result,
             ) {
-                this@MainActivity.selectWarpSecretDestination(profileId, result)
+                this@MainActivity.selectWarpSecretDestination(export, result)
             }
 
             override fun copySensitiveText(
@@ -276,7 +279,15 @@ class MainActivity : FlutterFragmentActivity() {
                 clipboard.setPrimaryClip(clip)
             }
 
-            override fun consumeLaunchTarget(): String? = pendingLaunchTarget.also { pendingLaunchTarget = null }
+            override fun consumeLaunchTarget(): String? {
+                if (launchTargetReady) return null
+                launchTargetReady = true
+                val target = pendingLaunchTarget.also { pendingLaunchTarget = null }
+                if (!connectionShortcutHandled) return target
+                // A second shortcut may have requested Accounts during startup.
+                if (target == "profiles") engineMethodChannel?.invokeMethod("openAccounts", null)
+                return "connectionShortcutHandled"
+            }
 
             override fun beginZeroTrustLogin(team: String): String = zeroTrustCallbackSession.begin(team)
 
@@ -371,7 +382,9 @@ class MainActivity : FlutterFragmentActivity() {
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        connectionShortcutHandled = savedInstanceState?.getBoolean("voidline_connection_shortcut") == true
         permissionCoordinator.restoreOutstandingDialog(savedInstanceState?.getString("voidline_permission_dialog"))
+        pendingLaunchTarget = savedInstanceState?.getString(PENDING_LAUNCH_TARGET)
         val originalFactory = supportFragmentManager.fragmentFactory
         supportFragmentManager.fragmentFactory =
             object : FragmentFactory() {
@@ -397,11 +410,13 @@ class MainActivity : FlutterFragmentActivity() {
         AndroidShortcutController.sync(this)
         AndroidMaintenance.cleanupLegacyUpdateState(this)
         updateInstaller.prepareCache(recoverAbandonedOperation = true)
-        handleIncomingIntent(intent)
+        handleIncomingIntent(intent, restoring = savedInstanceState != null)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean("voidline_connection_shortcut", connectionShortcutHandled)
         outState.putString("voidline_permission_dialog", permissionCoordinator.outstandingDialog())
+        outState.putString(PENDING_LAUNCH_TARGET, pendingLaunchTarget)
         super.onSaveInstanceState(outState)
     }
 
@@ -428,12 +443,41 @@ class MainActivity : FlutterFragmentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         restoreRecentsVisibility()
-        handleIncomingIntent(intent)
+        handleIncomingIntent(intent, restoring = false)
     }
 
-    private fun handleIncomingIntent(intent: Intent?) {
+    private fun handleIncomingIntent(
+        intent: Intent?,
+        restoring: Boolean,
+    ) {
+        if (intent == null) return
         handleZeroTrustCallbackIntent(intent)
-        handleShortcutIntent(intent)
+        AndroidShortcutController.dispatch(
+            intent.action,
+            intent.flags,
+            restoring,
+            openProfiles = {
+                intent.action = null
+                if (launchTargetReady) {
+                    engineMethodChannel?.invokeMethod("openAccounts", null)
+                } else {
+                    pendingLaunchTarget = "profiles"
+                }
+            },
+        ) { action ->
+            intent.action = null
+            connectionShortcutHandled = true
+            if (launchTargetReady) engineMethodChannel?.invokeMethod("connectionShortcutHandled", null)
+            // Leave the UI open for manual control if the system denies a start.
+            try {
+                ContextCompat.startForegroundService(
+                    this,
+                    Intent(this, VoidlineVpnService::class.java).setAction(action),
+                )
+            } catch (_: RuntimeException) {
+                // The explicit action must still suppress startup auto-connect.
+            }
+        }
     }
 
     private fun handleZeroTrustCallbackIntent(intent: Intent?) {
@@ -442,30 +486,6 @@ class MainActivity : FlutterFragmentActivity() {
         // Never retain the Access assertion on the Activity's launch Intent.
         intent.data = null
         zeroTrustCallbackSession.accept(callback.toString())
-    }
-
-    private fun handleShortcutIntent(intent: Intent?) {
-        when (intent?.action) {
-            ACTION_SHORTCUT_CONNECT -> {
-                ContextCompat.startForegroundService(
-                    this,
-                    Intent(this, VoidlineVpnService::class.java)
-                        .setAction(VoidlineVpnService.ACTION_CONNECT_LAST),
-                )
-            }
-
-            ACTION_SHORTCUT_DISCONNECT -> {
-                ContextCompat.startForegroundService(
-                    this,
-                    Intent(this, VoidlineVpnService::class.java)
-                        .setAction(VoidlineVpnService.ACTION_DISCONNECT),
-                )
-            }
-
-            ACTION_SHORTCUT_PROFILES -> {
-                pendingLaunchTarget = "profiles"
-            }
-        }
     }
 
     private fun ensureEngineComponents() {
@@ -594,10 +614,7 @@ class MainActivity : FlutterFragmentActivity() {
         }
         AndroidShortcutController.sync(this)
         controlClient.updateLocale(catalogId)
-        android.service.quicksettings.TileService.requestListeningState(
-            this,
-            ComponentName(this, VoidlineTileService::class.java),
-        )
+        VoidlineTileService.requestRefresh(this)
         result.success(null)
     }
 
@@ -644,7 +661,7 @@ class MainActivity : FlutterFragmentActivity() {
             null,
         )
         pendingWarpSecretResult = null
-        pendingWarpSecretProfileId = null
+        pendingWarpSecretExport = null
         cancelPendingUpdateOperation()
         AndroidUpdateInstaller.terminalListener = null
         engineMethodChannel = null
@@ -927,10 +944,10 @@ class MainActivity : FlutterFragmentActivity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode != CREATE_DIAGNOSTICS_REQUEST) return
         val result = pendingDiagnosticsResult ?: return
-        val payload = pendingDiagnosticsPayload
-        pendingDiagnosticsResult = null
+        val payload = pendingDiagnosticsPayload ?: return
         pendingDiagnosticsPayload = null
-        if (payload == null || !methodHandler.matchesExportCapture(payload)) {
+        if (!methodHandler.matchesExportCapture(payload)) {
+            pendingDiagnosticsResult = null
             result.error(
                 "DIAGNOSTICS_SESSION_MISMATCH",
                 "The diagnostic data selected for export is no longer available.",
@@ -939,11 +956,13 @@ class MainActivity : FlutterFragmentActivity() {
             return
         }
         if (resultCode != Activity.RESULT_OK) {
+            pendingDiagnosticsResult = null
             result.success(null)
             return
         }
         val destination = data?.data
         if (destination == null) {
+            pendingDiagnosticsResult = null
             result.error(
                 "DIAGNOSTICS_DESTINATION_FAILED",
                 "The Android document provider returned no destination.",
@@ -951,8 +970,9 @@ class MainActivity : FlutterFragmentActivity() {
             )
             return
         }
-        val mainHandler = android.os.Handler(mainLooper)
+        // Keep ownership through the write so onDestroy can cancel the reply.
         identityExecutor.execute {
+            var failure: String? = null
             try {
                 check(methodHandler.matchesExportCapture(payload)) { "The diagnostic capture was invalidated." }
                 AndroidMaintenance.writeDiagnostics(
@@ -963,13 +983,19 @@ class MainActivity : FlutterFragmentActivity() {
                     payload.connectionTimeline,
                     payload.logSnapshot,
                 )
-                runOnUiThread { result.success(destination.toString()) }
             } catch (error: Exception) {
-                runOnUiThread {
+                failure = error.javaClass.simpleName
+            }
+            runOnUiThread {
+                if (pendingDiagnosticsResult !== result) return@runOnUiThread
+                pendingDiagnosticsResult = null
+                if (failure == null) {
+                    result.success(destination.toString())
+                } else {
                     result.error(
                         "DIAGNOSTICS_EXPORT_FAILED",
                         "Android could not write the diagnostic bundle.",
-                        error.javaClass.simpleName,
+                        failure,
                     )
                 }
             }
@@ -983,7 +1009,7 @@ class MainActivity : FlutterFragmentActivity() {
         if (pendingDiagnosticsResult != null) {
             result.error(
                 "DIAGNOSTICS_IN_PROGRESS",
-                "Another diagnostic export is already waiting for a destination.",
+                "Another diagnostic export is in progress.",
                 null,
             )
             return
@@ -1010,25 +1036,25 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     private fun selectWarpSecretDestination(
-        profileId: String,
+        export: AndroidEngineMethodHandler.WarpSecretExport,
         result: MethodChannel.Result,
     ) {
         if (pendingWarpSecretResult != null) {
             result.error(
                 "SENSITIVE_OUTPUT_IN_PROGRESS",
-                "Another WARP Secret export is already waiting for a destination.",
+                "Another WARP Secret export is in progress.",
                 null,
             )
             return
         }
         pendingWarpSecretResult = result
-        pendingWarpSecretProfileId = profileId
+        pendingWarpSecretExport = export
         try {
             // The name upstream voidline reads by default.
             warpSecretDestinationLauncher.launch("config.json")
         } catch (error: Exception) {
             pendingWarpSecretResult = null
-            pendingWarpSecretProfileId = null
+            pendingWarpSecretExport = null
             result.error(
                 "SENSITIVE_OUTPUT_FAILED",
                 "No Android document provider is available.",
@@ -1039,42 +1065,45 @@ class MainActivity : FlutterFragmentActivity() {
 
     private fun finishWarpSecretExport(destination: android.net.Uri?) {
         val result = pendingWarpSecretResult ?: return
-        val profileId = pendingWarpSecretProfileId
-        pendingWarpSecretResult = null
-        pendingWarpSecretProfileId = null
+        val export = pendingWarpSecretExport ?: return
+        pendingWarpSecretExport = null
         if (destination == null) {
+            pendingWarpSecretResult = null
             result.success(null)
             return
         }
-        if (profileId == null) {
-            result.error("SENSITIVE_OUTPUT_FAILED", "The Profile identity is unavailable.", null)
-            return
-        }
-        val mainHandler = android.os.Handler(mainLooper)
         identityExecutor.execute {
             var document: ByteArray? = null
+            var failure: String? = null
             try {
                 // The upstream voidline config.json of the account: converted from its
                 // decrypted identity only now, so no secret waits in memory while
                 // the destination picker is open.
-                document = methodHandler.exportUpstreamDocument(profileId)
+                document = methodHandler.exportUpstreamDocument(export)
                 checkNotNull(contentResolver.openOutputStream(destination, "wt")) {
                     "The document provider returned no output stream"
                 }.use { output ->
+                    check(methodHandler.matchesExportCapture(export))
                     output.write(document)
                     output.flush()
                 }
-                runOnUiThread { result.success(destination.toString()) }
             } catch (error: Exception) {
-                runOnUiThread {
+                failure = error.javaClass.simpleName
+            } finally {
+                document?.fill(0)
+            }
+            runOnUiThread {
+                if (pendingWarpSecretResult !== result) return@runOnUiThread
+                pendingWarpSecretResult = null
+                if (failure == null) {
+                    result.success(destination.toString())
+                } else {
                     result.error(
                         "SENSITIVE_OUTPUT_FAILED",
                         "Android could not save the config.json file.",
-                        error.javaClass.simpleName,
+                        failure,
                     )
                 }
-            } finally {
-                document?.fill(0)
             }
         }
     }

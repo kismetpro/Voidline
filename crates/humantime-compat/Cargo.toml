@@ -1,0 +1,13 @@
+[package]
+name = "humantime"
+version = "2.4.0+voidline.1"
+description = "Jiff adapter for the time APIs used by Arti and console-subscriber"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+jiff.workspace = true
+
+[lints]
+workspace = true

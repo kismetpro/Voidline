@@ -18,6 +18,33 @@ internal object VpnReconfigure {
 
     fun canonicalMode(tunnelEnabled: Boolean): String = if (tunnelEnabled) "vpn" else "socks5"
 
+    class StartFrontend(
+        val vpn: AndroidVpnProfile?,
+    ) {
+        val tunnelEnabled = vpn != null
+        val mode = canonicalMode(tunnelEnabled)
+    }
+
+    // Preparing VPN can affect another app. Validate the saved profile
+    // before calling Android or retaining a service for a Quick Settings tap.
+    fun parseForStart(
+        profileJson: String,
+        beforeSavedStart: ((Boolean) -> Boolean)? = null,
+    ): StartFrontend? {
+        val source = JSONObject(profileJson)
+        val vpn =
+            if (tunnelFrontendEnabled(source)) {
+                AndroidVpnProfile.parse(profileJson)
+            } else {
+                val mode = source.optString("mode")
+                require(mode.isEmpty() || mode in setOf("vpn", "socks5", "httpProxy"))
+                null
+            }
+        val frontend = StartFrontend(vpn)
+        if (beforeSavedStart != null && !beforeSavedStart(frontend.tunnelEnabled)) return null
+        return frontend
+    }
+
     fun canonicalizeProfileArguments(profile: Map<*, *>): Map<Any?, Any?> {
         val frontends = profile["frontends"] as? Map<*, *>
         val legacyMode = profile["mode"] as? String

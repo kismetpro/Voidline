@@ -13,12 +13,10 @@ import 'package:voidline/core/diagnostics_strings.dart';
 import 'package:voidline/core/l10n/catalogs.dart';
 import 'package:voidline/models/app_models.dart';
 import 'package:voidline/models/diagnostics_models.dart';
-import 'package:voidline/screens/about_screen.dart';
 import 'package:voidline/screens/advanced_settings_screen.dart';
 import 'package:voidline/screens/diagnostics_screen.dart';
 import 'package:voidline/screens/geo_direct_settings_screen.dart';
 import 'package:voidline/screens/home_screen.dart';
-import 'package:voidline/screens/onboarding_screen.dart';
 import 'package:voidline/screens/per_app_proxy_screen.dart';
 import 'package:voidline/screens/profiles_screen.dart';
 import 'package:voidline/screens/proxy_screen.dart';
@@ -37,6 +35,8 @@ import 'package:voidline/widgets/controller_selector.dart';
 import 'package:voidline/widgets/home/home_settings_button.dart';
 import 'package:voidline/widgets/profile_identity_dialog.dart';
 import 'package:voidline/widgets/voidline_logo.dart';
+
+import 'settings_navigation.dart';
 
 class FakeEngineClient
     implements
@@ -828,25 +828,6 @@ class EventEngineClient extends FakeEngineClient {
       }
     }
   }
-}
-
-Future<void> advanceToOnboardingIdentity(WidgetTester tester) async {
-  var continueButton = find.widgetWithText(FilledButton, 'Continue');
-  await tester.ensureVisible(continueButton);
-  await tester.tap(continueButton);
-  await tester.pumpAndSettle();
-  continueButton = find.widgetWithText(FilledButton, 'Continue');
-  await tester.ensureVisible(continueButton);
-  await tester.tap(continueButton);
-  await tester.pumpAndSettle();
-  final terms = find.byType(CheckboxListTile);
-  await tester.ensureVisible(terms);
-  await tester.tap(terms);
-  await tester.pumpAndSettle();
-  continueButton = find.widgetWithText(FilledButton, 'Continue');
-  await tester.ensureVisible(continueButton);
-  await tester.tap(continueButton);
-  await tester.pumpAndSettle();
 }
 
 void main() {
@@ -3139,361 +3120,6 @@ void main() {
     controller.dispose();
   });
 
-  testWidgets('onboarding provisions an identity before opening the shell', (
-    tester,
-  ) async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    final engine = FakeEngineClient();
-    await tester.pumpWidget(VoidlineBootstrap(engine: engine));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Welcome to Voidline'), findsOneWidget);
-
-    await tester.tap(find.text('Continue'));
-    await tester.pumpAndSettle();
-    expect(find.text('System permissions'), findsWidgets);
-
-    await tester.tap(find.text('Continue'));
-    await tester.pumpAndSettle();
-    expect(find.text('Cloudflare terms'), findsOneWidget);
-
-    await tester.ensureVisible(find.byType(CheckboxListTile));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byType(CheckboxListTile));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Continue'));
-    await tester.tap(find.text('Continue'));
-    await tester.pumpAndSettle();
-    expect(find.text('Set up WARP account'), findsOneWidget);
-
-    await tester.ensureVisible(
-      find.widgetWithText(FilledButton, 'Finish setup'),
-    );
-    await tester.tap(find.text('Finish setup'));
-    await tester.pumpAndSettle();
-
-    expect(engine.provisioned, isTrue);
-    expect(find.text('Home'), findsWidgets);
-    expect(find.text('Default'), findsNothing);
-    expect(find.byKey(const ValueKey('home-settings')), findsOneWidget);
-  });
-
-  testWidgets('typing a WARP license key enables Finish setup', (tester) async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    await tester.pumpWidget(VoidlineBootstrap(engine: FakeEngineClient()));
-    await tester.pumpAndSettle();
-
-    await advanceToOnboardingIdentity(tester);
-
-    await tester.tap(find.text('Use a WARP License Key'));
-    await tester.pumpAndSettle();
-
-    FilledButton finishButton() {
-      return tester.widget<FilledButton>(
-        find.widgetWithText(FilledButton, 'Finish setup'),
-      );
-    }
-
-    expect(finishButton().onPressed, isNull);
-
-    await tester.enterText(find.byType(TextField), 'test-license-key');
-    await tester.pump();
-
-    expect(finishButton().onPressed, isNotNull);
-  });
-
-  testWidgets('onboarding accepts a manual Zero Trust callback', (
-    tester,
-  ) async {
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(1280, 1000);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    addTearDown(tester.view.resetPhysicalSize);
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    final engine = FakeEngineClient();
-    await tester.pumpWidget(VoidlineBootstrap(engine: engine));
-    await tester.pumpAndSettle();
-    await advanceToOnboardingIdentity(tester);
-
-    await tester.tap(find.text('Cloudflare Zero Trust'));
-    await tester.pumpAndSettle();
-    expect(find.text('Experimental'), findsOneWidget);
-
-    const callback =
-        'com.cloudflare.warp://example-team.cloudflareaccess.com/auth?token=onboarding-test';
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Organization team name'),
-      'Example-Team',
-    );
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Login return link'),
-      callback,
-    );
-    await tester.pump();
-
-    expect(engine.zeroTrustCancelCount, greaterThan(0));
-    final finish = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'Finish setup'),
-    );
-    expect(finish.onPressed, isNotNull);
-    await tester.tap(find.text('Finish setup'));
-    await tester.pumpAndSettle();
-
-    expect(engine.lastProvisioningMethod, IdentityProvisioningMethod.zeroTrust);
-    expect(engine.lastZeroTrustTeam, 'example-team');
-    expect(engine.lastZeroTrustCallback, callback);
-    expect(find.text('Home'), findsWidgets);
-    expect(find.text('Login return link'), findsNothing);
-    final preferences = await SharedPreferences.getInstance();
-    expect(preferences.getBool('onboarding_complete'), isTrue);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('invalid onboarding Zero Trust callback cannot be submitted', (
-    tester,
-  ) async {
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(1280, 1000);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    addTearDown(tester.view.resetPhysicalSize);
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    final engine = FakeEngineClient();
-    await tester.pumpWidget(VoidlineBootstrap(engine: engine));
-    await tester.pumpAndSettle();
-    await advanceToOnboardingIdentity(tester);
-    await tester.tap(find.text('Cloudflare Zero Trust'));
-    await tester.pumpAndSettle();
-
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Organization team name'),
-      'example-team',
-    );
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Login return link'),
-      'https://example-team.cloudflareaccess.com/auth?token=x',
-    );
-    await tester.pump();
-
-    expect(
-      find.text(
-        'This link does not match this organization login. Open the login page again and copy the complete link used to open WARP.',
-      ),
-      findsOneWidget,
-    );
-    final finish = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'Finish setup'),
-    );
-    expect(finish.onPressed, isNull);
-    expect(engine.zeroTrustCancelCount, 0);
-    expect(engine.lastProvisioningMethod, isNull);
-    expect(engine.lastZeroTrustCallback, isNull);
-  });
-
-  testWidgets('failed onboarding clears the one-time Zero Trust callback', (
-    tester,
-  ) async {
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(1280, 1000);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    addTearDown(tester.view.resetPhysicalSize);
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    final engine = FakeEngineClient()..failProfileIdentityCreation = true;
-    final controller = AppController(engine);
-    await controller.initialize();
-    addTearDown(controller.dispose);
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: VoidlineTheme.light(),
-        home: OnboardingScreen(controller: controller),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await advanceToOnboardingIdentity(tester);
-    await tester.tap(find.text('Cloudflare Zero Trust'));
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Organization team name'),
-      'Example-Team',
-    );
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Login return link'),
-      'com.cloudflare.warp://example-team.cloudflareaccess.com/auth?token=one-time',
-    );
-    await tester.pump();
-
-    await tester.tap(find.text('Finish setup'));
-    await tester.pumpAndSettle();
-
-    expect(controller.onboardingComplete, isFalse);
-    expect(
-      find.text(AppStrings(LocalePreference.english).get('operation_failed')),
-      findsOneWidget,
-    );
-    expect(find.text('Registration failed.'), findsNothing);
-    expect(
-      tester
-          .widget<TextField>(
-            find.widgetWithText(TextField, 'Organization team name'),
-          )
-          .controller
-          ?.text,
-      'example-team',
-    );
-    expect(
-      tester
-          .widget<TextField>(
-            find.widgetWithText(TextField, 'Login return link'),
-          )
-          .controller
-          ?.text,
-      isEmpty,
-    );
-    expect(engine.zeroTrustCancelCount, greaterThan(0));
-    expect(
-      tester
-          .widget<TextButton>(
-            find.widgetWithText(
-              TextButton,
-              controller.strings.get('onboarding_retry_registration'),
-            ),
-          )
-          .onPressed,
-      isNull,
-    );
-  });
-
-  testWidgets('onboarding consumes an automatic Zero Trust callback', (
-    tester,
-  ) async {
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(1280, 1000);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    addTearDown(tester.view.resetPhysicalSize);
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    final engine = FakeEngineClient();
-    final controller = AppController(engine);
-    await controller.initialize();
-    addTearDown(controller.dispose);
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: VoidlineTheme.light(),
-        home: OnboardingScreen(controller: controller),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await advanceToOnboardingIdentity(tester);
-    await tester.tap(find.text('Cloudflare Zero Trust'));
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Organization team name'),
-      'example-team',
-    );
-    await tester.pump();
-
-    const callback =
-        'com.cloudflare.warp://example-team.cloudflareaccess.com/auth?token=automatic-test';
-    engine.pendingZeroTrustCallback = callback;
-    controller.noteZeroTrustCallbackArrived();
-    await tester.pumpAndSettle();
-
-    expect(
-      find.text('Sign-in received. Continue to finish account setup.'),
-      findsOneWidget,
-    );
-    final callbackField = tester.widget<TextField>(
-      find.widgetWithText(TextField, 'Login return link'),
-    );
-    expect(engine.zeroTrustCancelCount, greaterThan(0));
-    expect(callbackField.controller?.text, callback);
-    await tester.tap(find.text('Finish setup'));
-    await tester.pumpAndSettle();
-    expect(engine.lastZeroTrustCallback, callback);
-    expect(controller.onboardingComplete, isTrue);
-  });
-
-  testWidgets('switching onboarding identity clears Zero Trust callback', (
-    tester,
-  ) async {
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(1280, 1000);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    addTearDown(tester.view.resetPhysicalSize);
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    final engine = FakeEngineClient();
-    await tester.pumpWidget(VoidlineBootstrap(engine: engine));
-    await tester.pumpAndSettle();
-    await advanceToOnboardingIdentity(tester);
-    await tester.tap(find.text('Cloudflare Zero Trust'));
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Organization team name'),
-      'example-team',
-    );
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Login return link'),
-      'com.cloudflare.warp://example-team.cloudflareaccess.com/auth?token=discard-me',
-    );
-    await tester.pump();
-
-    final cancellationsBeforeSwitch = engine.zeroTrustCancelCount;
-    await tester.tap(find.text('Create a free WARP account'));
-    await tester.pumpAndSettle();
-    expect(engine.zeroTrustCancelCount, greaterThan(cancellationsBeforeSwitch));
-    expect(find.text('Login return link'), findsNothing);
-
-    await tester.tap(find.text('Cloudflare Zero Trust'));
-    await tester.pumpAndSettle();
-    final callbackField = tester.widget<TextField>(
-      find.widgetWithText(TextField, 'Login return link'),
-    );
-    expect(callbackField.controller?.text, isEmpty);
-    expect(
-      tester
-          .widget<FilledButton>(
-            find.widgetWithText(FilledButton, 'Finish setup'),
-          )
-          .onPressed,
-      isNull,
-    );
-  });
-
-  testWidgets(
-    'Zero Trust onboarding remains usable on a narrow large-text UI',
-    (tester) async {
-      tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(360, 800);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      addTearDown(tester.view.resetPhysicalSize);
-      SharedPreferences.setMockInitialValues(<String, Object>{});
-      final controller = AppController(FakeEngineClient());
-      await controller.initialize();
-      addTearDown(controller.dispose);
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: VoidlineTheme.light(),
-          builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(
-              context,
-            ).copyWith(textScaler: const TextScaler.linear(1.4)),
-            child: child!,
-          ),
-          home: OnboardingScreen(controller: controller),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await advanceToOnboardingIdentity(tester);
-      final zeroTrustChoice = find.text('Cloudflare Zero Trust');
-      await tester.ensureVisible(zeroTrustChoice);
-      await tester.tap(zeroTrustChoice);
-      await tester.pumpAndSettle();
-
-      expect(find.text('Experimental'), findsOneWidget);
-      expect(find.text('Organization team name'), findsOneWidget);
-      expect(find.text('Login return link'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    },
-  );
-
   test('connect maps generic failures off the preparing phase', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{
       'onboarding_complete': true,
@@ -3563,7 +3189,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Connect'), findsOneWidget);
         expect(find.text('Connection error'), findsNothing);
-        expect(find.byType(OnboardingScreen), findsNothing);
+        expect(find.byType(ShellScreen), findsOneWidget);
         expect(engine.calls.where((call) => call == 'connect'), hasLength(1));
         final preferences = await SharedPreferences.getInstance();
         expect(preferences.getBool('onboarding_complete'), isTrue);
@@ -3834,6 +3460,8 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('home-settings')));
       await tester.pumpAndSettle();
 
+      expect(find.byType(SwitchListTile), findsNothing);
+      await _openSettingsRowByKey(tester, 'settings-category-appearance');
       final themePicker = find.byWidgetPredicate(
         (widget) => widget is VoidlineDropdown<ThemePreference>,
       );
@@ -3845,18 +3473,20 @@ void main() {
         tester.getSemantics(themePicker).rect.height,
         greaterThanOrEqualTo(48),
       );
-      // Application rows sit directly under the group label.
-      expect(find.text('System integration'), findsNothing);
-      expect(find.text('Updates'), findsOneWidget);
-      expect(find.text('Start Voidline when you sign in'), findsOneWidget);
-      expect(find.text('Check for updates'), findsOneWidget);
-      for (final row in [
-        'Add Quick Settings Tile',
-        'Open Always-on VPN settings',
-        'Per-app proxy',
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      for (final (category, label) in [
+        ('application', 'Start Voidline when you sign in'),
+        ('application', 'Add Quick Settings Tile'),
+        ('updates', 'Check for updates'),
+        ('protection', 'Open Always-on VPN settings'),
       ]) {
-        expect(find.widgetWithText(LinkRow, row), findsOneWidget, reason: row);
+        await _openSettingsRowByKey(tester, 'settings-category-$category');
+        expect(find.text(label), findsOneWidget);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
       }
+      expect(find.widgetWithText(LinkRow, 'Per-app proxy'), findsOneWidget);
       expect(find.text('All apps use the VPN'), findsOneWidget);
     } finally {
       debugDefaultTargetPlatformOverride = null;
@@ -3982,7 +3612,10 @@ void main() {
 
         Widget app() => MaterialApp(
           theme: VoidlineTheme.light(),
-          home: SettingsScreen(controller: controller),
+          home: SettingsScreen(
+            controller: controller,
+            category: SettingsCategory.updates,
+          ),
         );
 
         await tester.pumpWidget(app());
@@ -4029,7 +3662,10 @@ void main() {
                 ),
                 child: child!,
               ),
-              home: SettingsScreen(controller: controller),
+              home: SettingsScreen(
+                controller: controller,
+                category: SettingsCategory.updates,
+              ),
             ),
           );
           await tester.ensureVisible(find.text('Restart and update'));
@@ -4209,7 +3845,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('clearing all data from About returns to onboarding', (
+  testWidgets('clearing all data returns to Home without a new registration', (
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;
@@ -4225,12 +3861,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('home-settings')));
     await tester.pumpAndSettle();
-    // Clearing all data is an application action, kept in About.
-    final about = find.byKey(const ValueKey('settings-about'));
-    await tester.ensureVisible(about);
-    await tester.pumpAndSettle();
-    await tester.tap(about);
-    await tester.pumpAndSettle();
+    await _openSettingsRowByKey(tester, 'settings-category-application');
 
     final clearButton = find.widgetWithText(OutlinedButton, 'Clear all data');
     await tester.ensureVisible(clearButton);
@@ -4240,12 +3871,13 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Clear all data'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(AboutScreen), findsNothing);
-    expect(find.byType(OnboardingScreen), findsOneWidget);
+    expect(find.byType(ClearDataPanel), findsNothing);
+    expect(find.byKey(const ValueKey('home-settings')), findsOneWidget);
+    expect(find.byType(ShellScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('failed data clearing stays on About and shows the error', (
+  testWidgets('failed data clearing stays on General and shows the error', (
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;
@@ -4263,12 +3895,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('home-settings')));
     await tester.pumpAndSettle();
-    // Clearing all data is an application action, kept in About.
-    final about = find.byKey(const ValueKey('settings-about'));
-    await tester.ensureVisible(about);
-    await tester.pumpAndSettle();
-    await tester.tap(about);
-    await tester.pumpAndSettle();
+    await _openSettingsRowByKey(tester, 'settings-category-application');
 
     final clearButton = find.widgetWithText(OutlinedButton, 'Clear all data');
     await tester.ensureVisible(clearButton);
@@ -4278,7 +3905,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Clear all data'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(AboutScreen), findsOneWidget);
+    expect(find.byType(ClearDataPanel), findsOneWidget);
     expect(
       find.descendant(
         of: find.byType(ClearDataPanel),
@@ -4289,7 +3916,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('clear failed'), findsNothing);
-    expect(find.byType(OnboardingScreen), findsNothing);
+    expect(find.byType(ShellScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -5099,8 +4726,10 @@ void main() {
       expect(controller.activeProfile.proxy.systemProxy, isFalse);
       expect(controller.activeProfile.autoConnect, isFalse);
 
+      await openCategory(tester, 'application');
       await toggle('Connect the current account automatically on start');
       expect(controller.activeProfile.autoConnect, isTrue);
+      await backToCategories(tester);
 
       await _openSettingsRowByKey(tester, 'settings-proxy');
       expect(find.text('Device traffic'), findsOneWidget);

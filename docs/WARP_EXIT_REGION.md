@@ -66,9 +66,9 @@ yield the same country. Pick a specific country to require a match.
 
 ### Keep Tor ready for WARP regions
 
-**Settings → Keep Tor ready for WARP regions** is on by default. Once setup
-is complete and the selected account is ready, opening Voidline starts Tor
-through a dedicated WARP connection in the background. This connection has
+**Settings → Keep Tor ready for WARP regions** is off by default. When enabled,
+once setup is complete and the selected account is ready, opening Voidline
+starts Tor through a dedicated WARP connection in the background. This connection has
 no VPN interface or local proxy listeners. Disconnecting the VPN leaves it
 running while the app is alive. It continues to use data and battery.
 
@@ -287,7 +287,7 @@ WARP 出口地区仍然连接 Cloudflare WARP，只改变出口所在的国家�
 
 ### 后台运行 Tor，加快 WARP 选区
 
-**设置 → 后台运行 Tor，加快 WARP 选区**默认开启。完成首次设置且当前账号可用后，打开应用就会通过独立的 WARP 连接在后台启动 Tor。
+**设置 → 后台运行 Tor，加快 WARP 选区**默认关闭。开启后，完成首次设置且当前账号可用时，打开应用就会通过独立的 WARP 连接在后台启动 Tor。
 这条连接不创建 VPN 接口，也不开放本地代理端口。断开 VPN 后，只要应用仍在运行，Tor 就会继续待命，并额外消耗流量和电量。
 
 Smart 和手动指定的 Tor 辅助节点共用同一个客户端。如果 Tor 仍在启动，选区请求会等待它完成。

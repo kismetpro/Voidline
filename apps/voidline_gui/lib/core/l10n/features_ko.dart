@@ -3,7 +3,7 @@
 const Map<String, String> kUiWorkflowKo = <String, String>{
   'preview_banner': '화면 미리보기 · 모의 데이터 · VPN 실행 안 함',
   'preview_reset': '미리보기 초기화',
-  'preview_restart_onboarding': '초기 설정 다시 시작',
+  'preview_first_launch': '첫 실행 시뮬레이션',
   'home_local_proxies': '로컬 프록시',
   'home_manage_proxies': '프록시 관리',
   'home_exit_ip': '출구 IP:',

@@ -590,6 +590,7 @@ Section: net
 Priority: optional
 Depends: libc6 (>= 2.35), libstdc++6 (>= 12), libgtk-3-0, libsecret-1-0, libgl1, libgles2, systemd, policykit-1 | polkitd, policykit-1 | pkexec, nftables, iproute2, python3, desktop-file-utils
 Recommends: gnome-keyring
+Suggests: libwebkit2gtk-4.1-0
 Description: Desktop client compatible with Cloudflare WARP
  Privilege-separated desktop client with a system service.
 """,
@@ -748,6 +749,7 @@ License: MIT
 URL: https://github.com/kismetpro/Voidline
 BuildArch: {rpm_arch}
 Requires: gtk3, libsecret, mesa-libGL, systemd, polkit, nftables, iproute, python3, desktop-file-utils
+Suggests: webkit2gtk4.1
 %description
 Privilege-separated desktop client with a system service.
 %prep

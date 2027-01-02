@@ -3,7 +3,7 @@
 const Map<String, String> kUiWorkflowEs = <String, String>{
   'preview_banner': 'Vista previa · datos simulados · sin VPN',
   'preview_reset': 'Restablecer vista previa',
-  'preview_restart_onboarding': 'Reiniciar configuración inicial',
+  'preview_first_launch': 'Simular primer inicio',
   'home_local_proxies': 'Proxies locales',
   'home_manage_proxies': 'Administrar proxies',
   'home_exit_ip': 'IP de salida:',

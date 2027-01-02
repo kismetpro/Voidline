@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/app_strings.dart';
 import '../models/app_models.dart';
+import '../models/onboarding_models.dart';
 import '../state/app_controller.dart';
 import '../state/exit_choice.dart';
 import '../ui/components.dart';
@@ -18,7 +19,6 @@ import '../widgets/home/home_hero.dart';
 import '../widgets/home/home_phone.dart';
 import '../widgets/home/home_traffic.dart';
 import '../widgets/home_desktop_controls.dart';
-import '../widgets/setup_handoff.dart';
 import 'diagnostics_screen.dart';
 
 export '../widgets/home/home_details.dart' show killSwitchStatusKey;
@@ -68,40 +68,38 @@ class HomeScreen extends StatelessWidget {
       return PageFrame(
         title: strings.get('home'),
         titleWidget: HomePhoneHeader(controller: controller),
-        child: SetupEntranceTransition(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              const SizedBox(height: VoidlineSpace.xxs),
-              notice,
-              Panel(
-                key: const ValueKey('home-phone-hero'),
-                padding: const EdgeInsets.fromLTRB(16, 24, 16, 18),
-                radius: 36,
-                gradient: RadialGradient(
-                  center: const Alignment(0, -.36),
-                  radius: .86,
-                  colors: [
-                    Theme.of(context).colorScheme.primaryContainer,
-                    Theme.of(context).colorScheme.surfaceContainerLow,
-                  ],
-                ),
-                child: HomeConnectionHero(
-                  controller: controller,
-                  strings: strings,
-                  compact: true,
-                  banner: errorSlot,
-                ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            const SizedBox(height: VoidlineSpace.xxs),
+            notice,
+            Panel(
+              key: const ValueKey('home-phone-hero'),
+              padding: const EdgeInsets.fromLTRB(16, 24, 16, 18),
+              radius: 36,
+              gradient: RadialGradient(
+                center: const Alignment(0, -.36),
+                radius: .86,
+                colors: [
+                  Theme.of(context).colorScheme.primaryContainer,
+                  Theme.of(context).colorScheme.surfaceContainerLow,
+                ],
               ),
-              SizedBox(height: VoidlineSpace.s + expansion * VoidlineSpace.xs),
-              HomeTrafficCard(
+              child: HomeConnectionHero(
                 controller: controller,
+                strings: strings,
                 compact: true,
-                chartHeight: 64 + expansion * 24,
+                banner: errorSlot,
               ),
-              const SizedBox(height: VoidlineSpace.m),
-            ],
-          ),
+            ),
+            SizedBox(height: VoidlineSpace.s + expansion * VoidlineSpace.xs),
+            HomeTrafficCard(
+              controller: controller,
+              compact: true,
+              chartHeight: 64 + expansion * 24,
+            ),
+            const SizedBox(height: VoidlineSpace.m),
+          ],
         ),
       );
     }
@@ -119,12 +117,10 @@ class HomeScreen extends StatelessWidget {
             ? 1360
             : PageFrame.maxContentWidth,
         fillViewport: true,
-        child: SetupEntranceTransition(
-          child: _DesktopHome(
-            controller: controller,
-            strings: strings,
-            header: [notice, errorSlot],
-          ),
+        child: _DesktopHome(
+          controller: controller,
+          strings: strings,
+          header: [notice, errorSlot],
         ),
       ),
     );
@@ -426,7 +422,13 @@ class _ErrorSlot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ControllerSelector<
-      ({String? error, bool failed, ({bool region, bool chain}) exit})
+      ({
+        String? error,
+        bool failed,
+        ({bool region, bool chain}) exit,
+        OnboardingPhase? setup,
+        bool busy,
+      })
     >(
       controller: controller,
       active: (controller) => controller.section == AppSection.home,
@@ -434,8 +436,45 @@ class _ErrorSlot extends StatelessWidget {
         error: controller.lastError,
         failed: controller.snapshot.phase == ConnectionPhase.error,
         exit: _exitFailure(controller),
+        setup: controller.showAccountSetup ? controller.onboardingPhase : null,
+        busy: controller.showAccountSetup && controller.busy,
       ),
       builder: (context, view) {
+        if (view.setup case final phase?) {
+          final pending =
+              view.busy ||
+              phase == OnboardingPhase.submitting ||
+              (phase == OnboardingPhase.reconciling && view.error == null);
+          final uncertain = phase == OnboardingPhase.interrupted;
+          return BannerSlot(
+            child: pending
+                ? Semantics(
+                    liveRegion: true,
+                    child: HintText(
+                      strings.get(
+                        phase == OnboardingPhase.reconciling
+                            ? 'onboarding_reconciling'
+                            : 'onboarding_submitting',
+                      ),
+                    ),
+                  )
+                : WarningBanner(
+                    title: strings.get('identity_title'),
+                    message: uncertain
+                        ? strings.get('onboarding_result_unknown')
+                        : view.error ?? strings.get('register_new'),
+                    action: TextButton(
+                      key: const ValueKey('home-setup-retry'),
+                      onPressed: () => controller.setupFreeAccount(retry: true),
+                      child: Text(
+                        strings.get(
+                          uncertain ? 'onboarding_retry_registration' : 'retry',
+                        ),
+                      ),
+                    ),
+                  ),
+          );
+        }
         final diagnose = view.failed && onOpenDiagnostics != null
             ? TextButton.icon(
                 key: const ValueKey('home-error-diagnostics'),

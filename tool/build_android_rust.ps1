@@ -22,7 +22,7 @@ if ($DisableWireGuard -and $CargoAction -ne "build") {
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $androidRoot = Join-Path $repoRoot "apps/voidline_gui/android"
 $jniRoot = Join-Path $androidRoot "app/src/main/jniLibs"
-$ndkVersion = "29.0.14206865"
+$ndkVersion = "30.0.16248370"
 $minimumApi = "26"
 
 if ($CargoAction -eq "clippy") {
@@ -36,7 +36,7 @@ if ($CargoAction -eq "clippy") {
 
 if ([string]::IsNullOrWhiteSpace($NdkRoot)) {
     # Hosted runners may predefine ANDROID_NDK_HOME to an arbitrary image
-    # default. The repository contract pins NDK 29, so prefer the pinned SDK
+    # default. The repository contract pins NDK 30, so prefer the pinned SDK
     # side-by-side installation whenever an SDK root is available.
     if (-not [string]::IsNullOrWhiteSpace($env:ANDROID_SDK_ROOT)) {
         $NdkRoot = Join-Path $env:ANDROID_SDK_ROOT "ndk/$ndkVersion"
@@ -87,7 +87,7 @@ if (-not [StringComparer]::Ordinal.Equals($ndkRevision, $ndkVersion)) {
 $env:ANDROID_NDK_HOME = $NdkRoot
 $env:ANDROID_NDK_ROOT = $NdkRoot
 $sdkRootFromNdk = Split-Path -Parent (Split-Path -Parent $NdkRoot)
-$androidCmakeBin = Join-Path $sdkRootFromNdk "cmake/3.22.1/bin"
+$androidCmakeBin = Join-Path $sdkRootFromNdk "cmake/4.4.5/bin"
 $isWindowsHost = $env:OS -eq "Windows_NT"
 $executableSuffix = if ($isWindowsHost) { ".exe" } else { "" }
 $commandSuffix = if ($isWindowsHost) { ".cmd" } else { "" }
@@ -95,12 +95,13 @@ $pathSeparator = [IO.Path]::PathSeparator
 $cmakeExecutable = Join-Path $androidCmakeBin "cmake$executableSuffix"
 $ninjaExecutable = Join-Path $androidCmakeBin "ninja$executableSuffix"
 if (-not (Test-Path -LiteralPath $cmakeExecutable)) {
-    throw "Pinned Android CMake 3.22.1 was not found at $androidCmakeBin"
+    throw "Pinned Android CMake 4.4.5 was not found at $androidCmakeBin"
 }
 if (-not (Test-Path -LiteralPath $ninjaExecutable)) {
     throw "Pinned Android Ninja was not found at $androidCmakeBin"
 }
 $env:PATH = "$androidCmakeBin$pathSeparator$env:PATH"
+$env:CMAKE = $cmakeExecutable
 $env:CMAKE_GENERATOR = "Ninja"
 $env:CMAKE_MAKE_PROGRAM = $ninjaExecutable
 # Cross-target debug artifacts are large and are never reused by the signed
@@ -117,7 +118,7 @@ $libclangDirectory =
 if ($isWindowsHost) {
     $toolchainBin
 } else {
-    # NDK r29 follows the upstream LLVM layout on Linux and ships libclang
+    # NDK r30 follows the upstream LLVM layout on Linux and ships libclang
     # directly under lib/. Older NDK images used lib64/, but accepting that
     # layout here would silently select an unpinned runner default again.
     Join-Path $NdkRoot "toolchains/llvm/prebuilt/$hostTag/lib"
@@ -201,6 +202,10 @@ try {
         # for 32-bit ARM, the armv7 architecture selection.
         Set-Item -Path "Env:$($target.CcEnvironment)" -Value $linker
         Set-Item -Path "Env:$($target.CxxEnvironment)" -Value $cxx
+        # Bindgen calls libclang directly, bypassing the NDK wrappers. NDK r30
+        # requires the same API-qualified triple even when parsing headers.
+        $clangTarget = $target.Linker -replace '-clang(\.cmd)?$', ''
+        Set-Item -Path "Env:BINDGEN_EXTRA_CLANG_ARGS_$($target.RustTarget)" -Value "--target=$clangTarget"
         $archiver = (Join-Path $toolchainBin "llvm-ar$executableSuffix").Replace("\", "/")
         Set-Item -Path "Env:$($target.ArEnvironment)" -Value $archiver
 

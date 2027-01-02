@@ -3,7 +3,7 @@
 const Map<String, String> kUiWorkflowPl = <String, String>{
   'preview_banner': 'Podgląd interfejsu · dane symulowane · bez VPN',
   'preview_reset': 'Resetuj podgląd',
-  'preview_restart_onboarding': 'Rozpocznij konfigurację od nowa',
+  'preview_first_launch': 'Symuluj pierwsze uruchomienie',
   'home_local_proxies': 'Lokalne proxy',
   'home_manage_proxies': 'Zarządzaj proxy',
   'home_exit_ip': 'IP wyjściowe:',

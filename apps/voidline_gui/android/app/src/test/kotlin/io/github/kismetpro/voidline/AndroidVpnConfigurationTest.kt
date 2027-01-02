@@ -4,6 +4,7 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -12,6 +13,30 @@ import java.net.Inet6Address
 import java.net.InetAddress
 
 class AndroidVpnConfigurationTest {
+    @Test
+    fun savedStartsValidateTheFrontendBeforePermissionOrServiceOwnership() {
+        val calls = mutableListOf<Boolean>()
+
+        fun start(
+            source: JSONObject,
+            allowed: Boolean = true,
+        ) = VpnReconfigure.parseForStart(source.toString()) { tunnel ->
+            calls.add(tunnel)
+            allowed
+        }
+
+        assertThrows(IllegalArgumentException::class.java) { start(jsonProfile().put("mtu", 100)) }
+        assertThrows(IllegalArgumentException::class.java) { start(jsonProfile().put("mode", "unknown")) }
+        assertTrue(calls.isEmpty())
+        val proxy = jsonProfile().put("frontends", JSONObject().put("tunnel", false))
+        assertEquals("socks5", start(proxy)?.mode)
+        assertNull(start(jsonProfile(), allowed = false))
+        val accepted = requireNotNull(start(jsonProfile()))
+        assertEquals("vpn", accepted.mode)
+        assertEquals(1280, requireNotNull(accepted.vpn).mtu)
+        assertEquals(listOf(false, true, true), calls)
+    }
+
     @Test
     fun privateRoutesKeepLanInsideVpnUntilCleared() {
         val source = jsonProfile().put("allow_lan", true)

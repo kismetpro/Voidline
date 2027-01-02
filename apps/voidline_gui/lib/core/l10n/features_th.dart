@@ -3,7 +3,7 @@
 const Map<String, String> kUiWorkflowTh = <String, String>{
   'preview_banner': 'ตัวอย่างหน้าจอ · ข้อมูลจำลอง · ไม่เปิด VPN',
   'preview_reset': 'รีเซ็ตตัวอย่าง',
-  'preview_restart_onboarding': 'เริ่มการตั้งค่าครั้งแรกใหม่',
+  'preview_first_launch': 'จำลองการเปิดครั้งแรก',
   'home_local_proxies': 'พร็อกซีในเครื่อง',
   'home_manage_proxies': 'จัดการพร็อกซี',
   'home_exit_ip': 'IP ขาออก:',

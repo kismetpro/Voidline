@@ -31,7 +31,11 @@ import android.service.quicksettings.TileService
 class VoidlineTileService : TileService() {
     companion object {
         private const val CONTROL_TIMEOUT_MILLIS = 3_000L
-        private const val CLICK_DEBOUNCE_MILLIS = 1_000L
+
+        internal fun requestRefresh(context: Context): Boolean =
+            TileControlPolicy.trySystemUi {
+                TileService.requestListeningState(context, ComponentName(context, VoidlineTileService::class.java))
+            }
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -39,7 +43,7 @@ class VoidlineTileService : TileService() {
     private var activeReplyMessenger: Messenger? = null
     private var activeTimeout: Runnable? = null
     private var nextRequestId = 1
-    private var lastClickElapsed = 0L
+    private val requests = TileControlPolicy.Requests<ServiceConnection>()
 
     override fun onStartListening() {
         super.onStartListening()
@@ -51,11 +55,6 @@ class VoidlineTileService : TileService() {
 
     override fun onClick() {
         super.onClick()
-        val now = SystemClock.elapsedRealtime()
-        if (lastClickElapsed != 0L && now - lastClickElapsed < CLICK_DEBOUNCE_MILLIS) return
-        lastClickElapsed = now
-
-        render(QuickSettingsTileState.pending("working"))
         sendControl(VoidlineVpnService.MSG_TILE_TOGGLE, openAppOnFailure = true)
     }
 
@@ -68,7 +67,6 @@ class VoidlineTileService : TileService() {
         what: Int,
         openAppOnFailure: Boolean,
     ) {
-        cancelActiveRequest()
         val requestId = nextRequestId++
         val connection =
             object : ServiceConnection {
@@ -121,7 +119,11 @@ class VoidlineTileService : TileService() {
                     onControlFailure(this, openAppOnFailure)
                 }
             }
+        val isToggle = what == VoidlineVpnService.MSG_TILE_TOGGLE
+        if (!requests.begin(connection, isToggle, SystemClock.elapsedRealtime())) return
+        cancelActiveRequest()
         activeConnection = connection
+        if (isToggle) render(QuickSettingsTileState.pending("working"))
 
         val bound =
             runCatching {
@@ -161,8 +163,10 @@ class VoidlineTileService : TileService() {
                     QuickSettingsTileState.inactive("open_app")
                 },
             )
-            if (openAppOnFailure) openApp()
-            if (openAppOnFailure) requestAuthoritativeRefresh()
+            if (openAppOnFailure) {
+                TileControlPolicy.trySystemUi { openApp() }
+                requestAuthoritativeRefresh()
+            }
             return
         }
         render(
@@ -170,6 +174,7 @@ class VoidlineTileService : TileService() {
                 snapshot.getString(ServiceSnapshotState.WireKeys.PHASE),
                 snapshot.getBoolean(VoidlineVpnService.TILE_VPN_ACTIVE),
                 snapshot.getBoolean(VoidlineVpnService.TILE_VPN_PROTECTION_RETAINED),
+                cleanupPending = snapshot.getBoolean(ServiceSnapshotState.WireKeys.PENDING_CLEANUP),
             ),
         )
         if (openAppOnFailure) requestAuthoritativeRefresh()
@@ -183,7 +188,7 @@ class VoidlineTileService : TileService() {
         finishRequest(connection)
         if (openAppOnFailure) {
             render(QuickSettingsTileState.inactive("open_app"))
-            openApp()
+            TileControlPolicy.trySystemUi { openApp() }
             requestAuthoritativeRefresh()
         } else {
             render(cachedPresentation())
@@ -192,6 +197,7 @@ class VoidlineTileService : TileService() {
 
     private fun finishRequest(connection: ServiceConnection) {
         if (activeConnection !== connection) return
+        requests.finish(connection)
         activeTimeout?.let(mainHandler::removeCallbacks)
         activeTimeout = null
         val _ = runCatching { unbindService(connection) }
@@ -204,6 +210,10 @@ class VoidlineTileService : TileService() {
     }
 
     private fun render(presentation: QuickSettingsTileState.Presentation) {
+        TileControlPolicy.trySystemUi { updatePresentation(presentation) }
+    }
+
+    private fun updatePresentation(presentation: QuickSettingsTileState.Presentation) {
         qsTile?.apply {
             state =
                 when (presentation.state) {
@@ -248,11 +258,11 @@ class VoidlineTileService : TileService() {
 
     private fun cachedPresentation(): QuickSettingsTileState.Presentation =
         TileControlPolicy.recoveryPresentation {
-            AndroidPolicyStore.recovery(this).checkedRecoveryProfile(VoidlineVpnService.RECOVERY_PROFILE) != null
+            AndroidPolicyStore.recovery(this).checkedRecoveryProfile(VoidlineVpnService.RECOVERY_PROFILE)
         }
 
     private fun requestAuthoritativeRefresh() {
-        requestListeningState(this, ComponentName(this, VoidlineTileService::class.java))
+        requestRefresh(this)
     }
 
     @SuppressLint("StartActivityAndCollapseDeprecated")

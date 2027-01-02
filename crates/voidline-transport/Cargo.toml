@@ -14,7 +14,7 @@ wireguard = ["dep:boringtun", "dep:reqwest"]
 
 [dependencies]
 arti-client = { version = "=0.49.0", default-features = false, features = ["tokio", "rustls", "compression", "geoip", "static-sqlite", "experimental-api"] }
-boring-sys = "=4.22.0"
+boring-sys = "=4.23.0"
 futures.workspace = true
 tor-geoip = { version = "=0.49.0", default-features = false }
 tor-rtcompat = { version = "=0.49.0", default-features = false, features = ["tokio", "rustls"] }

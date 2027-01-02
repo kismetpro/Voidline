@@ -57,6 +57,14 @@ class PlatformShellBridge {
   }
 
   Future<Object?> _handleMethod(MethodCall call) async {
+    if (call.method == 'connectionShortcutHandled') {
+      _controller.noteConnectionShortcut();
+      return null;
+    }
+    if (call.method == 'openAccounts') {
+      _controller.openAccounts();
+      return null;
+    }
     if (call.method == 'openSettings') {
       _controller.requestSettingsNavigation();
       return null;
@@ -96,11 +104,17 @@ class PlatformShellBridge {
       return null;
     }
     if (call.method != 'trayCommand') return null;
-    switch (call.arguments) {
-      case 'toggle':
+    // A platform message can arrive after a newer engine event or settings
+    // save. Apply only the action the user saw in the native menu.
+    final command = call.arguments;
+    switch (command) {
+      case 'connect' || 'disconnect':
+        final disconnect = command == 'disconnect';
         if (_controller.initialized &&
-            _controller.nativeNetworkActionsAllowed) {
-          if (_controller.connectionActionDisconnects) {
+            _controller.nativeNetworkActionsAllowed &&
+            _controller.connectionActionEnabled &&
+            _controller.connectionActionDisconnects == disconnect) {
+          if (disconnect) {
             await _controller.disconnect();
           } else {
             await _controller.connectOrDisconnect();
@@ -108,10 +122,6 @@ class PlatformShellBridge {
         }
       case 'disconnectAndExit':
         try {
-          if (_controller.supportsTunnelHosting &&
-              _controller.activeTunnelHosts > 0) {
-            await _controller.tunnelHostCommand({'action': 'stop_all'});
-          }
           await _controller.disconnectForExit();
         } on EngineException catch (e) {
           if (e.code != 'MACOS_AGENT_RECOVERY_UNCONFIRMED') rethrow;
@@ -125,12 +135,16 @@ class PlatformShellBridge {
         return const <String, Object>{'cleanup_complete': true};
       case 'stopTunnelHosts':
         await _controller.tunnelHostCommand({'action': 'stop_all'});
-      case 'toggleTunnel':
-        if (_controller.nativeNetworkActionsAllowed) {
+      case 'enableTunnel' || 'disableTunnel':
+        final enabled = command == 'enableTunnel';
+        if (_controller.nativeNetworkActionsAllowed &&
+            _controller.activeProfile.frontends.tunnel != enabled) {
           await toggleTunnelShortcut(_controller);
         }
-      case 'toggleSystemProxy':
-        if (_controller.nativeNetworkActionsAllowed) {
+      case 'enableSystemProxy' || 'disableSystemProxy':
+        final enabled = command == 'enableSystemProxy';
+        if (_controller.nativeNetworkActionsAllowed &&
+            _controller.activeProfile.proxy.systemProxy != enabled) {
           await toggleSystemProxyShortcut(_controller);
         }
       default:

@@ -1,0 +1,29 @@
+name: Test native macOS contracts
+description: Exercise offline Swift fixtures using the host Xcode and the macOS 13 deployment target
+inputs:
+  arch:
+    description: Native runner architecture
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Check the native architecture and record the selected SDK
+      shell: bash
+      env:
+        EXPECTED_ARCH: ${{ inputs.arch }}
+      run: |
+        set -euo pipefail
+        test "$(uname -m)" = "$EXPECTED_ARCH"
+        sw_vers
+        xcodebuild -version
+        xcrun --sdk macosx --show-sdk-version
+        xcrun swiftc --version
+    - name: Test tray, window restoration and app lifecycle
+      shell: bash
+      run: bash tool/test_macos_desktop_contracts.sh
+    - name: Test network state transitions and packet handling in memory
+      shell: bash
+      run: bash tool/test_macos_native_contracts.sh
+    - name: Test updates and rollback with temporary app bundles
+      shell: bash
+      run: bash tool/test_macos_maintenance.sh

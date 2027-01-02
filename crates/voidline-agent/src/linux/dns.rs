@@ -249,21 +249,14 @@ pub fn restore_network_manager(previous: &GlobalDns, servers: &[IpAddr]) -> io::
 /// Restore only fields still equal to this operation's written value. A later
 /// search/option change must not strand our wildcard server, or be overwritten.
 fn merge_restore(previous: &GlobalDns, applied: &GlobalDns, current: &GlobalDns) -> GlobalDns {
-    // An administrator can clear the entire property or replace the resolver.
-    // Missing arrays are evidence of our empty writes only while our wildcard
-    // servers are still installed. Never resurrect a cleared configuration.
-    if current == &GlobalDns::default() {
+    // Empty lists, absent domains and unset TLS settings are also valid for
+    // a replacement resolver. Only our wildcard servers establish ownership.
+    if applied.wildcard_servers().is_none()
+        || applied.wildcard_servers() != current.wildcard_servers()
+    {
         return current.clone();
     }
-    let normalized;
-    let applied = if applied.wildcard_servers().is_some()
-        && applied.wildcard_servers() == current.wildcard_servers()
-    {
-        normalized = applied.clone().omit_empty_lists_like(current);
-        &normalized
-    } else {
-        applied
-    };
+    let applied = applied.clone().omit_empty_lists_like(current);
     let mut restored = current.clone();
     if current.searches == applied.searches {
         restored.searches.clone_from(&previous.searches);
@@ -310,21 +303,18 @@ fn read_global() -> io::Result<GlobalDns> {
     GlobalDns::from_property(property(PATH, SERVICE, "GlobalDnsConfiguration")?)
 }
 fn write_global(value: &GlobalDns) -> io::Result<()> {
-    value.validate()?;
-    let mut args = [
-        "--system",
-        "--timeout=5",
-        "set-property",
-        SERVICE,
-        PATH,
-        SERVICE,
-        "GlobalDnsConfiguration",
-        "a{sv}",
-    ]
-    .map(str::to_owned)
-    .to_vec();
-    args.extend(value.arguments());
+    let args = global_dns_arguments(value)?;
     command::run(Tool::Busctl, &args, None).map(|_| ())
+}
+
+fn global_dns_arguments(value: &GlobalDns) -> io::Result<Vec<String>> {
+    value.validate()?;
+    // busctl applies its interactive authorization option to the call verb.
+    let properties = "org.freedesktop.DBus.Properties";
+    let mut args = command::busctl_call(SERVICE, PATH, properties, "Set", "ssv");
+    args.extend([SERVICE, "GlobalDnsConfiguration", "a{sv}"].map(str::to_owned));
+    args.extend(value.arguments());
+    Ok(args)
 }
 
 pub fn property(path: &str, interface: &str, name: &str) -> io::Result<Value> {
@@ -364,19 +354,8 @@ fn physical_dns_with(
     name: &str,
     mut read: impl FnMut(&[String]) -> io::Result<Value>,
 ) -> io::Result<Vec<IpAddr>> {
-    let args = [
-        "--system",
-        "--json=short",
-        "--timeout=5",
-        "call",
-        SERVICE,
-        PATH,
-        SERVICE,
-        "GetDeviceByIpIface",
-        "s",
-        name,
-    ]
-    .map(str::to_owned);
+    let mut args = command::busctl_call(SERVICE, PATH, SERVICE, "GetDeviceByIpIface", "s");
+    args.push(name.to_owned());
     let response = read(&args).map_err(|e| snapshot_error(SnapshotOperation::NmDevice, e))?;
     let data = &response["data"];
     let device = data
@@ -589,6 +568,13 @@ mod tests {
                 .unwrap(),
         );
         assert_eq!(first_line(&mut server), "READY");
+        let config = GlobalDns::for_servers(&["192.0.2.53".parse().unwrap()]);
+        for value in [config, GlobalDns::default()] {
+            let mut args = global_dns_arguments(&value).unwrap();
+            assert_eq!(args[0], "--system");
+            args[0] = format!("--address={address}");
+            command::run(Tool::Busctl, &args, None).unwrap();
+        }
         let servers = physical_dns_with("synthetic0", |args| {
             let mut args = args.to_vec();
             assert_eq!(args[0], "--system");
@@ -614,7 +600,8 @@ mod tests {
             calls.push(key.to_owned());
             Ok(match key {
                 "synthetic0" => {
-                    assert_eq!(args[7], "GetDeviceByIpIface");
+                    assert_eq!(args[3], "--allow-interactive-authorization=no");
+                    assert_eq!(args[9], "GetDeviceByIpIface");
                     json!({"type":"o","data":["/device"]})
                 }
                 "Ip4Config" => json!({"type":"o","data":if missing {"/"} else {"/ipv4"}}),
@@ -782,19 +769,31 @@ mod tests {
     }
 
     #[test]
-    fn omitted_arrays_do_not_restore_searches_after_external_clear_or_replacement() {
-        let previous = GlobalDns {
-            searches: Some(vec!["original.test".into()]),
-            options: Some(vec!["timeout:2".into()]),
-            ..GlobalDns::default()
-        };
+    fn external_resolver_replacement_keeps_its_own_domains_and_tls_settings() {
+        let previous = GlobalDns::from_property(json!({
+            "searches": ["original.test"],
+            "options": ["timeout:2"],
+            "certification-authority": "/original.pem",
+            "resolve-mode": "prefer",
+            "domains": {
+                "*": {"servers": ["192.0.2.53"], "options": ["timeout:1"]},
+                "corp.test": {"servers": ["192.0.2.54"]}
+            }
+        }))
+        .unwrap();
         let applied = GlobalDns::for_servers(&["198.18.0.1".parse().unwrap()]);
         let cleared = GlobalDns::default();
-        let external =
-            GlobalDns::for_servers(&["9.9.9.9".parse().unwrap()]).omit_empty_lists_like(&cleared);
-        for current in [cleared, external] {
+        let external = GlobalDns::for_servers(&["9.9.9.9".parse().unwrap()]);
+        let omitted = external.clone().omit_empty_lists_like(&cleared);
+        let no_domains = GlobalDns {
+            domains: None,
+            ..external.clone()
+        };
+        for current in [cleared, external, omitted, no_domains] {
             assert_eq!(merge_restore(&previous, &applied, &current), current);
         }
+        assert_eq!(merge_restore(&previous, &applied, &applied), previous);
+        assert_eq!(merge_restore(&previous, &applied, &previous), previous);
     }
 
     #[test]

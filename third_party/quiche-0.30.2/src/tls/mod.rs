@@ -218,51 +218,39 @@ impl Context {
 
     #[cfg(windows)]
     fn load_ca_certs(&mut self) -> Result<()> {
-        unsafe {
-            let cstr = ffi::CString::new("Root").map_err(|_| Error::TlsFail)?;
-            let sys_store =
-                windows_sys::Win32::Security::Cryptography::CertOpenSystemStoreA(
-                    0,
-                    cstr.as_ptr() as windows_sys::core::PCSTR,
-                );
-            if sys_store.is_null() {
-                return Err(Error::TlsFail);
-            }
+        use windows_sys::Win32::Security::Cryptography::{
+            CertCloseStore, CertEnumCertificatesInStore, CertOpenSystemStoreA,
+        };
 
+        // SAFETY: self owns the TLS context throughout enumeration. Each
+        // Windows certificate remains valid until the next enumeration call.
+        unsafe {
             let ctx_store = SSL_CTX_get_cert_store(self.as_mut_ptr());
             if ctx_store.is_null() {
                 return Err(Error::TlsFail);
             }
 
-            let mut ctx_p = windows_sys::Win32::Security::Cryptography::CertEnumCertificatesInStore(
-                sys_store,
-                ptr::null(),
-            );
-
-            while !ctx_p.is_null() {
-                let in_p = (*ctx_p).pbCertEncoded as *const u8;
-
-                let cert = d2i_X509(
-                    ptr::null_mut(),
-                    &in_p,
-                    (*ctx_p).cbCertEncoded as i32,
-                );
-                if !cert.is_null() {
-                    X509_STORE_add_cert(ctx_store, cert);
-                }
-
-                X509_free(cert);
-
-                ctx_p = windows_sys::Win32::Security::Cryptography::CertEnumCertificatesInStore(
-                    sys_store, ctx_p,
-                );
+            let sys_store = CertOpenSystemStoreA(0, c"Root".as_ptr().cast());
+            if sys_store.is_null() {
+                return Err(Error::TlsFail);
             }
 
-            // tidy up
-            windows_sys::Win32::Security::Cryptography::CertFreeCertificateContext(ctx_p);
-            windows_sys::Win32::Security::Cryptography::CertCloseStore(
-                sys_store, 0,
-            );
+            let mut ctx_p = CertEnumCertificatesInStore(sys_store, ptr::null());
+            while !ctx_p.is_null() {
+                // d2i_X509 advances the input pointer, leaving the bytes intact.
+                let mut input = (*ctx_p).pbCertEncoded.cast_const();
+                if let Ok(len) = ffi::c_long::try_from((*ctx_p).cbCertEncoded) {
+                    let cert = d2i_X509(ptr::null_mut(), &mut input, len);
+                    if !cert.is_null() {
+                        X509_STORE_add_cert(ctx_store, cert);
+                        X509_free(cert);
+                    }
+                }
+
+                // The call consumes the previous context even at end of store.
+                ctx_p = CertEnumCertificatesInStore(sys_store, ctx_p);
+            }
+            CertCloseStore(sys_store, 0);
         }
 
         Ok(())
@@ -1249,7 +1237,9 @@ extern "C" {
     #[cfg(windows)]
     fn X509_free(x: *mut X509);
     #[cfg(windows)]
-    fn d2i_X509(px: *mut X509, input: *const *const u8, len: c_int) -> *mut X509;
+    fn d2i_X509(
+        px: *mut *mut X509, input: *mut *const u8, len: ffi::c_long,
+    ) -> *mut X509;
 
     // ERR
     fn ERR_peek_error() -> c_uint;

@@ -29,7 +29,7 @@ impl WaitHistogram {
         self.samples.fetch_add(1, Ordering::Relaxed);
         let _ = self
             .sum_us
-            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
                 Some(n.saturating_add(micros))
             });
         self.max_us.fetch_max(micros, Ordering::Relaxed);

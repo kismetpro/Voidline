@@ -173,7 +173,7 @@ async fn available_consumer_capacity_and_unaccepted_stream_do_not_yield() {
         let (mut client, flight) = packed_flight();
         let (incoming_tx, _incoming_rx) = mpsc::channel(INCOMING_BATCH_CHANNEL_CAPACITY);
         let mut pending = PacketBatch::new();
-        let mut receive = Box::pin(receive_flight(
+        let mut receive = std::pin::pin!(receive_flight(
             &mut client,
             flight,
             ready_stream_id,
@@ -194,7 +194,7 @@ async fn consumer_close_during_the_yield_is_reported_without_more_wire_input() {
     let (incoming_tx, incoming_rx) = mpsc::channel(1);
     incoming_tx.try_send(marker_batch(0xa0)).unwrap();
     let mut pending = marker_batch(0xb0);
-    let mut receive = Box::pin(receive_flight(
+    let mut receive = std::pin::pin!(receive_flight(
         &mut client,
         flight,
         Some(0),

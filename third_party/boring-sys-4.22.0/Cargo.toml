@@ -11,9 +11,9 @@
 
 [package]
 edition = "2021"
-rust-version = "1.77"
+rust-version = "1.89"
 name = "boring-sys"
-version = "4.22.0"
+version = "4.23.0"
 authors = [
     "Alex Crichton <alex@alexcrichton.com>",
     "Steven Fackler <sfackler@gmail.com>",
@@ -96,18 +96,12 @@ name = "boring_sys"
 path = "src/lib.rs"
 
 [build-dependencies.bindgen]
-version = "0.72.0"
+version = "0.73.2"
 features = ["runtime"]
 default-features = false
 
 [build-dependencies.cmake]
 version = "0.1.54"
-
-[build-dependencies.fs_extra]
-version = "1.3.0"
-
-[build-dependencies.fslock]
-version = "0.2"
 
 [lints.rust.unexpected_cfgs]
 level = "allow"

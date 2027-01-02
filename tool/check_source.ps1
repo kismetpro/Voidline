@@ -7,9 +7,9 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-$ExpectedRuff = "0.16.0"
+$ExpectedRuff = "0.17.8"
 $ExpectedPssa = "1.25.0"
-$ExpectedBuf = "1.72.0"
+$ExpectedBuf = "1.76.0"
 
 function Write-Step {
     param([Parameter(Mandatory = $true)][string]$Name)

@@ -313,7 +313,7 @@ impl Http for AccountNetworkSession {
         // or trusting an unverified elapsed-time value from the UI.
         let load_ms = if warp.is_some() { 20_000 } else { 15_000 };
         self.used_ms
-            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |used| {
+            .try_update(Ordering::AcqRel, Ordering::Acquire, |used| {
                 used.checked_add(load_ms).filter(|total| *total <= 120_000)
             })
             .map_err(|_| Failure::new("account_network_budget_exhausted"))?;

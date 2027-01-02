@@ -2,8 +2,39 @@
 // No WebKit process, network, Engine or VPN is started by this fixture.
 #include "proton_verification.cc"
 #include <iostream>
+#include <vector>
 
 namespace {
+std::vector<std::string> requested;
+bool legacy_loaded = false;
+bool incomplete_library = false;
+
+void* OpenFixture(const char* name, int flags) {
+  if (flags & RTLD_NOLOAD) {
+    if (legacy_loaded && std::strcmp(name, "libsoup-2.4.so.1") == 0) {
+      // A real handle lets the production path balance its reference.
+      return dlopen(nullptr, RTLD_LAZY);
+    }
+    return nullptr;
+  }
+  requested.emplace_back(name);
+  return incomplete_library ? dlopen(nullptr, RTLD_LAZY) : nullptr;
+}
+
+bool CheckLibrarySelection() {
+  Api candidate;
+  legacy_loaded = true;
+  if (candidate.Load(OpenFixture) || !requested.empty()) return false;
+  legacy_loaded = false;
+  if (candidate.Load(OpenFixture) || candidate.library) return false;
+  const std::vector<std::string> expected{"libwebkit2gtk-4.1.so.0"};
+  if (requested != expected) return false;
+  requested.clear();
+  incomplete_library = true;
+  if (candidate.Load(OpenFixture) || candidate.library || candidate.context_new) return false;
+  return requested == expected;
+}
+
 void Begin() {
   current=std::make_unique<Session>();
   current->handoff.version=2;
@@ -12,7 +43,14 @@ void Begin() {
   current->loaded=true;
 }
 }
-int main() {
+int main(int argc, char** argv) {
+  if (!CheckLibrarySelection()) return 1;
+  if (argc == 2 && std::strcmp(argv[1], "--check-webkit") == 0) {
+    // Check exported symbols without creating a WebView or opening a URL.
+    Api installed;
+    if (!installed.Load() || !installed.ProxySymbols()) return 1;
+    std::cout << "WebKitGTK 4.1 verification and proxy symbols available\n";
+  }
   api.network_error=[] { return g_quark_from_static_string("synthetic-network"); };
   api.policy_error=[] { return g_quark_from_static_string("synthetic-policy"); };
   const auto type=g_type_register_static_simple(G_TYPE_OBJECT,"VoidlineSyntheticResource",
@@ -31,6 +69,7 @@ int main() {
   for (auto* ignored:{g_error_new_literal(api.policy_error(),0,"policy"),
       g_error_new_literal(g_quark_from_static_string(""),0,"CORS"),
       g_error_new_literal(G_IO_ERROR,G_IO_ERROR_CANCELLED,"cancelled"),
+      g_error_new_literal(g_quark_from_static_string("soup-http-error-quark"),2,"legacy status"),
       g_error_new_literal(g_quark_from_static_string("soup-http-error-quark"),503,"HTTP response")}) {
     g_signal_emit_by_name(resource,"failed",ignored);
     g_error_free(ignored);

@@ -59,7 +59,9 @@ on Fedora, install the verified `.rpm`. Installing the package once with
 administrator approval enables `voidline-agent.service` at boot. Run `voidline`
 as your desktop user. TUN starts through the authenticated Agent without sudo,
 setcap on the GUI/Engine, or a desktop-wide DNS permission. Installing the
-service does not connect a VPN. A standalone AppImage still requires explicit
+service does not connect a VPN. The Agent requests noninteractive DNS changes
+at login and during cleanup. A refusal is reported as an error and does not
+start a desktop authorization prompt. A standalone AppImage still requires explicit
 approval to install the service. Repair and package changes are privileged.
 
 ### SELinux hosts
@@ -132,6 +134,11 @@ compatible session keyring. The installer checks dependencies after signature
 verification and before modifying the service; missing dependencies can be fixed
 and retried. It does not install dependencies automatically.
 
+For [Proton verification](PROTON_VPN.md), install your distribution's
+WebKitGTK 4.1 runtime and keep it updated. The package is
+`libwebkit2gtk-4.1-0` on Debian and Ubuntu, or `webkit2gtk4.1` on Fedora.
+This applies to the AppImage as well. Other features work without WebKitGTK.
+
 Initial AppImage installation runs an installer from the user-selected
 AppImage under a normal administrator prompt. Its self-verifier cannot prove
 its own authenticity before that first execution: complete the independent
@@ -179,7 +186,11 @@ control channel. **Settings → Application** has three independent preferences:
 
 - Login startup creates a current-user desktop entry with `--background`.
   If the tray host is not ready soon after launch, the window opens instead.
-  Re-enable an older login entry to add the background flag.
+  A mounted AppImage starts from its original file. An extracted bundle
+  starts through `AppRun` to restore its library and GTK environment.
+  After moving either one, enable login startup from the new location.
+  The switch checks the current launcher and desktop restrictions. Toggle
+  an older foreground entry off and on to add the background flag.
 - Auto-connect is opt-in for the current account. Changing it does not start
   a connection. At startup it waits for credentials and the Engine snapshot;
   an existing session or pending cleanup is never toggled off.
@@ -190,10 +201,14 @@ Start Voidline as the desktop user, not as root or with `sudo`. The Agent reject
 an Engine running as root, so the window reports this, or a session without an
 absolute `XDG_RUNTIME_DIR`, instead of starting the Engine.
 
-The tray uses StatusNotifierItem. If no compatible tray host is available, or
-the host disappears, the window remains visible and close-to-tray is suspended.
-The saved preference applies again when a host returns, for example after
-GNOME's AppIndicator extension is re-enabled on screen unlock.
+The tray uses StatusNotifierItem. A background launch or a tray host restart
+allows 2.5 seconds for the host to appear. If the watcher already owns its
+D-Bus name but registration fails or no host is ready, Voidline retries up to
+five times at 400 ms intervals. The window deadline stays the same.
+A brief restart keeps a hidden window in the background. If the host stays
+unavailable, Voidline shows the
+window and suspends close-to-tray until a host returns. The saved preference
+then applies again, including after GNOME's AppIndicator extension restarts.
 Window size and maximization are saved; Wayland placement belongs to the
 compositor. GNOME, KDE, Cinnamon and DDE (deepin) system proxy settings apply in
 the user's session and require the HTTP proxy output. DDE uses its wrapped

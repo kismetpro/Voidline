@@ -3067,10 +3067,48 @@ class AndroidEngineMethodHandlerTest {
         assertTrue(engineBridge.exportedSecret!!.all { it == 0.toByte() })
 
         // The activity converts again once the destination is known.
-        val document = handler.exportUpstreamDocument("p1")
+        val document = handler.exportUpstreamDocument(checkNotNull(activityCommands.pendingExport))
         assertEquals(2, engineBridge.exportCount)
         assertEquals("""{"endpoint_v4":"162.159.198.1"}""", String(document))
         document.fill(0)
+        assertTrue(engineBridge.exportedSecret!!.all { it == 0.toByte() })
+    }
+
+    @Test
+    fun resetInvalidatesTheOpenExportPickerBeforeReadingAnAccountAgain() {
+        identityStore.put("p1", SecureIdentityStore.Record.WARP_SECRET, "consumer-secret".toByteArray())
+        engineBridge.profileCatalogJson = """{"profiles":[{"id":"p1"}]}"""
+        handler.handle(MethodCall("exportWarpSecret", mapOf("profile_id" to "p1")), RecordingResult())
+        val request = checkNotNull(activityCommands.pendingExport)
+        handler.handle(MethodCall("clearAllData", mapOf("confirmed" to true)), RecordingResult())
+        assertTrue(runCatching { handler.exportUpstreamDocument(request) }.isFailure)
+        assertEquals(1, engineBridge.exportCount)
+    }
+
+    @Test
+    fun closingTheActivityDuringConversionDoesNotLaunchThePicker() {
+        identityStore.put("p1", SecureIdentityStore.Record.WARP_SECRET, "consumer-secret".toByteArray())
+        engineBridge.profileCatalogJson = """{"profiles":[{"id":"p1"}]}"""
+        engineBridge.duringExport = { controlClient.destroy() }
+        val result = RecordingResult()
+        handler.handle(MethodCall("exportWarpSecret", mapOf("profile_id" to "p1")), result)
+        assertEquals("SENSITIVE_OUTPUT_CANCELLED", result.errorCode)
+        assertEquals(1, result.completionCount)
+        assertNull(activityCommands.pendingExport)
+    }
+
+    @Test
+    fun resetDuringConversionDoesNotOpenThePicker() {
+        identityStore.put("p1", SecureIdentityStore.Record.WARP_SECRET, "consumer-secret".toByteArray())
+        engineBridge.profileCatalogJson = """{"profiles":[{"id":"p1"}]}"""
+        engineBridge.duringExport = {
+            handler.handle(MethodCall("clearAllData", mapOf("confirmed" to true)), RecordingResult())
+        }
+        val result = RecordingResult()
+        handler.handle(MethodCall("exportWarpSecret", mapOf("profile_id" to "p1")), result)
+        assertEquals("SENSITIVE_OUTPUT_CANCELLED", result.errorCode)
+        assertEquals(1, result.completionCount)
+        assertNull(activityCommands.pendingExport)
         assertTrue(engineBridge.exportedSecret!!.all { it == 0.toByte() })
     }
 
@@ -3659,12 +3697,14 @@ class AndroidEngineMethodHandlerTest {
         }
 
         val exportDestinations = mutableListOf<String>()
+        var pendingExport: AndroidEngineMethodHandler.WarpSecretExport? = null
 
         override fun selectWarpSecretDestination(
-            profileId: String,
+            export: AndroidEngineMethodHandler.WarpSecretExport,
             result: MethodChannel.Result,
         ) {
-            exportDestinations += profileId
+            pendingExport = export
+            exportDestinations += export.profileId
             result.success(null)
         }
 
@@ -3949,6 +3989,7 @@ class AndroidEngineMethodHandlerTest {
         var exportedSecret: ByteArray? = null
         var exportedProfileId: String? = null
         var exportCount = 0
+        var duringExport: (() -> Unit)? = null
 
         override fun exportUpstreamConfig(
             configPath: String,
@@ -3958,6 +3999,7 @@ class AndroidEngineMethodHandlerTest {
             exportCount += 1
             exportedSecret = warpSecret
             exportedProfileId = profileId
+            duringExport?.invoke()
             exportFailure?.let { throw it }
             return exportedDocument?.clone()
         }

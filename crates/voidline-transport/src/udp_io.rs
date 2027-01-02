@@ -869,14 +869,18 @@ impl ReceiveDrainBudget {
 
 pub(crate) fn is_message_too_long(error: &io::Error) -> bool {
     #[cfg(unix)]
-    if error.raw_os_error() == Some(libc::EMSGSIZE) {
-        return true;
+    {
+        error.raw_os_error() == Some(libc::EMSGSIZE)
     }
     #[cfg(windows)]
-    if error.raw_os_error() == Some(10_040) {
-        return true;
+    {
+        error.raw_os_error() == Some(10_040)
     }
-    false
+    #[cfg(not(any(unix, windows)))]
+    {
+        let _ = error;
+        false
+    }
 }
 
 #[cfg(test)]

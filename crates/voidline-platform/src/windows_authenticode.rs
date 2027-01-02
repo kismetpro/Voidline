@@ -37,7 +37,7 @@ impl SignerFingerprint {
             return Err(AuthenticodeError::InvalidFingerprint);
         }
         let mut output = [0_u8; 32];
-        for (index, pair) in compact.chunks_exact(2).enumerate() {
+        for (index, pair) in compact.as_chunks::<2>().0.iter().enumerate() {
             let high = hex_nibble(pair[0]).ok_or(AuthenticodeError::InvalidFingerprint)?;
             let low = hex_nibble(pair[1]).ok_or(AuthenticodeError::InvalidFingerprint)?;
             output[index] = high << 4 | low;

@@ -3,11 +3,11 @@ package io.github.kismetpro.voidline
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.UserManager
 import androidx.core.content.ContextCompat
+import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -43,38 +43,26 @@ class VoidlineBootReceiver : BroadcastReceiver() {
                 val path = File(context.noBackupFilesDir, "voidline_config/profiles-v2.json").absolutePath
                 val catalog =
                     NativeEngine.applyProfileCommand(path, "{\"command\":\"list_profiles\"}") ?: return@execute
-                val profile = BootConnectPolicy.profile(catalog) ?: return@execute
-                // Written off the main thread; removed below if nothing starts.
-                val extras = Bundle()
-                val handoff =
-                    LargeIpcPayload.putString(
-                        LargeIpcPayload.directory(context),
-                        extras,
-                        VoidlineVpnService.EXTRA_PROFILE_JSON,
-                        profile,
-                    )
+                val id = BootConnectPolicy.selected(JSONObject(catalog))?.getString("id") ?: return@execute
                 handler.post {
-                    var started = false
                     if (completed.compareAndSet(false, true)) {
                         try {
                             if (policy.getBoolean(VoidlineVpnService.START_ON_BOOT, false)) {
                                 ContextCompat.startForegroundService(
                                     context,
                                     Intent(context, VoidlineVpnService::class.java)
-                                        .setAction(VoidlineVpnService.ACTION_CONNECT)
-                                        .putExtras(extras),
+                                        .setAction(VoidlineVpnService.ACTION_CONNECT_BOOT)
+                                        .putExtra(VoidlineVpnService.EXTRA_BOOT_PROFILE_ID, id),
                                 )
-                                started = true
                             }
-                        } catch (_: RuntimeException) {
-                            // OS policy can deny background start; never reuse a cached profile.
+                        } catch (_: Exception) {
+                            // A failed policy read or denied background start cancels this boot.
                         } finally {
                             handler.removeCallbacks(timeout)
                             pending.finish()
                             backgroundWork.close()
                         }
                     }
-                    if (!started) handoff?.let { LargeIpcPayload.discard(listOf(it)) }
                 }
             } catch (_: Exception) {
                 // Missing/corrupt policy fails closed: boot never guesses a profile.

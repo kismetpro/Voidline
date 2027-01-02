@@ -337,8 +337,10 @@ fn sdk_app_id(path: &Path, file: &File) -> Option<String> {
     // alignment assumption. Only the owned UTF-16 decoding can escape.
     let raw = unsafe { std::slice::from_raw_parts(blob.data, len) };
     let units: Vec<_> = raw
-        .chunks_exact(2)
-        .map(|v| u16::from_le_bytes([v[0], v[1]]))
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|v| u16::from_le_bytes(*v))
         .collect();
     let (0, name) = units.split_last()? else {
         return None;
