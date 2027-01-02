@@ -16,7 +16,7 @@ RELEASE_PACKAGE = "io.github.kismetpro.voidline"
 
 
 def verify_no_dependency_info(apk: Path, central_directory: int) -> None:
-    """Reject AGP's opaque dependency block; apksigner checks signatures separately."""
+    """Reject AGP's opaque dependency block before verifying the APK signature."""
     if central_directory < 24:
         return
     with apk.open("rb") as source:
@@ -227,6 +227,28 @@ def verify(
     )
 
 
+def verify_signer(output: str, expected: str) -> None:
+    """Match the sole APK signing certificate, never a public key or source stamp."""
+    if not re.fullmatch(r"[0-9a-fA-F]{64}", expected):
+        raise ValueError("Expected signer must be a SHA-256 certificate fingerprint")
+    lines = output.splitlines()
+    counts = [line for line in lines if line.startswith("Number of signers:")]
+    if counts != ["Number of signers: 1"]:
+        raise ValueError("Expected exactly one APK signer")
+    # Build Tools 37 labels the signature scheme instead of numbering the signer.
+    certificates = [line for line in lines if "certificate SHA-256 digest:" in line]
+    if len(certificates) != 1:
+        raise ValueError("Expected exactly one APK signing certificate digest")
+    match = re.fullmatch(
+        r"(?:Signer #1|V2 Signer:) certificate SHA-256 digest: ([0-9a-fA-F]{64})",
+        certificates[0],
+    )
+    if not match:
+        raise ValueError("Unrecognized apksigner certificate output")
+    if match[1].lower() != expected.lower():
+        raise ValueError("APK signing certificate differs from the expected SHA-256 fingerprint")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--apk", type=Path, required=True)
@@ -234,9 +256,26 @@ def main() -> int:
     parser.add_argument("--aapt2", type=Path, required=True)
     parser.add_argument("--zipalign", type=Path, required=True)
     parser.add_argument("--version-code", type=int, required=True)
+    parser.add_argument("--apksigner", type=Path, required=True)
+    parser.add_argument("--signer-sha256", required=True)
     args = parser.parse_args()
     try:
         verify(args.apk, set(args.abis), args.aapt2, args.zipalign, args.version_code)
+        result = subprocess.run(  # noqa: S603 - pinned SDK verifier, no shell or APK execution.
+            [
+                str(args.apksigner.resolve(strict=True)),
+                "verify",
+                "--verbose",
+                "--print-certs",
+                str(args.apk.resolve()),
+            ],
+            check=True,
+            stdout=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+            timeout=120,
+        )
+        verify_signer(result.stdout, args.signer_sha256)
     except (
         OSError,
         ValueError,
@@ -244,8 +283,9 @@ def main() -> int:
         zipfile.BadZipFile,
         subprocess.SubprocessError,
     ) as error:
-        print(f"APK packaging validation failed: {error}", file=sys.stderr)
+        print(f"APK validation failed for {args.apk.name}: {error}", file=sys.stderr)
         return 1
+    print(f"APK_SIGNER_OK={args.apk.name}/{args.signer_sha256.lower()}")
     print(f"APK_PACKAGING_OK={args.apk.name}/{','.join(sorted(args.abis))}")
     return 0
 

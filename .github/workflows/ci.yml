@@ -635,12 +635,12 @@ jobs:
           jq -e 'any(.packages[]; .name == "x86_64_release") and
                  all(.packages[]; .name != "arm64_v8a_release" and .name != "junit")' "$report" >/dev/null
 
-      - name: Verify v0.0.5 release version contract
+      - name: Verify v0.0.6 release version contract
         run: |
           python tool/release_contract.py verify-version \
             --root . \
-            --tag v0.0.5 \
-            --android-version-code 5
+            --tag v0.0.6 \
+            --android-version-code 6
 
   windows-installer-authoring:
     name: MSI authoring (${{ matrix.arch }})

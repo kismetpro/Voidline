@@ -17,6 +17,7 @@ from verify_android_apk import (
     verify,
     verify_elf,
     verify_manifest,
+    verify_signer,
     verify_zip,
 )
 
@@ -269,11 +270,54 @@ class ApkPackagingTests(unittest.TestCase):
             with self.assertRaises(subprocess.CalledProcessError):
                 verify(self.apk, {"arm64-v8a"}, aapt2, zipalign, 26002)
 
-    def test_both_workflows_require_the_shared_validator(self) -> None:
+    def test_old_and_build_tools_37_certificate_labels(self) -> None:
+        expected = "aB" * 32
+        for label in ("Signer #1", "V2 Signer:"):
+            with self.subTest(label=label):
+                verify_signer(
+                    "Verifies\nNumber of signers: 1\n"
+                    f"{label} certificate SHA-256 digest: {expected.lower()}\n"
+                    f"{label} public key SHA-256 digest: {'c' * 64}\n",
+                    expected,
+                )
+
+    def test_signer_mismatch_ambiguous_or_unrecognized_output_is_rejected(self) -> None:
+        expected = "a" * 64
+        count = "Number of signers: 1\n"
+        cert = f"V2 Signer: certificate SHA-256 digest: {expected}\n"
+        for invalid in (
+            cert,
+            count,
+            count + count + cert,
+            "Number of signers: 2\n" + cert,
+            count + cert + cert,
+            count + cert + cert.replace(expected, "b" * 64),
+            count + cert.replace("V2 Signer:", "Source Stamp Signer:"),
+            count + cert.replace("V2 Signer:", "Signer #2"),
+            count + cert.replace("certificate", "public key"),
+            count + cert.replace(expected, "b" * 64) + cert.replace("certificate", "public key"),
+            count + cert.replace(expected, "0" * 63),
+            count + cert.replace(expected, "g" * 64),
+        ):
+            with self.subTest(output=invalid), self.assertRaises(ValueError):
+                verify_signer(invalid, expected)
+        for bad_pin in ("", "a" * 63, "z" * 64):
+            with self.assertRaises(ValueError):
+                verify_signer(count + cert, bad_pin)
+
+    def test_build_and_both_release_workflows_require_the_shared_validator(self) -> None:
         workflows = Path(__file__).resolve().parent.parent / ".github/workflows"
-        for workflow in ("build.yml", "release.yml"):
+        for workflow in ("build.yml", "release.yml", "voidline-release.yml"):
             source = (workflows / workflow).read_text(encoding="utf-8")
             self.assertIn("python tool/verify_android_apk.py", source)
+            self.assertIn('--apksigner "$android_sdk/build-tools/', source)
+            self.assertIn('--signer-sha256 "$ANDROID_SIGNER_SHA256"', source)
+            self.assertNotIn("Signer #1 certificate", source)
+            if workflow == "build.yml":
+                self.assertIn("keytool -exportcert", source)
+                self.assertNotIn("vars.ANDROID_SIGNER_SHA256", source)
+            else:
+                self.assertIn("ANDROID_SIGNER_SHA256: ${{ vars.ANDROID_SIGNER_SHA256 }}", source)
             self.assertIn('read -r -a package_abis <<< "${expected_abis[$name]}"', source)
             self.assertIn('--abis "${package_abis[@]}"', source)
             self.assertIn(

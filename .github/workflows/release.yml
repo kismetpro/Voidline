@@ -3,7 +3,7 @@ name: Public release
 on:
   push:
     tags:
-      - "v0.0.5"
+      - "v0.0.6"
 
 concurrency:
   group: release-${{ github.ref }}
@@ -17,8 +17,8 @@ env:
   CMAKE_GENERATOR: Ninja
   FLUTTER_COMMIT: fd84ba6db81a704a5cc59ea539c3ecc244c930b3
   FLUTTER_VERSION: 3.50.4
-  RELEASE_TAG: v0.0.5
-  ANDROID_VERSION_CODE: "5"
+  RELEASE_TAG: v0.0.6
+  ANDROID_VERSION_CODE: "6"
   DOTNET_CLI_TELEMETRY_OPTOUT: "1"
 
 jobs:
@@ -696,7 +696,7 @@ jobs:
             --no-pub
           cp -- "$symbol_root"/build/*.symbols "$symbol_root/universal/"
 
-      - name: Verify APK architectures and release hygiene
+      - name: Verify APK signatures, certificate identity, architectures and release hygiene
         shell: bash
         run: |
           set -euo pipefail
@@ -725,6 +725,8 @@ jobs:
             python tool/verify_android_apk.py --apk "$apk" \
               --abis "${package_abis[@]}" \
               --version-code "$((base_version_code * 1000 + abi_codes[$name]))" \
+              --apksigner "$android_sdk/build-tools/37.0.0/apksigner" \
+              --signer-sha256 "$ANDROID_SIGNER_SHA256" \
               --aapt2 "$android_sdk/build-tools/37.0.0/aapt2" \
               --zipalign "$android_sdk/build-tools/37.0.0/zipalign"
             entries="$RUNNER_TEMP/$name.entries"
@@ -774,34 +776,6 @@ jobs:
             "$output/voidline-$RELEASE_TAG-android-armeabi-v7a.apk"
           cp "$source_dir/app-release.apk" \
             "$output/voidline-$RELEASE_TAG-android-universal.apk"
-
-      - name: Verify APK signatures and certificate identity
-        shell: bash
-        run: |
-          set -euo pipefail
-          android_sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
-          test -n "$android_sdk"
-          apksigner="$android_sdk/build-tools/37.0.0/apksigner"
-          test -x "$apksigner"
-          expected="$(tr '[:upper:]' '[:lower:]' <<<"$ANDROID_SIGNER_SHA256")"
-          count=0
-          for apk in "$RUNNER_TEMP"/android-release/*.apk; do
-            output="$("$apksigner" verify --verbose --print-certs "$apk")"
-            printf '%s\n' "$output"
-            actual="$(
-              sed -nE \
-                's/^Signer #1 certificate SHA-256 digest: ([0-9a-fA-F]+)$/\1/p' \
-                <<<"$output" |
-                head -n1 |
-                tr '[:upper:]' '[:lower:]'
-            )"
-            test "$actual" = "$expected" || {
-              echo "::error::Unexpected Android signer for $apk."
-              exit 1
-            }
-            count=$((count + 1))
-          done
-          test "$count" -eq 4
 
       - name: Archive matching Android Flutter symbols separately
         working-directory: apps/voidline_gui

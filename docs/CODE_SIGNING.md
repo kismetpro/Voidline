@@ -21,7 +21,7 @@ A v1.0.0 change of signing identity is a separate release. Until then, the pre-1
 
 Voidline distributes official APKs only through this repository's GitHub
 Releases. Android Developer Console registration is optional for this channel.
-The v0.0.5 package and certificate pair is unregistered. Android may restrict
+The v0.0.6 package and certificate pair is unregistered. Android may restrict
 installation or updates on some devices. See the
 [installation guide](INSTALLATION.md#android-and-android-tv) and
 [Android developer verification](https://developer.android.com/developer-verification).
@@ -82,7 +82,7 @@ or automatically retry a partial/uncertain approval. `release-publish` remains
 an independent approval after exact-candidate verification. See
 [batch signing reviews](RELEASE.md#batch-the-signing-review).
 
-For Voidline v0.0.5, retain the Windows and Android identities, the Linux key
+For Voidline v0.0.6, retain the Windows and Android identities, the Linux key
 and the pinned macOS project certificate from Voidline v0.0.2. Before approving
 signing, confirm the live environment protection
 settings, the public certificate fingerprints, the checked-in Linux public

@@ -219,6 +219,7 @@ jobs:
         run: |
           python -m unittest discover -s tool -p "test_dev*.py" -v
           python -m unittest discover -s tool -p "test_android_toolchain.py" -v
+          python -m unittest discover -s tool -p "test_verify_android_apk.py" -v
           python -m unittest discover -s tool -p "test_linux_dev.py" -v
           python -m unittest discover -s tool -p "test_check_repository_policy.py" -v
           python -m unittest discover -s tool -p "test_check_osv_results.py" -v
