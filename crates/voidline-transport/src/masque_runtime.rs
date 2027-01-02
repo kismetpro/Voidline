@@ -2611,6 +2611,15 @@ mod tests {
         assert!(tokio::net::TcpStream::connect(http).await.is_err());
     }
 
+    fn proxy_test_password() -> (Zeroizing<Vec<u8>>, String) {
+        use base64::{Engine, engine::general_purpose::STANDARD};
+
+        let password = uuid::Uuid::new_v4().to_string();
+        let encoded = STANDARD.encode(format!("lan-user:{password}"));
+        let bytes = Zeroizing::new(password.into_bytes());
+        (bytes, format!("Basic {encoded}"))
+    }
+
     #[test]
     fn frontend_spec_includes_auth_dns_and_idle() {
         let profile = Profile::default();
@@ -2619,7 +2628,7 @@ mod tests {
 
         let mut auth = profile.clone();
         auth.proxy.auth_username = Some("lan-user".to_owned());
-        auth.proxy.auth_password = Some(Zeroizing::new(b"s3cret".to_vec()));
+        auth.proxy.auth_password = Some(proxy_test_password().0);
         assert_ne!(socks, FrontendSpec::from_socks5_profile(&auth).unwrap());
         assert_ne!(http, FrontendSpec::from_http_profile(&auth).unwrap());
 
@@ -2648,42 +2657,40 @@ mod tests {
 
         assert_eq!(socks_no_auth_method(socks_addr).await, 0);
 
+        let (initial, initial_header) = proxy_test_password();
+        let (replacement, replacement_header) = proxy_test_password();
         let mut authed = profile.clone();
         authed.proxy.auth_username = Some("lan-user".to_owned());
-        authed.proxy.auth_password = Some(Zeroizing::new(b"s3cret".to_vec()));
+        authed.proxy.auth_password = Some(initial.clone());
         runtime.reconfigure_frontends(&authed).await.unwrap();
         assert_eq!(runtime.socks5_listeners(), &[socks_addr]);
         assert_eq!(runtime.http_listeners(), &[http_addr]);
 
         assert_eq!(socks_no_auth_method(socks_addr).await, 0xff);
         assert_eq!(
-            socks_userpass_status(socks_addr, b"lan-user", b"wrong").await,
+            socks_userpass_status(socks_addr, b"lan-user", &replacement).await,
             1
         );
         assert_eq!(
-            socks_userpass_status(socks_addr, b"lan-user", b"s3cret").await,
+            socks_userpass_status(socks_addr, b"lan-user", &initial).await,
             0
         );
         assert_eq!(http_status(http_addr, None).await, 407);
-        assert_eq!(
-            http_status(http_addr, Some("Basic bGFuLXVzZXI6d3Jvbmc=")).await,
-            407
-        );
+        let premature = http_status(http_addr, Some(&replacement_header)).await;
+        assert_eq!(premature, 407);
 
-        authed.proxy.auth_password = Some(Zeroizing::new(b"new".to_vec()));
+        authed.proxy.auth_password = Some(replacement.clone());
         runtime.reconfigure_frontends(&authed).await.unwrap();
         assert_eq!(
-            socks_userpass_status(socks_addr, b"lan-user", b"s3cret").await,
+            socks_userpass_status(socks_addr, b"lan-user", &initial).await,
             1
         );
         assert_eq!(
-            socks_userpass_status(socks_addr, b"lan-user", b"new").await,
+            socks_userpass_status(socks_addr, b"lan-user", &replacement).await,
             0
         );
-        assert_eq!(
-            http_status(http_addr, Some("Basic bGFuLXVzZXI6czNjcmV0")).await,
-            407
-        );
+        let retired = http_status(http_addr, Some(&initial_header)).await;
+        assert_eq!(retired, 407);
 
         runtime.shutdown().await;
     }
