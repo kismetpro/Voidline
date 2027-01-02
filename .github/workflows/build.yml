@@ -512,6 +512,12 @@ jobs:
             -keysize 3072 \
             -validity 1 \
             -dname "CN=Untrusted Voidline CI Build, O=Voidline Development, C=XX"
+          # Pin the test certificate independently of the APK and apksigner output.
+          keytool -exportcert \
+            -keystore "$VOIDLINE_ANDROID_KEYSTORE" \
+            -storepass:env VOIDLINE_ANDROID_STORE_PASSWORD \
+            -alias "$VOIDLINE_ANDROID_KEY_ALIAS" \
+            | sha256sum | cut -d ' ' -f 1 > "$RUNNER_TEMP/build-signer.sha256"
           symbol_root="$RUNNER_TEMP/flutter-symbols-android"
           mkdir -p "$symbol_root/split" "$symbol_root/universal"
           # Match the release workflow's compiler reuse and separate snapshots.
@@ -529,13 +535,12 @@ jobs:
             --no-pub
           cp -- "$symbol_root"/build/*.symbols "$symbol_root/universal/"
 
-      - name: Verify all APK architectures and release hygiene
+      - name: Verify all APK signatures, architectures and release hygiene
         run: |
           set -euo pipefail
           android_sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
           test -n "$android_sdk"
-          apksigner="$android_sdk/build-tools/37.0.0/apksigner"
-          test -x "$apksigner"
+          ANDROID_SIGNER_SHA256="$(<"$RUNNER_TEMP/build-signer.sha256")"
           source_dir=apps/voidline_gui/build/app/outputs/flutter-apk
           base_version_code="$(sed -nE 's/^version: [^+]+\+([0-9]+)\r?$/\1/p' apps/voidline_gui/pubspec.yaml)"
           [[ "$base_version_code" =~ ^[1-9][0-9]*$ ]]
@@ -559,6 +564,8 @@ jobs:
             python tool/verify_android_apk.py --apk "$apk" \
               --abis "${package_abis[@]}" \
               --version-code "$((base_version_code * 1000 + abi_codes[$name]))" \
+              --apksigner "$android_sdk/build-tools/37.0.0/apksigner" \
+              --signer-sha256 "$ANDROID_SIGNER_SHA256" \
               --aapt2 "$android_sdk/build-tools/37.0.0/aapt2" \
               --zipalign "$android_sdk/build-tools/37.0.0/zipalign"
             entries="$RUNNER_TEMP/$name.entries"
@@ -589,7 +596,6 @@ jobs:
                 exit 1
               fi
             done < <(grep '/libvoidline_android\.so$' "$entries")
-            "$apksigner" verify --verbose --print-certs "$apk"
             count=$((count + 1))
           done
           test "$count" -eq 4
